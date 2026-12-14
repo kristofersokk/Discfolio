@@ -3,8 +3,8 @@
 [![CI](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml)
 
 Discfolio aims to help track physical and digital music collections and explore
-prices for LPs and CDs. It currently supports searching MusicBrainz albums;
-collection tracking and price search have not been implemented yet.
+prices for LPs and CDs. Search MusicBrainz albums and save their standard
+editions to a local Library; price search has not been implemented yet.
 
 ## Project documentation
 
@@ -19,8 +19,10 @@ collection tracking and price search have not been implemented yet.
 The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
 
-Library and Wishlist are placeholders. Search accepts combined artist and album
-words or separate advanced fields; open a result for its album detail page.
+Wishlist is a placeholder. Search accepts combined artist and album words or
+separate advanced fields; open a result to record one or more owned formats.
+Digital means owned or downloaded music, not streaming access alone. Saved
+album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
 browser, not stored in an application artwork cache.
 
@@ -47,6 +49,7 @@ Keep the interview tree temporary unless a lasting record is useful.
 ```sh
 npm ci
 npx playwright install chromium
+npm run db:migration:up
 npm run dev
 ```
 
@@ -61,6 +64,7 @@ npm run format:check
 npm run typecheck
 npm test
 npm run build
+npm run test:standalone
 npm start
 ```
 
@@ -91,13 +95,18 @@ through Next.js. Building requires access to Google Fonts.
 
 With Docker and Docker Compose installed:
 
+Before the first start and after upgrades that add migrations, back up existing
+data and run the migrations explicitly:
+
 ```sh
-docker compose up --build -d
+docker compose run --rm --build migrate
 ```
+
+Then start or restart the application with `docker compose up --build -d`.
 
 Open http://localhost:47183. Compose mounts the named `discfolio-config` volume
 at `/config` in the container. SQLite uses `/config/discfolio.sqlite`, created
-when the health endpoint is first accessed. The volume persists across
+when migrations are applied or the health endpoint is first accessed. The volume persists across
 container replacements and `docker compose down`; `docker compose down -v`
 deletes it and its data.
 
@@ -111,9 +120,18 @@ and closes a connection on each check.
 
 ## Database schema
 
+The Library stores album metadata, album artist credits, and standard-edition
+owned formats locally. Removing an album's final entry deletes that metadata
+after confirmation.
+
 Define entities with MikroORM's `defineEntity` and register them in
-[src/db/config.ts](src/db/config.ts). No collection entities have been defined
-yet. Once entities exist, generate and review a migration with
-`npm run db:migration:create`, then apply it with `npm run db:migration:up`.
+[src/db/config.ts](src/db/config.ts). Generate and review schema changes with
+`npm run db:migration:create -- --name add-example`, then apply them with
+`npm run db:migration:up`. Generated filenames use a zero-padded index and a
+hyphenated description, such as `001-create-library.ts`.
 Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
-dependencies. Migrations are not applied automatically at startup.
+dependencies. Migrations are not applied automatically at startup. Back up
+existing data before applying migrations.
+During the prototype phase, migrations may change incompatibly when needed.
+Databases that applied the earlier timestamp-named initial migration are not
+automatically upgraded to the renamed migration.

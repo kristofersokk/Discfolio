@@ -8,6 +8,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { createDatabaseConfig } from '../src/db/config.ts';
+import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -21,7 +24,7 @@ const group = (
     title,
     'primary-type': 'Album',
     'first-release-date': '2000-10-02',
-    'artist-credit': [{ artist: { name: 'Radiohead' } }],
+    'artist-credit': [{ artist: { id: id(90), name: 'Radiohead' } }],
     count: 1,
     releases: [{ status: 'Official' }],
     ...extra,
@@ -185,28 +188,50 @@ test(
             );
             const port = await freePort();
             const base = `http://127.0.0.1:${port}`;
-            child = spawn(
-                process.execPath,
-                [join(root, 'scripts', 'browser-test-server.mjs')],
-                {
-                    cwd: project,
-                    env: {
-                        ...process.env,
-                        PORT: String(port),
-                        DISCFOLIO_CONFIG_DIR: config,
-                        DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
-                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
-                        NEXT_TELEMETRY_DISABLED: '1',
-                    },
-                    stdio: ['ignore', 'pipe', 'pipe'],
+            const orm = await MikroORM.init({
+                ...createDatabaseConfig(config),
+                migrations: {
+                    snapshot: false,
+                    migrationsList: [
+                        {
+                            name: '001-create-library',
+                            class: Migration001CreateLibrary,
+                        },
+                    ],
                 },
-            );
-            child.stdout?.on('data', (chunk: Buffer) => {
-                logs += chunk.toString();
             });
-            child.stderr?.on('data', (chunk: Buffer) => {
-                logs += chunk.toString();
-            });
+            try {
+                await orm.migrator.up();
+            } finally {
+                await orm.close();
+            }
+            const startApp = () =>
+                spawn(
+                    process.execPath,
+                    [join(root, 'scripts', 'browser-test-server.mjs')],
+                    {
+                        cwd: project,
+                        env: {
+                            ...process.env,
+                            PORT: String(port),
+                            DISCFOLIO_CONFIG_DIR: config,
+                            DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
+                            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                            NEXT_TELEMETRY_DISABLED: '1',
+                        },
+                        stdio: ['ignore', 'pipe', 'pipe'],
+                    },
+                );
+            const attachLogs = (process: ChildProcess) => {
+                process.stdout?.on('data', (chunk: Buffer) => {
+                    logs += chunk.toString();
+                });
+                process.stderr?.on('data', (chunk: Buffer) => {
+                    logs += chunk.toString();
+                });
+            };
+            child = startApp();
+            attachLogs(child);
             await waitForApp(base, child, () => logs);
             const health = await fetch(`${base}/api/health`);
             assert.equal(health.status, 200);
@@ -527,6 +552,128 @@ test(
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
+                },
+            );
+            await t.test(
+                'Library survives restart and supports offline edits and confirmed removal',
+                async () => {
+                    await page.goto(`${base}/albums/${id(1)}`);
+                    await visible(page, 'heading', 'Kid A');
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await page.getByLabel('Vinyl/LP').focus();
+                    await page.keyboard.press('Space');
+                    assert.equal(
+                        await page.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await page.getByLabel('CD', { exact: true }).check();
+                    await page.route('**/api/library/**', async (route) => {
+                        if (route.request().method() === 'PUT') {
+                            await route.fulfill({
+                                status: 500,
+                                contentType: 'application/json',
+                                body: JSON.stringify({
+                                    error: 'Storage failed.',
+                                }),
+                            });
+                        } else await route.continue();
+                    });
+                    await (
+                        await visible(page, 'button', 'Add to Library')
+                    ).click();
+                    await page
+                        .getByRole('alert')
+                        .getByText('Storage failed.')
+                        .waitFor();
+                    await page.unroute('**/api/library/**');
+                    await (
+                        await visible(page, 'button', 'Add to Library')
+                    ).click();
+                    await page.getByText('Library updated.').waitFor();
+                    await page.goto(base);
+                    await page
+                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
+                        .waitFor();
+
+                    const exited = once(child!, 'exit');
+                    child!.kill();
+                    await exited;
+                    child = startApp();
+                    attachLogs(child);
+                    await waitForApp(base, child, () => logs);
+                    failures = 50;
+                    failureStatus = 500;
+                    const catalogCount = requests.length;
+                    await page.goto(base);
+                    await page
+                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
+                        .click();
+                    await visible(page, 'heading', 'Kid A');
+                    assert.equal(requests.length, catalogCount);
+                    await page.getByLabel('Vinyl/LP').uncheck();
+                    await page.getByLabel('Digital').check();
+                    await (
+                        await visible(page, 'button', 'Save changes')
+                    ).click();
+                    await page.getByText('Library updated.').waitFor();
+                    await page.reload();
+                    assert.equal(
+                        await page
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await page.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    await page.getByLabel('CD', { exact: true }).uncheck();
+                    await page.getByLabel('Digital').uncheck();
+                    page.once('dialog', async (dialog) => {
+                        assert.match(
+                            dialog.message(),
+                            /metadata and corrections will be deleted/u,
+                        );
+                        await dialog.dismiss();
+                    });
+                    await (
+                        await visible(page, 'button', 'Save changes')
+                    ).click();
+                    await page.reload();
+                    assert.equal(
+                        await page
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await page.getByLabel('CD', { exact: true }).uncheck();
+                    await page.getByLabel('Digital').uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await (
+                        await visible(page, 'button', 'Save changes')
+                    ).click();
+                    await page
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                    await page.goto(base);
+                    await visible(page, 'heading', 'Your library is empty');
+                    assert.equal(requests.length, catalogCount);
+                    failures = 0;
                 },
             );
             for (let index = 1; index < requests.length; index += 1) {

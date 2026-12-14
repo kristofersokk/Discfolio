@@ -1,4 +1,6 @@
 import { albumIdSchema, albumSearchSchema } from './schemas.ts';
+import type { z } from 'zod';
+import type { artistCreditSchema } from '../library/schemas.ts';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
 const USER_AGENT =
@@ -13,6 +15,10 @@ export type Album = {
     title: string;
     artist: string;
     year: string | null;
+};
+
+export type AlbumDetail = Album & {
+    credits: z.infer<typeof artistCreditSchema>[];
 };
 
 export type AlbumSearchPage = {
@@ -181,6 +187,32 @@ function artistCredit(value: unknown): string {
     return names.join('') || 'Unknown artist';
 }
 
+function artistCredits(value: unknown): AlbumDetail['credits'] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((credit: unknown) => {
+        if (!record(credit)) return [];
+        const artist = record(credit.artist) ? credit.artist : null;
+        const name =
+            typeof credit.name === 'string'
+                ? credit.name
+                : typeof artist?.name === 'string'
+                  ? artist.name
+                  : '';
+        if (!name) return [];
+        const id = albumIdSchema.safeParse(artist?.id);
+        return [
+            {
+                id: id.success ? id.data : null,
+                name,
+                joinPhrase:
+                    typeof credit.joinphrase === 'string'
+                        ? credit.joinphrase
+                        : '',
+            },
+        ];
+    });
+}
+
 function isPseudoOnly(group: Record<string, unknown>): boolean {
     const releases = group.releases;
     return (
@@ -210,7 +242,7 @@ function parseAlbum(group: unknown): Album {
     }
     const date = group['first-release-date'];
     return {
-        id: group.id,
+        id: group.id.toLowerCase(),
         title: group.title,
         artist: artistCredit(group['artist-credit']),
         year:
@@ -220,13 +252,13 @@ function parseAlbum(group: unknown): Album {
     };
 }
 
-export async function getAlbum(id: string): Promise<Album> {
+export async function getAlbum(id: string): Promise<AlbumDetail> {
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) throw new CatalogError('Invalid album ID.', 400);
     id = parsed.data;
     const data = await request(
         `release-group/${id}`,
-        new URLSearchParams({ fmt: 'json' }),
+        new URLSearchParams({ fmt: 'json', inc: 'artist-credits' }),
     );
     const album = parseAlbum(data);
     if (
@@ -236,7 +268,7 @@ export async function getAlbum(id: string): Promise<Album> {
     ) {
         throw new CatalogError('Album not found in MusicBrainz.', 404);
     }
-    return album;
+    return { ...album, credits: artistCredits(data['artist-credit']) };
 }
 
 export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {

@@ -35,7 +35,7 @@ test('decorator-free entities and repositories work with SQLite migrations', asy
             migrations: {
                 snapshot: false,
                 migrationsList: [
-                    { name: 'Migration20261214000000', class: TestMigration },
+                    { name: '001-test-records', class: TestMigration },
                 ],
             },
         });

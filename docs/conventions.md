@@ -102,9 +102,14 @@ These conventions apply when the planned integration is implemented.
   use decorator-free `defineEntity` schemas, register entities in
   `src/db/config.ts`, and use repositories on the Node.js server.
 - Generate and review migrations for schema changes, commit them with the
-  related code, and test upgrades against representative existing data.
+  related code, and test supported upgrades against representative existing data.
   Migrations are applied explicitly, not automatically at startup; see the
   [README](../README.md#database-schema) for commands.
+- During the prototype phase, database migrations and migration history may
+  change incompatibly when needed; backward-compatible upgrades are not
+  required. Document breaking changes and their impact on existing databases.
+- Name migrations with a three-digit, zero-padded index and a lowercase,
+  hyphen-separated description, such as `001-create-library.ts`.
 - Model constraints and indexes around actual domain rules and query needs.
   Use transactions for changes that must succeed or fail together, and avoid
   destructive schema changes without a data-preservation plan.
