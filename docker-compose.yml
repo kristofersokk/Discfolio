@@ -1,10 +1,10 @@
 services:
-  discfolio:
-    build: .
-    ports:
-      - "47183:47183"
-    volumes:
-      - discfolio-config:/config
+    discfolio:
+        build: .
+        ports:
+            - '47183:47183'
+        volumes:
+            - discfolio-config:/config
 
 volumes:
-  discfolio-config:
+    discfolio-config:

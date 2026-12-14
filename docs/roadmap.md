@@ -6,14 +6,15 @@ issues and pull requests are optional, not prerequisites.
 
 ## Current state
 
-The application is a Next.js scaffold with a landing page, a health endpoint,
-and a SQLite connectivity check. Collection tracking and price search are not
-implemented.
+The application has Library and Wishlist placeholders, MusicBrainz album
+search and detail pages, a health endpoint, and a SQLite connectivity check.
+Collection tracking, artist browsing, and price search are not implemented.
 
 ## Planned collection prototype
 
-These are agreed outcomes for a single-user, self-hosted prototype, not yet
-implemented. Accounts and shared libraries are out of scope.
+These are agreed outcomes for a single-user, self-hosted prototype; album
+search and the navigation shell are implemented, while collection and artist
+workflows remain. Accounts and shared libraries are out of scope.
 
 ### Navigation and search
 

@@ -1,54 +1,56 @@
 {
-  "name": "discfolio",
-  "version": "0.1.0",
-  "description": "Helps keep tabs on physical collections, also search for prices of LPs and CDs.",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": "26.x"
-  },
-  "scripts": {
-    "dev": "node scripts/run-server.mjs dev",
-    "build": "next build",
-    "lint": "oxlint --deny-warnings",
-    "lint:fix": "oxlint --fix --deny-warnings",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/health.test.ts tests/orm.test.ts tests/standalone.test.ts",
-    "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
-    "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
-    "prestart": "node scripts/prepare-standalone.mjs",
-    "start": "node scripts/run-server.mjs start"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/kristofersokk/Discfolio.git"
-  },
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/kristofersokk/Discfolio/issues"
-  },
-  "homepage": "https://github.com/kristofersokk/Discfolio#readme",
-  "dependencies": {
-    "@mikro-orm/core": "^7.2.14",
-    "@mikro-orm/migrations": "^7.2.14",
-    "@mikro-orm/sqlite": "^7.2.14",
-    "next": "^16.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
-  "devDependencies": {
-    "@mikro-orm/cli": "^7.2.14",
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
-    "postcss": "^8.5.35",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2"
-  }
+    "name": "discfolio",
+    "version": "0.1.0",
+    "description": "Helps keep tabs on physical collections, also search for prices of LPs and CDs.",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": "26.x"
+    },
+    "scripts": {
+        "dev": "node scripts/run-server.mjs dev",
+        "build": "next build",
+        "lint": "oxlint --deny-warnings",
+        "lint:fix": "oxlint --fix --deny-warnings",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check",
+        "typecheck": "tsc --noEmit",
+        "test": "node --test",
+        "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
+        "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
+        "prestart": "node scripts/prepare-standalone.mjs",
+        "start": "node scripts/run-server.mjs start"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/kristofersokk/Discfolio.git"
+    },
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/kristofersokk/Discfolio/issues"
+    },
+    "homepage": "https://github.com/kristofersokk/Discfolio#readme",
+    "dependencies": {
+        "@mikro-orm/core": "^7.2.14",
+        "@mikro-orm/migrations": "^7.2.14",
+        "@mikro-orm/sqlite": "^7.2.14",
+        "next": "^16.5.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@mikro-orm/cli": "^7.2.14",
+        "@tailwindcss/postcss": "^4.3.5",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
+        "playwright": "^1.66.0",
+        "postcss": "^8.5.35",
+        "tailwindcss": "^4.3.5",
+        "tsx": "^4.23.16",
+        "typescript": "^7.0.2"
+    }
 }

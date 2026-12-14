@@ -18,6 +18,9 @@ expect contributors to perform, not checks that are all automated today.
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
   assertions; use types, narrowing, and runtime validation at untrusted
   boundaries instead.
+- Parse all user-input data with a Zod schema before using it. Validate again
+  at the server boundary even when client-side validation is present, and
+  report invalid input clearly.
 - Use the domain terms in the [glossary](glossary.md) for concepts in code.
   Keep functions and modules focused, and favor clear names over comments that
   restate the code.
@@ -44,8 +47,9 @@ expect contributors to perform, not checks that are all automated today.
 - Keep tests isolated and repeatable: use temporary storage for database tests,
   restore changed environment variables, and close resources and clean up.
   Do not depend on a developer's real collection or network services.
-- Add new test files to the explicit `test` script in `package.json` so
-  `npm test` runs them. Run `npm test` for code changes and `npm run build`
+- Name test files for Node's test discovery (for example `*.test.ts`) so
+  `npm test` runs them, including browser tests. Run `npm test` for code changes
+  and `npm run build`
   when changes affect the application or its deployment. Also check standalone
   deployment when changing the persistence setup.
 - There is no coverage threshold; prefer meaningful tests over tests written
