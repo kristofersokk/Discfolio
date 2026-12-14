@@ -10,6 +10,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
+RUN mkdir -p /config && chown node:node /config
 
 FROM node:26-slim AS runner
 WORKDIR /app

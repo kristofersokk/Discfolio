@@ -1,0 +1,24 @@
+import { defineEntity, p } from '@mikro-orm/core';
+import type { z } from 'zod';
+import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
+
+export const AlbumEntity = defineEntity({
+    name: 'SavedAlbum',
+    tableName: 'saved_albums',
+    properties: {
+        id: p.string().primary(),
+        title: p.string(),
+        artist: p.string(),
+        year: p.string().nullable(),
+        credits: p.json<z.infer<typeof artistCreditSchema>[]>(),
+    },
+});
+
+export const StandardEditionEntity = defineEntity({
+    name: 'StandardEdition',
+    tableName: 'standard_editions',
+    properties: {
+        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
+        formats: p.json<OwnedFormat[]>(),
+    },
+});

@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { createDatabaseConfig } from '../src/db/config.ts';
+import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
+
+const id = '00000000-0000-0000-0000-000000000001';
+const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
+const catalog = createServer((_request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    response.end(
+        JSON.stringify({
+            id,
+            title: 'Standalone album',
+            'primary-type': 'Album',
+            'artist-credit': [{ artist: { name: 'Artist' } }],
+        }),
+    );
+});
+let child;
+let logs = '';
+
+async function listen(server) {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    return address.port;
+}
+
+async function close(server) {
+    await new Promise((resolveClose, reject) =>
+        server.close((error) => (error ? reject(error) : resolveClose())),
+    );
+}
+
+async function stop() {
+    if (child && child.exitCode === null) {
+        const exited = once(child, 'exit');
+        child.kill();
+        await exited;
+    }
+}
+
+try {
+    const orm = await MikroORM.init({
+        ...createDatabaseConfig(directory),
+        migrations: {
+            snapshot: false,
+            migrationsList: [
+                {
+                    name: '001-create-library',
+                    class: Migration001CreateLibrary,
+                },
+            ],
+        },
+    });
+    try {
+        await orm.migrator.up();
+    } finally {
+        await orm.close();
+    }
+    const catalogPort = await listen(catalog);
+    const probe = createServer();
+    const port = await listen(probe);
+    await close(probe);
+    const base = `http://127.0.0.1:${port}`;
+    const standalone = resolve('.next', 'standalone');
+    async function start() {
+        child = spawn(process.execPath, ['server.js'], {
+            cwd: standalone,
+            env: {
+                ...process.env,
+                PORT: String(port),
+                HOSTNAME: '127.0.0.1',
+                DISCFOLIO_CONFIG_DIR: directory,
+                DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/`,
+            },
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        child.stdout.on('data', (chunk) => {
+            logs += chunk;
+        });
+        child.stderr.on('data', (chunk) => {
+            logs += chunk;
+        });
+        const deadline = Date.now() + 30_000;
+        while (Date.now() < deadline) {
+            if (child.exitCode !== null)
+                throw new Error(`Standalone exited:\n${logs}`);
+            try {
+                if ((await fetch(`${base}/api/health`)).ok) return;
+            } catch {
+                // The server may still be starting.
+            }
+            await new Promise((resolveWait) => setTimeout(resolveWait, 200));
+        }
+        throw new Error(`Standalone failed to start:\n${logs}`);
+    }
+    const update = (formats, mode = 'add') =>
+        fetch(`${base}/api/library/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode, formats }),
+        });
+
+    await start();
+    let response = await update(['vinyl', 'cd']);
+    assert.equal(response.status, 200, await response.text());
+    await stop();
+    await close(catalog);
+    await start();
+    response = await fetch(`${base}/api/library`);
+    assert.equal(response.status, 200);
+    const albums = await response.json();
+    assert.equal(albums[0].title, 'Standalone album');
+    assert.deepEqual(albums[0].formats, ['vinyl', 'cd']);
+    response = await update(['digital'], 'replace');
+    assert.equal(response.status, 200, await response.text());
+    console.log('Standalone Library persistence and offline editing passed.');
+} finally {
+    await stop();
+    if (catalog.listening) await close(catalog);
+    await rm(directory, { recursive: true, force: true });
+}

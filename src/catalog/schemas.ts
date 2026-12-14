@@ -15,7 +15,8 @@ export const albumIdSchema = z
     .regex(
         /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu,
         'Invalid album ID.',
-    );
+    )
+    .transform((value) => value.toLowerCase());
 
 export const albumSearchSchema = z
     .object({
