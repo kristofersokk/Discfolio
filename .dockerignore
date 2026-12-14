@@ -1,0 +1,11 @@
+.git
+.next
+.data
+node_modules
+dist
+coverage
+.env*
+*.log
+*.tsbuildinfo
+**/*.sqlite
+**/*.sqlite-*
