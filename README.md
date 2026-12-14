@@ -4,7 +4,7 @@
 
 Discfolio aims to help track physical and digital music collections and explore
 prices for LPs and CDs. Search MusicBrainz albums and save their standard
-editions to a local Library; price search has not been implemented yet.
+editions to a local Library or Wishlist; price search has not been implemented yet.
 
 ## Project documentation
 
@@ -19,8 +19,10 @@ editions to a local Library; price search has not been implemented yet.
 The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
 
-Wishlist is a placeholder. Search accepts combined artist and album words or
-separate advanced fields; open a result to record one or more owned formats.
+Search accepts combined artist and album words or separate advanced fields;
+open a result to record one or more owned formats or save a Wishlist entry.
+Wishlist formats are optional: an empty selection means any format is acceptable.
+Wishlist entries remain independent of ownership, including for owned formats.
 Digital means owned or downloaded music, not streaming access alone. Saved
 album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
@@ -120,9 +122,10 @@ and closes a connection on each check.
 
 ## Database schema
 
-The Library stores album metadata, album artist credits, and standard-edition
-owned formats locally. Removing an album's final entry deletes that metadata
-after confirmation.
+The Library and Wishlist store album metadata, album artist credits, and
+standard-edition owned and desired formats locally. Removing an album's final
+entry from either list deletes that metadata after confirmation. Apply the
+`002-create-wishlist` migration to existing databases before using Wishlist.
 
 Define entities with MikroORM's `defineEntity` and register them in
 [src/db/config.ts](src/db/config.ts). Generate and review schema changes with

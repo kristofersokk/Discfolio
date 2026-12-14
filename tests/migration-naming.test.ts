@@ -90,7 +90,7 @@ test('numbered migration is discovered and applied once', async () => {
         try {
             assert.deepEqual(
                 (await fresh.migrator.up()).map((item) => item.name),
-                ['001-create-library'],
+                ['001-create-library', '002-create-wishlist'],
             );
             assert.equal((await fresh.migrator.up()).length, 0);
         } finally {

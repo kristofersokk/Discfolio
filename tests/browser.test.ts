@@ -11,6 +11,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
+import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -118,11 +119,13 @@ test(
         let logs = '';
         let failures = 0;
         let failureStatus = 500;
+        let generation = 0;
         const requests: {
             at: number;
             query: string;
             offset: string;
             agent: string | undefined;
+            generation: number;
         }[] = [];
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
@@ -132,6 +135,7 @@ test(
                 query: url.searchParams.get('query') ?? '',
                 offset: url.searchParams.get('offset') ?? '',
                 agent: request.headers['user-agent'],
+                generation,
             });
             if (failures > 0) {
                 failures -= 1;
@@ -197,6 +201,10 @@ test(
                             name: '001-create-library',
                             class: Migration001CreateLibrary,
                         },
+                        {
+                            name: '002-create-wishlist',
+                            class: Migration002CreateWishlist,
+                        },
                     ],
                 },
             });
@@ -205,8 +213,9 @@ test(
             } finally {
                 await orm.close();
             }
-            const startApp = () =>
-                spawn(
+            const startApp = () => {
+                generation += 1;
+                return spawn(
                     process.execPath,
                     [join(root, 'scripts', 'browser-test-server.mjs')],
                     {
@@ -222,6 +231,7 @@ test(
                         stdio: ['ignore', 'pipe', 'pipe'],
                     },
                 );
+            };
             const attachLogs = (process: ChildProcess) => {
                 process.stdout?.on('data', (chunk: Buffer) => {
                     logs += chunk.toString();
@@ -559,6 +569,11 @@ test(
                 async () => {
                     await page.goto(`${base}/albums/${id(1)}`);
                     await visible(page, 'heading', 'Kid A');
+                    const owned = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
                     await page.setViewportSize({ width: 390, height: 844 });
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
@@ -571,17 +586,17 @@ test(
                         ),
                         true,
                     );
-                    await page.getByLabel('Vinyl/LP').focus();
+                    await owned.getByLabel('Vinyl/LP').focus();
                     await page.keyboard.press('Space');
                     assert.equal(
-                        await page.getByLabel('Vinyl/LP').isChecked(),
+                        await owned.getByLabel('Vinyl/LP').isChecked(),
                         true,
                     );
                     await page.evaluate(() => {
                         document.body.style.zoom = '';
                     });
                     await page.setViewportSize({ width: 1280, height: 900 });
-                    await page.getByLabel('CD', { exact: true }).check();
+                    await owned.getByLabel('CD', { exact: true }).check();
                     await page.route('**/api/library/**', async (route) => {
                         if (route.request().method() === 'PUT') {
                             await route.fulfill({
@@ -625,25 +640,25 @@ test(
                         .click();
                     await visible(page, 'heading', 'Kid A');
                     assert.equal(requests.length, catalogCount);
-                    await page.getByLabel('Vinyl/LP').uncheck();
-                    await page.getByLabel('Digital').check();
+                    await owned.getByLabel('Vinyl/LP').uncheck();
+                    await owned.getByLabel('Digital').check();
                     await (
                         await visible(page, 'button', 'Save changes')
                     ).click();
                     await page.getByText('Library updated.').waitFor();
                     await page.reload();
                     assert.equal(
-                        await page
+                        await owned
                             .getByLabel('CD', { exact: true })
                             .isChecked(),
                         true,
                     );
                     assert.equal(
-                        await page.getByLabel('Digital').isChecked(),
+                        await owned.getByLabel('Digital').isChecked(),
                         true,
                     );
-                    await page.getByLabel('CD', { exact: true }).uncheck();
-                    await page.getByLabel('Digital').uncheck();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    await owned.getByLabel('Digital').uncheck();
                     page.once('dialog', async (dialog) => {
                         assert.match(
                             dialog.message(),
@@ -656,13 +671,13 @@ test(
                     ).click();
                     await page.reload();
                     assert.equal(
-                        await page
+                        await owned
                             .getByLabel('CD', { exact: true })
                             .isChecked(),
                         true,
                     );
-                    await page.getByLabel('CD', { exact: true }).uncheck();
-                    await page.getByLabel('Digital').uncheck();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    await owned.getByLabel('Digital').uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await (
                         await visible(page, 'button', 'Save changes')
@@ -676,8 +691,208 @@ test(
                     failures = 0;
                 },
             );
+            await t.test(
+                'Wishlist persists and stays independent of Library while offline',
+                async () => {
+                    await page.goto(`${base}/albums/${id(1)}`);
+                    await visible(page, 'heading', 'Kid A');
+                    const owned = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await wish.getByLabel('Digital').focus();
+                    await page.keyboard.press('Space');
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    await page.keyboard.press('Space');
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned.getByText('Library updated.').waitFor();
+                    await wish.getByLabel('CD', { exact: true }).check();
+                    await wish.getByLabel('Vinyl/LP').check();
+                    await wish
+                        .getByRole('button', { name: 'Save Wishlist changes' })
+                        .click();
+                    await page.goto(`${base}/albums/${id(10)}`);
+                    await visible(page, 'heading', 'Another album');
+                    await page
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await page.getByText('Wishlist updated.').waitFor();
+                    await page.goto(`${base}/wishlist`);
+                    const cards = page
+                        .getByRole('list', { name: 'Wishlist albums' })
+                        .getByRole('link');
+                    await cards.first().waitFor();
+                    assert.equal(await cards.count(), 2);
+                    assert.match(
+                        await cards.nth(0).innerText(),
+                        /Another album.*Any format/su,
+                    );
+                    assert.match(
+                        await cards.nth(1).innerText(),
+                        /Kid A.*CD, Vinyl\/LP/su,
+                    );
+
+                    const exited = once(child!, 'exit');
+                    child!.kill();
+                    await exited;
+                    child = startApp();
+                    attachLogs(child);
+                    await waitForApp(base, child, () => logs);
+                    failures = 50;
+                    const catalogCount = requests.length;
+                    await page.goto(`${base}/wishlist`);
+                    await page.getByRole('link', { name: /Kid A/u }).click();
+                    await visible(page, 'heading', 'Kid A');
+                    assert.equal(
+                        await wish
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await owned
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await wish.getByLabel('Vinyl/LP').uncheck();
+                    await wish.getByLabel('Digital').check();
+                    await wish
+                        .getByRole('button', { name: 'Save Wishlist changes' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    await page.reload();
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await owned
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+
+                    let unexpectedDialog = false;
+                    const onDialog = async (
+                        dialog: import('playwright').Dialog,
+                    ) => {
+                        unexpectedDialog = true;
+                        await dialog.dismiss();
+                    };
+                    page.on('dialog', onDialog);
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned.getByText('Library updated.').waitFor();
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await wish
+                        .getByText('Album removed from Wishlist.')
+                        .waitFor();
+                    assert.equal(
+                        await owned
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                    page.off('dialog', onDialog);
+                    assert.equal(unexpectedDialog, false);
+
+                    page.once('dialog', async (dialog) => {
+                        assert.match(
+                            dialog.message(),
+                            /metadata and corrections will be deleted/u,
+                        );
+                        await dialog.dismiss();
+                    });
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await page.reload();
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .waitFor();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await wish
+                        .getByText('Album removed from Wishlist.')
+                        .waitFor();
+                    await page.goto(`${base}/wishlist`);
+                    assert.equal(
+                        await page
+                            .getByRole('link', { name: /Kid A/u })
+                            .count(),
+                        0,
+                    );
+                    assert.equal(requests.length, catalogCount);
+                    failures = 0;
+                },
+            );
             for (let index = 1; index < requests.length; index += 1) {
-                assert.ok(requests[index]!.at - requests[index - 1]!.at >= 950);
+                if (
+                    requests[index]!.generation ===
+                    requests[index - 1]!.generation
+                )
+                    assert.ok(
+                        requests[index]!.at - requests[index - 1]!.at >= 950,
+                    );
             }
             assert.ok(
                 (await readdir(config)).every((name) =>

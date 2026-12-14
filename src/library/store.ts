@@ -1,8 +1,12 @@
 import { MikroORM } from '@mikro-orm/sqlite';
 import { getAlbum } from '../catalog/musicbrainz.ts';
 import { createDatabaseConfig } from '../db/config.ts';
-import { AlbumEntity, StandardEditionEntity } from '../db/entities.ts';
-import type { OwnedFormat, SavedAlbum } from './schemas.ts';
+import {
+    AlbumEntity,
+    StandardEditionEntity,
+    WishlistEntryEntity,
+} from '../db/entities.ts';
+import type { OwnedFormat, SavedAlbum, WishedAlbum } from './schemas.ts';
 
 export class LibraryError extends Error {
     readonly status: number;
@@ -67,6 +71,47 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
     });
 }
 
+export async function listWishlist(): Promise<WishedAlbum[]> {
+    return withDatabase(async (orm) => {
+        const entries = await orm.em
+            .fork()
+            .getRepository(WishlistEntryEntity)
+            .findAll({ populate: ['album'] });
+        return entries
+            .map(({ album, formats }) => ({
+                id: album.id,
+                title: album.title,
+                artist: album.artist,
+                year: album.year ?? null,
+                credits: album.credits,
+                formats,
+            }))
+            .sort(
+                (a, b) =>
+                    a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+            );
+    });
+}
+
+export async function findWishedAlbum(id: string): Promise<WishedAlbum | null> {
+    return withDatabase(async (orm) => {
+        const entry = await orm.em
+            .fork()
+            .getRepository(WishlistEntryEntity)
+            .findOne({ album: id }, { populate: ['album'] });
+        if (!entry) return null;
+        const { album, formats } = entry;
+        return {
+            id: album.id,
+            title: album.title,
+            artist: album.artist,
+            year: album.year ?? null,
+            credits: album.credits,
+            formats,
+        };
+    });
+}
+
 export async function changeLibrary(
     id: string,
     change: {
@@ -75,11 +120,14 @@ export async function changeLibrary(
         confirmRemoval?: boolean | undefined;
     },
 ): Promise<SavedAlbum | null> {
-    const existing = await findSavedAlbum(id);
+    const [existing, wished] = await Promise.all([
+        findSavedAlbum(id),
+        findWishedAlbum(id),
+    ]);
     if (!existing && change.mode === 'replace') {
         throw new LibraryError('This album is not in your Library.', 404);
     }
-    const catalogAlbum = existing ? null : await getAlbum(id);
+    const catalogAlbum = existing || wished ? null : await getAlbum(id);
 
     return withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
@@ -89,30 +137,43 @@ export async function changeLibrary(
                 { populate: ['album'] },
             );
             if (!edition) {
-                if (!catalogAlbum) {
+                if (change.mode === 'replace') {
+                    throw new LibraryError(
+                        'This album is not in your Library.',
+                        404,
+                    );
+                }
+                const albums = em.getRepository(AlbumEntity);
+                let album = await albums.findOne({ id });
+                if (!album && !catalogAlbum) {
                     throw new LibraryError(
                         'This album changed. Please reload and try again.',
                         409,
                     );
                 }
-                const album = em
-                    .getRepository(AlbumEntity)
-                    .create(catalogAlbum);
+                if (!album && catalogAlbum) {
+                    album = albums.create(catalogAlbum);
+                    em.persist(album);
+                }
+                if (!album) throw new LibraryError('Album unavailable.', 409);
                 edition = editions.create({ album, formats: change.formats });
-                em.persist([album, edition]);
+                em.persist(edition);
             } else {
                 const formats =
                     change.mode === 'add'
                         ? [...new Set([...edition.formats, ...change.formats])]
                         : change.formats;
                 if (formats.length === 0) {
-                    if (!change.confirmRemoval) {
+                    const wish = await em
+                        .getRepository(WishlistEntryEntity)
+                        .findOne({ album: id });
+                    if (!wish && !change.confirmRemoval) {
                         throw new LibraryError(
                             'Confirm removal of this album and its locally stored metadata and corrections.',
                             409,
                         );
                     }
-                    em.remove(edition.album);
+                    em.remove(wish ? edition : edition.album);
                     await em.flush();
                     return null;
                 }
@@ -120,6 +181,84 @@ export async function changeLibrary(
             }
             await em.flush();
             const { album, formats } = edition;
+            return {
+                id: album.id,
+                title: album.title,
+                artist: album.artist,
+                year: album.year ?? null,
+                credits: album.credits,
+                formats,
+            };
+        }),
+    );
+}
+
+export async function changeWishlist(
+    id: string,
+    change:
+        | { action: 'save'; formats: OwnedFormat[] }
+        | { action: 'remove'; confirmRemoval?: boolean | undefined },
+): Promise<WishedAlbum | null> {
+    const [existing, owned] = await Promise.all([
+        findWishedAlbum(id),
+        findSavedAlbum(id),
+    ]);
+    if (!existing && change.action === 'remove') {
+        throw new LibraryError('This album is not on your Wishlist.', 404);
+    }
+    const catalogAlbum =
+        existing || owned || change.action === 'remove'
+            ? null
+            : await getAlbum(id);
+
+    return withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const entries = em.getRepository(WishlistEntryEntity);
+            let entry = await entries.findOne(
+                { album: id },
+                { populate: ['album'] },
+            );
+            if (change.action === 'remove') {
+                if (!entry) {
+                    throw new LibraryError(
+                        'This album is not on your Wishlist.',
+                        404,
+                    );
+                }
+                const libraryEntry = await em
+                    .getRepository(StandardEditionEntity)
+                    .findOne({ album: id });
+                if (!libraryEntry && !change.confirmRemoval) {
+                    throw new LibraryError(
+                        'Confirm removal of this album and its locally stored metadata and corrections.',
+                        409,
+                    );
+                }
+                em.remove(libraryEntry ? entry : entry.album);
+                await em.flush();
+                return null;
+            }
+            if (!entry) {
+                const albums = em.getRepository(AlbumEntity);
+                let album = await albums.findOne({ id });
+                if (!album && !catalogAlbum) {
+                    throw new LibraryError(
+                        'This album changed. Please reload and try again.',
+                        409,
+                    );
+                }
+                if (!album && catalogAlbum) {
+                    album = albums.create(catalogAlbum);
+                    em.persist(album);
+                }
+                if (!album) throw new LibraryError('Album unavailable.', 409);
+                entry = entries.create({ album, formats: change.formats });
+                em.persist(entry);
+            } else {
+                entry.formats = change.formats;
+            }
+            await em.flush();
+            const { album, formats } = entry;
             return {
                 id: album.id,
                 title: album.title,

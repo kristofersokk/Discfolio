@@ -22,3 +22,12 @@ export const StandardEditionEntity = defineEntity({
         formats: p.json<OwnedFormat[]>(),
     },
 });
+
+export const WishlistEntryEntity = defineEntity({
+    name: 'WishlistEntry',
+    tableName: 'wishlist_entries',
+    properties: {
+        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
+        formats: p.json<OwnedFormat[]>(),
+    },
+});

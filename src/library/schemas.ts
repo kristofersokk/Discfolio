@@ -17,16 +17,25 @@ export const artistCreditSchema = z.object({
     joinPhrase: z.string(),
 });
 
-export const savedAlbumSchema = z.object({
+const albumMetadataSchema = z.object({
     id: albumIdSchema,
     title: z.string(),
     artist: z.string(),
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
+});
+
+export const savedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema).min(1),
 });
 
 export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
+
+export const wishedAlbumSchema = albumMetadataSchema.extend({
+    formats: z.array(ownedFormatSchema),
+});
+
+export type WishedAlbum = z.infer<typeof wishedAlbumSchema>;
 
 export const libraryChangeSchema = z
     .object({
@@ -40,3 +49,19 @@ export const libraryChangeSchema = z
     .refine((value) => value.mode !== 'add' || value.formats.length > 0, {
         message: 'Choose at least one owned format.',
     });
+
+export const wishlistChangeSchema = z.discriminatedUnion('action', [
+    z.object({
+        action: z.literal('save'),
+        formats: z
+            .array(ownedFormatSchema)
+            .max(4)
+            .refine((formats) => new Set(formats).size === formats.length, {
+                message: 'Select each format only once.',
+            }),
+    }),
+    z.object({
+        action: z.literal('remove'),
+        confirmRemoval: z.boolean().optional(),
+    }),
+]);

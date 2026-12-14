@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
+import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -56,6 +57,10 @@ try {
                 {
                     name: '001-create-library',
                     class: Migration001CreateLibrary,
+                },
+                {
+                    name: '002-create-wishlist',
+                    class: Migration002CreateWishlist,
                 },
             ],
         },
@@ -112,6 +117,12 @@ try {
     await start();
     let response = await update(['vinyl', 'cd']);
     assert.equal(response.status, 200, await response.text());
+    response = await fetch(`${base}/api/wishlist/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', formats: [] }),
+    });
+    assert.equal(response.status, 200, await response.text());
     await stop();
     await close(catalog);
     await start();
@@ -122,7 +133,17 @@ try {
     assert.deepEqual(albums[0].formats, ['vinyl', 'cd']);
     response = await update(['digital'], 'replace');
     assert.equal(response.status, 200, await response.text());
-    console.log('Standalone Library persistence and offline editing passed.');
+    response = await fetch(`${base}/api/wishlist`);
+    assert.deepEqual((await response.json())[0].formats, []);
+    response = await fetch(`${base}/api/wishlist/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', formats: ['cd'] }),
+    });
+    assert.equal(response.status, 200, await response.text());
+    console.log(
+        'Standalone Library and Wishlist persistence and offline editing passed.',
+    );
 } finally {
     await stop();
     if (catalog.listening) await close(catalog);
