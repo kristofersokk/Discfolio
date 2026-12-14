@@ -1,9 +1,41 @@
 # Discfolio glossary
 
-This glossary holds agreed terms for physical music collections and pricing.
+This glossary holds agreed terms for music collections and pricing.
 Use the terms consistently in conversation, documentation, and code, and
 update them as understanding evolves.
 
 ## Language
 
-No domain terms have been agreed yet.
+**Album**:
+A musical work that can have multiple **Editions**.
+
+**Artist**:
+A person, group, or other entity associated with music.
+
+**Album artist**:
+An **Artist** credited to an **Album** as a whole, alone or with other artists.
+
+**Edition**:
+A version of an **Album**, such as a standard, deluxe, or anniversary version,
+which can have been released in multiple **Formats**.
+
+**Standard edition**:
+The ordinary **Edition** of an **Album**, rather than a named variant.
+
+**Format**:
+A way an **Edition** is held or released, such as vinyl, CD, digital, or
+cassette. Digital ownership means owned or downloaded music, not streaming
+subscription access alone.
+
+**Release**:
+A particular issuing of an **Album**, which can differ from another release by
+format, country, label, or other details. Multiple releases can correspond to
+one **Edition**.
+
+**Library**:
+The collection of **Editions** for which a person has recorded one or more
+owned **Formats**.
+
+**Wishlist**:
+The collection of **Editions** a person wants, optionally specifying desired
+**Formats**. An edition can be on the wishlist and in the **Library**.

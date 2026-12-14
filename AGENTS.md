@@ -15,3 +15,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Agent skills
+
+### Issue tracker
+
+For issues and specs, use local Markdown. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+For triage, use the configured status strings. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+For domain work, use the single-context glossary and decisions. See `docs/agents/domain.md`.

@@ -10,27 +10,110 @@ The application is a Next.js scaffold with a landing page, a health endpoint,
 and a SQLite connectivity check. Collection tracking and price search are not
 implemented.
 
-## Areas to explore
+## Planned collection prototype
 
-These are themes, not a committed order or feature list.
+These are agreed outcomes for a single-user, self-hosted prototype, not yet
+implemented. Accounts and shared libraries are out of scope.
 
-### Collection tracking
+### Navigation and search
 
-- Outcome to explore: a useful way to represent and track physical music.
-- Scope and success criteria: not yet decided.
+- Start on Library, with sidebar navigation to Library, Wishlist, and Search;
+  collapse navigation on narrow screens. Open an album's shared detail view
+  from search or either list.
+- Search has Album and Artist tabs, with Album selected by default. Album
+  search accepts partial artist and album words together in either order, with
+  optional separate fields. Artist search accepts partial names and aliases.
+  Carry the default search text between tabs; when switching from advanced
+  album search, use its artist field and restore both fields on return.
+- Search on Enter or after a one-second pause, and allow loading more results.
+  Respect MusicBrainz API rate limits independently of the search debounce.
+  Show album title, artist, year when known, and available artwork. Show
+  identifying details for artists when available. Make failures and rate
+  limits clear and offer retry; saved lists remain usable.
+- Search and artist pages include album-type release groups, including live,
+  compilation, unofficial, and bootleg albums, but exclude singles, EPs, and
+  groups containing only pseudo-releases. Identify albums and artists by their
+  MusicBrainz IDs, not matching names alone.
 
-### Price discovery
+### Artist browsing
 
-- Outcome to explore: a useful way to find prices for LPs and CDs.
-- Scope, price sources, and success criteria: not yet decided.
+- Open an artist page from artist search or an identifiable album artist
+  credit, including individual credits on collaborations. Show albums credited
+  to that artist as a whole, including collaborations, but not albums linked
+  only through band membership, production, or individual track performance.
+- Open any listed album in the shared album detail view. Mark albums with
+  library or wishlist entries without implying all editions or formats are
+  owned. Returning from an album preserves the artist page's loaded list and
+  position.
+- Show albums oldest-first by release year, alphabetically within a year, with
+  unknown years last and alphabetically ordered. Automatically load remaining
+  catalog pages while the artist page is open, showing progress and re-sorting
+  the visible incomplete list as results arrive.
+- Save artist identities with saved album credits. Offline, show matching saved
+  albums and clearly indicate that the discography is incomplete. Also show
+  eligible saved albums absent from the completed catalog result as saved-only;
+  incomplete or failed loading must not imply catalog absence.
+
+### Albums, editions, and formats
+
+- An album has one standard edition and may have named editions such as deluxe
+  or anniversary. Hide the standard edition label. Named editions use free
+  text and are unique within an album, ignoring case and surrounding spaces.
+- An edition can span releases in multiple formats; a specific pressing,
+  country, or catalog number is not required to save it. Suggest editions from
+  MusicBrainz metadata, leave uncertain matches unclassified, and let the user
+  confirm or correct them. Permit manually named editions and allow release
+  associations to be corrected later.
+- Load large release and edition lists incrementally, indicating when they are
+  incomplete. Reassigning a source release moves its catalog-derived format
+  evidence, not the user's ownership or wishes.
+- Support vinyl/LP, CD, digital, and cassette. Digital ownership excludes
+  streaming subscription access alone. A known released format is not a claim
+  that it is currently for sale; missing evidence means unknown, not
+  unavailable. Users can add or correct their own format evidence, and
+  incomplete catalog data must not prevent recording an owned format.
+- Prefer edition-specific artwork where known, otherwise use album artwork.
+  Covers can be representative rather than an exact match for a copy.
+
+### Library and wishlist
+
+- Group saved editions under their albums, ordered alphabetically by album
+  title. Each edition has at most one entry in each list. Renaming an edition
+  affects both lists; reject conflicting edition names rather than merging.
+- Record one or more owned formats per library edition. Adding formats keeps
+  existing ownership; removing the last owned format removes that edition
+  from the library without changing its wishlist entry.
+- A wishlist entry can specify multiple desired formats or accept any format.
+  Its selections record interest without defining whether one or all formats
+  are required. Re-adding an existing wish opens its selections for editing.
+- An edition can be in both lists, and a desired format can already be owned.
+  Ownership does not automatically remove or change a wish.
+
+### Persistence and offline use
+
+- Keep saved entries and metadata locally so they remain browsable and editable
+  without MusicBrainz. Refresh source metadata only on request, preserving
+  manual edition corrections and format evidence.
+- Cache artwork only for albums stored locally, not unsaved search results.
+  Retain unlisted edition metadata while another edition of the album remains
+  saved. Warn before removing the final library or wishlist entry: doing so
+  removes the album's local metadata, edition corrections, and cached artwork.
+
+### Deferred
+
+Price discovery, MP3 CDs, other unsupported formats, tracklists, artist
+following, artist biographies and photos, notes, ratings, acquisition dates,
+purchase prices, list sorting and filtering controls, and an edition-merge tool
+are outside this first workflow. New albums initially come from MusicBrainz;
+manual edition creation is supported, but fully manual album creation is
+deferred.
 
 ## Open questions
 
-- What is the smallest end-to-end workflow worth prototyping first?
-- How should a release, a physical copy, and a collection relate?
 - Which price sources are available and appropriate for the prototype?
+- Which additional formats, copy-level details, and collection features are
+  worth adding after the first workflow?
 
-When a theme is ready for implementation, define its scope, exclusions, and
-success criteria here. Break work into short checklists if useful, and remove
-or update them as the plan changes. Record significant trade-offs in
+Break implementation into short checklists if useful, and remove or update
+them as the plan changes. Record significant trade-offs in
 [decisions](decisions/README.md).
