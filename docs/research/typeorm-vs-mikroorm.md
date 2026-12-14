@@ -28,14 +28,14 @@ linked here. **Local** = observed in this repo. **Inference** = my reasoning.
 
 ## Local facts that drive the comparison
 
-| Local fact | Why it matters |
-| --- | --- |
-| `package.json`: `"type": "module"`, `engines.node` `26.x`, TypeScript `^7.0.2` (7.0.2 installed), Next `^16.5.1` (16.5.1 installed), no DB dependency. | Both ORMs' engine ranges include Node 26 (see "Versions"). ESM matters for the MikroORM and CLI notes. |
-| `tsconfig.json`: `erasableSyntaxOnly`, `noEmit`, `isolatedModules`, `target: es2024`, `strict`, `exactOptionalPropertyTypes`. No `experimentalDecorators` or `emitDecoratorMetadata`. | Legacy decorators and decorator metadata are off. `erasableSyntaxOnly` is aimed at Node's TypeScript type stripping. |
-| `npm test` runs `node --test tests/health.test.ts tests/standalone.test.ts`, so tests run TypeScript directly under Node. | Direct Node execution is a separate compile path from Next.js. |
-| Test evidence supplied for this task: on Node v26.15.0, `@entity class Example {}` fails with `SyntaxError`. | **Local fact:** decorated entity files cannot be imported by `node --test` here. Any test that imports them needs another loader or compile step. |
-| `next.config.ts`: `output: "standalone"`; Docker runs `node server.js` on `node:26-slim`, DB at `$DISCFOLIO_CONFIG_DIR` (`/config` volume). | Native driver tracing and migration timing matter (see "Next.js and operations"). |
-| `src/app/api/health/route.ts` uses `node:sqlite` `DatabaseSync` with `runtime = "nodejs"`. | The current SQLite access path is the built-in driver. |
+| Local fact                                                                                                                                                                            | Why it matters                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`: `"type": "module"`, `engines.node` `26.x`, TypeScript `^7.0.2` (7.0.2 installed), Next `^16.5.1` (16.5.1 installed), no DB dependency.                                | Both ORMs' engine ranges include Node 26 (see "Versions"). ESM matters for the MikroORM and CLI notes.                                            |
+| `tsconfig.json`: `erasableSyntaxOnly`, `noEmit`, `isolatedModules`, `target: es2024`, `strict`, `exactOptionalPropertyTypes`. No `experimentalDecorators` or `emitDecoratorMetadata`. | Legacy decorators and decorator metadata are off. `erasableSyntaxOnly` is aimed at Node's TypeScript type stripping.                              |
+| `npm test` runs `node --test tests/health.test.ts tests/standalone.test.ts`, so tests run TypeScript directly under Node.                                                             | Direct Node execution is a separate compile path from Next.js.                                                                                    |
+| Test evidence supplied for this task: on Node v26.15.0, `@entity class Example {}` fails with `SyntaxError`.                                                                          | **Local fact:** decorated entity files cannot be imported by `node --test` here. Any test that imports them needs another loader or compile step. |
+| `next.config.ts`: `output: "standalone"`; Docker runs `node server.js` on `node:26-slim`, DB at `$DISCFOLIO_CONFIG_DIR` (`/config` volume).                                           | Native driver tracing and migration timing matter (see "Next.js and operations").                                                                 |
+| `src/app/api/health/route.ts` uses `node:sqlite` `DatabaseSync` with `runtime = "nodejs"`.                                                                                            | The current SQLite access path is the built-in driver.                                                                                            |
 
 Distinction to keep: Node-run tests and scripts, and the Next.js build, are
 separate compilers. I verified that Node rejects decorator syntax. I did **not**
@@ -44,11 +44,11 @@ verify that `next build` compiles decorated entities in this repo
 
 ## Versions (npm registry, 2026-12-14)
 
-| Package | Latest | Engines | Notes |
-| --- | --- | --- | --- |
-| `typeorm` | 1.1.4 (2026-12-03) | `^20.19.0 \|\| ^22.13.0 \|\| >=24.11.0` | Dependencies include `reflect-metadata`. `better-sqlite3` (`^12 \|\| ^13`) is an optional peer. `exports` has `import` and `require`. |
-| `@mikro-orm/core`, `/sqlite`, `/sql`, `/migrations`, `/cli`, `/decorators` | 7.2.14 (2026-12-12) | `>= 22.17.0` | `@mikro-orm/sqlite` depends directly on `better-sqlite3` 13.2.0, `kysely` and `@mikro-orm/sql`. It is `"type": "module"`. `@mikro-orm/better-sqlite` is the v6 name (latest tag 6.6.14). |
-| `better-sqlite3` | 13.2.0 (2026-11-14) | `>=22` | Per-platform prebuild entries in `exports`, `gypfile: false`. |
+| Package                                                                    | Latest              | Engines                                 | Notes                                                                                                                                                                                    |
+| -------------------------------------------------------------------------- | ------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typeorm`                                                                  | 1.1.4 (2026-12-03)  | `^20.19.0 \|\| ^22.13.0 \|\| >=24.11.0` | Dependencies include `reflect-metadata`. `better-sqlite3` (`^12 \|\| ^13`) is an optional peer. `exports` has `import` and `require`.                                                    |
+| `@mikro-orm/core`, `/sqlite`, `/sql`, `/migrations`, `/cli`, `/decorators` | 7.2.14 (2026-12-12) | `>= 22.17.0`                            | `@mikro-orm/sqlite` depends directly on `better-sqlite3` 13.2.0, `kysely` and `@mikro-orm/sql`. It is `"type": "module"`. `@mikro-orm/better-sqlite` is the v6 name (latest tag 6.6.14). |
+| `better-sqlite3`                                                           | 13.2.0 (2026-11-14) | `>=22`                                  | Per-platform prebuild entries in `exports`, `gypfile: false`.                                                                                                                            |
 
 Sources: https://registry.npmjs.org/typeorm,
 https://registry.npmjs.org/@mikro-orm/sqlite,
@@ -58,13 +58,13 @@ https://cdn.jsdelivr.net/npm/better-sqlite3@13.2.0/package.json.
 
 ## Entity definitions: decorators versus alternatives
 
-| | TypeORM 1.1 | MikroORM 7.2 |
-| --- | --- | --- |
-| Primary documented style | `@Entity`, `@Column`, `@PrimaryGeneratedColumn` classes [T-entities]. | Docs offer `defineEntity` (recommended, "without decorators") or decorated classes [M-defining][M-define-entity]. |
-| Decorator settings | Getting-started says to enable `experimentalDecorators` and `emitDecoratorMetadata`, and to import `reflect-metadata` [T-start]. | Two decorator families. Legacy needs `experimentalDecorators` (plus `emitDecoratorMetadata` only with reflect-metadata). ES-spec decorators need no TS config but cannot use metadata reflection [M-decorators]. |
-| Decorator-free option | `EntitySchema` with `columns` and `relations` objects, optionally typed with an interface [T-schema]. | `defineEntity` with `p.*` builders and `defineEntity` + class (`setClass`) for methods and inferred types [M-define-entity]. |
-| Type safety of the non-decorator path | `EntitySchema<Interface>` is checked against a hand-written interface [T-schema]. | `InferEntity<typeof Schema>` or `Schema.class` derive the type from the definition [M-define-entity]. |
-| Standard (TC39) decorators | Docs give no ES-decorator setup. A 2018 issue about TC39 decorators is still open [T-issue-2968]. | Supported via `@mikro-orm/decorators/es` [M-decorators]. |
+|                                       | TypeORM 1.1                                                                                                                      | MikroORM 7.2                                                                                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary documented style              | `@Entity`, `@Column`, `@PrimaryGeneratedColumn` classes [T-entities].                                                            | Docs offer `defineEntity` (recommended, "without decorators") or decorated classes [M-defining][M-define-entity].                                                                                                |
+| Decorator settings                    | Getting-started says to enable `experimentalDecorators` and `emitDecoratorMetadata`, and to import `reflect-metadata` [T-start]. | Two decorator families. Legacy needs `experimentalDecorators` (plus `emitDecoratorMetadata` only with reflect-metadata). ES-spec decorators need no TS config but cannot use metadata reflection [M-decorators]. |
+| Decorator-free option                 | `EntitySchema` with `columns` and `relations` objects, optionally typed with an interface [T-schema].                            | `defineEntity` with `p.*` builders and `defineEntity` + class (`setClass`) for methods and inferred types [M-define-entity].                                                                                     |
+| Type safety of the non-decorator path | `EntitySchema<Interface>` is checked against a hand-written interface [T-schema].                                                | `InferEntity<typeof Schema>` or `Schema.class` derive the type from the definition [M-define-entity].                                                                                                            |
+| Standard (TC39) decorators            | Docs give no ES-decorator setup. A 2018 issue about TC39 decorators is still open [T-issue-2968].                                | Supported via `@mikro-orm/decorators/es` [M-decorators].                                                                                                                                                         |
 
 Assessment for this repo:
 
@@ -133,14 +133,14 @@ sqlite-options.md.
 
 ## Migrations and production operation
 
-| | TypeORM | MikroORM |
-| --- | --- | --- |
-| Generate from entity diff | `typeorm migration:generate -d <datasource>` writes `up`/`down` SQL; exits `1` if no changes [T-gen]. | `mikro-orm migration:create` writes a class with `up()` and `down()`, plus a schema snapshot used for later diffs [M-migrations]. |
-| Run | `typeorm migration:run -d <datasource>`. Docs say run/revert only work on `.js`, so compile first or use `ts-node` (`typeorm-ts-node-esm`) [T-exec]. | `migration:up`; CLI uses `tsx` for TS files automatically if installed [M-migrations]. Or `orm.migrator.up()` from your own script [M-migrations]. |
-| Production files | Compiled JS migrations. | `migrations.path` (JS) with `pathTs` (TS) [M-migrations]. `migrationsList` for bundled apps [M-migrations]. |
-| Transactions | Not covered in the pages I read. | Each migration in a transaction by default, all wrapped in one master transaction (`allOrNothing`) [M-migrations]. |
-| Safety knobs | `synchronize: true` is described as unsafe for production [T-why]. | `safe`, `dropTables: false`, `migration:check`, `migration:pending` [M-migrations]. Schema generator also covers prototyping [M-sql]. |
-| Tracking table | Not covered in the pages I read. | `mikro_orm_migrations` by default [M-migrations]. |
+|                           | TypeORM                                                                                                                                              | MikroORM                                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generate from entity diff | `typeorm migration:generate -d <datasource>` writes `up`/`down` SQL; exits `1` if no changes [T-gen].                                                | `mikro-orm migration:create` writes a class with `up()` and `down()`, plus a schema snapshot used for later diffs [M-migrations].                  |
+| Run                       | `typeorm migration:run -d <datasource>`. Docs say run/revert only work on `.js`, so compile first or use `ts-node` (`typeorm-ts-node-esm`) [T-exec]. | `migration:up`; CLI uses `tsx` for TS files automatically if installed [M-migrations]. Or `orm.migrator.up()` from your own script [M-migrations]. |
+| Production files          | Compiled JS migrations.                                                                                                                              | `migrations.path` (JS) with `pathTs` (TS) [M-migrations]. `migrationsList` for bundled apps [M-migrations].                                        |
+| Transactions              | Not covered in the pages I read.                                                                                                                     | Each migration in a transaction by default, all wrapped in one master transaction (`allOrNothing`) [M-migrations].                                 |
+| Safety knobs              | `synchronize: true` is described as unsafe for production [T-why].                                                                                   | `safe`, `dropTables: false`, `migration:check`, `migration:pending` [M-migrations]. Schema generator also covers prototyping [M-sql].              |
+| Tracking table            | Not covered in the pages I read.                                                                                                                     | `mikro_orm_migrations` by default [M-migrations].                                                                                                  |
 
 Notes:
 
@@ -164,12 +164,12 @@ Notes:
 
 ## SQLite drivers: `node:sqlite` versus `better-sqlite3`
 
-| Question | TypeORM 1.1.4 | MikroORM 7.2.14 |
-| --- | --- | --- |
-| Documented Node SQLite driver | `better-sqlite3` and `sql.js` [T-sqlite]. | `@mikro-orm/sqlite`, which wraps `better-sqlite3`; also `libsql` and `sql-js` [M-sql]. |
-| `node:sqlite` support | **None found.** Published driver folders are only `better-sqlite3` and `sqlite-abstract` (file listing of the 1.1.4 package), and the request issue #11164 is open, last updated 2026-12-07 [T-issue-11164]. | **Present in package source, not in docs I read.** `@mikro-orm/sql@7.2.14` exports `NodeSqliteDialect`, a Kysely dialect that wraps `node:sqlite` `DatabaseSync` [M-nodedialect]. It was added by merged PR #7204 [M-pr-7204]. `BaseSqliteConnection` throws unless a dialect is supplied via `driverOptions` [M-baseconn]. |
-| Docs mention it | No. | I found no `node:sqlite` mention on the docs pages I checked (migrations, deployment, repositories, schema generator, transpilers, first-entity, usage-with-sql). |
-| Driver options | `enableWAL`, `timeout` (default 5000), `prepareDatabase`, `statementCacheSize` [T-sqlite]. | Native client via `getNativeClient()`. The README example uses `driverOptions: new NodeSqliteDialect(':memory:')` [M-pr-7204]. |
+| Question                      | TypeORM 1.1.4                                                                                                                                                                                                | MikroORM 7.2.14                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documented Node SQLite driver | `better-sqlite3` and `sql.js` [T-sqlite].                                                                                                                                                                    | `@mikro-orm/sqlite`, which wraps `better-sqlite3`; also `libsql` and `sql-js` [M-sql].                                                                                                                                                                                                                                      |
+| `node:sqlite` support         | **None found.** Published driver folders are only `better-sqlite3` and `sqlite-abstract` (file listing of the 1.1.4 package), and the request issue #11164 is open, last updated 2026-12-07 [T-issue-11164]. | **Present in package source, not in docs I read.** `@mikro-orm/sql@7.2.14` exports `NodeSqliteDialect`, a Kysely dialect that wraps `node:sqlite` `DatabaseSync` [M-nodedialect]. It was added by merged PR #7204 [M-pr-7204]. `BaseSqliteConnection` throws unless a dialect is supplied via `driverOptions` [M-baseconn]. |
+| Docs mention it               | No.                                                                                                                                                                                                          | I found no `node:sqlite` mention on the docs pages I checked (migrations, deployment, repositories, schema generator, transpilers, first-entity, usage-with-sql).                                                                                                                                                           |
+| Driver options                | `enableWAL`, `timeout` (default 5000), `prepareDatabase`, `statementCacheSize` [T-sqlite].                                                                                                                   | Native client via `getNativeClient()`. The README example uses `driverOptions: new NodeSqliteDialect(':memory:')` [M-pr-7204].                                                                                                                                                                                              |
 
 Practical reading:
 
@@ -238,12 +238,12 @@ Practical reading:
 
 ## Complexity and downsides
 
-| | TypeORM | MikroORM |
-| --- | --- | --- |
-| Setup weight | `typeorm` + `reflect-metadata` + `better-sqlite3`; legacy decorator flags if using decorators; CLI TS strategy. | `@mikro-orm/core` + `/sqlite` + `/migrations` + `/cli` (+ `tsx` for the CLI); config file; `EntityManager` discipline. |
-| Concepts to learn | DataSource, repositories, QueryBuilder, subscribers. | Unit of work, identity map, `EntityManager` forks, `Ref`/`Loaded`, discovery. |
+|                   | TypeORM                                                                                                                                                                                       | MikroORM                                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup weight      | `typeorm` + `reflect-metadata` + `better-sqlite3`; legacy decorator flags if using decorators; CLI TS strategy.                                                                               | `@mikro-orm/core` + `/sqlite` + `/migrations` + `/cli` (+ `tsx` for the CLI); config file; `EntityManager` discipline.                                                                                                                  |
+| Concepts to learn | DataSource, repositories, QueryBuilder, subscribers.                                                                                                                                          | Unit of work, identity map, `EntityManager` forks, `Ref`/`Loaded`, discovery.                                                                                                                                                           |
 | Notable downsides | Decorator metadata path is the documented norm, which conflicts with Node type stripping and the repo's compiler flags. No `node:sqlite`. Large multi-database surface for a SQLite-only app. | Larger conceptual model than a DAO app needs. `node:sqlite` bridge is undocumented in the docs I read. Class-name mangling reports under Turbopack (decorated entities). Several packages must stay at the same version (all `7.2.14`). |
-| Maturity signals | `1.1.4` on 2026-12-03; 1.0 milestone closed 2026-07-15 [T-issue-11024]. Recent release notes show CI on Node 26 and a TS 6 build [T-release]. | Frequent 7.2.x releases; `engines >= 22.17`. |
+| Maturity signals  | `1.1.4` on 2026-12-03; 1.0 milestone closed 2026-07-15 [T-issue-11024]. Recent release notes show CI on Node 26 and a TS 6 build [T-release].                                                 | Frequent 7.2.x releases; `engines >= 22.17`.                                                                                                                                                                                            |
 
 ## Recommendation for this prototype
 
@@ -290,6 +290,7 @@ Do these in a throwaway branch before any adoption:
 ## Sources
 
 TypeORM
+
 - [T-start] https://typeorm.io/docs/getting-started/
 - [T-entities] https://typeorm.io/docs/entity/entities/
 - [T-schema] https://typeorm.io/docs/entity/separating-entity-definition/
@@ -305,6 +306,7 @@ TypeORM
 - [npm-typeorm] https://cdn.jsdelivr.net/npm/typeorm@1.1.4/package.json
 
 MikroORM
+
 - [M-defining] https://mikro-orm.io/docs/defining-entities
 - [M-define-entity] https://mikro-orm.io/docs/define-entity
 - [M-decorators] https://mikro-orm.io/docs/using-decorators
@@ -320,6 +322,7 @@ MikroORM
 - [M-issue-8208] https://github.com/mikro-orm/mikro-orm/issues/8208
 
 Next.js, TypeScript, Node
+
 - [N-issue-96574] https://github.com/vercel/next.js/issues/96574
 - [N-pr-100981] https://github.com/vercel/next.js/pull/100981
 - [TS-pr-2343] https://github.com/microsoft/typescript-go/pull/2343

@@ -33,7 +33,7 @@ with Search and Wishlist accessible from the sidebar.
 4. As a collector, I want a shared album detail view from search and both lists, so that I manage an album consistently.
 5. As a collector, I want to search MusicBrainz, so that I can find albums without entering their metadata manually.
 6. As a collector, I want one default search field, so that I can enter artist and album words together.
-7. As a collector, I want partial words from an artist and album to match in either order, so that a query such as `radio kid` can find Radiohead's *Kid A*.
+7. As a collector, I want partial words from an artist and album to match in either order, so that a query such as `radio kid` can find Radiohead's _Kid A_.
 8. As a collector, I want optional separate artist and album fields, so that I can refine a search.
 9. As a collector, I want a search to run after I pause typing for one second, so that results update without a request for every keystroke.
 10. As a collector, I want Enter to submit a search, so that I do not have to wait for the pause.

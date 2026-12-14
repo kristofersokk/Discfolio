@@ -11,6 +11,8 @@ scaffold; collection tracking and price search have not been implemented yet.
 - [Glossary](docs/glossary.md): agreed domain terminology.
 - [Architecture](docs/architecture.md): the current system.
 - [Decisions](docs/decisions/README.md): significant decisions and their rationale.
+- [Development conventions](docs/conventions.md): coding, testing, accessibility,
+  and database practices.
 
 The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
@@ -47,6 +49,9 @@ npm start
 Oxlint checks JavaScript and TypeScript, including React and Next.js rules.
 Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
 fixes. Both run independently of the Next.js build.
+
+GitHub Actions runs formatting, linting, type checking, tests, and a production
+build on pushes and pull requests.
 
 For local production runs, `npm start` copies `public` and `.next/static` into
 the standalone output before starting the server.
