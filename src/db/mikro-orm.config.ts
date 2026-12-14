@@ -1,3 +1,3 @@
-import { createDatabaseConfig } from "./config.ts";
+import { createDatabaseConfig } from './config.ts';
 
 export default createDatabaseConfig();

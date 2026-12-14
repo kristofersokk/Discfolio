@@ -3,8 +3,8 @@
 [![CI](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml)
 
 Discfolio aims to help track physical and digital music collections and explore
-prices for LPs and CDs. It is currently a Next.js and Tailwind CSS application
-scaffold; collection tracking and price search have not been implemented yet.
+prices for LPs and CDs. It currently supports searching MusicBrainz albums;
+collection tracking and price search have not been implemented yet.
 
 ## Project documentation
 
@@ -19,6 +19,21 @@ scaffold; collection tracking and price search have not been implemented yet.
 The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
 
+Library and Wishlist are placeholders. Search accepts combined artist and album
+words or separate advanced fields; open a result for its album detail page.
+Unsaved cover art is requested directly from the Cover Art Archive by the
+browser, not stored in an application artwork cache.
+
+The endpoint accepts `GET /api/albums/search?q=artist+album` or separate
+`artist` and `album` parameters. Its response contains `albums` and a
+`nextOffset` for requesting another page. Requests are rate-limited together
+within the application server process and retry transient throttling with
+backoff. Other applications sharing the same public IP can still trigger
+MusicBrainz throttling.
+
+For isolated integration tests, `DISCFOLIO_MUSICBRAINZ_URL` can point to a
+controlled MusicBrainz-compatible API root instead of the public service.
+
 After a grilling session, once the shared understanding is confirmed, capture
 agreed outcomes and important open questions in the relevant documents above.
 Keep the interview tree temporary unless a lasting record is useful.
@@ -31,6 +46,7 @@ Keep the interview tree temporary unless a lasting record is useful.
 
 ```sh
 npm ci
+npx playwright install chromium
 npm run dev
 ```
 
@@ -53,7 +69,11 @@ Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
 fixes. Both run independently of the Next.js build.
 
 GitHub Actions runs formatting, linting, type checking, tests, and a production
-build on pushes and pull requests.
+build on pushes and pull requests. `npm test` discovers tests automatically,
+including browser tests that start an isolated application with a temporary
+database and mocked catalog and artwork services. On Linux, Playwright may
+also require system libraries; `npx playwright install --with-deps chromium`
+installs them.
 
 For local production runs, `npm start` copies `public` and `.next/static` into
 the standalone output before starting the server.

@@ -1,0 +1,556 @@
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { cp, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const id = (number: number) =>
+    `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
+const group = (
+    number: number,
+    title: string,
+    extra: Record<string, unknown> = {},
+) => ({
+    id: id(number),
+    title,
+    'primary-type': 'Album',
+    'first-release-date': '2000-10-02',
+    'artist-credit': [{ artist: { name: 'Radiohead' } }],
+    count: 1,
+    releases: [{ status: 'Official' }],
+    ...extra,
+});
+const groups = [
+    group(1, 'Kid A'),
+    group(2, 'Kid A', { releases: [{ status: 'Bootleg' }] }),
+    group(3, 'Live album', { 'secondary-types': ['Live'] }),
+    group(4, 'Compilation', { 'secondary-types': ['Compilation'] }),
+    group(5, 'Pseudo only', { releases: [{ status: 'Pseudo-Release' }] }),
+    group(6, 'Uncertain album', {
+        count: 2,
+        releases: [{ status: 'Pseudo-Release' }],
+        'first-release-date': null,
+    }),
+    group(7, 'An EP', { 'primary-type': 'EP' }),
+    group(8, 'A single', { 'primary-type': 'Single' }),
+    group(9, 'Unofficial album', { releases: [{ status: 'Promotion' }] }),
+    group(10, 'Another album'),
+];
+
+const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    'base64',
+);
+
+async function listen(server: Server): Promise<number> {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    return address.port;
+}
+
+async function freePort(): Promise<number> {
+    const server = createServer();
+    const port = await listen(server);
+    await new Promise<void>((resolveClose, reject) =>
+        server.close((error) => (error ? reject(error) : resolveClose())),
+    );
+    return port;
+}
+
+async function waitForApp(
+    url: string,
+    child: ChildProcess,
+    logs: () => string,
+) {
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+        if (child.exitCode !== null)
+            throw new Error(`Test application exited:\n${logs()}`);
+        let response: Response | undefined;
+        try {
+            response = await fetch(url);
+        } catch {
+            // The isolated server may still be starting.
+        }
+        if (response?.ok) return;
+        if (response && response.status >= 500) {
+            throw new Error(
+                `Test application returned ${response.status}:\n${logs()}`,
+            );
+        }
+        await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+    }
+    throw new Error(`Test application did not become ready:\n${logs()}`);
+}
+
+async function visible(
+    page: Page,
+    role: 'heading' | 'link' | 'button',
+    name: string,
+) {
+    const locator = page
+        .getByRole(role, { name, exact: true })
+        .filter({ visible: true });
+    await locator.waitFor({ state: 'visible', timeout: 20_000 });
+    return locator;
+}
+
+test(
+    'album search works in the application with isolated catalog services',
+    { timeout: 180_000 },
+    async (t) => {
+        const directory = await mkdtemp(join(tmpdir(), 'discfolio-browser-'));
+        const project = join(directory, 'app');
+        const config = join(directory, 'config');
+        let browser: Browser | undefined;
+        let child: ChildProcess | undefined;
+        let logs = '';
+        let failures = 0;
+        let failureStatus = 500;
+        const requests: {
+            at: number;
+            query: string;
+            offset: string;
+            agent: string | undefined;
+        }[] = [];
+        const catalog = createServer((request, response) => {
+            const url = new URL(request.url ?? '/', 'http://localhost');
+            response.setHeader('Content-Type', 'application/json');
+            requests.push({
+                at: Date.now(),
+                query: url.searchParams.get('query') ?? '',
+                offset: url.searchParams.get('offset') ?? '',
+                agent: request.headers['user-agent'],
+            });
+            if (failures > 0) {
+                failures -= 1;
+                response.writeHead(failureStatus).end('{}');
+                return;
+            }
+            const albumId = url.pathname.match(
+                /\/release-group\/([^/]+)$/u,
+            )?.[1];
+            if (albumId) {
+                const album = groups.find((item) => item.id === albumId);
+                if (album) response.end(JSON.stringify(album));
+                else response.writeHead(404).end('{}');
+                return;
+            }
+            const offset = Number(url.searchParams.get('offset') ?? '0');
+            response.end(
+                JSON.stringify({
+                    count: groups.length,
+                    'release-groups':
+                        offset === 0
+                            ? groups.slice(0, 9)
+                            : groups.slice(offset),
+                }),
+            );
+        });
+        const catalogPort = await listen(catalog);
+
+        try {
+            await cp(join(root, 'src'), join(project, 'src'), {
+                recursive: true,
+            });
+            await cp(join(root, 'public'), join(project, 'public'), {
+                recursive: true,
+            });
+            for (const name of [
+                'package.json',
+                'package-lock.json',
+                'next.config.ts',
+                'postcss.config.mjs',
+                'tsconfig.json',
+            ]) {
+                await cp(join(root, name), join(project, name));
+            }
+            await symlink(
+                join(root, 'node_modules'),
+                join(project, 'node_modules'),
+                'junction',
+            );
+            const fontMock = join(directory, 'font-mock.cjs');
+            await writeFile(
+                fontMock,
+                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
+            );
+            const port = await freePort();
+            const base = `http://127.0.0.1:${port}`;
+            child = spawn(
+                process.execPath,
+                [join(root, 'scripts', 'browser-test-server.mjs')],
+                {
+                    cwd: project,
+                    env: {
+                        ...process.env,
+                        PORT: String(port),
+                        DISCFOLIO_CONFIG_DIR: config,
+                        DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
+                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                        NEXT_TELEMETRY_DISABLED: '1',
+                    },
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                },
+            );
+            child.stdout?.on('data', (chunk: Buffer) => {
+                logs += chunk.toString();
+            });
+            child.stderr?.on('data', (chunk: Buffer) => {
+                logs += chunk.toString();
+            });
+            await waitForApp(base, child, () => logs);
+            const health = await fetch(`${base}/api/health`);
+            assert.equal(health.status, 200);
+            assert.ok(
+                (await readdir(config)).some(
+                    (name) => name === 'discfolio.sqlite',
+                ),
+            );
+
+            browser = await chromium.launch();
+            const context = await browser.newContext({
+                viewport: { width: 390, height: 844 },
+            });
+            await context.route('**/*', async (route) => {
+                const url = new URL(route.request().url());
+                if (url.hostname === 'coverartarchive.org') {
+                    if (url.pathname.includes(id(2)))
+                        await route.fulfill({ status: 404 });
+                    else
+                        await route.fulfill({
+                            status: 200,
+                            contentType: 'image/png',
+                            body: pixel,
+                        });
+                } else if (url.origin === base) {
+                    await route.continue();
+                } else {
+                    await route.abort();
+                }
+            });
+            const page = await context.newPage();
+
+            await t.test(
+                'responsive navigation starts at Library',
+                async () => {
+                    await page.goto(base);
+                    await visible(page, 'heading', 'Library');
+                    await page.keyboard.press('Tab');
+                    assert.equal(
+                        await page.evaluate(() =>
+                            document.activeElement?.textContent?.trim(),
+                        ),
+                        'Skip to content',
+                    );
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                getComputedStyle(document.activeElement!)
+                                    .outlineWidth,
+                        ),
+                        '3px',
+                    );
+                    await page.getByText('Menu', { exact: true }).click();
+                    await (await visible(page, 'link', 'Wishlist')).click();
+                    await visible(page, 'heading', 'Wishlist');
+                    await (await visible(page, 'link', 'Search')).click();
+                    await visible(page, 'heading', 'Search albums');
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 768, height: 1024 });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                },
+            );
+
+            await t.test(
+                'combined search, eligibility, artwork, paging and detail navigation',
+                async () => {
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('radio kid');
+                    const submittedAt = Date.now();
+                    const submitted = page.waitForRequest((request) =>
+                        request.url().includes('/api/albums/search?'),
+                    );
+                    await input.press('Enter');
+                    await submitted;
+                    assert.ok(Date.now() - submittedAt < 1000);
+                    await page
+                        .getByRole('link', {
+                            name: 'Kid A Radiohead · 2000',
+                            exact: true,
+                        })
+                        .first()
+                        .waitFor({ timeout: 20_000 });
+                    assert.equal(
+                        await page
+                            .getByRole('link', {
+                                name: 'Kid A Radiohead · 2000',
+                            })
+                            .count(),
+                        2,
+                    );
+                    for (const title of [
+                        'Live album',
+                        'Compilation',
+                        'Uncertain album',
+                        'Unofficial album',
+                    ]) {
+                        assert.equal(
+                            await page
+                                .getByText(title, { exact: true })
+                                .count(),
+                            1,
+                        );
+                    }
+                    for (const title of ['Pseudo only', 'An EP', 'A single']) {
+                        assert.equal(
+                            await page
+                                .getByText(title, { exact: true })
+                                .count(),
+                            0,
+                        );
+                    }
+                    assert.match(
+                        requests.at(-1)?.query ?? '',
+                        /artist:radio\*.*releasegroup:kid\*/u,
+                    );
+                    assert.match(
+                        requests.at(-1)?.agent ?? '',
+                        /Discfolio\/0\.1\.0/u,
+                    );
+                    const requestCount = requests.length;
+                    await page.waitForTimeout(1200);
+                    assert.equal(requests.length, requestCount);
+                    await page
+                        .getByText('No artwork', { exact: true })
+                        .first()
+                        .waitFor();
+                    await page.waitForFunction((albumId) => {
+                        const image = document.querySelector<HTMLImageElement>(
+                            `img[src*="${albumId}"]`,
+                        );
+                        return image?.complete && image.naturalWidth > 0;
+                    }, id(1));
+                    failures = 1;
+                    failureStatus = 500;
+                    await (await visible(page, 'button', 'Load more')).click();
+                    await page
+                        .getByText(/MusicBrainz returned HTTP 500/)
+                        .waitFor();
+                    assert.equal(
+                        await page
+                            .getByText('Live album', { exact: true })
+                            .count(),
+                        1,
+                    );
+                    await (await visible(page, 'button', 'Retry')).click();
+                    await page
+                        .getByText('Another album', { exact: true })
+                        .waitFor();
+                    assert.equal(requests.at(-1)?.offset, '9');
+                    await page
+                        .getByRole('link', { name: 'Kid A Radiohead · 2000' })
+                        .first()
+                        .click();
+                    await visible(page, 'heading', 'Kid A');
+                    assert.match(
+                        page.url(),
+                        new RegExp(`/albums/${id(1)}$`, 'u'),
+                    );
+                    await (
+                        await visible(page, 'link', 'Back to search')
+                    ).click();
+                    await visible(page, 'heading', 'Search albums');
+                },
+            );
+
+            await t.test(
+                'typing debounce, reversed words, and advanced fields',
+                async () => {
+                    await page.waitForTimeout(1200);
+                    const before = requests.length;
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('kid radio');
+                    await page.waitForTimeout(700);
+                    assert.equal(requests.length, before);
+                    await page
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 10_000 });
+                    assert.match(
+                        requests.at(-1)?.query ?? '',
+                        /artist:kid\*.*releasegroup:radio\*/u,
+                    );
+                    await (
+                        await visible(page, 'button', 'Advanced search')
+                    ).click();
+                    await page
+                        .getByLabel('Artist', { exact: true })
+                        .fill('radio');
+                    await page.getByLabel('Album', { exact: true }).fill('kid');
+                    await page
+                        .getByLabel('Album', { exact: true })
+                        .press('Enter');
+                    await page
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 10_000 });
+                    assert.match(
+                        requests.at(-1)?.query ?? '',
+                        /artist:radio\*.*releasegroup:kid\*/u,
+                    );
+                },
+            );
+
+            await t.test(
+                'stale responses cannot overwrite a newer query',
+                async () => {
+                    await (
+                        await visible(page, 'button', 'Use simple search')
+                    ).click();
+                    await page.evaluate(() => {
+                        const original = window.fetch.bind(window);
+                        window.fetch = (input, init) => {
+                            if (
+                                typeof input === 'string' &&
+                                input.includes('q=older')
+                            ) {
+                                return new Promise((resolveResponse) =>
+                                    setTimeout(
+                                        () =>
+                                            resolveResponse(
+                                                new Response(
+                                                    JSON.stringify({
+                                                        albums: [
+                                                            {
+                                                                id: '00000000-0000-0000-0000-000000000099',
+                                                                title: 'Stale album',
+                                                                artist: 'Old',
+                                                                year: null,
+                                                            },
+                                                        ],
+                                                        nextOffset: null,
+                                                    }),
+                                                    {
+                                                        headers: {
+                                                            'Content-Type':
+                                                                'application/json',
+                                                        },
+                                                    },
+                                                ),
+                                            ),
+                                        4000,
+                                    ),
+                                );
+                            }
+                            return original(input, init);
+                        };
+                    });
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('older');
+                    await input.press('Enter');
+                    await page
+                        .getByText('Searching MusicBrainz...', { exact: true })
+                        .waitFor();
+                    await input.fill('radio kid');
+                    await input.press('Enter');
+                    await page
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 10_000 });
+                    await page.waitForTimeout(4500);
+                    assert.equal(
+                        await page
+                            .getByText('Stale album', { exact: true })
+                            .count(),
+                        0,
+                    );
+                    assert.equal(
+                        await page
+                            .getByText('Live album', { exact: true })
+                            .count(),
+                        1,
+                    );
+                },
+            );
+
+            await t.test(
+                'errors and rate limits are clear and retryable',
+                async () => {
+                    failures = 1;
+                    failureStatus = 500;
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('fault');
+                    await input.press('Enter');
+                    await page
+                        .getByText(/MusicBrainz returned HTTP 500/)
+                        .waitFor({ timeout: 10_000 });
+                    await (await visible(page, 'button', 'Retry')).click();
+                    await page
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 10_000 });
+
+                    failures = 3;
+                    failureStatus = 503;
+                    await input.fill('throttle');
+                    await input.press('Enter');
+                    await page
+                        .getByText(/MusicBrainz is busy or rate-limiting/)
+                        .waitFor({ timeout: 15_000 });
+                    await (await visible(page, 'button', 'Retry')).click();
+                    await page
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 10_000 });
+                },
+            );
+            for (let index = 1; index < requests.length; index += 1) {
+                assert.ok(requests[index]!.at - requests[index - 1]!.at >= 950);
+            }
+            assert.ok(
+                (await readdir(config)).every((name) =>
+                    name.startsWith('discfolio.sqlite'),
+                ),
+            );
+            await context.close();
+        } finally {
+            await browser?.close();
+            if (child && child.exitCode === null) {
+                const exited = once(child, 'exit');
+                child.kill();
+                await exited;
+            }
+            await new Promise<void>((resolveClose, reject) =>
+                catalog.close((error) =>
+                    error ? reject(error) : resolveClose(),
+                ),
+            );
+            await rm(directory, { recursive: true, force: true });
+        }
+    },
+);

@@ -1,8 +1,8 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs"],
-  "ignorePatterns": ["next-env.d.ts"],
-  "rules": {
-    "react/rules-of-hooks": "error"
-  }
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs"],
+    "ignorePatterns": ["next-env.d.ts"],
+    "rules": {
+        "react/rules-of-hooks": "error"
+    }
 }
