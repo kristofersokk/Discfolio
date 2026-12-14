@@ -4,6 +4,8 @@ import { useState } from 'react';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import {
     editionChangeSchema,
+    editionNameConflictMessage,
+    editionNameSchema,
     formatLabels,
     namedEditionSchema,
     type NamedEdition,
@@ -16,9 +18,11 @@ type List = 'library' | 'wishlist';
 function Formats({
     value,
     onChange,
+    errorId,
 }: {
     value: OwnedFormat[];
     onChange: (value: OwnedFormat[]) => void;
+    errorId?: string | undefined;
 }) {
     return (
         <div className='format-options'>
@@ -27,6 +31,8 @@ function Formats({
                     <input
                         type='checkbox'
                         checked={value.includes(format)}
+                        aria-invalid={errorId ? true : undefined}
+                        aria-describedby={errorId}
                         onChange={(event) =>
                             onChange(
                                 event.target.checked
@@ -85,6 +91,9 @@ export function NamedEditions({
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [errorField, setErrorField] = useState<'name' | 'formats' | null>(
+        null,
+    );
     const [message, setMessage] = useState('');
 
     function update(edition: NamedEdition | null, editionId: string) {
@@ -101,6 +110,7 @@ export function NamedEditions({
     async function create(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError('');
+        setErrorField(null);
         setMessage('');
         setBusy(true);
         try {
@@ -117,6 +127,14 @@ export function NamedEditions({
             setFormats([]);
             setMessage('Edition created.');
         } catch (caught) {
+            if (
+                !editionNameSchema.safeParse(name).success ||
+                (caught instanceof Error &&
+                    caught.message === editionNameConflictMessage)
+            )
+                setErrorField('name');
+            else if (list === 'library' && formats.length === 0)
+                setErrorField('formats');
             setError(
                 caught instanceof Error
                     ? caught.message
@@ -161,9 +179,11 @@ export function NamedEditions({
                             id='new-edition-name'
                             value={name}
                             onChange={(event) => setName(event.target.value)}
-                            aria-invalid={Boolean(error)}
+                            aria-invalid={errorField === 'name' || undefined}
                             aria-describedby={
-                                error ? 'new-edition-error' : undefined
+                                errorField === 'name'
+                                    ? 'new-edition-error'
+                                    : undefined
                             }
                         />
                         <label htmlFor='new-edition-list'>Save to</label>
@@ -185,7 +205,15 @@ export function NamedEditions({
                             ? 'Choose owned formats.'
                             : 'Choose desired formats, or leave empty for any format.'}
                     </p>
-                    <Formats value={formats} onChange={setFormats} />
+                    <Formats
+                        value={formats}
+                        onChange={setFormats}
+                        errorId={
+                            errorField === 'formats'
+                                ? 'new-edition-error'
+                                : undefined
+                        }
+                    />
                     <button className='button' type='submit'>
                         Create edition
                     </button>
@@ -229,10 +257,18 @@ function EditionEditor({
     );
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [errorField, setErrorField] = useState<'name' | 'formats' | null>(
+        null,
+    );
     const [message, setMessage] = useState('');
 
-    async function change(value: unknown, success: string): Promise<boolean> {
+    async function change(
+        value: unknown,
+        success: string,
+        field: 'name' | 'formats' | null = null,
+    ): Promise<boolean> {
         setError('');
+        setErrorField(null);
         setMessage('');
         setBusy(true);
         try {
@@ -241,6 +277,12 @@ function EditionEditor({
             setMessage(success);
             return true;
         } catch (caught) {
+            setErrorField(
+                caught instanceof Error &&
+                    caught.message === editionNameConflictMessage
+                    ? 'name'
+                    : field,
+            );
             setError(
                 caught instanceof Error
                     ? caught.message
@@ -294,6 +336,9 @@ function EditionEditor({
                     void change(
                         { action: 'rename', id: edition.id, name },
                         'Edition renamed.',
+                        editionNameSchema.safeParse(name).success
+                            ? null
+                            : 'name',
                     );
                 }}
             >
@@ -306,8 +351,9 @@ function EditionEditor({
                             id={`edition-name-${edition.id}`}
                             value={name}
                             onChange={(event) => setName(event.target.value)}
+                            aria-invalid={errorField === 'name' || undefined}
                             aria-describedby={
-                                error
+                                errorField === 'name'
                                     ? `edition-error-${edition.id}`
                                     : undefined
                             }
@@ -322,6 +368,10 @@ function EditionEditor({
                 className='collection-form'
                 onSubmit={(event) => {
                     event.preventDefault();
+                    if (edition.libraryFormats !== null && owned.length === 0) {
+                        void remove('library');
+                        return;
+                    }
                     void change(
                         {
                             action: 'save',
@@ -330,12 +380,28 @@ function EditionEditor({
                             formats: owned,
                         },
                         'Library updated.',
+                        owned.length === 0 ? 'formats' : null,
                     );
                 }}
             >
-                <fieldset disabled={busy}>
+                <fieldset
+                    disabled={busy}
+                    aria-describedby={
+                        errorField === 'formats'
+                            ? `edition-error-${edition.id}`
+                            : undefined
+                    }
+                >
                     <legend>Owned formats</legend>
-                    <Formats value={owned} onChange={setOwned} />
+                    <Formats
+                        value={owned}
+                        onChange={setOwned}
+                        errorId={
+                            errorField === 'formats'
+                                ? `edition-error-${edition.id}`
+                                : undefined
+                        }
+                    />
                     <div className='search-actions'>
                         <button className='button' type='submit'>
                             {edition.libraryFormats === null

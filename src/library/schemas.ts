@@ -16,6 +16,8 @@ export const editionNameSchema = z
     .trim()
     .min(1, 'Enter an edition name.')
     .max(200);
+export const editionNameConflictMessage =
+    'An edition with this name already exists.';
 export const namedEditionSchema = z.object({
     id: z.uuid(),
     name: editionNameSchema,
@@ -45,6 +47,7 @@ export const editionChangeSchema = z
             id: z.uuid(),
             list: z.enum(['library', 'wishlist']),
             formats: editionFormatsSchema,
+            confirmRemoval: z.boolean().optional(),
         }),
         z.object({
             action: z.literal('rename'),
@@ -60,8 +63,7 @@ export const editionChangeSchema = z
     ])
     .refine(
         (value) =>
-            value.action === 'rename' ||
-            value.action === 'remove' ||
+            value.action !== 'create' ||
             value.list !== 'library' ||
             value.formats.length > 0,
         {

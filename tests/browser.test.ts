@@ -898,7 +898,43 @@ test(
                     const create = page.getByRole('form', {
                         name: 'New edition',
                     });
-                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await create.getByLabel('Edition name').focus();
+                    await page.keyboard.type('Deluxe');
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    await create
+                        .getByRole('alert')
+                        .getByText('Choose at least one owned format.')
+                        .waitFor();
+                    assert.equal(
+                        await create
+                            .getByLabel('Edition name')
+                            .getAttribute('aria-invalid'),
+                        null,
+                    );
+                    assert.equal(
+                        await create
+                            .getByLabel('Vinyl/LP')
+                            .getAttribute('aria-describedby'),
+                        'new-edition-error',
+                    );
                     await create.getByLabel('Save to').selectOption('wishlist');
                     await create
                         .getByRole('button', { name: 'Create edition' })
@@ -915,6 +951,12 @@ test(
                         .getByRole('alert')
                         .getByText(/already exists/u)
                         .waitFor();
+                    assert.equal(
+                        await create
+                            .getByLabel('Edition name')
+                            .getAttribute('aria-invalid'),
+                        'true',
+                    );
                     await create.getByLabel('Edition name').fill('Live');
                     await create
                         .getByRole('button', { name: 'Create edition' })
@@ -934,23 +976,16 @@ test(
                         .getByRole('alert')
                         .getByText(/already exists/u)
                         .waitFor();
-                    await deluxe
-                        .getByLabel('Edition name')
-                        .fill('Deluxe Remastered');
-                    await deluxe
-                        .getByRole('button', { name: 'Rename edition' })
-                        .click();
-                    deluxe = page.getByRole('region', {
-                        name: 'Deluxe Remastered edition',
-                    });
-                    await deluxe
-                        .getByRole('status')
-                        .getByText('Edition renamed.')
-                        .waitFor();
-                    const owned = deluxe.getByRole('group', {
+                    assert.equal(
+                        await deluxe
+                            .getByLabel('Edition name')
+                            .getAttribute('aria-invalid'),
+                        'true',
+                    );
+                    let owned = deluxe.getByRole('group', {
                         name: 'Owned formats',
                     });
-                    const wish = deluxe.getByRole('group', {
+                    let wish = deluxe.getByRole('group', {
                         name: 'Desired formats',
                     });
                     await owned.getByLabel('Vinyl/LP').check();
@@ -969,6 +1004,35 @@ test(
                         .getByRole('status')
                         .getByText('Wishlist updated.')
                         .waitFor();
+                    await deluxe
+                        .getByLabel('Edition name')
+                        .fill('Deluxe Remastered');
+                    await deluxe
+                        .getByRole('button', { name: 'Rename edition' })
+                        .click();
+                    deluxe = page.getByRole('region', {
+                        name: 'Deluxe Remastered edition',
+                    });
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Edition renamed.')
+                        .waitFor();
+                    owned = deluxe.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    wish = deluxe.getByRole('group', {
+                        name: 'Desired formats',
+                    });
+                    assert.equal(
+                        await owned.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
 
                     const standard = page.locator('form').filter({
                         has: page.getByText(
@@ -1024,8 +1088,9 @@ test(
                             .isChecked(),
                         true,
                     );
+                    await owned.getByLabel('Vinyl/LP').uncheck();
                     await owned
-                        .getByRole('button', { name: 'Remove from Library' })
+                        .getByRole('button', { name: 'Save Library changes' })
                         .click();
                     await deluxe
                         .getByRole('status')

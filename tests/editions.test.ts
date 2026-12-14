@@ -109,12 +109,98 @@ test('named editions can be saved without a release and names cannot conflict', 
             ).status,
             409,
         );
+        const greek = await change({
+            action: 'create',
+            name: 'ΟΣ',
+            list: 'wishlist',
+            formats: [],
+        });
+        assert.equal(greek.status, 200);
+        const greekEdition = await greek.json();
+        assert.equal(
+            (await change({ action: 'rename', id: result.id, name: 'οσ' }))
+                .status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'create',
+                    name: 'οσ',
+                    list: 'wishlist',
+                    formats: [],
+                })
+            ).status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: greekEdition.id,
+                    list: 'wishlist',
+                })
+            ).status,
+            200,
+        );
+        for (const name of ['I', 'ı']) {
+            const distinct = await change({
+                action: 'create',
+                name,
+                list: 'wishlist',
+                formats: [],
+            });
+            assert.equal(distinct.status, 200);
+            const item = await distinct.json();
+            assert.equal(
+                (
+                    await change({
+                        action: 'remove',
+                        id: item.id,
+                        list: 'wishlist',
+                    })
+                ).status,
+                200,
+            );
+        }
+        const street = await change({
+            action: 'create',
+            name: 'Straße',
+            list: 'wishlist',
+            formats: [],
+        });
+        assert.equal(street.status, 200);
+        const streetEdition = await street.json();
+        assert.equal(
+            (
+                await change({
+                    action: 'create',
+                    name: 'STRASSE',
+                    list: 'wishlist',
+                    formats: [],
+                })
+            ).status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: streetEdition.id,
+                    list: 'wishlist',
+                })
+            ).status,
+            200,
+        );
         const response = await GET(new Request('http://localhost'), context);
         assert.equal(response.status, 200);
         assert.deepEqual(
-            (await response.json()).editions.map(
-                (item: { name: string }) => item.name,
-            ),
+            (await response.json()).editions
+                .filter(
+                    (item: { wishlistFormats: unknown }) =>
+                        item.wishlistFormats !== null,
+                )
+                .map((item: { name: string }) => item.name),
             ['Deluxe'],
         );
         assert.equal(
@@ -171,9 +257,10 @@ test('named editions can be saved without a release and names cannot conflict', 
         assert.equal(
             (
                 await change({
-                    action: 'remove',
+                    action: 'save',
                     id: result.id,
                     list: 'library',
+                    formats: [],
                 })
             ).status,
             200,
@@ -240,7 +327,52 @@ test('named editions can be saved without a release and names cannot conflict', 
             list: 'wishlist',
             formats: [],
         });
-        assert.equal(recreated.status, 200, await recreated.text());
+        const bonus = await recreated.json();
+        assert.equal(recreated.status, 200, JSON.stringify(bonus));
+        assert.equal(
+            (
+                await change({
+                    action: 'save',
+                    id: bonus.id,
+                    list: 'library',
+                    formats: ['cd'],
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: bonus.id,
+                    list: 'wishlist',
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'save',
+                    id: bonus.id,
+                    list: 'library',
+                    formats: [],
+                })
+            ).status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'save',
+                    id: bonus.id,
+                    list: 'library',
+                    formats: [],
+                    confirmRemoval: true,
+                })
+            ).status,
+            200,
+        );
     } finally {
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;

@@ -9,9 +9,24 @@ import {
     StandardEditionEntity,
     WishlistEntryEntity,
 } from '../db/entities.ts';
-import type { NamedEdition, OwnedFormat } from './schemas.ts';
+import {
+    editionNameConflictMessage,
+    type NamedEdition,
+    type OwnedFormat,
+} from './schemas.ts';
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
 import { LibraryError } from './store.ts';
+
+function normalizeEditionName(name: string): string {
+    // Unicode case-insensitive matching equates final sigma and similar variants.
+    return Array.from(name.toLowerCase(), (character) => {
+        const folded = character.toUpperCase().toLowerCase();
+        return Array.from(folded).length > 1 ||
+            new RegExp(`^${RegExp.escape(character)}$`, 'iu').test(folded)
+            ? folded
+            : character;
+    }).join('');
+}
 
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
@@ -83,12 +98,9 @@ export async function createNamedEdition(
                         409,
                     );
                 const editions = em.getRepository(NamedEditionEntity);
-                const normalizedName = change.name.toLowerCase();
+                const normalizedName = normalizeEditionName(change.name);
                 if (await editions.findOne({ album: id, normalizedName })) {
-                    throw new LibraryError(
-                        'An edition with this name already exists.',
-                        409,
-                    );
+                    throw new LibraryError(editionNameConflictMessage, 409);
                 }
 
                 const edition = editions.create({
@@ -113,10 +125,7 @@ export async function createNamedEdition(
         );
     } catch (error) {
         if (error instanceof UniqueConstraintViolationException) {
-            throw new LibraryError(
-                'An edition with this name already exists.',
-                409,
-            );
+            throw new LibraryError(editionNameConflictMessage, 409);
         }
         throw error;
     }
@@ -131,6 +140,7 @@ export async function updateNamedEdition(
               id: string;
               list: 'library' | 'wishlist';
               formats: OwnedFormat[];
+              confirmRemoval?: boolean | undefined;
           }
         | {
               action: 'remove';
@@ -153,28 +163,30 @@ export async function updateNamedEdition(
                         404,
                     );
                 if (change.action === 'rename') {
-                    const normalizedName = change.name.toLowerCase();
+                    const normalizedName = normalizeEditionName(change.name);
                     const existing = await editions.findOne({
                         album: albumId,
                         normalizedName,
                     });
                     if (existing && existing.id !== edition.id) {
-                        throw new LibraryError(
-                            'An edition with this name already exists.',
-                            409,
-                        );
+                        throw new LibraryError(editionNameConflictMessage, 409);
                     }
                     edition.name = change.name;
                     edition.normalizedName = normalizedName;
-                } else if (change.action === 'remove') {
+                } else if (
+                    change.action === 'remove' ||
+                    (change.list === 'library' && change.formats.length === 0)
+                ) {
                     if (
                         (change.list === 'library'
                             ? edition.libraryFormats
                             : edition.wishlistFormats) == null
                     )
                         throw new LibraryError(
-                            'This edition is not on that list.',
-                            404,
+                            change.action === 'save'
+                                ? 'Choose at least one owned format.'
+                                : 'This edition is not on that list.',
+                            change.action === 'save' ? 400 : 404,
                         );
                     const named = await editions.find({ album: albumId });
                     const remainingNamed = named.some((item) =>
@@ -220,10 +232,7 @@ export async function updateNamedEdition(
         );
     } catch (error) {
         if (error instanceof UniqueConstraintViolationException) {
-            throw new LibraryError(
-                'An edition with this name already exists.',
-                409,
-            );
+            throw new LibraryError(editionNameConflictMessage, 409);
         }
         throw error;
     }
