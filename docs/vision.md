@@ -1,24 +1,25 @@
 # Vision
 
-Discfolio aims to help people track physical collections and find prices for
-LPs and CDs. It is currently a prototype; its audience, scope, and workflows
-are still being explored.
+Discfolio aims to help people track physical and digital music collections and
+find prices for LPs and CDs. It is currently a prototype; its longer-term
+audience and scope are still being explored.
 
 ## Goals
 
-- Explore a useful way to track a physical music collection.
+- Prototype a single-user, self-hosted music collection and wishlist.
+- Track physical formats and digital ownership across album editions.
 - Explore how to find prices for LPs and CDs.
 - Learn through a working prototype before committing to a broader product.
 
 ## Non-goals
 
-No product non-goals have been agreed yet. Record explicit exclusions here as
-the prototype's scope becomes clearer.
+The first collection workflow excludes accounts, shared libraries, and price
+discovery. See the [roadmap](roadmap.md) for its scope and deferred features.
 
 ## Open questions
 
-- Who is the prototype for, and what is the most important workflow?
-- Which kinds of physical collections should it eventually support?
+- Who is the longer-term audience beyond the single-user prototype?
+- Which other formats and kinds of collections should it eventually support?
 - What should a useful price represent, and where can it come from?
 
 See the [roadmap](roadmap.md) for exploratory work and the

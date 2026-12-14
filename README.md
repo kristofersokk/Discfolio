@@ -1,8 +1,8 @@
 # Discfolio
 
-Discfolio aims to help track physical collections and find prices for LPs and CDs.
-It is currently a Next.js and Tailwind CSS application scaffold; collection
-tracking and price search have not been implemented yet.
+Discfolio aims to help track physical and digital music collections and explore
+prices for LPs and CDs. It is currently a Next.js and Tailwind CSS application
+scaffold; collection tracking and price search have not been implemented yet.
 
 ## Project documentation
 
