@@ -4,6 +4,17 @@ Discfolio aims to help track physical collections and find prices for LPs and CD
 It is currently a Next.js and Tailwind CSS application scaffold; collection
 tracking and price search have not been implemented yet.
 
+## Project documentation
+
+- [Vision](docs/vision.md): purpose, goals, and non-goals.
+- [Roadmap](docs/roadmap.md): prototype priorities and open questions.
+- [Glossary](docs/glossary.md): agreed domain terminology.
+- [Architecture](docs/architecture.md): the current system.
+- [Decisions](docs/decisions/README.md): significant decisions and their rationale.
+
+The project is currently a solo prototype. Track work in the roadmap and
+commits; GitHub issues and pull requests are not required.
+
 ## Requirements
 
 - Node.js 26 and npm
