@@ -7,11 +7,16 @@ import type { Album } from '../../../catalog/musicbrainz';
 import {
     formatLabels,
     libraryChangeSchema,
+    wishlistChangeSchema,
     type OwnedFormat,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
-import { readLibraryResponse, readSavedAlbum } from '../../library-response';
+import {
+    readLibraryResponse,
+    readSavedAlbum,
+    readWishedAlbum,
+} from '../../library-response';
 
 export function AlbumDetail({ id }: { id: string }) {
     const [album, setAlbum] = useState<Album | null>(null);
@@ -19,29 +24,42 @@ export function AlbumDetail({ id }: { id: string }) {
     const [attempt, setAttempt] = useState(0);
     const [saved, setSaved] = useState(false);
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
+    const [wished, setWished] = useState(false);
+    const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
     const [saveError, setSaveError] = useState('');
+    const [wishMessage, setWishMessage] = useState('');
+    const [wishError, setWishError] = useState('');
 
     useEffect(() => {
         const controller = new AbortController();
         async function load() {
             setError('');
             try {
-                const savedResponse = await fetch(
-                    `/api/library/${encodeURIComponent(id)}`,
-                    {
+                const [savedResponse, wishedResponse] = await Promise.all([
+                    fetch(`/api/library/${encodeURIComponent(id)}`, {
                         signal: controller.signal,
-                    },
-                );
+                    }),
+                    fetch(`/api/wishlist/${encodeURIComponent(id)}`, {
+                        signal: controller.signal,
+                    }),
+                ]);
                 const savedAlbum = readSavedAlbum(
                     await readLibraryResponse(savedResponse),
                 );
+                const wishedAlbum = readWishedAlbum(
+                    await readLibraryResponse(wishedResponse, 'Wishlist'),
+                );
                 if (controller.signal.aborted) return;
+                setSaved(savedAlbum !== null);
+                setFormats(savedAlbum?.formats ?? []);
+                setWished(wishedAlbum !== null);
+                setDesiredFormats(wishedAlbum?.formats ?? []);
                 if (savedAlbum) {
-                    setSaved(true);
-                    setFormats(savedAlbum.formats);
                     setAlbum(savedAlbum);
+                } else if (wishedAlbum) {
+                    setAlbum(wishedAlbum);
                 } else {
                     const response = await fetch(
                         `/api/albums/${encodeURIComponent(id)}`,
@@ -75,6 +93,7 @@ export function AlbumDetail({ id }: { id: string }) {
         const removing = saved && formats.length === 0;
         if (
             removing &&
+            !wished &&
             !window.confirm(
                 'Remove this album from your Library? Its locally stored album metadata and corrections will be deleted.',
             )
@@ -83,7 +102,7 @@ export function AlbumDetail({ id }: { id: string }) {
         const change = libraryChangeSchema.safeParse({
             mode: saved ? 'replace' : 'add',
             formats,
-            confirmRemoval: removing,
+            confirmRemoval: removing && !wished,
         });
         if (!change.success) {
             setSaveError(
@@ -119,6 +138,63 @@ export function AlbumDetail({ id }: { id: string }) {
         }
     }
 
+    async function saveWish(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        await updateWish(false);
+    }
+
+    async function updateWish(remove: boolean) {
+        setWishMessage('');
+        setWishError('');
+        if (
+            remove &&
+            !saved &&
+            !window.confirm(
+                'Remove this album from your Wishlist? Its locally stored album metadata and corrections will be deleted.',
+            )
+        )
+            return;
+        const change = wishlistChangeSchema.safeParse(
+            remove
+                ? { action: 'remove', confirmRemoval: !saved }
+                : { action: 'save', formats: desiredFormats },
+        );
+        if (!change.success) {
+            setWishError(
+                change.error.issues[0]?.message ?? 'Invalid Wishlist update.',
+            );
+            return;
+        }
+        setSaving(true);
+        try {
+            const response = await fetch(
+                `/api/wishlist/${encodeURIComponent(id)}`,
+                {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(change.data),
+                },
+            );
+            const result = readWishedAlbum(
+                await readLibraryResponse(response, 'Wishlist'),
+            );
+            setWished(result !== null);
+            setDesiredFormats(result?.formats ?? []);
+            if (result) setAlbum(result);
+            setWishMessage(
+                result ? 'Wishlist updated.' : 'Album removed from Wishlist.',
+            );
+        } catch (caught) {
+            setWishError(
+                caught instanceof Error
+                    ? caught.message
+                    : 'Wishlist update failed.',
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
+
     return (
         <section className='album-detail'>
             <Link className='back-link' href='/search'>
@@ -127,6 +203,10 @@ export function AlbumDetail({ id }: { id: string }) {
             {' · '}
             <Link className='back-link' href='/'>
                 Library
+            </Link>
+            {' · '}
+            <Link className='back-link' href='/wishlist'>
+                Wishlist
             </Link>
             {album ? (
                 <>
@@ -183,6 +263,72 @@ export function AlbumDetail({ id }: { id: string }) {
                         {message && (
                             <p className='search-status' role='status'>
                                 {message}
+                            </p>
+                        )}
+                    </form>
+                    <form className='collection-form' onSubmit={saveWish}>
+                        <fieldset disabled={saving}>
+                            <legend>
+                                {wished
+                                    ? 'Edit desired formats'
+                                    : 'Add to Wishlist'}
+                            </legend>
+                            <p className='muted'>
+                                Leave all formats unchecked if any format is
+                                acceptable. Selected formats indicate interest,
+                                not a fulfillment requirement.
+                            </p>
+                            <div className='format-options'>
+                                {(
+                                    Object.keys(formatLabels) as OwnedFormat[]
+                                ).map((format) => (
+                                    <label key={format}>
+                                        <input
+                                            type='checkbox'
+                                            checked={desiredFormats.includes(
+                                                format,
+                                            )}
+                                            onChange={(event) =>
+                                                setDesiredFormats((current) =>
+                                                    event.target.checked
+                                                        ? [...current, format]
+                                                        : current.filter(
+                                                              (item) =>
+                                                                  item !==
+                                                                  format,
+                                                          ),
+                                                )
+                                            }
+                                        />{' '}
+                                        {formatLabels[format]}
+                                    </label>
+                                ))}
+                            </div>
+                            <div className='search-actions'>
+                                <button className='button' type='submit'>
+                                    {wished
+                                        ? 'Save Wishlist changes'
+                                        : 'Add to Wishlist'}
+                                </button>
+                                {wished && (
+                                    <button
+                                        className='button secondary-button'
+                                        type='button'
+                                        onClick={() => void updateWish(true)}
+                                    >
+                                        Remove from Wishlist
+                                    </button>
+                                )}
+                            </div>
+                        </fieldset>
+                        {wishError && (
+                            <p className='search-status' role='alert'>
+                                {wishError}
+                            </p>
+                        )}
+                        {wishMessage && (
+                            <p className='search-status' role='status'>
+                                {wishMessage}
                             </p>
                         )}
                     </form>

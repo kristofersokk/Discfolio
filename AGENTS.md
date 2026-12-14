@@ -20,7 +20,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ### Issue tracker
 
-For issues and specs, use local Markdown. See `docs/agents/issue-tracker.md`.
+For issue implementation and specs, use the local Markdown workflow in
+`docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

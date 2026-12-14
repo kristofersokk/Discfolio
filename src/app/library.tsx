@@ -2,12 +2,16 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatLabels, type SavedAlbum } from '../library/schemas';
+import { formatLabels, type WishedAlbum } from '../library/schemas';
 import { AlbumArtwork } from './album-artwork';
-import { readLibrary, readLibraryResponse } from './library-response';
+import {
+    readLibrary,
+    readLibraryResponse,
+    readWishlist,
+} from './library-response';
 
-export function Library() {
-    const [albums, setAlbums] = useState<SavedAlbum[] | null>(null);
+export function Library({ wishlist = false }: { wishlist?: boolean }) {
+    const [albums, setAlbums] = useState<WishedAlbum[] | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
 
@@ -16,24 +20,31 @@ export function Library() {
         async function load() {
             setError('');
             try {
-                const response = await fetch('/api/library', {
-                    signal: controller.signal,
-                });
-                const result = readLibrary(await readLibraryResponse(response));
+                const list = wishlist ? 'Wishlist' : 'Library';
+                const response = await fetch(
+                    wishlist ? '/api/wishlist' : '/api/library',
+                    {
+                        signal: controller.signal,
+                    },
+                );
+                const data = await readLibraryResponse(response, list);
+                const result = wishlist
+                    ? readWishlist(data)
+                    : readLibrary(data);
                 if (!controller.signal.aborted) setAlbums(result);
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setError(
                         caught instanceof Error
                             ? caught.message
-                            : 'Library could not be loaded.',
+                            : `${wishlist ? 'Wishlist' : 'Library'} could not be loaded.`,
                     );
                 }
             }
         }
         void load();
         return () => controller.abort();
-    }, [attempt]);
+    }, [attempt, wishlist]);
 
     if (error) {
         return (
@@ -52,13 +63,13 @@ export function Library() {
     if (!albums)
         return (
             <p className='search-status' role='status'>
-                Loading Library...
+                Loading {wishlist ? 'Wishlist' : 'Library'}...
             </p>
         );
     if (albums.length === 0) {
         return (
             <div className='empty-state'>
-                <h2>Your library is empty</h2>
+                <h2>Your {wishlist ? 'wishlist' : 'library'} is empty</h2>
                 <p>Find an album to get started.</p>
                 <Link className='button' href='/search'>
                     Search albums
@@ -67,7 +78,10 @@ export function Library() {
         );
     }
     return (
-        <ul className='results' aria-label='Library albums'>
+        <ul
+            className='results'
+            aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
+        >
             {albums.map((album) => (
                 <li key={album.id}>
                     <Link className='album-card' href={`/albums/${album.id}`}>
@@ -79,9 +93,11 @@ export function Library() {
                                 {album.year ? ` · ${album.year}` : ''}
                             </span>
                             <span className='muted block'>
-                                {album.formats
-                                    .map((format) => formatLabels[format])
-                                    .join(', ')}
+                                {album.formats.length === 0
+                                    ? 'Any format'
+                                    : album.formats
+                                          .map((format) => formatLabels[format])
+                                          .join(', ')}
                             </span>
                         </span>
                     </Link>

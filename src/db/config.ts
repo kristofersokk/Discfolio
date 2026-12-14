@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig, type Options } from '@mikro-orm/sqlite';
-import { AlbumEntity, StandardEditionEntity } from './entities.ts';
+import {
+    AlbumEntity,
+    StandardEditionEntity,
+    WishlistEntryEntity,
+} from './entities.ts';
 import { NumberedMigrationGenerator } from './migration-generator.ts';
 
 export function createDatabaseConfig(
@@ -13,7 +17,7 @@ export function createDatabaseConfig(
 
     return defineConfig({
         dbName: join(configDirectory, 'discfolio.sqlite'),
-        entities: [AlbumEntity, StandardEditionEntity],
+        entities: [AlbumEntity, StandardEditionEntity, WishlistEntryEntity],
         extensions: [Migrator],
         migrations: {
             path: join(process.cwd(), 'migrations'),
