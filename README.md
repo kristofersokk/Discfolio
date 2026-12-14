@@ -36,11 +36,17 @@ http://localhost:47183/api/health. Set `PORT` to override the local default.
 To check, test, and run a production build:
 
 ```sh
+npm run lint
+npm run format:check
 npm run typecheck
 npm test
 npm run build
 npm start
 ```
+
+Oxlint checks JavaScript and TypeScript, including React and Next.js rules.
+Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
+fixes. Both run independently of the Next.js build.
 
 For local production runs, `npm start` copies `public` and `.next/static` into
 the standalone output before starting the server.

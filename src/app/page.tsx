@@ -20,6 +20,7 @@ export default function Home() {
         </p>
       </section>
       <footer className="border-t border-border pt-6 text-sm text-muted">
+        {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- This is an API endpoint, not a page. */}
         <a className="hover:text-foreground" href="/api/health">
           Check application health
         </a>

@@ -10,6 +10,10 @@
   "scripts": {
     "dev": "node scripts/run-server.mjs dev",
     "build": "next build",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/health.test.ts tests/standalone.test.ts",
     "prestart": "node scripts/prepare-standalone.mjs",
@@ -34,6 +38,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
