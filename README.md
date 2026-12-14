@@ -45,6 +45,15 @@ npm start
 For local production runs, `npm start` copies `public` and `.next/static` into
 the standalone output before starting the server.
 
+## Theme
+
+The Tailwind theme lives in [src/app/theme.css](src/app/theme.css) and is
+imported by the global stylesheet. Use its semantic color utilities, such as
+`bg-background`, `bg-surface`, `text-foreground`, `text-muted`, `text-accent`,
+and `border-border`, to keep the interface consistent.
+The `font-sans` utility uses Inter, downloaded at build time and self-hosted
+through Next.js. Building requires access to Google Fonts.
+
 ## Docker
 
 With Docker and Docker Compose installed:

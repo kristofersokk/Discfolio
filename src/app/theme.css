@@ -1,0 +1,12 @@
+@theme {
+  --color-background: #171d19;
+  --color-surface: #242d27;
+  --color-foreground: #f5f2e8;
+  --color-muted: #b7c2b9;
+  --color-accent: #e8c986;
+  --color-border: #415047;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter);
+}
