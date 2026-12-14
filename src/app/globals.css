@@ -123,7 +123,8 @@ h2 {
 .search-field label {
     font-weight: 600;
 }
-.search-field input {
+.search-field input,
+.search-field select {
     background: var(--color-surface);
     border: 1px solid var(--color-muted);
     border-radius: 0.4rem;
@@ -189,6 +190,15 @@ h2 {
 }
 .collection-form {
     margin-top: 1.5rem;
+}
+.named-editions,
+.edition-editor {
+    border-top: 1px solid var(--color-border);
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+}
+.search-field + .button {
+    margin-top: 0.75rem;
 }
 .collection-form legend {
     font-size: 1.25rem;

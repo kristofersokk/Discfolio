@@ -7,10 +7,13 @@ import type { Album } from '../../../catalog/musicbrainz';
 import {
     formatLabels,
     libraryChangeSchema,
+    namedEditionsResponseSchema,
     wishlistChangeSchema,
+    type NamedEdition,
     type OwnedFormat,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
+import { NamedEditions } from './named-editions';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
 import {
     readLibraryResponse,
@@ -25,6 +28,7 @@ export function AlbumDetail({ id }: { id: string }) {
     const [saved, setSaved] = useState(false);
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
     const [wished, setWished] = useState(false);
+    const [editions, setEditions] = useState<NamedEdition[]>([]);
     const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
@@ -37,29 +41,46 @@ export function AlbumDetail({ id }: { id: string }) {
         async function load() {
             setError('');
             try {
-                const [savedResponse, wishedResponse] = await Promise.all([
-                    fetch(`/api/library/${encodeURIComponent(id)}`, {
-                        signal: controller.signal,
-                    }),
-                    fetch(`/api/wishlist/${encodeURIComponent(id)}`, {
-                        signal: controller.signal,
-                    }),
-                ]);
+                const [savedResponse, wishedResponse, editionsResponse] =
+                    await Promise.all([
+                        fetch(`/api/library/${encodeURIComponent(id)}`, {
+                            signal: controller.signal,
+                        }),
+                        fetch(`/api/wishlist/${encodeURIComponent(id)}`, {
+                            signal: controller.signal,
+                        }),
+                        fetch(
+                            `/api/albums/${encodeURIComponent(id)}/editions`,
+                            {
+                                signal: controller.signal,
+                            },
+                        ),
+                    ]);
                 const savedAlbum = readSavedAlbum(
                     await readLibraryResponse(savedResponse),
                 );
                 const wishedAlbum = readWishedAlbum(
                     await readLibraryResponse(wishedResponse, 'Wishlist'),
                 );
+                const namedResult = namedEditionsResponseSchema.safeParse(
+                    await readLibraryResponse(editionsResponse, 'Editions'),
+                );
+                if (!namedResult.success)
+                    throw new Error(
+                        'Editions returned an invalid response. Please retry.',
+                    );
                 if (controller.signal.aborted) return;
                 setSaved(savedAlbum !== null);
                 setFormats(savedAlbum?.formats ?? []);
                 setWished(wishedAlbum !== null);
                 setDesiredFormats(wishedAlbum?.formats ?? []);
+                setEditions(namedResult.data.editions);
                 if (savedAlbum) {
                     setAlbum(savedAlbum);
                 } else if (wishedAlbum) {
                     setAlbum(wishedAlbum);
+                } else if (namedResult.data.album) {
+                    setAlbum(namedResult.data.album);
                 } else {
                     const response = await fetch(
                         `/api/albums/${encodeURIComponent(id)}`,
@@ -94,6 +115,11 @@ export function AlbumDetail({ id }: { id: string }) {
         if (
             removing &&
             !wished &&
+            !editions.some(
+                (edition) =>
+                    edition.libraryFormats !== null ||
+                    edition.wishlistFormats !== null,
+            ) &&
             !window.confirm(
                 'Remove this album from your Library? Its locally stored album metadata and corrections will be deleted.',
             )
@@ -102,7 +128,14 @@ export function AlbumDetail({ id }: { id: string }) {
         const change = libraryChangeSchema.safeParse({
             mode: saved ? 'replace' : 'add',
             formats,
-            confirmRemoval: removing && !wished,
+            confirmRemoval:
+                removing &&
+                !wished &&
+                !editions.some(
+                    (edition) =>
+                        edition.libraryFormats !== null ||
+                        edition.wishlistFormats !== null,
+                ),
         });
         if (!change.success) {
             setSaveError(
@@ -124,6 +157,7 @@ export function AlbumDetail({ id }: { id: string }) {
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
             if (result) setAlbum(result);
+            else if (change.data.confirmRemoval) setEditions([]);
             setMessage(
                 result ? 'Library updated.' : 'Album removed from Library.',
             );
@@ -149,6 +183,11 @@ export function AlbumDetail({ id }: { id: string }) {
         if (
             remove &&
             !saved &&
+            !editions.some(
+                (edition) =>
+                    edition.libraryFormats !== null ||
+                    edition.wishlistFormats !== null,
+            ) &&
             !window.confirm(
                 'Remove this album from your Wishlist? Its locally stored album metadata and corrections will be deleted.',
             )
@@ -156,7 +195,16 @@ export function AlbumDetail({ id }: { id: string }) {
             return;
         const change = wishlistChangeSchema.safeParse(
             remove
-                ? { action: 'remove', confirmRemoval: !saved }
+                ? {
+                      action: 'remove',
+                      confirmRemoval:
+                          !saved &&
+                          !editions.some(
+                              (edition) =>
+                                  edition.libraryFormats !== null ||
+                                  edition.wishlistFormats !== null,
+                          ),
+                  }
                 : { action: 'save', formats: desiredFormats },
         );
         if (!change.success) {
@@ -181,6 +229,11 @@ export function AlbumDetail({ id }: { id: string }) {
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
             if (result) setAlbum(result);
+            else if (
+                change.data.action === 'remove' &&
+                change.data.confirmRemoval
+            )
+                setEditions([]);
             setWishMessage(
                 result ? 'Wishlist updated.' : 'Album removed from Wishlist.',
             );
@@ -332,6 +385,13 @@ export function AlbumDetail({ id }: { id: string }) {
                             </p>
                         )}
                     </form>
+                    <NamedEditions
+                        id={id}
+                        editions={editions}
+                        setEditions={setEditions}
+                        standardSaved={saved}
+                        standardWished={wished}
+                    />
                 </>
             ) : error ? (
                 <div className='search-status' role='alert'>

@@ -1,0 +1,230 @@
+import { randomUUID } from 'node:crypto';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { getAlbum } from '../catalog/musicbrainz.ts';
+import { createDatabaseConfig } from '../db/config.ts';
+import {
+    AlbumEntity,
+    NamedEditionEntity,
+    StandardEditionEntity,
+    WishlistEntryEntity,
+} from '../db/entities.ts';
+import type { NamedEdition, OwnedFormat } from './schemas.ts';
+import type { AlbumDetail } from '../catalog/musicbrainz.ts';
+import { LibraryError } from './store.ts';
+
+async function withDatabase<T>(
+    work: (orm: MikroORM) => Promise<T>,
+): Promise<T> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        return await work(orm);
+    } finally {
+        await orm.close();
+    }
+}
+
+export async function listNamedEditions(
+    id: string,
+): Promise<{ album: AlbumDetail | null; editions: NamedEdition[] }> {
+    return withDatabase(async (orm) => {
+        const em = orm.em.fork();
+        const album = await em.getRepository(AlbumEntity).findOne({ id });
+        const editions = await em
+            .getRepository(NamedEditionEntity)
+            .find({ album: id }, { orderBy: { name: 'asc' } });
+        return {
+            album: album
+                ? {
+                      id: album.id,
+                      title: album.title,
+                      artist: album.artist,
+                      year: album.year ?? null,
+                      credits: album.credits,
+                  }
+                : null,
+            editions: editions.map(
+                ({ id, name, libraryFormats, wishlistFormats }) => ({
+                    id,
+                    name,
+                    libraryFormats: libraryFormats ?? null,
+                    wishlistFormats: wishlistFormats ?? null,
+                }),
+            ),
+        };
+    });
+}
+
+export async function createNamedEdition(
+    id: string,
+    change: {
+        name: string;
+        list: 'library' | 'wishlist';
+        formats: OwnedFormat[];
+    },
+): Promise<NamedEdition> {
+    const exists = await withDatabase(async (orm) =>
+        Boolean(await orm.em.fork().getRepository(AlbumEntity).findOne({ id })),
+    );
+    const catalogAlbum = exists ? null : await getAlbum(id);
+    try {
+        return await withDatabase((orm) =>
+            orm.em.fork().transactional(async (em) => {
+                const albums = em.getRepository(AlbumEntity);
+                let album = await albums.findOne({ id });
+                if (!album && catalogAlbum) {
+                    album = albums.create(catalogAlbum);
+                    em.persist(album);
+                }
+
+                if (!album)
+                    throw new LibraryError(
+                        'This album changed. Please reload and try again.',
+                        409,
+                    );
+                const editions = em.getRepository(NamedEditionEntity);
+                const normalizedName = change.name.toLowerCase();
+                if (await editions.findOne({ album: id, normalizedName })) {
+                    throw new LibraryError(
+                        'An edition with this name already exists.',
+                        409,
+                    );
+                }
+
+                const edition = editions.create({
+                    id: randomUUID(),
+                    album,
+                    name: change.name,
+                    normalizedName,
+                    libraryFormats:
+                        change.list === 'library' ? change.formats : null,
+                    wishlistFormats:
+                        change.list === 'wishlist' ? change.formats : null,
+                });
+                em.persist(edition);
+                await em.flush();
+                return {
+                    id: edition.id,
+                    name: edition.name,
+                    libraryFormats: edition.libraryFormats ?? null,
+                    wishlistFormats: edition.wishlistFormats ?? null,
+                };
+            }),
+        );
+    } catch (error) {
+        if (error instanceof UniqueConstraintViolationException) {
+            throw new LibraryError(
+                'An edition with this name already exists.',
+                409,
+            );
+        }
+        throw error;
+    }
+}
+
+export async function updateNamedEdition(
+    albumId: string,
+    change:
+        | { action: 'rename'; id: string; name: string }
+        | {
+              action: 'save';
+              id: string;
+              list: 'library' | 'wishlist';
+              formats: OwnedFormat[];
+          }
+        | {
+              action: 'remove';
+              id: string;
+              list: 'library' | 'wishlist';
+              confirmRemoval?: boolean | undefined;
+          },
+): Promise<NamedEdition | null> {
+    try {
+        return await withDatabase((orm) =>
+            orm.em.fork().transactional(async (em) => {
+                const editions = em.getRepository(NamedEditionEntity);
+                const edition = await editions.findOne(
+                    { id: change.id, album: albumId },
+                    { populate: ['album'] },
+                );
+                if (!edition)
+                    throw new LibraryError(
+                        'This edition no longer exists.',
+                        404,
+                    );
+                if (change.action === 'rename') {
+                    const normalizedName = change.name.toLowerCase();
+                    const existing = await editions.findOne({
+                        album: albumId,
+                        normalizedName,
+                    });
+                    if (existing && existing.id !== edition.id) {
+                        throw new LibraryError(
+                            'An edition with this name already exists.',
+                            409,
+                        );
+                    }
+                    edition.name = change.name;
+                    edition.normalizedName = normalizedName;
+                } else if (change.action === 'remove') {
+                    if (
+                        (change.list === 'library'
+                            ? edition.libraryFormats
+                            : edition.wishlistFormats) == null
+                    )
+                        throw new LibraryError(
+                            'This edition is not on that list.',
+                            404,
+                        );
+                    const named = await editions.find({ album: albumId });
+                    const remainingNamed = named.some((item) =>
+                        item.id === edition.id
+                            ? (change.list === 'library'
+                                  ? item.wishlistFormats
+                                  : item.libraryFormats) != null
+                            : item.libraryFormats != null ||
+                              item.wishlistFormats != null,
+                    );
+                    const standard = await em
+                        .getRepository(StandardEditionEntity)
+                        .findOne({ album: albumId });
+                    const wish = await em
+                        .getRepository(WishlistEntryEntity)
+                        .findOne({ album: albumId });
+                    if (!remainingNamed && !standard && !wish) {
+                        if (!change.confirmRemoval)
+                            throw new LibraryError(
+                                'Confirm removal of this album and its locally stored metadata and corrections.',
+                                409,
+                            );
+                        em.remove(edition.album);
+                        await em.flush();
+                        return null;
+                    }
+                    if (change.list === 'library')
+                        edition.libraryFormats = null;
+                    else edition.wishlistFormats = null;
+                } else if (change.list === 'library') {
+                    edition.libraryFormats = change.formats;
+                } else {
+                    edition.wishlistFormats = change.formats;
+                }
+                await em.flush();
+                return {
+                    id: edition.id,
+                    name: edition.name,
+                    libraryFormats: edition.libraryFormats ?? null,
+                    wishlistFormats: edition.wishlistFormats ?? null,
+                };
+            }),
+        );
+    } catch (error) {
+        if (error instanceof UniqueConstraintViolationException) {
+            throw new LibraryError(
+                'An edition with this name already exists.',
+                409,
+            );
+        }
+        throw error;
+    }
+}

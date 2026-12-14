@@ -3,7 +3,7 @@
 [![CI](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml)
 
 Discfolio aims to help track physical and digital music collections and explore
-prices for LPs and CDs. Search MusicBrainz albums and save their standard
+prices for LPs and CDs. Search MusicBrainz albums and save standard or named
 editions to a local Library or Wishlist; price search has not been implemented yet.
 
 ## Project documentation
@@ -23,6 +23,9 @@ Search accepts combined artist and album words or separate advanced fields;
 open a result to record one or more owned formats or save a Wishlist entry.
 Wishlist formats are optional: an empty selection means any format is acceptable.
 Wishlist entries remain independent of ownership, including for owned formats.
+Named editions can be created without selecting a release, renamed across both
+lists, and saved with independent formats. Names are unique within each album
+ignoring case and surrounding whitespace.
 Digital means owned or downloaded music, not streaming access alone. Saved
 album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
@@ -123,9 +126,11 @@ and closes a connection on each check.
 ## Database schema
 
 The Library and Wishlist store album metadata, album artist credits, and
-standard-edition owned and desired formats locally. Removing an album's final
-entry from either list deletes that metadata after confirmation. Apply the
-`002-create-wishlist` migration to existing databases before using Wishlist.
+standard and named editions with owned and desired formats locally. Unlisted
+edition metadata remains while another edition of the album is saved. Removing
+an album's final entry from either list deletes that metadata after confirmation.
+Apply the `003-create-named-editions` migration to existing databases before
+using this version; existing Library and Wishlist entries are preserved.
 
 Define entities with MikroORM's `defineEntity` and register them in
 [src/db/config.ts](src/db/config.ts). Generate and review schema changes with

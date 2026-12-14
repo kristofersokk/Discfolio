@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
+import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
+import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
+import { GET, POST } from '../src/app/api/albums/[id]/editions/route.ts';
+import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
+import { createDatabaseConfig } from '../src/db/config.ts';
+
+const id = '00000000-0000-0000-0000-000000000001';
+const context = { params: Promise.resolve({ id }) };
+
+function change(body: unknown) {
+    return POST(
+        new Request(`http://localhost/api/albums/${id}/editions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        }),
+        context,
+    );
+}
+
+test('named editions can be saved without a release and names cannot conflict', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-editions-'));
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const catalog = createServer((_request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+            JSON.stringify({
+                id,
+                title: 'Kid A',
+                'primary-type': 'Album',
+                'artist-credit': [{ artist: { name: 'Radiohead' } }],
+            }),
+        );
+    });
+    catalog.listen(0, '127.0.0.1');
+    await once(catalog, 'listening');
+    const address = catalog.address();
+    assert.ok(address && typeof address !== 'string');
+    process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    try {
+        const orm = await MikroORM.init({
+            ...createDatabaseConfig(directory),
+            migrations: {
+                snapshot: false,
+                migrationsList: [
+                    {
+                        name: '001-create-library',
+                        class: Migration001CreateLibrary,
+                    },
+                    {
+                        name: '002-create-wishlist',
+                        class: Migration002CreateWishlist,
+                    },
+                    {
+                        name: '003-create-named-editions',
+                        class: Migration003CreateNamedEditions,
+                    },
+                ],
+            },
+        });
+        try {
+            await orm.migrator.up({ to: '002-create-wishlist' });
+            await orm.em
+                .getConnection()
+                .execute(
+                    'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+                    [id, 'Kid A', 'Radiohead', '[]'],
+                );
+            await orm.em
+                .getConnection()
+                .execute(
+                    'insert into standard_editions (album_id, formats) values (?, ?)',
+                    [id, '["cd"]'],
+                );
+            await orm.migrator.up();
+        } finally {
+            await orm.close();
+        }
+
+        const created = await change({
+            action: 'create',
+            name: ' Deluxe ',
+            list: 'wishlist',
+            formats: [],
+        });
+        assert.equal(created.status, 200);
+        const result = await created.json();
+        assert.equal(result.name, 'Deluxe');
+        assert.deepEqual(result.wishlistFormats, []);
+        assert.equal(
+            (
+                await change({
+                    action: 'create',
+                    name: 'deluxe',
+                    list: 'library',
+                    formats: ['cd'],
+                })
+            ).status,
+            409,
+        );
+        const response = await GET(new Request('http://localhost'), context);
+        assert.equal(response.status, 200);
+        assert.deepEqual(
+            (await response.json()).editions.map(
+                (item: { name: string }) => item.name,
+            ),
+            ['Deluxe'],
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'save',
+                    id: result.id,
+                    list: 'library',
+                    formats: ['vinyl'],
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'create',
+                    name: 'Anniversary',
+                    list: 'wishlist',
+                    formats: ['cd'],
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'rename',
+                    id: result.id,
+                    name: ' anniversary ',
+                })
+            ).status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'rename',
+                    id: result.id,
+                    name: ' Remastered ',
+                })
+            ).status,
+            200,
+        );
+        const editions = (
+            await (await GET(new Request('http://localhost'), context)).json()
+        ).editions;
+        const renamed = editions.find(
+            (item: { id: string }) => item.id === result.id,
+        );
+        assert.equal(renamed.name, 'Remastered');
+        assert.deepEqual(renamed.libraryFormats, ['vinyl']);
+        assert.deepEqual(renamed.wishlistFormats, []);
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: result.id,
+                    list: 'library',
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: result.id,
+                    list: 'wishlist',
+                })
+            ).status,
+            200,
+        );
+        assert.ok(
+            (
+                await (
+                    await GET(new Request('http://localhost'), context)
+                ).json()
+            ).editions.some(
+                (item: { id: string; name: string }) =>
+                    item.id === result.id && item.name === 'Remastered',
+            ),
+        );
+        const standardRemoval = await updateLibrary(
+            new Request('http://localhost', {
+                method: 'PUT',
+                body: JSON.stringify({ mode: 'replace', formats: [] }),
+            }),
+            context,
+        );
+        assert.equal(standardRemoval.status, 200);
+        const anniversary = editions.find(
+            (item: { name: string }) => item.name === 'Anniversary',
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: anniversary.id,
+                    list: 'wishlist',
+                })
+            ).status,
+            409,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'remove',
+                    id: anniversary.id,
+                    list: 'wishlist',
+                    confirmRemoval: true,
+                })
+            ).status,
+            200,
+        );
+        assert.deepEqual(
+            await (await GET(new Request('http://localhost'), context)).json(),
+            { album: null, editions: [] },
+        );
+        const recreated = await change({
+            action: 'create',
+            name: 'Bonus',
+            list: 'wishlist',
+            formats: [],
+        });
+        assert.equal(recreated.status, 200, await recreated.text());
+    } finally {
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        if (previousCatalog === undefined)
+            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
+        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
+        await new Promise<void>((resolve, reject) =>
+            catalog.close((error) => (error ? reject(error) : resolve())),
+        );
+        rmSync(directory, { recursive: true, force: true });
+    }
+});

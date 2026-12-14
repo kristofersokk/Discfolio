@@ -12,6 +12,7 @@ import { GET, PUT } from '../src/app/api/library/[id]/route.ts';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
+import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const artistId = '00000000-0000-0000-0000-000000000002';
@@ -84,6 +85,10 @@ test('Library persists, merges and edits formats offline and cleans up only afte
                     {
                         name: '002-create-wishlist',
                         class: Migration002CreateWishlist,
+                    },
+                    {
+                        name: '003-create-named-editions',
+                        class: Migration003CreateNamedEditions,
                     },
                 ],
             },

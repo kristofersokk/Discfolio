@@ -12,6 +12,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
+import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -204,6 +205,10 @@ test(
                         {
                             name: '002-create-wishlist',
                             class: Migration002CreateWishlist,
+                        },
+                        {
+                            name: '003-create-named-editions',
+                            class: Migration003CreateNamedEditions,
                         },
                     ],
                 },
@@ -882,6 +887,250 @@ test(
                         0,
                     );
                     assert.equal(requests.length, catalogCount);
+                    failures = 0;
+                },
+            );
+            await t.test(
+                'named editions can be created without selecting a release',
+                async () => {
+                    await page.goto(`${base}/albums/${id(1)}`);
+                    await visible(page, 'heading', 'Kid A');
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    await page
+                        .getByRole('region', { name: 'Deluxe edition' })
+                        .waitFor();
+
+                    await create.getByLabel('Edition name').fill(' deluxe ');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    await create
+                        .getByRole('alert')
+                        .getByText(/already exists/u)
+                        .waitFor();
+                    await create.getByLabel('Edition name').fill('Live');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    await page
+                        .getByRole('region', { name: 'Live edition' })
+                        .waitFor();
+
+                    let deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    await deluxe.getByLabel('Edition name').fill(' live ');
+                    await deluxe
+                        .getByRole('button', { name: 'Rename edition' })
+                        .click();
+                    await deluxe
+                        .getByRole('alert')
+                        .getByText(/already exists/u)
+                        .waitFor();
+                    await deluxe
+                        .getByLabel('Edition name')
+                        .fill('Deluxe Remastered');
+                    await deluxe
+                        .getByRole('button', { name: 'Rename edition' })
+                        .click();
+                    deluxe = page.getByRole('region', {
+                        name: 'Deluxe Remastered edition',
+                    });
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Edition renamed.')
+                        .waitFor();
+                    const owned = deluxe.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    const wish = deluxe.getByRole('group', {
+                        name: 'Desired formats',
+                    });
+                    await owned.getByLabel('Vinyl/LP').check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Library updated.')
+                        .waitFor();
+                    await wish.getByLabel('CD', { exact: true }).check();
+                    await wish
+                        .getByRole('button', { name: 'Save Wishlist changes' })
+                        .click();
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Wishlist updated.')
+                        .waitFor();
+
+                    const standard = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
+                    await standard.getByLabel('CD', { exact: true }).check();
+                    await standard
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await standard.getByText('Library updated.').waitFor();
+                    await page.goto(base);
+                    const libraryCard = page.getByRole('link', {
+                        name: /Kid A.*Deluxe Remastered.*Vinyl\/LP/u,
+                    });
+                    await libraryCard.waitFor();
+                    assert.equal(
+                        await page
+                            .getByRole('list', { name: 'Library albums' })
+                            .getByRole('link')
+                            .count(),
+                        1,
+                    );
+                    assert.doesNotMatch(
+                        await libraryCard.innerText(),
+                        /standard/iu,
+                    );
+                    await page.goto(`${base}/wishlist`);
+                    await page
+                        .getByRole('link', {
+                            name: /Kid A.*Deluxe Remastered.*CD/u,
+                        })
+                        .waitFor();
+
+                    failures = 50;
+                    const catalogCount = requests.length;
+                    await page.goto(`${base}/albums/${id(1)}`);
+                    await visible(page, 'heading', 'Kid A');
+                    await deluxe.waitFor();
+                    assert.equal(
+                        await owned.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await standard
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await owned
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await deluxe
+                        .getByRole('status')
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await page.reload();
+                    await deluxe.waitFor();
+                    await deluxe.getByLabel('Edition name').fill('Collector');
+                    await deluxe
+                        .getByRole('button', { name: 'Rename edition' })
+                        .click();
+                    const collector = page.getByRole('region', {
+                        name: 'Collector edition',
+                    });
+                    await collector
+                        .getByRole('status')
+                        .getByText('Edition renamed.')
+                        .waitFor();
+                    await collector
+                        .getByRole('group', { name: 'Owned formats' })
+                        .getByLabel('Digital')
+                        .check();
+                    await collector
+                        .getByRole('group', { name: 'Owned formats' })
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await collector
+                        .getByRole('status')
+                        .getByText('Library updated.')
+                        .waitFor();
+                    await standard.getByLabel('CD', { exact: true }).uncheck();
+                    await standard
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await standard
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                    const live = page.getByRole('region', {
+                        name: 'Live edition',
+                    });
+                    await live
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await live
+                        .getByRole('status')
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    page.once('dialog', (dialog) => dialog.dismiss());
+                    await collector
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await collector
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .waitFor();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await collector
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await collector.waitFor({ state: 'detached' });
+                    const remaining = await page.request.get(
+                        `${base}/api/albums/${id(1)}/editions`,
+                    );
+                    assert.deepEqual(await remaining.json(), {
+                        album: null,
+                        editions: [],
+                    });
+                    assert.equal(requests.length, catalogCount);
+                    failures = 0;
+                    await create.getByLabel('Edition name').fill('Bonus');
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    const bonus = page.getByRole('region', {
+                        name: 'Bonus edition',
+                    });
+                    await bonus.waitFor();
+                    failures = 50;
+                    const offlineCount = requests.length;
+                    await standard.getByLabel('CD', { exact: true }).check();
+                    await standard
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await standard.getByText('Library updated.').waitFor();
+                    await bonus
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await bonus
+                        .getByRole('status')
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await standard.getByLabel('CD', { exact: true }).uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await standard
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await bonus.waitFor({ state: 'detached' });
+                    assert.equal(requests.length, offlineCount);
                     failures = 0;
                 },
             );
