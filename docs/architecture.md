@@ -7,8 +7,10 @@ when the system changes; record significant rationale separately in
 ## Current system
 
 - A Next.js application serves a landing page and a health endpoint.
-- The health endpoint opens a local SQLite database, checks its schema version,
-  and closes the connection.
+- The health endpoint opens a local SQLite database through MikroORM, checks
+  SQLite's schema counter, and closes the connection.
+- MikroORM provides entity, repository, and migration tooling. No collection
+  entities or migrations have been defined yet.
 - Collection tracking and price search are not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs
   the application with a persistent volume for its configuration directory.

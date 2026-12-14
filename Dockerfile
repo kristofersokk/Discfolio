@@ -1,5 +1,6 @@
 FROM node:26-slim AS dependencies
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++
 COPY package.json package-lock.json ./
 RUN npm ci
 

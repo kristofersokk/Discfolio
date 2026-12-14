@@ -12,7 +12,7 @@ test("health check creates a usable SQLite database in the configured directory"
   process.env.DISCFOLIO_CONFIG_DIR = join(directory, "config");
 
   try {
-    const response = GET();
+    const response = await GET();
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { status: "ok" });
 
@@ -25,7 +25,7 @@ test("health check creates a usable SQLite database in the configured directory"
       database.close();
     }
 
-    assert.equal(GET().status, 200);
+    assert.equal((await GET()).status, 200);
     const reopenedDatabase = new DatabaseSync(databasePath, { readOnly: true });
     try {
       assert.equal(
@@ -45,14 +45,14 @@ test("health check creates a usable SQLite database in the configured directory"
   }
 });
 
-test("health check rejects a corrupt database", () => {
+test("health check rejects a corrupt database", async () => {
   const directory = mkdtempSync(join(tmpdir(), "discfolio-test-"));
   const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
   writeFileSync(join(directory, "discfolio.sqlite"), "not a database");
   process.env.DISCFOLIO_CONFIG_DIR = directory;
 
   try {
-    assert.throws(() => GET());
+    await assert.rejects(GET());
   } finally {
     if (previousDirectory === undefined) {
       delete process.env.DISCFOLIO_CONFIG_DIR;
@@ -63,7 +63,7 @@ test("health check rejects a corrupt database", () => {
   }
 });
 
-test("health check reports a storage error rather than succeeding", () => {
+test("health check reports a storage error rather than succeeding", async () => {
   const directory = mkdtempSync(join(tmpdir(), "discfolio-test-"));
   const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
   const invalidDirectory = join(directory, "not-a-directory");
@@ -71,7 +71,7 @@ test("health check reports a storage error rather than succeeding", () => {
   process.env.DISCFOLIO_CONFIG_DIR = invalidDirectory;
 
   try {
-    assert.throws(() => GET());
+    await assert.rejects(GET());
   } finally {
     if (previousDirectory === undefined) {
       delete process.env.DISCFOLIO_CONFIG_DIR;
