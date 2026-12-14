@@ -1,20 +1,15 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { MikroORM } from "@mikro-orm/sqlite";
+import { createDatabaseConfig } from "../../../db/config.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export function GET(): Response {
-  const configDirectory =
-    process.env.DISCFOLIO_CONFIG_DIR ?? join(process.cwd(), ".data");
-  mkdirSync(configDirectory, { recursive: true });
-
-  const database = new DatabaseSync(join(configDirectory, "discfolio.sqlite"));
+export async function GET(): Promise<Response> {
+  const orm = await MikroORM.init(createDatabaseConfig());
   try {
-    database.prepare("PRAGMA schema_version").get();
+    await orm.em.getConnection().execute("PRAGMA schema_version");
   } finally {
-    database.close();
+    await orm.close();
   }
 
   return Response.json({ status: "ok" });

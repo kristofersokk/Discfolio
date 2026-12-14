@@ -79,5 +79,14 @@ project directory. Set `DISCFOLIO_CONFIG_DIR` to use another directory. If
 using a bind mount instead of the named volume, ensure it is writable by the
 container's `node` user (UID 1000).
 
-SQLite uses Node.js's built-in `node:sqlite` module, which is a release
-candidate in Node.js 26 and may emit an experimental warning.
+SQLite uses MikroORM with the `better-sqlite3` driver. The health endpoint opens
+and closes a connection on each check.
+
+## Database schema
+
+Define entities with MikroORM's `defineEntity` and register them in
+[src/db/config.ts](src/db/config.ts). No collection entities have been defined
+yet. Once entities exist, generate and review a migration with
+`npm run db:migration:create`, then apply it with `npm run db:migration:up`.
+Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
+dependencies. Migrations are not applied automatically at startup.
