@@ -5,13 +5,15 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "scripts": {
-    "dev": "node src/index.ts",
-    "build": "tsc",
+    "dev": "node scripts/run-server.mjs dev",
+    "build": "next build",
     "typecheck": "tsc --noEmit",
-    "start": "node dist/index.js"
+    "test": "node --test tests/health.test.ts tests/standalone.test.ts",
+    "prestart": "node scripts/prepare-standalone.mjs",
+    "start": "node scripts/run-server.mjs start"
   },
   "repository": {
     "type": "git",
@@ -22,8 +24,18 @@
     "url": "https://github.com/kristofersokk/Discfolio/issues"
   },
   "homepage": "https://github.com/kristofersokk/Discfolio#readme",
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
-    "@types/node": "^24.19.5",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }
 }
