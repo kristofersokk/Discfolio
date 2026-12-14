@@ -1,0 +1,29 @@
+{
+  "name": "discfolio",
+  "version": "0.1.0",
+  "description": "Helps keep tabs on physical collections, also search for prices of LPs and CDs.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kristofersokk/Discfolio.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/kristofersokk/Discfolio/issues"
+  },
+  "homepage": "https://github.com/kristofersokk/Discfolio#readme",
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.0.2"
+  }
+}
