@@ -16,11 +16,10 @@ when the system changes; record significant rationale separately in
 - The health endpoint opens a local SQLite database through MikroORM, checks
   SQLite's schema counter, and closes the connection.
 - MikroORM repositories store saved album metadata, album artist credits, and
-  independent owned and desired formats for one standard edition per album.
+  independent owned and desired formats for the standard and named editions.
   Reviewed migrations are applied explicitly; saved details and entries are
   usable offline.
-- Named editions, artwork caching, and price search are not
-  implemented.
+- Artwork caching and price search are not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs
   the application with a persistent volume for its configuration directory.
 
@@ -28,8 +27,7 @@ See the [README](../README.md) for setup, paths, and operating instructions.
 
 ## Open design questions
 
-- How should named editions and source evidence extend the
-  current standard-edition model?
+- How should source evidence extend the current edition model?
 - How should price information enter the system?
 
 These questions remain unresolved.

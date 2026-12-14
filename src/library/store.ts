@@ -3,6 +3,7 @@ import { getAlbum } from '../catalog/musicbrainz.ts';
 import { createDatabaseConfig } from '../db/config.ts';
 import {
     AlbumEntity,
+    NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
 } from '../db/entities.ts';
@@ -30,25 +31,42 @@ async function withDatabase<T>(
 
 export async function listLibrary(): Promise<SavedAlbum[]> {
     return withDatabase(async (orm) => {
-        const editions = await orm.em
-            .fork()
-            .getRepository(StandardEditionEntity)
-            .findAll({
-                populate: ['album'],
-            });
-        return editions
-            .map(({ album, formats }) => ({
+        const em = orm.em.fork();
+        const editions = await em.getRepository(StandardEditionEntity).findAll({
+            populate: ['album'],
+        });
+        const named = await em
+            .getRepository(NamedEditionEntity)
+            .findAll({ populate: ['album'] });
+        return [
+            ...editions.map(({ album, formats }) => ({
                 id: album.id,
                 title: album.title,
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
-            }))
-            .sort(
-                (a, b) =>
-                    a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
-            );
+            })),
+            ...named.flatMap(({ id, name, album, libraryFormats }) =>
+                libraryFormats == null
+                    ? []
+                    : [
+                          {
+                              id: album.id,
+                              title: album.title,
+                              artist: album.artist,
+                              year: album.year ?? null,
+                              credits: album.credits,
+                              formats: libraryFormats,
+                              editionId: id,
+                              editionName: name,
+                          },
+                      ],
+            ),
+        ].sort(
+            (a, b) =>
+                a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+        );
     });
 }
 
@@ -73,23 +91,42 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
 
 export async function listWishlist(): Promise<WishedAlbum[]> {
     return withDatabase(async (orm) => {
-        const entries = await orm.em
-            .fork()
+        const em = orm.em.fork();
+        const entries = await em
             .getRepository(WishlistEntryEntity)
             .findAll({ populate: ['album'] });
-        return entries
-            .map(({ album, formats }) => ({
+        const named = await em
+            .getRepository(NamedEditionEntity)
+            .findAll({ populate: ['album'] });
+        return [
+            ...entries.map(({ album, formats }) => ({
                 id: album.id,
                 title: album.title,
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
-            }))
-            .sort(
-                (a, b) =>
-                    a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
-            );
+            })),
+            ...named.flatMap(({ id, name, album, wishlistFormats }) =>
+                wishlistFormats == null
+                    ? []
+                    : [
+                          {
+                              id: album.id,
+                              title: album.title,
+                              artist: album.artist,
+                              year: album.year ?? null,
+                              credits: album.credits,
+                              formats: wishlistFormats,
+                              editionId: id,
+                              editionName: name,
+                          },
+                      ],
+            ),
+        ].sort(
+            (a, b) =>
+                a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+        );
     });
 }
 
@@ -127,7 +164,15 @@ export async function changeLibrary(
     if (!existing && change.mode === 'replace') {
         throw new LibraryError('This album is not in your Library.', 404);
     }
-    const catalogAlbum = existing || wished ? null : await getAlbum(id);
+    const locallySaved =
+        existing ||
+        wished ||
+        (await withDatabase(async (orm) =>
+            Boolean(
+                await orm.em.fork().getRepository(AlbumEntity).findOne({ id }),
+            ),
+        ));
+    const catalogAlbum = locallySaved ? null : await getAlbum(id);
 
     return withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
@@ -167,13 +212,21 @@ export async function changeLibrary(
                     const wish = await em
                         .getRepository(WishlistEntryEntity)
                         .findOne({ album: id });
-                    if (!wish && !change.confirmRemoval) {
+                    const named = await em
+                        .getRepository(NamedEditionEntity)
+                        .find({ album: id });
+                    const hasNamedEntry = named.some(
+                        (item) =>
+                            item.libraryFormats != null ||
+                            item.wishlistFormats != null,
+                    );
+                    if (!wish && !hasNamedEntry && !change.confirmRemoval) {
                         throw new LibraryError(
                             'Confirm removal of this album and its locally stored metadata and corrections.',
                             409,
                         );
                     }
-                    em.remove(wish ? edition : edition.album);
+                    em.remove(wish || hasNamedEntry ? edition : edition.album);
                     await em.flush();
                     return null;
                 }
@@ -206,10 +259,16 @@ export async function changeWishlist(
     if (!existing && change.action === 'remove') {
         throw new LibraryError('This album is not on your Wishlist.', 404);
     }
+    const locallySaved =
+        existing ||
+        owned ||
+        (await withDatabase(async (orm) =>
+            Boolean(
+                await orm.em.fork().getRepository(AlbumEntity).findOne({ id }),
+            ),
+        ));
     const catalogAlbum =
-        existing || owned || change.action === 'remove'
-            ? null
-            : await getAlbum(id);
+        locallySaved || change.action === 'remove' ? null : await getAlbum(id);
 
     return withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
@@ -228,13 +287,21 @@ export async function changeWishlist(
                 const libraryEntry = await em
                     .getRepository(StandardEditionEntity)
                     .findOne({ album: id });
-                if (!libraryEntry && !change.confirmRemoval) {
+                const named = await em
+                    .getRepository(NamedEditionEntity)
+                    .find({ album: id });
+                const hasNamedEntry = named.some(
+                    (item) =>
+                        item.libraryFormats != null ||
+                        item.wishlistFormats != null,
+                );
+                if (!libraryEntry && !hasNamedEntry && !change.confirmRemoval) {
                     throw new LibraryError(
                         'Confirm removal of this album and its locally stored metadata and corrections.',
                         409,
                     );
                 }
-                em.remove(libraryEntry ? entry : entry.album);
+                em.remove(libraryEntry || hasNamedEntry ? entry : entry.album);
                 await em.flush();
                 return null;
             }

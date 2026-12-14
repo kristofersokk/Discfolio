@@ -31,3 +31,17 @@ export const WishlistEntryEntity = defineEntity({
         formats: p.json<OwnedFormat[]>(),
     },
 });
+
+export const NamedEditionEntity = defineEntity({
+    name: 'NamedEdition',
+    tableName: 'named_editions',
+    uniques: [{ properties: ['album', 'normalizedName'] }],
+    properties: {
+        id: p.string().primary(),
+        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        name: p.string(),
+        normalizedName: p.string(),
+        libraryFormats: p.json<OwnedFormat[]>().nullable(),
+        wishlistFormats: p.json<OwnedFormat[]>().nullable(),
+    },
+});

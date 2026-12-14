@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
+import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -61,6 +62,10 @@ try {
                 {
                     name: '002-create-wishlist',
                     class: Migration002CreateWishlist,
+                },
+                {
+                    name: '003-create-named-editions',
+                    class: Migration003CreateNamedEditions,
                 },
             ],
         },
@@ -123,6 +128,18 @@ try {
         body: JSON.stringify({ action: 'save', formats: [] }),
     });
     assert.equal(response.status, 200, await response.text());
+    response = await fetch(`${base}/api/albums/${id}/editions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            action: 'create',
+            name: 'Deluxe',
+            list: 'wishlist',
+            formats: [],
+        }),
+    });
+    assert.equal(response.status, 200);
+    const edition = await response.json();
     await stop();
     await close(catalog);
     await start();
@@ -133,6 +150,17 @@ try {
     assert.deepEqual(albums[0].formats, ['vinyl', 'cd']);
     response = await update(['digital'], 'replace');
     assert.equal(response.status, 200, await response.text());
+    response = await fetch(`${base}/api/albums/${id}/editions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            action: 'rename',
+            id: edition.id,
+            name: 'Remastered',
+        }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).name, 'Remastered');
     response = await fetch(`${base}/api/wishlist`);
     assert.deepEqual((await response.json())[0].formats, []);
     response = await fetch(`${base}/api/wishlist/${id}`, {
@@ -142,7 +170,7 @@ try {
     });
     assert.equal(response.status, 200, await response.text());
     console.log(
-        'Standalone Library and Wishlist persistence and offline editing passed.',
+        'Standalone Library, Wishlist, and named-edition persistence and offline editing passed.',
     );
 } finally {
     await stop();

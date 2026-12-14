@@ -4,6 +4,7 @@ import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig, type Options } from '@mikro-orm/sqlite';
 import {
     AlbumEntity,
+    NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
 } from './entities.ts';
@@ -17,7 +18,12 @@ export function createDatabaseConfig(
 
     return defineConfig({
         dbName: join(configDirectory, 'discfolio.sqlite'),
-        entities: [AlbumEntity, StandardEditionEntity, WishlistEntryEntity],
+        entities: [
+            AlbumEntity,
+            StandardEditionEntity,
+            WishlistEntryEntity,
+            NamedEditionEntity,
+        ],
         extensions: [Migrator],
         migrations: {
             path: join(process.cwd(), 'migrations'),

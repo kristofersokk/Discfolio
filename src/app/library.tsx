@@ -77,32 +77,50 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
             </div>
         );
     }
+    const grouped = Map.groupBy(albums, (album) => album.id);
     return (
         <ul
             className='results'
             aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
         >
-            {albums.map((album) => (
-                <li key={album.id}>
-                    <Link className='album-card' href={`/albums/${album.id}`}>
-                        <AlbumArtwork id={album.id} />
-                        <span>
-                            <strong>{album.title}</strong>
-                            <span className='muted block'>
-                                {album.artist}
-                                {album.year ? ` · ${album.year}` : ''}
+            {[...grouped.values()].map((entries) => {
+                const album = entries[0]!;
+                return (
+                    <li key={album.id}>
+                        <Link
+                            className='album-card'
+                            href={`/albums/${album.id}`}
+                        >
+                            <AlbumArtwork id={album.id} />
+                            <span>
+                                <strong>{album.title}</strong>
+                                <span className='muted block'>
+                                    {album.artist}
+                                    {album.year ? ` · ${album.year}` : ''}
+                                </span>
+                                {entries.map((entry) => (
+                                    <span
+                                        key={entry.editionId ?? 'standard'}
+                                        className='muted block'
+                                    >
+                                        {entry.editionName
+                                            ? `${entry.editionName} · `
+                                            : ''}
+                                        {entry.formats.length === 0
+                                            ? 'Any format'
+                                            : entry.formats
+                                                  .map(
+                                                      (format) =>
+                                                          formatLabels[format],
+                                                  )
+                                                  .join(', ')}
+                                    </span>
+                                ))}
                             </span>
-                            <span className='muted block'>
-                                {album.formats.length === 0
-                                    ? 'Any format'
-                                    : album.formats
-                                          .map((format) => formatLabels[format])
-                                          .join(', ')}
-                            </span>
-                        </span>
-                    </Link>
-                </li>
-            ))}
+                        </Link>
+                    </li>
+                );
+            })}
         </ul>
     );
 }

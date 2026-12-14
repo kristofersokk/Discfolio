@@ -11,13 +11,71 @@ export const formatLabels: Record<OwnedFormat, string> = {
     cassette: 'Cassette',
 };
 
+export const editionNameSchema = z
+    .string()
+    .trim()
+    .min(1, 'Enter an edition name.')
+    .max(200);
+export const namedEditionSchema = z.object({
+    id: z.uuid(),
+    name: editionNameSchema,
+    libraryFormats: z.array(ownedFormatSchema).nullable(),
+    wishlistFormats: z.array(ownedFormatSchema).nullable(),
+});
+export type NamedEdition = z.infer<typeof namedEditionSchema>;
+
+const editionFormatsSchema = z
+    .array(ownedFormatSchema)
+    .max(4)
+    .refine(
+        (formats) => new Set(formats).size === formats.length,
+        'Select each format only once.',
+    );
+
+export const editionChangeSchema = z
+    .discriminatedUnion('action', [
+        z.object({
+            action: z.literal('create'),
+            name: editionNameSchema,
+            list: z.enum(['library', 'wishlist']),
+            formats: editionFormatsSchema,
+        }),
+        z.object({
+            action: z.literal('save'),
+            id: z.uuid(),
+            list: z.enum(['library', 'wishlist']),
+            formats: editionFormatsSchema,
+        }),
+        z.object({
+            action: z.literal('rename'),
+            id: z.uuid(),
+            name: editionNameSchema,
+        }),
+        z.object({
+            action: z.literal('remove'),
+            id: z.uuid(),
+            list: z.enum(['library', 'wishlist']),
+            confirmRemoval: z.boolean().optional(),
+        }),
+    ])
+    .refine(
+        (value) =>
+            value.action === 'rename' ||
+            value.action === 'remove' ||
+            value.list !== 'library' ||
+            value.formats.length > 0,
+        {
+            message: 'Choose at least one owned format.',
+        },
+    );
+
 export const artistCreditSchema = z.object({
     id: albumIdSchema.nullable(),
     name: z.string(),
     joinPhrase: z.string(),
 });
 
-const albumMetadataSchema = z.object({
+export const albumMetadataSchema = z.object({
     id: albumIdSchema,
     title: z.string(),
     artist: z.string(),
@@ -25,14 +83,23 @@ const albumMetadataSchema = z.object({
     credits: z.array(artistCreditSchema),
 });
 
+export const namedEditionsResponseSchema = z.object({
+    album: albumMetadataSchema.nullable(),
+    editions: z.array(namedEditionSchema),
+});
+
 export const savedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema).min(1),
+    editionId: z.uuid().optional(),
+    editionName: editionNameSchema.optional(),
 });
 
 export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
 
 export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
+    editionId: z.uuid().optional(),
+    editionName: editionNameSchema.optional(),
 });
 
 export type WishedAlbum = z.infer<typeof wishedAlbumSchema>;

@@ -2,6 +2,152 @@
     "namespaces": [],
     "tables": [
         {
+            "name": "named_editions",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": true,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "library_formats": {
+                    "name": "library_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
+                },
+                "name": {
+                    "name": "name",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "normalized_name": {
+                    "name": "normalized_name",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "wishlist_formats": {
+                    "name": "wishlist_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id"],
+                    "composite": false,
+                    "constraint": false,
+                    "keyName": "named_editions_album_id_index",
+                    "primary": false,
+                    "unique": false
+                },
+                {
+                    "columnNames": ["album_id", "normalized_name"],
+                    "composite": true,
+                    "constraint": true,
+                    "keyName": "named_editions_album_id_normalized_name_unique",
+                    "primary": false,
+                    "unique": true
+                },
+                {
+                    "columnNames": ["id"],
+                    "composite": false,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "named_editions_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "named_editions_album_id_foreign",
+                    "localTableName": "named_editions",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
             "name": "saved_albums",
             "columns": {
                 "artist": {
@@ -160,6 +306,69 @@
                     "columnNames": ["album_id"],
                     "constraintName": "standard_editions_album_id_foreign",
                     "localTableName": "standard_editions",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "updateRule": "cascade",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
+            "name": "wishlist_entries",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "formats": {
+                    "name": "formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id"],
+                    "composite": false,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "wishlist_entries_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "wishlist_entries_album_id_foreign",
+                    "localTableName": "wishlist_entries",
                     "referencedColumnNames": ["id"],
                     "referencedTableName": "saved_albums",
                     "updateRule": "cascade",
