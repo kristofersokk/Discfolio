@@ -15,6 +15,10 @@ tracking and price search have not been implemented yet.
 The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
 
+After a grilling session, once the shared understanding is confirmed, capture
+agreed outcomes and important open questions in the relevant documents above.
+Keep the interview tree temporary unless a lasting record is useful.
+
 ## Requirements
 
 - Node.js 26 and npm
