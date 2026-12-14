@@ -77,7 +77,12 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
             </div>
         );
     }
-    const grouped = Map.groupBy(albums, (album) => album.id);
+    const grouped = new Map<string, WishedAlbum[]>();
+    for (const album of albums) {
+        const entries = grouped.get(album.id);
+        if (entries) entries.push(album);
+        else grouped.set(album.id, [album]);
+    }
     return (
         <ul
             className='results'
