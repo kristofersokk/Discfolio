@@ -1,5 +1,7 @@
 # Discfolio
 
+[![CI](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml)
+
 Discfolio aims to help track physical and digital music collections and explore
 prices for LPs and CDs. It is currently a Next.js and Tailwind CSS application
 scaffold; collection tracking and price search have not been implemented yet.
