@@ -32,18 +32,18 @@ dates from the npm registry reflect the moment of research.
 
 ## What the repository does today
 
-| Fact | Source |
-| --- | --- |
-| Node is pinned to `26.x`; the package is ESM. | [R-package] `package.json:6-9` |
-| `.nvmrc` is `26`; all Docker stages use `node:26-slim`. | `.nvmrc:1`, [R-docker] `Dockerfile:1,6,13` |
-| Next.js `output: "standalone"`; runtime runs `node server.js`. | `next.config.ts:4`, `Dockerfile:21,26` |
-| DB path is `$DISCFOLIO_CONFIG_DIR/discfolio.sqlite` (`/config` in Docker, `.data` locally), on a named volume. | `src/app/api/health/route.ts:9-13`, `Dockerfile:19`, `docker-compose.yml:6-10` |
-| The only DB use is the health route: `runtime = "nodejs"`, opens `DatabaseSync`, runs `PRAGMA schema_version`, closes. | `src/app/api/health/route.ts:3-17` |
-| Tests use `node:sqlite` `DatabaseSync` directly under `node --test`. | `tests/health.test.ts:5,20-36`, `package.json:18` |
-| README already says `node:sqlite` is a release candidate and may warn. | `README.md:82-83` |
-| `*.sqlite` and `*.sqlite-*` are excluded from the Docker context. | `.dockerignore:10-11` |
-| No dependency on any SQLite driver, ORM, or migration tool; no schema, tables, entities, or migrations exist. | `package.json:31-35`; `docs/architecture.md:8-11` |
-| Collection model and price ingestion are explicitly unresolved. | `docs/architecture.md:18-24`, `docs/roadmap.md:21-24` |
+| Fact                                                                                                                   | Source                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Node is pinned to `26.x`; the package is ESM.                                                                          | [R-package] `package.json:6-9`                                                 |
+| `.nvmrc` is `26`; all Docker stages use `node:26-slim`.                                                                | `.nvmrc:1`, [R-docker] `Dockerfile:1,6,13`                                     |
+| Next.js `output: "standalone"`; runtime runs `node server.js`.                                                         | `next.config.ts:4`, `Dockerfile:21,26`                                         |
+| DB path is `$DISCFOLIO_CONFIG_DIR/discfolio.sqlite` (`/config` in Docker, `.data` locally), on a named volume.         | `src/app/api/health/route.ts:9-13`, `Dockerfile:19`, `docker-compose.yml:6-10` |
+| The only DB use is the health route: `runtime = "nodejs"`, opens `DatabaseSync`, runs `PRAGMA schema_version`, closes. | `src/app/api/health/route.ts:3-17`                                             |
+| Tests use `node:sqlite` `DatabaseSync` directly under `node --test`.                                                   | `tests/health.test.ts:5,20-36`, `package.json:18`                              |
+| README already says `node:sqlite` is a release candidate and may warn.                                                 | `README.md:82-83`                                                              |
+| `*.sqlite` and `*.sqlite-*` are excluded from the Docker context.                                                      | `.dockerignore:10-11`                                                          |
+| No dependency on any SQLite driver, ORM, or migration tool; no schema, tables, entities, or migrations exist.          | `package.json:31-35`; `docs/architecture.md:8-11`                              |
+| Collection model and price ingestion are explicitly unresolved.                                                        | `docs/architecture.md:18-24`, `docs/roadmap.md:21-24`                          |
 
 Local check on Node 26.15.0: `node:sqlite` exports both `Database` and
 `DatabaseSync`, and `process.versions.sqlite` is 3.54.1.
@@ -88,11 +88,11 @@ Local check on Node 26.15.0: `node:sqlite` exports both `Database` and
 
 ### 2. Third-party drivers
 
-| Driver | Current (npm, 2026-12-14) | Notes |
-| --- | --- | --- |
-| `better-sqlite3` | 13.2.0, published 2026-11-14; `engines.node >=22` [W-npm] | Synchronous API; README says it requires a currently supported Node and ships prebuilt binaries for major platforms [W-bs3-readme]. The package exports per-platform entries including `linux-x64`, `linux-arm64`, and `linuxmusl-*`, and has no install script [W-npm]. Bundles SQLite 3.54.1 [W-bs3-compile]. Docs recommend WAL mode and worker threads for slow queries [W-bs3-readme][W-bs3-threads]. |
-| `sqlite3` (node-sqlite3) | 6.0.1, published 2026-03-12; `engines.node >=20.17.0` [W-npm] | Async API over a native addon using `prebuild-install` [W-npm]. The `better-sqlite3` README argues it is slower; that comparison is the competitor's own claim [W-bs3-readme]. |
-| `@libsql/client` | 0.18.0 [W-npm] | libSQL fork; also reaches remote Turso. Drizzle lists extra `ALTER` support and encryption as libSQL advantages [W-drizzle-sqlite]. Only relevant if you want a remote/replicated database. |
+| Driver                   | Current (npm, 2026-12-14)                                     | Notes                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `better-sqlite3`         | 13.2.0, published 2026-11-14; `engines.node >=22` [W-npm]     | Synchronous API; README says it requires a currently supported Node and ships prebuilt binaries for major platforms [W-bs3-readme]. The package exports per-platform entries including `linux-x64`, `linux-arm64`, and `linuxmusl-*`, and has no install script [W-npm]. Bundles SQLite 3.54.1 [W-bs3-compile]. Docs recommend WAL mode and worker threads for slow queries [W-bs3-readme][W-bs3-threads]. |
+| `sqlite3` (node-sqlite3) | 6.0.1, published 2026-03-12; `engines.node >=20.17.0` [W-npm] | Async API over a native addon using `prebuild-install` [W-npm]. The `better-sqlite3` README argues it is slower; that comparison is the competitor's own claim [W-bs3-readme].                                                                                                                                                                                                                             |
+| `@libsql/client`         | 0.18.0 [W-npm]                                                | libSQL fork; also reaches remote Turso. Drizzle lists extra `ALTER` support and encryption as libSQL advantages [W-drizzle-sqlite]. Only relevant if you want a remote/replicated database.                                                                                                                                                                                                                |
 
 Trade-off versus `node:sqlite`: `better-sqlite3` is a mature, widely
 integrated, API-stable choice (Prisma and Drizzle adapters exist), at the cost
@@ -166,13 +166,13 @@ SQLite specifics that affect any approach:
 - `STRICT` tables enforce column types, which offsets SQLite's loose typing
   and the `number`→`REAL` behavior noted above [W-sqlite-strict][W-node-sqlite].
 
-| Approach | What it is | Fit |
-| --- | --- | --- |
-| **A. Hand-written SQL files + tiny runner** | Ordered `NNNN-name.sql` files, applied in a transaction, version recorded in `user_version` (or a table). | Zero dependencies; works with `node:sqlite`; full control of SQLite-specific DDL. You maintain the runner and any rollback story. **Best fit now.** |
-| **B. Kysely `Migrator`** | TS `up`/`down` files; ordered by name; tracked in a `kysely_migration` table; migrations must be "frozen in time" [W-kysely-migrations]. | Good once you want typed queries. Core SQLite dialect expects a `better-sqlite3`-style driver; I did not verify core support for `node:sqlite` [W-kysely-dialects]. Kysely is pre-1.0 (`latest` 0.29.9, `next` 0.30.0-beta.3) [W-npm]. |
-| **C. Drizzle (`drizzle-kit generate/migrate/push`)** | TS schema as source of truth; generates SQL migrations, or `push`es directly; also `pull` from an existing DB [W-drizzle-migrations]. | Strong DX. The docs call `push` "the best approach for rapid prototyping" [W-drizzle-migrations]. But `latest` on npm is 0.45.4 while the docs and `node:sqlite` driver target `1.0.0-rc.6` (published 2026-11-20) [W-npm][W-drizzle-sqlite]. Adopting it now means adopting a release candidate on top of a release-candidate driver. |
-| **D. Prisma** | Separate `schema.prisma`, `prisma.config.ts`, generated client, `prisma migrate dev` [W-prisma-sqlite]. | Heaviest toolchain (code generation, adapter). Documents `better-sqlite3`, not `node:sqlite`. Overkill for a prototype with an undecided model. |
-| **E. MikroORM** | Entity schemas, schema generator and versioned migrations [W-mikro-entity][W-mikro-sql][W-mikro-migrations]. | Provides an object-oriented model and repositories; the documented SQLite driver uses `better-sqlite3` [W-mikro-sql]. More machinery than plain SQL. |
+| Approach                                             | What it is                                                                                                                               | Fit                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Hand-written SQL files + tiny runner**          | Ordered `NNNN-name.sql` files, applied in a transaction, version recorded in `user_version` (or a table).                                | Zero dependencies; works with `node:sqlite`; full control of SQLite-specific DDL. You maintain the runner and any rollback story. **Best fit now.**                                                                                                                                                                                    |
+| **B. Kysely `Migrator`**                             | TS `up`/`down` files; ordered by name; tracked in a `kysely_migration` table; migrations must be "frozen in time" [W-kysely-migrations]. | Good once you want typed queries. Core SQLite dialect expects a `better-sqlite3`-style driver; I did not verify core support for `node:sqlite` [W-kysely-dialects]. Kysely is pre-1.0 (`latest` 0.29.9, `next` 0.30.0-beta.3) [W-npm].                                                                                                 |
+| **C. Drizzle (`drizzle-kit generate/migrate/push`)** | TS schema as source of truth; generates SQL migrations, or `push`es directly; also `pull` from an existing DB [W-drizzle-migrations].    | Strong DX. The docs call `push` "the best approach for rapid prototyping" [W-drizzle-migrations]. But `latest` on npm is 0.45.4 while the docs and `node:sqlite` driver target `1.0.0-rc.6` (published 2026-11-20) [W-npm][W-drizzle-sqlite]. Adopting it now means adopting a release candidate on top of a release-candidate driver. |
+| **D. Prisma**                                        | Separate `schema.prisma`, `prisma.config.ts`, generated client, `prisma migrate dev` [W-prisma-sqlite].                                  | Heaviest toolchain (code generation, adapter). Documents `better-sqlite3`, not `node:sqlite`. Overkill for a prototype with an undecided model.                                                                                                                                                                                        |
+| **E. MikroORM**                                      | Entity schemas, schema generator and versioned migrations [W-mikro-entity][W-mikro-sql][W-mikro-migrations].                             | Provides an object-oriented model and repositories; the documented SQLite driver uses `better-sqlite3` [W-mikro-sql]. More machinery than plain SQL.                                                                                                                                                                                   |
 
 ### 6. DAO / entity / object approaches
 
@@ -183,13 +183,13 @@ stay thin and delegate to it; return only what the UI needs, not raw database
 records [N-data-security] (`…/guides/data-security.md:56-62,243-253,397-399,441`).
 That maps directly to this repo.
 
-| Style | Description | Trade-off |
-| --- | --- | --- |
-| **Plain functions / repository modules** (recommended) | `src/…/data/releases.ts` exporting functions that run prepared SQL and map rows to plain TS types or DTOs. | Minimal and testable; types are hand-maintained and can drift from SQL. |
-| **Query builder** (Kysely) | Type-safe SQL with DB interface generated or hand-written. | Types track schema; adds a dependency; still SQL-shaped. |
-| **Schema-first ORM** (Drizzle/Prisma) | Schema declarations produce row types and relations. | Offers schema tooling and typed queries, but not the same object-centric entity/repository API as the options below. |
-| **TypeORM** | Entities with either active-record methods such as `save()`, or separate repository objects [W-typeorm-patterns]. | Direct match for self-saving objects or DAOs; its documented Node SQLite option uses `better-sqlite3` [W-typeorm-sqlite]. |
-| **MikroORM** | Entity schemas, optional custom classes, and entity repositories with custom methods [W-mikro-entity][W-mikro-repositories]. | Direct match for entity and repository objects; adds ORM and migration tooling plus the documented `better-sqlite3` driver [W-mikro-sql][W-mikro-migrations]. |
+| Style                                                  | Description                                                                                                                  | Trade-off                                                                                                                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plain functions / repository modules** (recommended) | `src/…/data/releases.ts` exporting functions that run prepared SQL and map rows to plain TS types or DTOs.                   | Minimal and testable; types are hand-maintained and can drift from SQL.                                                                                       |
+| **Query builder** (Kysely)                             | Type-safe SQL with DB interface generated or hand-written.                                                                   | Types track schema; adds a dependency; still SQL-shaped.                                                                                                      |
+| **Schema-first ORM** (Drizzle/Prisma)                  | Schema declarations produce row types and relations.                                                                         | Offers schema tooling and typed queries, but not the same object-centric entity/repository API as the options below.                                          |
+| **TypeORM**                                            | Entities with either active-record methods such as `save()`, or separate repository objects [W-typeorm-patterns].            | Direct match for self-saving objects or DAOs; its documented Node SQLite option uses `better-sqlite3` [W-typeorm-sqlite].                                     |
+| **MikroORM**                                           | Entity schemas, optional custom classes, and entity repositories with custom methods [W-mikro-entity][W-mikro-repositories]. | Direct match for entity and repository objects; adds ORM and migration tooling plus the documented `better-sqlite3` driver [W-mikro-sql][W-mikro-migrations]. |
 
 Entity classes can stay server-side; map them to plain DTOs when sending data
 to Client Components rather than exposing database records
@@ -220,7 +220,7 @@ in the server-side data layer.
    TypeORM instead and verify the Next.js standalone build.
 5. **Escalation triggers:** move to Kysely (or `better-sqlite3` + Kysely) when
    hand-typed row mapping becomes a maintenance cost; consider Drizzle when its
-   1.0 is stable *and* the model has settled; move to `better-sqlite3` if
+   1.0 is stable _and_ the model has settled; move to `better-sqlite3` if
    `node:sqlite` stability or missing features block you; move to Postgres if
    multi-instance, write-heavy, or networked access becomes a requirement.
 

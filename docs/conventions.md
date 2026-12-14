@@ -1,0 +1,116 @@
+# Development conventions
+
+These conventions apply to new and changed code. They describe the checks we
+expect contributors to perform, not checks that are all automated today.
+
+## Node.js and dependencies
+
+- Use the Node.js version specified by `package.json` and `.nvmrc`, and npm.
+  Install from the committed lockfile with `npm ci`; commit lockfile changes
+  when changing dependencies.
+- Use ES modules and `node:` imports for Node.js built-ins. Keep Node-only
+  modules and database access on the server, not in client components.
+- Add dependencies only when they solve a real need; prefer existing platform
+  and project tools where practical.
+
+## TypeScript and Next.js
+
+- Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
+  assertions; use types, narrowing, and runtime validation at untrusted
+  boundaries instead.
+- Use the domain terms in the [glossary](glossary.md) for concepts in code.
+  Keep functions and modules focused, and favor clear names over comments that
+  restate the code.
+- Prefer server components; introduce client components when interactivity or
+  browser APIs require them. Pass plain data rather than ORM entities across the
+  server/client boundary.
+- Check the installed Next.js documentation when using its APIs and
+  conventions; this project may use a newer version than familiar examples.
+
+## Linting and formatting
+
+- Run `npm run lint`, `npm run format:check`, and `npm run typecheck` before
+  considering a change complete. Use `npm run lint:fix` and `npm run format`
+  to apply supported fixes.
+- Follow the checked-in Oxlint and Oxfmt configuration rather than maintaining
+  a separate set of manual formatting rules. Avoid disabling rules unless
+  necessary; explain a narrow exception where it is used.
+
+## Testing
+
+- Use the existing Node.js test runner and `node:assert/strict`. Add focused
+  tests for new behavior and bug fixes, including relevant failure and edge
+  cases. Test observable behavior rather than implementation details.
+- Keep tests isolated and repeatable: use temporary storage for database tests,
+  restore changed environment variables, and close resources and clean up.
+  Do not depend on a developer's real collection or network services.
+- Add new test files to the explicit `test` script in `package.json` so
+  `npm test` runs them. Run `npm test` for code changes and `npm run build`
+  when changes affect the application or its deployment. Also check standalone
+  deployment when changing the persistence setup.
+- There is no coverage threshold; prefer meaningful tests over tests written
+  solely to increase a percentage.
+
+## MusicBrainz
+
+These conventions apply when the planned integration is implemented.
+
+- Follow the current
+  [MusicBrainz rate-limiting rules](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting).
+  Identify Discfolio with a meaningful `User-Agent` containing its version and
+  a maintainer contact URL or email.
+- Limit all MusicBrainz requests together to no more than one per second,
+  independently of search debouncing. Account for other traffic sharing the
+  same IP; respect throttling, including HTTP 503, with bounded retries and
+  backoff rather than retrying immediately.
+- Use MusicBrainz IDs for source identities, validate external responses, and
+  handle missing fields and incomplete pages without treating them as proof
+  that data does not exist. Keep user corrections separate from source metadata.
+- Do not poll for metadata changes. Preserve local browsing and editing when
+  the service is unavailable, and report failures and incomplete results
+  clearly. Test integrations with controlled responses, not the live service.
+
+## Responsive design
+
+- Design and check UI changes at phone, tablet, and desktop widths. Keep
+  navigation, content, and controls usable as the layout adapts.
+
+## Accessibility
+
+- Aim for WCAG 2.2 AA in new and changed UI. Use semantic HTML, logical heading
+  order, descriptive links and buttons, and labels for form controls. Provide
+  useful alternative text for informative images and empty alt text for
+  decorative images.
+- Make functionality usable with a keyboard, with a visible focus indicator and
+  a logical focus order. Do not rely on color alone to convey information.
+  Associate validation errors with their fields and make status changes
+  available to assistive technology where appropriate.
+- For UI changes, check keyboard operation and focus, inspect at narrow
+  viewports and 200% zoom, and measure relevant color contrast: at least 4.5:1
+  for normal text, 3:1 for large text, and 3:1 for necessary non-text UI
+  indicators. Spot-check changed interactive flows with a screen reader.
+- No dedicated automated accessibility check is configured yet. An automated
+  scan can supplement these checks, but does not replace manual testing.
+
+## Database
+
+- Follow the [MikroORM and SQLite decision](decisions/0001-mikroorm-sqlite.md):
+  use decorator-free `defineEntity` schemas, register entities in
+  `src/db/config.ts`, and use repositories on the Node.js server.
+- Generate and review migrations for schema changes, commit them with the
+  related code, and test upgrades against representative existing data.
+  Migrations are applied explicitly, not automatically at startup; see the
+  [README](../README.md#database-schema) for commands.
+- Model constraints and indexes around actual domain rules and query needs.
+  Use transactions for changes that must succeed or fail together, and avoid
+  destructive schema changes without a data-preservation plan.
+- Enable and verify SQLite foreign-key enforcement on every connection that
+  relies on it; test the constraints and deletion behavior. Parameterize query
+  values instead of building SQL from user input.
+- Back up existing data before migrations or destructive operations, and
+  periodically verify that backups can be restored. For a live database, use
+  a SQLite-aware backup method such as the
+  [Online Backup API](https://www.sqlite.org/backup.html), rather than copying
+  only the database file while writes may be happening.
+- Keep database tests isolated from the configured application database. Do not
+  commit database files, secrets, or real collection data.
