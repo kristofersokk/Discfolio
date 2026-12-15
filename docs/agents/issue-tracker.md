@@ -8,6 +8,8 @@ Issues and specs live under `.scratch/`.
 - Put the spec at `.scratch/<feature-slug>/spec.md`.
 - Put each implementation issue in a separate numbered file at
   `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, starting at `01`.
+- Every issue list has a `.scratch/<feature-slug>/map.md` linking its issues
+  and recording their order, blockers, and status. Keep the map current.
 - Record triage state in a `Status:` line near the top of each issue or spec,
   using the strings in `triage-labels.md`.
 - Append comments and conversation history under `## Comments`.

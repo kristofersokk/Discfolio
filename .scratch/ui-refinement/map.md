@@ -1,0 +1,25 @@
+# UI refinement implementation map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope and preserves existing collection,
+  catalog, and offline behavior.
+- Ticket 01 should selectively reuse the stash named `UI research and shadcn
+  integration before spec` without overwriting existing work.
+- Each ticket's own status and blockers are authoritative. Start with the
+  first unblocked, unclaimed ticket in issue order.
+
+## Issue order
+
+| Ticket | Blocked by | Status |
+| --- | --- | --- |
+| [01: Integrate shadcn/ui with Base UI](./issues/01-integrate-shadcn-ui.md) | None | ready-for-agent |
+| [02: Refine the application shell](./issues/02-refine-application-shell.md) | 01 | ready-for-agent |
+| [03: Show live Library and Wishlist counts](./issues/03-live-navigation-counts.md) | 02 | ready-for-agent |
+| [04: Refine Library and Wishlist browsing](./issues/04-refine-collection-browsing.md) | 01 | ready-for-agent |
+| [05: Refine Search and Artist browsing](./issues/05-refine-search-and-artist-browsing.md) | 01 | ready-for-agent |
+| [06: Focus Album identity and collection editing](./issues/06-focus-album-collection-editing.md) | 01 | ready-for-agent |
+| [07: Focus named Edition workflows](./issues/07-focus-named-edition-workflows.md) | 06 | ready-for-agent |
+| [08: Focus released-Format evidence editing](./issues/08-focus-released-format-evidence.md) | 06 | ready-for-agent |
+| [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md) | 06 | ready-for-agent |
+| [10: Animate dynamic lists accessibly](./issues/10-animate-dynamic-lists.md) | 04, 05, 07, 09 | ready-for-agent |

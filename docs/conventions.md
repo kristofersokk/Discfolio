@@ -13,6 +13,13 @@ expect contributors to perform, not checks that are all automated today.
 - Add dependencies only when they solve a real need; prefer existing platform
   and project tools where practical.
 
+## Issue tracking
+
+- Every list of issues must have a map file linking its issues and recording
+  their order, blockers, and status. Keep the map current as work progresses;
+  follow the [issue tracker conventions](agents/issue-tracker.md) for its
+  location and workflow.
+
 ## TypeScript and Next.js
 
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
