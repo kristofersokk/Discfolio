@@ -175,58 +175,65 @@ export function CatalogReleases({
                     below. Discover catalog releases to look for more.
                 </p>
             )}
-            {releases.map((release) => (
-                <div className='edition-editor' key={release.id}>
-                    <h3>{release.title}</h3>
-                    <p className='muted'>
-                        {[release.status, release.country, release.date]
-                            .filter(Boolean)
-                            .join(' · ') || 'Catalog release'}
-                    </p>
-                    <p>
-                        {release.formats.length > 0
-                            ? release.formats
-                                  .map((format) => formatLabels[format])
-                                  .join(', ')
-                            : 'Released formats unknown'}
-                    </p>
-                    {release.uncertain && (
+            <details className='catalog-release-disclosure'>
+                <summary>Saved catalog releases ({releases.length})</summary>
+                {releases.map((release) => (
+                    <div className='edition-editor' key={release.id}>
+                        <h3>{release.title}</h3>
                         <p className='muted'>
-                            Ambiguous match: confirm or correct the edition.
+                            {[release.status, release.country, release.date]
+                                .filter(Boolean)
+                                .join(' · ') || 'Catalog release'}
                         </p>
-                    )}
-                    <label>
-                        Edition
-                        <select
-                            disabled={busy}
-                            value={
-                                release.standard
-                                    ? 'standard'
-                                    : (release.editionId ?? 'unclassified')
-                            }
-                            onChange={(event) => {
-                                const value = event.target.value;
-                                void assign(
-                                    release.id,
-                                    value === 'standard' ||
-                                        value === 'unclassified'
-                                        ? null
-                                        : value,
-                                    value === 'standard',
-                                );
-                            }}
-                        >
-                            <option value='unclassified'>Unclassified</option>
-                            <option value='standard'>Standard edition</option>
-                            {editions.map((edition) => (
-                                <option key={edition.id} value={edition.id}>
-                                    {edition.name}
+                        <p>
+                            {release.formats.length > 0
+                                ? release.formats
+                                      .map((format) => formatLabels[format])
+                                      .join(', ')
+                                : 'Released formats unknown'}
+                        </p>
+                        {release.uncertain && (
+                            <p className='muted'>
+                                Ambiguous match: confirm or correct the edition.
+                            </p>
+                        )}
+                        <label>
+                            Edition
+                            <select
+                                disabled={busy}
+                                value={
+                                    release.standard
+                                        ? 'standard'
+                                        : (release.editionId ?? 'unclassified')
+                                }
+                                onChange={(event) => {
+                                    const value = event.target.value;
+                                    void assign(
+                                        release.id,
+                                        value === 'standard' ||
+                                            value === 'unclassified'
+                                            ? null
+                                            : value,
+                                        value === 'standard',
+                                    );
+                                }}
+                            >
+                                <option value='unclassified'>
+                                    Unclassified
                                 </option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
-            ))}
+                                <option value='standard'>
+                                    Standard edition
+                                </option>
+                                {editions.map((edition) => (
+                                    <option key={edition.id} value={edition.id}>
+                                        {edition.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                ))}
+            </details>
             {busy && <p className='search-status'>Loading releases...</p>}
             {error && (
                 <div className='search-status' role='alert'>

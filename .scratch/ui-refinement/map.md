@@ -18,6 +18,9 @@
   [resolution](./issues/05-refine-search-and-artist-browsing.md#answer).
 - Ticket 06 refined Album identity and collection editing; see its
   [resolution](./issues/06-focus-album-collection-editing.md#answer).
+- Ticket 09 put catalog Releases behind an accessible disclosure while
+  preserving discovery and maintenance workflows; see its
+  [resolution](./issues/09-expandable-catalog-releases.md#answer).
 - Ticket 11 records the outstanding manual screen-reader Album dialog check.
 - Each ticket's own status and blockers are authoritative. Start with the
   first unblocked, unclaimed ticket in issue order.
@@ -36,7 +39,7 @@
 | [06: Focus Album identity and collection editing](./issues/06-focus-album-collection-editing.md) | 01             | resolved        |
 | [07: Focus named Edition workflows](./issues/07-focus-named-edition-workflows.md)                | 06             | claimed         |
 | [08: Focus released-Format evidence editing](./issues/08-focus-released-format-evidence.md)      | 06             | claimed         |
-| [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md)               | 06             | claimed         |
+| [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md)               | 06             | resolved        |
 | [10: Animate dynamic lists accessibly](./issues/10-animate-dynamic-lists.md)                     | 04, 05, 07, 09 | ready-for-agent |
 | [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | 06             | needs-triage    |
 | [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | None           | needs-triage    |
