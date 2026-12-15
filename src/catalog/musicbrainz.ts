@@ -1,4 +1,9 @@
-import { albumIdSchema, albumSearchSchema } from './schemas.ts';
+import {
+    albumIdSchema,
+    albumSearchSchema,
+    artistSearchSchema,
+    offsetSchema,
+} from './schemas.ts';
 import type { z } from 'zod';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
@@ -15,6 +20,7 @@ export type Album = {
     title: string;
     artist: string;
     year: string | null;
+    credits?: z.infer<typeof artistCreditSchema>[];
 };
 
 export type AlbumDetail = Album & {
@@ -24,6 +30,25 @@ export type AlbumDetail = Album & {
 export type AlbumSearchPage = {
     albums: Album[];
     nextOffset: number | null;
+};
+
+export type Artist = {
+    id: string;
+    name: string;
+    disambiguation: string | null;
+    type: string | null;
+    country: string | null;
+};
+
+export type ArtistSearchPage = {
+    artists: Artist[];
+    nextOffset: number | null;
+};
+
+export type DiscographyPage = {
+    albums: AlbumDetail[];
+    nextOffset: number | null;
+    total: number;
 };
 
 export type CatalogRelease = {
@@ -118,6 +143,11 @@ async function request(
                 throw new CatalogError(
                     'MusicBrainz could not be reached. Please retry.',
                     502,
+                );
+            } finally {
+                queue.nextRequestAt = Math.max(
+                    queue.nextRequestAt,
+                    Date.now() + REQUEST_INTERVAL,
                 );
             }
 
@@ -256,6 +286,7 @@ function parseAlbum(group: unknown): Album {
         );
     }
     const date = group['first-release-date'];
+    const credits = artistCredits(group['artist-credit']);
     return {
         id: group.id.toLowerCase(),
         title: group.title,
@@ -264,6 +295,7 @@ function parseAlbum(group: unknown): Album {
             typeof date === 'string' && /^\d{4}/u.test(date)
                 ? date.slice(0, 4)
                 : null,
+        ...(credits.some((credit) => credit.id !== null) ? { credits } : {}),
     };
 }
 
@@ -402,6 +434,204 @@ export async function getAlbumForRefresh(id: string): Promise<{
 
 export async function getAlbum(id: string): Promise<AlbumDetail> {
     return (await getAlbumForRefresh(id)).album;
+}
+
+export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
+    const parsed = artistSearchSchema.safeParse(input);
+    if (!parsed.success)
+        throw new CatalogError(
+            parsed.error.issues[0]?.message ?? 'Invalid search input.',
+            400,
+        );
+    const { query, offset } = parsed.data;
+    const data = await request(
+        'artist',
+        new URLSearchParams({
+            query: terms(query, ['artist', 'alias']).join(' AND '),
+            fmt: 'json',
+            limit: String(PAGE_SIZE),
+            offset: String(offset),
+        }),
+    );
+    if (
+        !record(data) ||
+        typeof data.count !== 'number' ||
+        !Number.isSafeInteger(data.count) ||
+        data.count < 0 ||
+        !Array.isArray(data.artists) ||
+        (data.artists.length === 0 && offset < data.count)
+    )
+        throw new CatalogError(
+            'MusicBrainz returned an invalid artist search response. Please retry.',
+            502,
+        );
+    const artists = data.artists.map((value: unknown): Artist => {
+        if (
+            !record(value) ||
+            typeof value.name !== 'string' ||
+            typeof value.id !== 'string' ||
+            !albumIdSchema.safeParse(value.id).success
+        )
+            throw new CatalogError(
+                'MusicBrainz returned an invalid artist. Please retry.',
+                502,
+            );
+        return {
+            id: value.id.toLowerCase(),
+            name: value.name,
+            disambiguation:
+                typeof value.disambiguation === 'string'
+                    ? value.disambiguation
+                    : null,
+            type: typeof value.type === 'string' ? value.type : null,
+            country: typeof value.country === 'string' ? value.country : null,
+        };
+    });
+    const next = offset + data.artists.length;
+    return {
+        artists,
+        nextOffset: next < data.count && data.artists.length > 0 ? next : null,
+    };
+}
+
+export async function getArtist(id: string): Promise<Artist> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
+    const value = await request(
+        `artist/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json' }),
+    );
+    if (
+        !record(value) ||
+        typeof value.name !== 'string' ||
+        value.id !== parsed.data
+    )
+        throw new CatalogError(
+            'MusicBrainz returned an invalid artist. Please retry.',
+            502,
+        );
+    return {
+        id: parsed.data,
+        name: value.name,
+        disambiguation:
+            typeof value.disambiguation === 'string'
+                ? value.disambiguation
+                : null,
+        type: typeof value.type === 'string' ? value.type : null,
+        country: typeof value.country === 'string' ? value.country : null,
+    };
+}
+
+async function pseudoOnlyByReleaseBrowse(id: string): Promise<boolean> {
+    let offset = 0;
+    let sawRelease = false;
+    for (;;) {
+        const data = await request(
+            'release',
+            new URLSearchParams({
+                'release-group': id,
+                fmt: 'json',
+                limit: '100',
+                offset: String(offset),
+            }),
+        );
+        if (
+            !record(data) ||
+            typeof data['release-count'] !== 'number' ||
+            !Number.isSafeInteger(data['release-count']) ||
+            data['release-count'] < 0 ||
+            !Array.isArray(data.releases) ||
+            (data.releases.length === 0 && offset < data['release-count'])
+        )
+            throw new CatalogError(
+                'MusicBrainz returned an incomplete release page. Please retry.',
+                502,
+            );
+        for (const release of data.releases) {
+            if (!record(release) || release.status !== 'Pseudo-Release')
+                return false;
+            sawRelease = true;
+        }
+        offset += data.releases.length;
+        if (offset >= data['release-count']) return sawRelease;
+    }
+}
+
+export async function browseDiscography(
+    id: string,
+    value: unknown,
+): Promise<DiscographyPage> {
+    const parsedId = albumIdSchema.safeParse(id);
+    const parsedOffset = offsetSchema.safeParse(value);
+    if (!parsedId.success || !parsedOffset.success)
+        throw new CatalogError('Invalid artist ID or offset.', 400);
+    const offset = parsedOffset.data;
+    const data = await request(
+        'release-group',
+        new URLSearchParams({
+            artist: parsedId.data,
+            fmt: 'json',
+            limit: '1',
+            offset: String(offset),
+            type: 'album',
+            inc: 'artist-credits',
+            'release-group-status': 'all',
+        }),
+    );
+    if (
+        !record(data) ||
+        typeof data['release-group-count'] !== 'number' ||
+        !Number.isSafeInteger(data['release-group-count']) ||
+        data['release-group-count'] < 0 ||
+        !Array.isArray(data['release-groups']) ||
+        (data['release-groups'].length === 0 &&
+            offset < data['release-group-count'])
+    )
+        throw new CatalogError(
+            'MusicBrainz returned an incomplete discography page. Please retry.',
+            502,
+        );
+    const groups: unknown[] = data['release-groups'];
+    const albums: AlbumDetail[] = [];
+    for (const group of groups) {
+        if (!record(group))
+            throw new CatalogError(
+                'MusicBrainz returned an invalid album. Please retry.',
+                502,
+            );
+        const album = parseAlbum(group);
+        const credits = artistCredits(group['artist-credit']);
+        if (group['primary-type'] !== 'Album') continue;
+        if (!credits.some((credit) => credit.id === parsedId.data)) {
+            if (
+                !Array.isArray(group['artist-credit']) ||
+                group['artist-credit'].length === 0 ||
+                credits.length !== group['artist-credit'].length ||
+                credits.some((credit) => credit.id === null)
+            )
+                throw new CatalogError(
+                    'MusicBrainz returned incomplete album artist credits. Please retry.',
+                    502,
+                );
+            continue;
+        }
+        if (
+            isPseudoOnly(group) ||
+            (!Array.isArray(group.releases) &&
+                (await pseudoOnlyByReleaseBrowse(album.id)))
+        )
+            continue;
+        albums.push({ ...album, credits });
+    }
+    const next = offset + groups.length;
+    return {
+        albums,
+        nextOffset:
+            next < data['release-group-count'] && groups.length > 0
+                ? next
+                : null,
+        total: data['release-group-count'],
+    };
 }
 
 export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {

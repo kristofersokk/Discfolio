@@ -3,10 +3,15 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Album } from '../../catalog/musicbrainz';
-import { albumSearchSchema } from '../../catalog/schemas';
+import type { Album, Artist } from '../../catalog/musicbrainz';
+import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
 import { AlbumArtwork } from '../album-artwork';
-import { readAlbumPage, readCatalogResponse } from '../catalog-response';
+import { ArtistCredits } from '../artist-credits';
+import {
+    readAlbumPage,
+    readArtistPage,
+    readCatalogResponse,
+} from '../catalog-response';
 
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -15,6 +20,9 @@ export function AlbumSearch() {
     const [artist, setArtist] = useState('');
     const [album, setAlbum] = useState('');
     const [advanced, setAdvanced] = useState(false);
+    const [tab, setTab] = useState<'album' | 'artist'>('album');
+    const [artistQuery, setArtistQuery] = useState('');
+    const [artists, setArtists] = useState<Artist[]>([]);
     const [albums, setAlbums] = useState<Album[]>([]);
     const [nextOffset, setNextOffset] = useState<number | null>(null);
     const [status, setStatus] = useState<SearchStatus>('idle');
@@ -23,14 +31,18 @@ export function AlbumSearch() {
     const sequence = useRef(0);
     const controller = useRef<AbortController | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const hasTerms = advanced
-        ? Boolean(artist.trim() || album.trim())
-        : Boolean(query.trim());
+    const hasTerms =
+        tab === 'artist'
+            ? Boolean(artistQuery.trim())
+            : advanced
+              ? Boolean(artist.trim() || album.trim())
+              : Boolean(query.trim());
 
     function invalidate() {
         sequence.current += 1;
         controller.current?.abort();
         setAlbums([]);
+        setArtists([]);
         setNextOffset(null);
         setStatus('idle');
         setMessage('');
@@ -42,6 +54,61 @@ export function AlbumSearch() {
             controller.current?.abort();
             const currentController = new AbortController();
             controller.current = currentController;
+            if (tab === 'artist') {
+                const parsed = artistSearchSchema.safeParse({
+                    query: artistQuery,
+                    offset,
+                });
+                if (!parsed.success) {
+                    setFailedOffset(offset);
+                    setMessage(
+                        parsed.error.issues[0]?.message ??
+                            'Invalid search input.',
+                    );
+                    setStatus('error');
+                    return;
+                }
+                setStatus('loading');
+                setMessage('');
+                try {
+                    const parameters = new URLSearchParams({
+                        q: parsed.data.query,
+                        offset: String(offset),
+                    });
+                    const response = await fetch(
+                        `/api/artists/search?${parameters}`,
+                        { signal: currentController.signal },
+                    );
+                    const page = readArtistPage(
+                        await readCatalogResponse(response),
+                    );
+                    if (requestId !== sequence.current) return;
+                    setArtists((previous) => {
+                        if (offset === 0) return page.artists;
+                        const ids = new Set(previous.map((item) => item.id));
+                        return [
+                            ...previous,
+                            ...page.artists.filter((item) => !ids.has(item.id)),
+                        ];
+                    });
+                    setNextOffset(page.nextOffset);
+                    setStatus('success');
+                } catch (error) {
+                    if (
+                        requestId !== sequence.current ||
+                        currentController.signal.aborted
+                    )
+                        return;
+                    setFailedOffset(offset);
+                    setMessage(
+                        error instanceof Error
+                            ? error.message
+                            : 'The catalog request failed. Please retry.',
+                    );
+                    setStatus('error');
+                }
+                return;
+            }
             const parsed = albumSearchSchema.safeParse({
                 query: advanced ? '' : query,
                 artist: advanced ? artist : '',
@@ -101,7 +168,7 @@ export function AlbumSearch() {
                 setStatus('error');
             }
         },
-        [advanced, album, artist, query],
+        [advanced, album, artist, query, tab, artistQuery],
     );
 
     useEffect(() => {
@@ -129,8 +196,49 @@ export function AlbumSearch() {
 
     return (
         <>
+            <div className='search-actions' aria-label='Search type'>
+                <button
+                    type='button'
+                    className='button secondary-button'
+                    aria-pressed={tab === 'album'}
+                    onClick={() => {
+                        if (tab === 'album') return;
+                        invalidate();
+                        if (!advanced) setQuery(artistQuery);
+                        setTab('album');
+                    }}
+                >
+                    Album
+                </button>
+                <button
+                    type='button'
+                    className='button secondary-button'
+                    aria-pressed={tab === 'artist'}
+                    onClick={() => {
+                        if (tab === 'artist') return;
+                        invalidate();
+                        setArtistQuery(advanced ? artist : query);
+                        setTab('artist');
+                    }}
+                >
+                    Artist
+                </button>
+            </div>
             <form className='search-form' onSubmit={submit}>
-                {advanced ? (
+                {tab === 'artist' ? (
+                    <div className='search-field'>
+                        <label htmlFor='artist-query'>Artist name</label>
+                        <input
+                            id='artist-query'
+                            value={artistQuery}
+                            maxLength={200}
+                            onChange={(event) => {
+                                invalidate();
+                                setArtistQuery(event.target.value);
+                            }}
+                        />
+                    </div>
+                ) : advanced ? (
                     <>
                         <div className='search-field'>
                             <label htmlFor='artist'>Artist</label>
@@ -180,16 +288,18 @@ export function AlbumSearch() {
                     >
                         Search
                     </button>
-                    <button
-                        className='button secondary-button'
-                        type='button'
-                        onClick={() => {
-                            invalidate();
-                            setAdvanced(!advanced);
-                        }}
-                    >
-                        {advanced ? 'Use simple search' : 'Advanced search'}
-                    </button>
+                    {tab === 'album' && (
+                        <button
+                            className='button secondary-button'
+                            type='button'
+                            onClick={() => {
+                                invalidate();
+                                setAdvanced(!advanced);
+                            }}
+                        >
+                            {advanced ? 'Use simple search' : 'Advanced search'}
+                        </button>
+                    )}
                 </div>
             </form>
 
@@ -197,13 +307,17 @@ export function AlbumSearch() {
                 {status === 'idle' &&
                     (hasTerms
                         ? 'Waiting to search...'
-                        : 'Enter an artist or album to search.')}
+                        : tab === 'artist'
+                          ? 'Enter an artist to search.'
+                          : 'Enter an artist or album to search.')}
                 {status === 'loading' && 'Searching MusicBrainz...'}
                 {status === 'success' &&
-                    albums.length === 0 &&
+                    (tab === 'artist'
+                        ? artists.length === 0
+                        : albums.length === 0) &&
                     (nextOffset === null
-                        ? 'No albums found.'
-                        : 'No albums on this page. More results may be available.')}
+                        ? `No ${tab === 'artist' ? 'artists' : 'albums'} found.`
+                        : 'No results on this page. More results may be available.')}
                 {status === 'error' && message}
             </div>
             {status === 'error' && (
@@ -219,16 +333,46 @@ export function AlbumSearch() {
                 <ul className='results' aria-label='Album results'>
                     {albums.map((item) => (
                         <li key={item.id}>
-                            <Link
-                                className='album-card'
-                                href={`/albums/${item.id}`}
-                            >
+                            <div className='album-card'>
                                 <AlbumArtwork id={item.id} />
                                 <span>
-                                    <strong>{item.title}</strong>
+                                    <Link
+                                        href={`/albums/${item.id}`}
+                                        aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
+                                    >
+                                        <strong>{item.title}</strong>
+                                    </Link>
                                     <span className='muted block'>
-                                        {item.artist}
+                                        <ArtistCredits
+                                            credits={item.credits}
+                                            fallback={item.artist}
+                                        />
                                         {item.year ? ` · ${item.year}` : ''}
+                                    </span>
+                                </span>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {artists.length > 0 && (
+                <ul className='results' aria-label='Artist results'>
+                    {artists.map((item) => (
+                        <li key={item.id}>
+                            <Link
+                                className='album-card'
+                                href={`/artists/${item.id}`}
+                            >
+                                <span>
+                                    <strong>{item.name}</strong>
+                                    <span className='muted block'>
+                                        {[
+                                            item.disambiguation,
+                                            item.type,
+                                            item.country,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     </span>
                                 </span>
                             </Link>

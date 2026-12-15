@@ -3,8 +3,8 @@
 ## Decisions-so-far
 
 - Local Markdown is the implementation tracker.
-- Tickets 01-08 are resolved; [ticket 08](./issues/08-refresh-saved-catalog-metadata.md)
-  records explicit metadata refresh and validation.
+- Tickets 01-09 are resolved; [ticket 09](./issues/09-search-artists-and-browse-discographies.md)
+  records artist search, discography browsing, and validation.
 
 ## Issue order
 
@@ -16,7 +16,7 @@
 6. [Classify catalog releases into editions](./issues/06-classify-catalog-releases.md) - resolved
 7. [Cache artwork for saved albums](./issues/07-cache-saved-album-artwork.md) - resolved
 8. [Refresh saved catalog metadata](./issues/08-refresh-saved-catalog-metadata.md) - resolved
-9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - ready
+9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - resolved
 10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - ready
 11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - ready
 12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
@@ -24,3 +24,4 @@
 14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - needs-triage
 15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - needs-triage
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - needs-triage
+17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - needs-triage

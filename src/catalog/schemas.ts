@@ -3,7 +3,7 @@ import { z } from 'zod';
 const searchText = z
     .string()
     .max(200, 'Search terms must be 200 characters or fewer.');
-const offset = z
+export const offsetSchema = z
     .union([
         z.number(),
         z.string().regex(/^\d+$/u, 'Invalid search offset.').transform(Number),
@@ -23,10 +23,18 @@ export const albumSearchSchema = z
         query: searchText,
         artist: searchText,
         album: searchText,
-        offset,
+        offset: offsetSchema,
     })
     .refine(
         ({ query, artist, album }) =>
             Boolean(query.trim() || artist.trim() || album.trim()),
         'Enter an artist or album to search.',
     );
+
+export const artistSearchSchema = z.object({
+    query: searchText.refine(
+        (value) => Boolean(value.trim()),
+        'Enter an artist to search.',
+    ),
+    offset: offsetSchema,
+});

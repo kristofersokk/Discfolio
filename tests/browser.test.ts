@@ -940,7 +940,7 @@ test(
                     await page.goto(`${base}/wishlist`);
                     const cards = page
                         .getByRole('list', { name: 'Wishlist albums' })
-                        .getByRole('link');
+                        .getByRole('listitem');
                     await cards.first().waitFor();
                     assert.equal(await cards.count(), 2);
                     assert.match(
@@ -1235,7 +1235,7 @@ test(
                     assert.equal(
                         await page
                             .getByRole('list', { name: 'Library albums' })
-                            .getByRole('link')
+                            .getByRole('listitem')
                             .count(),
                         1,
                     );
