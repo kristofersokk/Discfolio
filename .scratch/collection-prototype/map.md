@@ -13,7 +13,9 @@
   refresh and retry. [Ticket 18](./issues/18-preserve-saved-album-eligibility-evidence.md)
   records persistent, confirmed eligibility evidence. Ticket 21 aligns
   catalog/artwork metadata with the existing SQLite schema. Ticket 16 uses
-  monotonic timing for browser rate-limit assertions.
+  monotonic timing for browser rate-limit assertions. Ticket 17 batches
+  positive artist-release eligibility hints while retaining complete
+  per-group fallback for uncertain results.
 
 ## Issue order
 
@@ -33,7 +35,7 @@
 14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - resolved
 15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - resolved
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - resolved
-17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - needs-triage
+17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - resolved
 18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - resolved
 19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
 20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - needs-triage

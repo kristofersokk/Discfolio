@@ -67,6 +67,17 @@ const pages = [
         group(9, 'Mixed releases', '2005'),
     ],
 ];
+const discographyGroups = [
+    ...pages[0]!,
+    pages[1]![0]!,
+    ...Array.from({ length: 20 }, (_, index) =>
+        group(100 + index, `Filler ${index}`, '2000', {
+            'primary-type': 'Single',
+        }),
+    ),
+    ...pages[1]!.slice(1),
+    group(120, 'Last filler', '2000', { 'primary-type': 'Single' }),
+];
 const savedOnly = group(10, 'Saved collaboration', '1998', {
     'artist-credit': [
         {
@@ -95,6 +106,8 @@ test(
             path: string;
             agent: string | undefined;
         }[] = [];
+        const releaseEligibilityRequests: string[] = [];
+        const artistReleaseBatchOffsets: number[] = [];
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
             if (url.pathname.startsWith('/artwork/')) {
@@ -175,17 +188,71 @@ test(
                     response.writeHead(500).end('{}');
                     return;
                 }
-                assert.equal(url.searchParams.get('limit'), '1');
-                const item = pages.flat()[offset];
-                const groups = item ? [item] : [];
-                if (offset === 1 && omitCreditsOnce && item) {
+                assert.equal(url.searchParams.get('limit'), '25');
+                assert.equal(url.searchParams.get('inc'), 'artist-credits');
+                const groups = discographyGroups.slice(offset, offset + 25);
+                if (offset > 0 && omitCreditsOnce && groups[1]) {
                     omitCreditsOnce = false;
-                    groups[0] = { ...item, 'artist-credit': [] };
+                    groups[1] = {
+                        ...groups[1],
+                        'artist-credit': [],
+                    };
                 }
                 response.end(
                     JSON.stringify({
-                        'release-group-count': 9,
+                        'release-group-count': discographyGroups.length,
                         'release-groups': groups,
+                    }),
+                );
+            } else if (
+                url.pathname.endsWith('/release') &&
+                url.searchParams.has('artist')
+            ) {
+                assert.equal(url.searchParams.get('limit'), '100');
+                assert.equal(url.searchParams.get('inc'), 'release-groups');
+                const releaseOffset = Number(url.searchParams.get('offset'));
+                artistReleaseBatchOffsets.push(releaseOffset);
+                response.end(
+                    JSON.stringify({
+                        'release-count': 5,
+                        releases:
+                            releaseOffset === 0
+                                ? [
+                                      {
+                                          status: 'Promotion',
+                                          'release-group': {
+                                              id: albumId(1),
+                                          },
+                                      },
+                                      {
+                                          status: 'Pseudo-Release',
+                                          'release-group': {
+                                              id: albumId(2),
+                                          },
+                                      },
+                                      {
+                                          status: 'Official',
+                                          'release-group': {
+                                              id: albumId(5),
+                                          },
+                                      },
+                                  ]
+                                : releaseOffset === 3
+                                  ? [
+                                        {
+                                            status: 'Bootleg',
+                                            'release-group': {
+                                                id: albumId(7),
+                                            },
+                                        },
+                                        {
+                                            status: null,
+                                            'release-group': {
+                                                id: albumId(8),
+                                            },
+                                        },
+                                    ]
+                                  : [],
                     }),
                 );
             } else if (
@@ -193,6 +260,7 @@ test(
                 url.searchParams.has('release-group')
             ) {
                 const album = url.searchParams.get('release-group');
+                if (album) releaseEligibilityRequests.push(album);
                 if (album === albumId(9)) {
                     response.end(
                         JSON.stringify({
@@ -607,7 +675,7 @@ test(
                     .waitFor({ timeout: 15_000 });
                 assert.match(
                     await page.getByRole('status').innerText(),
-                    /incomplete.*1 of 9/iu,
+                    /incomplete.*25 of 30/iu,
                 );
                 const pendingSaved = page
                     .getByRole('listitem')
@@ -954,6 +1022,26 @@ test(
                         request.agent?.includes('Discfolio/0.1.0'),
                     ),
                 );
+                assert.ok(!releaseEligibilityRequests.includes(albumId(1)));
+                assert.ok(!releaseEligibilityRequests.includes(albumId(5)));
+                assert.ok(!releaseEligibilityRequests.includes(albumId(7)));
+                assert.ok(releaseEligibilityRequests.includes(albumId(2)));
+                assert.ok(releaseEligibilityRequests.includes(albumId(8)));
+                const completedBatchOffsets =
+                    artistReleaseBatchOffsets.at(-1) === 0
+                        ? artistReleaseBatchOffsets.slice(0, -1)
+                        : artistReleaseBatchOffsets;
+                assert.ok(completedBatchOffsets.length >= 2);
+                assert.equal(completedBatchOffsets.length % 2, 0);
+                for (
+                    let index = 0;
+                    index < completedBatchOffsets.length;
+                    index += 2
+                )
+                    assert.deepEqual(
+                        completedBatchOffsets.slice(index, index + 2),
+                        [0, 3],
+                    );
                 for (let index = 1; index < catalogRequests.length; index++)
                     assert.ok(
                         catalogRequests[index]!.at -

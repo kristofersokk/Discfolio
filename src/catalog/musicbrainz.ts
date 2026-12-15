@@ -11,6 +11,9 @@ const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
 const USER_AGENT =
     'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
 const PAGE_SIZE = 25;
+const ARTIST_RELEASE_PAGE_SIZE = 100;
+const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
+const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_DELAY = 30_000;
@@ -84,15 +87,29 @@ type RequestQueue = {
     nextRequestAt: number;
 };
 
+type ArtistReleaseEvidence = {
+    nextOffset: number;
+    total: number | null;
+    eligibleIds: Set<string>;
+    lastDiscographyOffset: number | null;
+    expiresAt: number;
+    inFlight?: Promise<void>;
+};
+
 declare global {
     // Shared by route modules within the server process.
     var discfolioMusicBrainzQueue: RequestQueue | undefined;
+    var discfolioArtistReleaseEvidence:
+        | Map<string, ArtistReleaseEvidence>
+        | undefined;
 }
 
 const queue = (globalThis.discfolioMusicBrainzQueue ??= {
     tail: Promise.resolve(),
     nextRequestAt: 0,
 });
+const artistReleaseEvidence = (globalThis.discfolioArtistReleaseEvidence ??=
+    new Map());
 
 function sleep(milliseconds: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -627,6 +644,110 @@ async function releaseEligibility(
     }
 }
 
+function getArtistReleaseEvidence(
+    id: string,
+    discographyOffset: number,
+): ArtistReleaseEvidence {
+    const now = Date.now();
+    for (const [artistId, evidence] of artistReleaseEvidence) {
+        if (evidence.expiresAt <= now) artistReleaseEvidence.delete(artistId);
+    }
+
+    let evidence =
+        discographyOffset === 0 ? undefined : artistReleaseEvidence.get(id);
+    if (!evidence) {
+        while (
+            artistReleaseEvidence.size >= MAX_CACHED_ARTIST_RELEASE_EVIDENCE
+        ) {
+            const oldest = artistReleaseEvidence.keys().next().value;
+            if (oldest === undefined) break;
+            artistReleaseEvidence.delete(oldest);
+        }
+        evidence = {
+            nextOffset: 0,
+            total: null,
+            eligibleIds: new Set(),
+            lastDiscographyOffset: null,
+            expiresAt: now + ARTIST_RELEASE_EVIDENCE_TTL,
+        };
+    }
+
+    evidence.expiresAt = now + ARTIST_RELEASE_EVIDENCE_TTL;
+    artistReleaseEvidence.delete(id);
+    artistReleaseEvidence.set(id, evidence);
+    return evidence;
+}
+
+async function browseArtistReleaseEvidence(
+    id: string,
+    discographyOffset: number,
+): Promise<Set<string>> {
+    const evidence = getArtistReleaseEvidence(id, discographyOffset);
+    if (evidence.inFlight) await evidence.inFlight;
+    if (
+        evidence.lastDiscographyOffset === discographyOffset ||
+        (evidence.total !== null && evidence.nextOffset >= evidence.total)
+    ) {
+        evidence.lastDiscographyOffset = discographyOffset;
+        return evidence.eligibleIds;
+    }
+
+    const requestOffset = evidence.nextOffset;
+    const pending = (async () => {
+        const data = await request(
+            'release',
+            new URLSearchParams({
+                artist: id,
+                fmt: 'json',
+                inc: 'release-groups',
+                limit: String(ARTIST_RELEASE_PAGE_SIZE),
+                offset: String(requestOffset),
+            }),
+        );
+        if (
+            !record(data) ||
+            typeof data['release-count'] !== 'number' ||
+            !Number.isSafeInteger(data['release-count']) ||
+            data['release-count'] < 0 ||
+            !Array.isArray(data.releases) ||
+            (data.releases.length === 0 &&
+                requestOffset < data['release-count'])
+        )
+            throw new CatalogError(
+                'MusicBrainz returned an incomplete artist release page. Please retry.',
+                502,
+            );
+
+        for (const release of data.releases) {
+            if (
+                !record(release) ||
+                typeof release.status !== 'string' ||
+                !release.status.trim() ||
+                release.status === 'Pseudo-Release' ||
+                !record(release['release-group']) ||
+                typeof release['release-group'].id !== 'string'
+            )
+                continue;
+            const groupId = albumIdSchema.safeParse(
+                release['release-group'].id,
+            );
+            if (groupId.success)
+                evidence.eligibleIds.add(groupId.data.toLowerCase());
+        }
+
+        evidence.nextOffset = requestOffset + data.releases.length;
+        evidence.total = data['release-count'];
+    })();
+    evidence.inFlight = pending;
+    try {
+        await pending;
+        evidence.lastDiscographyOffset = discographyOffset;
+    } finally {
+        if (evidence.inFlight === pending) delete evidence.inFlight;
+    }
+    return evidence.eligibleIds;
+}
+
 export async function browseDiscography(
     id: string,
     value: unknown,
@@ -641,7 +762,7 @@ export async function browseDiscography(
         new URLSearchParams({
             artist: parsedId.data,
             fmt: 'json',
-            limit: '1',
+            limit: String(PAGE_SIZE),
             offset: String(offset),
             type: 'album',
             inc: 'artist-credits',
@@ -662,6 +783,12 @@ export async function browseDiscography(
             502,
         );
     const groups: unknown[] = data['release-groups'];
+    const hasAlbumGroups = groups.some(
+        (group) => record(group) && group['primary-type'] === 'Album',
+    );
+    const batchEligibleIds = hasAlbumGroups
+        ? await browseArtistReleaseEvidence(parsedId.data, offset)
+        : new Set<string>();
     const albums: AlbumDetail[] = [];
     const ineligibleIds: string[] = [];
     const pseudoOnlyIds: string[] = [];
@@ -678,8 +805,11 @@ export async function browseDiscography(
             ineligibleIds.push(album.id);
             continue;
         }
+        const hasArtistCredit = credits.some(
+            (credit) => credit.id === parsedId.data,
+        );
         if (
-            !credits.some((credit) => credit.id === parsedId.data) &&
+            !hasArtistCredit &&
             (!Array.isArray(group['artist-credit']) ||
                 group['artist-credit'].length === 0 ||
                 credits.length !== group['artist-credit'].length ||
@@ -689,26 +819,28 @@ export async function browseDiscography(
                 'MusicBrainz returned incomplete album artist credits. Please retry.',
                 502,
             );
-        const eligibility = isPseudoOnly(group)
-            ? 'ineligible'
-            : !Array.isArray(group.releases)
-              ? await releaseEligibility(album.id)
-              : group.releases.some(
-                      (release: unknown) =>
-                          record(release) &&
-                          typeof release.status === 'string' &&
-                          release.status.trim() !== '' &&
-                          release.status !== 'Pseudo-Release',
-                  )
-                ? 'eligible'
-                : 'unknown';
+        const eligibility = batchEligibleIds.has(album.id)
+            ? 'eligible'
+            : isPseudoOnly(group)
+              ? 'ineligible'
+              : !Array.isArray(group.releases)
+                ? await releaseEligibility(album.id)
+                : group.releases.some(
+                        (release: unknown) =>
+                            record(release) &&
+                            typeof release.status === 'string' &&
+                            release.status.trim() !== '' &&
+                            release.status !== 'Pseudo-Release',
+                    )
+                  ? 'eligible'
+                  : 'unknown';
         if (eligibility === 'ineligible') {
             ineligibleIds.push(album.id);
             pseudoOnlyIds.push(album.id);
             continue;
         }
         if (eligibility === 'eligible') eligibleIds.push(album.id);
-        if (!credits.some((credit) => credit.id === parsedId.data)) continue;
+        if (!hasArtistCredit) continue;
         albums.push({ ...album, credits });
     }
     const next = offset + groups.length;
