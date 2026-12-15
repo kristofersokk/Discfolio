@@ -7,8 +7,8 @@
   records saved artist-page albums and validation.
 - [Ticket 11](./issues/11-add-library-and-wishlist-grid-layout.md) records
   responsive collection grids and validation. [Ticket 13](./issues/13-offer-wishlist-removal-when-marking-owned.md)
-  records optional Wishlist removal and validation. Ticket 12 remains awaiting
-  triage.
+  records optional Wishlist removal and validation. Ticket 12 preserves format
+  checks in generated migrations.
 - [Ticket 15](./issues/15-resume-large-metadata-refreshes.md) records bounded
   refresh and retry. [Ticket 18](./issues/18-preserve-saved-album-eligibility-evidence.md)
   records persistent, confirmed eligibility evidence.
@@ -26,7 +26,7 @@
 9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - resolved
 10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - resolved
 11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - resolved
-12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
+12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - resolved
 13. [Offer wishlist removal](./issues/13-offer-wishlist-removal-when-marking-owned.md) - resolved
 14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - resolved
 15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - resolved
