@@ -415,7 +415,7 @@ export function ArtistDiscography({ id }: { id: string }) {
     });
 
     return (
-        <section>
+        <section className='browse-page artist-discography'>
             <Link className='back-link' href='/search'>
                 Back to search
             </Link>
@@ -491,7 +491,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                 </div>
             )}
             {albums.length > 0 && (
-                <ul className='results' aria-label='Discography'>
+                <ul className='results browse-results' aria-label='Discography'>
                     {albums.map((album) => (
                         <li key={album.id}>
                             <div
@@ -543,7 +543,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         library.items.some(
                                             (item) => item.id === album.id,
                                         ) && (
-                                            <span className='block'>
+                                            <span className='browse-badge'>
                                                 In Library
                                             </span>
                                         )}
@@ -551,7 +551,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         wishlist.items.some(
                                             (item) => item.id === album.id,
                                         ) && (
-                                            <span className='block'>
+                                            <span className='browse-badge'>
                                                 On Wishlist
                                             </span>
                                         )}
@@ -568,7 +568,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                                     (item) =>
                                                         item.id === album.id,
                                                 ))) && (
-                                            <span className='block'>
+                                            <span className='browse-badge'>
                                                 Saved-only
                                             </span>
                                         )}
