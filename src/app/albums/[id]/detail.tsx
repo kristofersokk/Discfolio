@@ -795,7 +795,7 @@ export function AlbumDetail({
                                 </form>
                                 <Dialog.Close
                                     className='button secondary-button'
-                                    disabled={saving}
+                                    aria-disabled={saving}
                                 >
                                     Close
                                 </Dialog.Close>
@@ -929,7 +929,7 @@ export function AlbumDetail({
                                 </form>
                                 <Dialog.Close
                                     className='button secondary-button'
-                                    disabled={saving}
+                                    aria-disabled={saving}
                                 >
                                     Close
                                 </Dialog.Close>

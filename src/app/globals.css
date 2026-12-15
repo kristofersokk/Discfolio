@@ -264,6 +264,10 @@ h2 {
 .format-dialog > .button {
     margin-top: 1rem;
 }
+.format-dialog [aria-disabled='true'] {
+    cursor: wait;
+    opacity: 0.7;
+}
 .back-link {
     color: var(--color-brand);
 }
