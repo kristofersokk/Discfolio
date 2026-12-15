@@ -3,8 +3,8 @@
 ## Decisions-so-far
 
 - Local Markdown is the implementation tracker.
-- Tickets 01-09 are resolved; [ticket 09](./issues/09-search-artists-and-browse-discographies.md)
-  records artist search, discography browsing, and validation.
+- Tickets 01-10 are resolved; [ticket 10](./issues/10-show-saved-albums-on-artist-pages.md)
+  records saved artist-page albums and validation.
 
 ## Issue order
 
@@ -17,7 +17,7 @@
 7. [Cache artwork for saved albums](./issues/07-cache-saved-album-artwork.md) - resolved
 8. [Refresh saved catalog metadata](./issues/08-refresh-saved-catalog-metadata.md) - resolved
 9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - resolved
-10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - ready
+10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - resolved
 11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - ready
 12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
 13. [Offer wishlist removal](./issues/13-offer-wishlist-removal-when-marking-owned.md) - ready
@@ -25,3 +25,4 @@
 15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - needs-triage
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - needs-triage
 17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - needs-triage
+18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - needs-triage

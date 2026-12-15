@@ -5,10 +5,19 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
 import { albumIdSchema } from '../../../catalog/schemas';
-import { albumMetadataSchema } from '../../../library/schemas';
+import {
+    albumMetadataSchema,
+    type SavedAlbum,
+    type WishedAlbum,
+} from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
 import { readCatalogResponse } from '../../catalog-response';
+import {
+    readLibrary,
+    readLibraryResponse,
+    readWishlist,
+} from '../../library-response';
 
 const artistSchema = z.object({
     id: albumIdSchema,
@@ -19,24 +28,32 @@ const artistSchema = z.object({
 });
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
+    ineligibleIds: z.array(albumIdSchema),
     nextOffset: z.number().int().nonnegative().nullable(),
     total: z.number().int().nonnegative(),
 });
 type Discography = {
     artist: Artist | null;
     albums: AlbumDetail[];
+    ineligibleIds: string[];
     offset: number;
     total: number | null;
     complete: boolean;
     scroll: number;
 };
+type SavedState<T> = { items: T[]; pending: boolean; error: string };
 const cache = new Map<string, Discography>();
+const savedCache = new Map<
+    string,
+    { library: SavedAlbum[]; wishlist: WishedAlbum[] }
+>();
 
 function initial(id: string): Discography {
     return (
         cache.get(id) ?? {
             artist: null,
             albums: [],
+            ineligibleIds: [],
             offset: 0,
             total: null,
             complete: false,
@@ -49,6 +66,74 @@ export function ArtistDiscography({ id }: { id: string }) {
     const [data, setData] = useState<Discography>(() => initial(id));
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [library, setLibrary] = useState<SavedState<SavedAlbum>>(() => ({
+        items: savedCache.get(id)?.library ?? [],
+        pending: true,
+        error: '',
+    }));
+    const [wishlist, setWishlist] = useState<SavedState<WishedAlbum>>(() => ({
+        items: savedCache.get(id)?.wishlist ?? [],
+        pending: true,
+        error: '',
+    }));
+
+    useEffect(() => {
+        const controller = new AbortController();
+        async function loadSaved<T extends SavedAlbum | WishedAlbum>(
+            list: 'library' | 'wishlist',
+            read: (value: unknown) => T[],
+            set: (value: SavedState<T>) => void,
+            previous: T[],
+        ) {
+            set({ items: previous, pending: true, error: '' });
+            try {
+                const response = await fetch(`/api/${list}`, {
+                    signal: controller.signal,
+                });
+                const values = read(
+                    await readLibraryResponse(
+                        response,
+                        list === 'library' ? 'Library' : 'Wishlist',
+                    ),
+                );
+                if (!controller.signal.aborted) {
+                    savedCache.set(id, {
+                        library: savedCache.get(id)?.library ?? [],
+                        wishlist: savedCache.get(id)?.wishlist ?? [],
+                        [list]: values.filter((album) =>
+                            album.credits.some((credit) => credit.id === id),
+                        ),
+                    });
+                    set({ items: values, pending: false, error: '' });
+                }
+            } catch (caught) {
+                if (!controller.signal.aborted) {
+                    savedCache.delete(id);
+                    set({
+                        items: [],
+                        pending: false,
+                        error:
+                            caught instanceof Error
+                                ? caught.message
+                                : 'Saved albums could not be loaded. Please retry.',
+                    });
+                }
+            }
+        }
+        void loadSaved(
+            'library',
+            readLibrary,
+            setLibrary,
+            savedCache.get(id)?.library ?? [],
+        );
+        void loadSaved(
+            'wishlist',
+            readWishlist,
+            setWishlist,
+            savedCache.get(id)?.wishlist ?? [],
+        );
+        return () => controller.abort();
+    }, [id, attempt]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -103,6 +188,10 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 (album) => !ids.has(album.id),
                             ),
                         ],
+                        ineligibleIds: [
+                            ...current.ineligibleIds,
+                            ...page.ineligibleIds,
+                        ],
                         offset: page.nextOffset ?? page.total,
                         total: page.total,
                         complete: page.nextOffset === null,
@@ -123,7 +212,20 @@ export function ArtistDiscography({ id }: { id: string }) {
         return () => controller.abort();
     }, [id, attempt]);
 
-    const albums = [...data.albums].sort((a, b) => {
+    const savedEntries = [...library.items, ...wishlist.items];
+    const savedAlbums = savedEntries.filter((album) =>
+        album.credits.some((credit) => credit.id === id),
+    );
+    const savedArtistName = savedAlbums
+        .flatMap((album) => album.credits)
+        .find((credit) => credit.id === id)?.name;
+    const catalogIds = new Set(data.albums.map((album) => album.id));
+    const ineligibleIds = new Set(data.ineligibleIds);
+    const merged = new Map(data.albums.map((album) => [album.id, album]));
+    for (const album of savedAlbums)
+        if (!merged.has(album.id) && !ineligibleIds.has(album.id))
+            merged.set(album.id, album);
+    const albums = [...merged.values()].sort((a, b) => {
         if (a.year === null && b.year !== null) return 1;
         if (a.year !== null && b.year === null) return -1;
         return (
@@ -151,12 +253,17 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </p>
                 </>
             )}
+            {!data.artist && savedArtistName && <h1>{savedArtistName}</h1>}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
                 {data.complete
                     ? albums.length
                         ? 'Discography complete.'
-                        : 'No albums found.'
+                        : library.pending || wishlist.pending
+                          ? 'Discography complete. Checking saved albums...'
+                          : library.error || wishlist.error
+                            ? 'No catalog albums found. Saved albums could not be verified.'
+                            : 'No albums found.'
                     : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
             </p>
             {error && (
@@ -171,12 +278,38 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </button>
                 </div>
             )}
+            {(library.pending || wishlist.pending) && (
+                <p aria-live='polite'>Checking saved album status...</p>
+            )}
+            {(library.error || wishlist.error) && (
+                <div role='alert'>
+                    {library.error && <p>{library.error}</p>}
+                    {wishlist.error && <p>{wishlist.error}</p>}
+                    <button
+                        type='button'
+                        className='button secondary-button'
+                        onClick={() => setAttempt((value) => value + 1)}
+                    >
+                        Retry saved albums
+                    </button>
+                </div>
+            )}
             {albums.length > 0 && (
                 <ul className='results' aria-label='Discography'>
                     {albums.map((album) => (
                         <li key={album.id}>
                             <div className='album-card'>
-                                <AlbumArtwork id={album.id} />
+                                <AlbumArtwork
+                                    id={album.id}
+                                    saved={savedEntries.some(
+                                        (item) => item.id === album.id,
+                                    )}
+                                    edition={
+                                        savedEntries.find(
+                                            (item) => item.id === album.id,
+                                        )?.editionId ?? 'standard'
+                                    }
+                                />
                                 <span>
                                     <Link
                                         href={`/albums/${album.id}?fromArtist=${id}`}
@@ -196,6 +329,37 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
+                                    {!library.pending &&
+                                        library.items.some(
+                                            (item) => item.id === album.id,
+                                        ) && (
+                                            <span className='block'>
+                                                In Library
+                                            </span>
+                                        )}
+                                    {!wishlist.pending &&
+                                        wishlist.items.some(
+                                            (item) => item.id === album.id,
+                                        ) && (
+                                            <span className='block'>
+                                                On Wishlist
+                                            </span>
+                                        )}
+                                    {data.complete &&
+                                        !catalogIds.has(album.id) &&
+                                        ((!library.pending &&
+                                            library.items.some(
+                                                (item) => item.id === album.id,
+                                            )) ||
+                                            (!wishlist.pending &&
+                                                wishlist.items.some(
+                                                    (item) =>
+                                                        item.id === album.id,
+                                                ))) && (
+                                            <span className='block'>
+                                                Saved-only
+                                            </span>
+                                        )}
                                 </span>
                             </div>
                         </li>

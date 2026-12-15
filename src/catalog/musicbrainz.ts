@@ -47,6 +47,7 @@ export type ArtistSearchPage = {
 
 export type DiscographyPage = {
     albums: AlbumDetail[];
+    ineligibleIds: string[];
     nextOffset: number | null;
     total: number;
 };
@@ -593,6 +594,7 @@ export async function browseDiscography(
         );
     const groups: unknown[] = data['release-groups'];
     const albums: AlbumDetail[] = [];
+    const ineligibleIds: string[] = [];
     for (const group of groups) {
         if (!record(group))
             throw new CatalogError(
@@ -601,31 +603,36 @@ export async function browseDiscography(
             );
         const album = parseAlbum(group);
         const credits = artistCredits(group['artist-credit']);
-        if (group['primary-type'] !== 'Album') continue;
-        if (!credits.some((credit) => credit.id === parsedId.data)) {
-            if (
-                !Array.isArray(group['artist-credit']) ||
-                group['artist-credit'].length === 0 ||
-                credits.length !== group['artist-credit'].length ||
-                credits.some((credit) => credit.id === null)
-            )
-                throw new CatalogError(
-                    'MusicBrainz returned incomplete album artist credits. Please retry.',
-                    502,
-                );
+        if (group['primary-type'] !== 'Album') {
+            ineligibleIds.push(album.id);
             continue;
         }
+        if (
+            !credits.some((credit) => credit.id === parsedId.data) &&
+            (!Array.isArray(group['artist-credit']) ||
+                group['artist-credit'].length === 0 ||
+                credits.length !== group['artist-credit'].length ||
+                credits.some((credit) => credit.id === null))
+        )
+            throw new CatalogError(
+                'MusicBrainz returned incomplete album artist credits. Please retry.',
+                502,
+            );
         if (
             isPseudoOnly(group) ||
             (!Array.isArray(group.releases) &&
                 (await pseudoOnlyByReleaseBrowse(album.id)))
-        )
+        ) {
+            ineligibleIds.push(album.id);
             continue;
+        }
+        if (!credits.some((credit) => credit.id === parsedId.data)) continue;
         albums.push({ ...album, credits });
     }
     const next = offset + groups.length;
     return {
         albums,
+        ineligibleIds,
         nextOffset:
             next < data['release-group-count'] && groups.length > 0
                 ? next

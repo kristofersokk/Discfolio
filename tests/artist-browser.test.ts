@@ -8,9 +8,21 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { createDatabaseConfig } from '../src/db/config.ts';
+import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
+import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
+import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
+import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
+import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
+const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    'base64',
+);
 const albumId = (number: number) =>
     `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
 const group = (
@@ -53,16 +65,29 @@ const pages = [
         group(9, 'Mixed releases', '2005'),
     ],
 ];
+const savedOnly = group(10, 'Saved collaboration', '1998', {
+    'artist-credit': [
+        {
+            artist: { id: albumId(91), name: 'Collaborator' },
+            joinphrase: ' & ',
+        },
+        { artist: { id: artistId, name: 'Thom Yorke' } },
+    ],
+});
+const namesake = group(11, 'Namesake album', '1997', {
+    'artist-credit': [{ artist: { id: albumId(92), name: 'Thom Yorke' } }],
+});
 
 test(
     'artist aliases and tab state are searchable in the browser',
-    { timeout: 90_000 },
+    { timeout: 150_000 },
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-artist-'));
         const project = join(directory, 'app');
         let child: ChildProcess | undefined;
         let failSecondPage = true;
         let omitCreditsOnce = true;
+        let catalogOffline = false;
         const catalogRequests: {
             at: number;
             path: string;
@@ -70,12 +95,26 @@ test(
         }[] = [];
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
+            if (url.pathname.startsWith('/artwork/')) {
+                if (catalogOffline) {
+                    response.writeHead(500).end();
+                } else {
+                    response
+                        .writeHead(200, { 'Content-Type': 'image/png' })
+                        .end(pixel);
+                }
+                return;
+            }
             catalogRequests.push({
                 at: Date.now(),
                 path: url.pathname,
                 agent: request.headers['user-agent'],
             });
             response.setHeader('Content-Type', 'application/json');
+            if (catalogOffline) {
+                response.writeHead(500).end('{}');
+                return;
+            }
             if (url.pathname.endsWith('/artist')) {
                 assert.match(
                     url.searchParams.get('query') ?? '',
@@ -177,7 +216,8 @@ test(
                                 : [
                                       {
                                           status:
-                                              album === albumId(2)
+                                              album === albumId(2) ||
+                                              album === albumId(3)
                                                   ? 'Pseudo-Release'
                                                   : album === albumId(8)
                                                     ? null
@@ -190,6 +230,29 @@ test(
                 );
             } else if (url.pathname.endsWith(`/release-group/${albumId(5)}`)) {
                 response.end(JSON.stringify(pages[1]![0]));
+            } else if (url.pathname.endsWith(`/release-group/${albumId(2)}`)) {
+                response.end(JSON.stringify(pages[0]![1]));
+            } else if (url.pathname.endsWith(`/release-group/${albumId(1)}`)) {
+                response.end(
+                    JSON.stringify(
+                        group(1, 'Later', '2005', {
+                            'artist-credit': [
+                                {
+                                    artist: {
+                                        id: albumId(92),
+                                        name: 'Thom Yorke',
+                                    },
+                                },
+                            ],
+                        }),
+                    ),
+                );
+            } else if (url.pathname.endsWith(`/release-group/${albumId(3)}`)) {
+                response.end(JSON.stringify(group(3, 'Solo track', '1991')));
+            } else if (url.pathname.endsWith(`/release-group/${albumId(10)}`)) {
+                response.end(JSON.stringify(savedOnly));
+            } else if (url.pathname.endsWith(`/release-group/${albumId(11)}`)) {
+                response.end(JSON.stringify(namesake));
             } else {
                 response.end(
                     JSON.stringify({
@@ -235,6 +298,43 @@ test(
                 fontMock,
                 `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
             );
+            const orm = await MikroORM.init({
+                ...createDatabaseConfig(join(directory, 'config')),
+                migrations: {
+                    snapshot: false,
+                    migrationsList: [
+                        {
+                            name: '001-create-library',
+                            class: Migration001CreateLibrary,
+                        },
+                        {
+                            name: '002-create-wishlist',
+                            class: Migration002CreateWishlist,
+                        },
+                        {
+                            name: '003-create-named-editions',
+                            class: Migration003CreateNamedEditions,
+                        },
+                        {
+                            name: '004-add-format-evidence',
+                            class: Migration004AddFormatEvidence,
+                        },
+                        {
+                            name: '005-catalog-releases',
+                            class: Migration005CatalogReleases,
+                        },
+                        {
+                            name: '006-cache-artwork',
+                            class: Migration006CacheArtwork,
+                        },
+                    ],
+                },
+            });
+            try {
+                await orm.migrator.up();
+            } finally {
+                await orm.close();
+            }
             child = spawn(
                 process.execPath,
                 [join(root, 'scripts', 'browser-test-server.mjs')],
@@ -245,6 +345,7 @@ test(
                         PORT: String(port),
                         DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
                         DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${address.port}/ws/2/`,
+                        DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${address.port}/artwork/`,
                         NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
@@ -263,6 +364,63 @@ test(
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();
+                for (const [list, body] of [
+                    ['library', { mode: 'add', formats: ['cd'] }],
+                    ['wishlist', { action: 'save', formats: [] }],
+                ] as const) {
+                    const response = await page.request.put(
+                        `${base}/api/${list}/${albumId(5)}`,
+                        { data: body },
+                    );
+                    assert.equal(response.status(), 200);
+                }
+                for (const number of [10, 11]) {
+                    const response = await page.request.post(
+                        `${base}/api/albums/${albumId(number)}/editions`,
+                        {
+                            data: {
+                                action: 'create',
+                                name: 'Deluxe',
+                                list: 'wishlist',
+                                formats: [],
+                            },
+                        },
+                    );
+                    assert.equal(response.status(), 200);
+                }
+                assert.equal(
+                    (
+                        await page.request.put(
+                            `${base}/api/wishlist/${albumId(2)}`,
+                            {
+                                data: { action: 'save', formats: [] },
+                            },
+                        )
+                    ).status(),
+                    200,
+                );
+                assert.equal(
+                    (
+                        await page.request.put(
+                            `${base}/api/library/${albumId(1)}`,
+                            {
+                                data: { mode: 'add', formats: ['vinyl'] },
+                            },
+                        )
+                    ).status(),
+                    200,
+                );
+                assert.equal(
+                    (
+                        await page.request.put(
+                            `${base}/api/wishlist/${albumId(3)}`,
+                            {
+                                data: { action: 'save', formats: [] },
+                            },
+                        )
+                    ).status(),
+                    200,
+                );
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.goto(`${base}/search`);
                 await page.getByLabel('Artist or album').fill('radio');
@@ -441,6 +599,15 @@ test(
                     await page.getByRole('status').innerText(),
                     /incomplete.*1 of 9/iu,
                 );
+                const pendingSaved = page
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Saved collaboration' });
+                await pendingSaved.getByText('On Wishlist').waitFor();
+                assert.equal(
+                    await pendingSaved.getByText('Saved-only').count(),
+                    0,
+                );
+                assert.equal(await page.getByText('Namesake album').count(), 0);
                 await page.getByRole('button', { name: 'Retry' }).click();
                 await page
                     .getByRole('alert')
@@ -451,9 +618,36 @@ test(
                     .getByText('Discography complete')
                     .waitFor({ timeout: 45_000 });
                 const albums = page.getByRole('list', { name: 'Discography' });
+                const collaboration = albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Earlier collaboration' });
+                await collaboration.getByText('In Library').waitFor();
+                await collaboration.getByText('On Wishlist').waitFor();
+                await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Later' })
+                    .filter({
+                        has: page.getByRole('link', {
+                            name: 'Later',
+                            exact: true,
+                        }),
+                    })
+                    .getByText('In Library')
+                    .waitFor();
+                await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Saved collaboration' })
+                    .getByText('Saved-only')
+                    .waitFor();
+                await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Saved collaboration' })
+                    .locator('img[src^="blob:"]')
+                    .waitFor();
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
                     [
+                        'Saved collaboration',
                         'Earlier collaboration',
                         'Another later',
                         'Later',
@@ -475,7 +669,7 @@ test(
                     0,
                 );
                 assert.equal(
-                    await albums
+                    await collaboration
                         .getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
@@ -547,6 +741,7 @@ test(
                         .locator('strong')
                         .allTextContents(),
                     [
+                        'Saved collaboration',
                         'Earlier collaboration',
                         'Another later',
                         'Later',
@@ -557,8 +752,17 @@ test(
                 );
                 await page.goto(`${base}/artists/${albumId(92)}`);
                 await page
-                    .getByText('No albums found.')
+                    .getByText('Namesake album')
                     .waitFor({ timeout: 15_000 });
+                await page
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Namesake album' })
+                    .getByText('Saved-only')
+                    .waitFor();
+                assert.equal(
+                    await page.getByText('Saved collaboration').count(),
+                    0,
+                );
                 assert.equal(
                     await page.locator('section').getByRole('alert').count(),
                     0,
@@ -601,6 +805,78 @@ test(
                             catalogRequests.slice(index - 1, index + 1),
                         ),
                     );
+                catalogOffline = true;
+                const offline = await browser.newPage();
+                try {
+                    await offline.route('**/api/library', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Library unavailable.' },
+                        }),
+                    );
+                    await offline.goto(`${base}/artists/${artistId}`);
+                    await offline
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await offline
+                        .getByRole('alert')
+                        .getByText(/HTTP 500/u)
+                        .waitFor();
+                    assert.match(
+                        await offline.getByRole('status').innerText(),
+                        /incomplete/iu,
+                    );
+                    const row = offline
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' });
+                    await row.getByText('On Wishlist').waitFor();
+                    await row.locator('img[src^="blob:"]').waitFor();
+                    await offline.getByText('Library unavailable.').waitFor();
+                    assert.equal(
+                        await offline.getByText('In Library').count(),
+                        0,
+                    );
+                    await offline.unroute('**/api/library');
+                    await offline
+                        .getByRole('button', { name: 'Retry saved albums' })
+                        .click();
+                    await offline.getByText('In Library').waitFor();
+                    assert.equal(await row.getByText('Saved-only').count(), 0);
+                    assert.equal(
+                        await offline.getByText('Namesake album').count(),
+                        0,
+                    );
+                    await row
+                        .getByRole('link', { name: 'Saved collaboration' })
+                        .click();
+                    await offline
+                        .getByRole('heading', { name: 'Saved collaboration' })
+                        .waitFor();
+                    await offline.route('**/api/wishlist', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Wishlist unavailable.' },
+                        }),
+                    );
+                    await offline.goBack();
+                    await offline.getByText('Wishlist unavailable.').waitFor();
+                    assert.equal(
+                        await offline.getByText('Saved collaboration').count(),
+                        0,
+                    );
+                    await offline.getByText('In Library').waitFor();
+                    await offline.setViewportSize({ width: 768, height: 900 });
+                    assert.equal(
+                        await offline.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                } finally {
+                    await offline.close();
+                }
             } finally {
                 await browser.close();
             }
