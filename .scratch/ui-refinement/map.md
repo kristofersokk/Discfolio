@@ -16,6 +16,9 @@
   [resolution](./issues/04-refine-collection-browsing.md#answer).
 - Ticket 05 refined Search and Artist browsing; see its
   [resolution](./issues/05-refine-search-and-artist-browsing.md#answer).
+- Ticket 06 refined Album identity and collection editing; see its
+  [resolution](./issues/06-focus-album-collection-editing.md#answer).
+- Ticket 11 records the outstanding manual screen-reader Album dialog check.
 - Each ticket's own status and blockers are authoritative. Start with the
   first unblocked, unclaimed ticket in issue order.
 - Ticket 06's remaining screen-reader check is recorded in
@@ -30,9 +33,10 @@
 | [03: Show live Library and Wishlist counts](./issues/03-live-navigation-counts.md)               | 02             | resolved        |
 | [04: Refine Library and Wishlist browsing](./issues/04-refine-collection-browsing.md)            | 01             | resolved        |
 | [05: Refine Search and Artist browsing](./issues/05-refine-search-and-artist-browsing.md)        | 01             | resolved        |
-| [06: Focus Album identity and collection editing](./issues/06-focus-album-collection-editing.md) | 01             | claimed         |
-| [07: Focus named Edition workflows](./issues/07-focus-named-edition-workflows.md)                | 06             | ready-for-agent |
-| [08: Focus released-Format evidence editing](./issues/08-focus-released-format-evidence.md)      | 06             | ready-for-agent |
-| [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md)               | 06             | ready-for-agent |
+| [06: Focus Album identity and collection editing](./issues/06-focus-album-collection-editing.md) | 01             | resolved        |
+| [07: Focus named Edition workflows](./issues/07-focus-named-edition-workflows.md)                | 06             | claimed         |
+| [08: Focus released-Format evidence editing](./issues/08-focus-released-format-evidence.md)      | 06             | claimed         |
+| [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md)               | 06             | claimed         |
 | [10: Animate dynamic lists accessibly](./issues/10-animate-dynamic-lists.md)                     | 04, 05, 07, 09 | ready-for-agent |
+| [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | 06             | needs-triage    |
 | [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | None           | needs-triage    |

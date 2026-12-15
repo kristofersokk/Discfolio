@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Focus Album identity and collection editing.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Present catalog Releases in an accessible collapsible section rather than a modal, with access to every existing result and usable keyboard controls.
 - [ ] Preserve incremental discovery, completeness and progress indicators, retries, Release-to-Edition assignments, and correction controls.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Focus Album identity and collection editing.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Make existing released-Format evidence and its editing controls available on demand in a focused, accessible contained workflow, preserving existing evidence semantics and saved data.
 - [ ] Protect unsaved edits and provide accessible naming, keyboard operation, initial focus, focus containment and restoration, validation, save progress, and visible errors and retries.

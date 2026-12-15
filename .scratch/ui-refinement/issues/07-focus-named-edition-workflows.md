@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Focus Album identity and collection editing.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Provide clear access to creating and editing named Editions without displaying every editing form at once, while preserving existing Edition names, Library ownership, Wishlist preferences, and Format semantics.
 - [ ] Use accessible, unsaved-change-protected contained workflows with appropriate focus, keyboard operation, validation, save progress, and visible server errors and retries.
