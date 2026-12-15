@@ -389,6 +389,23 @@ h2 {
     margin-top: 2rem;
     padding-top: 1.5rem;
 }
+.named-edition-summary {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.named-edition-summary .album-art {
+    flex: 0 0 auto;
+    width: min(30vw, 8rem);
+}
+.named-edition-summary h3,
+.named-edition-summary p {
+    margin: 0.25rem 0;
+}
+.edition-editor-dialog {
+    margin-top: 1rem;
+}
 .search-field + .button {
     margin-top: 0.75rem;
 }
