@@ -354,6 +354,28 @@ test(
                 await cards.nth(1).locator('.album-art').click();
                 await page.waitForURL(`**/albums/${id(1)}`);
                 await visible(page, 'heading', 'Kid A');
+                await page
+                    .getByText('In your Library: CD', { exact: true })
+                    .waitFor();
+                await page
+                    .getByRole('button', { name: 'Edit Library' })
+                    .click();
+                const owned = page.locator('form').filter({
+                    hasText: 'Digital means owned or downloaded music',
+                });
+                const ownedCd = owned.getByLabel('CD', { exact: true });
+                assert.equal(
+                    await owned
+                        .getByLabel('Vinyl/LP', { exact: true })
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await ownedCd.uncheck();
+                await page
+                    .getByText('In your Library: CD', { exact: true })
+                    .waitFor();
                 await page.goto(`${base}${path}`);
                 await cards.nth(1).waitFor();
                 await albumLink.focus();
