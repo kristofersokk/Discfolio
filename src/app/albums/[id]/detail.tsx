@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Dialog } from '@base-ui/react/dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { z } from 'zod';
@@ -49,8 +50,10 @@ export function AlbumDetail({
     const [savedDesiredFormats, setSavedDesiredFormats] = useState<
         OwnedFormat[]
     >([]);
-    const ownedForm = useRef<HTMLFormElement>(null);
-    const wishForm = useRef<HTMLFormElement>(null);
+    const [libraryOpen, setLibraryOpen] = useState(false);
+    const [wishlistOpen, setWishlistOpen] = useState(false);
+    const libraryTrigger = useRef<HTMLButtonElement>(null);
+    const wishlistTrigger = useRef<HTMLButtonElement>(null);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
     const [saveError, setSaveError] = useState('');
@@ -255,6 +258,7 @@ export function AlbumDetail({
             setMessage(
                 result ? 'Library updated.' : 'Album removed from Library.',
             );
+            setRemoveWishOnSave(false);
         } catch (caught) {
             setSaveError(
                 `${removalUnconfirmed ? 'Library updated, but Wishlist state could not be confirmed. ' : ownershipSaved ? 'Library updated, but Wishlist removal failed. ' : ''}${
@@ -434,6 +438,14 @@ export function AlbumDetail({
             const result = readWishedAlbum(
                 await readLibraryResponse(response, 'Wishlist'),
             );
+            if (!remove && !result)
+                throw new Error(
+                    'Wishlist did not save the entry. Please retry.',
+                );
+            if (remove && result)
+                throw new Error(
+                    'Wishlist removal was not confirmed. Please retry.',
+                );
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
             setSavedDesiredFormats(result?.formats ?? []);
@@ -468,6 +480,52 @@ export function AlbumDetail({
                 edition.libraryFormats !== null ||
                 edition.wishlistFormats !== null,
         );
+    const formatsChanged = (draft: OwnedFormat[], persisted: OwnedFormat[]) =>
+        draft.length !== persisted.length ||
+        draft.some((format) => !persisted.includes(format));
+
+    function changeLibraryOpen(
+        open: boolean,
+        details?: Dialog.Root.ChangeEventDetails,
+    ) {
+        if (!open) {
+            if (saving) {
+                details?.cancel();
+                return;
+            }
+            if (
+                (formatsChanged(formats, savedFormats) || removeWishOnSave) &&
+                !window.confirm('Discard unsaved Library changes?')
+            ) {
+                details?.cancel();
+                return;
+            }
+            setFormats(savedFormats);
+            setRemoveWishOnSave(false);
+        }
+        setLibraryOpen(open);
+    }
+
+    function changeWishlistOpen(
+        open: boolean,
+        details?: Dialog.Root.ChangeEventDetails,
+    ) {
+        if (!open) {
+            if (saving) {
+                details?.cancel();
+                return;
+            }
+            if (
+                formatsChanged(desiredFormats, savedDesiredFormats) &&
+                !window.confirm('Discard unsaved Wishlist changes?')
+            ) {
+                details?.cancel();
+                return;
+            }
+            setDesiredFormats(savedDesiredFormats);
+        }
+        setWishlistOpen(open);
+    }
 
     return (
         <section className='album-detail'>
@@ -531,16 +589,19 @@ export function AlbumDetail({
                             </p>
                             <button
                                 type='button'
+                                ref={libraryTrigger}
                                 className='button secondary-button'
-                                disabled={saving || wishStatusUnknown}
-                                onClick={() =>
-                                    ownedForm.current
-                                        ?.querySelector('input')
-                                        ?.focus()
-                                }
+                                disabled={saving}
+                                onClick={() => changeLibraryOpen(true)}
                             >
                                 {saved ? 'Edit Library' : 'Manage Library'}
                             </button>
+                            {!libraryOpen && message && (
+                                <p role='status'>{message}</p>
+                            )}
+                            {!libraryOpen && saveError && (
+                                <p role='alert'>{saveError}</p>
+                            )}
                         </div>
                         <div>
                             <p>
@@ -552,16 +613,28 @@ export function AlbumDetail({
                             </p>
                             <button
                                 type='button'
+                                ref={wishlistTrigger}
                                 className='button secondary-button'
-                                disabled={saving || wishStatusUnknown}
-                                onClick={() =>
-                                    wishForm.current
-                                        ?.querySelector('input')
-                                        ?.focus()
-                                }
+                                disabled={saving}
+                                onClick={() => changeWishlistOpen(true)}
                             >
                                 {wished ? 'Edit Wishlist' : 'Manage Wishlist'}
                             </button>
+                            {!wishlistOpen && wishMessage && (
+                                <p role='status'>{wishMessage}</p>
+                            )}
+                            {!wishlistOpen && wishError && (
+                                <p role='alert'>{wishError}</p>
+                            )}
+                            {wishStatusUnknown && (
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    onClick={() => window.location.reload()}
+                                >
+                                    Reload page
+                                </button>
+                            )}
                         </div>
                     </div>
                     {hasSavedEntry && (
@@ -597,148 +670,272 @@ export function AlbumDetail({
                             if (Array.isArray(result)) setUserFormats(result);
                         }}
                     />
-                    <form
-                        ref={ownedForm}
-                        className='collection-form'
-                        onSubmit={save}
+                    <Dialog.Root
+                        open={libraryOpen}
+                        onOpenChange={changeLibraryOpen}
                     >
-                        <fieldset disabled={saving || wishStatusUnknown}>
-                            <legend>
-                                {saved
-                                    ? 'Edit owned formats'
-                                    : 'Add to Library'}
-                            </legend>
-                            <p className='muted'>
-                                Digital means owned or downloaded music, not
-                                streaming access alone.
-                            </p>
-                            <div className='format-options'>
-                                {(
-                                    Object.keys(formatLabels) as OwnedFormat[]
-                                ).map((format) => (
-                                    <label key={format}>
-                                        <input
-                                            type='checkbox'
-                                            checked={formats.includes(format)}
-                                            onChange={(event) =>
-                                                setFormats((current) =>
-                                                    event.target.checked
-                                                        ? [...current, format]
-                                                        : current.filter(
-                                                              (item) =>
-                                                                  item !==
-                                                                  format,
-                                                          ),
-                                                )
-                                            }
-                                        />{' '}
-                                        {formatLabels[format]}
-                                    </label>
-                                ))}
-                            </div>
-                            {wished &&
-                                !wishStatusUnknown &&
-                                (!saved || formats.length > 0) && (
-                                    <div className='format-options'>
-                                        <label>
-                                            <input
-                                                type='checkbox'
-                                                checked={removeWishOnSave}
-                                                onChange={(event) =>
-                                                    setRemoveWishOnSave(
-                                                        event.target.checked,
-                                                    )
-                                                }
-                                            />
-                                            Remove from Wishlist
-                                        </label>
-                                    </div>
-                                )}
-                            <button className='button' type='submit'>
-                                {saved ? 'Save changes' : 'Add to Library'}
-                            </button>
-                        </fieldset>
-                        {saveError && (
-                            <p className='search-status' role='alert'>
-                                {saveError}
-                            </p>
-                        )}
-                        {message && (
-                            <p className='search-status' role='status'>
-                                {message}
-                            </p>
-                        )}
-                    </form>
-                    <form
-                        ref={wishForm}
-                        className='collection-form'
-                        onSubmit={saveWish}
-                    >
-                        <fieldset disabled={saving || wishStatusUnknown}>
-                            <legend>
-                                {wished
-                                    ? 'Edit desired formats'
-                                    : 'Add to Wishlist'}
-                            </legend>
-                            <p className='muted'>
-                                Leave all formats unchecked if any format is
-                                acceptable. Selected formats indicate interest,
-                                not a fulfillment requirement.
-                            </p>
-                            <div className='format-options'>
-                                {(
-                                    Object.keys(formatLabels) as OwnedFormat[]
-                                ).map((format) => (
-                                    <label key={format}>
-                                        <input
-                                            type='checkbox'
-                                            checked={desiredFormats.includes(
-                                                format,
-                                            )}
-                                            onChange={(event) =>
-                                                setDesiredFormats((current) =>
-                                                    event.target.checked
-                                                        ? [...current, format]
-                                                        : current.filter(
-                                                              (item) =>
-                                                                  item !==
-                                                                  format,
-                                                          ),
-                                                )
-                                            }
-                                        />{' '}
-                                        {formatLabels[format]}
-                                    </label>
-                                ))}
-                            </div>
-                            <div className='search-actions'>
-                                <button className='button' type='submit'>
-                                    {wished
-                                        ? 'Save Wishlist changes'
-                                        : 'Add to Wishlist'}
-                                </button>
-                                {wished && (
-                                    <button
-                                        className='button secondary-button'
-                                        type='button'
-                                        onClick={() => void updateWish(true)}
+                        <Dialog.Portal>
+                            <Dialog.Backdrop className='format-dialog-backdrop' />
+                            <Dialog.Popup
+                                className='format-dialog'
+                                finalFocus={libraryTrigger}
+                            >
+                                <Dialog.Title>
+                                    {saved ? 'Edit Library' : 'Add to Library'}
+                                </Dialog.Title>
+                                <form
+                                    className='collection-form'
+                                    onSubmit={save}
+                                >
+                                    <fieldset
+                                        disabled={saving || wishStatusUnknown}
+                                        aria-describedby={
+                                            saveError
+                                                ? 'library-error'
+                                                : undefined
+                                        }
                                     >
-                                        Remove from Wishlist
-                                    </button>
-                                )}
-                            </div>
-                        </fieldset>
-                        {wishError && (
-                            <p className='search-status' role='alert'>
-                                {wishError}
-                            </p>
-                        )}
-                        {wishMessage && (
-                            <p className='search-status' role='status'>
-                                {wishMessage}
-                            </p>
-                        )}
-                    </form>
+                                        <legend>Owned formats</legend>
+                                        <p className='muted'>
+                                            Digital means owned or downloaded
+                                            music, not streaming access alone.
+                                        </p>
+                                        <div className='format-options'>
+                                            {(
+                                                Object.keys(
+                                                    formatLabels,
+                                                ) as OwnedFormat[]
+                                            ).map((format) => (
+                                                <label key={format}>
+                                                    <input
+                                                        type='checkbox'
+                                                        aria-describedby={
+                                                            saveError
+                                                                ? 'library-error'
+                                                                : undefined
+                                                        }
+                                                        checked={formats.includes(
+                                                            format,
+                                                        )}
+                                                        onChange={(event) =>
+                                                            setFormats(
+                                                                (current) =>
+                                                                    event.target
+                                                                        .checked
+                                                                        ? [
+                                                                              ...current,
+                                                                              format,
+                                                                          ]
+                                                                        : current.filter(
+                                                                              (
+                                                                                  item,
+                                                                              ) =>
+                                                                                  item !==
+                                                                                  format,
+                                                                          ),
+                                                            )
+                                                        }
+                                                    />{' '}
+                                                    {formatLabels[format]}
+                                                </label>
+                                            ))}
+                                        </div>
+                                        {wished &&
+                                            !wishStatusUnknown &&
+                                            (!saved || formats.length > 0) && (
+                                                <div className='format-options'>
+                                                    <label>
+                                                        <input
+                                                            type='checkbox'
+                                                            checked={
+                                                                removeWishOnSave
+                                                            }
+                                                            onChange={(event) =>
+                                                                setRemoveWishOnSave(
+                                                                    event.target
+                                                                        .checked,
+                                                                )
+                                                            }
+                                                        />
+                                                        Remove from Wishlist
+                                                    </label>
+                                                </div>
+                                            )}
+                                        <button
+                                            className='button'
+                                            type='submit'
+                                        >
+                                            {saving
+                                                ? 'Saving Library...'
+                                                : saved
+                                                  ? 'Save changes'
+                                                  : 'Add to Library'}
+                                        </button>
+                                    </fieldset>
+                                    {saveError && (
+                                        <p
+                                            id='library-error'
+                                            className='search-status'
+                                            role='alert'
+                                        >
+                                            {saveError}
+                                        </p>
+                                    )}
+                                    {saving && (
+                                        <p role='status'>Saving Library...</p>
+                                    )}
+                                    {message && (
+                                        <p
+                                            className='search-status'
+                                            role='status'
+                                        >
+                                            {message}
+                                        </p>
+                                    )}
+                                </form>
+                                <Dialog.Close
+                                    className='button secondary-button'
+                                    disabled={saving}
+                                >
+                                    Close
+                                </Dialog.Close>
+                            </Dialog.Popup>
+                        </Dialog.Portal>
+                    </Dialog.Root>
+                    <Dialog.Root
+                        open={wishlistOpen}
+                        onOpenChange={changeWishlistOpen}
+                    >
+                        <Dialog.Portal>
+                            <Dialog.Backdrop className='format-dialog-backdrop' />
+                            <Dialog.Popup
+                                className='format-dialog'
+                                finalFocus={wishlistTrigger}
+                            >
+                                <Dialog.Title>
+                                    {wished
+                                        ? 'Edit Wishlist'
+                                        : 'Add to Wishlist'}
+                                </Dialog.Title>
+                                <form
+                                    className='collection-form'
+                                    onSubmit={saveWish}
+                                >
+                                    {wishStatusUnknown && (
+                                        <p role='alert'>
+                                            Wishlist status is unknown. Reload
+                                            the page before making changes.
+                                        </p>
+                                    )}
+                                    <fieldset
+                                        disabled={saving || wishStatusUnknown}
+                                        aria-describedby={
+                                            wishError
+                                                ? 'wishlist-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <legend>Desired formats</legend>
+                                        <p className='muted'>
+                                            Leave all formats unchecked if any
+                                            format is acceptable. Selected
+                                            formats indicate interest, not a
+                                            fulfillment requirement.
+                                        </p>
+                                        <div className='format-options'>
+                                            {(
+                                                Object.keys(
+                                                    formatLabels,
+                                                ) as OwnedFormat[]
+                                            ).map((format) => (
+                                                <label key={format}>
+                                                    <input
+                                                        type='checkbox'
+                                                        aria-describedby={
+                                                            wishError
+                                                                ? 'wishlist-error'
+                                                                : undefined
+                                                        }
+                                                        checked={desiredFormats.includes(
+                                                            format,
+                                                        )}
+                                                        onChange={(event) =>
+                                                            setDesiredFormats(
+                                                                (current) =>
+                                                                    event.target
+                                                                        .checked
+                                                                        ? [
+                                                                              ...current,
+                                                                              format,
+                                                                          ]
+                                                                        : current.filter(
+                                                                              (
+                                                                                  item,
+                                                                              ) =>
+                                                                                  item !==
+                                                                                  format,
+                                                                          ),
+                                                            )
+                                                        }
+                                                    />{' '}
+                                                    {formatLabels[format]}
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <div className='search-actions'>
+                                            <button
+                                                className='button'
+                                                type='submit'
+                                            >
+                                                {saving
+                                                    ? 'Saving Wishlist...'
+                                                    : wished
+                                                      ? 'Save Wishlist changes'
+                                                      : 'Add to Wishlist'}
+                                            </button>
+                                            {wished && (
+                                                <button
+                                                    className='button secondary-button'
+                                                    type='button'
+                                                    onClick={() =>
+                                                        void updateWish(true)
+                                                    }
+                                                >
+                                                    Remove from Wishlist
+                                                </button>
+                                            )}
+                                        </div>
+                                    </fieldset>
+                                    {wishError && (
+                                        <p
+                                            id='wishlist-error'
+                                            className='search-status'
+                                            role='alert'
+                                        >
+                                            {wishError}
+                                        </p>
+                                    )}
+                                    {saving && (
+                                        <p role='status'>Saving Wishlist...</p>
+                                    )}
+                                    {wishMessage && (
+                                        <p
+                                            className='search-status'
+                                            role='status'
+                                        >
+                                            {wishMessage}
+                                        </p>
+                                    )}
+                                </form>
+                                <Dialog.Close
+                                    className='button secondary-button'
+                                    disabled={saving}
+                                >
+                                    Close
+                                </Dialog.Close>
+                            </Dialog.Popup>
+                        </Dialog.Portal>
+                    </Dialog.Root>
                     <CatalogReleases
                         key={`${id}-${catalogRevision}`}
                         albumId={id}
