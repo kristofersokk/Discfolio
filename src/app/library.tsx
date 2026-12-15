@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatLabels, type WishedAlbum } from '../library/schemas';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
+import { isCardInteractiveTarget } from './card-navigation';
 import {
     readLibrary,
     readLibraryResponse,
@@ -12,6 +14,7 @@ import {
 } from './library-response';
 
 export function Library({ wishlist = false }: { wishlist?: boolean }) {
+    const router = useRouter();
     const [albums, setAlbums] = useState<WishedAlbum[] | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -93,14 +96,24 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                 const album = entries[0]!;
                 return (
                     <li key={album.id}>
-                        <div className='album-card collection-card'>
+                        <div
+                            className='album-card collection-card clickable-card'
+                            onClick={(event) => {
+                                if (isCardInteractiveTarget(event.target))
+                                    return;
+                                router.push(`/albums/${album.id}`);
+                            }}
+                        >
                             <AlbumArtwork
                                 id={album.id}
                                 saved
                                 edition={album.editionId ?? 'standard'}
                             />
                             <span>
-                                <Link href={`/albums/${album.id}`}>
+                                <Link
+                                    className='card-primary-link'
+                                    href={`/albums/${album.id}`}
+                                >
                                     <strong>{album.title}</strong>
                                     <span className='sr-only'>
                                         {' '}

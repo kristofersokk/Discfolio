@@ -16,6 +16,7 @@
   monotonic timing for browser rate-limit assertions. Ticket 17 batches
   positive artist-release eligibility hints while retaining complete
   per-group fallback for uncertain results.
+  Ticket 22 uses explicit card navigation with independent nested links.
 
 ## Issue order
 
@@ -40,3 +41,4 @@
 19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
 20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - needs-triage
 21. [Investigate generated cache table rebuilds](./issues/21-investigate-generated-cache-table-rebuilds.md) - resolved
+22. [Make search results and album cards clickable](./issues/22-make-result-and-album-cards-clickable.md) - resolved

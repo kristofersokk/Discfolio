@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
@@ -12,6 +13,7 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
+import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
 import {
     readLibrary,
@@ -89,6 +91,7 @@ function initial(id: string): Discography {
 }
 
 export function ArtistDiscography({ id }: { id: string }) {
+    const router = useRouter();
     const [data, setData] = useState<Discography>(() => initial(id));
     const [error, setError] = useState('');
     const [eligibilityError, setEligibilityError] = useState('');
@@ -491,7 +494,20 @@ export function ArtistDiscography({ id }: { id: string }) {
                 <ul className='results' aria-label='Discography'>
                     {albums.map((album) => (
                         <li key={album.id}>
-                            <div className='album-card'>
+                            <div
+                                className='album-card clickable-card'
+                                onClick={(event) => {
+                                    if (isCardInteractiveTarget(event.target))
+                                        return;
+                                    cache.set(id, {
+                                        ...data,
+                                        scroll: window.scrollY,
+                                    });
+                                    router.push(
+                                        `/albums/${album.id}?fromArtist=${id}`,
+                                    );
+                                }}
+                            >
                                 <AlbumArtwork
                                     id={album.id}
                                     saved={savedEntries.some(
@@ -505,6 +521,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 />
                                 <span>
                                     <Link
+                                        className='card-primary-link'
                                         href={`/albums/${album.id}?fromArtist=${id}`}
                                         onClick={() =>
                                             cache.set(id, {
