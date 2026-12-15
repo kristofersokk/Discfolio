@@ -15,6 +15,7 @@ import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
+import { useListAnimation } from '../../list-animation';
 import {
     readLibrary,
     readLibraryResponse,
@@ -111,6 +112,7 @@ export function ArtistDiscography({ id }: { id: string }) {
         error: '',
     }));
     const scrollToRestore = useRef<number | null>(data.scroll || null);
+    const listRef = useListAnimation<HTMLUListElement>();
 
     useEffect(() => {
         const cancel = () => {
@@ -491,7 +493,11 @@ export function ArtistDiscography({ id }: { id: string }) {
                 </div>
             )}
             {albums.length > 0 && (
-                <ul className='results browse-results' aria-label='Discography'>
+                <ul
+                    ref={listRef}
+                    className='results browse-results'
+                    aria-label='Discography'
+                >
                     {albums.map((album) => (
                         <li key={album.id}>
                             <div
