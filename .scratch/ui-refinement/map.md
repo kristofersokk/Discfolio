@@ -19,7 +19,7 @@
 | ------------------------------------------------------------------------------------------------ | -------------- | --------------- |
 | [01: Integrate shadcn/ui with Base UI](./issues/01-integrate-shadcn-ui.md)                       | None           | resolved        |
 | [02: Refine the application shell](./issues/02-refine-application-shell.md)                      | 01             | resolved        |
-| [03: Show live Library and Wishlist counts](./issues/03-live-navigation-counts.md)               | 02             | claimed |
+| [03: Show live Library and Wishlist counts](./issues/03-live-navigation-counts.md)               | 02             | claimed         |
 | [04: Refine Library and Wishlist browsing](./issues/04-refine-collection-browsing.md)            | 01             | claimed         |
 | [05: Refine Search and Artist browsing](./issues/05-refine-search-and-artist-browsing.md)        | 01             | claimed         |
 | [06: Focus Album identity and collection editing](./issues/06-focus-album-collection-editing.md) | 01             | claimed         |
