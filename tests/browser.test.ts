@@ -143,7 +143,14 @@ async function visible(
 async function openStandard(page: Page, list: 'Library' | 'Wishlist') {
     const dialog = page.getByRole('dialog');
     if (await dialog.isVisible()) {
-        await dialog.getByRole('button', { name: 'Close' }).click();
+        const closing = await dialog
+            .waitFor({ state: 'hidden', timeout: 500 })
+            .then(() => true)
+            .catch(() => false);
+        if (!closing) {
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            await dialog.waitFor({ state: 'hidden' });
+        }
     }
     await page
         .getByRole('button', {
