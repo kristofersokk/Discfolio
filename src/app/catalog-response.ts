@@ -1,5 +1,29 @@
 import type { Album, AlbumSearchPage } from '../catalog/musicbrainz';
 import { albumIdSchema } from '../catalog/schemas';
+import { z } from 'zod';
+import { albumMetadataSchema, artistCreditSchema } from '../library/schemas';
+
+const artistPageSchema = z.object({
+    artists: z.array(
+        z.object({
+            id: albumIdSchema,
+            name: z.string(),
+            disambiguation: z.string().nullable(),
+            type: z.string().nullable(),
+            country: z.string().nullable(),
+        }),
+    ),
+    nextOffset: z.number().int().nonnegative().nullable(),
+});
+
+export function readArtistPage(value: unknown) {
+    const result = artistPageSchema.safeParse(value);
+    if (!result.success)
+        throw new Error(
+            'The catalog returned invalid artist results. Please retry.',
+        );
+    return result.data;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -12,7 +36,9 @@ function isAlbum(value: unknown): value is Album {
         albumIdSchema.safeParse(value.id).success &&
         typeof value.title === 'string' &&
         typeof value.artist === 'string' &&
-        (typeof value.year === 'string' || value.year === null)
+        (typeof value.year === 'string' || value.year === null) &&
+        (value.credits === undefined ||
+            z.array(artistCreditSchema).safeParse(value.credits).success)
     );
 }
 
@@ -37,10 +63,11 @@ export async function readCatalogResponse(
     return data;
 }
 
-export function readAlbum(value: unknown): Album {
-    if (!isAlbum(value))
+export function readAlbum(value: unknown) {
+    const result = albumMetadataSchema.safeParse(value);
+    if (!result.success)
         throw new Error('The catalog returned an invalid album. Please retry.');
-    return value;
+    return result.data;
 }
 
 export function readAlbumPage(value: unknown): AlbumSearchPage {

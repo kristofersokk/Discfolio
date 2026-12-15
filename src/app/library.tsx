@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { formatLabels, type WishedAlbum } from '../library/schemas';
 import { AlbumArtwork } from './album-artwork';
+import { ArtistCredits } from './artist-credits';
 import {
     readLibrary,
     readLibraryResponse,
@@ -92,41 +93,49 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                 const album = entries[0]!;
                 return (
                     <li key={album.id}>
-                        <Link
-                            className='album-card'
-                            href={`/albums/${album.id}`}
-                        >
+                        <div className='album-card'>
                             <AlbumArtwork
                                 id={album.id}
                                 saved
                                 edition={album.editionId ?? 'standard'}
                             />
                             <span>
-                                <strong>{album.title}</strong>
+                                <Link href={`/albums/${album.id}`}>
+                                    <strong>{album.title}</strong>
+                                    <span className='sr-only'>
+                                        {' '}
+                                        {album.artist}
+                                    </span>
+                                    {entries.map((entry) => (
+                                        <span
+                                            key={entry.editionId ?? 'standard'}
+                                            className='muted block'
+                                        >
+                                            {entry.editionName
+                                                ? `${entry.editionName} · `
+                                                : ''}
+                                            {entry.formats.length === 0
+                                                ? 'Any format'
+                                                : entry.formats
+                                                      .map(
+                                                          (format) =>
+                                                              formatLabels[
+                                                                  format
+                                                              ],
+                                                      )
+                                                      .join(', ')}
+                                        </span>
+                                    ))}
+                                </Link>
                                 <span className='muted block'>
-                                    {album.artist}
+                                    <ArtistCredits
+                                        credits={album.credits}
+                                        fallback={album.artist}
+                                    />
                                     {album.year ? ` · ${album.year}` : ''}
                                 </span>
-                                {entries.map((entry) => (
-                                    <span
-                                        key={entry.editionId ?? 'standard'}
-                                        className='muted block'
-                                    >
-                                        {entry.editionName
-                                            ? `${entry.editionName} · `
-                                            : ''}
-                                        {entry.formats.length === 0
-                                            ? 'Any format'
-                                            : entry.formats
-                                                  .map(
-                                                      (format) =>
-                                                          formatLabels[format],
-                                                  )
-                                                  .join(', ')}
-                                    </span>
-                                ))}
                             </span>
-                        </Link>
+                        </div>
                     </li>
                 );
             })}

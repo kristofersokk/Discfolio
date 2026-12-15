@@ -4,8 +4,10 @@ import { AlbumDetail } from './detail';
 
 export default async function AlbumPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ id: string }>;
+    searchParams: Promise<{ fromArtist?: string }>;
 }) {
     const { id } = await params;
     const parsed = albumIdSchema.safeParse(id);
@@ -19,5 +21,12 @@ export default async function AlbumPage({
             </section>
         );
     }
-    return <AlbumDetail key={parsed.data} id={parsed.data} />;
+    const from = albumIdSchema.safeParse((await searchParams).fromArtist);
+    return (
+        <AlbumDetail
+            key={parsed.data}
+            id={parsed.data}
+            fromArtist={from.success ? from.data : null}
+        />
+    );
 }

@@ -3,7 +3,7 @@
 [![CI](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/kristofersokk/Discfolio/actions/workflows/ci.yml)
 
 Discfolio aims to help track physical and digital music collections and explore
-prices for LPs and CDs. Search MusicBrainz albums and save standard or named
+prices for LPs and CDs. Search MusicBrainz artists and albums and save standard or named
 editions to a local Library or Wishlist; price search has not been implemented yet.
 
 ## Project documentation
@@ -21,6 +21,9 @@ commits; GitHub issues and pull requests are not required.
 
 Search accepts combined artist and album words or separate advanced fields;
 open a result to record one or more owned formats or save a Wishlist entry.
+The Artist tab searches names and aliases. Open an artist or an identifiable
+album credit to browse their album-level discography. Discographies load
+automatically, indicate when results are incomplete, and sort by release year.
 Wishlist formats are optional: an empty selection means any format is acceptable.
 Wishlist entries remain independent of ownership, including for owned formats.
 Named editions can be created without selecting a release, renamed across both
@@ -49,6 +52,8 @@ The endpoint accepts `GET /api/albums/search?q=artist+album` or separate
 within the application server process and retry transient throttling with
 backoff. Other applications sharing the same public IP can still trigger
 MusicBrainz throttling.
+Artist search uses `GET /api/artists/search?q=name`, while artist details and
+discography pages use `/api/artists/{id}` and `/api/artists/{id}/albums`.
 
 For isolated integration tests, `DISCFOLIO_MUSICBRAINZ_URL` can point to a
 controlled MusicBrainz-compatible API root instead of the public service.

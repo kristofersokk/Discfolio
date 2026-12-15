@@ -14,6 +14,7 @@ import {
     type OwnedFormat,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
+import { ArtistCredits } from '../../artist-credits';
 import { NamedEditions } from './named-editions';
 import { FormatEvidence } from './format-evidence';
 import { CatalogReleases } from './catalog-releases';
@@ -24,7 +25,13 @@ import {
     readWishedAlbum,
 } from '../../library-response';
 
-export function AlbumDetail({ id }: { id: string }) {
+export function AlbumDetail({
+    id,
+    fromArtist,
+}: {
+    id: string;
+    fromArtist: string | null;
+}) {
     const [album, setAlbum] = useState<Album | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -319,6 +326,18 @@ export function AlbumDetail({ id }: { id: string }) {
 
     return (
         <section className='album-detail'>
+            {fromArtist && (
+                <>
+                    <Link
+                        className='back-link'
+                        href={`/artists/${fromArtist}`}
+                        scroll={false}
+                    >
+                        Back to artist
+                    </Link>
+                    {' · '}
+                </>
+            )}
             <Link className='back-link' href='/search'>
                 Back to search
             </Link>
@@ -349,7 +368,10 @@ export function AlbumDetail({ id }: { id: string }) {
                     />
                     <h1>{album.title}</h1>
                     <p className='muted'>
-                        {album.artist}
+                        <ArtistCredits
+                            credits={album.credits}
+                            fallback={album.artist}
+                        />
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
                     {hasSavedEntry && (
