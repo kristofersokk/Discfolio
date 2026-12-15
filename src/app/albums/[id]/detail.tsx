@@ -14,6 +14,7 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { NamedEditions } from './named-editions';
+import { FormatEvidence } from './format-evidence';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
 import {
     readLibraryResponse,
@@ -29,6 +30,7 @@ export function AlbumDetail({ id }: { id: string }) {
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
     const [wished, setWished] = useState(false);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
+    const [userFormats, setUserFormats] = useState<OwnedFormat[]>([]);
     const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
@@ -75,6 +77,7 @@ export function AlbumDetail({ id }: { id: string }) {
                 setWished(wishedAlbum !== null);
                 setDesiredFormats(wishedAlbum?.formats ?? []);
                 setEditions(namedResult.data.editions);
+                setUserFormats(namedResult.data.userFormats);
                 if (savedAlbum) {
                     setAlbum(savedAlbum);
                 } else if (wishedAlbum) {
@@ -157,7 +160,10 @@ export function AlbumDetail({ id }: { id: string }) {
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
             if (result) setAlbum(result);
-            else if (change.data.confirmRemoval) setEditions([]);
+            else if (change.data.confirmRemoval) {
+                setEditions([]);
+                setUserFormats([]);
+            }
             setMessage(
                 result ? 'Library updated.' : 'Album removed from Library.',
             );
@@ -232,8 +238,10 @@ export function AlbumDetail({ id }: { id: string }) {
             else if (
                 change.data.action === 'remove' &&
                 change.data.confirmRemoval
-            )
+            ) {
                 setEditions([]);
+                setUserFormats([]);
+            }
             setWishMessage(
                 result ? 'Wishlist updated.' : 'Album removed from Wishlist.',
             );
@@ -247,6 +255,15 @@ export function AlbumDetail({ id }: { id: string }) {
             setSaving(false);
         }
     }
+
+    const hasSavedEntry =
+        saved ||
+        wished ||
+        editions.some(
+            (edition) =>
+                edition.libraryFormats !== null ||
+                edition.wishlistFormats !== null,
+        );
 
     return (
         <section className='album-detail'>
@@ -269,6 +286,18 @@ export function AlbumDetail({ id }: { id: string }) {
                         {album.artist}
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
+                    <FormatEvidence
+                        key={hasSavedEntry ? 'saved' : 'unsaved'}
+                        albumId={id}
+                        editionId={null}
+                        formats={userFormats}
+                        enabled={hasSavedEntry}
+                        disabled={saving}
+                        onBusyChange={setSaving}
+                        onSaved={(result) => {
+                            if (Array.isArray(result)) setUserFormats(result);
+                        }}
+                    />
                     <form className='collection-form' onSubmit={save}>
                         <fieldset disabled={saving}>
                             <legend>
@@ -391,6 +420,7 @@ export function AlbumDetail({ id }: { id: string }) {
                         setEditions={setEditions}
                         standardSaved={saved}
                         standardWished={wished}
+                        onAlbumRemoved={() => setUserFormats([])}
                     />
                 </>
             ) : error ? (

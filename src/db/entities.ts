@@ -11,6 +11,7 @@ export const AlbumEntity = defineEntity({
         artist: p.string(),
         year: p.string().nullable(),
         credits: p.json<z.infer<typeof artistCreditSchema>[]>(),
+        userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
 
@@ -43,5 +44,6 @@ export const NamedEditionEntity = defineEntity({
         normalizedName: p.string(),
         libraryFormats: p.json<OwnedFormat[]>().nullable(),
         wishlistFormats: p.json<OwnedFormat[]>().nullable(),
+        userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });

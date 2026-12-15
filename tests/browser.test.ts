@@ -13,6 +13,7 @@ import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
+import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -235,6 +236,10 @@ test(
                         {
                             name: '003-create-named-editions',
                             class: Migration003CreateNamedEditions,
+                        },
+                        {
+                            name: '004-add-format-evidence',
+                            class: Migration004AddFormatEvidence,
                         },
                     ],
                 },
@@ -1184,6 +1189,7 @@ test(
                     );
                     assert.deepEqual(await remaining.json(), {
                         album: null,
+                        userFormats: [],
                         editions: [],
                     });
                     assert.equal(requests.length, catalogCount);
@@ -1218,6 +1224,171 @@ test(
                         .click();
                     await bonus.waitFor({ state: 'detached' });
                     assert.equal(requests.length, offlineCount);
+                    failures = 0;
+                },
+            );
+            await t.test(
+                'released-format evidence is independent and editable offline',
+                async () => {
+                    await page.goto(`${base}/albums/${id(1)}`);
+                    await visible(page, 'heading', 'Kid A');
+                    const evidence = page
+                        .getByRole('group', {
+                            name: 'Released-format evidence',
+                        })
+                        .first();
+                    assert.equal(
+                        await evidence.getByLabel('Cassette').isDisabled(),
+                        true,
+                    );
+                    const owned = page.getByRole('group', {
+                        name: 'Add to Library',
+                    });
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await page.getByText('Library updated.').waitFor();
+
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await evidence
+                        .getByText(/missing evidence means unknown/iu)
+                        .waitFor();
+                    await evidence.getByLabel('Cassette').focus();
+                    await page.keyboard.press('Space');
+                    assert.equal(
+                        await evidence.getByLabel('Cassette').isChecked(),
+                        true,
+                    );
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await evidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await evidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    failures = 50;
+                    const catalogCount = requests.length;
+                    await page.reload();
+                    await visible(page, 'heading', 'Kid A');
+                    assert.equal(
+                        await evidence.getByLabel('Cassette').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('group', { name: 'Edit owned formats' })
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await evidence.getByLabel('Cassette').uncheck();
+                    await evidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await evidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    await page.reload();
+                    await visible(page, 'heading', 'Kid A');
+                    assert.equal(
+                        await evidence.getByLabel('Cassette').isChecked(),
+                        false,
+                    );
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create.getByLabel('Vinyl/LP').check();
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    const deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    const namedEvidence = deluxe.getByRole('group', {
+                        name: 'Released-format evidence',
+                    });
+                    await namedEvidence.getByLabel('Digital').check();
+                    await namedEvidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await namedEvidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    await page.reload();
+                    await deluxe.waitFor();
+                    assert.equal(
+                        await namedEvidence.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await deluxe
+                            .getByRole('group', { name: 'Desired formats' })
+                            .getByLabel('Vinyl/LP')
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await evidence.getByLabel('Digital').isChecked(),
+                        false,
+                    );
+                    await namedEvidence.getByLabel('Digital').uncheck();
+                    await namedEvidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await namedEvidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    assert.equal(
+                        await deluxe
+                            .getByRole('group', { name: 'Desired formats' })
+                            .getByLabel('Vinyl/LP')
+                            .isChecked(),
+                        true,
+                    );
+                    const routePattern = '**/api/albums/*/editions';
+                    await page.route(routePattern, async (route) => {
+                        if (route.request().method() === 'POST')
+                            await route.fulfill({
+                                status: 503,
+                                json: {
+                                    error: 'Evidence storage unavailable.',
+                                },
+                            });
+                        else await route.continue();
+                    });
+                    await evidence.getByLabel('Vinyl/LP').check();
+                    await evidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await evidence
+                        .getByRole('alert')
+                        .getByText('Evidence storage unavailable.')
+                        .waitFor();
+                    await page.unroute(routePattern);
+                    await evidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await evidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    assert.equal(requests.length, catalogCount);
                     failures = 0;
                 },
             );

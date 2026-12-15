@@ -23,6 +23,7 @@ export const namedEditionSchema = z.object({
     name: editionNameSchema,
     libraryFormats: z.array(ownedFormatSchema).nullable(),
     wishlistFormats: z.array(ownedFormatSchema).nullable(),
+    userFormats: z.array(ownedFormatSchema),
 });
 export type NamedEdition = z.infer<typeof namedEditionSchema>;
 
@@ -53,6 +54,11 @@ export const editionChangeSchema = z
             action: z.literal('rename'),
             id: z.uuid(),
             name: editionNameSchema,
+        }),
+        z.object({
+            action: z.literal('evidence'),
+            id: z.uuid().nullable(),
+            formats: editionFormatsSchema,
         }),
         z.object({
             action: z.literal('remove'),
@@ -87,6 +93,7 @@ export const albumMetadataSchema = z.object({
 
 export const namedEditionsResponseSchema = z.object({
     album: albumMetadataSchema.nullable(),
+    userFormats: z.array(ownedFormatSchema),
     editions: z.array(namedEditionSchema),
 });
 
