@@ -4,7 +4,7 @@
 
 **Blocked by:** 04: Refine Library and Wishlist browsing; 05: Refine Search and Artist browsing; 07: Focus named Edition workflows; 09: Make catalog Releases expandable.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Add AutoAnimate to suitable dynamic collection grids, Search results, Artist discographies, and Edition or Release lists where items actually enter, leave, or reorder; retain stable item identity and mounted containers where needed.
 - [ ] Use subtle hover and focus transitions without requiring hover to access actions. Respect `prefers-reduced-motion` for both list and CSS motion.
