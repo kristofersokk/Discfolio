@@ -5,6 +5,8 @@
 - Local Markdown is the implementation tracker.
 - Tickets 01-10 are resolved; [ticket 10](./issues/10-show-saved-albums-on-artist-pages.md)
   records saved artist-page albums and validation.
+- [Ticket 11](./issues/11-add-library-and-wishlist-grid-layout.md) records
+  responsive collection grids and validation.
 
 ## Issue order
 
@@ -18,7 +20,7 @@
 8. [Refresh saved catalog metadata](./issues/08-refresh-saved-catalog-metadata.md) - resolved
 9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - resolved
 10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - resolved
-11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - ready
+11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - resolved
 12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
 13. [Offer wishlist removal](./issues/13-offer-wishlist-removal-when-marking-owned.md) - ready
 14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - needs-triage
@@ -26,3 +28,4 @@
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - needs-triage
 17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - needs-triage
 18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - needs-triage
+19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
