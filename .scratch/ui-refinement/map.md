@@ -13,7 +13,7 @@
 
 | Ticket | Blocked by | Status |
 | --- | --- | --- |
-| [01: Integrate shadcn/ui with Base UI](./issues/01-integrate-shadcn-ui.md) | None | ready-for-agent |
+| [01: Integrate shadcn/ui with Base UI](./issues/01-integrate-shadcn-ui.md) | None | claimed |
 | [02: Refine the application shell](./issues/02-refine-application-shell.md) | 01 | ready-for-agent |
 | [03: Show live Library and Wishlist counts](./issues/03-live-navigation-counts.md) | 02 | ready-for-agent |
 | [04: Refine Library and Wishlist browsing](./issues/04-refine-collection-browsing.md) | 01 | ready-for-agent |
