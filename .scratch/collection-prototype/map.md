@@ -3,7 +3,8 @@
 ## Decisions-so-far
 
 - Local Markdown is the implementation tracker.
-- The next ticket in map order is 06, after tickets 01-05 resolved.
+- Tickets 01-07 are resolved; [ticket 07](./issues/07-cache-saved-album-artwork.md)
+  records the artwork cache implementation and validation.
 
 ## Issue order
 
@@ -13,10 +14,11 @@
 4. [Manage named editions](./issues/04-manage-named-editions.md) - resolved
 5. [Correct released-format evidence](./issues/05-correct-released-format-evidence.md) - resolved
 6. [Classify catalog releases into editions](./issues/06-classify-catalog-releases.md) - resolved
-7. [Cache artwork for saved albums](./issues/07-cache-saved-album-artwork.md) - ready
+7. [Cache artwork for saved albums](./issues/07-cache-saved-album-artwork.md) - resolved
 8. [Refresh saved catalog metadata](./issues/08-refresh-saved-catalog-metadata.md) - ready
 9. [Search artists and browse discographies](./issues/09-search-artists-and-browse-discographies.md) - ready
 10. [Show saved albums on artist pages](./issues/10-show-saved-albums-on-artist-pages.md) - ready
 11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - ready
 12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
 13. [Offer wishlist removal](./issues/13-offer-wishlist-removal-when-marking-owned.md) - ready
+14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - needs-triage

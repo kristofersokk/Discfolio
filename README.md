@@ -32,7 +32,11 @@ and a known release does not imply current availability.
 Digital means owned or downloaded music, not streaming access alone. Saved
 album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
-browser, not stored in an application artwork cache.
+browser, not stored in an application artwork cache. Artwork successfully
+retrieved for saved albums is stored in SQLite and remains available offline.
+Edition artwork uses an associated release when available, falling back to the
+album cover. Removing an album's final saved entry also removes its artwork.
+Missing images do not block saving; artwork storage failures are reported.
 
 The endpoint accepts `GET /api/albums/search?q=artist+album` or separate
 `artist` and `album` parameters. Its response contains `albums` and a
@@ -43,6 +47,8 @@ MusicBrainz throttling.
 
 For isolated integration tests, `DISCFOLIO_MUSICBRAINZ_URL` can point to a
 controlled MusicBrainz-compatible API root instead of the public service.
+`DISCFOLIO_ARTWORK_URL` similarly overrides the Cover Art Archive root for
+saved-artwork requests.
 
 After a grilling session, once the shared understanding is confirmed, capture
 agreed outcomes and important open questions in the relevant documents above.
@@ -131,8 +137,9 @@ and closes a connection on each check.
 The Library and Wishlist store album metadata, album artist credits, and
 standard and named editions with owned and desired formats locally. Unlisted
 edition metadata remains while another edition of the album is saved. Removing
-an album's final entry from either list deletes that metadata after confirmation.
-Apply the `004-add-format-evidence` migration to existing databases before
+an album's final entry from either list deletes that metadata and cached
+artwork after confirmation.
+Apply migrations through `006-cache-artwork` to existing databases before
 using this version; existing Library and Wishlist entries are preserved.
 
 Define entities with MikroORM's `defineEntity` and register them in

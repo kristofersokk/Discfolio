@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
@@ -38,6 +38,11 @@ export function AlbumDetail({ id }: { id: string }) {
     const [saveError, setSaveError] = useState('');
     const [wishMessage, setWishMessage] = useState('');
     const [wishError, setWishError] = useState('');
+    const [artworkRevision, setArtworkRevision] = useState(0);
+    const artworkChanged = useCallback(
+        () => setArtworkRevision((value) => value + 1),
+        [],
+    );
 
     useEffect(() => {
         const controller = new AbortController();
@@ -125,7 +130,7 @@ export function AlbumDetail({ id }: { id: string }) {
                     edition.wishlistFormats !== null,
             ) &&
             !window.confirm(
-                'Remove this album from your Library? Its locally stored album metadata and corrections will be deleted.',
+                'Remove this album from your Library? Its locally stored album metadata and corrections will be deleted, along with cached artwork.',
             )
         )
             return;
@@ -196,7 +201,7 @@ export function AlbumDetail({ id }: { id: string }) {
                     edition.wishlistFormats !== null,
             ) &&
             !window.confirm(
-                'Remove this album from your Wishlist? Its locally stored album metadata and corrections will be deleted.',
+                'Remove this album from your Wishlist? Its locally stored album metadata and corrections will be deleted, along with cached artwork.',
             )
         )
             return;
@@ -281,7 +286,21 @@ export function AlbumDetail({ id }: { id: string }) {
             </Link>
             {album ? (
                 <>
-                    <AlbumArtwork key={album.id} id={album.id} />
+                    <AlbumArtwork
+                        key={album.id}
+                        id={album.id}
+                        saved={hasSavedEntry}
+                        edition={
+                            saved || wished
+                                ? 'standard'
+                                : editions.find(
+                                      (edition) =>
+                                          edition.libraryFormats !== null ||
+                                          edition.wishlistFormats !== null,
+                                  )?.id
+                        }
+                        revision={artworkRevision}
+                    />
                     <h1>{album.title}</h1>
                     <p className='muted'>
                         {album.artist}
@@ -419,6 +438,7 @@ export function AlbumDetail({ id }: { id: string }) {
                         albumId={id}
                         editions={editions}
                         enabled={hasSavedEntry}
+                        onChanged={artworkChanged}
                     />
                     <NamedEditions
                         id={id}
@@ -427,6 +447,7 @@ export function AlbumDetail({ id }: { id: string }) {
                         standardSaved={saved}
                         standardWished={wished}
                         onAlbumRemoved={() => setUserFormats([])}
+                        artworkRevision={artworkRevision}
                     />
                 </>
             ) : error ? (

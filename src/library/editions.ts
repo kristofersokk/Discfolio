@@ -443,7 +443,7 @@ export async function updateNamedEdition(
                     if (!remainingNamed && !standard && !wish) {
                         if (!change.confirmRemoval)
                             throw new LibraryError(
-                                'Confirm removal of this album and its locally stored metadata and corrections.',
+                                'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
                                 409,
                             );
                         em.remove(edition.album);

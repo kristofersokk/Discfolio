@@ -15,6 +15,7 @@ import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -54,6 +55,7 @@ const pixel = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     'base64',
 );
+const editionPixel = Buffer.concat([pixel, Buffer.from('edition')]);
 
 async function listen(server: Server): Promise<number> {
     server.listen(0, '127.0.0.1');
@@ -148,6 +150,9 @@ test(
         let logs = '';
         let failures = 0;
         let failureStatus = 500;
+        let artworkOffline = false;
+        let releaseArtworkAvailable = false;
+        const artworkRequests: string[] = [];
         let generation = 0;
         const requests: {
             at: number;
@@ -158,6 +163,25 @@ test(
         }[] = [];
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
+            if (url.pathname.startsWith('/artwork/')) {
+                artworkRequests.push(url.pathname);
+                if (
+                    artworkOffline ||
+                    (url.pathname.includes('/release/') &&
+                        !releaseArtworkAvailable)
+                ) {
+                    response.writeHead(404).end();
+                } else {
+                    response
+                        .writeHead(200, { 'Content-Type': 'image/png' })
+                        .end(
+                            url.pathname.includes('/release/')
+                                ? editionPixel
+                                : pixel,
+                        );
+                }
+                return;
+            }
             response.setHeader('Content-Type', 'application/json');
             if (!url.pathname.endsWith('/release')) {
                 requests.push({
@@ -174,12 +198,17 @@ test(
                 return;
             }
             if (url.pathname.endsWith('/release')) {
+                const albumId = (url.searchParams.get('query') ?? '').replace(
+                    'rgid:',
+                    '',
+                );
+                const releaseId = `00000000-0000-4000-8000-${albumId.slice(-12)}`;
                 response.end(
                     JSON.stringify({
                         count: 1,
                         releases: [
                             {
-                                id: id(11),
+                                id: releaseId,
                                 title: 'Kid A',
                                 status: 'Official',
                                 date: '2000-10-02',
@@ -266,6 +295,10 @@ test(
                             name: '005-catalog-releases',
                             class: Migration005CatalogReleases,
                         },
+                        {
+                            name: '006-cache-artwork',
+                            class: Migration006CacheArtwork,
+                        },
                     ],
                 },
             });
@@ -286,6 +319,7 @@ test(
                             PORT: String(port),
                             DISCFOLIO_CONFIG_DIR: config,
                             DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
+                            DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
                             NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                             NEXT_TELEMETRY_DISABLED: '1',
                         },
@@ -1415,6 +1449,201 @@ test(
                         .waitFor();
                     assert.equal(requests.length, catalogCount);
                     failures = 0;
+                },
+            );
+            await t.test(
+                'saved artwork falls back, survives restart, and is deleted only on final removal',
+                async () => {
+                    const albumId = id(3);
+                    const artworkUrl = `${base}/api/albums/${albumId}/artwork`;
+                    assert.equal(
+                        (await page.request.get(artworkUrl)).status(),
+                        404,
+                    );
+                    assert.equal(
+                        artworkRequests.some((path) => path.includes(albumId)),
+                        false,
+                    );
+
+                    await page.goto(`${base}/albums/${albumId}`);
+                    await visible(page, 'heading', 'Live album');
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    const image = page.locator(
+                        '.album-detail > .album-art img',
+                    );
+                    await image.waitFor();
+                    await page.waitForFunction(() => {
+                        const img = document.querySelector<HTMLImageElement>(
+                            '.album-detail > .album-art img',
+                        );
+                        return img?.complete && img.naturalWidth > 0;
+                    });
+                    assert.deepEqual(
+                        await (await page.request.get(artworkUrl)).body(),
+                        pixel,
+                    );
+
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    const deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    await deluxe.waitFor();
+                    const catalogRegion = page.getByRole('region', {
+                        name: 'Catalog releases',
+                    });
+                    await catalogRegion
+                        .getByLabel('Edition')
+                        .selectOption({ label: 'Deluxe' });
+                    const namedImage = deluxe.locator('.album-art img');
+                    await namedImage.waitFor();
+                    await page.waitForFunction(() => {
+                        const img = document.querySelector<HTMLImageElement>(
+                            '[aria-label="Deluxe edition"] .album-art img',
+                        );
+                        return img?.complete && img.naturalWidth > 0;
+                    });
+                    const inputId = await deluxe
+                        .getByLabel('Edition name')
+                        .getAttribute('id');
+                    assert.ok(inputId);
+                    assert.ok(inputId.startsWith('edition-name-'));
+                    const namedUrl = `/api/albums/${albumId}/artwork?edition=${inputId.slice('edition-name-'.length)}`;
+                    assert.deepEqual(
+                        await (
+                            await page.request.get(`${base}${namedUrl}`)
+                        ).body(),
+                        pixel,
+                    );
+                    releaseArtworkAvailable = true;
+                    await page.reload();
+                    await deluxe.waitFor();
+                    await namedImage.waitFor();
+                    assert.deepEqual(
+                        await (
+                            await page.request.get(`${base}${namedUrl}`)
+                        ).body(),
+                        editionPixel,
+                    );
+
+                    await stopApp(child!, () => logs);
+                    child = startApp();
+                    attachLogs(child);
+                    await waitForApp(base, child, () => logs);
+                    artworkOffline = true;
+                    await page.goto(`${base}/wishlist`);
+                    await page
+                        .getByRole('link', { name: /Live album/u })
+                        .click();
+                    await deluxe.waitFor();
+                    assert.deepEqual(
+                        await (
+                            await page.request.get(`${base}${namedUrl}`)
+                        ).body(),
+                        editionPixel,
+                    );
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await wish
+                        .getByText('Album removed from Wishlist.')
+                        .waitFor();
+                    const representative = page.locator(
+                        '.album-detail > .album-art img',
+                    );
+                    await representative.waitFor();
+                    assert.deepEqual(
+                        Buffer.from(
+                            await representative.evaluate(
+                                async (element: HTMLImageElement) =>
+                                    Array.from(
+                                        new Uint8Array(
+                                            await (
+                                                await fetch(element.src)
+                                            ).arrayBuffer(),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                        editionPixel,
+                    );
+                    assert.deepEqual(
+                        await (
+                            await page.request.get(`${base}${namedUrl}`)
+                        ).body(),
+                        editionPixel,
+                    );
+                    page.once('dialog', async (dialog) => {
+                        assert.match(dialog.message(), /cached artwork/u);
+                        await dialog.dismiss();
+                    });
+                    await deluxe
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    assert.equal(
+                        (await page.request.get(`${base}${namedUrl}`)).status(),
+                        200,
+                    );
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await deluxe
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await deluxe.waitFor({ state: 'detached' });
+                    assert.equal(
+                        (await page.request.get(`${base}${namedUrl}`)).status(),
+                        404,
+                    );
+                    await page.goto(`${base}/albums/${id(4)}`);
+                    await visible(page, 'heading', 'Compilation');
+                    const missingWish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await missingWish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await missingWish.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .locator('.album-detail > .album-art')
+                        .getByText('No artwork')
+                        .waitFor();
+                    const failingArtwork = '**/api/albums/*/artwork?*';
+                    await page.route(failingArtwork, (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: {
+                                error: 'Artwork storage failed. Please retry.',
+                            },
+                        }),
+                    );
+                    await page.reload();
+                    await page
+                        .getByRole('alert')
+                        .getByText('Artwork storage failed. Please retry.')
+                        .first()
+                        .waitFor();
+                    assert.equal(
+                        await missingWish
+                            .getByRole('button', {
+                                name: 'Remove from Wishlist',
+                            })
+                            .isVisible(),
+                        true,
+                    );
+                    await page.unroute(failingArtwork);
+                    artworkOffline = false;
+                    releaseArtworkAvailable = false;
                 },
             );
             for (let index = 1; index < requests.length; index += 1) {

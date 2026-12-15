@@ -96,7 +96,11 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                             className='album-card'
                             href={`/albums/${album.id}`}
                         >
-                            <AlbumArtwork id={album.id} />
+                            <AlbumArtwork
+                                id={album.id}
+                                saved
+                                edition={album.editionId ?? 'standard'}
+                            />
                             <span>
                                 <strong>{album.title}</strong>
                                 <span className='muted block'>

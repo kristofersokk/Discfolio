@@ -222,7 +222,7 @@ export async function changeLibrary(
                     );
                     if (!wish && !hasNamedEntry && !change.confirmRemoval) {
                         throw new LibraryError(
-                            'Confirm removal of this album and its locally stored metadata and corrections.',
+                            'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
                             409,
                         );
                     }
@@ -297,7 +297,7 @@ export async function changeWishlist(
                 );
                 if (!libraryEntry && !hasNamedEntry && !change.confirmRemoval) {
                     throw new LibraryError(
-                        'Confirm removal of this album and its locally stored metadata and corrections.',
+                        'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
                         409,
                     );
                 }
