@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     catalogReleaseSchema,
     catalogReleasePageSchema,
@@ -15,11 +15,13 @@ export function CatalogReleases({
     albumId,
     editions,
     enabled,
+    knownComplete,
     onChanged,
 }: {
     albumId: string;
     editions: NamedEdition[];
     enabled: boolean;
+    knownComplete: boolean;
     onChanged: () => void;
 }) {
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
@@ -28,6 +30,8 @@ export function CatalogReleases({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [incomplete, setIncomplete] = useState(false);
+    const [discovering, setDiscovering] = useState(false);
+    const discoveryPartial = useRef(false);
 
     useEffect(() => {
         if (!enabled) return;
@@ -39,7 +43,10 @@ export function CatalogReleases({
             try {
                 const response = await fetch(
                     `/api/albums/${encodeURIComponent(albumId)}/releases?offset=${offset}`,
-                    { signal: controller.signal },
+                    {
+                        signal: controller.signal,
+                        method: discovering ? 'PUT' : 'GET',
+                    },
                 );
                 const body = await readLibraryResponse(response, 'Releases');
                 const parsed = catalogReleasePageSchema.safeParse(body);
@@ -48,27 +55,54 @@ export function CatalogReleases({
                         'Releases returned an invalid response. Please retry.',
                     );
                 if (controller.signal.aborted) return;
-                setReleases((current) =>
-                    offset === 0
-                        ? parsed.data.releases
-                        : [...current, ...parsed.data.releases],
+                setReleases((current) => {
+                    if (!discovering && offset === 0)
+                        return parsed.data.releases;
+                    const incoming = new Set(
+                        parsed.data.releases.map((release) => release.id),
+                    );
+                    return [
+                        ...current.filter(
+                            (release) => !incoming.has(release.id),
+                        ),
+                        ...parsed.data.releases,
+                    ];
+                });
+                if (discovering) {
+                    if (offset === 0) discoveryPartial.current = false;
+                    discoveryPartial.current ||= parsed.data.incomplete;
+                }
+                setIncomplete(
+                    (discovering
+                        ? discoveryPartial.current
+                        : parsed.data.incomplete && !knownComplete) ||
+                        parsed.data.nextOffset !== null,
                 );
-                setIncomplete(parsed.data.incomplete);
                 setOffset(parsed.data.nextOffset);
                 onChanged();
             } catch (caught) {
-                if (!controller.signal.aborted)
+                if (!controller.signal.aborted) {
+                    setIncomplete(true);
                     setError(
                         caught instanceof Error
                             ? caught.message
                             : 'Catalog releases could not be loaded.',
                     );
+                }
             } finally {
                 if (!controller.signal.aborted) setBusy(false);
             }
         })();
         return () => controller.abort();
-    }, [albumId, offset, attempt, enabled, onChanged]);
+    }, [
+        albumId,
+        offset,
+        attempt,
+        enabled,
+        onChanged,
+        discovering,
+        knownComplete,
+    ]);
 
     async function assign(
         releaseId: string,
@@ -121,10 +155,24 @@ export function CatalogReleases({
     return (
         <section className='collection-form' aria-label='Catalog releases'>
             <h2>Catalog releases</h2>
+            {enabled && (
+                <button
+                    type='button'
+                    className='button secondary-button'
+                    disabled={busy}
+                    onClick={() => {
+                        setDiscovering(true);
+                        setOffset(0);
+                        setAttempt((current) => current + 1);
+                    }}
+                >
+                    Discover catalog releases
+                </button>
+            )}
             {incomplete && (
                 <p className='muted' role='status'>
-                    Catalog results are incomplete or unavailable; cached
-                    releases are shown below.
+                    Catalog results may be incomplete; saved releases are shown
+                    below. Discover catalog releases to look for more.
                 </p>
             )}
             {releases.map((release) => (

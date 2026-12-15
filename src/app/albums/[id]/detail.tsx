@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { z } from 'zod';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
     formatLabels,
@@ -39,6 +40,11 @@ export function AlbumDetail({ id }: { id: string }) {
     const [wishMessage, setWishMessage] = useState('');
     const [wishError, setWishError] = useState('');
     const [artworkRevision, setArtworkRevision] = useState(0);
+    const [catalogRevision, setCatalogRevision] = useState(0);
+    const [catalogComplete, setCatalogComplete] = useState(false);
+    const [refreshMessage, setRefreshMessage] = useState('');
+    const [refreshError, setRefreshError] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
     const artworkChanged = useCallback(
         () => setArtworkRevision((value) => value + 1),
         [],
@@ -165,7 +171,7 @@ export function AlbumDetail({ id }: { id: string }) {
             const result = readSavedAlbum(await readLibraryResponse(response));
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
-            if (result) setAlbum(result);
+            if (result) setAlbum((current) => current ?? result);
             else if (change.data.confirmRemoval) {
                 setEditions([]);
                 setUserFormats([]);
@@ -187,6 +193,46 @@ export function AlbumDetail({ id }: { id: string }) {
     async function saveWish(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         await updateWish(false);
+    }
+
+    async function refreshCatalog() {
+        setRefreshing(true);
+        setRefreshMessage('');
+        setRefreshError('');
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(id)}/refresh`,
+                { method: 'POST' },
+            );
+            const result = z
+                .object({ incomplete: z.boolean() })
+                .parse(await readLibraryResponse(response, 'Catalog refresh'));
+            const updated = namedEditionsResponseSchema.parse(
+                await readLibraryResponse(
+                    await fetch(
+                        `/api/albums/${encodeURIComponent(id)}/editions`,
+                    ),
+                    'Editions',
+                ),
+            );
+            if (updated.album) setAlbum(updated.album);
+            setCatalogComplete(!result.incomplete);
+            setCatalogRevision((value) => value + 1);
+            artworkChanged();
+            setRefreshMessage(
+                result.incomplete
+                    ? 'Catalog refresh is incomplete. Some information could not be updated; please retry.'
+                    : 'Catalog metadata refreshed.',
+            );
+        } catch (caught) {
+            setRefreshError(
+                caught instanceof Error
+                    ? caught.message
+                    : 'Catalog refresh failed. Please retry.',
+            );
+        } finally {
+            setRefreshing(false);
+        }
     }
 
     async function updateWish(remove: boolean) {
@@ -240,7 +286,7 @@ export function AlbumDetail({ id }: { id: string }) {
             );
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
-            if (result) setAlbum(result);
+            if (result) setAlbum((current) => current ?? result);
             else if (
                 change.data.action === 'remove' &&
                 change.data.confirmRemoval
@@ -306,6 +352,27 @@ export function AlbumDetail({ id }: { id: string }) {
                         {album.artist}
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
+                    {hasSavedEntry && (
+                        <div className='collection-form'>
+                            <button
+                                type='button'
+                                className='button secondary-button'
+                                disabled={saving || refreshing}
+                                onClick={() => void refreshCatalog()}
+                            >
+                                Refresh catalog metadata
+                            </button>
+                            {refreshing && (
+                                <p role='status'>
+                                    Refreshing catalog metadata...
+                                </p>
+                            )}
+                            {refreshMessage && (
+                                <p role='status'>{refreshMessage}</p>
+                            )}
+                            {refreshError && <p role='alert'>{refreshError}</p>}
+                        </div>
+                    )}
                     <FormatEvidence
                         key={hasSavedEntry ? 'saved' : 'unsaved'}
                         albumId={id}
@@ -435,9 +502,11 @@ export function AlbumDetail({ id }: { id: string }) {
                         )}
                     </form>
                     <CatalogReleases
+                        key={`${id}-${catalogRevision}`}
                         albumId={id}
                         editions={editions}
                         enabled={hasSavedEntry}
+                        knownComplete={catalogComplete}
                         onChanged={artworkChanged}
                     />
                     <NamedEditions

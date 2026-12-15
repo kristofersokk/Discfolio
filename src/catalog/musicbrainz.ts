@@ -37,7 +37,7 @@ export type CatalogRelease = {
 };
 
 export type CatalogReleasePage = {
-    releases: CatalogRelease[];
+    releases: (CatalogRelease & { formatsKnown: boolean })[];
     nextOffset: number | null;
 };
 
@@ -320,7 +320,7 @@ export async function searchReleases(
             502,
         );
 
-    const releases: CatalogRelease[] = [];
+    const releases: CatalogReleasePage['releases'] = [];
     for (const value of data.releases) {
         if (
             !record(value) ||
@@ -348,6 +348,15 @@ export async function searchReleases(
             date: typeof value.date === 'string' ? value.date : null,
             country: typeof value.country === 'string' ? value.country : null,
             formats: [...formats],
+            formatsKnown:
+                Array.isArray(value.media) &&
+                value.media.length > 0 &&
+                value.media.every(
+                    (medium: unknown) =>
+                        record(medium) &&
+                        typeof medium.format === 'string' &&
+                        medium.format.trim().length > 0,
+                ),
             uncertain: status !== 'Official',
         });
     }
@@ -358,7 +367,10 @@ export async function searchReleases(
     };
 }
 
-export async function getAlbum(id: string): Promise<AlbumDetail> {
+export async function getAlbumForRefresh(id: string): Promise<{
+    album: AlbumDetail;
+    creditsComplete: boolean;
+}> {
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) throw new CatalogError('Invalid album ID.', 400);
     id = parsed.data;
@@ -374,7 +386,22 @@ export async function getAlbum(id: string): Promise<AlbumDetail> {
     ) {
         throw new CatalogError('Album not found in MusicBrainz.', 404);
     }
-    return { ...album, credits: artistCredits(data['artist-credit']) };
+    const rawCredits = data['artist-credit'];
+    const credits = artistCredits(rawCredits);
+    return {
+        album: { ...album, credits },
+        creditsComplete:
+            Array.isArray(rawCredits) &&
+            rawCredits.length > 0 &&
+            rawCredits.length === credits.length &&
+            credits.every(
+                (credit) => credit.id !== null && credit.name.trim().length > 0,
+            ),
+    };
+}
+
+export async function getAlbum(id: string): Promise<AlbumDetail> {
+    return (await getAlbumForRefresh(id)).album;
 }
 
 export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {

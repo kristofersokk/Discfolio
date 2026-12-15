@@ -201,7 +201,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         offline = false;
         const { POST: editionChange } =
             await import('../src/app/api/albums/[id]/editions/route.ts');
-        const { GET: releases, POST: assign } =
+        const { PUT: releases, POST: assign } =
             await import('../src/app/api/albums/[id]/releases/route.ts');
         const post = (body: unknown) =>
             new Request('http://localhost/', {
@@ -221,7 +221,12 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(created.status, 200);
         const edition: { id: string } = await created.json();
         assert.equal(
-            (await releases(new Request('http://localhost/'), context)).status,
+            (
+                await releases(
+                    new Request('http://localhost/', { method: 'PUT' }),
+                    context,
+                )
+            ).status,
             200,
         );
         assert.equal(
