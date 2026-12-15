@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
 import { albumIdSchema } from '../../../catalog/schemas';
@@ -76,6 +76,43 @@ export function ArtistDiscography({ id }: { id: string }) {
         pending: true,
         error: '',
     }));
+    const scrollToRestore = useRef<number | null>(data.scroll || null);
+
+    useEffect(() => {
+        const cancel = () => {
+            scrollToRestore.current = null;
+        };
+        const frame = requestAnimationFrame(() => {
+            if (scrollToRestore.current !== null)
+                window.scrollTo(0, scrollToRestore.current);
+        });
+        window.addEventListener('wheel', cancel, { passive: true });
+        window.addEventListener('touchstart', cancel, { passive: true });
+        window.addEventListener('pointerdown', cancel, { passive: true });
+        window.addEventListener('keydown', cancel);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('wheel', cancel);
+            window.removeEventListener('touchstart', cancel);
+            window.removeEventListener('pointerdown', cancel);
+            window.removeEventListener('keydown', cancel);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (
+            library.pending ||
+            wishlist.pending ||
+            scrollToRestore.current === null
+        )
+            return;
+        const frame = requestAnimationFrame(() => {
+            if (scrollToRestore.current === null) return;
+            window.scrollTo(0, scrollToRestore.current);
+            scrollToRestore.current = null;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [library.pending, wishlist.pending]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -138,8 +175,6 @@ export function ArtistDiscography({ id }: { id: string }) {
     useEffect(() => {
         const controller = new AbortController();
         let current = initial(id);
-        if (current.scroll)
-            requestAnimationFrame(() => window.scrollTo(0, current.scroll));
         async function load() {
             setError('');
             try {

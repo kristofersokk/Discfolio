@@ -721,20 +721,50 @@ test(
                     oldScroll,
                 );
                 await page
+                    .getByText('Checking saved album status...')
+                    .waitFor({ state: 'hidden' });
+                await page.waitForFunction(
+                    (previous) => Math.abs(window.scrollY - previous) < 2,
+                    oldScroll,
+                );
+                await page
                     .getByRole('list', { name: 'Discography' })
                     .getByRole('link', { name: /Earlier collaboration/u })
                     .click();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor();
+                let releaseSaved = () => {};
+                const savedRequests = new Promise<void>((resolve) => {
+                    releaseSaved = resolve;
+                });
+                await page.route(
+                    /\/api\/(library|wishlist)$/u,
+                    async (route) => {
+                        await savedRequests;
+                        await route.continue();
+                    },
+                );
                 await page
                     .getByRole('link', { name: 'Back to artist' })
                     .click();
                 await page.getByText('Discography complete').waitFor();
+                await page
+                    .getByText('Checking saved album status...')
+                    .waitFor();
                 await page.waitForFunction(
                     (previous) => Math.abs(window.scrollY - previous) < 2,
                     oldScroll,
                 );
+                releaseSaved();
+                await page
+                    .getByText('Checking saved album status...')
+                    .waitFor({ state: 'hidden' });
+                await page.waitForFunction(
+                    (previous) => Math.abs(window.scrollY - previous) < 2,
+                    oldScroll,
+                );
+                await page.unroute(/\/api\/(library|wishlist)$/u);
                 assert.deepEqual(
                     await page
                         .getByRole('list', { name: 'Discography' })
@@ -750,6 +780,57 @@ test(
                         'Unknown',
                     ],
                 );
+                await page
+                    .getByRole('list', { name: 'Discography' })
+                    .getByRole('link', { name: /Earlier collaboration/u })
+                    .click();
+                await page
+                    .getByRole('heading', { name: 'Earlier collaboration' })
+                    .waitFor();
+                let releaseAfterScroll = () => {};
+                const pendingAfterScroll = new Promise<void>((resolve) => {
+                    releaseAfterScroll = resolve;
+                });
+                await page.route(
+                    /\/api\/(library|wishlist)$/u,
+                    async (route) => {
+                        await pendingAfterScroll;
+                        await route.continue();
+                    },
+                );
+                await page
+                    .getByRole('link', { name: 'Back to artist' })
+                    .click();
+                await page
+                    .getByText('Checking saved album status...')
+                    .waitFor();
+                await page.waitForFunction(
+                    (previous) => Math.abs(window.scrollY - previous) < 2,
+                    oldScroll,
+                );
+                await page.mouse.move(350, 150);
+                await page.mouse.wheel(0, 400);
+                await page.waitForFunction(
+                    (previous) => window.scrollY > previous + 100,
+                    oldScroll,
+                );
+                releaseAfterScroll();
+                await page
+                    .getByText('Checking saved album status...')
+                    .waitFor({ state: 'hidden' });
+                await page.evaluate(
+                    () =>
+                        new Promise<void>((resolve) =>
+                            requestAnimationFrame(() =>
+                                requestAnimationFrame(() => resolve()),
+                            ),
+                        ),
+                );
+                assert.ok(
+                    (await page.evaluate(() => window.scrollY)) >
+                        oldScroll + 100,
+                );
+                await page.unroute(/\/api\/(library|wishlist)$/u);
                 await page.goto(`${base}/artists/${albumId(92)}`);
                 await page
                     .getByText('Namesake album')

@@ -29,3 +29,5 @@
   cache size, exclusion ordering, independent list failures, and stale
   membership; fixed these. Historical eligibility evidence is tracked in
   [issue 18](./18-preserve-saved-album-eligibility-evidence.md).
+- Fixed a return-scroll race when saved-list status updates shift the artist
+  page, while preserving user-initiated scrolling during loading.
