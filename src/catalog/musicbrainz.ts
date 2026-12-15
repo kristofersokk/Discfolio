@@ -1,6 +1,6 @@
 import { albumIdSchema, albumSearchSchema } from './schemas.ts';
 import type { z } from 'zod';
-import type { artistCreditSchema } from '../library/schemas.ts';
+import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
 const USER_AGENT =
@@ -23,6 +23,21 @@ export type AlbumDetail = Album & {
 
 export type AlbumSearchPage = {
     albums: Album[];
+    nextOffset: number | null;
+};
+
+export type CatalogRelease = {
+    id: string;
+    title: string;
+    status: string | null;
+    date: string | null;
+    country: string | null;
+    formats: OwnedFormat[];
+    uncertain: boolean;
+};
+
+export type CatalogReleasePage = {
+    releases: CatalogRelease[];
     nextOffset: number | null;
 };
 
@@ -249,6 +264,97 @@ function parseAlbum(group: unknown): Album {
             typeof date === 'string' && /^\d{4}/u.test(date)
                 ? date.slice(0, 4)
                 : null,
+    };
+}
+
+function releaseFormat(value: unknown): OwnedFormat | null {
+    if (typeof value !== 'string') return null;
+    const format = value.trim().toLowerCase();
+    if (
+        format.includes('vinyl') ||
+        format.includes('lp') ||
+        format === '12"' ||
+        format === '7"' ||
+        format === '10"' ||
+        format === 'single-sided'
+    )
+        return 'vinyl';
+    if (format === 'cd' || format === 'compact disc') return 'cd';
+    if (format === 'digital media' || format === 'digital' || format === 'file')
+        return 'digital';
+    if (format.includes('cassette')) return 'cassette';
+    return null;
+}
+
+export async function searchReleases(
+    albumId: string,
+    offset: number,
+): Promise<CatalogReleasePage> {
+    const parsed = albumIdSchema.safeParse(albumId);
+    if (!parsed.success) throw new CatalogError('Invalid album ID.', 400);
+    if (!Number.isSafeInteger(offset) || offset < 0)
+        throw new CatalogError('Invalid release offset.', 400);
+
+    const parameters = new URLSearchParams({
+        query: `rgid:${parsed.data}`,
+        fmt: 'json',
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
+        inc: 'media',
+    });
+    const data = await request('release', parameters);
+    if (
+        !record(data) ||
+        !Number.isSafeInteger(data.count) ||
+        typeof data.count !== 'number' ||
+        data.count < 0 ||
+        !Array.isArray(data.releases)
+    )
+        throw new CatalogError(
+            'MusicBrainz returned an invalid release page. Please retry.',
+            502,
+        );
+    if (data.releases.length === 0 && offset < data.count)
+        throw new CatalogError(
+            'MusicBrainz returned an incomplete release page. Please retry.',
+            502,
+        );
+
+    const releases: CatalogRelease[] = [];
+    for (const value of data.releases) {
+        if (
+            !record(value) ||
+            typeof value.id !== 'string' ||
+            !albumIdSchema.safeParse(value.id).success ||
+            typeof value.title !== 'string'
+        )
+            throw new CatalogError(
+                'MusicBrainz returned an invalid release. Please retry.',
+                502,
+            );
+        const formats = new Set<OwnedFormat>();
+        if (Array.isArray(value.media)) {
+            for (const medium of value.media) {
+                if (!record(medium)) continue;
+                const format = releaseFormat(medium.format);
+                if (format) formats.add(format);
+            }
+        }
+        const status = typeof value.status === 'string' ? value.status : null;
+        releases.push({
+            id: value.id.toLowerCase(),
+            title: value.title,
+            status,
+            date: typeof value.date === 'string' ? value.date : null,
+            country: typeof value.country === 'string' ? value.country : null,
+            formats: [...formats],
+            uncertain: status !== 'Official',
+        });
+    }
+    const next = offset + data.releases.length;
+    return {
+        releases,
+        nextOffset: data.releases.length > 0 && next < data.count ? next : null,
     };
 }
 

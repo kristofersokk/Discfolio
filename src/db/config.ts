@@ -4,6 +4,7 @@ import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig, type Options } from '@mikro-orm/sqlite';
 import {
     AlbumEntity,
+    CatalogReleaseEntity,
     NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
@@ -23,6 +24,7 @@ export function createDatabaseConfig(
             StandardEditionEntity,
             WishlistEntryEntity,
             NamedEditionEntity,
+            CatalogReleaseEntity,
         ],
         extensions: [Migrator],
         migrations: {

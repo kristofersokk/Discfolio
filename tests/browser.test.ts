@@ -14,6 +14,7 @@ import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
+import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -158,16 +159,36 @@ test(
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
             response.setHeader('Content-Type', 'application/json');
-            requests.push({
-                at: Date.now(),
-                query: url.searchParams.get('query') ?? '',
-                offset: url.searchParams.get('offset') ?? '',
-                agent: request.headers['user-agent'],
-                generation,
-            });
+            if (!url.pathname.endsWith('/release')) {
+                requests.push({
+                    at: Date.now(),
+                    query: url.searchParams.get('query') ?? '',
+                    offset: url.searchParams.get('offset') ?? '',
+                    agent: request.headers['user-agent'],
+                    generation,
+                });
+            }
             if (failures > 0) {
                 failures -= 1;
                 response.writeHead(failureStatus).end('{}');
+                return;
+            }
+            if (url.pathname.endsWith('/release')) {
+                response.end(
+                    JSON.stringify({
+                        count: 1,
+                        releases: [
+                            {
+                                id: id(11),
+                                title: 'Kid A',
+                                status: 'Official',
+                                date: '2000-10-02',
+                                country: 'GB',
+                                media: [{ format: 'CD' }],
+                            },
+                        ],
+                    }),
+                );
                 return;
             }
             const albumId = url.pathname.match(
@@ -240,6 +261,10 @@ test(
                         {
                             name: '004-add-format-evidence',
                             class: Migration004AddFormatEvidence,
+                        },
+                        {
+                            name: '005-catalog-releases',
+                            class: Migration005CatalogReleases,
                         },
                     ],
                 },

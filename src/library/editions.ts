@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { getAlbum } from '../catalog/musicbrainz.ts';
+import {
+    getAlbum,
+    searchReleases,
+    type CatalogRelease,
+} from '../catalog/musicbrainz.ts';
 import { createDatabaseConfig } from '../db/config.ts';
 import {
     AlbumEntity,
+    CatalogReleaseEntity,
     NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
@@ -58,6 +63,7 @@ export async function listNamedEditions(id: string): Promise<{
                       artist: album.artist,
                       year: album.year ?? null,
                       credits: album.credits,
+                      catalogFormats: album.catalogFormats,
                   }
                 : null,
             userFormats: album?.userFormats ?? [],
@@ -68,12 +74,14 @@ export async function listNamedEditions(id: string): Promise<{
                     libraryFormats,
                     wishlistFormats,
                     userFormats,
+                    catalogFormats,
                 }) => ({
                     id,
                     name,
                     libraryFormats: libraryFormats ?? null,
                     wishlistFormats: wishlistFormats ?? null,
                     userFormats,
+                    catalogFormats,
                 }),
             ),
         };
@@ -123,6 +131,7 @@ export async function createNamedEdition(
                     wishlistFormats:
                         change.list === 'wishlist' ? change.formats : null,
                     userFormats: [],
+                    catalogFormats: [],
                 });
                 em.persist(edition);
                 await em.flush();
@@ -132,6 +141,7 @@ export async function createNamedEdition(
                     libraryFormats: edition.libraryFormats ?? null,
                     wishlistFormats: edition.wishlistFormats ?? null,
                     userFormats: edition.userFormats,
+                    catalogFormats: edition.catalogFormats,
                 };
             }),
         );
@@ -141,6 +151,205 @@ export async function createNamedEdition(
         }
         throw error;
     }
+}
+
+export type CatalogReleaseWithAssociation = CatalogRelease & {
+    editionId: string | null;
+    standard: boolean;
+};
+
+export async function listCatalogReleases(
+    albumId: string,
+    offset: number,
+): Promise<{
+    releases: CatalogReleaseWithAssociation[];
+    nextOffset: number | null;
+    incomplete: boolean;
+}> {
+    const page = await searchReleases(albumId, offset);
+    return withDatabase(async (orm) => {
+        const em = orm.em.fork();
+        const album = await em
+            .getRepository(AlbumEntity)
+            .findOne({ id: albumId });
+        if (!album)
+            throw new LibraryError(
+                'Save this album to Library or Wishlist before discovering releases.',
+                409,
+            );
+        const releases = em.getRepository(CatalogReleaseEntity);
+        const editions = await em
+            .getRepository(NamedEditionEntity)
+            .find({ album: albumId });
+        const result: CatalogReleaseWithAssociation[] = [];
+        for (const release of page.releases) {
+            let stored = await releases.findOne({ id: release.id });
+            if (!stored) {
+                let editionId: string | null = null;
+                let standard = false;
+                if (!release.uncertain) {
+                    const releaseTitle = release.title.trim().toLowerCase();
+                    const albumTitle = album.title.trim().toLowerCase();
+                    if (releaseTitle === albumTitle) {
+                        standard = true;
+                    } else {
+                        const suggested = editions.find((edition) =>
+                            releaseTitle.includes(
+                                edition.normalizedName.trim().toLowerCase(),
+                            ),
+                        );
+                        editionId = suggested?.id ?? null;
+                    }
+                }
+                stored = releases.create({
+                    ...release,
+                    album,
+                    editionId,
+                    standard,
+                });
+                em.persist(stored);
+            } else {
+                stored.title = release.title;
+                stored.status = release.status;
+                stored.date = release.date;
+                stored.country = release.country;
+                stored.formats = release.formats;
+                stored.uncertain = release.uncertain;
+            }
+            result.push({
+                ...release,
+                editionId: stored.editionId ?? null,
+                standard: stored.standard ?? false,
+            });
+        }
+        await em.flush();
+        const cached = await releases.find({ album: albumId });
+        album.catalogFormats = [
+            ...new Set(
+                cached
+                    .filter((item) => item.standard)
+                    .flatMap((item) => item.formats),
+            ),
+        ];
+        for (const edition of editions) {
+            edition.catalogFormats = [
+                ...new Set(
+                    cached
+                        .filter((item) => item.editionId === edition.id)
+                        .flatMap((item) => item.formats),
+                ),
+            ];
+        }
+        await em.flush();
+        return {
+            releases: result,
+            nextOffset: page.nextOffset,
+            incomplete: false,
+        };
+    });
+}
+
+export async function listCachedCatalogReleases(
+    albumId: string,
+    offset: number,
+): Promise<{
+    releases: CatalogReleaseWithAssociation[];
+    nextOffset: number | null;
+    incomplete: boolean;
+}> {
+    return withDatabase(async (orm) => {
+        const em = orm.em.fork();
+        const stored = await em
+            .getRepository(CatalogReleaseEntity)
+            .find(
+                { album: albumId },
+                { orderBy: { title: 'asc' }, limit: 25, offset },
+            );
+        return {
+            releases: stored.map((release) => ({
+                id: release.id,
+                title: release.title,
+                status: release.status ?? null,
+                date: release.date ?? null,
+                country: release.country ?? null,
+                formats: release.formats,
+                uncertain: release.uncertain ?? true,
+                editionId: release.editionId ?? null,
+                standard: release.standard ?? false,
+            })),
+            nextOffset: stored.length === 25 ? offset + 25 : null,
+            incomplete: true,
+        };
+    });
+}
+
+export async function assignCatalogRelease(
+    albumId: string,
+    change: { releaseId: string; editionId: string | null; standard: boolean },
+): Promise<CatalogReleaseWithAssociation> {
+    return withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const releases = em.getRepository(CatalogReleaseEntity);
+            const release = await releases.findOne(
+                { id: change.releaseId, album: albumId },
+                { populate: ['album'] },
+            );
+            if (!release)
+                throw new LibraryError(
+                    'This release is not available for the album.',
+                    404,
+                );
+            if (change.editionId !== null) {
+                const edition = await em
+                    .getRepository(NamedEditionEntity)
+                    .findOne({ id: change.editionId, album: albumId });
+                if (!edition)
+                    throw new LibraryError(
+                        'This edition no longer exists.',
+                        404,
+                    );
+            }
+            release.editionId = change.standard ? null : change.editionId;
+            release.standard = change.standard;
+            await em.flush();
+
+            const all = await releases.find({ album: albumId });
+            const album = await em
+                .getRepository(AlbumEntity)
+                .findOne({ id: albumId });
+            if (!album)
+                throw new LibraryError('This album no longer exists.', 404);
+            album.catalogFormats = [
+                ...new Set(
+                    all
+                        .filter((item) => item.standard)
+                        .flatMap((item) => item.formats),
+                ),
+            ];
+            const editions = em.getRepository(NamedEditionEntity);
+            for (const edition of await editions.find({ album: albumId })) {
+                edition.catalogFormats = [
+                    ...new Set(
+                        all
+                            .filter((item) => item.editionId === edition.id)
+                            .flatMap((item) => item.formats),
+                    ),
+                ];
+            }
+            await em.flush();
+            return {
+                id: release.id,
+                title: release.title,
+                status: release.status ?? null,
+                date: release.date ?? null,
+                country: release.country ?? null,
+                formats: release.formats,
+                uncertain: release.uncertain ?? true,
+                editionId: release.editionId ?? null,
+                standard: release.standard ?? false,
+            };
+        }),
+    );
 }
 
 export async function updateNamedEdition(
@@ -256,6 +465,7 @@ export async function updateNamedEdition(
                     libraryFormats: edition.libraryFormats ?? null,
                     wishlistFormats: edition.wishlistFormats ?? null,
                     userFormats: edition.userFormats,
+                    catalogFormats: edition.catalogFormats,
                 };
             }),
         );

@@ -1,6 +1,7 @@
 import { CatalogError } from '../../../../../catalog/musicbrainz.ts';
 import { albumIdSchema } from '../../../../../catalog/schemas.ts';
 import {
+    assignCatalogRelease,
     createNamedEdition,
     listNamedEditions,
     updateNamedEdition,
@@ -61,6 +62,11 @@ export async function POST(
             { status: 400 },
         );
     try {
+        if (change.data.action === 'assign-release') {
+            return Response.json(
+                await assignCatalogRelease(id.data, change.data),
+            );
+        }
         return Response.json(
             change.data.action === 'create'
                 ? await createNamedEdition(id.data, change.data)
