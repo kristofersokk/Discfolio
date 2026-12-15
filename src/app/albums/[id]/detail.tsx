@@ -15,6 +15,7 @@ import {
 import { AlbumArtwork } from '../../album-artwork';
 import { NamedEditions } from './named-editions';
 import { FormatEvidence } from './format-evidence';
+import { CatalogReleases } from './catalog-releases';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
 import {
     readLibraryResponse,
@@ -414,6 +415,11 @@ export function AlbumDetail({ id }: { id: string }) {
                             </p>
                         )}
                     </form>
+                    <CatalogReleases
+                        albumId={id}
+                        editions={editions}
+                        enabled={hasSavedEntry}
+                    />
                     <NamedEditions
                         id={id}
                         editions={editions}

@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { GET } from '../src/app/api/albums/search/route.ts';
 import { GET as getAlbum } from '../src/app/api/albums/[id]/route.ts';
+import { searchReleases } from '../src/catalog/musicbrainz.ts';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({
     id: `00000000-0000-0000-0000-${id.padStart(12, '0')}`,
@@ -12,6 +13,82 @@ const group = (id: string, changes: Record<string, unknown> = {}) => ({
     'first-release-date': '2000-10-02',
     'artist-credit': [{ artist: { name: 'Radiohead' } }],
     ...changes,
+});
+
+test('catalog release discovery maps supported formats and paginates', async () => {
+    let failures = 3;
+    const server = createServer((_request, response) => {
+        const url = new URL(_request.url ?? '/', 'http://localhost');
+        response.setHeader('Content-Type', 'application/json');
+        if (failures > 0) {
+            failures -= 1;
+            response.writeHead(503).end('{}');
+            return;
+        }
+        const offset = Number(url.searchParams.get('offset') ?? '0');
+        response.end(
+            JSON.stringify({
+                count: 26,
+                releases:
+                    offset === 0
+                        ? [
+                              {
+                                  id: group('1').id,
+                                  title: 'Kid A',
+                                  status: 'Official',
+                                  date: '2000-10-02',
+                                  country: 'GB',
+                                  media: [
+                                      { format: 'CD', 'track-count': 12 },
+                                      { format: 'Digital Media' },
+                                  ],
+                              },
+                              {
+                                  id: group('2').id,
+                                  title: 'Kid A',
+                                  status: 'Promotion',
+                                  media: [{ format: 'Cassette' }],
+                              },
+                          ]
+                        : [
+                              {
+                                  id: group('3').id,
+                                  title: 'Kid A',
+                                  status: 'Official',
+                                  media: [{ format: '12" Vinyl' }],
+                              },
+                          ],
+            }),
+        );
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const previous = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/ws/2/`;
+    try {
+        await assert.rejects(
+            searchReleases(group('1').id, 0),
+            (error: unknown) =>
+                error instanceof Error &&
+                error.message.includes('rate-limiting'),
+        );
+        const first = await searchReleases(group('1').id, 0);
+        assert.equal(first.nextOffset, 2);
+        assert.deepEqual(first.releases[0]?.formats, ['cd', 'digital']);
+        assert.equal(first.releases[0]?.uncertain, false);
+        assert.equal(first.releases[1]?.uncertain, true);
+        const next = await searchReleases(group('1').id, 25);
+        assert.equal(next.nextOffset, null);
+        assert.deepEqual(next.releases[0]?.formats, ['vinyl']);
+    } finally {
+        if (previous === undefined)
+            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
+        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previous;
+        server.close();
+        await once(server, 'close');
+    }
 });
 
 test('album search uses MusicBrainz safely and handles paging, eligibility, and throttling', async () => {

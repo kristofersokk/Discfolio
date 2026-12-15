@@ -12,6 +12,7 @@ export const AlbumEntity = defineEntity({
         year: p.string().nullable(),
         credits: p.json<z.infer<typeof artistCreditSchema>[]>(),
         userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
+        catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
 
@@ -45,5 +46,23 @@ export const NamedEditionEntity = defineEntity({
         libraryFormats: p.json<OwnedFormat[]>().nullable(),
         wishlistFormats: p.json<OwnedFormat[]>().nullable(),
         userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
+        catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
+    },
+});
+
+export const CatalogReleaseEntity = defineEntity({
+    name: 'CatalogRelease',
+    tableName: 'catalog_releases',
+    properties: {
+        id: p.string().primary(),
+        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        title: p.string(),
+        status: p.string().nullable(),
+        date: p.string().nullable(),
+        country: p.string().nullable(),
+        formats: p.json<OwnedFormat[]>(),
+        uncertain: p.boolean().default(true),
+        editionId: p.string().nullable(),
+        standard: p.boolean().default(false),
     },
 });

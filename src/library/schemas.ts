@@ -24,6 +24,7 @@ export const namedEditionSchema = z.object({
     libraryFormats: z.array(ownedFormatSchema).nullable(),
     wishlistFormats: z.array(ownedFormatSchema).nullable(),
     userFormats: z.array(ownedFormatSchema),
+    catalogFormats: z.array(ownedFormatSchema).default([]),
 });
 export type NamedEdition = z.infer<typeof namedEditionSchema>;
 
@@ -66,6 +67,12 @@ export const editionChangeSchema = z
             list: z.enum(['library', 'wishlist']),
             confirmRemoval: z.boolean().optional(),
         }),
+        z.object({
+            action: z.literal('assign-release'),
+            releaseId: z.uuid(),
+            editionId: z.uuid().nullable(),
+            standard: z.boolean(),
+        }),
     ])
     .refine(
         (value) =>
@@ -89,6 +96,25 @@ export const albumMetadataSchema = z.object({
     artist: z.string(),
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
+});
+
+export const catalogReleaseSchema = z.object({
+    id: z.uuid(),
+    title: z.string(),
+    status: z.string().nullable(),
+    date: z.string().nullable(),
+    country: z.string().nullable(),
+    formats: z.array(ownedFormatSchema),
+    uncertain: z.boolean(),
+    editionId: z.uuid().nullable(),
+    standard: z.boolean(),
+});
+export type CatalogRelease = z.infer<typeof catalogReleaseSchema>;
+
+export const catalogReleasePageSchema = z.object({
+    releases: z.array(catalogReleaseSchema),
+    nextOffset: z.number().int().nonnegative().nullable(),
+    incomplete: z.boolean().default(false),
 });
 
 export const namedEditionsResponseSchema = z.object({

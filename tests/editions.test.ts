@@ -10,6 +10,7 @@ import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
+import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
 import { GET, POST } from '../src/app/api/albums/[id]/editions/route.ts';
 import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
 import { createDatabaseConfig } from '../src/db/config.ts';
@@ -71,6 +72,10 @@ test('named editions can be saved without a release and names cannot conflict', 
                         name: '004-add-format-evidence',
                         class: Migration004AddFormatEvidence,
                     },
+                    {
+                        name: '005-catalog-releases',
+                        class: Migration005CatalogReleases,
+                    },
                 ],
             },
         });
@@ -103,6 +108,23 @@ test('named editions can be saved without a release and names cannot conflict', 
                     ],
                 );
             await orm.migrator.up();
+            await orm.em
+                .getConnection()
+                .execute(
+                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        '00000000-0000-4000-8000-000000000098',
+                        id,
+                        'Kid A Deluxe',
+                        'Official',
+                        '2000-10-02',
+                        'GB',
+                        '["cd","vinyl"]',
+                        0,
+                        null,
+                        0,
+                    ],
+                );
         } finally {
             await orm.close();
         }
@@ -117,6 +139,28 @@ test('named editions can be saved without a release and names cannot conflict', 
         const result = await created.json();
         assert.equal(result.name, 'Deluxe');
         assert.deepEqual(result.wishlistFormats, []);
+        const releaseId = '00000000-0000-4000-8000-000000000098';
+        const namedAssignment = await change({
+            action: 'assign-release',
+            releaseId,
+            editionId: result.id,
+            standard: false,
+        });
+        const namedAssignmentBody = await namedAssignment.json();
+        assert.equal(
+            namedAssignment.status,
+            200,
+            JSON.stringify(namedAssignmentBody),
+        );
+        assert.equal(namedAssignmentBody.editionId, result.id);
+        const standardAssignment = await change({
+            action: 'assign-release',
+            releaseId,
+            editionId: null,
+            standard: true,
+        });
+        assert.equal(standardAssignment.status, 200);
+        assert.equal((await standardAssignment.json()).standard, true);
         const evidence = await change({
             action: 'evidence',
             id: result.id,
