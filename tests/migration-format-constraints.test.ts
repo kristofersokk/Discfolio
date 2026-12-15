@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -197,6 +197,88 @@ test('generated table rebuilds preserve edition format constraints', async () =>
         } finally {
             await upgraded.close();
         }
+    } finally {
+        await orm.close();
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('generated migrations leave catalog releases and cached artwork unchanged', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-cache-migration-'));
+    const migrationsDirectory = join(directory, 'migrations');
+    cpSync(join(process.cwd(), 'migrations'), migrationsDirectory, {
+        recursive: true,
+    });
+    symlinkSync(
+        join(process.cwd(), 'node_modules'),
+        join(directory, 'node_modules'),
+        'junction',
+    );
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: {
+            ...config.migrations,
+            emit: 'ts',
+            path: migrationsDirectory,
+            pathTs: migrationsDirectory,
+            snapshot: true,
+        },
+    });
+    try {
+        await orm.migrator.up();
+        const connection = orm.em.getConnection();
+        await connection.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            ['saved-album', 'Saved album', 'Saved artist', '[]'],
+        );
+        await connection.execute(
+            'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                'catalog-release',
+                'saved-album',
+                'Saved release',
+                'Official',
+                '2001',
+                'US',
+                '["vinyl"]',
+                0,
+                null,
+                1,
+            ],
+        );
+        await connection.execute(
+            'insert into cached_artwork (album_id, source, content_type, data) values (?, ?, ?, ?)',
+            ['saved-album', 'cover', 'image/jpeg', 'cached-image-data'],
+        );
+
+        const generated = await orm.migrator.create(
+            join(directory, 'generated'),
+            false,
+            false,
+            'investigate-cache-table-rebuilds',
+        );
+
+        assert.doesNotMatch(generated.code, /catalog_releases/u);
+        assert.doesNotMatch(generated.code, /cached_artwork/u);
+        const release = await connection.execute(
+            'select id, album_id, title from catalog_releases where id = ?',
+            ['catalog-release'],
+        );
+        const artwork = await connection.execute(
+            'select album_id, source, data from cached_artwork where album_id = ?',
+            ['saved-album'],
+        );
+        assert.deepEqual(release[0], {
+            id: 'catalog-release',
+            album_id: 'saved-album',
+            title: 'Saved release',
+        });
+        assert.deepEqual(artwork[0], {
+            album_id: 'saved-album',
+            source: 'cover',
+            data: 'cached-image-data',
+        });
     } finally {
         await orm.close();
         rmSync(directory, { recursive: true, force: true });
