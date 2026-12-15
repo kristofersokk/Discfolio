@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Integrate shadcn/ui with Base UI.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Refine Search controls and Album and Artist results with consistent typography, artwork, controls, focus, and hover feedback without changing search semantics.
 - [ ] Refine Artist discographies while preserving navigation targets and the return context when visiting an Album.
