@@ -582,7 +582,7 @@ export function AlbumDetail({
                         />
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
-                    <div
+                    <section
                         className='album-collection-status'
                         aria-label='Standard edition collection status'
                     >
@@ -645,7 +645,7 @@ export function AlbumDetail({
                                 </button>
                             )}
                         </div>
-                    </div>
+                    </section>
                     {hasSavedEntry && (
                         <div className='collection-form'>
                             <button
