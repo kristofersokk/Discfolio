@@ -351,6 +351,11 @@ test(
                 const albumLink = cards
                     .nth(1)
                     .getByRole('link', { name: /Kid A/u });
+                await cards.nth(1).locator('.album-art').click();
+                await page.waitForURL(`**/albums/${id(1)}`);
+                await visible(page, 'heading', 'Kid A');
+                await page.goto(`${base}${path}`);
+                await cards.nth(1).waitFor();
                 await albumLink.focus();
                 assert.equal(
                     await albumLink.evaluate(
@@ -903,8 +908,10 @@ test(
                         .waitFor();
                     assert.equal(requests.at(-1)?.offset, '9');
                     await page
-                        .getByRole('link', { name: 'Kid A Radiohead · 2000' })
+                        .getByRole('list', { name: 'Album results' })
+                        .getByRole('listitem')
                         .first()
+                        .locator('.album-art')
                         .click();
                     await visible(page, 'heading', 'Kid A');
                     assert.match(

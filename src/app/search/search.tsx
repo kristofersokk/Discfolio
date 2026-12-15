@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album, Artist } from '../../catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
+import { isCardInteractiveTarget } from '../card-navigation';
 import {
     readAlbumPage,
     readArtistPage,
@@ -16,6 +18,7 @@ import {
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export function AlbumSearch() {
+    const router = useRouter();
     const [query, setQuery] = useState('');
     const [artist, setArtist] = useState('');
     const [album, setAlbum] = useState('');
@@ -333,10 +336,18 @@ export function AlbumSearch() {
                 <ul className='results' aria-label='Album results'>
                     {albums.map((item) => (
                         <li key={item.id}>
-                            <div className='album-card'>
+                            <div
+                                className='album-card clickable-card'
+                                onClick={(event) => {
+                                    if (isCardInteractiveTarget(event.target))
+                                        return;
+                                    router.push(`/albums/${item.id}`);
+                                }}
+                            >
                                 <AlbumArtwork id={item.id} />
                                 <span>
                                     <Link
+                                        className='card-primary-link'
                                         href={`/albums/${item.id}`}
                                         aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                     >

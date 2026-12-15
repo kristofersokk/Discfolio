@@ -768,11 +768,15 @@ test(
                 );
                 await page.setViewportSize({ width: 390, height: 300 });
                 await albums
-                    .getByRole('link', { name: /Earlier collaboration/u })
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Earlier collaboration' })
+                    .locator('.album-art')
                     .scrollIntoViewIfNeeded();
                 const oldScroll = await page.evaluate(() => window.scrollY);
                 await albums
-                    .getByRole('link', { name: /Earlier collaboration/u })
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Earlier collaboration' })
+                    .locator('.album-art')
                     .click();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })
@@ -1017,6 +1021,16 @@ test(
                         .getAttribute('href'),
                     `/artists/${artistId}`,
                 );
+                await results
+                    .getByRole('link', { name: 'Collaborator', exact: true })
+                    .click();
+                await page.waitForURL(`**/artists/${albumId(91)}`);
+                await page.goto(`${base}/search`);
+                await page.getByLabel('Artist or album').fill('collaboration');
+                await page.getByLabel('Artist or album').press('Enter');
+                await results
+                    .getByRole('link', { name: 'Collaborator', exact: true })
+                    .waitFor({ timeout: 15_000 });
                 assert.ok(
                     catalogRequests.every((request) =>
                         request.agent?.includes('Discfolio/0.1.0'),

@@ -158,9 +158,13 @@ h2 {
     display: flex;
     gap: 1rem;
     padding: 0.75rem;
+    position: relative;
 }
 .album-card:hover {
     border-color: var(--color-accent);
+}
+.clickable-card {
+    cursor: pointer;
 }
 .collection-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
