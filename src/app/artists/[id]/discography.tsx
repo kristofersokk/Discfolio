@@ -29,13 +29,19 @@ const artistSchema = z.object({
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
     ineligibleIds: z.array(albumIdSchema),
+    pseudoOnlyIds: z.array(albumIdSchema).default([]),
+    eligibleIds: z.array(albumIdSchema).default([]),
+    eligibilityError: z.boolean().default(false),
     nextOffset: z.number().int().nonnegative().nullable(),
     total: z.number().int().nonnegative(),
 });
 type Discography = {
     artist: Artist | null;
     albums: AlbumDetail[];
+    staleAlbums: AlbumDetail[];
+    eligibilityKnown: boolean;
     ineligibleIds: string[];
+    pseudoOnlyIds: string[];
     offset: number;
     total: number | null;
     complete: boolean;
@@ -49,11 +55,31 @@ const savedCache = new Map<
 >();
 
 function initial(id: string): Discography {
+    const saved = cache.get(id);
+    if (saved)
+        return {
+            ...saved,
+            albums: [],
+            staleAlbums: [
+                ...new Map(
+                    [...saved.staleAlbums, ...saved.albums].map((album) => [
+                        album.id,
+                        album,
+                    ]),
+                ).values(),
+            ],
+            offset: 0,
+            total: null,
+            complete: false,
+        };
     return (
-        cache.get(id) ?? {
+        saved ?? {
             artist: null,
             albums: [],
+            staleAlbums: [],
+            eligibilityKnown: false,
             ineligibleIds: [],
+            pseudoOnlyIds: [],
             offset: 0,
             total: null,
             complete: false,
@@ -65,7 +91,12 @@ function initial(id: string): Discography {
 export function ArtistDiscography({ id }: { id: string }) {
     const [data, setData] = useState<Discography>(() => initial(id));
     const [error, setError] = useState('');
+    const [eligibilityError, setEligibilityError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [eligibilityPending, setEligibilityPending] = useState(
+        () => !data.eligibilityKnown,
+    );
+    const [eligibilityChecking, setEligibilityChecking] = useState(true);
     const [library, setLibrary] = useState<SavedState<SavedAlbum>>(() => ({
         items: savedCache.get(id)?.library ?? [],
         pending: true,
@@ -113,6 +144,15 @@ export function ArtistDiscography({ id }: { id: string }) {
         });
         return () => cancelAnimationFrame(frame);
     }, [library.pending, wishlist.pending]);
+
+    useEffect(() => {
+        if (!data.complete || scrollToRestore.current === null) return;
+        const frame = requestAnimationFrame(() => {
+            if (scrollToRestore.current !== null)
+                window.scrollTo(0, scrollToRestore.current);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data.complete]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -174,9 +214,79 @@ export function ArtistDiscography({ id }: { id: string }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        let current = initial(id);
+        let current =
+            attempt === 0 ? initial(id) : (cache.get(id) ?? initial(id));
+        cache.set(id, current);
+        const observedCatalogIds = new Set<string>();
         async function load() {
             setError('');
+            setEligibilityError('');
+            setEligibilityChecking(true);
+            if (!current.eligibilityKnown) setEligibilityPending(true);
+            void (async () => {
+                try {
+                    const evidenceResponse = await fetch(
+                        `/api/artists/${id}/eligibility`,
+                        {
+                            signal: AbortSignal.any([
+                                controller.signal,
+                                AbortSignal.timeout(3000),
+                            ]),
+                        },
+                    );
+                    const evidence = z
+                        .object({
+                            ineligibleIds: z.array(albumIdSchema),
+                            eligibleIds: z.array(albumIdSchema).default([]),
+                        })
+                        .parse(
+                            await readLibraryResponse(
+                                evidenceResponse,
+                                'Saved album eligibility',
+                            ),
+                        );
+                    if (controller.signal.aborted) return;
+                    const eligibleIds = evidence.eligibleIds.filter(
+                        (albumId) => !observedCatalogIds.has(albumId),
+                    );
+                    const ineligibleIds = evidence.ineligibleIds.filter(
+                        (albumId) => !observedCatalogIds.has(albumId),
+                    );
+                    current = {
+                        ...current,
+                        eligibilityKnown: true,
+                        pseudoOnlyIds: [
+                            ...new Set([
+                                ...current.pseudoOnlyIds.filter(
+                                    (albumId) => !eligibleIds.includes(albumId),
+                                ),
+                                ...ineligibleIds,
+                            ]),
+                        ],
+                        ineligibleIds: [
+                            ...new Set([
+                                ...current.ineligibleIds.filter(
+                                    (albumId) => !eligibleIds.includes(albumId),
+                                ),
+                                ...ineligibleIds,
+                            ]),
+                        ],
+                    };
+                    cache.set(id, current);
+                    setData(current);
+                    setEligibilityPending(false);
+                    setEligibilityChecking(false);
+                } catch (caught) {
+                    if (controller.signal.aborted) return;
+                    setEligibilityPending(false);
+                    setEligibilityChecking(false);
+                    setEligibilityError(
+                        caught instanceof Error
+                            ? caught.message
+                            : 'Saved album eligibility could not be loaded. Please retry.',
+                    );
+                }
+            })();
             try {
                 if (!current.artist) {
                     const response = await fetch(`/api/artists/${id}`, {
@@ -212,9 +322,27 @@ export function ArtistDiscography({ id }: { id: string }) {
                         );
                     const page = parsed.data;
                     if (controller.signal.aborted) return;
+                    for (const albumId of [
+                        ...page.eligibleIds,
+                        ...page.ineligibleIds,
+                    ])
+                        observedCatalogIds.add(albumId);
+                    if (page.eligibilityError)
+                        setEligibilityError(
+                            'Saved album eligibility could not be saved. Please retry.',
+                        );
                     const ids = new Set(
                         current.albums.map((album) => album.id),
                     );
+                    const pseudoOnlyIds = [
+                        ...new Set([
+                            ...current.pseudoOnlyIds.filter(
+                                (albumId) =>
+                                    !page.eligibleIds.includes(albumId),
+                            ),
+                            ...page.pseudoOnlyIds,
+                        ]),
+                    ];
                     current = {
                         ...current,
                         albums: [
@@ -224,12 +352,22 @@ export function ArtistDiscography({ id }: { id: string }) {
                             ),
                         ],
                         ineligibleIds: [
-                            ...current.ineligibleIds,
+                            ...current.ineligibleIds.filter(
+                                (albumId) =>
+                                    !page.eligibleIds.includes(albumId) &&
+                                    (!page.albums.some(
+                                        (album) => album.id === albumId,
+                                    ) ||
+                                        pseudoOnlyIds.includes(albumId)),
+                            ),
                             ...page.ineligibleIds,
                         ],
+                        pseudoOnlyIds,
                         offset: page.nextOffset ?? page.total,
                         total: page.total,
                         complete: page.nextOffset === null,
+                        staleAlbums:
+                            page.nextOffset === null ? [] : current.staleAlbums,
                     };
                     cache.set(id, current);
                     setData(current);
@@ -248,15 +386,19 @@ export function ArtistDiscography({ id }: { id: string }) {
     }, [id, attempt]);
 
     const savedEntries = [...library.items, ...wishlist.items];
-    const savedAlbums = savedEntries.filter((album) =>
-        album.credits.some((credit) => credit.id === id),
+    const savedAlbums = (eligibilityPending ? [] : savedEntries).filter(
+        (album) => album.credits.some((credit) => credit.id === id),
     );
     const savedArtistName = savedAlbums
         .flatMap((album) => album.credits)
         .find((credit) => credit.id === id)?.name;
     const catalogIds = new Set(data.albums.map((album) => album.id));
     const ineligibleIds = new Set(data.ineligibleIds);
-    const merged = new Map(data.albums.map((album) => [album.id, album]));
+    const merged = new Map(
+        [...data.staleAlbums, ...data.albums]
+            .filter((album) => !ineligibleIds.has(album.id))
+            .map((album) => [album.id, album]),
+    );
     for (const album of savedAlbums)
         if (!merged.has(album.id) && !ineligibleIds.has(album.id))
             merged.set(album.id, album);
@@ -291,15 +433,19 @@ export function ArtistDiscography({ id }: { id: string }) {
             {!data.artist && savedArtistName && <h1>{savedArtistName}</h1>}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
-                {data.complete
-                    ? albums.length
-                        ? 'Discography complete.'
-                        : library.pending || wishlist.pending
-                          ? 'Discography complete. Checking saved albums...'
-                          : library.error || wishlist.error
-                            ? 'No catalog albums found. Saved albums could not be verified.'
-                            : 'No albums found.'
-                    : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
+                {data.complete && eligibilityChecking
+                    ? 'Catalog complete. Checking saved album eligibility...'
+                    : data.complete && eligibilityError
+                      ? 'Catalog complete. Saved album eligibility could not be verified.'
+                      : data.complete
+                        ? albums.length
+                            ? 'Discography complete.'
+                            : library.pending || wishlist.pending
+                              ? 'Discography complete. Checking saved albums...'
+                              : library.error || wishlist.error
+                                ? 'No catalog albums found. Saved albums could not be verified.'
+                                : 'No albums found.'
+                        : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
             </p>
             {error && (
                 <div role='alert'>
@@ -310,6 +456,18 @@ export function ArtistDiscography({ id }: { id: string }) {
                         onClick={() => setAttempt((value) => value + 1)}
                     >
                         Retry
+                    </button>
+                </div>
+            )}
+            {eligibilityError && (
+                <div role='alert'>
+                    <p>{eligibilityError}</p>
+                    <button
+                        type='button'
+                        className='button secondary-button'
+                        onClick={() => setAttempt((value) => value + 1)}
+                    >
+                        Retry eligibility
                     </button>
                 </div>
             )}
@@ -381,6 +539,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                                             </span>
                                         )}
                                     {data.complete &&
+                                        !eligibilityChecking &&
+                                        !eligibilityError &&
                                         !catalogIds.has(album.id) &&
                                         ((!library.pending &&
                                             library.items.some(

@@ -28,6 +28,36 @@ export const namedEditionSchema = z.object({
 });
 export type NamedEdition = z.infer<typeof namedEditionSchema>;
 
+export const refreshCursorSchema = z.discriminatedUnion('phase', [
+    z.object({
+        phase: z.literal('album-artwork'),
+        token: z.uuid(),
+        incomplete: z.boolean(),
+    }),
+    z.object({
+        phase: z.literal('releases'),
+        token: z.uuid(),
+        offset: z.number().int().nonnegative().safe(),
+        incomplete: z.boolean(),
+    }),
+    z.object({
+        phase: z.literal('eligibility'),
+        token: z.uuid(),
+        offset: z.number().int().nonnegative().safe(),
+        sawPseudo: z.boolean(),
+        unknown: z.boolean(),
+        incomplete: z.boolean(),
+    }),
+    z.object({
+        phase: z.literal('artwork'),
+        token: z.uuid(),
+        after: z.union([z.literal('group'), z.uuid()]).nullable(),
+        processed: z.number().int().nonnegative().safe(),
+        incomplete: z.boolean(),
+    }),
+]);
+export type RefreshCursor = z.infer<typeof refreshCursorSchema>;
+
 const editionFormatsSchema = z
     .array(ownedFormatSchema)
     .max(4)

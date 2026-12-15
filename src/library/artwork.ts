@@ -2,9 +2,11 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '../db/config.ts';
 import {
     AlbumEntity,
+    AlbumRefreshProgressEntity,
     CachedArtworkEntity,
     CatalogReleaseEntity,
 } from '../db/entities.ts';
+import { LibraryError } from './store.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ARTWORK_URL = 'https://coverartarchive.org/';
@@ -101,11 +103,15 @@ export async function albumArtwork(
             if (stored)
                 return { contentType: stored.contentType, data: stored.data };
         }
-        const signal = AbortSignal.timeout(1500);
+        const releaseSignal = AbortSignal.timeout(1500);
         for (const source of sources) {
             const stored = cached.find((item) => item.source === source.key);
             if (stored)
                 return { contentType: stored.contentType, data: stored.data };
+            const signal =
+                source.key === `group:${id}`
+                    ? AbortSignal.timeout(1500)
+                    : releaseSignal;
             if (signal.aborted) continue;
             const { artwork: result } = await fetchArtwork(source.path, signal);
             if (!result) continue;
@@ -127,47 +133,79 @@ export async function albumArtwork(
     }
 }
 
-export async function refreshArtwork(id: string): Promise<boolean> {
+export async function refreshArtwork(
+    id: string,
+    after: string | null,
+    token: string,
+): Promise<{ nextAfter: string | null; failed: boolean }> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const em = orm.em.fork();
         const album = await em.getRepository(AlbumEntity).findOne({ id });
         if (!album) throw new Error('Album no longer exists.');
-        const releases = await em.getRepository(CatalogReleaseEntity).find({
-            album: id,
-            $or: [{ standard: true }, { editionId: { $ne: null } }],
-        });
+        const releases = await em.getRepository(CatalogReleaseEntity).find(
+            {
+                album: id,
+                $or: [{ standard: true }, { editionId: { $ne: null } }],
+                ...(after && after !== 'group' ? { id: { $gt: after } } : {}),
+            },
+            { orderBy: { id: 'asc' }, limit: 2 },
+        );
+        const release = releases[0];
+        const source =
+            after === null
+                ? { key: `group:${id}`, path: `release-group/${id}` }
+                : release
+                  ? {
+                        key: `release:${release.id}`,
+                        path: `release/${release.id}`,
+                    }
+                  : null;
+        if (!source) return { nextAfter: null, failed: false };
         const cached = await em
             .getRepository(CachedArtworkEntity)
-            .find({ album: id });
-        const sources = [
-            { key: `group:${id}`, path: `release-group/${id}` },
-            ...releases.map((release) => ({
-                key: `release:${release.id}`,
-                path: `release/${release.id}`,
-            })),
-        ];
-        let failed = false;
-        for (const source of sources) {
-            const signal = AbortSignal.timeout(1500);
-            const result = await fetchArtwork(source.path, signal);
-            failed ||=
-                result.failed ||
-                (!result.artwork &&
-                    cached.some((item) => item.source === source.key));
-            if (!result.artwork) continue;
-            const current = await orm.em
-                .fork()
-                .getRepository(AlbumEntity)
-                .findOne({ id });
-            if (!current) throw new Error('Album no longer exists.');
-            await orm.em.fork().upsert(CachedArtworkEntity, {
-                album: current,
-                source: source.key,
-                ...result.artwork,
-            });
-        }
-        return !failed;
+            .findOne({ album: id, source: source.key });
+        const result = await fetchArtwork(
+            source.path,
+            AbortSignal.timeout(1500),
+        );
+        const failed = result.failed || (!result.artwork && cached !== null);
+        await orm.em.fork().transactional(async (transaction) => {
+            const progress = await transaction
+                .getRepository(AlbumRefreshProgressEntity)
+                .findOne({ album: id, token });
+            if (!progress)
+                throw new LibraryError(
+                    'Refresh progress expired. Please start again.',
+                    409,
+                );
+            if (result.artwork) {
+                const current = await transaction
+                    .getRepository(AlbumEntity)
+                    .findOne({ id });
+                if (!current)
+                    throw new LibraryError(
+                        'Refresh progress expired. Please start again.',
+                        409,
+                    );
+                await transaction.upsert(CachedArtworkEntity, {
+                    album: current,
+                    source: source.key,
+                    ...result.artwork,
+                });
+            }
+        });
+        return {
+            nextAfter:
+                after === null
+                    ? releases.length
+                        ? 'group'
+                        : null
+                    : releases.length > 1
+                      ? release!.id
+                      : null,
+            failed,
+        };
     } finally {
         await orm.close();
     }

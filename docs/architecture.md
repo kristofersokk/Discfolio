@@ -6,20 +6,25 @@ when the system changes; record significant rationale separately in
 
 ## Current system
 
-- A Next.js application provides a Library, a Wishlist, album
-  search, a shared album detail page, and a health endpoint.
-- Search and album lookup query MusicBrainz release groups through a
-  process-wide rate-limited client. Search results load cover art directly
-  from the Cover Art Archive without an application artwork cache.
+- A Next.js application provides Library and Wishlist views, album and artist
+  search, artist discographies, a shared album detail page, and a health
+  endpoint.
+- Search, discography browsing, and album lookup query MusicBrainz through a
+  process-wide rate-limited client. Unsaved search artwork loads directly from
+  the Cover Art Archive. Successfully fetched artwork for saved albums is
+  cached locally, with edition artwork falling back to album artwork.
 - Zod schemas validate search input and album IDs at the server boundary;
   search input is also validated in the browser.
 - The health endpoint opens a local SQLite database through MikroORM, checks
   SQLite's schema counter, and closes the connection.
 - MikroORM repositories store saved album metadata, album artist credits, and
   independent owned and desired formats for the standard and named editions.
-  Reviewed migrations are applied explicitly; saved details and entries are
-  usable offline.
-- Artwork caching and price search are not implemented.
+  Confirmed album eligibility evidence is retained for offline artist pages;
+  unknown catalog status is not treated as proof of ineligibility. Reviewed
+  migrations are applied explicitly; saved details and entries are usable
+  offline.
+- Explicit metadata refresh proceeds in resumable batches and preserves
+  collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs
   the application with a persistent volume for its configuration directory.
 
@@ -27,7 +32,6 @@ See the [README](../README.md) for setup, paths, and operating instructions.
 
 ## Open design questions
 
-- How should source evidence extend the current edition model?
 - How should price information enter the system?
 
 These questions remain unresolved.

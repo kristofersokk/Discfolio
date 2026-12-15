@@ -97,6 +97,8 @@ test('numbered migration is discovered and applied once', async () => {
                     '004-add-format-evidence',
                     '005-catalog-releases',
                     '006-cache-artwork',
+                    '007-save-album-eligibility',
+                    '008-bind-refresh-progress',
                 ],
             );
             assert.equal((await fresh.migrator.up()).length, 0);

@@ -9,6 +9,9 @@
   responsive collection grids and validation. [Ticket 13](./issues/13-offer-wishlist-removal-when-marking-owned.md)
   records optional Wishlist removal and validation. Ticket 12 remains awaiting
   triage.
+- [Ticket 15](./issues/15-resume-large-metadata-refreshes.md) records bounded
+  refresh and retry. [Ticket 18](./issues/18-preserve-saved-album-eligibility-evidence.md)
+  records persistent, confirmed eligibility evidence.
 
 ## Issue order
 
@@ -25,10 +28,11 @@
 11. [Add a grid layout](./issues/11-add-library-and-wishlist-grid-layout.md) - resolved
 12. [Preserve format constraints](./issues/12-preserve-format-constraints-in-generated-migrations.md) - needs-triage
 13. [Offer wishlist removal](./issues/13-offer-wishlist-removal-when-marking-owned.md) - resolved
-14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - needs-triage
-15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - needs-triage
+14. [Prevent database inclusion in standalone output](./issues/14-prevent-database-in-standalone-output.md) - resolved
+15. [Make large metadata refreshes resumable](./issues/15-resume-large-metadata-refreshes.md) - resolved
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - needs-triage
 17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - needs-triage
-18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - needs-triage
+18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - resolved
 19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
 20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - needs-triage
+21. [Investigate generated cache table rebuilds](./issues/21-investigate-generated-cache-table-rebuilds.md) - needs-triage

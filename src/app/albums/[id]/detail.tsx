@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { z } from 'zod';
 import type { Album } from '../../../catalog/musicbrainz';
@@ -9,9 +9,11 @@ import {
     formatLabels,
     libraryChangeSchema,
     namedEditionsResponseSchema,
+    refreshCursorSchema,
     wishlistChangeSchema,
     type NamedEdition,
     type OwnedFormat,
+    type RefreshCursor,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
@@ -54,6 +56,7 @@ export function AlbumDetail({
     const [refreshMessage, setRefreshMessage] = useState('');
     const [refreshError, setRefreshError] = useState('');
     const [refreshing, setRefreshing] = useState(false);
+    const refreshCursor = useRef<RefreshCursor | undefined>(undefined);
     const artworkChanged = useCallback(
         () => setArtworkRevision((value) => value + 1),
         [],
@@ -263,14 +266,68 @@ export function AlbumDetail({
         setRefreshing(true);
         setRefreshMessage('');
         setRefreshError('');
+        const key = `discfolio-refresh:${id}`;
+        let cursor = refreshCursor.current;
         try {
-            const response = await fetch(
-                `/api/albums/${encodeURIComponent(id)}/refresh`,
-                { method: 'POST' },
-            );
-            const result = z
-                .object({ incomplete: z.boolean() })
-                .parse(await readLibraryResponse(response, 'Catalog refresh'));
+            try {
+                const stored = sessionStorage.getItem(key);
+                if (!cursor && stored) {
+                    const parsed = refreshCursorSchema.safeParse(
+                        JSON.parse(stored),
+                    );
+                    if (parsed.success) cursor = parsed.data;
+                }
+            } catch {}
+            let result: { incomplete: boolean; next: RefreshCursor | null };
+            do {
+                setRefreshMessage(
+                    cursor?.phase === 'releases'
+                        ? `Refreshing catalog releases from ${cursor.offset}...`
+                        : cursor?.phase === 'eligibility'
+                          ? `Checking release eligibility from ${cursor.offset}...`
+                          : cursor?.phase === 'artwork'
+                            ? `Refreshing artwork: ${cursor.processed} sources checked...`
+                            : cursor?.phase === 'album-artwork'
+                              ? 'Refreshing album artwork...'
+                              : 'Refreshing album metadata...',
+                );
+                const response = await fetch(
+                    `/api/albums/${encodeURIComponent(id)}/refresh`,
+                    {
+                        method: 'POST',
+                        ...(cursor
+                            ? {
+                                  headers: {
+                                      'Content-Type': 'application/json',
+                                  },
+                                  body: JSON.stringify(cursor),
+                              }
+                            : {}),
+                    },
+                );
+                if (response.status === 409 && cursor) {
+                    cursor = undefined;
+                    refreshCursor.current = undefined;
+                    try {
+                        sessionStorage.removeItem(key);
+                    } catch {}
+                }
+                result = z
+                    .object({
+                        incomplete: z.boolean(),
+                        next: refreshCursorSchema.nullable(),
+                    })
+                    .parse(
+                        await readLibraryResponse(response, 'Catalog refresh'),
+                    );
+                cursor = result.next ?? undefined;
+                refreshCursor.current = cursor;
+                try {
+                    if (cursor)
+                        sessionStorage.setItem(key, JSON.stringify(cursor));
+                    else sessionStorage.removeItem(key);
+                } catch {}
+            } while (cursor);
             const updated = namedEditionsResponseSchema.parse(
                 await readLibraryResponse(
                     await fetch(
@@ -289,10 +346,28 @@ export function AlbumDetail({
                     : 'Catalog metadata refreshed.',
             );
         } catch (caught) {
+            if (cursor) {
+                setCatalogComplete(false);
+                setCatalogRevision((value) => value + 1);
+                artworkChanged();
+                try {
+                    const updated = namedEditionsResponseSchema.parse(
+                        await readLibraryResponse(
+                            await fetch(
+                                `/api/albums/${encodeURIComponent(id)}/editions`,
+                            ),
+                            'Editions',
+                        ),
+                    );
+                    if (updated.album) setAlbum(updated.album);
+                } catch {}
+            }
             setRefreshError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Catalog refresh failed. Please retry.',
+                `${cursor ? 'Catalog refresh is incomplete. Progress was saved; please retry. ' : ''}${
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Catalog refresh failed. Please retry.'
+                }`,
             );
         } finally {
             setRefreshing(false);

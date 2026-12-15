@@ -77,3 +77,21 @@ export const CachedArtworkEntity = defineEntity({
         data: p.text(),
     },
 });
+
+export const SavedAlbumEligibilityEntity = defineEntity({
+    name: 'SavedAlbumEligibility',
+    tableName: 'saved_album_eligibility',
+    properties: {
+        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
+        eligible: p.boolean(),
+    },
+});
+
+export const AlbumRefreshProgressEntity = defineEntity({
+    name: 'AlbumRefreshProgress',
+    tableName: 'album_refresh_progress',
+    properties: {
+        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
+        token: p.string(),
+    },
+});

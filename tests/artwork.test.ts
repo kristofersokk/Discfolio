@@ -13,6 +13,8 @@ import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
+import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -31,8 +33,15 @@ test('saved album artwork is available after the artwork service goes offline', 
     let offline = false;
     let releaseAvailable = false;
     let delayRelease = false;
+    let blankTitle = false;
+    let blankReleaseTitle = false;
+    let failReleasePage = false;
+    let stallMetadata = false;
+    let albumRequests = 0;
+    let artworkRequests = 0;
     const server = createServer((request, response) => {
         if (request.url?.includes('front-250')) {
+            artworkRequests += 1;
             if (request.url.includes(releaseId) && delayRelease) {
                 setTimeout(() => response.writeHead(503).end(), 3000);
                 return;
@@ -49,14 +58,27 @@ test('saved album artwork is available after the artwork service goes offline', 
                         request.url.includes(releaseId) ? editionPixel : pixel,
                     );
         } else if (request.url?.startsWith('/release?')) {
+            if (failReleasePage) {
+                response.writeHead(500).end();
+                return;
+            }
             response.setHeader('Content-Type', 'application/json');
+            if (request.url.includes('release-group=')) {
+                response.end(
+                    JSON.stringify({
+                        'release-count': 1,
+                        releases: [{ status: 'Official' }],
+                    }),
+                );
+                return;
+            }
             response.end(
                 JSON.stringify({
                     count: 1,
                     releases: [
                         {
                             id: releaseId,
-                            title: 'Kid A',
+                            title: blankReleaseTitle ? '  ' : 'Kid A',
                             status: 'Official',
                             media: [{ format: 'CD' }],
                         },
@@ -64,13 +86,24 @@ test('saved album artwork is available after the artwork service goes offline', 
                 }),
             );
         } else {
+            albumRequests += 1;
+            if (stallMetadata) {
+                const timer = setTimeout(
+                    () => response.writeHead(500).end(),
+                    20_000,
+                );
+                request.on('close', () => clearTimeout(timer));
+                return;
+            }
             response.setHeader('Content-Type', 'application/json');
             response.end(
                 JSON.stringify({
                     id,
-                    title: 'Kid A',
+                    title: blankTitle ? '   ' : 'Kid A',
                     'primary-type': 'Album',
-                    'artist-credit': [{ artist: { name: 'Radiohead' } }],
+                    'artist-credit': [
+                        { artist: { id: releaseId, name: 'Radiohead' } },
+                    ],
                 }),
             );
         }
@@ -113,6 +146,14 @@ test('saved album artwork is available after the artwork service goes offline', 
                     {
                         name: '006-cache-artwork',
                         class: Migration006CacheArtwork,
+                    },
+                    {
+                        name: '007-save-album-eligibility',
+                        class: Migration007SaveAlbumEligibility,
+                    },
+                    {
+                        name: '008-bind-refresh-progress',
+                        class: Migration008BindRefreshProgress,
                     },
                 ],
             },
@@ -164,6 +205,62 @@ test('saved album artwork is available after the artwork service goes offline', 
             context,
         );
         assert.equal(saved.status, 200);
+        blankTitle = true;
+        const { refreshSavedAlbum } = await import('../src/library/refresh.ts');
+        const firstRefresh = await refreshSavedAlbum(id);
+        assert.equal(firstRefresh.incomplete, true);
+        assert.ok(firstRefresh.next);
+        const { listLibrary } = await import('../src/library/store.ts');
+        assert.equal(
+            (await listLibrary()).find((album) => album.id === id)?.title,
+            'Kid A',
+        );
+        const albumsBeforeRetry = albumRequests;
+        const artworkBeforeRetry = artworkRequests;
+        const groupBatch = await refreshSavedAlbum(id, firstRefresh.next);
+        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.ok(groupBatch.next);
+        failReleasePage = true;
+        await assert.rejects(
+            refreshSavedAlbum(id, groupBatch.next),
+            /HTTP 500/u,
+        );
+        failReleasePage = false;
+        const releaseBatch = await refreshSavedAlbum(id, groupBatch.next);
+        assert.equal(albumRequests, albumsBeforeRetry);
+        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.ok(releaseBatch.next);
+        const eligibilityBatch = await refreshSavedAlbum(id, releaseBatch.next);
+        assert.ok(eligibilityBatch.next);
+        const releaseArtworkBatch = await refreshSavedAlbum(
+            id,
+            eligibilityBatch.next,
+        );
+        assert.equal(artworkRequests, artworkBeforeRetry + 2);
+        assert.equal(releaseArtworkBatch.next, null);
+        assert.equal(releaseArtworkBatch.incomplete, true);
+        await assert.rejects(
+            refreshSavedAlbum(id, firstRefresh.next),
+            /expired/iu,
+        );
+        blankTitle = false;
+        blankReleaseTitle = true;
+        const { listCatalogReleases } =
+            await import('../src/library/editions.ts');
+        const blankRelease = await listCatalogReleases(id, 0, true);
+        assert.equal(blankRelease.incomplete, true);
+        assert.equal(blankRelease.releases[0]?.title, 'Kid A');
+        blankReleaseTitle = false;
+        stallMetadata = true;
+        const stalledAt = Date.now();
+        await assert.rejects(refreshSavedAlbum(id));
+        assert.ok(Date.now() - stalledAt < 12_000);
+        stallMetadata = false;
+        const clearRefreshArtwork = new DatabaseSync(database);
+        clearRefreshArtwork
+            .prepare('delete from cached_artwork where album_id = ?')
+            .run(id);
+        clearRefreshArtwork.close();
         const databaseConnection = new DatabaseSync(database);
         try {
             databaseConnection.exec(
@@ -245,6 +342,13 @@ test('saved album artwork is available after the artwork service goes offline', 
                 ),
                 context,
             );
+        const clearGroup = new DatabaseSync(database);
+        clearGroup
+            .prepare(
+                'delete from cached_artwork where album_id = ? and source = ?',
+            )
+            .run(id, `group:${id}`);
+        clearGroup.close();
         delayRelease = true;
         const start = Date.now();
         assert.deepEqual(
@@ -315,6 +419,26 @@ test('saved album artwork is available after the artwork service goes offline', 
             200,
         );
         assert.equal((await image()).status, 404);
+        const abandoned = await refreshSavedAlbum(id);
+        assert.ok(abandoned.next);
+        assert.equal((await replace(true)).status, 200);
+        assert.equal(
+            (
+                await PUT(
+                    new Request(`http://localhost/api/library/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ mode: 'add', formats: ['cd'] }),
+                    }),
+                    context,
+                )
+            ).status,
+            200,
+        );
+        await assert.rejects(
+            refreshSavedAlbum(id, abandoned.next),
+            /expired/iu,
+        );
     } finally {
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;

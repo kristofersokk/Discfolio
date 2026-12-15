@@ -14,6 +14,7 @@ const PAGE_SIZE = 25;
 const REQUEST_INTERVAL = 1000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_DELAY = 30_000;
+const REFRESH_REQUEST_BUDGET = 8_000;
 
 export type Album = {
     id: string;
@@ -48,6 +49,8 @@ export type ArtistSearchPage = {
 export type DiscographyPage = {
     albums: AlbumDetail[];
     ineligibleIds: string[];
+    pseudoOnlyIds: string[];
+    eligibleIds: string[];
     nextOffset: number | null;
     total: number;
 };
@@ -113,7 +116,11 @@ function retryDelay(response: Response, attempt: number): number {
 async function request(
     path: string,
     parameters: URLSearchParams,
+    budget?: number,
 ): Promise<unknown> {
+    const deadline = budget === undefined ? Infinity : Date.now() + budget;
+    const timeoutError = () =>
+        new CatalogError('MusicBrainz request timed out. Please retry.', 503);
     const run = async (): Promise<unknown> => {
         const base = process.env.DISCFOLIO_MUSICBRAINZ_URL ?? MUSICBRAINZ_URL;
         const url = new URL(path, base.endsWith('/') ? base : `${base}/`);
@@ -121,6 +128,7 @@ async function request(
 
         for (let attempt = 0; ; attempt += 1) {
             const wait = Math.max(0, queue.nextRequestAt - Date.now());
+            if (Date.now() + wait >= deadline) throw timeoutError();
             if (wait > MAX_RETRY_DELAY) {
                 throw new CatalogError(
                     'MusicBrainz is busy or rate-limiting requests. Please retry later.',
@@ -128,6 +136,7 @@ async function request(
                 );
             }
             await sleep(wait);
+            if (Date.now() >= deadline) throw timeoutError();
             queue.nextRequestAt = Date.now() + REQUEST_INTERVAL;
             let response: Response;
             try {
@@ -137,7 +146,9 @@ async function request(
                         Accept: 'application/json',
                     },
                     cache: 'no-store',
-                    signal: AbortSignal.timeout(15_000),
+                    signal: AbortSignal.timeout(
+                        Math.max(1, Math.min(15_000, deadline - Date.now())),
+                    ),
                 });
             } catch (error) {
                 console.error('MusicBrainz request failed:', error);
@@ -196,7 +207,18 @@ async function request(
         () => undefined,
         () => undefined,
     );
-    return result;
+    if (budget === undefined) return result;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            result,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(timeoutError()), budget);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -322,6 +344,7 @@ function releaseFormat(value: unknown): OwnedFormat | null {
 export async function searchReleases(
     albumId: string,
     offset: number,
+    bounded = false,
 ): Promise<CatalogReleasePage> {
     const parsed = albumIdSchema.safeParse(albumId);
     if (!parsed.success) throw new CatalogError('Invalid album ID.', 400);
@@ -335,7 +358,11 @@ export async function searchReleases(
         offset: String(offset),
         inc: 'media',
     });
-    const data = await request('release', parameters);
+    const data = await request(
+        'release',
+        parameters,
+        bounded ? REFRESH_REQUEST_BUDGET : undefined,
+    );
     if (
         !record(data) ||
         !Number.isSafeInteger(data.count) ||
@@ -400,7 +427,10 @@ export async function searchReleases(
     };
 }
 
-export async function getAlbumForRefresh(id: string): Promise<{
+export async function getAlbumForRefresh(
+    id: string,
+    bounded = false,
+): Promise<{
     album: AlbumDetail;
     creditsComplete: boolean;
 }> {
@@ -410,6 +440,7 @@ export async function getAlbumForRefresh(id: string): Promise<{
     const data = await request(
         `release-group/${id}`,
         new URLSearchParams({ fmt: 'json', inc: 'artist-credits' }),
+        bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
     const album = parseAlbum(data);
     if (
@@ -523,38 +554,76 @@ export async function getArtist(id: string): Promise<Artist> {
     };
 }
 
-async function pseudoOnlyByReleaseBrowse(id: string): Promise<boolean> {
-    let offset = 0;
-    let sawRelease = false;
-    for (;;) {
-        const data = await request(
-            'release',
-            new URLSearchParams({
-                'release-group': id,
-                fmt: 'json',
-                limit: '100',
-                offset: String(offset),
-            }),
+export async function browseReleaseEligibilityPage(
+    id: string,
+    offset: number,
+    bounded = false,
+): Promise<{
+    eligible: boolean;
+    sawPseudo: boolean;
+    unknown: boolean;
+    nextOffset: number | null;
+}> {
+    const data = await request(
+        'release',
+        new URLSearchParams({
+            'release-group': id,
+            fmt: 'json',
+            limit: '100',
+            offset: String(offset),
+        }),
+        bounded ? REFRESH_REQUEST_BUDGET : undefined,
+    );
+    if (
+        !record(data) ||
+        typeof data['release-count'] !== 'number' ||
+        !Number.isSafeInteger(data['release-count']) ||
+        data['release-count'] < 0 ||
+        !Array.isArray(data.releases) ||
+        (data.releases.length === 0 && offset < data['release-count'])
+    )
+        throw new CatalogError(
+            'MusicBrainz returned an incomplete release page. Please retry.',
+            502,
         );
+    let eligible = false;
+    let sawPseudo = false;
+    let unknown = data.releases.length === 0;
+    for (const release of data.releases) {
         if (
-            !record(data) ||
-            typeof data['release-count'] !== 'number' ||
-            !Number.isSafeInteger(data['release-count']) ||
-            data['release-count'] < 0 ||
-            !Array.isArray(data.releases) ||
-            (data.releases.length === 0 && offset < data['release-count'])
-        )
-            throw new CatalogError(
-                'MusicBrainz returned an incomplete release page. Please retry.',
-                502,
-            );
-        for (const release of data.releases) {
-            if (!record(release) || release.status !== 'Pseudo-Release')
-                return false;
-            sawRelease = true;
+            !record(release) ||
+            typeof release.status !== 'string' ||
+            !release.status.trim()
+        ) {
+            unknown = true;
+            continue;
         }
-        offset += data.releases.length;
-        if (offset >= data['release-count']) return sawRelease;
+        if (release.status !== 'Pseudo-Release') eligible = true;
+        else sawPseudo = true;
+    }
+    const next = offset + data.releases.length;
+    return {
+        eligible,
+        sawPseudo,
+        unknown,
+        nextOffset: next < data['release-count'] ? next : null,
+    };
+}
+
+async function releaseEligibility(
+    id: string,
+): Promise<'eligible' | 'ineligible' | 'unknown'> {
+    let offset = 0;
+    let sawPseudo = false;
+    let unknown = false;
+    for (;;) {
+        const page = await browseReleaseEligibilityPage(id, offset);
+        if (page.eligible) return 'eligible';
+        sawPseudo ||= page.sawPseudo;
+        unknown ||= page.unknown;
+        if (page.nextOffset === null)
+            return sawPseudo && !unknown ? 'ineligible' : 'unknown';
+        offset = page.nextOffset;
     }
 }
 
@@ -595,6 +664,8 @@ export async function browseDiscography(
     const groups: unknown[] = data['release-groups'];
     const albums: AlbumDetail[] = [];
     const ineligibleIds: string[] = [];
+    const pseudoOnlyIds: string[] = [];
+    const eligibleIds: string[] = [];
     for (const group of groups) {
         if (!record(group))
             throw new CatalogError(
@@ -618,14 +689,25 @@ export async function browseDiscography(
                 'MusicBrainz returned incomplete album artist credits. Please retry.',
                 502,
             );
-        if (
-            isPseudoOnly(group) ||
-            (!Array.isArray(group.releases) &&
-                (await pseudoOnlyByReleaseBrowse(album.id)))
-        ) {
+        const eligibility = isPseudoOnly(group)
+            ? 'ineligible'
+            : !Array.isArray(group.releases)
+              ? await releaseEligibility(album.id)
+              : group.releases.some(
+                      (release: unknown) =>
+                          record(release) &&
+                          typeof release.status === 'string' &&
+                          release.status.trim() !== '' &&
+                          release.status !== 'Pseudo-Release',
+                  )
+                ? 'eligible'
+                : 'unknown';
+        if (eligibility === 'ineligible') {
             ineligibleIds.push(album.id);
+            pseudoOnlyIds.push(album.id);
             continue;
         }
+        if (eligibility === 'eligible') eligibleIds.push(album.id);
         if (!credits.some((credit) => credit.id === parsedId.data)) continue;
         albums.push({ ...album, credits });
     }
@@ -633,6 +715,8 @@ export async function browseDiscography(
     return {
         albums,
         ineligibleIds,
+        pseudoOnlyIds,
+        eligibleIds,
         nextOffset:
             next < data['release-group-count'] && groups.length > 0
                 ? next

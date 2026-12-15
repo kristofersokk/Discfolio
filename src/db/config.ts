@@ -4,9 +4,11 @@ import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig, type Options } from '@mikro-orm/sqlite';
 import {
     AlbumEntity,
+    AlbumRefreshProgressEntity,
     CachedArtworkEntity,
     CatalogReleaseEntity,
     NamedEditionEntity,
+    SavedAlbumEligibilityEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
 } from './entities.ts';
@@ -31,11 +33,13 @@ export function createDatabaseConfig(
         dbName: getDatabasePath(configDirectory),
         entities: [
             AlbumEntity,
+            AlbumRefreshProgressEntity,
             StandardEditionEntity,
             WishlistEntryEntity,
             NamedEditionEntity,
             CatalogReleaseEntity,
             CachedArtworkEntity,
+            SavedAlbumEligibilityEntity,
         ],
         extensions: [Migrator],
         migrations: {

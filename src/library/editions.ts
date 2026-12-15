@@ -9,6 +9,7 @@ import {
 import { createDatabaseConfig } from '../db/config.ts';
 import {
     AlbumEntity,
+    AlbumRefreshProgressEntity,
     CatalogReleaseEntity,
     NamedEditionEntity,
     StandardEditionEntity,
@@ -162,12 +163,13 @@ export async function listCatalogReleases(
     albumId: string,
     offset: number,
     refresh = false,
+    token?: string,
 ): Promise<{
     releases: CatalogReleaseWithAssociation[];
     nextOffset: number | null;
     incomplete: boolean;
 }> {
-    const page = await searchReleases(albumId, offset);
+    const page = await searchReleases(albumId, offset, refresh);
     return withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
             const album = await em
@@ -176,6 +178,17 @@ export async function listCatalogReleases(
             if (!album)
                 throw new LibraryError(
                     'Save this album to Library or Wishlist before discovering releases.',
+                    409,
+                );
+            if (
+                token &&
+                !(await em.getRepository(AlbumRefreshProgressEntity).findOne({
+                    album: albumId,
+                    token,
+                }))
+            )
+                throw new LibraryError(
+                    'Refresh progress expired. Please start again.',
                     409,
                 );
             const releases = em.getRepository(CatalogReleaseEntity);
@@ -189,6 +202,7 @@ export async function listCatalogReleases(
                     album: albumId,
                 });
                 if (!stored) {
+                    if (!release.title.trim()) continue;
                     let editionId: string | null = null;
                     let standard = false;
                     if (!release.uncertain) {
@@ -215,7 +229,7 @@ export async function listCatalogReleases(
                     });
                     em.persist(stored);
                 } else if (refresh) {
-                    if (release.title) stored.title = release.title;
+                    if (release.title.trim()) stored.title = release.title;
                     stored.status = release.status ?? stored.status;
                     stored.date = release.date ?? stored.date;
                     stored.country = release.country ?? stored.country;
@@ -260,7 +274,7 @@ export async function listCatalogReleases(
                 releases: result,
                 nextOffset: page.nextOffset,
                 incomplete: page.releases.some(
-                    (release) => !release.formatsKnown,
+                    (release) => !release.formatsKnown || !release.title.trim(),
                 ),
             };
         }),
