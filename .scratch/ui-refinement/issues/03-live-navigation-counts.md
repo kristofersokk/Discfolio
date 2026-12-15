@@ -4,7 +4,7 @@
 
 **Blocked by:** 02: Refine the application shell.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Display accessible counts next to Library and Wishlist labels in desktop and mobile navigation, counting distinct Album IDs represented by each list rather than Editions. Count an Album appearing in both lists independently.
 - [ ] Show zero only after a successful empty response; distinguish loading and unavailable counts from zero, and handle failed reads and revalidation explicitly without polling or requiring catalog availability.

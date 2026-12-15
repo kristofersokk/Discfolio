@@ -274,6 +274,102 @@ test(
                     });
                 }
             });
+            await page.setViewportSize({ width: 320, height: 800 });
+            await page.goto(base);
+            const navigation = page.getByRole('navigation', {
+                name: 'Main navigation',
+            });
+            for (const name of ['Library', 'Wishlist', 'Search']) {
+                assert.equal(
+                    await navigation
+                        .getByRole('link', { name, exact: true })
+                        .isVisible(),
+                    true,
+                );
+            }
+            assert.equal(
+                await navigation
+                    .getByRole('link', { name: 'Library' })
+                    .getAttribute('aria-current'),
+                'page',
+            );
+            await navigation.getByRole('link', { name: 'Wishlist' }).focus();
+            assert.equal(
+                await navigation
+                    .getByRole('link', { name: 'Wishlist' })
+                    .evaluate((link) => getComputedStyle(link).outlineStyle),
+                'solid',
+            );
+            await page.keyboard.press('Enter');
+            await visible(page, 'heading', 'Wishlist');
+            assert.equal(
+                await navigation
+                    .getByRole('link', { name: 'Wishlist' })
+                    .getAttribute('aria-current'),
+                'page',
+            );
+            for (const width of [320, 768, 1280]) {
+                await page.setViewportSize({ width, height: 900 });
+                for (const name of ['Library', 'Wishlist', 'Search']) {
+                    assert.equal(
+                        await navigation
+                            .getByRole('link', { name, exact: true })
+                            .isVisible(),
+                        true,
+                    );
+                }
+                assert.equal(
+                    await page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <=
+                            window.innerWidth,
+                    ),
+                    true,
+                );
+            }
+            const contrast = await navigation
+                .getByRole('link', { name: 'Wishlist' })
+                .evaluate((link) => {
+                    const luminance = (color: string) => {
+                        const channels = color
+                            .match(/\d+/gu)!
+                            .slice(0, 3)
+                            .map(Number);
+                        return channels.reduce((sum, channel, index) => {
+                            const value = channel / 255;
+                            const linear =
+                                value <= 0.04045
+                                    ? value / 12.92
+                                    : ((value + 0.055) / 1.055) ** 2.4;
+                            return (
+                                sum + linear * [0.2126, 0.7152, 0.0722][index]!
+                            );
+                        }, 0);
+                    };
+                    const style = getComputedStyle(link);
+                    const text = luminance(style.color);
+                    const background = luminance(style.backgroundColor);
+                    return (
+                        (Math.max(text, background) + 0.05) /
+                        (Math.min(text, background) + 0.05)
+                    );
+                });
+            assert.ok(contrast >= 4.5);
+            await page.setViewportSize({ width: 320, height: 900 });
+            await page.evaluate(() => {
+                document.body.style.zoom = '2';
+            });
+            assert.equal(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
+                ),
+                true,
+            );
+            await page.evaluate(() => {
+                document.body.style.zoom = '';
+            });
             for (const [path, list] of [
                 ['', 'Library'],
                 ['/wishlist', 'Wishlist'],
@@ -789,7 +885,6 @@ test(
                         ),
                         '3px',
                     );
-                    await page.getByText('Menu', { exact: true }).click();
                     await (await visible(page, 'link', 'Wishlist')).click();
                     await visible(page, 'heading', 'Wishlist');
                     await (await visible(page, 'link', 'Search')).click();
