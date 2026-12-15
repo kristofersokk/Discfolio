@@ -160,7 +160,9 @@ Define entities with MikroORM's `defineEntity` and register them in
 hyphenated description, such as `001-create-library.ts`.
 Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
 dependencies. Migrations are not applied automatically at startup. Back up
-existing data before applying migrations.
+existing data before applying migrations. The generated schema snapshot is
+local and ignored by Git; ensure it and the database reflect the current
+migrations before generating another migration.
 Migrations are append-only: never modify or delete an existing migration file.
 Add a new migration for schema or data changes, including fixes to earlier
 migrations.

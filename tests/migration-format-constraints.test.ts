@@ -209,6 +209,9 @@ test('generated migrations leave catalog releases and cached artwork unchanged',
     cpSync(join(process.cwd(), 'migrations'), migrationsDirectory, {
         recursive: true,
     });
+    rmSync(join(migrationsDirectory, '.snapshot-discfolio.sqlite.json'), {
+        force: true,
+    });
     symlinkSync(
         join(process.cwd(), 'node_modules'),
         join(directory, 'node_modules'),
