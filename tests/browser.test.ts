@@ -691,6 +691,13 @@ test(
                 .getByRole('status')
                 .getByText('Saving Library...')
                 .waitFor();
+            await libraryDialog.getByRole('button', { name: 'Close' }).focus();
+            assert.equal(
+                await libraryDialog
+                    .getByRole('button', { name: 'Close' })
+                    .evaluate((element) => element === document.activeElement),
+                true,
+            );
             await page.keyboard.press('Escape');
             assert.equal(await libraryDialog.isVisible(), true);
             releaseSave();
