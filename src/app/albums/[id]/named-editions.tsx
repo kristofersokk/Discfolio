@@ -13,6 +13,7 @@ import {
 } from '../../../library/schemas';
 import { readLibraryResponse } from '../../library-response';
 import { FormatEvidence } from './format-evidence';
+import { AlbumArtwork } from '../../album-artwork';
 
 type List = 'library' | 'wishlist';
 
@@ -81,6 +82,7 @@ export function NamedEditions({
     standardSaved,
     standardWished,
     onAlbumRemoved,
+    artworkRevision,
 }: {
     id: string;
     editions: NamedEdition[];
@@ -88,6 +90,7 @@ export function NamedEditions({
     standardSaved: boolean;
     standardWished: boolean;
     onAlbumRemoved: () => void;
+    artworkRevision: number;
 }) {
     const [name, setName] = useState('');
     const [list, setList] = useState<List>('library');
@@ -157,6 +160,7 @@ export function NamedEditions({
                     key={edition.id}
                     albumId={id}
                     edition={edition}
+                    artworkRevision={artworkRevision}
                     onUpdate={update}
                     otherSaved={
                         standardSaved ||
@@ -246,11 +250,13 @@ function EditionEditor({
     edition,
     onUpdate,
     otherSaved,
+    artworkRevision,
 }: {
     albumId: string;
     edition: NamedEdition;
     onUpdate: (edition: NamedEdition | null, id: string) => void;
     otherSaved: boolean;
+    artworkRevision: number;
 }) {
     const [name, setName] = useState(edition.name);
     const [owned, setOwned] = useState<OwnedFormat[]>(
@@ -307,7 +313,7 @@ function EditionEditor({
         if (
             finalEntry &&
             !window.confirm(
-                'Remove this album? Its locally stored album metadata and corrections will be deleted.',
+                'Remove this album? Its locally stored album metadata and corrections will be deleted, along with cached artwork.',
             )
         )
             return;
@@ -333,6 +339,12 @@ function EditionEditor({
             aria-label={`${edition.name} edition`}
         >
             <h2>{edition.name}</h2>
+            <AlbumArtwork
+                id={albumId}
+                saved
+                edition={edition.id}
+                revision={artworkRevision}
+            />
             <FormatEvidence
                 albumId={albumId}
                 editionId={edition.id}

@@ -66,3 +66,14 @@ export const CatalogReleaseEntity = defineEntity({
         standard: p.boolean().default(false),
     },
 });
+
+export const CachedArtworkEntity = defineEntity({
+    name: 'CachedArtwork',
+    tableName: 'cached_artwork',
+    properties: {
+        album: () => p.manyToOne(AlbumEntity).primary().deleteRule('cascade'),
+        source: p.string().primary(),
+        contentType: p.string(),
+        data: p.text(),
+    },
+});

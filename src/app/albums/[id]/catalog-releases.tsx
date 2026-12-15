@@ -15,10 +15,12 @@ export function CatalogReleases({
     albumId,
     editions,
     enabled,
+    onChanged,
 }: {
     albumId: string;
     editions: NamedEdition[];
     enabled: boolean;
+    onChanged: () => void;
 }) {
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [offset, setOffset] = useState<number | null>(0);
@@ -53,6 +55,7 @@ export function CatalogReleases({
                 );
                 setIncomplete(parsed.data.incomplete);
                 setOffset(parsed.data.nextOffset);
+                onChanged();
             } catch (caught) {
                 if (!controller.signal.aborted)
                     setError(
@@ -65,7 +68,7 @@ export function CatalogReleases({
             }
         })();
         return () => controller.abort();
-    }, [albumId, offset, attempt, enabled]);
+    }, [albumId, offset, attempt, enabled, onChanged]);
 
     async function assign(
         releaseId: string,
@@ -103,6 +106,7 @@ export function CatalogReleases({
                         : release,
                 ),
             );
+            onChanged();
         } catch (caught) {
             setError(
                 caught instanceof Error

@@ -1,0 +1,122 @@
+import { MikroORM } from '@mikro-orm/sqlite';
+import { createDatabaseConfig } from '../db/config.ts';
+import {
+    AlbumEntity,
+    CachedArtworkEntity,
+    CatalogReleaseEntity,
+} from '../db/entities.ts';
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ARTWORK_URL = 'https://coverartarchive.org/';
+
+type Artwork = { contentType: string; data: string };
+
+async function readImage(response: Response): Promise<Buffer | null> {
+    if (!response.body) return null;
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_IMAGE_BYTES) {
+            await reader.cancel();
+            return null;
+        }
+        chunks.push(Buffer.from(value));
+    }
+    return size ? Buffer.concat(chunks, size) : null;
+}
+
+async function fetchArtwork(
+    path: string,
+    signal: AbortSignal,
+): Promise<Artwork | null> {
+    try {
+        const base = process.env.DISCFOLIO_ARTWORK_URL ?? ARTWORK_URL;
+        const response = await fetch(
+            new URL(
+                `${path}/front-250`,
+                base.endsWith('/') ? base : `${base}/`,
+            ),
+            { cache: 'no-store', signal },
+        );
+        const contentType = response.headers.get('content-type')?.split(';')[0];
+        const size = Number(response.headers.get('content-length'));
+        if (
+            !response.ok ||
+            !contentType ||
+            !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
+                contentType,
+            ) ||
+            size > MAX_IMAGE_BYTES
+        ) {
+            await response.body?.cancel();
+            return null;
+        }
+        const bytes = await readImage(response);
+        return bytes ? { contentType, data: bytes.toString('base64') } : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function albumArtwork(
+    id: string,
+    edition?: string,
+): Promise<Artwork | null> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const em = orm.em.fork();
+        const album = await em.getRepository(AlbumEntity).findOne({ id });
+        if (!album) return null;
+        const releases = edition
+            ? await em
+                  .getRepository(CatalogReleaseEntity)
+                  .find(
+                      edition === 'standard'
+                          ? { album: id, standard: true }
+                          : { album: id, editionId: edition },
+                      { orderBy: { id: 'asc' } },
+                  )
+            : [];
+        const sources = [
+            ...releases.map((release) => ({
+                key: `release:${release.id}`,
+                path: `release/${release.id}`,
+            })),
+            { key: `group:${id}`, path: `release-group/${id}` },
+        ];
+        const repository = em.getRepository(CachedArtworkEntity);
+        const cached = await repository.find({ album: id });
+        for (const source of sources.slice(0, -1)) {
+            const stored = cached.find((item) => item.source === source.key);
+            if (stored)
+                return { contentType: stored.contentType, data: stored.data };
+        }
+        const signal = AbortSignal.timeout(1500);
+        for (const source of sources) {
+            const stored = cached.find((item) => item.source === source.key);
+            if (stored)
+                return { contentType: stored.contentType, data: stored.data };
+            if (signal.aborted) continue;
+            const result = await fetchArtwork(source.path, signal);
+            if (!result) continue;
+            const current = await orm.em
+                .fork()
+                .getRepository(AlbumEntity)
+                .findOne({ id });
+            if (!current) return null;
+            await orm.em.fork().upsert(CachedArtworkEntity, {
+                album: current,
+                source: source.key,
+                ...result,
+            });
+            return result;
+        }
+        return null;
+    } finally {
+        await orm.close();
+    }
+}
