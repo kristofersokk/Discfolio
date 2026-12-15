@@ -501,6 +501,179 @@ test(
                 );
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.goto(`${base}/search`);
+                const longName = 'UnbrokenArtistName'.repeat(20);
+                await page.route('https://coverartarchive.org/**', (route) =>
+                    route.fulfill({ status: 404 }),
+                );
+                await page.route('**/api/albums/search?*', (route) =>
+                    route.fulfill({
+                        json: {
+                            albums: [
+                                {
+                                    id: albumId(94),
+                                    title: `Album${longName}`,
+                                    artist: longName,
+                                    year: null,
+                                    credits: [
+                                        {
+                                            id: albumId(93),
+                                            name: longName,
+                                            joinPhrase: '',
+                                        },
+                                    ],
+                                },
+                            ],
+                            nextOffset: null,
+                        },
+                    }),
+                );
+                await page.getByLabel('Artist or album').fill('long');
+                await page.getByLabel('Artist or album').press('Enter');
+                const albumResults = page.getByRole('list', {
+                    name: 'Album results',
+                });
+                await albumResults.getByText('No artwork').waitFor();
+                for (const width of [320, 768, 1280]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                        `Album results overflow at ${width}px`,
+                    );
+                }
+                const albumLink = albumResults.getByRole('link', {
+                    name: new RegExp(`Album${longName}`),
+                });
+                await albumLink.focus();
+                assert.equal(
+                    await albumLink.evaluate(
+                        (element) => getComputedStyle(element).outlineWidth,
+                    ),
+                    '3px',
+                );
+                assert.equal(
+                    await albumLink.getAttribute('href'),
+                    `/albums/${albumId(94)}`,
+                );
+                await page.unroute('**/api/albums/search?*');
+                await page.route('**/api/artists/search?*', (route) =>
+                    route.fulfill({
+                        json: {
+                            artists: [
+                                {
+                                    id: albumId(93),
+                                    name: longName,
+                                    disambiguation: 'Independent artist',
+                                    type: 'Person',
+                                    country: 'GB',
+                                },
+                            ],
+                            nextOffset: null,
+                        },
+                    }),
+                );
+                await page
+                    .getByRole('button', { name: 'Artist', exact: true })
+                    .click();
+                await page.getByLabel('Artist name').fill('long');
+                await page.getByLabel('Artist name').press('Enter');
+                await page
+                    .getByRole('link', { name: new RegExp(longName) })
+                    .waitFor();
+                for (const width of [320, 768, 1280]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    for (const zoom of width === 320 ? ['1', '2'] : ['1']) {
+                        await page.evaluate((value) => {
+                            document.body.style.zoom = value;
+                        }, zoom);
+                        assert.equal(
+                            await page.evaluate(
+                                () =>
+                                    document.documentElement.scrollWidth <=
+                                    window.innerWidth,
+                            ),
+                            true,
+                            `Artist results overflow at ${width}px and ${zoom}x zoom`,
+                        );
+                    }
+                }
+                await page.evaluate(() => {
+                    document.body.style.zoom = '';
+                });
+                await page.unroute('**/api/artists/search?*');
+                await page.route(`**/api/artists/${albumId(93)}`, (route) =>
+                    route.fulfill({
+                        json: {
+                            id: albumId(93),
+                            name: longName,
+                            disambiguation: null,
+                            type: 'Person',
+                            country: 'GB',
+                        },
+                    }),
+                );
+                await page.route(
+                    `**/api/artists/${albumId(93)}/albums?*`,
+                    (route) =>
+                        route.fulfill({
+                            json: {
+                                albums: [
+                                    {
+                                        id: albumId(94),
+                                        title: `Album${longName}`,
+                                        artist: longName,
+                                        year: null,
+                                        credits: [
+                                            {
+                                                id: albumId(93),
+                                                name: longName,
+                                                joinPhrase: '',
+                                            },
+                                        ],
+                                    },
+                                ],
+                                ineligibleIds: [],
+                                nextOffset: null,
+                                total: 1,
+                            },
+                        }),
+                );
+                await page
+                    .getByRole('link', { name: new RegExp(longName) })
+                    .click();
+                await page.getByRole('heading', { name: longName }).waitFor();
+                await page
+                    .getByRole('list', { name: 'Discography' })
+                    .getByText('No artwork')
+                    .waitFor();
+                for (const width of [320, 768, 1280]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                        `Discography overflows at ${width}px`,
+                    );
+                }
+                assert.equal(
+                    await page
+                        .getByRole('list', { name: 'Discography' })
+                        .getByRole('link', {
+                            name: `Album${longName}`,
+                            exact: true,
+                        })
+                        .getAttribute('href'),
+                    `/albums/${albumId(94)}?fromArtist=${albumId(93)}`,
+                );
+                await page.goto(`${base}/search`);
+                await page.setViewportSize({ width: 390, height: 844 });
                 await page.getByLabel('Artist or album').fill('radio');
                 await page.keyboard.press('Shift+Tab');
                 assert.equal(

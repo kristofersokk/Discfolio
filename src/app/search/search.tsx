@@ -200,7 +200,11 @@ export function AlbumSearch() {
 
     return (
         <>
-            <div className='search-actions' aria-label='Search type'>
+            <div
+                className='search-actions search-types'
+                role='group'
+                aria-label='Search type'
+            >
                 <button
                     type='button'
                     className='button secondary-button'
@@ -334,7 +338,10 @@ export function AlbumSearch() {
                 </button>
             )}
             {albums.length > 0 && (
-                <ul className='results' aria-label='Album results'>
+                <ul
+                    className='results browse-results'
+                    aria-label='Album results'
+                >
                     {albums.map((item) => (
                         <li key={item.id}>
                             <div
@@ -368,7 +375,10 @@ export function AlbumSearch() {
                 </ul>
             )}
             {artists.length > 0 && (
-                <ul className='results' aria-label='Artist results'>
+                <ul
+                    className='results browse-results artist-results'
+                    aria-label='Artist results'
+                >
                     {artists.map((item) => (
                         <li key={item.id}>
                             <Link
