@@ -13,11 +13,11 @@ export async function GET(
 ): Promise<Response> {
     try {
         const { id } = await params;
+        let eligibilityError = false;
         const page = await browseDiscography(
             id,
             new URL(request.url).searchParams.get('offset') ?? '0',
         );
-        let eligibilityError = false;
         try {
             await recordAlbumEligibility(page.pseudoOnlyIds, page.eligibleIds);
         } catch (error) {
