@@ -143,6 +143,16 @@ hyphenated description, such as `001-create-library.ts`.
 Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
 dependencies. Migrations are not applied automatically at startup. Back up
 existing data before applying migrations.
-During the prototype phase, migrations may change incompatibly when needed.
+Migrations are append-only: never modify or delete an existing migration file.
+Add a new migration for schema or data changes, including fixes to earlier
+migrations.
+
+To destroy the local database, stop the application and any other database
+clients, back up any data you want to keep, and run `npm run db:destroy`.
+After displaying the database path, the command requires typing `destroy`;
+it deletes the SQLite database and its sidecar files. It uses
+`DISCFOLIO_CONFIG_DIR` when set and does not remove a Docker named volume.
+Run `npm run db:migration:up` to create a fresh database.
+
 Databases that applied the earlier timestamp-named initial migration are not
 automatically upgraded to the renamed migration.

@@ -105,9 +105,10 @@ These conventions apply when the planned integration is implemented.
   related code, and test supported upgrades against representative existing data.
   Migrations are applied explicitly, not automatically at startup; see the
   [README](../README.md#database-schema) for commands.
-- During the prototype phase, database migrations and migration history may
-  change incompatibly when needed; backward-compatible upgrades are not
-  required. Document breaking changes and their impact on existing databases.
+- Keep migrations append-only: never modify or delete an existing migration
+  file. Add a new migration for every schema or data change, including fixes
+  to earlier migrations. Document breaking changes and their impact on
+  existing databases.
 - Name migrations with a three-digit, zero-padded index and a lowercase,
   hyphen-separated description, such as `001-create-library.ts`.
 - Model constraints and indexes around actual domain rules and query needs.

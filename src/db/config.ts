@@ -11,14 +11,23 @@ import {
 } from './entities.ts';
 import { NumberedMigrationGenerator } from './migration-generator.ts';
 
+function getConfigDirectory(): string {
+    return process.env.DISCFOLIO_CONFIG_DIR ?? join(process.cwd(), '.data');
+}
+
+export function getDatabasePath(
+    configDirectory = getConfigDirectory(),
+): string {
+    return join(configDirectory, 'discfolio.sqlite');
+}
+
 export function createDatabaseConfig(
-    configDirectory = process.env.DISCFOLIO_CONFIG_DIR ??
-        join(process.cwd(), '.data'),
+    configDirectory = getConfigDirectory(),
 ): Options {
     mkdirSync(configDirectory, { recursive: true });
 
     return defineConfig({
-        dbName: join(configDirectory, 'discfolio.sqlite'),
+        dbName: getDatabasePath(configDirectory),
         entities: [
             AlbumEntity,
             StandardEditionEntity,
