@@ -20,6 +20,7 @@ import { ArtistCredits } from '../../artist-credits';
 import { NamedEditions } from './named-editions';
 import { FormatEvidence } from './format-evidence';
 import { CatalogReleases } from './catalog-releases';
+import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
 import {
     readLibraryResponse,
@@ -189,6 +190,7 @@ export function AlbumDetail({
                 throw new Error(
                     'Library did not save ownership. Please retry.',
                 );
+            requestCollectionCountRefresh();
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
             if (result) setAlbum((current) => current ?? result);
@@ -213,6 +215,7 @@ export function AlbumDetail({
                     );
                     if (wishResult)
                         throw new Error('Wishlist removal was not confirmed.');
+                    requestCollectionCountRefresh();
                 } catch (removalError) {
                     let currentWish;
                     try {
@@ -235,6 +238,7 @@ export function AlbumDetail({
                     setWished(currentWish !== null);
                     setDesiredFormats(currentWish?.formats ?? []);
                     if (currentWish) throw removalError;
+                    requestCollectionCountRefresh();
                 }
                 setWished(false);
                 setDesiredFormats([]);
@@ -423,6 +427,7 @@ export function AlbumDetail({
             const result = readWishedAlbum(
                 await readLibraryResponse(response, 'Wishlist'),
             );
+            requestCollectionCountRefresh();
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
             if (!result) setRemoveWishOnSave(false);
