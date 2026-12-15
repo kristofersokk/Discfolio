@@ -633,6 +633,14 @@ test(
             const libraryTrigger = page.getByRole('button', {
                 name: 'Manage Library',
             });
+            assert.equal(
+                await libraryTrigger.getAttribute('aria-haspopup'),
+                'dialog',
+            );
+            assert.equal(
+                await libraryTrigger.getAttribute('aria-expanded'),
+                'false',
+            );
             await libraryTrigger.focus();
             await page.keyboard.press('Enter');
             await page

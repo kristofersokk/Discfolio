@@ -591,6 +591,8 @@ export function AlbumDetail({
                                 type='button'
                                 ref={libraryTrigger}
                                 className='button secondary-button'
+                                aria-haspopup='dialog'
+                                aria-expanded={libraryOpen}
                                 disabled={saving}
                                 onClick={() => changeLibraryOpen(true)}
                             >
@@ -615,6 +617,8 @@ export function AlbumDetail({
                                 type='button'
                                 ref={wishlistTrigger}
                                 className='button secondary-button'
+                                aria-haspopup='dialog'
+                                aria-expanded={wishlistOpen}
                                 disabled={saving}
                                 onClick={() => changeWishlistOpen(true)}
                             >
