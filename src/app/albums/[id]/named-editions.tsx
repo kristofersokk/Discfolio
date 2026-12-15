@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
+import { useRef, useState } from 'react';
+import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import {
     editionChangeSchema,
     editionNameConflictMessage,
@@ -100,6 +101,9 @@ export function NamedEditions({
     onAlbumRemoved: () => void;
     artworkRevision: number;
 }) {
+    const [createOpen, setCreateOpen] = useState(false);
+    const createTrigger = useRef<HTMLButtonElement>(null);
+    const createNameInput = useRef<HTMLInputElement>(null);
     const [name, setName] = useState('');
     const [list, setList] = useState<List>('library');
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
@@ -109,6 +113,32 @@ export function NamedEditions({
         null,
     );
     const [message, setMessage] = useState('');
+
+    function changeCreateOpen(
+        open: boolean,
+        details?: Dialog.Root.ChangeEventDetails,
+    ) {
+        if (!open) {
+            if (busy) {
+                details?.cancel();
+                return;
+            }
+            if (
+                (name !== '' || formats.length > 0) &&
+                !window.confirm('Discard unsaved Edition changes?')
+            ) {
+                details?.cancel();
+                return;
+            }
+            setName('');
+            setList('library');
+            setFormats([]);
+            setError('');
+            setErrorField(null);
+            setMessage('');
+        }
+        setCreateOpen(open);
+    }
 
     function update(edition: NamedEdition | null, editionId: string) {
         if (edition === null) onAlbumRemoved();
@@ -163,6 +193,124 @@ export function NamedEditions({
     return (
         <section aria-label='Named editions' className='named-editions'>
             <h2>Named editions</h2>
+            <Dialog.Root open={createOpen} onOpenChange={changeCreateOpen}>
+                <Dialog.Trigger
+                    ref={createTrigger}
+                    className='button'
+                    type='button'
+                >
+                    Create named edition
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                    <Dialog.Backdrop className='format-dialog-backdrop' />
+                    <Dialog.Popup
+                        className='format-dialog'
+                        initialFocus={createNameInput}
+                        finalFocus={createTrigger}
+                    >
+                        <Dialog.Title>Create named edition</Dialog.Title>
+                        <form
+                            className='collection-form'
+                            aria-label='New edition'
+                            onSubmit={create}
+                        >
+                            <fieldset
+                                disabled={busy}
+                                aria-describedby={
+                                    error ? 'new-edition-error' : undefined
+                                }
+                            >
+                                <legend>Create a named edition</legend>
+                                <div className='search-field'>
+                                    <label htmlFor='new-edition-name'>
+                                        Edition name
+                                    </label>
+                                    <input
+                                        ref={createNameInput}
+                                        id='new-edition-name'
+                                        value={name}
+                                        onChange={(event) =>
+                                            setName(event.target.value)
+                                        }
+                                        aria-invalid={
+                                            errorField === 'name' || undefined
+                                        }
+                                        aria-describedby={
+                                            errorField === 'name'
+                                                ? 'new-edition-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <label htmlFor='new-edition-list'>
+                                        Save to
+                                    </label>
+                                    <select
+                                        id='new-edition-list'
+                                        value={list}
+                                        onChange={(event) => {
+                                            const next = event.target.value;
+                                            if (
+                                                next === 'library' ||
+                                                next === 'wishlist'
+                                            )
+                                                setList(next);
+                                        }}
+                                    >
+                                        <option value='library'>Library</option>
+                                        <option value='wishlist'>
+                                            Wishlist
+                                        </option>
+                                    </select>
+                                </div>
+                                <p className='muted'>
+                                    {list === 'library'
+                                        ? 'Choose owned formats.'
+                                        : 'Choose desired formats, or leave empty for any format.'}
+                                </p>
+                                <Formats
+                                    value={formats}
+                                    onChange={setFormats}
+                                    errorId={
+                                        errorField === 'formats'
+                                            ? 'new-edition-error'
+                                            : undefined
+                                    }
+                                />
+                                <button
+                                    className='button'
+                                    type='submit'
+                                    aria-disabled={busy}
+                                >
+                                    {busy
+                                        ? 'Creating edition…'
+                                        : 'Create edition'}
+                                </button>
+                            </fieldset>
+                            {busy && <p role='status'>Creating edition…</p>}
+                            {error && (
+                                <p
+                                    id='new-edition-error'
+                                    role='alert'
+                                    className='search-status'
+                                >
+                                    {error}
+                                </p>
+                            )}
+                            {message && (
+                                <p role='status' className='search-status'>
+                                    {message}
+                                </p>
+                            )}
+                        </form>
+                        <Dialog.Close
+                            className='button secondary-button'
+                            aria-disabled={busy}
+                        >
+                            Close
+                        </Dialog.Close>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
             {editions.map((edition) => (
                 <EditionEditor
                     key={edition.id}
@@ -180,75 +328,9 @@ export function NamedEditions({
                                     other.wishlistFormats !== null),
                         )
                     }
+                    focusFallback={createTrigger}
                 />
             ))}
-            <form
-                className='collection-form'
-                aria-label='New edition'
-                onSubmit={create}
-            >
-                <fieldset disabled={busy}>
-                    <legend>Create a named edition</legend>
-                    <div className='search-field'>
-                        <label htmlFor='new-edition-name'>Edition name</label>
-                        <input
-                            id='new-edition-name'
-                            value={name}
-                            onChange={(event) => setName(event.target.value)}
-                            aria-invalid={errorField === 'name' || undefined}
-                            aria-describedby={
-                                errorField === 'name'
-                                    ? 'new-edition-error'
-                                    : undefined
-                            }
-                        />
-                        <label htmlFor='new-edition-list'>Save to</label>
-                        <select
-                            id='new-edition-list'
-                            value={list}
-                            onChange={(event) => {
-                                const next = event.target.value;
-                                if (next === 'library' || next === 'wishlist')
-                                    setList(next);
-                            }}
-                        >
-                            <option value='library'>Library</option>
-                            <option value='wishlist'>Wishlist</option>
-                        </select>
-                    </div>
-                    <p className='muted'>
-                        {list === 'library'
-                            ? 'Choose owned formats.'
-                            : 'Choose desired formats, or leave empty for any format.'}
-                    </p>
-                    <Formats
-                        value={formats}
-                        onChange={setFormats}
-                        errorId={
-                            errorField === 'formats'
-                                ? 'new-edition-error'
-                                : undefined
-                        }
-                    />
-                    <button className='button' type='submit'>
-                        Create edition
-                    </button>
-                </fieldset>
-                {error && (
-                    <p
-                        id='new-edition-error'
-                        role='alert'
-                        className='search-status'
-                    >
-                        {error}
-                    </p>
-                )}
-                {message && (
-                    <p role='status' className='search-status'>
-                        {message}
-                    </p>
-                )}
-            </form>
         </section>
     );
 }
@@ -259,13 +341,18 @@ function EditionEditor({
     onUpdate,
     otherSaved,
     artworkRevision,
+    focusFallback,
 }: {
     albumId: string;
     edition: NamedEdition;
     onUpdate: (edition: NamedEdition | null, id: string) => void;
     otherSaved: boolean;
     artworkRevision: number;
+    focusFallback: RefObject<HTMLButtonElement | null>;
 }) {
+    const [open, setOpen] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const nameInput = useRef<HTMLInputElement>(null);
     const [name, setName] = useState(edition.name);
     const [owned, setOwned] = useState<OwnedFormat[]>(
         edition.libraryFormats ?? [],
@@ -281,6 +368,43 @@ function EditionEditor({
         null,
     );
     const [message, setMessage] = useState('');
+
+    function formatsChanged(draft: OwnedFormat[], saved: OwnedFormat[] | null) {
+        const current = saved ?? [];
+        return (
+            draft.length !== current.length ||
+            draft.some((format) => !current.includes(format))
+        );
+    }
+
+    function changeOpen(
+        nextOpen: boolean,
+        details?: Dialog.Root.ChangeEventDetails,
+    ) {
+        if (!nextOpen) {
+            if (busy) {
+                details?.cancel();
+                return;
+            }
+            const dirty =
+                name !== edition.name ||
+                formatsChanged(owned, edition.libraryFormats) ||
+                formatsChanged(desired, edition.wishlistFormats) ||
+                removeWishOnSave;
+            if (dirty && !window.confirm('Discard unsaved Edition changes?')) {
+                details?.cancel();
+                return;
+            }
+            setName(edition.name);
+            setOwned(edition.libraryFormats ?? []);
+            setDesired(edition.wishlistFormats ?? []);
+            setRemoveWishOnSave(false);
+            setError('');
+            setErrorField(null);
+            setMessage('');
+        }
+        setOpen(nextOpen);
+    }
 
     async function change(
         value: unknown,
@@ -314,7 +438,24 @@ function EditionEditor({
         }
     }
 
-    async function remove(list: List) {
+    async function remove(list: List, emptyLibrarySubmission = false) {
+        const hasUnsavedChanges =
+            name !== edition.name ||
+            (!emptyLibrarySubmission &&
+                formatsChanged(owned, edition.libraryFormats)) ||
+            formatsChanged(desired, edition.wishlistFormats) ||
+            removeWishOnSave;
+        if (
+            hasUnsavedChanges &&
+            !window.confirm('Discard unsaved Edition changes?')
+        )
+            return;
+        if (hasUnsavedChanges) {
+            setName(edition.name);
+            setOwned(edition.libraryFormats ?? []);
+            setDesired(edition.wishlistFormats ?? []);
+            setRemoveWishOnSave(false);
+        }
         const otherMembership =
             list === 'library'
                 ? edition.wishlistFormats !== null
@@ -338,6 +479,7 @@ function EditionEditor({
                 'Edition removed from list.',
             )
         ) {
+            if (finalEntry) setOpen(false);
             if (list === 'library') {
                 setOwned([]);
                 setRemoveWishOnSave(false);
@@ -433,13 +575,35 @@ function EditionEditor({
             className='edition-editor'
             aria-label={`${edition.name} edition`}
         >
-            <h2>{edition.name}</h2>
-            <AlbumArtwork
-                id={albumId}
-                saved
-                edition={edition.id}
-                revision={artworkRevision}
-            />
+            <div className='named-edition-summary'>
+                <AlbumArtwork
+                    id={albumId}
+                    saved
+                    edition={edition.id}
+                    revision={artworkRevision}
+                />
+                <div>
+                    <h3>{edition.name}</h3>
+                    <p>
+                        Library:{' '}
+                        {edition.libraryFormats === null
+                            ? 'Not saved'
+                            : edition.libraryFormats
+                                  .map((format) => formatLabels[format])
+                                  .join(', ')}
+                    </p>
+                    <p>
+                        Wishlist:{' '}
+                        {edition.wishlistFormats === null
+                            ? 'Not wanted'
+                            : edition.wishlistFormats.length === 0
+                              ? 'Any format'
+                              : edition.wishlistFormats
+                                    .map((format) => formatLabels[format])
+                                    .join(', ')}
+                    </p>
+                </div>
+            </div>
             <FormatEvidence
                 albumId={albumId}
                 editionId={edition.id}
@@ -451,160 +615,253 @@ function EditionEditor({
                     if (!Array.isArray(result)) onUpdate(result, edition.id);
                 }}
             />
-            <form
-                className='collection-form'
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    void change(
-                        { action: 'rename', id: edition.id, name },
-                        'Edition renamed.',
-                        editionNameSchema.safeParse(name).success
-                            ? null
-                            : 'name',
-                    );
-                }}
-            >
-                <fieldset disabled={busy || wishStatusUnknown}>
-                    <div className='search-field'>
-                        <label htmlFor={`edition-name-${edition.id}`}>
-                            Edition name
-                        </label>
-                        <input
-                            id={`edition-name-${edition.id}`}
-                            value={name}
-                            onChange={(event) => setName(event.target.value)}
-                            aria-invalid={errorField === 'name' || undefined}
-                            aria-describedby={
-                                errorField === 'name'
-                                    ? `edition-error-${edition.id}`
-                                    : undefined
-                            }
-                        />
-                    </div>
-                    <button className='button secondary-button' type='submit'>
-                        Rename edition
-                    </button>
-                </fieldset>
-            </form>
-            <form
-                className='collection-form'
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    if (edition.libraryFormats !== null && owned.length === 0) {
-                        void remove('library');
-                        return;
-                    }
-                    void saveOwned();
-                }}
-            >
-                <fieldset
-                    disabled={busy || wishStatusUnknown}
-                    aria-describedby={
-                        errorField === 'formats'
-                            ? `edition-error-${edition.id}`
-                            : undefined
-                    }
+            <Dialog.Root open={open} onOpenChange={changeOpen}>
+                <Dialog.Trigger
+                    ref={trigger}
+                    className='button secondary-button'
+                    type='button'
                 >
-                    <legend>Owned formats</legend>
-                    <Formats
-                        value={owned}
-                        onChange={setOwned}
-                        errorId={
-                            errorField === 'formats'
-                                ? `edition-error-${edition.id}`
-                                : undefined
+                    Edit edition
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                    <Dialog.Backdrop className='format-dialog-backdrop' />
+                    <Dialog.Popup
+                        className='format-dialog'
+                        initialFocus={nameInput}
+                        finalFocus={() =>
+                            trigger.current ?? focusFallback.current
                         }
-                    />
-                    {edition.wishlistFormats !== null &&
-                        !wishStatusUnknown &&
-                        (edition.libraryFormats === null ||
-                            owned.length > 0) && (
-                            <div className='format-options'>
-                                <label>
-                                    <input
-                                        type='checkbox'
-                                        checked={removeWishOnSave}
-                                        onChange={(event) =>
-                                            setRemoveWishOnSave(
-                                                event.target.checked,
-                                            )
+                    >
+                        <Dialog.Title>Edit {edition.name} edition</Dialog.Title>
+                        <section
+                            className='edition-editor-dialog'
+                            aria-label={`${edition.name} edition settings`}
+                        >
+                            <form
+                                className='collection-form'
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    void change(
+                                        {
+                                            action: 'rename',
+                                            id: edition.id,
+                                            name,
+                                        },
+                                        'Edition renamed.',
+                                        editionNameSchema.safeParse(name)
+                                            .success
+                                            ? null
+                                            : 'name',
+                                    );
+                                }}
+                            >
+                                <fieldset
+                                    disabled={busy || wishStatusUnknown}
+                                    aria-describedby={
+                                        error
+                                            ? `edition-error-${edition.id}`
+                                            : undefined
+                                    }
+                                >
+                                    <div className='search-field'>
+                                        <label
+                                            htmlFor={`edition-name-${edition.id}`}
+                                        >
+                                            Edition name
+                                        </label>
+                                        <input
+                                            ref={nameInput}
+                                            id={`edition-name-${edition.id}`}
+                                            value={name}
+                                            onChange={(event) =>
+                                                setName(event.target.value)
+                                            }
+                                            aria-invalid={
+                                                errorField === 'name' ||
+                                                undefined
+                                            }
+                                            aria-describedby={
+                                                errorField === 'name'
+                                                    ? `edition-error-${edition.id}`
+                                                    : undefined
+                                            }
+                                        />
+                                    </div>
+                                    <button
+                                        className='button secondary-button'
+                                        type='submit'
+                                    >
+                                        {busy
+                                            ? 'Saving edition…'
+                                            : 'Rename edition'}
+                                    </button>
+                                </fieldset>
+                            </form>
+                            <form
+                                className='collection-form'
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    if (
+                                        edition.libraryFormats !== null &&
+                                        owned.length === 0
+                                    ) {
+                                        void remove('library', true);
+                                        return;
+                                    }
+                                    void saveOwned();
+                                }}
+                            >
+                                <fieldset
+                                    disabled={busy || wishStatusUnknown}
+                                    aria-describedby={
+                                        error
+                                            ? `edition-error-${edition.id}`
+                                            : undefined
+                                    }
+                                >
+                                    <legend>Owned formats</legend>
+                                    <Formats
+                                        value={owned}
+                                        onChange={setOwned}
+                                        errorId={
+                                            error
+                                                ? `edition-error-${edition.id}`
+                                                : undefined
                                         }
                                     />
-                                    Remove from Wishlist
-                                </label>
-                            </div>
-                        )}
-                    <div className='search-actions'>
-                        <button className='button' type='submit'>
-                            {edition.libraryFormats === null
-                                ? 'Add to Library'
-                                : 'Save Library changes'}
-                        </button>
-                        {edition.libraryFormats !== null && (
-                            <button
-                                className='button secondary-button'
-                                type='button'
-                                onClick={() => void remove('library')}
+                                    {edition.wishlistFormats !== null &&
+                                        !wishStatusUnknown &&
+                                        (edition.libraryFormats === null ||
+                                            owned.length > 0) && (
+                                            <div className='format-options'>
+                                                <label>
+                                                    <input
+                                                        type='checkbox'
+                                                        checked={
+                                                            removeWishOnSave
+                                                        }
+                                                        onChange={(event) =>
+                                                            setRemoveWishOnSave(
+                                                                event.target
+                                                                    .checked,
+                                                            )
+                                                        }
+                                                    />
+                                                    Remove from Wishlist
+                                                </label>
+                                            </div>
+                                        )}
+                                    <div className='search-actions'>
+                                        <button
+                                            className='button'
+                                            type='submit'
+                                        >
+                                            {busy
+                                                ? 'Saving Library…'
+                                                : edition.libraryFormats ===
+                                                    null
+                                                  ? 'Add to Library'
+                                                  : 'Save Library changes'}
+                                        </button>
+                                        {edition.libraryFormats !== null && (
+                                            <button
+                                                className='button secondary-button'
+                                                type='button'
+                                                onClick={() =>
+                                                    void remove('library')
+                                                }
+                                            >
+                                                Remove from Library
+                                            </button>
+                                        )}
+                                    </div>
+                                </fieldset>
+                            </form>
+                            <form
+                                className='collection-form'
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    void change(
+                                        {
+                                            action: 'save',
+                                            id: edition.id,
+                                            list: 'wishlist',
+                                            formats: desired,
+                                        },
+                                        'Wishlist updated.',
+                                    );
+                                }}
                             >
-                                Remove from Library
-                            </button>
-                        )}
-                    </div>
-                </fieldset>
-            </form>
-            <form
-                className='collection-form'
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    void change(
-                        {
-                            action: 'save',
-                            id: edition.id,
-                            list: 'wishlist',
-                            formats: desired,
-                        },
-                        'Wishlist updated.',
-                    );
-                }}
-            >
-                <fieldset disabled={busy || wishStatusUnknown}>
-                    <legend>Desired formats</legend>
-                    <p className='muted'>
-                        Leave unchecked if any format is acceptable.
-                    </p>
-                    <Formats value={desired} onChange={setDesired} />
-                    <div className='search-actions'>
-                        <button className='button' type='submit'>
-                            {edition.wishlistFormats === null
-                                ? 'Add to Wishlist'
-                                : 'Save Wishlist changes'}
-                        </button>
-                        {edition.wishlistFormats !== null && (
-                            <button
-                                className='button secondary-button'
-                                type='button'
-                                onClick={() => void remove('wishlist')}
-                            >
-                                Remove from Wishlist
-                            </button>
-                        )}
-                    </div>
-                </fieldset>
-            </form>
-            {error && (
-                <p
-                    id={`edition-error-${edition.id}`}
-                    role='alert'
-                    className='search-status'
-                >
-                    {error}
-                </p>
-            )}
-            {message && (
-                <p role='status' className='search-status'>
-                    {message}
-                </p>
-            )}
+                                <fieldset
+                                    disabled={busy || wishStatusUnknown}
+                                    aria-describedby={
+                                        error
+                                            ? `edition-error-${edition.id}`
+                                            : undefined
+                                    }
+                                >
+                                    <legend>Desired formats</legend>
+                                    <p className='muted'>
+                                        Leave unchecked if any format is
+                                        acceptable.
+                                    </p>
+                                    <Formats
+                                        value={desired}
+                                        onChange={setDesired}
+                                    />
+                                    <div className='search-actions'>
+                                        <button
+                                            className='button'
+                                            type='submit'
+                                        >
+                                            {busy
+                                                ? 'Saving Wishlist…'
+                                                : edition.wishlistFormats ===
+                                                    null
+                                                  ? 'Add to Wishlist'
+                                                  : 'Save Wishlist changes'}
+                                        </button>
+                                        {edition.wishlistFormats !== null && (
+                                            <button
+                                                className='button secondary-button'
+                                                type='button'
+                                                onClick={() =>
+                                                    void remove('wishlist')
+                                                }
+                                            >
+                                                Remove from Wishlist
+                                            </button>
+                                        )}
+                                    </div>
+                                </fieldset>
+                            </form>
+                            {busy && (
+                                <p role='status'>Saving Edition changes…</p>
+                            )}
+                            {error && (
+                                <p
+                                    id={`edition-error-${edition.id}`}
+                                    role='alert'
+                                    className='search-status'
+                                >
+                                    {error}
+                                </p>
+                            )}
+                            {message && (
+                                <p role='status' className='search-status'>
+                                    {message}
+                                </p>
+                            )}
+                        </section>
+                        <Dialog.Close
+                            className='button secondary-button'
+                            aria-disabled={busy}
+                        >
+                            Close
+                        </Dialog.Close>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
         </section>
     );
 }
