@@ -254,10 +254,11 @@ test('Library persists, merges and edits formats offline and cleans up only afte
     }
 });
 
-test('Library reports storage errors instead of claiming success', async () => {
+test('Library reports storage errors instead of claiming success', async (t) => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-library-error-'));
     const previous = process.env.DISCFOLIO_CONFIG_DIR;
     const invalid = join(directory, 'file');
+    const errorLog = t.mock.method(console, 'error', () => {});
     writeFileSync(invalid, '');
     process.env.DISCFOLIO_CONFIG_DIR = invalid;
     try {
@@ -266,6 +267,16 @@ test('Library reports storage errors instead of claiming success', async () => {
             500,
         );
         assert.equal((await getLibrary()).status, 500);
+        const calls = errorLog.mock.calls;
+        assert.equal(calls.length, 2);
+        assert.equal(calls[0]?.arguments[0], 'Library request failed:');
+        assert.equal(calls[1]?.arguments[0], 'Library loading failed:');
+        for (const call of calls) {
+            const error: unknown = call.arguments[1];
+            assert.ok(error instanceof Error);
+            assert.ok('code' in error);
+            assert.equal(error.code, 'EEXIST');
+        }
     } finally {
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
         else process.env.DISCFOLIO_CONFIG_DIR = previous;
