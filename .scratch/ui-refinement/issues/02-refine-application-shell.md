@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Integrate shadcn/ui with Base UI.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Show an original, simple record-inspired mark and wordmark, retaining the warm, artwork-led visual character.
 - [ ] Provide consistently styled Library, Wishlist, and Search links with recognizable icons, text labels, and clear current-page indication. Decorative icons must not duplicate accessible names.

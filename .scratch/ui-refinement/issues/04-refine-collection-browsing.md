@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Integrate shadcn/ui with Base UI.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Present grouped Album cards with artwork, Album and Artist identity, and relevant Edition and Format information, preserving existing card navigation and Artist links.
 - [ ] Make cards efficient on small screens where space permits while retaining readable spacing, reachable actions, and no unintended horizontal scrolling at 320px, 768px, 1280px, and 200% zoom.

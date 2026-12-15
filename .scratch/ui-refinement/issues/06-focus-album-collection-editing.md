@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Integrate shadcn/ui with Base UI.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Emphasize artwork, title, Artist, year, and concise Library and Wishlist status, with clear, nonmodal access to add or edit actions; retain existing Album navigation and saved-data offline use.
 - [ ] Present standard Edition owned and desired Format editing in accessible contained workflows. Preserve the different meanings of ownership and desire, an empty Wishlist selection meaning any Format, and the explicit option to remove a Wishlist entry when adding to Library.
