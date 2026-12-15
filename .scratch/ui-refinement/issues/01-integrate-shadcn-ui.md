@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Integrate shadcn/ui using Base UI primitives, maintained local component source, and the existing Tailwind setup. Inspect and selectively reuse the stash named `UI research and shadcn integration before spec`; do not blindly restore it or overwrite existing research or user changes.
 - [ ] Map semantic theme tokens to the existing palette, keeping brand emphasis distinct from accent and muted surfaces, without regressing existing styling or states.
