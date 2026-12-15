@@ -8,6 +8,7 @@ import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
+import { useListAnimation } from './list-animation';
 import {
     readLibrary,
     readLibraryResponse,
@@ -19,6 +20,7 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
     const [albums, setAlbums] = useState<WishedAlbum[] | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const listRef = useListAnimation<HTMLUListElement>();
 
     useEffect(() => {
         const controller = new AbortController();
@@ -97,6 +99,7 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
     }
     return (
         <ul
+            ref={listRef}
             className='results collection-grid'
             aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
         >

@@ -1273,6 +1273,9 @@ test(
                     );
                     await offline.goBack();
                     await offline.getByText('Wishlist unavailable.').waitFor();
+                    await offline
+                        .getByText('Saved collaboration')
+                        .waitFor({ state: 'detached' });
                     assert.equal(
                         await offline.getByText('Saved collaboration').count(),
                         0,

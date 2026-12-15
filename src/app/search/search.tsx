@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
 import { isCardInteractiveTarget } from '../card-navigation';
+import { useListAnimation } from '../list-animation';
 import {
     readAlbumPage,
     readArtistPage,
@@ -32,6 +33,8 @@ export function AlbumSearch() {
     const [status, setStatus] = useState<SearchStatus>('idle');
     const [message, setMessage] = useState('');
     const [failedOffset, setFailedOffset] = useState(0);
+    const albumListRef = useListAnimation<HTMLUListElement>();
+    const artistListRef = useListAnimation<HTMLUListElement>();
     const sequence = useRef(0);
     const controller = useRef<AbortController | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -339,6 +342,7 @@ export function AlbumSearch() {
             )}
             {albums.length > 0 && (
                 <ul
+                    ref={albumListRef}
                     className='results browse-results'
                     aria-label='Album results'
                 >
@@ -376,6 +380,7 @@ export function AlbumSearch() {
             )}
             {artists.length > 0 && (
                 <ul
+                    ref={artistListRef}
                     className='results browse-results artist-results'
                     aria-label='Artist results'
                 >

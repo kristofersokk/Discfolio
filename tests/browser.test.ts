@@ -527,6 +527,23 @@ test(
                     .getByRole('listitem');
                 await cards.nth(2).waitFor();
                 assert.equal(await cards.count(), 3);
+                const firstCard = cards.first().locator('.album-card');
+                await page.emulateMedia({ reducedMotion: 'no-preference' });
+                assert.ok(
+                    Number.parseFloat(
+                        await firstCard.evaluate(
+                            (card) => getComputedStyle(card).transitionDuration,
+                        ),
+                    ) > 0,
+                );
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+                assert.equal(
+                    await firstCard.evaluate(
+                        (card) => getComputedStyle(card).transitionDuration,
+                    ),
+                    '0s',
+                );
+                await page.emulateMedia({ reducedMotion: 'no-preference' });
                 assert.match(
                     await cards.nth(0).innerText(),
                     /Another album.*Radiohead.*2000.*Standard · CD/su,
@@ -1393,11 +1410,17 @@ test(
                         ),
                         '3px',
                     );
+                    await input.focus();
+                    await input.evaluate((element) => {
+                        if (!(element instanceof HTMLInputElement))
+                            throw new Error('Search input is unavailable.');
+                        element.setSelectionRange(3, 5);
+                    });
                     const submittedAt = Date.now();
                     const submitted = page.waitForRequest((request) =>
                         request.url().includes('/api/albums/search?'),
                     );
-                    await searchButton.press('Enter');
+                    await input.press('Enter');
                     await submitted;
                     assert.ok(Date.now() - submittedAt < 1000);
                     await page
@@ -1407,6 +1430,23 @@ test(
                         })
                         .first()
                         .waitFor({ timeout: 20_000 });
+                    assert.equal(
+                        await input.evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                        true,
+                    );
+                    assert.deepEqual(
+                        await input.evaluate((element) => {
+                            if (!(element instanceof HTMLInputElement))
+                                throw new Error('Search input is unavailable.');
+                            return [
+                                element.selectionStart,
+                                element.selectionEnd,
+                            ];
+                        }),
+                        [3, 5],
+                    );
                     assert.equal(
                         await page
                             .getByRole('link', {

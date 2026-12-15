@@ -15,6 +15,7 @@ import {
 } from '../../../library/schemas';
 import { readLibraryResponse } from '../../library-response';
 import { requestCollectionCountRefresh } from '../../collection-counts';
+import { useListAnimation } from '../../list-animation';
 import { FormatEvidence } from './format-evidence';
 import { AlbumArtwork } from '../../album-artwork';
 
@@ -113,6 +114,7 @@ export function NamedEditions({
         null,
     );
     const [message, setMessage] = useState('');
+    const editionsRef = useListAnimation<HTMLElement>();
 
     function changeCreateOpen(
         open: boolean,
@@ -191,7 +193,11 @@ export function NamedEditions({
     }
 
     return (
-        <section aria-label='Named editions' className='named-editions'>
+        <section
+            ref={editionsRef}
+            aria-label='Named editions'
+            className='named-editions'
+        >
             <h2>Named editions</h2>
             <Dialog.Root open={createOpen} onOpenChange={changeCreateOpen}>
                 <Dialog.Trigger
