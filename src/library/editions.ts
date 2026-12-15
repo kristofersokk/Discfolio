@@ -161,92 +161,110 @@ export type CatalogReleaseWithAssociation = CatalogRelease & {
 export async function listCatalogReleases(
     albumId: string,
     offset: number,
+    refresh = false,
 ): Promise<{
     releases: CatalogReleaseWithAssociation[];
     nextOffset: number | null;
     incomplete: boolean;
 }> {
     const page = await searchReleases(albumId, offset);
-    return withDatabase(async (orm) => {
-        const em = orm.em.fork();
-        const album = await em
-            .getRepository(AlbumEntity)
-            .findOne({ id: albumId });
-        if (!album)
-            throw new LibraryError(
-                'Save this album to Library or Wishlist before discovering releases.',
-                409,
-            );
-        const releases = em.getRepository(CatalogReleaseEntity);
-        const editions = await em
-            .getRepository(NamedEditionEntity)
-            .find({ album: albumId });
-        const result: CatalogReleaseWithAssociation[] = [];
-        for (const release of page.releases) {
-            let stored = await releases.findOne({ id: release.id });
-            if (!stored) {
-                let editionId: string | null = null;
-                let standard = false;
-                if (!release.uncertain) {
-                    const releaseTitle = release.title.trim().toLowerCase();
-                    const albumTitle = album.title.trim().toLowerCase();
-                    if (releaseTitle === albumTitle) {
-                        standard = true;
-                    } else {
-                        const suggested = editions.find((edition) =>
-                            releaseTitle.includes(
-                                edition.normalizedName.trim().toLowerCase(),
-                            ),
-                        );
-                        editionId = suggested?.id ?? null;
-                    }
-                }
-                stored = releases.create({
-                    ...release,
-                    album,
-                    editionId,
-                    standard,
+    return withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const album = await em
+                .getRepository(AlbumEntity)
+                .findOne({ id: albumId });
+            if (!album)
+                throw new LibraryError(
+                    'Save this album to Library or Wishlist before discovering releases.',
+                    409,
+                );
+            const releases = em.getRepository(CatalogReleaseEntity);
+            const editions = await em
+                .getRepository(NamedEditionEntity)
+                .find({ album: albumId });
+            const result: CatalogReleaseWithAssociation[] = [];
+            for (const release of page.releases) {
+                let stored = await releases.findOne({
+                    id: release.id,
+                    album: albumId,
                 });
-                em.persist(stored);
-            } else {
-                stored.title = release.title;
-                stored.status = release.status;
-                stored.date = release.date;
-                stored.country = release.country;
-                stored.formats = release.formats;
-                stored.uncertain = release.uncertain;
+                if (!stored) {
+                    let editionId: string | null = null;
+                    let standard = false;
+                    if (!release.uncertain) {
+                        const releaseTitle = release.title.trim().toLowerCase();
+                        const albumTitle = album.title.trim().toLowerCase();
+                        if (releaseTitle === albumTitle) {
+                            standard = true;
+                        } else {
+                            const suggested = editions.find((edition) =>
+                                releaseTitle.includes(
+                                    edition.normalizedName.trim().toLowerCase(),
+                                ),
+                            );
+                            editionId = suggested?.id ?? null;
+                        }
+                    }
+                    const { formatsKnown: _formatsKnown, ...metadata } =
+                        release;
+                    stored = releases.create({
+                        ...metadata,
+                        album,
+                        editionId,
+                        standard,
+                    });
+                    em.persist(stored);
+                } else if (refresh) {
+                    if (release.title) stored.title = release.title;
+                    stored.status = release.status ?? stored.status;
+                    stored.date = release.date ?? stored.date;
+                    stored.country = release.country ?? stored.country;
+                    stored.formats = release.formatsKnown
+                        ? release.formats
+                        : [...new Set([...stored.formats, ...release.formats])];
+                    if (release.status !== null)
+                        stored.uncertain = release.uncertain;
+                }
+                result.push({
+                    id: stored.id,
+                    title: stored.title,
+                    status: stored.status ?? null,
+                    date: stored.date ?? null,
+                    country: stored.country ?? null,
+                    formats: stored.formats,
+                    uncertain: stored.uncertain ?? true,
+                    editionId: stored.editionId ?? null,
+                    standard: stored.standard ?? false,
+                });
             }
-            result.push({
-                ...release,
-                editionId: stored.editionId ?? null,
-                standard: stored.standard ?? false,
-            });
-        }
-        await em.flush();
-        const cached = await releases.find({ album: albumId });
-        album.catalogFormats = [
-            ...new Set(
-                cached
-                    .filter((item) => item.standard)
-                    .flatMap((item) => item.formats),
-            ),
-        ];
-        for (const edition of editions) {
-            edition.catalogFormats = [
+            await em.flush();
+            const cached = await releases.find({ album: albumId });
+            album.catalogFormats = [
                 ...new Set(
                     cached
-                        .filter((item) => item.editionId === edition.id)
+                        .filter((item) => item.standard)
                         .flatMap((item) => item.formats),
                 ),
             ];
-        }
-        await em.flush();
-        return {
-            releases: result,
-            nextOffset: page.nextOffset,
-            incomplete: false,
-        };
-    });
+            for (const edition of editions) {
+                edition.catalogFormats = [
+                    ...new Set(
+                        cached
+                            .filter((item) => item.editionId === edition.id)
+                            .flatMap((item) => item.formats),
+                    ),
+                ];
+            }
+            await em.flush();
+            return {
+                releases: result,
+                nextOffset: page.nextOffset,
+                incomplete: page.releases.some(
+                    (release) => !release.formatsKnown,
+                ),
+            };
+        }),
+    );
 }
 
 export async function listCachedCatalogReleases(

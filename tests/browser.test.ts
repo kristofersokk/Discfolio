@@ -152,7 +152,17 @@ test(
         let failureStatus = 500;
         let artworkOffline = false;
         let releaseArtworkAvailable = false;
+        let refreshedAlbum = false;
+        let refreshedRelease = false;
+        let updatedArtwork = false;
+        let failReleasePages = false;
+        let failLaterReleasePage = false;
+        let twoReleasePages = false;
+        let creditMode: 'normal' | 'partial' | 'missing-id' = 'normal';
+        let mediaMode: 'normal' | 'missing' | 'blank' | 'unsupported' =
+            'normal';
         const artworkRequests: string[] = [];
+        let releaseRequests = 0;
         let generation = 0;
         const requests: {
             at: number;
@@ -177,7 +187,10 @@ test(
                         .end(
                             url.pathname.includes('/release/')
                                 ? editionPixel
-                                : pixel,
+                                : updatedArtwork &&
+                                    url.pathname.includes(id(11))
+                                  ? editionPixel
+                                  : pixel,
                         );
                 }
                 return;
@@ -198,22 +211,54 @@ test(
                 return;
             }
             if (url.pathname.endsWith('/release')) {
+                releaseRequests += 1;
+                if (
+                    failReleasePages ||
+                    (failLaterReleasePage &&
+                        Number(url.searchParams.get('offset')) > 0)
+                ) {
+                    response.writeHead(500).end('{}');
+                    return;
+                }
                 const albumId = (url.searchParams.get('query') ?? '').replace(
                     'rgid:',
                     '',
                 );
-                const releaseId = `00000000-0000-4000-8000-${albumId.slice(-12)}`;
+                const secondPage =
+                    twoReleasePages &&
+                    Number(url.searchParams.get('offset')) > 0;
+                const releaseId = `00000000-${secondPage ? '0001' : '0000'}-4000-8000-${albumId.slice(-12)}`;
                 response.end(
                     JSON.stringify({
-                        count: 1,
+                        count: failLaterReleasePage || twoReleasePages ? 2 : 1,
                         releases: [
                             {
                                 id: releaseId,
-                                title: 'Kid A',
+                                title: secondPage
+                                    ? 'Bonus release'
+                                    : refreshedRelease
+                                      ? 'Updated release'
+                                      : 'Kid A',
                                 status: 'Official',
                                 date: '2000-10-02',
                                 country: 'GB',
-                                media: [{ format: 'CD' }],
+                                ...(mediaMode === 'missing' && !secondPage
+                                    ? {}
+                                    : {
+                                          media: [
+                                              {
+                                                  format:
+                                                      mediaMode === 'blank'
+                                                          ? ' '
+                                                          : mediaMode ===
+                                                              'unsupported'
+                                                            ? 'SACD'
+                                                            : refreshedRelease
+                                                              ? 'Cassette'
+                                                              : 'CD',
+                                              },
+                                          ],
+                                      }),
                             },
                         ],
                     }),
@@ -224,8 +269,60 @@ test(
                 /\/release-group\/([^/]+)$/u,
             )?.[1];
             if (albumId) {
-                const album = groups.find((item) => item.id === albumId);
-                if (album) response.end(JSON.stringify(album));
+                const album =
+                    groups.find((item) => item.id === albumId) ??
+                    (albumId === id(11)
+                        ? group(11, 'Refresh album', {
+                              'artist-credit': [
+                                  {
+                                      artist: { id: id(90), name: 'Radiohead' },
+                                      joinphrase: ' & ',
+                                  },
+                                  {
+                                      artist: {
+                                          id: id(91),
+                                          name: 'Collaborator',
+                                      },
+                                  },
+                              ],
+                          })
+                        : null);
+                if (album)
+                    response.end(
+                        JSON.stringify(
+                            albumId === id(11)
+                                ? {
+                                      ...album,
+                                      ...(refreshedAlbum
+                                          ? { title: 'Updated album' }
+                                          : {}),
+                                      ...(creditMode === 'partial'
+                                          ? {
+                                                'artist-credit': [
+                                                    {
+                                                        artist: {
+                                                            id: id(90),
+                                                            name: 'Radiohead',
+                                                        },
+                                                    },
+                                                    {},
+                                                ],
+                                            }
+                                          : creditMode === 'missing-id'
+                                            ? {
+                                                  'artist-credit': [
+                                                      {
+                                                          artist: {
+                                                              name: 'Radiohead',
+                                                          },
+                                                      },
+                                                  ],
+                                              }
+                                            : {}),
+                                  }
+                                : album,
+                        ),
+                    );
                 else response.writeHead(404).end('{}');
                 return;
             }
@@ -1452,6 +1549,394 @@ test(
                 },
             );
             await t.test(
+                'refresh is explicit and preserves collector corrections',
+                async () => {
+                    assert.equal(
+                        (
+                            await page.request.post(
+                                `${base}/api/albums/not-an-id/refresh`,
+                            )
+                        ).status(),
+                        400,
+                    );
+                    assert.equal(
+                        (
+                            await page.request.post(
+                                `${base}/api/albums/${id(11)}/refresh`,
+                            )
+                        ).status(),
+                        404,
+                    );
+                    await page.goto(`${base}/albums/${id(11)}`);
+                    await visible(page, 'heading', 'Refresh album');
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await wish.getByLabel('Digital').check();
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    const releases = page.getByRole('region', {
+                        name: 'Catalog releases',
+                    });
+                    await releases
+                        .getByRole('button', {
+                            name: 'Discover catalog releases',
+                        })
+                        .click();
+                    await releases
+                        .getByRole('heading', { name: 'Kid A' })
+                        .waitFor();
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create
+                        .getByLabel('Edition name')
+                        .fill('Personal edition');
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    let edition = page.getByRole('region', {
+                        name: 'Personal edition edition',
+                    });
+                    await edition.waitFor();
+                    await edition
+                        .getByLabel('Edition name')
+                        .fill('My remaster');
+                    await edition
+                        .getByRole('button', { name: 'Rename edition' })
+                        .click();
+                    edition = page.getByRole('region', {
+                        name: 'My remaster edition',
+                    });
+                    await edition.getByText('Edition renamed.').waitFor();
+                    const owned = edition.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    await owned.getByLabel('Vinyl/LP').check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await edition.getByText('Library updated.').waitFor();
+                    const evidence = edition.getByRole('group', {
+                        name: 'Released-format evidence',
+                    });
+                    await evidence.getByLabel('Digital').check();
+                    await evidence
+                        .getByRole('button', { name: 'Save evidence' })
+                        .click();
+                    await evidence
+                        .getByText('Format evidence saved.')
+                        .waitFor();
+                    await Promise.all([
+                        page.waitForResponse(
+                            (response) =>
+                                response
+                                    .url()
+                                    .endsWith(`/albums/${id(11)}/editions`) &&
+                                response.request().method() === 'POST' &&
+                                response.ok(),
+                        ),
+                        releases
+                            .getByLabel('Edition')
+                            .selectOption({ label: 'My remaster' }),
+                    ]);
+                    const artworkUrl = `${base}/api/albums/${id(11)}/artwork`;
+                    assert.deepEqual(
+                        await (await page.request.get(artworkUrl)).body(),
+                        pixel,
+                    );
+                    refreshedAlbum = true;
+                    refreshedRelease = true;
+                    updatedArtwork = true;
+                    const countBeforeReload = releaseRequests;
+                    await page.reload();
+                    await visible(page, 'heading', 'Refresh album');
+                    await releases
+                        .getByRole('heading', { name: 'Kid A' })
+                        .waitFor();
+                    assert.equal(releaseRequests, countBeforeReload);
+                    assert.deepEqual(
+                        await (await page.request.get(artworkUrl)).body(),
+                        pixel,
+                    );
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await page
+                        .getByRole('button', {
+                            name: 'Refresh catalog metadata',
+                        })
+                        .focus();
+                    await page.keyboard.press('Enter');
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await page
+                        .getByText('Catalog metadata refreshed.')
+                        .waitFor({ timeout: 30_000 });
+                    await visible(page, 'heading', 'Updated album');
+                    await releases
+                        .getByRole('heading', { name: 'Updated release' })
+                        .waitFor();
+                    assert.equal(
+                        await releases
+                            .getByText(/Catalog results may be incomplete/u)
+                            .count(),
+                        0,
+                    );
+                    await releases
+                        .getByText('Cassette', { exact: true })
+                        .waitFor();
+                    assert.deepEqual(
+                        await (await page.request.get(artworkUrl)).body(),
+                        editionPixel,
+                    );
+                    assert.equal(
+                        await releases.getByLabel('Edition').inputValue(),
+                        await edition
+                            .getByLabel('Edition name')
+                            .getAttribute('id')
+                            .then((value) =>
+                                value?.replace('edition-name-', ''),
+                            ),
+                    );
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    mediaMode = 'missing';
+                    await page
+                        .getByRole('button', {
+                            name: 'Refresh catalog metadata',
+                        })
+                        .click();
+                    await page
+                        .getByText(/Catalog refresh is incomplete/u)
+                        .waitFor({ timeout: 30_000 });
+                    await releases
+                        .getByText('Cassette', { exact: true })
+                        .waitFor();
+                    mediaMode = 'blank';
+                    await page
+                        .getByRole('button', {
+                            name: 'Refresh catalog metadata',
+                        })
+                        .click();
+                    await page
+                        .getByText(/Catalog refresh is incomplete/u)
+                        .waitFor({ timeout: 30_000 });
+                    await releases
+                        .getByText('Cassette', { exact: true })
+                        .waitFor();
+                    mediaMode = 'unsupported';
+                    await page
+                        .getByRole('button', {
+                            name: 'Refresh catalog metadata',
+                        })
+                        .click();
+                    await page
+                        .getByText('Catalog metadata refreshed.')
+                        .waitFor({ timeout: 30_000 });
+                    await releases
+                        .getByText('Released formats unknown')
+                        .waitFor();
+                    mediaMode = 'normal';
+                    for (const mode of ['partial', 'missing-id'] as const) {
+                        creditMode = mode;
+                        const response = await page.request.post(
+                            `${base}/api/albums/${id(11)}/refresh`,
+                        );
+                        assert.equal((await response.json()).incomplete, true);
+                        const metadata = await page.request.get(
+                            `${base}/api/albums/${id(11)}/editions`,
+                        );
+                        const body = await metadata.json();
+                        assert.equal(
+                            body.album.artist,
+                            'Radiohead & Collaborator',
+                        );
+                        assert.equal(body.album.credits[0].id, id(90));
+                        assert.equal(body.album.credits[1].id, id(91));
+                    }
+                    creditMode = 'normal';
+                    twoReleasePages = true;
+                    mediaMode = 'missing';
+                    await releases
+                        .getByRole('button', {
+                            name: 'Discover catalog releases',
+                        })
+                        .click();
+                    await releases
+                        .getByRole('heading', { name: 'Bonus release' })
+                        .waitFor();
+                    await releases
+                        .getByText(/Catalog results may be incomplete/u)
+                        .waitFor();
+                    twoReleasePages = false;
+                    mediaMode = 'normal';
+                    assert.equal(
+                        await owned.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await evidence.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    await page.reload();
+                    await visible(page, 'heading', 'Updated album');
+                    await edition.waitFor();
+                    assert.equal(
+                        await owned.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await evidence.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    refreshedAlbum = false;
+                    refreshedRelease = false;
+                    updatedArtwork = false;
+                },
+            );
+            await t.test(
+                'saved formats remain editable while a refresh is waiting',
+                async () => {
+                    await page.goto(`${base}/albums/${id(11)}`);
+                    await visible(page, 'heading', 'Updated album');
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    const pattern = '**/api/albums/*/refresh';
+                    let releaseGate: () => void = () => {};
+                    const gate = new Promise<void>((resolveGate) => {
+                        releaseGate = resolveGate;
+                    });
+                    await page.route(pattern, async (route) => {
+                        await gate;
+                        await route.continue();
+                    });
+                    refreshedAlbum = true;
+                    try {
+                        await page
+                            .getByRole('button', {
+                                name: 'Refresh catalog metadata',
+                            })
+                            .click();
+                        await page
+                            .getByText('Refreshing catalog metadata...')
+                            .waitFor();
+                        assert.equal(
+                            await wish.getByLabel('Cassette').isEnabled(),
+                            true,
+                        );
+                        await wish.getByLabel('Cassette').check();
+                        await wish
+                            .getByRole('button', {
+                                name: 'Save Wishlist changes',
+                            })
+                            .click();
+                        await wish.getByText('Wishlist updated.').waitFor();
+                    } finally {
+                        releaseGate();
+                    }
+                    await page
+                        .getByText('Catalog metadata refreshed.')
+                        .waitFor({ timeout: 30_000 });
+                    await page.unroute(pattern);
+                    await page.reload();
+                    await visible(page, 'heading', 'Updated album');
+                    assert.equal(
+                        await wish.getByLabel('Cassette').isChecked(),
+                        true,
+                    );
+                    refreshedAlbum = false;
+                },
+            );
+            await t.test(
+                'failed and incomplete refresh retain editable saved data and can be retried',
+                async () => {
+                    await page.goto(`${base}/albums/${id(11)}`);
+                    await visible(page, 'heading', 'Updated album');
+                    const refresh = page.getByRole('button', {
+                        name: 'Refresh catalog metadata',
+                    });
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    const artworkUrl = `${base}/api/albums/${id(11)}/artwork`;
+                    failLaterReleasePage = true;
+                    refreshedRelease = true;
+                    updatedArtwork = true;
+                    await refresh.click();
+                    await page
+                        .getByText(/Catalog refresh is incomplete/u)
+                        .waitFor({ timeout: 30_000 });
+                    await page
+                        .getByRole('region', { name: 'Catalog releases' })
+                        .getByRole('heading', { name: 'Updated release' })
+                        .waitFor();
+                    failLaterReleasePage = false;
+                    refreshedRelease = false;
+                    failReleasePages = true;
+                    artworkOffline = true;
+                    await refresh.click();
+                    await page
+                        .getByText(/Catalog refresh is incomplete/u)
+                        .waitFor({ timeout: 30_000 });
+                    assert.deepEqual(
+                        await (await page.request.get(artworkUrl)).body(),
+                        editionPixel,
+                    );
+                    await wish.getByLabel('Cassette').check();
+                    await wish
+                        .getByRole('button', { name: 'Save Wishlist changes' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    failures = 50;
+                    await refresh.click();
+                    await page
+                        .getByRole('alert')
+                        .getByText(/MusicBrainz returned HTTP 500/u)
+                        .waitFor({ timeout: 30_000 });
+                    await page.reload();
+                    await visible(page, 'heading', 'Refresh album');
+                    assert.equal(
+                        await wish.getByLabel('Cassette').isChecked(),
+                        true,
+                    );
+                    await wish.getByLabel('Digital').uncheck();
+                    await wish
+                        .getByRole('button', { name: 'Save Wishlist changes' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    failures = 0;
+                    failReleasePages = false;
+                    artworkOffline = false;
+                    updatedArtwork = false;
+                    await refresh.click();
+                    await page
+                        .getByText('Catalog metadata refreshed.')
+                        .waitFor({ timeout: 30_000 });
+                },
+            );
+            await t.test(
                 'saved artwork falls back, survives restart, and is deleted only on final removal',
                 async () => {
                     const albumId = id(3);
@@ -1504,6 +1989,11 @@ test(
                     const catalogRegion = page.getByRole('region', {
                         name: 'Catalog releases',
                     });
+                    await catalogRegion
+                        .getByRole('button', {
+                            name: 'Discover catalog releases',
+                        })
+                        .click();
                     await catalogRegion
                         .getByLabel('Edition')
                         .selectOption({ label: 'Deluxe' });
@@ -1653,6 +2143,7 @@ test(
                 )
                     assert.ok(
                         requests[index]!.at - requests[index - 1]!.at >= 950,
+                        JSON.stringify([requests[index - 1], requests[index]]),
                     );
             }
             assert.ok(

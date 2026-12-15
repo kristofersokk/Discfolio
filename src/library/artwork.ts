@@ -10,6 +10,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ARTWORK_URL = 'https://coverartarchive.org/';
 
 type Artwork = { contentType: string; data: string };
+type ArtworkResult = { artwork: Artwork | null; failed: boolean };
 
 async function readImage(response: Response): Promise<Buffer | null> {
     if (!response.body) return null;
@@ -32,7 +33,7 @@ async function readImage(response: Response): Promise<Buffer | null> {
 async function fetchArtwork(
     path: string,
     signal: AbortSignal,
-): Promise<Artwork | null> {
+): Promise<ArtworkResult> {
     try {
         const base = process.env.DISCFOLIO_ARTWORK_URL ?? ARTWORK_URL;
         const response = await fetch(
@@ -53,12 +54,17 @@ async function fetchArtwork(
             size > MAX_IMAGE_BYTES
         ) {
             await response.body?.cancel();
-            return null;
+            return { artwork: null, failed: response.status !== 404 };
         }
         const bytes = await readImage(response);
-        return bytes ? { contentType, data: bytes.toString('base64') } : null;
+        return {
+            artwork: bytes
+                ? { contentType, data: bytes.toString('base64') }
+                : null,
+            failed: !bytes,
+        };
     } catch {
-        return null;
+        return { artwork: null, failed: true };
     }
 }
 
@@ -101,7 +107,7 @@ export async function albumArtwork(
             if (stored)
                 return { contentType: stored.contentType, data: stored.data };
             if (signal.aborted) continue;
-            const result = await fetchArtwork(source.path, signal);
+            const { artwork: result } = await fetchArtwork(source.path, signal);
             if (!result) continue;
             const current = await orm.em
                 .fork()
@@ -116,6 +122,52 @@ export async function albumArtwork(
             return result;
         }
         return null;
+    } finally {
+        await orm.close();
+    }
+}
+
+export async function refreshArtwork(id: string): Promise<boolean> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const em = orm.em.fork();
+        const album = await em.getRepository(AlbumEntity).findOne({ id });
+        if (!album) throw new Error('Album no longer exists.');
+        const releases = await em.getRepository(CatalogReleaseEntity).find({
+            album: id,
+            $or: [{ standard: true }, { editionId: { $ne: null } }],
+        });
+        const cached = await em
+            .getRepository(CachedArtworkEntity)
+            .find({ album: id });
+        const sources = [
+            { key: `group:${id}`, path: `release-group/${id}` },
+            ...releases.map((release) => ({
+                key: `release:${release.id}`,
+                path: `release/${release.id}`,
+            })),
+        ];
+        let failed = false;
+        for (const source of sources) {
+            const signal = AbortSignal.timeout(1500);
+            const result = await fetchArtwork(source.path, signal);
+            failed ||=
+                result.failed ||
+                (!result.artwork &&
+                    cached.some((item) => item.source === source.key));
+            if (!result.artwork) continue;
+            const current = await orm.em
+                .fork()
+                .getRepository(AlbumEntity)
+                .findOne({ id });
+            if (!current) throw new Error('Album no longer exists.');
+            await orm.em.fork().upsert(CachedArtworkEntity, {
+                album: current,
+                source: source.key,
+                ...result.artwork,
+            });
+        }
+        return !failed;
     } finally {
         await orm.close();
     }

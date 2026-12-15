@@ -13,6 +13,17 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ id: string }> };
 
+function releaseOffset(request: Request): number | null {
+    const raw = new URL(request.url).searchParams.get('offset') ?? '0';
+    const parsed = z
+        .string()
+        .regex(/^\d+$/u)
+        .transform(Number)
+        .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
+        .safeParse(raw);
+    return parsed.success ? parsed.data : null;
+}
+
 function failure(error: unknown): Response {
     if (error instanceof CatalogError || error instanceof LibraryError)
         return Response.json(
@@ -33,29 +44,42 @@ export async function GET(
     const id = albumIdSchema.safeParse((await params).id);
     if (!id.success)
         return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
-    const rawOffset = new URL(request.url).searchParams.get('offset') ?? '0';
-    const offset = /^\d+$/u.test(rawOffset) ? Number(rawOffset) : Number.NaN;
-    if (!Number.isSafeInteger(offset) || offset < 0)
+    const offset = releaseOffset(request);
+    if (offset === null)
         return Response.json(
             { error: 'Invalid release offset.' },
             { status: 400 },
         );
     try {
-        const page = await listCatalogReleases(id.data, offset);
+        const page = await listCachedCatalogReleases(id.data, offset);
         return Response.json(catalogReleasePageSchema.parse(page), {
             headers: { 'Cache-Control': 'no-store' },
         });
     } catch (error) {
-        if (error instanceof CatalogError) {
-            try {
-                const cached = await listCachedCatalogReleases(id.data, offset);
-                return Response.json(catalogReleasePageSchema.parse(cached), {
-                    headers: { 'Cache-Control': 'no-store' },
-                });
-            } catch (cachedError) {
-                return failure(cachedError);
-            }
-        }
+        return failure(error);
+    }
+}
+
+export async function PUT(
+    request: Request,
+    { params }: Context,
+): Promise<Response> {
+    const id = albumIdSchema.safeParse((await params).id);
+    if (!id.success)
+        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
+    const offset = releaseOffset(request);
+    if (offset === null)
+        return Response.json(
+            { error: 'Invalid release offset.' },
+            { status: 400 },
+        );
+    try {
+        return Response.json(
+            catalogReleasePageSchema.parse(
+                await listCatalogReleases(id.data, offset),
+            ),
+        );
+    } catch (error) {
         return failure(error);
     }
 }
