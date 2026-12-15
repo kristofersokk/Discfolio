@@ -1,5 +1,8 @@
 import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { albumArtwork } from '../../../../../library/artwork.ts';
+import {
+    albumArtwork,
+    ArtworkUnavailableError,
+} from '../../../../../library/artwork.ts';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -21,6 +24,11 @@ export async function GET(
     try {
         image = await albumArtwork(id.data, edition.data);
     } catch (error) {
+        if (error instanceof ArtworkUnavailableError)
+            return Response.json(
+                { error: error.message },
+                { status: 503, headers: { 'Cache-Control': 'no-store' } },
+            );
         console.error('Artwork storage failed:', error);
         return Response.json(
             { error: 'Artwork storage failed. Please retry.' },

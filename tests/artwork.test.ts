@@ -13,6 +13,7 @@ import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 
@@ -23,6 +24,150 @@ const pixel = Buffer.from(
     'base64',
 );
 const editionPixel = Buffer.concat([pixel, Buffer.from('edition')]);
+
+test('wishlist artwork loads when the artwork service responds slowly', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-wish-artwork-'));
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const previousArtwork = process.env.DISCFOLIO_ARTWORK_URL;
+    let artworkStatus = 200;
+    let slow = true;
+    const server = createServer((request, response) => {
+        if (request.url?.includes('front-250')) {
+            if (artworkStatus !== 200) {
+                response.writeHead(artworkStatus).end();
+                return;
+            }
+            setTimeout(
+                () =>
+                    response
+                        .writeHead(200, { 'Content-Type': 'image/png' })
+                        .end(pixel),
+                slow ? 2000 : 0,
+            );
+        } else {
+            response.setHeader('Content-Type', 'application/json');
+            response.end(
+                JSON.stringify({
+                    id,
+                    title: 'Kid A',
+                    'primary-type': 'Album',
+                    'artist-credit': [{ artist: { name: 'Radiohead' } }],
+                }),
+            );
+        }
+    });
+    try {
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const address = server.address();
+        assert.ok(address && typeof address !== 'string');
+        process.env.DISCFOLIO_CONFIG_DIR = directory;
+        process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
+        process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
+        const orm = await MikroORM.init({
+            ...createDatabaseConfig(directory),
+            migrations: {
+                snapshot: false,
+                migrationsList: [
+                    {
+                        name: '001-create-library',
+                        class: Migration001CreateLibrary,
+                    },
+                    {
+                        name: '002-create-wishlist',
+                        class: Migration002CreateWishlist,
+                    },
+                    {
+                        name: '003-create-named-editions',
+                        class: Migration003CreateNamedEditions,
+                    },
+                    {
+                        name: '004-add-format-evidence',
+                        class: Migration004AddFormatEvidence,
+                    },
+                    {
+                        name: '005-catalog-releases',
+                        class: Migration005CatalogReleases,
+                    },
+                    {
+                        name: '006-cache-artwork',
+                        class: Migration006CacheArtwork,
+                    },
+                    {
+                        name: '007-save-album-eligibility',
+                        class: Migration007SaveAlbumEligibility,
+                    },
+                    {
+                        name: '008-bind-refresh-progress',
+                        class: Migration008BindRefreshProgress,
+                    },
+                ],
+            },
+        });
+        try {
+            await orm.migrator.up();
+        } finally {
+            await orm.close();
+        }
+        const { PUT } = await import('../src/app/api/wishlist/[id]/route.ts');
+        const { GET } =
+            await import('../src/app/api/albums/[id]/artwork/route.ts');
+        const context = { params: Promise.resolve({ id }) };
+        const saved = await PUT(
+            new Request(`http://localhost/api/wishlist/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'save', formats: [] }),
+            }),
+            context,
+        );
+        assert.equal(saved.status, 200);
+        const getImage = () =>
+            GET(
+                new Request(
+                    `http://localhost/api/albums/${id}/artwork?edition=standard`,
+                ),
+                context,
+            );
+        const image = await getImage();
+        assert.equal(image.status, 200);
+        assert.deepEqual(Buffer.from(await image.arrayBuffer()), pixel);
+        const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
+        try {
+            database
+                .prepare('delete from cached_artwork where album_id = ?')
+                .run(id);
+        } finally {
+            database.close();
+        }
+        slow = false;
+        artworkStatus = 503;
+        assert.equal((await getImage()).status, 503);
+        artworkStatus = 404;
+        assert.equal((await getImage()).status, 404);
+        artworkStatus = 200;
+        assert.deepEqual(
+            Buffer.from(await (await getImage()).arrayBuffer()),
+            pixel,
+        );
+    } finally {
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        if (previousCatalog === undefined)
+            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
+        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
+        if (previousArtwork === undefined)
+            delete process.env.DISCFOLIO_ARTWORK_URL;
+        else process.env.DISCFOLIO_ARTWORK_URL = previousArtwork;
+        if (server.listening)
+            await new Promise<void>((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve())),
+            );
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 
 test('saved album artwork is available after the artwork service goes offline', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artwork-'));
@@ -116,8 +261,6 @@ test('saved album artwork is available after the artwork service goes offline', 
         process.env.DISCFOLIO_CONFIG_DIR = directory;
         process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
         process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
-        const { Migration006CacheArtwork } =
-            await import('../migrations/006-cache-artwork.ts');
         const orm = await MikroORM.init({
             ...createDatabaseConfig(directory),
             migrations: {
@@ -418,7 +561,7 @@ test('saved album artwork is available after the artwork service goes offline', 
             ).status,
             200,
         );
-        assert.equal((await image()).status, 404);
+        assert.equal((await image()).status, 503);
         const abandoned = await refreshSavedAlbum(id);
         assert.ok(abandoned.next);
         assert.equal((await replace(true)).status, 200);

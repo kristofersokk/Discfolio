@@ -390,6 +390,21 @@ test(
                     .getByRole('link', { name: 'Search albums' })
                     .waitFor();
             }
+            state = 'data';
+            await page.route('**/api/albums/*/artwork?*', (route) =>
+                route.fulfill({ status: 503 }),
+            );
+            await page.goto(`${base}/wishlist`);
+            const firstArtwork = page
+                .getByRole('list', { name: 'Wishlist albums' })
+                .getByRole('listitem')
+                .first()
+                .locator('.album-art');
+            await firstArtwork
+                .getByRole('alert')
+                .getByText('Artwork could not be loaded. Please retry.')
+                .waitFor();
+            assert.equal(await firstArtwork.getByText('No artwork').count(), 0);
         } finally {
             await browser?.close();
             if (child) await stopApp(child, () => logs);

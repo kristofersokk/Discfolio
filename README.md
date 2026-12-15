@@ -39,7 +39,8 @@ browser, not stored in an application artwork cache. Artwork successfully
 retrieved for saved albums is stored in SQLite and remains available offline.
 Edition artwork uses an associated release when available, falling back to the
 album cover. Removing an album's final saved entry also removes its artwork.
-Missing images do not block saving; artwork storage failures are reported.
+Missing images do not block saving; artwork service and storage failures are
+reported separately from missing images.
 On a saved album, use **Discover catalog releases** to find releases
 incrementally, or **Refresh catalog metadata** to update saved source details
 and artwork. Refresh preserves personal edition names, release assignments,
