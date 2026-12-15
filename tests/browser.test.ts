@@ -464,7 +464,7 @@ test(
             response.setHeader('Content-Type', 'application/json');
             if (!url.pathname.endsWith('/release')) {
                 requests.push({
-                    at: Date.now(),
+                    at: performance.now(),
                     query: url.searchParams.get('query') ?? '',
                     offset: url.searchParams.get('offset') ?? '',
                     agent: request.headers['user-agent'],
