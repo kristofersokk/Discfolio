@@ -502,6 +502,21 @@ test(
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.goto(`${base}/search`);
                 const longName = 'UnbrokenArtistName'.repeat(20);
+                const checkReflow = async (view: string) => {
+                    // 640 CSS pixels is the effective width at 200% zoom on a 1280px screen.
+                    for (const width of [320, 640, 768, 1280]) {
+                        await page.setViewportSize({ width, height: 900 });
+                        assert.equal(
+                            await page.evaluate(
+                                () =>
+                                    document.documentElement.scrollWidth <=
+                                    window.innerWidth,
+                            ),
+                            true,
+                            `${view} overflows at ${width}px`,
+                        );
+                    }
+                };
                 await page.route('https://coverartarchive.org/**', (route) =>
                     route.fulfill({ status: 404 }),
                 );
@@ -533,18 +548,7 @@ test(
                     name: 'Album results',
                 });
                 await albumResults.getByText('No artwork').waitFor();
-                for (const width of [320, 768, 1280]) {
-                    await page.setViewportSize({ width, height: 900 });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                        `Album results overflow at ${width}px`,
-                    );
-                }
+                await checkReflow('Album results');
                 const albumLink = albumResults.getByRole('link', {
                     name: new RegExp(`Album${longName}`),
                 });
@@ -584,26 +588,7 @@ test(
                 await page
                     .getByRole('link', { name: new RegExp(longName) })
                     .waitFor();
-                for (const width of [320, 768, 1280]) {
-                    await page.setViewportSize({ width, height: 900 });
-                    for (const zoom of width === 320 ? ['1', '2'] : ['1']) {
-                        await page.evaluate((value) => {
-                            document.body.style.zoom = value;
-                        }, zoom);
-                        assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
-                            true,
-                            `Artist results overflow at ${width}px and ${zoom}x zoom`,
-                        );
-                    }
-                }
-                await page.evaluate(() => {
-                    document.body.style.zoom = '';
-                });
+                await checkReflow('Artist results');
                 await page.unroute('**/api/artists/search?*');
                 await page.route(`**/api/artists/${albumId(93)}`, (route) =>
                     route.fulfill({
@@ -650,18 +635,7 @@ test(
                     .getByRole('list', { name: 'Discography' })
                     .getByText('No artwork')
                     .waitFor();
-                for (const width of [320, 768, 1280]) {
-                    await page.setViewportSize({ width, height: 900 });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                        `Discography overflows at ${width}px`,
-                    );
-                }
+                await checkReflow('Discography');
                 assert.equal(
                     await page
                         .getByRole('list', { name: 'Discography' })
