@@ -17,6 +17,7 @@
         "typecheck": "tsc --noEmit",
         "test": "node --test",
         "test:standalone": "node scripts/check-standalone.mjs",
+        "db:destroy": "node scripts/destroy-database.mjs",
         "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
         "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
         "prestart": "node scripts/prepare-standalone.mjs",
