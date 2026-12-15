@@ -15,7 +15,8 @@
     --card-foreground: var(--foreground);
     --popover: var(--surface);
     --popover-foreground: var(--foreground);
-    --destructive: #ff8a80;
+    --destructive: #7f1d1d;
+    --destructive-foreground: var(--foreground);
     --border: #415047;
     --input: #b7c2b9;
     --ring: var(--brand);
@@ -40,6 +41,7 @@
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
