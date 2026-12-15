@@ -139,6 +139,270 @@ async function visible(
 }
 
 test(
+    'Library and Wishlist display accessible responsive album grids',
+    { timeout: 90_000 },
+    async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'discfolio-grid-'));
+        const project = join(directory, 'app');
+        let child: ChildProcess | undefined;
+        let browser: Browser | undefined;
+        let logs = '';
+        try {
+            await cp(join(root, 'src'), join(project, 'src'), {
+                recursive: true,
+            });
+            await cp(join(root, 'public'), join(project, 'public'), {
+                recursive: true,
+            });
+            for (const name of [
+                'package.json',
+                'package-lock.json',
+                'next.config.ts',
+                'postcss.config.mjs',
+                'tsconfig.json',
+            ]) {
+                await cp(join(root, name), join(project, name));
+            }
+            await symlink(
+                join(root, 'node_modules'),
+                join(project, 'node_modules'),
+                'junction',
+            );
+            const fontMock = join(directory, 'font-mock.cjs');
+            await writeFile(
+                fontMock,
+                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
+            );
+            const port = await freePort();
+            const base = `http://127.0.0.1:${port}`;
+            child = spawn(
+                process.execPath,
+                [join(root, 'scripts', 'browser-test-server.mjs')],
+                {
+                    cwd: project,
+                    env: {
+                        ...process.env,
+                        PORT: String(port),
+                        DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
+                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                        NEXT_TELEMETRY_DISABLED: '1',
+                    },
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                },
+            );
+            child.stdout?.on('data', (chunk: Buffer) => {
+                logs += chunk.toString();
+            });
+            child.stderr?.on('data', (chunk: Buffer) => {
+                logs += chunk.toString();
+            });
+            await waitForApp(base, child, () => logs);
+            browser = await chromium.launch();
+            const page = await browser.newPage({
+                viewport: { width: 1280, height: 900 },
+            });
+            const album = (number: number, title: string) => ({
+                id: id(number),
+                title,
+                artist: 'Radiohead',
+                year: '2000',
+                credits: [{ id: id(90), name: 'Radiohead', joinPhrase: '' }],
+                formats: ['cd'],
+            });
+            await page.route('**/*', (route) =>
+                new URL(route.request().url()).origin === base
+                    ? route.continue()
+                    : route.abort(),
+            );
+            await page.route('**/api/**', (route) =>
+                route.fulfill({ status: 503, json: { error: 'Offline' } }),
+            );
+            await page.route(`**/api/library/${id(1)}`, (route) =>
+                route.fulfill({ json: album(1, 'Kid A') }),
+            );
+            await page.route(`**/api/wishlist/${id(1)}`, (route) =>
+                route.fulfill({ json: null }),
+            );
+            await page.route(`**/api/albums/${id(1)}/editions`, (route) =>
+                route.fulfill({
+                    json: { album: null, userFormats: [], editions: [] },
+                }),
+            );
+            let state: 'loading' | 'error' | 'empty' | 'data' = 'data';
+            let releaseLoad = () => {};
+            let loadStarted = () => {};
+            await page.route('**/api/albums/*/artwork?*', (route) =>
+                route.fulfill({ contentType: 'image/png', body: pixel }),
+            );
+            await page.route(/\/api\/(library|wishlist)$/u, async (route) => {
+                if (state === 'loading')
+                    await new Promise<void>((resolveLoad) => {
+                        releaseLoad = resolveLoad;
+                        loadStarted();
+                    });
+                if (state === 'error') {
+                    await route.fulfill({
+                        status: 500,
+                        json: { error: 'List unavailable. Please retry.' },
+                    });
+                } else {
+                    const wishlist = route.request().url().endsWith('wishlist');
+                    await route.fulfill({
+                        json:
+                            state === 'empty'
+                                ? []
+                                : [
+                                      album(10, 'Another album'),
+                                      {
+                                          ...album(1, 'Kid A'),
+                                          formats: wishlist ? [] : ['vinyl'],
+                                      },
+                                      {
+                                          ...album(1, 'Kid A'),
+                                          editionId:
+                                              '10000000-0000-4000-8000-000000000100',
+                                          editionName: 'Deluxe',
+                                          formats: ['digital'],
+                                      },
+                                      album(
+                                          11,
+                                          'AnExtraordinarilyLongUnbrokenAlbumTitleToTestNarrowScreens',
+                                      ),
+                                  ],
+                    });
+                }
+            });
+            for (const [path, list] of [
+                ['', 'Library'],
+                ['/wishlist', 'Wishlist'],
+            ] as const) {
+                await page.setViewportSize({ width: 1280, height: 900 });
+                state = 'loading';
+                const pendingLoad = new Promise<void>((resolveLoad) => {
+                    loadStarted = resolveLoad;
+                });
+                await page.goto(`${base}${path}`);
+                await page
+                    .getByRole('status')
+                    .getByText(`Loading ${list}...`)
+                    .waitFor();
+                await pendingLoad;
+                state = 'data';
+                releaseLoad();
+                const cards = page
+                    .getByRole('list', { name: `${list} albums` })
+                    .getByRole('listitem');
+                await cards.nth(2).waitFor();
+                assert.equal(await cards.count(), 3);
+                assert.match(
+                    await cards.nth(0).innerText(),
+                    /Another album.*CD.*Radiohead.*2000/su,
+                );
+                assert.match(
+                    await cards.nth(1).innerText(),
+                    wishlistFormat(list),
+                );
+                assert.match(
+                    await cards.nth(2).innerText(),
+                    /AnExtraordinarilyLongUnbrokenAlbumTitle/u,
+                );
+                const artwork = cards.first().locator('img');
+                await artwork.waitFor();
+                assert.equal(await artwork.getAttribute('alt'), '');
+                const image = await artwork.boundingBox();
+                assert.ok(image);
+                assert.ok(Math.abs(image.width - image.height) < 1);
+                for (const width of [1280, 768, 320]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    const first = await cards.nth(0).boundingBox();
+                    const second = await cards.nth(1).boundingBox();
+                    assert.ok(first && second);
+                    if (width > 320) {
+                        assert.equal(first.y, second.y);
+                        assert.ok(second.x > first.x);
+                    } else {
+                        assert.ok(second.y > first.y);
+                    }
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                }
+                await page.evaluate(() => {
+                    document.body.style.zoom = '2';
+                });
+                assert.equal(
+                    await page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <=
+                            window.innerWidth,
+                    ),
+                    true,
+                );
+                await page.evaluate(() => {
+                    document.body.style.zoom = '';
+                });
+                const albumLink = cards
+                    .nth(1)
+                    .getByRole('link', { name: /Kid A/u });
+                await albumLink.focus();
+                assert.equal(
+                    await albumLink.evaluate(
+                        (element) => getComputedStyle(element).outlineWidth,
+                    ),
+                    '3px',
+                );
+                await page.keyboard.press('Tab');
+                assert.equal(
+                    await cards
+                        .nth(1)
+                        .getByRole('link', { name: 'Radiohead', exact: true })
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await albumLink.focus();
+                await page.keyboard.press('Enter');
+                await page.waitForURL(`**/albums/${id(1)}`);
+                await visible(page, 'heading', 'Kid A');
+
+                state = 'error';
+                await page.goto(`${base}${path}`);
+                await page
+                    .getByRole('alert')
+                    .getByText('List unavailable. Please retry.')
+                    .waitFor();
+                state = 'empty';
+                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('heading', {
+                        name: `Your ${list.toLowerCase()} is empty`,
+                    })
+                    .waitFor();
+                await page
+                    .getByRole('link', { name: 'Search albums' })
+                    .waitFor();
+            }
+        } finally {
+            await browser?.close();
+            if (child) await stopApp(child, () => logs);
+            await rm(directory, { recursive: true, force: true });
+        }
+    },
+);
+
+function wishlistFormat(list: 'Library' | 'Wishlist') {
+    return list === 'Wishlist'
+        ? /Kid A.*Any format.*Deluxe · Digital.*Radiohead.*2000/su
+        : /Kid A.*Vinyl\/LP.*Deluxe · Digital.*Radiohead.*2000/su;
+}
+
+test(
     'album search works in the application with isolated catalog services',
     { timeout: 180_000 },
     async (t) => {

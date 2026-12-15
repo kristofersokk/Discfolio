@@ -86,14 +86,14 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
     }
     return (
         <ul
-            className='results'
+            className='results collection-grid'
             aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
         >
             {[...grouped.values()].map((entries) => {
                 const album = entries[0]!;
                 return (
                     <li key={album.id}>
-                        <div className='album-card'>
+                        <div className='album-card collection-card'>
                             <AlbumArtwork
                                 id={album.id}
                                 saved
