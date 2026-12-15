@@ -39,12 +39,18 @@ export function AlbumDetail({
     const [attempt, setAttempt] = useState(0);
     const [saved, setSaved] = useState(false);
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
+    const [savedFormats, setSavedFormats] = useState<OwnedFormat[]>([]);
     const [wished, setWished] = useState(false);
     const [removeWishOnSave, setRemoveWishOnSave] = useState(false);
     const [wishStatusUnknown, setWishStatusUnknown] = useState(false);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
     const [userFormats, setUserFormats] = useState<OwnedFormat[]>([]);
     const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
+    const [savedDesiredFormats, setSavedDesiredFormats] = useState<
+        OwnedFormat[]
+    >([]);
+    const ownedForm = useRef<HTMLFormElement>(null);
+    const wishForm = useRef<HTMLFormElement>(null);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
     const [saveError, setSaveError] = useState('');
@@ -98,10 +104,12 @@ export function AlbumDetail({
                 if (controller.signal.aborted) return;
                 setSaved(savedAlbum !== null);
                 setFormats(savedAlbum?.formats ?? []);
+                setSavedFormats(savedAlbum?.formats ?? []);
                 setWished(wishedAlbum !== null);
                 setWishStatusUnknown(false);
                 setRemoveWishOnSave(false);
                 setDesiredFormats(wishedAlbum?.formats ?? []);
+                setSavedDesiredFormats(wishedAlbum?.formats ?? []);
                 setEditions(namedResult.data.editions);
                 setUserFormats(namedResult.data.userFormats);
                 if (savedAlbum) {
@@ -191,6 +199,7 @@ export function AlbumDetail({
                 );
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
+            setSavedFormats(result?.formats ?? []);
             if (result) setAlbum((current) => current ?? result);
             else if (change.data.confirmRemoval) {
                 setEditions([]);
@@ -234,10 +243,12 @@ export function AlbumDetail({
                     }
                     setWished(currentWish !== null);
                     setDesiredFormats(currentWish?.formats ?? []);
+                    setSavedDesiredFormats(currentWish?.formats ?? []);
                     if (currentWish) throw removalError;
                 }
                 setWished(false);
                 setDesiredFormats([]);
+                setSavedDesiredFormats([]);
                 setRemoveWishOnSave(false);
                 setWishMessage('Album removed from Wishlist.');
             }
@@ -425,6 +436,7 @@ export function AlbumDetail({
             );
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
+            setSavedDesiredFormats(result?.formats ?? []);
             if (!result) setRemoveWishOnSave(false);
             if (result) setAlbum((current) => current ?? result);
             else if (
@@ -507,6 +519,51 @@ export function AlbumDetail({
                         />
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
+                    <div
+                        className='album-collection-status'
+                        aria-label='Standard edition collection status'
+                    >
+                        <div>
+                            <p>
+                                {saved
+                                    ? `In your Library: ${savedFormats.map((format) => formatLabels[format]).join(', ')}`
+                                    : 'Not in your Library'}
+                            </p>
+                            <button
+                                type='button'
+                                className='button secondary-button'
+                                disabled={saving || wishStatusUnknown}
+                                onClick={() =>
+                                    ownedForm.current
+                                        ?.querySelector('input')
+                                        ?.focus()
+                                }
+                            >
+                                {saved ? 'Edit Library' : 'Manage Library'}
+                            </button>
+                        </div>
+                        <div>
+                            <p>
+                                {wishStatusUnknown
+                                    ? 'Wishlist status unknown. Reload to check.'
+                                    : wished
+                                      ? `In your Wishlist: ${savedDesiredFormats.length ? savedDesiredFormats.map((format) => formatLabels[format]).join(', ') : 'Any format'}`
+                                      : 'Not in your Wishlist'}
+                            </p>
+                            <button
+                                type='button'
+                                className='button secondary-button'
+                                disabled={saving || wishStatusUnknown}
+                                onClick={() =>
+                                    wishForm.current
+                                        ?.querySelector('input')
+                                        ?.focus()
+                                }
+                            >
+                                {wished ? 'Edit Wishlist' : 'Manage Wishlist'}
+                            </button>
+                        </div>
+                    </div>
                     {hasSavedEntry && (
                         <div className='collection-form'>
                             <button
@@ -540,7 +597,11 @@ export function AlbumDetail({
                             if (Array.isArray(result)) setUserFormats(result);
                         }}
                     />
-                    <form className='collection-form' onSubmit={save}>
+                    <form
+                        ref={ownedForm}
+                        className='collection-form'
+                        onSubmit={save}
+                    >
                         <fieldset disabled={saving || wishStatusUnknown}>
                             <legend>
                                 {saved
@@ -608,7 +669,11 @@ export function AlbumDetail({
                             </p>
                         )}
                     </form>
-                    <form className='collection-form' onSubmit={saveWish}>
+                    <form
+                        ref={wishForm}
+                        className='collection-form'
+                        onSubmit={saveWish}
+                    >
                         <fieldset disabled={saving || wishStatusUnknown}>
                             <legend>
                                 {wished
