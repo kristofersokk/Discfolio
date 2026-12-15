@@ -2,7 +2,7 @@
 @import './theme.css';
 
 :focus-visible {
-    outline: 3px solid var(--color-accent);
+    outline: 3px solid var(--color-brand);
     outline-offset: 3px;
 }
 
@@ -51,7 +51,7 @@ nav[aria-label='Main navigation'] a {
 nav[aria-label='Main navigation'] a:hover,
 nav[aria-label='Main navigation'] a[aria-current='page'] {
     background: var(--color-background);
-    color: var(--color-accent);
+    color: var(--color-brand);
 }
 .main-content {
     width: 100%;
@@ -68,7 +68,7 @@ h2 {
     font-weight: 600;
 }
 .eyebrow {
-    color: var(--color-accent);
+    color: var(--color-brand);
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.12em;
@@ -83,14 +83,14 @@ h2 {
 }
 .empty-state p,
 .muted {
-    color: var(--color-muted);
+    color: var(--color-muted-foreground);
 }
 .empty-state p {
     margin: 0.5rem 0 1.25rem;
 }
 .button {
-    background: var(--color-accent);
-    border: 1px solid var(--color-accent);
+    background: var(--color-brand);
+    border: 1px solid var(--color-brand);
     border-radius: 0.4rem;
     color: var(--color-background);
     cursor: pointer;
@@ -107,12 +107,12 @@ h2 {
 }
 .secondary-button {
     background: transparent;
-    border: 1px solid var(--color-muted);
+    border: 1px solid var(--color-input);
     color: var(--color-foreground);
 }
 .secondary-button[aria-pressed='true'] {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
+    background: var(--color-brand);
+    border-color: var(--color-brand);
     color: var(--color-background);
 }
 .search-form {
@@ -131,7 +131,7 @@ h2 {
 .search-field input,
 .search-field select {
     background: var(--color-surface);
-    border: 1px solid var(--color-muted);
+    border: 1px solid var(--color-input);
     border-radius: 0.4rem;
     color: var(--color-foreground);
     padding: 0.7rem 0.8rem;
@@ -161,7 +161,7 @@ h2 {
     position: relative;
 }
 .album-card:hover {
-    border-color: var(--color-accent);
+    border-color: var(--color-brand);
 }
 .clickable-card {
     cursor: pointer;
@@ -185,7 +185,7 @@ h2 {
     align-items: center;
     background: var(--color-background);
     border: 1px solid var(--color-border);
-    color: var(--color-muted);
+    color: var(--color-muted-foreground);
     display: flex;
     flex: 0 0 auto;
     font-size: 0.7rem;
@@ -210,7 +210,7 @@ h2 {
     margin-top: 1rem;
 }
 .back-link {
-    color: var(--color-accent);
+    color: var(--color-brand);
 }
 .artist-credit-link {
     text-decoration: underline;
@@ -243,7 +243,7 @@ h2 {
     gap: 0.4rem;
 }
 .format-options input {
-    accent-color: var(--color-accent);
+    accent-color: var(--color-brand);
     height: 1.2rem;
     width: 1.2rem;
 }

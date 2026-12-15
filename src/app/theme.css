@@ -1,12 +1,56 @@
-@theme {
-    --color-background: #171d19;
-    --color-surface: #242d27;
-    --color-foreground: #f5f2e8;
-    --color-muted: #b7c2b9;
-    --color-accent: #e8c986;
-    --color-border: #415047;
+:root {
+    --background: #171d19;
+    --surface: #242d27;
+    --foreground: #f5f2e8;
+    --brand: #e8c986;
+    --muted: var(--surface);
+    --muted-foreground: #b7c2b9;
+    --accent: #415047;
+    --accent-foreground: var(--foreground);
+    --primary: var(--brand);
+    --primary-foreground: var(--background);
+    --secondary: #415047;
+    --secondary-foreground: var(--foreground);
+    --card: var(--surface);
+    --card-foreground: var(--foreground);
+    --popover: var(--surface);
+    --popover-foreground: var(--foreground);
+    --destructive: #7f1d1d;
+    --destructive-foreground: var(--foreground);
+    --border: #415047;
+    --input: #b7c2b9;
+    --ring: var(--brand);
+    --radius: 0.4rem;
 }
 
 @theme inline {
+    --color-background: var(--background);
+    --color-surface: var(--surface);
+    --color-foreground: var(--foreground);
+    --color-brand: var(--brand);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
     --font-sans: var(--font-inter);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
 }
