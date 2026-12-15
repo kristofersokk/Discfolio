@@ -88,7 +88,8 @@ workflows remain. Accounts and shared libraries are out of scope.
   Its selections record interest without defining whether one or all formats
   are required. Re-adding an existing wish opens its selections for editing.
 - An edition can be in both lists, and a desired format can already be owned.
-  Ownership does not automatically remove or change a wish.
+  Ownership does not automatically remove or change a wish; when marking a
+  wishlisted edition as owned, offer to remove it from the wishlist.
 
 ### Persistence and offline use
 

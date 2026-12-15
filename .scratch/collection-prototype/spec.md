@@ -137,6 +137,7 @@ with Search and Wishlist accessible from the sidebar.
 108. As a collector, I want partial or failed catalog loading distinguished from confirmed absence, so that I am not misled about saved-only albums.
 109. As a collector, I want artist-page failures and retries clearly presented, so that I can distinguish an outage from an empty discography.
 110. As a collector, I want artists identified by their catalog IDs rather than names alone, so that similarly named artists remain distinct.
+111. As a collector, I want an option to remove an edition from my wishlist when I mark it as owned, so that I can clear a wish I no longer need.
 
 ## Implementation Decisions
 
@@ -163,6 +164,10 @@ with Search and Wishlist accessible from the sidebar.
   of each kind per edition. Library entries require at least one owned format.
   An empty desired-format selection means any format; do not infer automatic
   fulfillment from the selected formats.
+- When marking a wishlisted edition as owned, offer an explicit option to
+  remove that edition from the wishlist. Leave the wish unchanged unless the
+  collector chooses removal, and do not remove it if saving ownership fails.
+  Other editions' wishes remain unchanged.
 - Search has Album and Artist tabs, defaulting to Album. Album search supports
   partial artist and album words together in either order; advanced fields
   separate them. Artist search matches partial names and aliases and shows
@@ -234,8 +239,9 @@ with Search and Wishlist accessible from the sidebar.
   matches, release reassignment, unknown and manually corrected format
   evidence, and saving without selecting an individual release.
 - Cover multiple owned and desired formats, duplicate additions, both-list
-  membership, already-owned wishes, independent removal, and the final-entry
-  warning and cleanup. Verify persistence across restart, offline editing,
+  membership, already-owned wishes, optional wishlist removal when marking
+  an edition owned, independent removal, and the final-entry warning and
+  cleanup. Verify persistence across restart, offline editing,
   artwork caching boundaries, and manual corrections surviving refresh.
 - Keep focused lower-level tests where they provide meaningful coverage of
   failure cases or migrations. Existing Node tests provide prior art for
