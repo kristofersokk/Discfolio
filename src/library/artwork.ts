@@ -10,9 +10,16 @@ import { LibraryError } from './store.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ARTWORK_URL = 'https://coverartarchive.org/';
+const GROUP_ARTWORK_TIMEOUT = 8000;
 
 type Artwork = { contentType: string; data: string };
 type ArtworkResult = { artwork: Artwork | null; failed: boolean };
+
+export class ArtworkUnavailableError extends Error {
+    constructor() {
+        super('Artwork could not be loaded. Please retry.');
+    }
+}
 
 async function readImage(response: Response): Promise<Buffer | null> {
     if (!response.body) return null;
@@ -104,16 +111,22 @@ export async function albumArtwork(
                 return { contentType: stored.contentType, data: stored.data };
         }
         const releaseSignal = AbortSignal.timeout(1500);
+        let failed = false;
         for (const source of sources) {
             const stored = cached.find((item) => item.source === source.key);
             if (stored)
                 return { contentType: stored.contentType, data: stored.data };
             const signal =
                 source.key === `group:${id}`
-                    ? AbortSignal.timeout(1500)
+                    ? AbortSignal.timeout(GROUP_ARTWORK_TIMEOUT)
                     : releaseSignal;
-            if (signal.aborted) continue;
-            const { artwork: result } = await fetchArtwork(source.path, signal);
+            if (signal.aborted) {
+                failed = true;
+                continue;
+            }
+            const { artwork: result, failed: sourceFailed } =
+                await fetchArtwork(source.path, signal);
+            failed ||= sourceFailed;
             if (!result) continue;
             const current = await orm.em
                 .fork()
@@ -127,6 +140,7 @@ export async function albumArtwork(
             });
             return result;
         }
+        if (failed) throw new ArtworkUnavailableError();
         return null;
     } finally {
         await orm.close();

@@ -42,7 +42,11 @@ export function AlbumArtwork({
                             source,
                             url: null,
                             error:
-                                response.status === 404 ? 'missing' : 'storage',
+                                response.status === 404
+                                    ? 'missing'
+                                    : response.status === 503
+                                      ? 'network'
+                                      : 'storage',
                         });
                     return;
                 }
