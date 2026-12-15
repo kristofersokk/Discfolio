@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album, Artist } from '../../catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
+import { Button } from '../../components/ui/button';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
 import { isCardInteractiveTarget } from '../card-navigation';
@@ -284,13 +285,13 @@ export function AlbumSearch() {
                     </div>
                 )}
                 <div className='search-actions'>
-                    <button
-                        className='button'
+                    <Button
+                        className='button h-auto text-base'
                         type='submit'
                         disabled={!hasTerms}
                     >
                         Search
-                    </button>
+                    </Button>
                     {tab === 'album' && (
                         <button
                             className='button secondary-button'
