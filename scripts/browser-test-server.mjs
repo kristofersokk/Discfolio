@@ -12,10 +12,24 @@ const app = next({
 });
 await app.prepare();
 const server = createServer(app.getRequestHandler());
+const upgradedSockets = new Set();
+server.on('upgrade', (_request, socket) => {
+    upgradedSockets.add(socket);
+    socket.on('close', () => {
+        upgradedSockets.delete(socket);
+    });
+});
 server.listen(port, hostname);
 
 process.on('SIGTERM', () => {
     server.close(() => {
-        void app.close().finally(() => process.exit());
+        void app.close().then(
+            () => process.exit(0),
+            (error) => {
+                console.error('Failed to close test application:', error);
+                process.exit(1);
+            },
+        );
     });
+    for (const socket of upgradedSockets) socket.destroy();
 });

@@ -96,6 +96,32 @@ async function waitForApp(
     throw new Error(`Test application did not become ready:\n${logs()}`);
 }
 
+async function stopApp(child: ChildProcess, logs: () => string) {
+    if (child.exitCode !== null || child.signalCode !== null)
+        throw new Error(`Test application already exited:\n${logs()}`);
+    const exited = once(child, 'exit');
+    if (!child.kill()) throw new Error('Could not stop test application');
+    try {
+        await Promise.race([
+            exited,
+            once(AbortSignal.timeout(10_000), 'abort').then(() => {
+                throw new Error(`Test application did not exit:\n${logs()}`);
+            }),
+        ]);
+        if (child.exitCode !== 0 && child.signalCode !== 'SIGTERM')
+            throw new Error(`Test application failed to stop:\n${logs()}`);
+    } catch (error) {
+        if (child.exitCode === null && child.signalCode === null) {
+            if (!child.kill('SIGKILL'))
+                throw new Error('Could not kill test application', {
+                    cause: error,
+                });
+            await exited;
+        }
+        throw error;
+    }
+}
+
 async function visible(
     page: Page,
     role: 'heading' | 'link' | 'button',
@@ -630,9 +656,7 @@ test(
                         .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
                         .waitFor();
 
-                    const exited = once(child!, 'exit');
-                    child!.kill();
-                    await exited;
+                    await stopApp(child!, () => logs);
                     child = startApp();
                     attachLogs(child);
                     await waitForApp(base, child, () => logs);
@@ -767,9 +791,7 @@ test(
                         /Kid A.*CD, Vinyl\/LP/su,
                     );
 
-                    const exited = once(child!, 'exit');
-                    child!.kill();
-                    await exited;
+                    await stopApp(child!, () => logs);
                     child = startApp();
                     attachLogs(child);
                     await waitForApp(base, child, () => logs);
@@ -1216,11 +1238,8 @@ test(
             await context.close();
         } finally {
             await browser?.close();
-            if (child && child.exitCode === null) {
-                const exited = once(child, 'exit');
-                child.kill();
-                await exited;
-            }
+            if (child && child.exitCode === null && child.signalCode === null)
+                await stopApp(child, () => logs);
             await new Promise<void>((resolveClose, reject) =>
                 catalog.close((error) =>
                     error ? reject(error) : resolveClose(),
