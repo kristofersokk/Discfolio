@@ -13,6 +13,7 @@ import {
     type OwnedFormat,
 } from '../../../library/schemas';
 import { readLibraryResponse } from '../../library-response';
+import { requestCollectionCountRefresh } from '../../collection-counts';
 import { FormatEvidence } from './format-evidence';
 import { AlbumArtwork } from '../../album-artwork';
 
@@ -73,6 +74,12 @@ async function submitChange(
         .safeParse(await readLibraryResponse(response, 'Editions'));
     if (!result.success)
         throw new Error('Editions returned an invalid response. Please retry.');
+    if (
+        parsed.data.action === 'remove' ||
+        ((parsed.data.action === 'create' || parsed.data.action === 'save') &&
+            result.data !== null)
+    )
+        requestCollectionCountRefresh();
     return result.data;
 }
 
@@ -399,6 +406,7 @@ function EditionEditor({
                     onUpdate(current, edition.id);
                     setDesired(current.wishlistFormats ?? []);
                     if (current.wishlistFormats !== null) throw removalError;
+                    requestCollectionCountRefresh();
                 }
                 setDesired([]);
                 setRemoveWishOnSave(false);
