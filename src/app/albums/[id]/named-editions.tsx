@@ -12,6 +12,7 @@ import {
     type OwnedFormat,
 } from '../../../library/schemas';
 import { readLibraryResponse } from '../../library-response';
+import { FormatEvidence } from './format-evidence';
 
 type List = 'library' | 'wishlist';
 
@@ -79,12 +80,14 @@ export function NamedEditions({
     setEditions,
     standardSaved,
     standardWished,
+    onAlbumRemoved,
 }: {
     id: string;
     editions: NamedEdition[];
     setEditions: Dispatch<SetStateAction<NamedEdition[]>>;
     standardSaved: boolean;
     standardWished: boolean;
+    onAlbumRemoved: () => void;
 }) {
     const [name, setName] = useState('');
     const [list, setList] = useState<List>('library');
@@ -97,6 +100,7 @@ export function NamedEditions({
     const [message, setMessage] = useState('');
 
     function update(edition: NamedEdition | null, editionId: string) {
+        if (edition === null) onAlbumRemoved();
         setEditions((current) =>
             edition === null
                 ? []
@@ -329,6 +333,17 @@ function EditionEditor({
             aria-label={`${edition.name} edition`}
         >
             <h2>{edition.name}</h2>
+            <FormatEvidence
+                albumId={albumId}
+                editionId={edition.id}
+                formats={edition.userFormats}
+                enabled
+                disabled={busy}
+                onBusyChange={setBusy}
+                onSaved={(result) => {
+                    if (!Array.isArray(result)) onUpdate(result, edition.id);
+                }}
+            />
             <form
                 className='collection-form'
                 onSubmit={(event) => {

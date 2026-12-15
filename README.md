@@ -26,6 +26,9 @@ Wishlist entries remain independent of ownership, including for owned formats.
 Named editions can be created without selecting a release, renamed across both
 lists, and saved with independent formats. Names are unique within each album
 ignoring case and surrounding whitespace.
+For saved albums, personal released-format evidence can be edited per edition
+independently of Library and Wishlist selections. Missing evidence means unknown,
+and a known release does not imply current availability.
 Digital means owned or downloaded music, not streaming access alone. Saved
 album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
@@ -129,7 +132,7 @@ The Library and Wishlist store album metadata, album artist credits, and
 standard and named editions with owned and desired formats locally. Unlisted
 edition metadata remains while another edition of the album is saved. Removing
 an album's final entry from either list deletes that metadata after confirmation.
-Apply the `003-create-named-editions` migration to existing databases before
+Apply the `004-add-format-evidence` migration to existing databases before
 using this version; existing Library and Wishlist entries are preserved.
 
 Define entities with MikroORM's `defineEntity` and register them in

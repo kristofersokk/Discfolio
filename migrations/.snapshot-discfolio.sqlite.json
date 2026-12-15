@@ -89,6 +89,23 @@
                     "enumItems": [],
                     "mappedType": "text"
                 },
+                "user_formats": {
+                    "name": "user_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "'[]'",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
+                },
                 "wishlist_formats": {
                     "name": "wishlist_formats",
                     "type": "json",
@@ -217,6 +234,23 @@
                     "collation": null,
                     "enumItems": [],
                     "mappedType": "text"
+                },
+                "user_formats": {
+                    "name": "user_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "'[]'",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
                 },
                 "year": {
                     "name": "year",

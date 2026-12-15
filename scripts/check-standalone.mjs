@@ -10,6 +10,7 @@ import { createDatabaseConfig } from '../src/db/config.ts';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
+import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -66,6 +67,10 @@ try {
                 {
                     name: '003-create-named-editions',
                     class: Migration003CreateNamedEditions,
+                },
+                {
+                    name: '004-add-format-evidence',
+                    class: Migration004AddFormatEvidence,
                 },
             ],
         },
@@ -140,9 +145,23 @@ try {
     });
     assert.equal(response.status, 200);
     const edition = await response.json();
+    response = await fetch(`${base}/api/albums/${id}/editions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            action: 'evidence',
+            id: edition.id,
+            formats: ['cassette'],
+        }),
+    });
+    assert.equal(response.status, 200);
     await stop();
     await close(catalog);
     await start();
+    response = await fetch(`${base}/api/albums/${id}/editions`);
+    assert.deepEqual((await response.json()).editions[0].userFormats, [
+        'cassette',
+    ]);
     response = await fetch(`${base}/api/library`);
     assert.equal(response.status, 200);
     const albums = await response.json();

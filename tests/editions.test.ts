@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
 import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
+import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { GET, POST } from '../src/app/api/albums/[id]/editions/route.ts';
 import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
 import { createDatabaseConfig } from '../src/db/config.ts';
@@ -66,6 +67,10 @@ test('named editions can be saved without a release and names cannot conflict', 
                         name: '003-create-named-editions',
                         class: Migration003CreateNamedEditions,
                     },
+                    {
+                        name: '004-add-format-evidence',
+                        class: Migration004AddFormatEvidence,
+                    },
                 ],
             },
         });
@@ -83,6 +88,20 @@ test('named editions can be saved without a release and names cannot conflict', 
                     'insert into standard_editions (album_id, formats) values (?, ?)',
                     [id, '["cd"]'],
                 );
+            await orm.migrator.up({ to: '003-create-named-editions' });
+            await orm.em
+                .getConnection()
+                .execute(
+                    'insert into named_editions (id, album_id, name, normalized_name, library_formats, wishlist_formats) values (?, ?, ?, ?, ?, ?)',
+                    [
+                        '00000000-0000-0000-0000-000000000099',
+                        id,
+                        'Legacy',
+                        'legacy',
+                        null,
+                        null,
+                    ],
+                );
             await orm.migrator.up();
         } finally {
             await orm.close();
@@ -98,6 +117,65 @@ test('named editions can be saved without a release and names cannot conflict', 
         const result = await created.json();
         assert.equal(result.name, 'Deluxe');
         assert.deepEqual(result.wishlistFormats, []);
+        const evidence = await change({
+            action: 'evidence',
+            id: result.id,
+            formats: ['cassette'],
+        });
+        assert.equal(evidence.status, 200);
+        assert.deepEqual((await evidence.json()).userFormats, ['cassette']);
+        const loaded = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(
+            loaded.editions.find(
+                (item: { id: string }) => item.id === result.id,
+            ).userFormats,
+            ['cassette'],
+        );
+        assert.deepEqual(
+            loaded.editions.find(
+                (item: { id: string }) => item.id === result.id,
+            ).wishlistFormats,
+            [],
+        );
+        assert.deepEqual(loaded.userFormats, []);
+        assert.deepEqual(
+            loaded.editions.find(
+                (item: { name: string }) => item.name === 'Legacy',
+            ).userFormats,
+            [],
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'evidence',
+                    id: result.id,
+                    formats: ['sacd'],
+                })
+            ).status,
+            400,
+        );
+        assert.equal(
+            (
+                await change({
+                    action: 'evidence',
+                    id: result.id,
+                    formats: ['cd', 'cd'],
+                })
+            ).status,
+            400,
+        );
+        assert.equal(
+            (await change({ action: 'evidence', id: null, formats: ['vinyl'] }))
+                .status,
+            200,
+        );
+        assert.deepEqual(
+            (await (await GET(new Request('http://localhost'), context)).json())
+                .userFormats,
+            ['vinyl'],
+        );
         assert.equal(
             (
                 await change({
@@ -285,6 +363,15 @@ test('named editions can be saved without a release and names cannot conflict', 
                     item.id === result.id && item.name === 'Remastered',
             ),
         );
+        assert.deepEqual(
+            (
+                await (
+                    await GET(new Request('http://localhost'), context)
+                ).json()
+            ).editions.find((item: { id: string }) => item.id === result.id)
+                .userFormats,
+            ['cassette'],
+        );
         const standardRemoval = await updateLibrary(
             new Request('http://localhost', {
                 method: 'PUT',
@@ -319,7 +406,12 @@ test('named editions can be saved without a release and names cannot conflict', 
         );
         assert.deepEqual(
             await (await GET(new Request('http://localhost'), context)).json(),
-            { album: null, editions: [] },
+            { album: null, userFormats: [], editions: [] },
+        );
+        assert.equal(
+            (await change({ action: 'evidence', id: null, formats: ['cd'] }))
+                .status,
+            409,
         );
         const recreated = await change({
             action: 'create',
