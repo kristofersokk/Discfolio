@@ -16,6 +16,8 @@ import { Migration003CreateNamedEditions } from '../migrations/003-create-named-
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
+import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
+import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -475,6 +477,15 @@ test(
                 return;
             }
             if (url.pathname.endsWith('/release')) {
+                if (url.searchParams.has('release-group')) {
+                    response.end(
+                        JSON.stringify({
+                            'release-count': 1,
+                            releases: [{ status: 'Official' }],
+                        }),
+                    );
+                    return;
+                }
                 releaseRequests += 1;
                 if (
                     failReleasePages ||
@@ -659,6 +670,14 @@ test(
                         {
                             name: '006-cache-artwork',
                             class: Migration006CacheArtwork,
+                        },
+                        {
+                            name: '007-save-album-eligibility',
+                            class: Migration007SaveAlbumEligibility,
+                        },
+                        {
+                            name: '008-bind-refresh-progress',
+                            class: Migration008BindRefreshProgress,
                         },
                     ],
                 },
@@ -2777,6 +2796,14 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
+                    const cursorKey = `discfolio-refresh:${id(11)}`;
+                    const cursor = await page.evaluate(
+                        (key) =>
+                            JSON.parse(sessionStorage.getItem(key) ?? 'null'),
+                        cursorKey,
+                    );
+                    assert.equal(cursor.phase, 'releases');
+                    assert.equal(cursor.offset, 1);
                     await page
                         .getByRole('region', { name: 'Catalog releases' })
                         .getByRole('heading', { name: 'Updated release' })
@@ -2806,6 +2833,16 @@ test(
                         .waitFor({ timeout: 30_000 });
                     await page.reload();
                     await visible(page, 'heading', 'Refresh album');
+                    assert.equal(
+                        await page.evaluate(
+                            (key) =>
+                                JSON.parse(
+                                    sessionStorage.getItem(key) ?? 'null',
+                                ).offset,
+                            cursorKey,
+                        ),
+                        1,
+                    );
                     assert.equal(
                         await wish.getByLabel('Cassette').isChecked(),
                         true,

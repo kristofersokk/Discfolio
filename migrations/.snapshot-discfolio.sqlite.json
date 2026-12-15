@@ -2,6 +2,373 @@
     "namespaces": [],
     "tables": [
         {
+            "name": "album_refresh_progress",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "token": {
+                    "name": "token",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id"],
+                    "composite": false,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "album_refresh_progress_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "album_refresh_progress_album_id_foreign",
+                    "localTableName": "album_refresh_progress",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "updateRule": "cascade",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
+            "name": "cached_artwork",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "content_type": {
+                    "name": "content_type",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "data": {
+                    "name": "data",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "source": {
+                    "name": "source",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id", "source"],
+                    "composite": true,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "cached_artwork_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "cached_artwork_album_id_foreign",
+                    "localTableName": "cached_artwork",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "updateRule": "cascade",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
+            "name": "catalog_releases",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "country": {
+                    "name": "country",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "date": {
+                    "name": "date",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "edition_id": {
+                    "name": "edition_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "formats": {
+                    "name": "formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
+                },
+                "id": {
+                    "name": "id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "standard": {
+                    "name": "standard",
+                    "type": "integer",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "0",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "integer"
+                },
+                "status": {
+                    "name": "status",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": true,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "title": {
+                    "name": "title",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "uncertain": {
+                    "name": "uncertain",
+                    "type": "integer",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "1",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "integer"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id"],
+                    "composite": false,
+                    "constraint": false,
+                    "keyName": "catalog_releases_album_id_index",
+                    "primary": false,
+                    "unique": false
+                },
+                {
+                    "columnNames": ["id"],
+                    "composite": false,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "catalog_releases_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "catalog_releases_album_id_foreign",
+                    "localTableName": "catalog_releases",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "updateRule": "cascade",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
             "name": "named_editions",
             "columns": {
                 "album_id": {
@@ -20,6 +387,23 @@
                     "collation": null,
                     "enumItems": [],
                     "mappedType": "text"
+                },
+                "catalog_formats": {
+                    "name": "catalog_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "'[]'",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
                 },
                 "id": {
                     "name": "id",
@@ -165,6 +549,69 @@
             "comment": null
         },
         {
+            "name": "saved_album_eligibility",
+            "columns": {
+                "album_id": {
+                    "name": "album_id",
+                    "type": "text",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": true,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "text"
+                },
+                "eligible": {
+                    "name": "eligible",
+                    "type": "integer",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": null,
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "integer"
+                }
+            },
+            "indexes": [
+                {
+                    "columnNames": ["album_id"],
+                    "composite": false,
+                    "constraint": true,
+                    "keyName": "primary",
+                    "primary": true,
+                    "unique": true
+                }
+            ],
+            "checks": [],
+            "triggers": [],
+            "foreignKeys": {
+                "saved_album_eligibility_album_id_foreign": {
+                    "columnNames": ["album_id"],
+                    "constraintName": "saved_album_eligibility_album_id_foreign",
+                    "localTableName": "saved_album_eligibility",
+                    "referencedColumnNames": ["id"],
+                    "referencedTableName": "saved_albums",
+                    "updateRule": "cascade",
+                    "deleteRule": "cascade"
+                }
+            },
+            "comment": null
+        },
+        {
             "name": "saved_albums",
             "columns": {
                 "artist": {
@@ -183,6 +630,23 @@
                     "collation": null,
                     "enumItems": [],
                     "mappedType": "text"
+                },
+                "catalog_formats": {
+                    "name": "catalog_formats",
+                    "type": "json",
+                    "unsigned": false,
+                    "autoincrement": false,
+                    "primary": false,
+                    "nullable": false,
+                    "unique": false,
+                    "length": null,
+                    "precision": null,
+                    "scale": null,
+                    "default": "'[]'",
+                    "comment": null,
+                    "collation": null,
+                    "enumItems": [],
+                    "mappedType": "json"
                 },
                 "credits": {
                     "name": "credits",

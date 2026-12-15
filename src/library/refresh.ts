@@ -1,14 +1,146 @@
+import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { CatalogError, getAlbumForRefresh } from '../catalog/musicbrainz.ts';
+import {
+    browseReleaseEligibilityPage,
+    getAlbumForRefresh,
+} from '../catalog/musicbrainz.ts';
 import { createDatabaseConfig } from '../db/config.ts';
-import { AlbumEntity } from '../db/entities.ts';
+import { AlbumEntity, AlbumRefreshProgressEntity } from '../db/entities.ts';
 import { refreshArtwork } from './artwork.ts';
 import { listCatalogReleases } from './editions.ts';
+import { recordAlbumEligibility } from './eligibility.ts';
 import { LibraryError } from './store.ts';
+import type { RefreshCursor } from './schemas.ts';
 
-export async function refreshSavedAlbum(id: string): Promise<{
-    incomplete: boolean;
-}> {
+async function refreshToken(id: string, token?: string): Promise<string> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        return await orm.em.fork().transactional(async (em) => {
+            const album = await em.getRepository(AlbumEntity).findOne({ id });
+            if (!album)
+                throw new LibraryError(
+                    'Save this album before refreshing it.',
+                    404,
+                );
+            if (token) {
+                const progress = await em
+                    .getRepository(AlbumRefreshProgressEntity)
+                    .findOne({ album: id, token });
+                if (!progress)
+                    throw new LibraryError(
+                        'Refresh progress expired. Please start again.',
+                        409,
+                    );
+                return token;
+            }
+            const next = randomUUID();
+            await em.upsert(AlbumRefreshProgressEntity, { album, token: next });
+            return next;
+        });
+    } finally {
+        await orm.close();
+    }
+}
+
+export async function refreshSavedAlbum(
+    id: string,
+    cursor?: RefreshCursor,
+): Promise<{ incomplete: boolean; next: RefreshCursor | null }> {
+    const token = await refreshToken(id, cursor?.token);
+    if (cursor?.phase === 'album-artwork') {
+        const artwork = await refreshArtwork(id, null, token);
+        const incomplete = cursor.incomplete || artwork.failed;
+        return {
+            incomplete,
+            next: { phase: 'releases', token, offset: 0, incomplete },
+        };
+    }
+    if (cursor?.phase === 'releases') {
+        const page = await listCatalogReleases(id, cursor.offset, true, token);
+        const incomplete = cursor.incomplete || page.incomplete;
+        return {
+            incomplete,
+            next:
+                page.nextOffset === null
+                    ? {
+                          phase: 'eligibility',
+                          token,
+                          offset: 0,
+                          sawPseudo: false,
+                          unknown: false,
+                          incomplete,
+                      }
+                    : {
+                          phase: 'releases',
+                          token,
+                          offset: page.nextOffset,
+                          incomplete,
+                      },
+        };
+    }
+    if (cursor?.phase === 'eligibility') {
+        const page = await browseReleaseEligibilityPage(
+            id,
+            cursor.offset,
+            true,
+        );
+        const sawPseudo = cursor.sawPseudo || page.sawPseudo;
+        const unknown = cursor.unknown || page.unknown;
+        if (page.eligible) await recordAlbumEligibility([], [id], token);
+        else if (page.nextOffset === null && sawPseudo && !unknown)
+            await recordAlbumEligibility([id], [], token);
+        const incomplete =
+            cursor.incomplete ||
+            (page.nextOffset === null && !page.eligible && unknown);
+        return {
+            incomplete,
+            next:
+                !page.eligible && page.nextOffset !== null
+                    ? {
+                          phase: 'eligibility',
+                          token,
+                          offset: page.nextOffset,
+                          sawPseudo,
+                          unknown,
+                          incomplete,
+                      }
+                    : {
+                          phase: 'artwork',
+                          token,
+                          after: 'group',
+                          processed: 0,
+                          incomplete,
+                      },
+        };
+    }
+    if (cursor?.phase === 'artwork') {
+        const artwork = await refreshArtwork(id, cursor.after, token);
+        const incomplete = cursor.incomplete || artwork.failed;
+        if (artwork.nextAfter === null) {
+            const orm = await MikroORM.init(createDatabaseConfig());
+            try {
+                await orm.em.fork().nativeDelete(AlbumRefreshProgressEntity, {
+                    album: id,
+                    token,
+                });
+            } finally {
+                await orm.close();
+            }
+        }
+        return {
+            incomplete,
+            next:
+                artwork.nextAfter === null
+                    ? null
+                    : {
+                          phase: 'artwork',
+                          token,
+                          after: artwork.nextAfter,
+                          processed: cursor.processed + 1,
+                          incomplete,
+                      },
+        };
+    }
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const albums = orm.em.fork().getRepository(AlbumEntity);
@@ -17,31 +149,31 @@ export async function refreshSavedAlbum(id: string): Promise<{
                 'Save this album before refreshing it.',
                 404,
             );
-        const { album: source, creditsComplete } = await getAlbumForRefresh(id);
+        const { album: source, creditsComplete } = await getAlbumForRefresh(
+            id,
+            true,
+        );
         await orm.em.fork().transactional(async (em) => {
             const album = await em.getRepository(AlbumEntity).findOne({ id });
-            if (!album)
-                throw new LibraryError('This album no longer exists.', 404);
-            if (source.title) album.title = source.title;
+            const progress = await em
+                .getRepository(AlbumRefreshProgressEntity)
+                .findOne({ album: id, token });
+            if (!album || !progress)
+                throw new LibraryError(
+                    'Refresh progress expired. Please start again.',
+                    409,
+                );
+            if (source.title.trim()) album.title = source.title;
             if (creditsComplete) album.artist = source.artist;
             if (source.year) album.year = source.year;
             if (creditsComplete) album.credits = source.credits;
             await em.flush();
         });
-        let incomplete = !creditsComplete;
-        try {
-            let offset: number | null = 0;
-            do {
-                const page = await listCatalogReleases(id, offset, true);
-                incomplete ||= page.incomplete;
-                offset = page.nextOffset;
-            } while (offset !== null);
-        } catch (error) {
-            if (!(error instanceof CatalogError)) throw error;
-            incomplete = true;
-        }
-        if (!(await refreshArtwork(id))) incomplete = true;
-        return { incomplete };
+        const incomplete = !creditsComplete || !source.title.trim();
+        return {
+            incomplete,
+            next: { phase: 'album-artwork', token, incomplete },
+        };
     } finally {
         await orm.close();
     }

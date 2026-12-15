@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,8 @@ import { Migration003CreateNamedEditions } from '../migrations/003-create-named-
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
+import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
+import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -82,6 +85,14 @@ try {
                     name: '006-cache-artwork',
                     class: Migration006CacheArtwork,
                 },
+                {
+                    name: '007-save-album-eligibility',
+                    class: Migration007SaveAlbumEligibility,
+                },
+                {
+                    name: '008-bind-refresh-progress',
+                    class: Migration008BindRefreshProgress,
+                },
             ],
         },
     });
@@ -96,6 +107,13 @@ try {
     await close(probe);
     const base = `http://127.0.0.1:${port}`;
     const standalone = resolve('.next', 'standalone');
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+        assert.equal(
+            existsSync(join(standalone, '.data', `discfolio.sqlite${suffix}`)),
+            false,
+            'Standalone output must not include a local collection database.',
+        );
+    }
     async function start() {
         child = spawn(process.execPath, ['server.js'], {
             cwd: standalone,

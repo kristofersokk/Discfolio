@@ -16,6 +16,8 @@ import { Migration003CreateNamedEditions } from '../migrations/003-create-named-
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
+import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
+import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -326,6 +328,14 @@ test(
                         {
                             name: '006-cache-artwork',
                             class: Migration006CacheArtwork,
+                        },
+                        {
+                            name: '007-save-album-eligibility',
+                            class: Migration007SaveAlbumEligibility,
+                        },
+                        {
+                            name: '008-bind-refresh-progress',
+                            class: Migration008BindRefreshProgress,
                         },
                     ],
                 },
@@ -831,6 +841,73 @@ test(
                         oldScroll + 100,
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
+                await page
+                    .getByRole('link', { name: 'Back to search' })
+                    .click();
+                await page.waitForURL(`${base}/search`);
+                await page.route('**/api/artists/*/albums?*', (route) =>
+                    route.fulfill({
+                        status: 503,
+                        json: { error: 'Catalog unavailable. Please retry.' },
+                    }),
+                );
+                await page.goBack();
+                await page
+                    .getByText('Catalog unavailable. Please retry.')
+                    .waitFor();
+                assert.match(
+                    await page.getByRole('status').innerText(),
+                    /incomplete/iu,
+                );
+                assert.equal(await page.getByText('Saved-only').count(), 0);
+                await page.unroute('**/api/artists/*/albums?*');
+                let releaseEligibility = () => {};
+                const eligibilityGate = new Promise<void>((resolve) => {
+                    releaseEligibility = resolve;
+                });
+                await page.route(
+                    '**/api/artists/*/eligibility',
+                    async (route) => {
+                        await eligibilityGate;
+                        await route.fulfill({
+                            status: 500,
+                            json: {
+                                error: 'Eligibility unavailable. Please retry.',
+                            },
+                        });
+                    },
+                );
+                await page.route('**/api/artists/*/albums?*', (route) =>
+                    route.fulfill({
+                        json: {
+                            albums: [],
+                            ineligibleIds: [],
+                            eligibleIds: [],
+                            pseudoOnlyIds: [],
+                            nextOffset: null,
+                            total: 0,
+                        },
+                    }),
+                );
+                await page.goto(`${base}/artists/${artistId}`);
+                await page
+                    .getByText(
+                        'Catalog complete. Checking saved album eligibility...',
+                    )
+                    .waitFor();
+                releaseEligibility();
+                await page
+                    .getByText('Eligibility unavailable. Please retry.')
+                    .waitFor();
+                await page.getByText('Saved collaboration').waitFor();
+                await page
+                    .getByText(
+                        'Catalog complete. Saved album eligibility could not be verified.',
+                    )
+                    .waitFor();
+                assert.equal(await page.getByText('Saved-only').count(), 0);
+                await page.unroute('**/api/artists/*/eligibility');
+                await page.unroute('**/api/artists/*/albums?*');
                 await page.goto(`${base}/artists/${albumId(92)}`);
                 await page
                     .getByText('Namesake album')
@@ -903,6 +980,12 @@ test(
                         .getByRole('alert')
                         .getByText(/HTTP 500/u)
                         .waitFor();
+                    assert.equal(
+                        await offline
+                            .getByText('Pseudo', { exact: true })
+                            .count(),
+                        0,
+                    );
                     assert.match(
                         await offline.getByRole('status').innerText(),
                         /incomplete/iu,
