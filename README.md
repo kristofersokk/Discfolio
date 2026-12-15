@@ -111,10 +111,20 @@ the standalone output before starting the server.
 
 The Tailwind theme lives in [src/app/theme.css](src/app/theme.css) and is
 imported by the global stylesheet. Use its semantic color utilities, such as
-`bg-background`, `bg-surface`, `text-foreground`, `text-muted`, `text-accent`,
-and `border-border`, to keep the interface consistent.
+`bg-background`, `bg-surface`, `bg-muted`, `text-foreground`,
+`text-muted-foreground`, `text-brand`, and `border-border`, to keep the
+interface consistent. Brand emphasis is separate from the `accent` and
+`muted` surface tokens.
 The `font-sans` utility uses Inter, downloaded at build time and self-hosted
 through Next.js. Building requires access to Google Fonts.
+
+## UI components
+
+shadcn/ui uses Base UI primitives and the existing Tailwind theme. Add
+components with `npx shadcn@latest add <component>`; generated source lives in
+`src/components/ui` and is maintained in this repository. Review generated
+source and theme changes before accepting them. Shared class merging lives in
+`src/lib/utils.ts`.
 
 ## Docker
 
