@@ -46,6 +46,6 @@
 | [07: Focus named Edition workflows](./issues/07-focus-named-edition-workflows.md)                | 06             | resolved        |
 | [08: Focus released-Format evidence editing](./issues/08-focus-released-format-evidence.md)      | 06             | resolved        |
 | [09: Make catalog Releases expandable](./issues/09-expandable-catalog-releases.md)               | 06             | resolved        |
-| [10: Animate dynamic lists accessibly](./issues/10-animate-dynamic-lists.md)                     | 04, 05, 07, 09 | ready-for-agent |
+| [10: Animate dynamic lists accessibly](./issues/10-animate-dynamic-lists.md)                     | 04, 05, 07, 09 | claimed         |
 | [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | 06             | needs-triage    |
 | [11: Screen-reader spot-check Album editing](./issues/11-screen-reader-album-dialogs.md)         | None           | needs-triage    |
