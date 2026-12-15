@@ -108,7 +108,7 @@ test(
                 return;
             }
             catalogRequests.push({
-                at: Date.now(),
+                at: performance.now(),
                 path: url.pathname,
                 agent: request.headers['user-agent'],
             });
