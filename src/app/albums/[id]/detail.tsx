@@ -38,6 +38,8 @@ export function AlbumDetail({
     const [saved, setSaved] = useState(false);
     const [formats, setFormats] = useState<OwnedFormat[]>([]);
     const [wished, setWished] = useState(false);
+    const [removeWishOnSave, setRemoveWishOnSave] = useState(false);
+    const [wishStatusUnknown, setWishStatusUnknown] = useState(false);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
     const [userFormats, setUserFormats] = useState<OwnedFormat[]>([]);
     const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
@@ -94,6 +96,8 @@ export function AlbumDetail({
                 setSaved(savedAlbum !== null);
                 setFormats(savedAlbum?.formats ?? []);
                 setWished(wishedAlbum !== null);
+                setWishStatusUnknown(false);
+                setRemoveWishOnSave(false);
                 setDesiredFormats(wishedAlbum?.formats ?? []);
                 setEditions(namedResult.data.editions);
                 setUserFormats(namedResult.data.userFormats);
@@ -166,6 +170,8 @@ export function AlbumDetail({
             return;
         }
         setSaving(true);
+        let ownershipSaved = false;
+        let removalUnconfirmed = false;
         try {
             const response = await fetch(
                 `/api/library/${encodeURIComponent(id)}`,
@@ -176,6 +182,10 @@ export function AlbumDetail({
                 },
             );
             const result = readSavedAlbum(await readLibraryResponse(response));
+            if (!removing && !result)
+                throw new Error(
+                    'Library did not save ownership. Please retry.',
+                );
             setSaved(result !== null);
             setFormats(result?.formats ?? []);
             if (result) setAlbum((current) => current ?? result);
@@ -183,14 +193,61 @@ export function AlbumDetail({
                 setEditions([]);
                 setUserFormats([]);
             }
+            if (!result) setRemoveWishOnSave(false);
+            ownershipSaved = result !== null;
+            if (result && wished && removeWishOnSave && !wishStatusUnknown) {
+                try {
+                    const wishResponse = await fetch(
+                        `/api/wishlist/${encodeURIComponent(id)}`,
+                        {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'remove' }),
+                        },
+                    );
+                    const wishResult = readWishedAlbum(
+                        await readLibraryResponse(wishResponse, 'Wishlist'),
+                    );
+                    if (wishResult)
+                        throw new Error('Wishlist removal was not confirmed.');
+                } catch (removalError) {
+                    let currentWish;
+                    try {
+                        currentWish = readWishedAlbum(
+                            await readLibraryResponse(
+                                await fetch(
+                                    `/api/wishlist/${encodeURIComponent(id)}`,
+                                ),
+                                'Wishlist',
+                            ),
+                        );
+                    } catch {
+                        setWishStatusUnknown(true);
+                        setRemoveWishOnSave(false);
+                        removalUnconfirmed = true;
+                        throw new Error(
+                            'Reload the page before changing the Wishlist.',
+                        );
+                    }
+                    setWished(currentWish !== null);
+                    setDesiredFormats(currentWish?.formats ?? []);
+                    if (currentWish) throw removalError;
+                }
+                setWished(false);
+                setDesiredFormats([]);
+                setRemoveWishOnSave(false);
+                setWishMessage('Album removed from Wishlist.');
+            }
             setMessage(
                 result ? 'Library updated.' : 'Album removed from Library.',
             );
         } catch (caught) {
             setSaveError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Library update failed.',
+                `${removalUnconfirmed ? 'Library updated, but Wishlist state could not be confirmed. ' : ownershipSaved ? 'Library updated, but Wishlist removal failed. ' : ''}${
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Library update failed.'
+                }`,
             );
         } finally {
             setSaving(false);
@@ -293,6 +350,7 @@ export function AlbumDetail({
             );
             setWished(result !== null);
             setDesiredFormats(result?.formats ?? []);
+            if (!result) setRemoveWishOnSave(false);
             if (result) setAlbum((current) => current ?? result);
             else if (
                 change.data.action === 'remove' &&
@@ -408,7 +466,7 @@ export function AlbumDetail({
                         }}
                     />
                     <form className='collection-form' onSubmit={save}>
-                        <fieldset disabled={saving}>
+                        <fieldset disabled={saving || wishStatusUnknown}>
                             <legend>
                                 {saved
                                     ? 'Edit owned formats'
@@ -442,6 +500,24 @@ export function AlbumDetail({
                                     </label>
                                 ))}
                             </div>
+                            {wished &&
+                                !wishStatusUnknown &&
+                                (!saved || formats.length > 0) && (
+                                    <div className='format-options'>
+                                        <label>
+                                            <input
+                                                type='checkbox'
+                                                checked={removeWishOnSave}
+                                                onChange={(event) =>
+                                                    setRemoveWishOnSave(
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                            />
+                                            Remove from Wishlist
+                                        </label>
+                                    </div>
+                                )}
                             <button className='button' type='submit'>
                                 {saved ? 'Save changes' : 'Add to Library'}
                             </button>
@@ -458,7 +534,7 @@ export function AlbumDetail({
                         )}
                     </form>
                     <form className='collection-form' onSubmit={saveWish}>
-                        <fieldset disabled={saving}>
+                        <fieldset disabled={saving || wishStatusUnknown}>
                             <legend>
                                 {wished
                                     ? 'Edit desired formats'

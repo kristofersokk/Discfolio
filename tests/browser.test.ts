@@ -1338,6 +1338,631 @@ test(
                 },
             );
             await t.test(
+                'marking a wishlisted standard edition owned can remove its wish',
+                async () => {
+                    await page.goto(`${base}/albums/${id(9)}`);
+                    await visible(page, 'heading', 'Unofficial album');
+                    const owned = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    assert.equal(
+                        await owned.getByLabel('Remove from Wishlist').count(),
+                        0,
+                    );
+                    await wish.getByLabel('Digital').check();
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    const removeWish = owned.getByLabel('Remove from Wishlist');
+                    assert.equal(await removeWish.isChecked(), false);
+                    for (const width of [390, 768, 1280]) {
+                        await page.setViewportSize({ width, height: 900 });
+                        assert.equal(await removeWish.isVisible(), true);
+                        assert.equal(
+                            await page.evaluate(
+                                () =>
+                                    document.documentElement.scrollWidth <=
+                                    window.innerWidth,
+                            ),
+                            true,
+                        );
+                    }
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '2';
+                    });
+                    assert.equal(
+                        await page.evaluate(
+                            () =>
+                                document.documentElement.scrollWidth <=
+                                window.innerWidth,
+                        ),
+                        true,
+                    );
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .focus();
+                    await page.keyboard.press('Shift+Tab');
+                    assert.equal(
+                        await removeWish.evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                        true,
+                    );
+                    assert.notEqual(
+                        await removeWish.evaluate(
+                            (element) => getComputedStyle(element).outlineStyle,
+                        ),
+                        'none',
+                    );
+                    await page.keyboard.press('Space');
+                    assert.equal(await removeWish.isChecked(), true);
+                    await page.evaluate(() => {
+                        document.body.style.zoom = '';
+                    });
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned.getByText('Library updated.').waitFor();
+                    await page.reload();
+                    await visible(page, 'heading', 'Unofficial album');
+                    assert.equal(
+                        await owned
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .waitFor();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                },
+            );
+            await t.test(
+                'named edition wish removal is optional and edition-specific',
+                async () => {
+                    await page.goto(`${base}/albums/${id(9)}`);
+                    await visible(page, 'heading', 'Unofficial album');
+                    const standardWish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await standardWish.getByLabel('Digital').check();
+                    await standardWish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await standardWish.getByText('Wishlist updated.').waitFor();
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    for (const name of ['Deluxe', 'Live']) {
+                        await create.getByLabel('Edition name').fill(name);
+                        await create.getByLabel('CD', { exact: true }).check();
+                        await create
+                            .getByRole('button', { name: 'Create edition' })
+                            .click();
+                        await page
+                            .getByRole('region', { name: `${name} edition` })
+                            .waitFor();
+                    }
+                    const deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    const live = page.getByRole('region', {
+                        name: 'Live edition',
+                    });
+                    const deluxeOwned = deluxe.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    const liveOwned = live.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    await deluxeOwned.getByLabel('Vinyl/LP').check();
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .waitFor({ timeout: 5000 });
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .check();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await deluxe.getByText('Library updated.').waitFor();
+                    await liveOwned.getByLabel('Digital').check();
+                    assert.equal(
+                        await liveOwned
+                            .getByLabel('Remove from Wishlist')
+                            .isChecked(),
+                        false,
+                    );
+                    await liveOwned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await live.getByText('Library updated.').waitFor();
+                    await page.reload();
+                    await visible(page, 'heading', 'Unofficial album');
+                    await deluxe
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .waitFor();
+                    assert.equal(
+                        await live
+                            .getByRole('group', { name: 'Desired formats' })
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await standardWish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    await standardWish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await standardWish
+                        .getByText('Album removed from Wishlist.')
+                        .waitFor();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await deluxe
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await live
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await live
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await liveOwned
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await live.waitFor({ state: 'hidden' });
+                },
+            );
+            await t.test(
+                'ownership and wishlist removal failures preserve wishes and report partial saves',
+                async () => {
+                    await page.goto(`${base}/albums/${id(9)}`);
+                    await visible(page, 'heading', 'Unofficial album');
+                    const owned = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await wish.getByLabel('Digital').check();
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await create.getByLabel('CD', { exact: true }).check();
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    const deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    await deluxe.waitFor();
+                    const deluxeOwned = deluxe.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    const deluxeWish = deluxe.getByRole('group', {
+                        name: 'Desired formats',
+                    });
+
+                    let failSave = true;
+                    let failRemoval = true;
+                    let loseRemovalResponse = false;
+                    let removals = 0;
+                    await page.route(
+                        `**/api/library/${id(9)}`,
+                        async (route) => {
+                            if (route.request().method() === 'PUT' && failSave)
+                                await route.fulfill({
+                                    status: 500,
+                                    json: { error: 'Ownership unavailable.' },
+                                });
+                            else await route.continue();
+                        },
+                    );
+                    await page.route(
+                        `**/api/wishlist/${id(9)}`,
+                        async (route) => {
+                            if (
+                                route.request().method() === 'PUT' &&
+                                route.request().postDataJSON().action ===
+                                    'remove'
+                            ) {
+                                removals += 1;
+                                if (failRemoval) {
+                                    await route.fulfill({
+                                        status: 500,
+                                        json: {
+                                            error: 'Wishlist unavailable.',
+                                        },
+                                    });
+                                    return;
+                                }
+                                if (loseRemovalResponse) {
+                                    await route.fetch();
+                                    await route.abort();
+                                    return;
+                                }
+                            }
+                            await route.continue();
+                        },
+                    );
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    await owned.getByLabel('Remove from Wishlist').check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned
+                        .getByRole('alert')
+                        .getByText('Ownership unavailable.')
+                        .waitFor();
+                    assert.equal(removals, 0);
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    failSave = false;
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned
+                        .getByRole('alert')
+                        .getByText(
+                            /Library updated, but Wishlist removal failed.*Wishlist unavailable/u,
+                        )
+                        .waitFor();
+                    assert.equal(removals, 1);
+                    await page.reload();
+                    await visible(page, 'heading', 'Unofficial album');
+                    assert.equal(
+                        await owned
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish.getByLabel('Digital').isChecked(),
+                        true,
+                    );
+                    failRemoval = false;
+                    loseRemovalResponse = true;
+                    await owned.getByLabel('Remove from Wishlist').check();
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Library updated.')
+                        .waitFor({ timeout: 5000 });
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .waitFor();
+                    await page.unroute(`**/api/library/${id(9)}`);
+                    await page.unroute(`**/api/wishlist/${id(9)}`);
+
+                    failSave = true;
+                    failRemoval = true;
+                    loseRemovalResponse = false;
+                    removals = 0;
+                    await page.route(
+                        `**/api/albums/${id(9)}/editions`,
+                        async (route) => {
+                            if (route.request().method() === 'POST') {
+                                const change = route.request().postDataJSON();
+                                if (
+                                    change.action === 'save' &&
+                                    change.list === 'library' &&
+                                    failSave
+                                ) {
+                                    await route.fulfill({
+                                        status: 500,
+                                        json: {
+                                            error: 'Ownership unavailable.',
+                                        },
+                                    });
+                                    return;
+                                }
+                                if (
+                                    change.action === 'remove' &&
+                                    change.list === 'wishlist'
+                                ) {
+                                    removals += 1;
+                                    if (failRemoval) {
+                                        await route.fulfill({
+                                            status: 500,
+                                            json: {
+                                                error: 'Wishlist unavailable.',
+                                            },
+                                        });
+                                        return;
+                                    }
+                                    if (loseRemovalResponse) {
+                                        await route.fetch();
+                                        await route.abort();
+                                        return;
+                                    }
+                                }
+                            }
+                            await route.continue();
+                        },
+                    );
+                    await deluxeOwned.getByLabel('Vinyl/LP').check();
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .check();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await deluxe
+                        .getByRole('alert')
+                        .getByText('Ownership unavailable.')
+                        .waitFor();
+                    assert.equal(removals, 0);
+                    assert.equal(
+                        await deluxeWish
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    failSave = false;
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await deluxe
+                        .getByRole('alert')
+                        .getByText(
+                            /Library updated, but Wishlist removal failed.*Wishlist unavailable/u,
+                        )
+                        .waitFor();
+                    assert.equal(removals, 1);
+                    await page.reload();
+                    await deluxe.waitFor();
+                    assert.equal(
+                        await deluxeOwned.getByLabel('Vinyl/LP').isChecked(),
+                        true,
+                    );
+                    assert.equal(
+                        await deluxeWish
+                            .getByLabel('CD', { exact: true })
+                            .isChecked(),
+                        true,
+                    );
+                    failRemoval = false;
+                    loseRemovalResponse = true;
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .check();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Save Library changes' })
+                        .click();
+                    await deluxe
+                        .getByText(/Library updated.*removed from Wishlist/u)
+                        .waitFor({ timeout: 5000 });
+                    await page.unroute(`**/api/albums/${id(9)}/editions`);
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await deluxe
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                },
+            );
+            await t.test(
+                'unknown wishlist state requires reload after a failed removal check',
+                async () => {
+                    await page.goto(`${base}/albums/${id(9)}`);
+                    await visible(page, 'heading', 'Unofficial album');
+                    const owned = page.locator('form').filter({
+                        has: page.getByText(
+                            'Digital means owned or downloaded music, not streaming access alone.',
+                        ),
+                    });
+                    const wish = page.locator('form').filter({
+                        has: page.getByText(/Leave all formats unchecked/u),
+                    });
+                    await wish
+                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .click();
+                    await wish.getByText('Wishlist updated.').waitFor();
+                    const create = page.getByRole('form', {
+                        name: 'New edition',
+                    });
+                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await create.getByLabel('Edition name').fill('Deluxe');
+                    await create
+                        .getByRole('button', { name: 'Create edition' })
+                        .click();
+                    const deluxe = page.getByRole('region', {
+                        name: 'Deluxe edition',
+                    });
+                    await deluxe.waitFor();
+                    const deluxeOwned = deluxe.getByRole('group', {
+                        name: 'Owned formats',
+                    });
+                    let failRead = false;
+                    await page.route(
+                        `**/api/wishlist/${id(9)}`,
+                        async (route) => {
+                            if (route.request().method() === 'PUT') {
+                                failRead = true;
+                                await route.fulfill({
+                                    status: 500,
+                                    json: { error: 'Removal failed.' },
+                                });
+                            } else if (failRead) {
+                                await route.fulfill({
+                                    status: 500,
+                                    json: { error: 'Read failed.' },
+                                });
+                            } else await route.continue();
+                        },
+                    );
+                    await owned.getByLabel('CD', { exact: true }).check();
+                    await owned.getByLabel('Remove from Wishlist').check();
+                    await owned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await owned
+                        .getByRole('alert')
+                        .getByText(
+                            /Wishlist state could not be confirmed.*Reload/u,
+                        )
+                        .waitFor();
+                    assert.equal(
+                        await owned.getByLabel('Remove from Wishlist').count(),
+                        0,
+                    );
+                    assert.equal(
+                        await owned
+                            .getByRole('button', { name: 'Save changes' })
+                            .isDisabled(),
+                        true,
+                    );
+                    assert.equal(
+                        await wish
+                            .getByRole('button', {
+                                name: 'Save Wishlist changes',
+                            })
+                            .isDisabled(),
+                        true,
+                    );
+                    await page.unroute(`**/api/wishlist/${id(9)}`);
+                    await page.reload();
+                    await visible(page, 'heading', 'Unofficial album');
+                    await owned.getByLabel('Remove from Wishlist').waitFor();
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .waitFor();
+
+                    failRead = false;
+                    await page.route(
+                        `**/api/albums/${id(9)}/editions`,
+                        async (route) => {
+                            if (
+                                route.request().method() === 'POST' &&
+                                route.request().postDataJSON().action ===
+                                    'remove'
+                            ) {
+                                failRead = true;
+                                await route.fulfill({
+                                    status: 500,
+                                    json: { error: 'Removal failed.' },
+                                });
+                            } else if (
+                                route.request().method() === 'GET' &&
+                                failRead
+                            ) {
+                                await route.fulfill({
+                                    status: 500,
+                                    json: { error: 'Read failed.' },
+                                });
+                            } else await route.continue();
+                        },
+                    );
+                    await deluxeOwned.getByLabel('Vinyl/LP').check();
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .check();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Add to Library' })
+                        .click();
+                    await deluxe
+                        .getByRole('alert')
+                        .getByText(
+                            /Wishlist state could not be confirmed.*Reload/u,
+                        )
+                        .waitFor();
+                    assert.equal(
+                        await deluxeOwned
+                            .getByLabel('Remove from Wishlist')
+                            .count(),
+                        0,
+                    );
+                    assert.equal(
+                        await deluxeOwned
+                            .getByRole('button', {
+                                name: 'Save Library changes',
+                            })
+                            .isDisabled(),
+                        true,
+                    );
+                    assert.equal(
+                        await deluxe
+                            .getByRole('button', {
+                                name: 'Save Wishlist changes',
+                            })
+                            .isDisabled(),
+                        true,
+                    );
+                    await page.unroute(`**/api/albums/${id(9)}/editions`);
+                    await page.reload();
+                    await deluxeOwned
+                        .getByLabel('Remove from Wishlist')
+                        .waitFor();
+                    await deluxe
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await deluxe
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await deluxeOwned
+                        .getByRole('button', { name: 'Remove from Library' })
+                        .click();
+                    await deluxe
+                        .getByText('Edition removed from list.')
+                        .waitFor();
+                    await wish
+                        .getByRole('button', { name: 'Remove from Wishlist' })
+                        .click();
+                    await wish
+                        .getByText('Album removed from Wishlist.')
+                        .waitFor();
+                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await owned
+                        .getByRole('button', { name: 'Save changes' })
+                        .click();
+                    await owned
+                        .getByText('Album removed from Library.')
+                        .waitFor();
+                },
+            );
+            await t.test(
                 'named editions can be created without selecting a release',
                 async () => {
                     await page.goto(`${base}/albums/${id(1)}`);

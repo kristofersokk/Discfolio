@@ -8,6 +8,7 @@ import {
     editionNameSchema,
     formatLabels,
     namedEditionSchema,
+    namedEditionsResponseSchema,
     type NamedEdition,
     type OwnedFormat,
 } from '../../../library/schemas';
@@ -265,6 +266,8 @@ function EditionEditor({
     const [desired, setDesired] = useState<OwnedFormat[]>(
         edition.wishlistFormats ?? [],
     );
+    const [removeWishOnSave, setRemoveWishOnSave] = useState(false);
+    const [wishStatusUnknown, setWishStatusUnknown] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [errorField, setErrorField] = useState<'name' | 'formats' | null>(
@@ -328,8 +331,92 @@ function EditionEditor({
                 'Edition removed from list.',
             )
         ) {
-            if (list === 'library') setOwned([]);
-            else setDesired([]);
+            if (list === 'library') {
+                setOwned([]);
+                setRemoveWishOnSave(false);
+            } else {
+                setDesired([]);
+                setRemoveWishOnSave(false);
+            }
+        }
+    }
+
+    async function saveOwned() {
+        setError('');
+        setErrorField(null);
+        setMessage('');
+        setBusy(true);
+        let ownershipSaved = false;
+        let removalUnconfirmed = false;
+        try {
+            const result = await submitChange(albumId, {
+                action: 'save',
+                id: edition.id,
+                list: 'library',
+                formats: owned,
+            });
+            if (!result || result.libraryFormats === null)
+                throw new Error(
+                    'Library did not save ownership. Please retry.',
+                );
+            onUpdate(result, edition.id);
+            ownershipSaved = true;
+            if (
+                edition.wishlistFormats !== null &&
+                removeWishOnSave &&
+                !wishStatusUnknown
+            ) {
+                try {
+                    const updated = await submitChange(albumId, {
+                        action: 'remove',
+                        id: edition.id,
+                        list: 'wishlist',
+                    });
+                    if (!updated || updated.wishlistFormats !== null)
+                        throw new Error('Wishlist removal was not confirmed.');
+                    onUpdate(updated, edition.id);
+                } catch (removalError) {
+                    let current: NamedEdition | undefined;
+                    try {
+                        const response = await fetch(
+                            `/api/albums/${encodeURIComponent(albumId)}/editions`,
+                        );
+                        const result = namedEditionsResponseSchema.parse(
+                            await readLibraryResponse(response, 'Editions'),
+                        );
+                        current = result.editions.find(
+                            (item) => item.id === edition.id,
+                        );
+                        if (!current) throw new Error('Edition not found.');
+                    } catch {
+                        setWishStatusUnknown(true);
+                        setRemoveWishOnSave(false);
+                        removalUnconfirmed = true;
+                        throw new Error(
+                            'Reload the page before changing the Wishlist.',
+                        );
+                    }
+                    onUpdate(current, edition.id);
+                    setDesired(current.wishlistFormats ?? []);
+                    if (current.wishlistFormats !== null) throw removalError;
+                }
+                setDesired([]);
+                setRemoveWishOnSave(false);
+                setMessage('Library updated. Edition removed from Wishlist.');
+            } else {
+                setMessage('Library updated.');
+            }
+        } catch (caught) {
+            if (owned.length === 0) setErrorField('formats');
+            setError(
+                `${removalUnconfirmed ? 'Library updated, but Wishlist state could not be confirmed. ' : ownershipSaved ? 'Library updated, but Wishlist removal failed. ' : ''}${
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Edition update failed.'
+                }`,
+            );
+        } finally {
+            setBusy(false);
         }
     }
 
@@ -369,7 +456,7 @@ function EditionEditor({
                     );
                 }}
             >
-                <fieldset disabled={busy}>
+                <fieldset disabled={busy || wishStatusUnknown}>
                     <div className='search-field'>
                         <label htmlFor={`edition-name-${edition.id}`}>
                             Edition name
@@ -399,20 +486,11 @@ function EditionEditor({
                         void remove('library');
                         return;
                     }
-                    void change(
-                        {
-                            action: 'save',
-                            id: edition.id,
-                            list: 'library',
-                            formats: owned,
-                        },
-                        'Library updated.',
-                        owned.length === 0 ? 'formats' : null,
-                    );
+                    void saveOwned();
                 }}
             >
                 <fieldset
-                    disabled={busy}
+                    disabled={busy || wishStatusUnknown}
                     aria-describedby={
                         errorField === 'formats'
                             ? `edition-error-${edition.id}`
@@ -429,6 +507,25 @@ function EditionEditor({
                                 : undefined
                         }
                     />
+                    {edition.wishlistFormats !== null &&
+                        !wishStatusUnknown &&
+                        (edition.libraryFormats === null ||
+                            owned.length > 0) && (
+                            <div className='format-options'>
+                                <label>
+                                    <input
+                                        type='checkbox'
+                                        checked={removeWishOnSave}
+                                        onChange={(event) =>
+                                            setRemoveWishOnSave(
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                    Remove from Wishlist
+                                </label>
+                            </div>
+                        )}
                     <div className='search-actions'>
                         <button className='button' type='submit'>
                             {edition.libraryFormats === null
@@ -462,7 +559,7 @@ function EditionEditor({
                     );
                 }}
             >
-                <fieldset disabled={busy}>
+                <fieldset disabled={busy || wishStatusUnknown}>
                     <legend>Desired formats</legend>
                     <p className='muted'>
                         Leave unchecked if any format is acceptable.
