@@ -74,7 +74,11 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
         return (
             <div className='empty-state'>
                 <h2>Your {wishlist ? 'wishlist' : 'library'} is empty</h2>
-                <p>Find an album to get started.</p>
+                <p>
+                    {wishlist
+                        ? 'Keep track of editions you would like to own.'
+                        : 'Keep track of the editions you own.'}
+                </p>
                 <Link className='button' href='/search'>
                     Search albums
                 </Link>
@@ -109,24 +113,35 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                                 saved
                                 edition={album.editionId ?? 'standard'}
                             />
-                            <span>
+                            <div className='collection-card-details'>
                                 <Link
                                     className='card-primary-link'
                                     href={`/albums/${album.id}`}
+                                    id={`album-${album.id}`}
+                                    aria-labelledby={`album-${album.id} editions-${album.id}`}
                                 >
                                     <strong>{album.title}</strong>
                                     <span className='sr-only'>
                                         {' '}
                                         {album.artist}
                                     </span>
+                                </Link>
+                                <span className='muted block'>
+                                    <ArtistCredits
+                                        credits={album.credits}
+                                        fallback={album.artist}
+                                    />
+                                    {album.year ? ` · ${album.year}` : ''}
+                                </span>
+                                <div
+                                    className='collection-editions'
+                                    id={`editions-${album.id}`}
+                                >
                                     {entries.map((entry) => (
-                                        <span
+                                        <div
                                             key={entry.editionId ?? 'standard'}
-                                            className='muted block'
                                         >
-                                            {entry.editionName
-                                                ? `${entry.editionName} · `
-                                                : ''}
+                                            {entry.editionName || 'Standard'} ·{' '}
                                             {entry.formats.length === 0
                                                 ? 'Any format'
                                                 : entry.formats
@@ -137,17 +152,10 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                                                               ],
                                                       )
                                                       .join(', ')}
-                                        </span>
+                                        </div>
                                     ))}
-                                </Link>
-                                <span className='muted block'>
-                                    <ArtistCredits
-                                        credits={album.credits}
-                                        fallback={album.artist}
-                                    />
-                                    {album.year ? ` · ${album.year}` : ''}
-                                </span>
-                            </span>
+                                </div>
+                            </div>
                         </div>
                     </li>
                 );

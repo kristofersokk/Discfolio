@@ -266,10 +266,20 @@ test(
                                           editionName: 'Deluxe',
                                           formats: ['digital'],
                                       },
-                                      album(
-                                          11,
-                                          'AnExtraordinarilyLongUnbrokenAlbumTitleToTestNarrowScreens',
-                                      ),
+                                      {
+                                          ...album(
+                                              11,
+                                              'AnExtraordinarilyLongUnbrokenAlbumTitleToTestNarrowScreens',
+                                          ),
+                                          artist: 'AnExtraordinarilyLongUnbrokenArtistName',
+                                          credits: [
+                                              {
+                                                  id: id(91),
+                                                  name: 'AnExtraordinarilyLongUnbrokenArtistName',
+                                                  joinPhrase: '',
+                                              },
+                                          ],
+                                      },
                                   ],
                     });
                 }
@@ -298,7 +308,7 @@ test(
                 assert.equal(await cards.count(), 3);
                 assert.match(
                     await cards.nth(0).innerText(),
-                    /Another album.*CD.*Radiohead.*2000/su,
+                    /Another album.*Radiohead.*2000.*Standard · CD/su,
                 );
                 assert.match(
                     await cards.nth(1).innerText(),
@@ -306,7 +316,7 @@ test(
                 );
                 assert.match(
                     await cards.nth(2).innerText(),
-                    /AnExtraordinarilyLongUnbrokenAlbumTitle/u,
+                    /AnExtraordinarilyLongUnbrokenAlbumTitle.*AnExtraordinarilyLongUnbrokenArtistName/su,
                 );
                 const artwork = cards.first().locator('img');
                 await artwork.waitFor();
@@ -319,12 +329,8 @@ test(
                     const first = await cards.nth(0).boundingBox();
                     const second = await cards.nth(1).boundingBox();
                     assert.ok(first && second);
-                    if (width > 320) {
-                        assert.equal(first.y, second.y);
-                        assert.ok(second.x > first.x);
-                    } else {
-                        assert.ok(second.y > first.y);
-                    }
+                    assert.equal(first.y, second.y);
+                    assert.ok(second.x > first.x);
                     assert.equal(
                         await page.evaluate(
                             () =>
@@ -373,6 +379,10 @@ test(
                         ),
                     true,
                 );
+                await page.keyboard.press('Enter');
+                await page.waitForURL(`**/artists/${id(90)}`);
+                await page.goto(`${base}${path}`);
+                await cards.nth(1).waitFor();
                 await albumLink.focus();
                 await page.keyboard.press('Enter');
                 await page.waitForURL(`**/albums/${id(1)}`);
@@ -392,8 +402,14 @@ test(
                     })
                     .waitFor();
                 await page
-                    .getByRole('link', { name: 'Search albums' })
+                    .getByText(
+                        list === 'Wishlist'
+                            ? 'Keep track of editions you would like to own.'
+                            : 'Keep track of the editions you own.',
+                    )
                     .waitFor();
+                await page.getByRole('link', { name: 'Search albums' }).click();
+                await page.waitForURL('**/search');
             }
             state = 'data';
             await page.route('**/api/albums/*/artwork?*', (route) =>
@@ -410,6 +426,16 @@ test(
                 .getByText('Artwork could not be loaded. Please retry.')
                 .waitFor();
             assert.equal(await firstArtwork.getByText('No artwork').count(), 0);
+            await page.unroute('**/api/albums/*/artwork?*');
+            await page.route('**/api/albums/*/artwork?*', (route) =>
+                route.fulfill({ status: 404 }),
+            );
+            await page.reload();
+            await firstArtwork.getByText('No artwork').waitFor();
+            await page
+                .getByRole('list', { name: 'Wishlist albums' })
+                .getByRole('link', { name: /Kid A/u })
+                .waitFor();
         } finally {
             await browser?.close();
             if (child) await stopApp(child, () => logs);
@@ -420,8 +446,8 @@ test(
 
 function wishlistFormat(list: 'Library' | 'Wishlist') {
     return list === 'Wishlist'
-        ? /Kid A.*Any format.*Deluxe · Digital.*Radiohead.*2000/su
-        : /Kid A.*Vinyl\/LP.*Deluxe · Digital.*Radiohead.*2000/su;
+        ? /Kid A.*Radiohead.*2000.*Standard · Any format.*Deluxe · Digital/su
+        : /Kid A.*Radiohead.*2000.*Standard · Vinyl\/LP.*Deluxe · Digital/su;
 }
 
 test(
