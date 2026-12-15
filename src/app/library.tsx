@@ -7,6 +7,7 @@ import { formatLabels, type WishedAlbum } from '../library/schemas';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
+import { requestCollectionCountRefresh } from './collection-counts';
 import {
     readLibrary,
     readLibraryResponse,
@@ -57,7 +58,10 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                 <button
                     className='button secondary-button mt-4'
                     type='button'
-                    onClick={() => setAttempt((value) => value + 1)}
+                    onClick={() => {
+                        requestCollectionCountRefresh();
+                        setAttempt((value) => value + 1);
+                    }}
                 >
                     Retry
                 </button>

@@ -289,6 +289,26 @@ test(
             const navigation = page.getByRole('navigation', {
                 name: 'Main navigation',
             });
+            await navigation
+                .getByRole('link', {
+                    name: 'Library',
+                    description: '3 albums',
+                })
+                .waitFor();
+            await navigation
+                .getByRole('link', {
+                    name: 'Wishlist',
+                    description: '3 albums',
+                })
+                .waitFor();
+            await navigation
+                .getByRole('link', { name: 'Library' })
+                .getByText('3', { exact: true })
+                .waitFor();
+            await navigation
+                .getByRole('link', { name: 'Wishlist' })
+                .getByText('3', { exact: true })
+                .waitFor();
             for (const name of ['Library', 'Wishlist', 'Search']) {
                 assert.equal(
                     await navigation
@@ -390,6 +410,16 @@ test(
                     loadStarted = resolveLoad;
                 });
                 await page.goto(`${base}${path}`);
+                await navigation
+                    .getByRole('link', {
+                        name: list,
+                        description: 'Loading count',
+                    })
+                    .waitFor();
+                await navigation
+                    .getByRole('link', { name: list })
+                    .getByText('…', { exact: true })
+                    .waitFor();
                 await page
                     .getByRole('status')
                     .getByText(`Loading ${list}...`)
@@ -486,6 +516,16 @@ test(
 
                 state = 'error';
                 await page.goto(`${base}${path}`);
+                await navigation
+                    .getByRole('link', {
+                        name: list,
+                        description: 'Count unavailable',
+                    })
+                    .waitFor();
+                await navigation
+                    .getByRole('link', { name: list })
+                    .getByText('—', { exact: true })
+                    .waitFor();
                 await page
                     .getByRole('alert')
                     .getByText('List unavailable. Please retry.')
@@ -503,6 +543,16 @@ test(
                             ? 'Keep track of editions you would like to own.'
                             : 'Keep track of the editions you own.',
                     )
+                    .waitFor();
+                await navigation
+                    .getByRole('link', {
+                        name: list,
+                        description: '0 albums',
+                    })
+                    .waitFor();
+                await navigation
+                    .getByRole('link', { name: list })
+                    .getByText('0', { exact: true })
                     .waitFor();
                 await page.getByRole('link', { name: 'Search albums' }).click();
                 await page.waitForURL('**/search');
@@ -896,6 +946,18 @@ test(
                 async () => {
                     await page.goto(base);
                     await visible(page, 'heading', 'Library');
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '0 albums',
+                        })
+                        .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '0 albums',
+                        })
+                        .waitFor();
                     await page.keyboard.press('Tab');
                     assert.equal(
                         await page.evaluate(() =>
@@ -1253,11 +1315,23 @@ test(
                         .getByRole('alert')
                         .getByText('Storage failed.')
                         .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '0 albums',
+                        })
+                        .waitFor();
                     await page.unroute('**/api/library/**');
                     await (
                         await visible(page, 'button', 'Add to Library')
                     ).click();
                     await page.getByText('Library updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     await page.goto(base);
                     await page
                         .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
@@ -1323,6 +1397,12 @@ test(
                         .waitFor();
                     await page.goto(base);
                     await visible(page, 'heading', 'Your library is empty');
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '0 albums',
+                        })
+                        .waitFor();
                     assert.equal(requests.length, catalogCount);
                     failures = 0;
                 },
@@ -1367,11 +1447,29 @@ test(
                         .getByRole('button', { name: 'Add to Wishlist' })
                         .click();
                     await wish.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     await owned.getByLabel('CD', { exact: true }).check();
                     await owned
                         .getByRole('button', { name: 'Add to Library' })
                         .click();
                     await owned.getByText('Library updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     await wish.getByLabel('CD', { exact: true }).check();
                     await wish.getByLabel('Vinyl/LP').check();
                     await wish
@@ -1383,6 +1481,12 @@ test(
                         .getByRole('button', { name: 'Add to Wishlist' })
                         .click();
                     await page.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
+                        .waitFor();
                     await page.goto(`${base}/wishlist`);
                     const cards = page
                         .getByRole('list', { name: 'Wishlist albums' })
@@ -1628,6 +1732,12 @@ test(
                         .getByRole('button', { name: 'Add to Wishlist' })
                         .click();
                     await standardWish.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
+                        .waitFor();
                     const create = page.getByRole('form', {
                         name: 'New edition',
                     });
@@ -1642,6 +1752,12 @@ test(
                             .getByRole('region', { name: `${name} edition` })
                             .waitFor();
                     }
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
+                        .waitFor();
                     const deluxe = page.getByRole('region', {
                         name: 'Deluxe edition',
                     });
@@ -1665,6 +1781,12 @@ test(
                         .getByRole('button', { name: 'Add to Library' })
                         .click();
                     await deluxe.getByText('Library updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     await liveOwned.getByLabel('Digital').check();
                     assert.equal(
                         await liveOwned
@@ -1676,6 +1798,12 @@ test(
                         .getByRole('button', { name: 'Add to Library' })
                         .click();
                     await live.getByText('Library updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     await page.reload();
                     await visible(page, 'heading', 'Unofficial album');
                     await deluxe
@@ -1710,6 +1838,12 @@ test(
                     await live
                         .getByText('Edition removed from list.')
                         .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '1 album',
+                        })
+                        .waitFor();
                     page.once('dialog', (dialog) => dialog.accept());
                     await liveOwned
                         .getByRole('button', { name: 'Remove from Library' })
@@ -1735,6 +1869,12 @@ test(
                         .getByRole('button', { name: 'Add to Wishlist' })
                         .click();
                     await wish.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
+                        .waitFor();
                     const create = page.getByRole('form', {
                         name: 'New edition',
                     });
@@ -1806,6 +1946,18 @@ test(
                         .getByRole('alert')
                         .getByText('Ownership unavailable.')
                         .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '0 albums',
+                        })
+                        .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
+                        .waitFor();
                     assert.equal(removals, 0);
                     assert.equal(
                         await wish.getByLabel('Digital').isChecked(),
@@ -1820,6 +1972,18 @@ test(
                         .getByText(
                             /Library updated, but Wishlist removal failed.*Wishlist unavailable/u,
                         )
+                        .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .waitFor();
+                    await page
+                        .getByRole('link', {
+                            name: 'Wishlist',
+                            description: '2 albums',
+                        })
                         .waitFor();
                     assert.equal(removals, 1);
                     await page.reload();
