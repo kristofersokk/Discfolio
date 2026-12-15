@@ -3191,14 +3191,32 @@ test(
                     const releases = page.getByRole('region', {
                         name: 'Catalog releases',
                     });
+                    const releaseDisclosure = releases.locator('details');
+                    const releaseSummary = releaseDisclosure.locator('summary');
+                    assert.equal(await releaseDisclosure.count(), 1);
+                    assert.equal(
+                        await releaseDisclosure.evaluate(
+                            (element) => (element as HTMLDetailsElement).open,
+                        ),
+                        false,
+                    );
                     await releases
                         .getByRole('button', {
                             name: 'Discover catalog releases',
                         })
                         .click();
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
+                    await releaseSummary.press('Space');
+                    assert.equal(
+                        await releaseDisclosure.evaluate(
+                            (element) => (element as HTMLDetailsElement).open,
+                        ),
+                        false,
+                    );
+                    await releaseSummary.press('Enter');
                     const create = page.getByRole('form', {
                         name: 'New edition',
                     });
@@ -3265,6 +3283,13 @@ test(
                     const countBeforeReload = releaseRequests;
                     await page.reload();
                     await visible(page, 'heading', 'Refresh album');
+                    assert.equal(
+                        await releaseDisclosure.evaluate(
+                            (element) => (element as HTMLDetailsElement).open,
+                        ),
+                        false,
+                    );
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
@@ -3294,11 +3319,23 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '';
                     });
-                    await page.setViewportSize({ width: 1280, height: 900 });
+                    for (const width of [320, 768, 1280]) {
+                        await page.setViewportSize({ width, height: 900 });
+                        assert.equal(
+                            await page.evaluate(
+                                () =>
+                                    document.documentElement.scrollWidth <=
+                                    window.innerWidth,
+                            ),
+                            true,
+                            `Album detail should fit at ${width}px`,
+                        );
+                    }
                     await page
                         .getByText('Catalog metadata refreshed.')
                         .waitFor({ timeout: 30_000 });
                     await visible(page, 'heading', 'Updated album');
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByRole('heading', { name: 'Updated release' })
                         .waitFor();
@@ -3342,6 +3379,7 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByText('Cassette', { exact: true })
                         .waitFor();
@@ -3354,6 +3392,7 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByText('Cassette', { exact: true })
                         .waitFor();
@@ -3366,6 +3405,7 @@ test(
                     await page
                         .getByText('Catalog metadata refreshed.')
                         .waitFor({ timeout: 30_000 });
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByText('Released formats unknown')
                         .waitFor();
@@ -3388,6 +3428,23 @@ test(
                         assert.equal(body.album.credits[1].id, id(91));
                     }
                     creditMode = 'normal';
+                    failReleasePages = true;
+                    await releases
+                        .getByRole('button', {
+                            name: 'Discover catalog releases',
+                        })
+                        .click();
+                    const releaseError = releases.getByRole('alert');
+                    await releaseError
+                        .getByText(/MusicBrainz returned HTTP 500/u)
+                        .waitFor();
+                    failReleasePages = false;
+                    await releaseError
+                        .getByRole('button', { name: 'Retry' })
+                        .click();
+                    await releases
+                        .getByRole('heading', { name: 'Updated release' })
+                        .waitFor();
                     twoReleasePages = true;
                     mediaMode = 'missing';
                     await releases
@@ -3395,9 +3452,27 @@ test(
                             name: 'Discover catalog releases',
                         })
                         .click();
+                    await releaseSummary.press('Space');
+                    await releases
+                        .getByText(/Catalog results may be incomplete/u)
+                        .waitFor();
+                    assert.equal(
+                        await releaseDisclosure.evaluate(
+                            (element) => (element as HTMLDetailsElement).open,
+                        ),
+                        false,
+                    );
+                    await releaseSummary.press('Enter');
                     await releases
                         .getByRole('heading', { name: 'Bonus release' })
                         .waitFor();
+                    await releases
+                        .getByRole('heading', { name: 'Updated release' })
+                        .waitFor();
+                    assert.equal(
+                        await releaseSummary.textContent(),
+                        'Saved catalog releases (2)',
+                    );
                     await releases
                         .getByText(/Catalog results may be incomplete/u)
                         .waitFor();
@@ -3497,6 +3572,11 @@ test(
                 async () => {
                     await page.goto(`${base}/albums/${id(11)}`);
                     await visible(page, 'heading', 'Updated album');
+                    const releases = page.getByRole('region', {
+                        name: 'Catalog releases',
+                    });
+                    const releaseDisclosure = releases.locator('details');
+                    const releaseSummary = releaseDisclosure.locator('summary');
                     const refresh = page.getByRole('button', {
                         name: 'Refresh catalog metadata',
                     });
@@ -3519,8 +3599,8 @@ test(
                     );
                     assert.equal(cursor.phase, 'releases');
                     assert.equal(cursor.offset, 1);
-                    await page
-                        .getByRole('region', { name: 'Catalog releases' })
+                    await releaseSummary.press('Enter');
+                    await releases
                         .getByRole('heading', { name: 'Updated release' })
                         .waitFor();
                     failLaterReleasePage = false;
@@ -3650,6 +3730,9 @@ test(
                             name: 'Discover catalog releases',
                         })
                         .click();
+                    await catalogRegion
+                        .locator('details summary')
+                        .press('Enter');
                     await catalogRegion
                         .getByLabel('Edition')
                         .selectOption({ label: 'Deluxe' });
