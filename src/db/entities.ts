@@ -55,15 +55,19 @@ export const CatalogReleaseEntity = defineEntity({
     tableName: 'catalog_releases',
     properties: {
         id: p.string().primary(),
-        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        album: () =>
+            p
+                .manyToOne(AlbumEntity)
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         title: p.string(),
         status: p.string().nullable(),
         date: p.string().nullable(),
         country: p.string().nullable(),
         formats: p.json<OwnedFormat[]>(),
-        uncertain: p.boolean().default(true),
+        uncertain: p.boolean().defaultRaw('1'),
         editionId: p.string().nullable(),
-        standard: p.boolean().default(false),
+        standard: p.boolean().defaultRaw('0'),
     },
 });
 
@@ -71,7 +75,13 @@ export const CachedArtworkEntity = defineEntity({
     name: 'CachedArtwork',
     tableName: 'cached_artwork',
     properties: {
-        album: () => p.manyToOne(AlbumEntity).primary().deleteRule('cascade'),
+        album: () =>
+            p
+                .manyToOne(AlbumEntity)
+                .primary()
+                .deleteRule('cascade')
+                .updateRule('cascade')
+                .index(false),
         source: p.string().primary(),
         contentType: p.string(),
         data: p.text(),

@@ -11,7 +11,8 @@
   checks in generated migrations.
 - [Ticket 15](./issues/15-resume-large-metadata-refreshes.md) records bounded
   refresh and retry. [Ticket 18](./issues/18-preserve-saved-album-eligibility-evidence.md)
-  records persistent, confirmed eligibility evidence.
+  records persistent, confirmed eligibility evidence. Ticket 21 aligns
+  catalog/artwork metadata with the existing SQLite schema.
 
 ## Issue order
 
@@ -35,4 +36,4 @@
 18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - resolved
 19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
 20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - needs-triage
-21. [Investigate generated cache table rebuilds](./issues/21-investigate-generated-cache-table-rebuilds.md) - needs-triage
+21. [Investigate generated cache table rebuilds](./issues/21-investigate-generated-cache-table-rebuilds.md) - resolved
