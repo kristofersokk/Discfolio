@@ -825,12 +825,32 @@ test(
                 'combined search, eligibility, artwork, paging and detail navigation',
                 async () => {
                     const input = page.getByLabel('Artist or album');
+                    const searchButton = page.getByRole('button', {
+                        name: 'Search',
+                        exact: true,
+                    });
+                    assert.equal(await searchButton.isDisabled(), true);
                     await input.fill('radio kid');
+                    assert.equal(await searchButton.isEnabled(), true);
+                    assert.equal(
+                        await searchButton.evaluate(
+                            (button) =>
+                                getComputedStyle(button).backgroundColor,
+                        ),
+                        'rgb(232, 201, 134)',
+                    );
+                    await searchButton.focus();
+                    assert.equal(
+                        await searchButton.evaluate(
+                            (button) => getComputedStyle(button).outlineWidth,
+                        ),
+                        '3px',
+                    );
                     const submittedAt = Date.now();
                     const submitted = page.waitForRequest((request) =>
                         request.url().includes('/api/albums/search?'),
                     );
-                    await input.press('Enter');
+                    await searchButton.press('Enter');
                     await submitted;
                     assert.ok(Date.now() - submittedAt < 1000);
                     await page
