@@ -136,7 +136,7 @@ export function Library({
     const filteredAlbums = wishlist
         ? albums
         : filterLibraryByFormat(albums, formatFilter);
-    if (albums.length === 0) {
+    if (albums.length === 0 && (wishlist || formatFilter === 'all')) {
         return (
             <div className='empty-state'>
                 <h2>Your {wishlist ? 'wishlist' : 'library'} is empty</h2>

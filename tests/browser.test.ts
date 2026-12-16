@@ -1943,6 +1943,36 @@ test(
                             description: '0 albums',
                         })
                         .waitFor();
+                    let emptyLibraryRequests = 0;
+                    await page.route('**/api/library', async (route) => {
+                        emptyLibraryRequests += 1;
+                        await route.fulfill({ json: [] });
+                    });
+                    try {
+                        await page.goto(`${base}/?format=cd`);
+                        await visible(
+                            page,
+                            'heading',
+                            'No albums match this format',
+                        );
+                        assert.ok(emptyLibraryRequests > 0);
+                        assert.equal(
+                            await page
+                                .getByLabel('Format', { exact: true })
+                                .inputValue(),
+                            'cd',
+                        );
+                        await page
+                            .getByRole('button', { name: 'Show all formats' })
+                            .waitFor();
+                        await page
+                            .getByRole('button', { name: 'Show all formats' })
+                            .click();
+                        await page.waitForURL(base);
+                        await visible(page, 'heading', 'Your library is empty');
+                    } finally {
+                        await page.unroute('**/api/library');
+                    }
                     failures = 0;
                 },
             );
