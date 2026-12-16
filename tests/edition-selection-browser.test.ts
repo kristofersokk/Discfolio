@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { chromium } from 'playwright';
+import { createDatabaseConfig } from '../src/db/config.ts';
+
+test(
+    'Edition-first picker keeps selections unsaved until confirmation and supports any-format wishes',
+    { timeout: 120_000 },
+    async () => {
+        const directory = mkdtempSync(
+            join(process.cwd(), '.scratch', 'edition-browser-'),
+        );
+        const previousTemp = process.env.TEMP;
+        const previousTmp = process.env.TMP;
+        process.env.TEMP = directory;
+        process.env.TMP = directory;
+        const id = '00000000-0000-4000-8000-000000000001';
+        const config = createDatabaseConfig(directory);
+        const orm = await MikroORM.init({
+            ...config,
+            migrations: { ...config.migrations, snapshot: false },
+        });
+        await orm.migrator.up();
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+                [id, 'Example Album', 'Artist', '[]'],
+            );
+        await orm.close();
+        const portServer = createServer();
+        portServer.listen(0, '127.0.0.1');
+        await once(portServer, 'listening');
+        const address = portServer.address();
+        assert.ok(address && typeof address !== 'string');
+        const port = address.port;
+        await new Promise<void>((resolve, reject) =>
+            portServer.close((error) => (error ? reject(error) : resolve())),
+        );
+        const fontMock = join(directory, 'font.cjs');
+        writeFileSync(
+            fontMock,
+            `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }" });`,
+        );
+        const child = spawn(
+            process.execPath,
+            [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
+            {
+                cwd: process.cwd(),
+                env: {
+                    ...process.env,
+                    PORT: String(port),
+                    DISCFOLIO_CONFIG_DIR: directory,
+                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                    NEXT_TELEMETRY_DISABLED: '1',
+                    TEMP: directory,
+                    TMP: directory,
+                },
+                stdio: ['ignore', 'pipe', 'pipe'],
+            },
+        );
+        let logs = '';
+        child.stdout.on('data', (data: Buffer) => {
+            logs += data.toString();
+        });
+        child.stderr.on('data', (data: Buffer) => {
+            logs += data.toString();
+        });
+        let browser;
+        try {
+            const base = `http://127.0.0.1:${port}`;
+            const deadline = Date.now() + 60_000;
+            while (true) {
+                if (child.exitCode !== null) throw new Error(logs);
+                try {
+                    if ((await fetch(base)).ok) break;
+                } catch {}
+                if (Date.now() > deadline)
+                    throw new Error(`Server did not start: ${logs}`);
+                await new Promise((resolve) => setTimeout(resolve, 250));
+            }
+            browser = await chromium.launch({
+                env: { ...process.env, TEMP: directory, TMP: directory },
+            });
+            const page = await browser.newPage({
+                viewport: { width: 390, height: 844 },
+            });
+            await page.route('**/*', (route) =>
+                new URL(route.request().url()).origin === base
+                    ? route.continue()
+                    : route.abort(),
+            );
+            await page.goto(`${base}/albums/${id}`);
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('Standard').check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog
+                .getByRole('alert')
+                .getByText(/at least one owned format/i)
+                .waitFor();
+            assert.deepEqual(
+                await (await page.request.get(`${base}/api/library`)).json(),
+                [],
+            );
+            await dialog.getByLabel('CD', { exact: true }).check();
+            await dialog.getByLabel('Vinyl/LP', { exact: true }).check();
+            await dialog.getByLabel('New Edition name').fill('Deluxe');
+            await dialog
+                .getByRole('button', { name: 'Add named Edition' })
+                .click();
+            await dialog
+                .getByRole('group', { name: 'Deluxe' })
+                .getByLabel('Digital')
+                .check();
+            assert.deepEqual(
+                await (await page.request.get(`${base}/api/library`)).json(),
+                [],
+            );
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            assert.equal(
+                (await (await page.request.get(`${base}/api/library`)).json())
+                    .length,
+                2,
+            );
+            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await dialog.getByLabel('Deluxe').check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            const wished = await (
+                await page.request.get(`${base}/api/wishlist`)
+            ).json();
+            assert.equal(wished[0].editionName, 'Deluxe');
+            assert.deepEqual(wished[0].formats, []);
+            await page.reload();
+            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            assert.deepEqual(
+                (await dialog.locator('legend').allTextContents()).map((item) =>
+                    item.trim(),
+                ),
+                ['Standard', 'Deluxe'],
+            );
+            await dialog.getByLabel('Standard').check();
+            await dialog
+                .getByRole('group', { name: 'Standard' })
+                .getByLabel('CD', { exact: true })
+                .check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            const updated = await (
+                await page.request.get(`${base}/api/wishlist`)
+            ).json();
+            assert.deepEqual(
+                updated.find(
+                    (item: { editionName?: string }) => !item.editionName,
+                ).formats,
+                ['cd'],
+            );
+            assert.deepEqual(
+                updated.find(
+                    (item: { editionName?: string }) =>
+                        item.editionName === 'Deluxe',
+                ).formats,
+                [],
+            );
+        } finally {
+            await browser?.close();
+            if (child.exitCode === null) {
+                const exited = once(child, 'exit');
+                child.kill();
+                await exited;
+            }
+            if (previousTemp === undefined) delete process.env.TEMP;
+            else process.env.TEMP = previousTemp;
+            if (previousTmp === undefined) delete process.env.TMP;
+            else process.env.TMP = previousTmp;
+            rmSync(directory, { recursive: true, force: true });
+        }
+    },
+);
