@@ -581,7 +581,6 @@ function EditionEditor({
             <div className='named-edition-summary'>
                 <AlbumArtwork
                     id={albumId}
-                    saved
                     edition={edition.id}
                     revision={artworkRevision}
                 />

@@ -197,7 +197,6 @@ export function Library({
                                 <AlbumArtwork
                                     id={album.id}
                                     transition
-                                    saved
                                     edition={album.editionId ?? 'standard'}
                                 />
                                 <div className='collection-card-details'>

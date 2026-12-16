@@ -20,6 +20,7 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -692,7 +693,9 @@ test(
                     .getByText('List unavailable. Please retry.')
                     .waitFor();
                 state = 'empty';
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByRole('heading', {
                         name: `Your ${list.toLowerCase()} is empty`,
@@ -1118,7 +1121,9 @@ test(
                 if (
                     artworkOffline ||
                     (url.pathname.includes('/release/') &&
-                        !releaseArtworkAvailable)
+                        !releaseArtworkAvailable) ||
+                    (url.pathname.includes('/release-group/') &&
+                        url.pathname.includes(id(2)))
                 ) {
                     response.writeHead(404).end();
                 } else {
@@ -1361,6 +1366,10 @@ test(
                             name: '010-release-discovery-freshness',
                             class: Migration010ReleaseDiscoveryFreshness,
                         },
+                        {
+                            name: '011-persist-artwork-independently',
+                            class: Migration011PersistArtworkIndependently,
+                        },
                     ],
                 },
             });
@@ -1415,14 +1424,7 @@ test(
             await context.route('**/*', async (route) => {
                 const url = new URL(route.request().url());
                 if (url.hostname === 'coverartarchive.org') {
-                    if (url.pathname.includes(id(2)))
-                        await route.fulfill({ status: 404 });
-                    else
-                        await route.fulfill({
-                            status: 200,
-                            contentType: 'image/png',
-                            body: pixel,
-                        });
+                    throw new Error('Artwork requests must use Discfolio.');
                 } else if (url.origin === base) {
                     await route.continue();
                 } else {
@@ -3002,18 +3004,18 @@ test(
                 },
             );
             await t.test(
-                'saved album artwork remains available offline while an Edition is collected',
+                'unsaved artwork remains available offline after an Edition is collected',
                 async () => {
                     const albumId = id(3);
                     const artworkUrl =
                         base + '/api/albums/' + albumId + '/artwork';
                     assert.equal(
                         (await page.request.get(artworkUrl)).status(),
-                        404,
+                        200,
                     );
                     assert.equal(
                         artworkRequests.some((path) => path.includes(albumId)),
-                        false,
+                        true,
                     );
                     await page.goto(base + '/albums/' + albumId);
                     await visible(page, 'heading', 'Live album');

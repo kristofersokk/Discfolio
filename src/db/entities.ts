@@ -114,13 +114,6 @@ export const CachedArtworkEntity = defineEntity({
     name: 'CachedArtwork',
     tableName: 'cached_artwork',
     properties: {
-        album: () =>
-            p
-                .manyToOne(AlbumEntity)
-                .primary()
-                .deleteRule('cascade')
-                .updateRule('cascade')
-                .index(false),
         source: p.string().primary(),
         contentType: p.string(),
         data: p.text(),

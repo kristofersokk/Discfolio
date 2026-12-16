@@ -12,8 +12,17 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ARTWORK_URL = 'https://coverartarchive.org/';
 const GROUP_ARTWORK_TIMEOUT = 8000;
 
-type Artwork = { contentType: string; data: string };
+export type Artwork = {
+    contentType: string;
+    data: string;
+    source: string;
+};
 type ArtworkResult = { artwork: Artwork | null; failed: boolean };
+type ArtworkSources = {
+    albumId: string;
+    edition?: string;
+    release?: string;
+};
 
 export class ArtworkUnavailableError extends Error {
     constructor() {
@@ -52,7 +61,11 @@ async function fetchArtwork(
             ),
             { cache: 'no-store', signal },
         );
-        const contentType = response.headers.get('content-type')?.split(';')[0];
+        const contentType = response.headers
+            .get('content-type')
+            ?.split(';')[0]
+            ?.trim()
+            .toLowerCase();
         const size = Number(response.headers.get('content-length'));
         if (
             !response.ok ||
@@ -68,7 +81,13 @@ async function fetchArtwork(
         const bytes = await readImage(response);
         return {
             artwork: bytes
-                ? { contentType, data: bytes.toString('base64') }
+                ? {
+                      contentType,
+                      data: bytes.toString('base64'),
+                      source: path.startsWith('release-group/')
+                          ? `group:${path.slice('release-group/'.length)}`
+                          : `release:${path.slice('release/'.length)}`,
+                  }
                 : null,
             failed: !bytes,
         };
@@ -77,68 +96,109 @@ async function fetchArtwork(
     }
 }
 
-export async function albumArtwork(
-    id: string,
+async function getArtworkSources(
+    em: ReturnType<MikroORM['em']['fork']>,
+    { albumId, edition, release }: ArtworkSources,
+): Promise<{ key: string; path: string }[]> {
+    const sources: { key: string; path: string }[] = [];
+    if (release) {
+        sources.push({
+            key: `release:${release}`,
+            path: `release/${release}`,
+        });
+    } else if (edition) {
+        const releases = await em
+            .getRepository(CatalogReleaseEntity)
+            .find(
+                edition === 'standard'
+                    ? { album: albumId, standard: true }
+                    : { album: albumId, editionId: edition },
+                { orderBy: { id: 'asc' } },
+            );
+        sources.push(
+            ...releases.map((item) => ({
+                key: `release:${item.id}`,
+                path: `release/${item.id}`,
+            })),
+        );
+    }
+    sources.push({
+        key: `group:${albumId}`,
+        path: `release-group/${albumId}`,
+    });
+    return sources;
+}
+
+async function readCachedArtwork(
+    em: ReturnType<MikroORM['em']['fork']>,
+    sources: { key: string; path: string }[],
+): Promise<Artwork | null> {
+    const repository = em.getRepository(CachedArtworkEntity);
+    for (const source of sources) {
+        const stored = await repository.findOne({ source: source.key });
+        if (stored)
+            return {
+                contentType: stored.contentType,
+                data: stored.data,
+                source: stored.source,
+            };
+    }
+    return null;
+}
+
+export async function cachedAlbumArtwork(
+    albumId: string,
     edition?: string,
+    release?: string,
 ): Promise<Artwork | null> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const em = orm.em.fork();
-        const album = await em.getRepository(AlbumEntity).findOne({ id });
-        if (!album) return null;
-        const releases = edition
-            ? await em
-                  .getRepository(CatalogReleaseEntity)
-                  .find(
-                      edition === 'standard'
-                          ? { album: id, standard: true }
-                          : { album: id, editionId: edition },
-                      { orderBy: { id: 'asc' } },
-                  )
-            : [];
-        const sources = [
-            ...releases.map((release) => ({
-                key: `release:${release.id}`,
-                path: `release/${release.id}`,
-            })),
-            { key: `group:${id}`, path: `release-group/${id}` },
-        ];
-        const repository = em.getRepository(CachedArtworkEntity);
-        const cached = await repository.find({ album: id });
-        for (const source of sources.slice(0, -1)) {
-            const stored = cached.find((item) => item.source === source.key);
-            if (stored)
-                return { contentType: stored.contentType, data: stored.data };
-        }
+        const sources = await getArtworkSources(em, {
+            albumId,
+            ...(edition === undefined ? {} : { edition }),
+            ...(release === undefined ? {} : { release }),
+        });
+        return await readCachedArtwork(em, sources);
+    } finally {
+        await orm.close();
+    }
+}
+
+export async function albumArtwork(
+    albumId: string,
+    edition?: string,
+    release?: string,
+): Promise<Artwork | null> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const em = orm.em.fork();
+        const sources = await getArtworkSources(em, {
+            albumId,
+            ...(edition === undefined ? {} : { edition }),
+            ...(release === undefined ? {} : { release }),
+        });
+
         const releaseSignal = AbortSignal.timeout(1500);
         let failed = false;
         for (const source of sources) {
-            const stored = cached.find((item) => item.source === source.key);
-            if (stored)
-                return { contentType: stored.contentType, data: stored.data };
-            const signal =
-                source.key === `group:${id}`
-                    ? AbortSignal.timeout(GROUP_ARTWORK_TIMEOUT)
-                    : releaseSignal;
+            const cached = await readCachedArtwork(em, [source]);
+            if (cached) return cached;
+            const signal = source.key.startsWith('group:')
+                ? AbortSignal.timeout(GROUP_ARTWORK_TIMEOUT)
+                : releaseSignal;
             if (signal.aborted) {
                 failed = true;
                 continue;
             }
-            const { artwork: result, failed: sourceFailed } =
-                await fetchArtwork(source.path, signal);
+            const { artwork, failed: sourceFailed } = await fetchArtwork(
+                source.path,
+                signal,
+            );
             failed ||= sourceFailed;
-            if (!result) continue;
-            const current = await orm.em
-                .fork()
-                .getRepository(AlbumEntity)
-                .findOne({ id });
-            if (!current) return null;
-            await orm.em.fork().upsert(CachedArtworkEntity, {
-                album: current,
-                source: source.key,
-                ...result,
-            });
-            return result;
+            if (!artwork) continue;
+            await orm.em.fork().upsert(CachedArtworkEntity, artwork);
+            return artwork;
         }
         if (failed) throw new ArtworkUnavailableError();
         return null;
@@ -178,7 +238,7 @@ export async function refreshArtwork(
         if (!source) return { nextAfter: null, failed: false };
         const cached = await em
             .getRepository(CachedArtworkEntity)
-            .findOne({ album: id, source: source.key });
+            .findOne({ source: source.key });
         const result = await fetchArtwork(
             source.path,
             AbortSignal.timeout(1500),
@@ -202,11 +262,7 @@ export async function refreshArtwork(
                         'Refresh progress expired. Please start again.',
                         409,
                     );
-                await transaction.upsert(CachedArtworkEntity, {
-                    album: current,
-                    source: source.key,
-                    ...result.artwork,
-                });
+                await transaction.upsert(CachedArtworkEntity, result.artwork);
             }
         });
         return {

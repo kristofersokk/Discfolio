@@ -20,6 +20,7 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -115,10 +116,12 @@ test(
             if (url.pathname.startsWith('/artwork/')) {
                 if (catalogOffline) {
                     response.writeHead(500).end();
-                } else {
+                } else if (url.pathname.includes(albumId(10))) {
                     response
                         .writeHead(200, { 'Content-Type': 'image/png' })
                         .end(pixel);
+                } else {
+                    response.writeHead(404).end();
                 }
                 return;
             }
@@ -414,6 +417,10 @@ test(
                         {
                             name: '010-release-discovery-freshness',
                             class: Migration010ReleaseDiscoveryFreshness,
+                        },
+                        {
+                            name: '011-persist-artwork-independently',
+                            class: Migration011PersistArtworkIndependently,
                         },
                     ],
                 },
@@ -788,7 +795,9 @@ test(
                 await page
                     .getByText('Search unavailable. Please retry.')
                     .waitFor();
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page.getByText('No artists found.').waitFor();
                 await page.getByLabel('Artist name').fill('stale');
                 await page.getByLabel('Artist name').press('Enter');
@@ -849,6 +858,10 @@ test(
                 await page
                     .getByRole('tab', { name: 'Artist', exact: true })
                     .click();
+                const savedArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork`,
+                );
+                assert.equal(savedArtwork.status(), 200);
                 await page.getByLabel('Artist name').press('Enter');
                 await page
                     .getByRole('link', {
@@ -878,12 +891,16 @@ test(
                     0,
                 );
                 assert.equal(await page.getByText('Namesake album').count(), 0);
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByRole('alert')
                     .getByText(/incomplete album artist credits/u)
                     .waitFor({ timeout: 15_000 });
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByText('Discography complete')
                     .waitFor({ timeout: 45_000 });
@@ -909,11 +926,13 @@ test(
                     .filter({ hasText: 'Saved collaboration' })
                     .getByText('Saved-only')
                     .waitFor();
-                await albums
+                const savedArtworkFrame = albums
                     .getByRole('listitem')
                     .filter({ hasText: 'Saved collaboration' })
-                    .locator('img[src^="blob:"]')
-                    .waitFor();
+                    .locator('.album-art');
+                await savedArtworkFrame
+                    .locator('img[src*="/api/albums/"]')
+                    .waitFor({ timeout: 5000 });
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
                     [
@@ -1257,6 +1276,14 @@ test(
                             catalogRequests.slice(index - 1, index + 1),
                         ),
                     );
+                const cachedSavedArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork`,
+                );
+                assert.equal(cachedSavedArtwork.status(), 200);
+                const cachedEditionArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork?edition=standard`,
+                );
+                assert.equal(cachedEditionArtwork.status(), 200);
                 catalogOffline = true;
                 const offline = await browser.newPage();
                 try {
@@ -1288,7 +1315,7 @@ test(
                         .getByRole('listitem')
                         .filter({ hasText: 'Saved collaboration' });
                     await row.getByText('On Wishlist').waitFor();
-                    await row.locator('img[src^="blob:"]').waitFor();
+                    await row.locator('img[src*="/api/albums/"]').waitFor();
                     await offline.getByText('Library unavailable.').waitFor();
                     assert.equal(
                         await offline.getByText('In Library').count(),

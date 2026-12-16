@@ -377,8 +377,8 @@ test('generated migrations leave catalog releases and cached artwork unchanged',
             ],
         );
         await connection.execute(
-            'insert into cached_artwork (album_id, source, content_type, data) values (?, ?, ?, ?)',
-            ['saved-album', 'cover', 'image/jpeg', 'cached-image-data'],
+            'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
+            ['group:saved-album', 'image/jpeg', 'cached-image-data'],
         );
 
         const generated = await orm.migrator.create(
@@ -401,8 +401,8 @@ test('generated migrations leave catalog releases and cached artwork unchanged',
             ['catalog-release'],
         );
         const artwork = await connection.execute(
-            'select album_id, source, data from cached_artwork where album_id = ?',
-            ['saved-album'],
+            'select source, data from cached_artwork where source = ?',
+            ['group:saved-album'],
         );
         assert.deepEqual(release[0], {
             id: 'catalog-release',
@@ -410,8 +410,7 @@ test('generated migrations leave catalog releases and cached artwork unchanged',
             title: 'Saved release',
         });
         assert.deepEqual(artwork[0], {
-            album_id: 'saved-album',
-            source: 'cover',
+            source: 'group:saved-album',
             data: 'cached-image-data',
         });
     } finally {
