@@ -88,12 +88,21 @@ test(
             const externalArtworkRequests: string[] = [];
             let continuePage: (() => void) | undefined;
             let continueRetry: (() => void) | undefined;
+            let continueCache: (() => void) | undefined;
+            let cacheReady = false;
+            const cacheGate = new Promise<void>((resolve) => {
+                continueCache = resolve;
+            });
             await page.route(
                 'https://coverartarchive.org/**',
                 async (route) => {
                     externalArtworkRequests.push(
                         new URL(route.request().url()).pathname,
                     );
+                    if (route.request().url().includes('/release-group/')) {
+                        await route.fulfill({ status: 404 });
+                        return;
+                    }
                     await route.fulfill({
                         contentType: 'image/png',
                         body: Buffer.from(
@@ -140,6 +149,7 @@ test(
                                 },
                             });
                     } else if (request.method() === 'GET') {
+                        if (!cacheReady) await cacheGate;
                         await route.fulfill({
                             json: {
                                 releases: [
@@ -305,6 +315,17 @@ test(
             await editionsSection
                 .getByRole('heading', { name: 'Standard' })
                 .waitFor();
+            const standardCard = editionsSection
+                .locator('article')
+                .filter({ hasText: 'Standard' });
+            await standardCard.scrollIntoViewIfNeeded();
+            await standardCard.getByText('No artwork').waitFor();
+            cacheReady = true;
+            assert.ok(continueCache);
+            continueCache();
+            await standardCard
+                .locator('img[src*="/release/"]')
+                .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
             for (const name of [
                 'All',
@@ -510,6 +531,17 @@ test(
                 () => document.querySelector('[role=dialog]') !== null,
             );
             await page.getByRole('dialog').getByLabel('Standard').check();
+            await page.getByRole('dialog').getByLabel('Super Deluxe').check();
+            const superDeluxe = page.getByRole('dialog').getByRole('group', {
+                name: 'Super Deluxe',
+            });
+            await superDeluxe
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            const uncertainRelease = superDeluxe.getByRole('checkbox', {
+                name: /Album \(Collector Edition\).*Unclassified/u,
+            });
+            await uncertainRelease.check();
             while (!continueRetry)
                 await new Promise((resolve) => setTimeout(resolve, 10));
             continueRetry();
@@ -524,6 +556,9 @@ test(
                     .isChecked(),
                 true,
             );
+            assert.equal(await uncertainRelease.isChecked(), true);
+            await uncertainRelease.uncheck();
+            await page.getByRole('dialog').getByLabel('Super Deluxe').uncheck();
             await page
                 .getByRole('dialog')
                 .getByLabel('Remastered Edition')

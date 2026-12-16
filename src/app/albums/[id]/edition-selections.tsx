@@ -2,30 +2,48 @@
 
 import { Dialog } from '@base-ui/react/dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, SetStateAction } from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
     editionNameSchema,
     editionSelectionsChangeSchema,
     editionSelectionsResponseSchema,
+    catalogReleasePageSchema,
     formatLabels,
     normalizeEditionName,
     type EditionSelection,
+    type CatalogRelease,
     type NamedEdition,
     type OwnedFormat,
-    type CatalogRelease,
 } from '../../../library/schemas';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
+import { compareReleases } from '../../../library/release-order';
 
 type List = 'library' | 'wishlist';
+const releaseTabs: [string, string][] = [
+    ['all', 'All'],
+    ...Object.entries(formatLabels),
+    ['unknown', 'Unknown'],
+];
 type Draft = {
     name: string | null;
     selected: boolean;
     formats: OwnedFormat[];
     removeWish: boolean;
+    releaseIds: string[];
+    includeUnspecified: boolean;
+    releaseFilter: string;
 };
+
+function selectionSnapshot(rows: Draft[]): string {
+    return JSON.stringify(
+        rows.map(
+            ({ releaseFilter: _releaseFilter, ...selection }) => selection,
+        ),
+    );
+}
 
 function readSelections(value: unknown) {
     const result = editionSelectionsResponseSchema.safeParse(value);
@@ -66,6 +84,9 @@ function makeDraft(
             selected: formats != null,
             formats: formats ?? [],
             removeWish: false,
+            releaseIds: [],
+            includeUnspecified: formats != null,
+            releaseFilter: 'all',
         };
     });
 }
@@ -81,7 +102,15 @@ function addSuggestions(rows: Draft[], suggestions: string[]): Draft[] {
         const key = normalizeEditionName(name);
         if (names.has(key)) continue;
         names.add(key);
-        added.push({ name, selected: false, formats: [], removeWish: false });
+        added.push({
+            name,
+            selected: false,
+            formats: [],
+            removeWish: false,
+            releaseIds: [],
+            includeUnspecified: false,
+            releaseFilter: 'all',
+        });
     }
     if (!added.length) return rows;
     return [...rows, ...added].sort((a, b) =>
@@ -96,12 +125,14 @@ function addSuggestions(rows: Draft[], suggestions: string[]): Draft[] {
 export function EditionSelections({
     album,
     catalog,
-    releases,
+    catalogReleases,
+    releaseRevision,
     onMembershipChange,
 }: {
     album: Album;
     catalog: NamedEdition[];
-    releases: CatalogRelease[];
+    catalogReleases: CatalogRelease[];
+    releaseRevision: number;
     onMembershipChange: (hasMembership: boolean) => void;
 }) {
     const [editions, setEditions] = useState<EditionSelection[]>([]);
@@ -113,18 +144,26 @@ export function EditionSelections({
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
-    const [draft, setDraft] = useState<Draft[]>([]);
+    const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [message, setMessage] = useState('');
+    const [releases, setReleases] = useState<CatalogRelease[]>([]);
+    const [savedReleases, setSavedReleases] = useState({
+        library: [] as string[],
+        wishlist: [] as string[],
+    });
+    const [releaseError, setReleaseError] = useState('');
+    const [releaseLoading, setReleaseLoading] = useState(false);
+    const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const libraryTrigger = useRef<HTMLButtonElement>(null);
     const wishlistTrigger = useRef<HTMLButtonElement>(null);
     const [lastList, setLastList] = useState<List>('library');
     const suggestions = useMemo(
         () =>
-            releases.flatMap((release) => {
+            catalogReleases.flatMap((release) => {
                 if (release.uncertain || release.standard || release.editionId)
                     return [];
                 const prefix = `${album.title} (`;
@@ -139,10 +178,16 @@ export function EditionSelections({
                     ? [name]
                     : [];
             }),
-        [album.title, releases],
+        [album.title, catalogReleases],
     );
-
     const visibleDraft = addSuggestions(draft, suggestions);
+    function setDraft(update: SetStateAction<Draft[]>) {
+        setDraftState((current) =>
+            typeof update === 'function'
+                ? update(addSuggestions(current, suggestions))
+                : update,
+        );
+    }
 
     useEffect(() => {
         const controller = new AbortController();
@@ -157,6 +202,10 @@ export function EditionSelections({
                 );
                 if (!controller.signal.aborted) {
                     setEditions(data.editions);
+                    setSavedReleases({
+                        library: data.libraryReleaseIds,
+                        wishlist: data.wishlistReleaseIds,
+                    });
                     setMembership({
                         hasLibrary: data.hasLibrary,
                         hasWishlist: data.hasWishlist,
@@ -177,6 +226,46 @@ export function EditionSelections({
         return () => controller.abort();
     }, [album.id, onMembershipChange, attempt]);
 
+    useEffect(() => {
+        if (!list) return;
+        const controller = new AbortController();
+        void (async () => {
+            setReleaseLoading(true);
+            setReleaseError('');
+            try {
+                let offset: number | null = 0;
+                const found: CatalogRelease[] = [];
+                let incomplete = false;
+                do {
+                    const response = await fetch(
+                        `/api/albums/${encodeURIComponent(album.id)}/releases?offset=${offset}`,
+                        { signal: controller.signal },
+                    );
+                    const page = catalogReleasePageSchema.parse(
+                        await readLibraryResponse(response, 'Releases'),
+                    );
+                    found.push(...page.releases);
+                    incomplete ||= page.incomplete;
+                    offset = page.nextOffset;
+                } while (offset !== null);
+                if (!controller.signal.aborted) {
+                    setReleases(found);
+                    setReleasesIncomplete(incomplete);
+                }
+            } catch (caught) {
+                if (!controller.signal.aborted)
+                    setReleaseError(
+                        caught instanceof Error
+                            ? caught.message
+                            : 'Releases could not be loaded.',
+                    );
+            } finally {
+                if (!controller.signal.aborted) setReleaseLoading(false);
+            }
+        })();
+        return () => controller.abort();
+    }, [album.id, list, releaseRevision]);
+
     function open(next: List) {
         setLastList(next);
         const rows = makeDraft(next, editions, catalog, suggestions);
@@ -191,8 +280,8 @@ export function EditionSelections({
     function close() {
         if (busy) return;
         if (
-            (JSON.stringify(visibleDraft) !==
-                JSON.stringify(addSuggestions(initial, suggestions)) ||
+            (selectionSnapshot(visibleDraft) !==
+                selectionSnapshot(addSuggestions(initial, suggestions)) ||
                 name.trim()) &&
             !window.confirm('Discard unsaved Edition changes?')
         )
@@ -228,6 +317,9 @@ export function EditionSelections({
                     selected: true,
                     formats: [],
                     removeWish: false,
+                    releaseIds: [],
+                    includeUnspecified: false,
+                    releaseFilter: 'all',
                 },
             ].sort((a, b) =>
                 a.name === null
@@ -253,11 +345,25 @@ export function EditionSelections({
             album: { ...album, credits: album.credits ?? [] },
             selections: draft
                 .filter((item) => item.selected)
-                .map(({ name: editionName, formats, removeWish }) => ({
-                    name: editionName,
-                    formats,
-                    removeWish,
-                })),
+                .map(
+                    ({
+                        name: editionName,
+                        formats,
+                        removeWish,
+                        releaseIds,
+                        includeUnspecified,
+                    }) => ({
+                        name: editionName,
+                        formats:
+                            releaseIds.length &&
+                            !includeUnspecified &&
+                            formats.length === 0
+                                ? null
+                                : formats,
+                        removeWish,
+                        releaseIds,
+                    }),
+                ),
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
         if (!parsed.success) {
@@ -307,6 +413,10 @@ export function EditionSelections({
                 await readLibraryResponse(response, 'Editions'),
             );
             setEditions(data.editions);
+            setSavedReleases({
+                library: data.libraryReleaseIds,
+                wishlist: data.wishlistReleaseIds,
+            });
             setMembership({
                 hasLibrary: data.hasLibrary,
                 hasWishlist: data.hasWishlist,
@@ -343,6 +453,7 @@ export function EditionSelections({
                     const confirmed =
                         actual.length === parsed.data.selections.length &&
                         parsed.data.selections.every((selection) => {
+                            if (selection.formats === null) return false;
                             const edition = actual.find((item) =>
                                 selection.name === null
                                     ? item.name === null
@@ -393,7 +504,7 @@ export function EditionSelections({
                             const catalogEdition = catalog.find(
                                 (entry) => entry.name === item.name,
                             );
-                            const release = releases.find((entry) =>
+                            const release = catalogReleases.find((entry) =>
                                 item.name === null
                                     ? entry.standard
                                     : !entry.uncertain &&
@@ -528,19 +639,17 @@ export function EditionSelections({
                                                     checked={item.selected}
                                                     onChange={(event) =>
                                                         setDraft((current) =>
-                                                            addSuggestions(
-                                                                current,
-                                                                suggestions,
-                                                            ).map((row, i) =>
-                                                                i === index
-                                                                    ? {
-                                                                          ...row,
-                                                                          selected:
-                                                                              event
-                                                                                  .target
-                                                                                  .checked,
-                                                                      }
-                                                                    : row,
+                                                            current.map(
+                                                                (row, i) =>
+                                                                    i === index
+                                                                        ? {
+                                                                              ...row,
+                                                                              selected:
+                                                                                  event
+                                                                                      .target
+                                                                                      .checked,
+                                                                          }
+                                                                        : row,
                                                             ),
                                                         )
                                                     }
@@ -581,10 +690,7 @@ export function EditionSelections({
                                                                         (
                                                                             current,
                                                                         ) =>
-                                                                            addSuggestions(
-                                                                                current,
-                                                                                suggestions,
-                                                                            ).map(
+                                                                            current.map(
                                                                                 (
                                                                                     row,
                                                                                     i,
@@ -611,8 +717,8 @@ export function EditionSelections({
                                                     )}
                                                 <p>
                                                     {list === 'library'
-                                                        ? 'Owned formats (choose at least one)'
-                                                        : 'Desired formats (leave empty for any format)'}
+                                                        ? 'Unspecified Release: choose at least one owned format, or choose exact Releases below.'
+                                                        : 'Unspecified Release: desired formats (leave empty for any format), or choose exact Releases below.'}
                                                 </p>
                                                 <div className='format-options'>
                                                     {(
@@ -633,10 +739,7 @@ export function EditionSelections({
                                                                         (
                                                                             current,
                                                                         ) =>
-                                                                            addSuggestions(
-                                                                                current,
-                                                                                suggestions,
-                                                                            ).map(
+                                                                            current.map(
                                                                                 (
                                                                                     row,
                                                                                     i,
@@ -674,6 +777,316 @@ export function EditionSelections({
                                                         </label>
                                                     ))}
                                                 </div>
+                                                <details className='release-picker'>
+                                                    <summary>
+                                                        Choose exact Releases
+                                                    </summary>
+                                                    {releaseLoading && (
+                                                        <p role='status'>
+                                                            Loading Releases...
+                                                        </p>
+                                                    )}
+                                                    {releaseError && (
+                                                        <p role='alert'>
+                                                            {releaseError} Close
+                                                            and reopen to retry.
+                                                        </p>
+                                                    )}
+                                                    {!releaseLoading &&
+                                                        releasesIncomplete && (
+                                                            <p role='status'>
+                                                                Release
+                                                                discovery is
+                                                                incomplete; more
+                                                                choices may be
+                                                                available.
+                                                            </p>
+                                                        )}
+                                                    <div
+                                                        role='tablist'
+                                                        aria-label='Release formats'
+                                                    >
+                                                        {releaseTabs.map(
+                                                            (
+                                                                [value, label],
+                                                                tabIndex,
+                                                                tabs,
+                                                            ) => (
+                                                                <button
+                                                                    key={value}
+                                                                    type='button'
+                                                                    role='tab'
+                                                                    id={`release-tab-${index}-${value}`}
+                                                                    aria-controls={`release-panel-${index}`}
+                                                                    aria-selected={
+                                                                        item.releaseFilter ===
+                                                                        value
+                                                                    }
+                                                                    tabIndex={
+                                                                        item.releaseFilter ===
+                                                                        value
+                                                                            ? 0
+                                                                            : -1
+                                                                    }
+                                                                    onClick={() =>
+                                                                        setDraft(
+                                                                            (
+                                                                                current,
+                                                                            ) =>
+                                                                                current.map(
+                                                                                    (
+                                                                                        row,
+                                                                                        i,
+                                                                                    ) =>
+                                                                                        i ===
+                                                                                        index
+                                                                                            ? {
+                                                                                                  ...row,
+                                                                                                  releaseFilter:
+                                                                                                      value,
+                                                                                              }
+                                                                                            : row,
+                                                                                ),
+                                                                        )
+                                                                    }
+                                                                    onKeyDown={(
+                                                                        event,
+                                                                    ) => {
+                                                                        const next =
+                                                                            event.key ===
+                                                                            'ArrowRight'
+                                                                                ? (tabIndex +
+                                                                                      1) %
+                                                                                  tabs.length
+                                                                                : event.key ===
+                                                                                    'ArrowLeft'
+                                                                                  ? (tabIndex +
+                                                                                        tabs.length -
+                                                                                        1) %
+                                                                                    tabs.length
+                                                                                  : event.key ===
+                                                                                      'Home'
+                                                                                    ? 0
+                                                                                    : event.key ===
+                                                                                        'End'
+                                                                                      ? tabs.length -
+                                                                                        1
+                                                                                      : -1;
+                                                                        if (
+                                                                            next <
+                                                                            0
+                                                                        )
+                                                                            return;
+                                                                        event.preventDefault();
+                                                                        event.currentTarget.parentElement
+                                                                            ?.querySelectorAll<HTMLButtonElement>(
+                                                                                '[role=tab]',
+                                                                            )
+                                                                            [
+                                                                                next
+                                                                            ]?.click();
+                                                                        event.currentTarget.parentElement
+                                                                            ?.querySelectorAll<HTMLButtonElement>(
+                                                                                '[role=tab]',
+                                                                            )
+                                                                            [
+                                                                                next
+                                                                            ]?.focus();
+                                                                    }}
+                                                                >
+                                                                    {label}
+                                                                </button>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                    <div
+                                                        role='tabpanel'
+                                                        id={`release-panel-${index}`}
+                                                        aria-labelledby={`release-tab-${index}-${item.releaseFilter}`}
+                                                    >
+                                                        {releases
+                                                            .filter(
+                                                                (release) => {
+                                                                    const named =
+                                                                        catalog.find(
+                                                                            (
+                                                                                edition,
+                                                                            ) =>
+                                                                                item.name !==
+                                                                                    null &&
+                                                                                normalizeEditionName(
+                                                                                    edition.name,
+                                                                                ) ===
+                                                                                    normalizeEditionName(
+                                                                                        item.name,
+                                                                                    ),
+                                                                        );
+                                                                    return (
+                                                                        (!release.standard &&
+                                                                            !release.editionId) ||
+                                                                        (item.name ===
+                                                                        null
+                                                                            ? release.standard
+                                                                            : release.editionId ===
+                                                                              named?.id)
+                                                                    );
+                                                                },
+                                                            )
+                                                            .filter(
+                                                                (release) =>
+                                                                    item.releaseFilter ===
+                                                                        'all' ||
+                                                                    (item.releaseFilter ===
+                                                                    'unknown'
+                                                                        ? release
+                                                                              .formats
+                                                                              .length ===
+                                                                          0
+                                                                        : release.formats.some(
+                                                                              (
+                                                                                  format,
+                                                                              ) =>
+                                                                                  format ===
+                                                                                  item.releaseFilter,
+                                                                          )),
+                                                            )
+                                                            .sort(
+                                                                compareReleases,
+                                                            )
+                                                            .map((release) => (
+                                                                <label
+                                                                    key={
+                                                                        release.id
+                                                                    }
+                                                                >
+                                                                    <input
+                                                                        type='checkbox'
+                                                                        checked={
+                                                                            item.releaseIds.includes(
+                                                                                release.id,
+                                                                            ) ||
+                                                                            savedReleases[
+                                                                                list ??
+                                                                                    'library'
+                                                                            ].includes(
+                                                                                release.id,
+                                                                            )
+                                                                        }
+                                                                        disabled={savedReleases[
+                                                                            list ??
+                                                                                'library'
+                                                                        ].includes(
+                                                                            release.id,
+                                                                        )}
+                                                                        onChange={(
+                                                                            event,
+                                                                        ) =>
+                                                                            setDraft(
+                                                                                (
+                                                                                    current,
+                                                                                ) =>
+                                                                                    current.map(
+                                                                                        (
+                                                                                            row,
+                                                                                            i,
+                                                                                        ) =>
+                                                                                            i ===
+                                                                                            index
+                                                                                                ? {
+                                                                                                      ...row,
+                                                                                                      releaseIds:
+                                                                                                          event
+                                                                                                              .target
+                                                                                                              .checked
+                                                                                                              ? [
+                                                                                                                    ...row.releaseIds,
+                                                                                                                    release.id,
+                                                                                                                ]
+                                                                                                              : row.releaseIds.filter(
+                                                                                                                    (
+                                                                                                                        id,
+                                                                                                                    ) =>
+                                                                                                                        id !==
+                                                                                                                        release.id,
+                                                                                                                ),
+                                                                                                  }
+                                                                                                : row,
+                                                                                    ),
+                                                                            )
+                                                                        }
+                                                                    />{' '}
+                                                                    {
+                                                                        release.title
+                                                                    }{' '}
+                                                                    —{' '}
+                                                                    {release.date ??
+                                                                        'Unknown date'}{' '}
+                                                                    —{' '}
+                                                                    {release
+                                                                        .formats
+                                                                        .length
+                                                                        ? release.formats
+                                                                              .map(
+                                                                                  (
+                                                                                      format,
+                                                                                  ) =>
+                                                                                      formatLabels[
+                                                                                          format
+                                                                                      ],
+                                                                              )
+                                                                              .join(
+                                                                                  ', ',
+                                                                              )
+                                                                        : 'Unknown format'}
+                                                                    {!release.standard &&
+                                                                    !release.editionId
+                                                                        ? ' — Unclassified'
+                                                                        : ''}
+                                                                    {savedReleases[
+                                                                        list ??
+                                                                            'library'
+                                                                    ].includes(
+                                                                        release.id,
+                                                                    )
+                                                                        ? ' — already saved'
+                                                                        : ''}
+                                                                </label>
+                                                            ))}
+                                                    </div>
+                                                </details>
+                                                {item.releaseIds.length > 0 && (
+                                                    <label>
+                                                        <input
+                                                            type='checkbox'
+                                                            checked={
+                                                                item.includeUnspecified
+                                                            }
+                                                            onChange={(event) =>
+                                                                setDraft(
+                                                                    (current) =>
+                                                                        current.map(
+                                                                            (
+                                                                                row,
+                                                                                i,
+                                                                            ) =>
+                                                                                i ===
+                                                                                index
+                                                                                    ? {
+                                                                                          ...row,
+                                                                                          includeUnspecified:
+                                                                                              event
+                                                                                                  .target
+                                                                                                  .checked,
+                                                                                      }
+                                                                                    : row,
+                                                                        ),
+                                                                )
+                                                            }
+                                                        />{' '}
+                                                        Also add an unspecified
+                                                        Release
+                                                    </label>
+                                                )}
                                             </>
                                         )}
                                     </fieldset>
