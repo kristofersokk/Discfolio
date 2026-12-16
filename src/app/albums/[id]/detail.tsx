@@ -223,6 +223,7 @@ export function AlbumDetail({
                     <EditionSelections
                         album={album}
                         catalog={editions}
+                        releaseRevision={artworkRevision}
                         onMembershipChange={membershipChanged}
                     />
                     {hasMembership && (

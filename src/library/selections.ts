@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { createDatabaseConfig } from '../db/config.ts';
 import {
     AlbumEntity,
+    CatalogReleaseEntity,
     CopyEntity,
     EditionEntity,
     NamedEditionEntity,
@@ -142,6 +143,12 @@ export async function listEditionSelections(albumId: string) {
             hasWishlist:
                 allWishes.length > 0 ||
                 legacy.some((item) => item.wishlistFormats !== null),
+            libraryReleaseIds: allCopies.flatMap((copy) =>
+                copy.release ? [copy.release.id] : [],
+            ),
+            wishlistReleaseIds: allWishes.flatMap((wish) =>
+                wish.release ? [wish.release.id] : [],
+            ),
             editions: rows.sort((a, b) =>
                 a.name === null
                     ? -1
@@ -266,9 +273,70 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                     em.persist(edition);
                     existing.push(edition);
                 }
-                selected.set(edition.id, selection.formats);
+                if (selection.formats !== null)
+                    selected.set(edition.id, selection.formats);
                 if (change.list === 'library' && selection.removeWish)
                     matchingWishesToRemove.add(edition.id);
+                for (const releaseId of selection.releaseIds) {
+                    const release = await em
+                        .getRepository(CatalogReleaseEntity)
+                        .findOne({
+                            id: releaseId,
+                            album: albumId,
+                        });
+                    const named = release?.editionId
+                        ? namedLegacy.find(
+                              (item) => item.id === release.editionId,
+                          )
+                        : null;
+                    if (
+                        !release ||
+                        (release.standard && !edition.isStandard) ||
+                        (release.editionId &&
+                            (!named || named.normalizedName !== normalizedName))
+                    )
+                        throw new LibraryError(
+                            'Release does not belong to this Edition.',
+                            400,
+                        );
+                    const classifiedEdition =
+                        release.standard || release.editionId ? edition : null;
+                    if (change.list === 'library') {
+                        const copies = await em.getRepository(CopyEntity).find({
+                            album: albumId,
+                            release: releaseId,
+                        });
+                        if (!copies.length)
+                            em.persist(
+                                em.getRepository(CopyEntity).create({
+                                    id: randomUUID(),
+                                    album,
+                                    edition: classifiedEdition,
+                                    release,
+                                    format: null,
+                                }),
+                            );
+                    } else {
+                        const wish = await em
+                            .getRepository(WishlistSelectionEntity)
+                            .findOne({
+                                album: albumId,
+                                release: releaseId,
+                            });
+                        if (!wish)
+                            em.persist(
+                                em
+                                    .getRepository(WishlistSelectionEntity)
+                                    .create({
+                                        id: randomUUID(),
+                                        album,
+                                        edition: classifiedEdition,
+                                        release,
+                                        formats: [],
+                                    }),
+                            );
+                    }
+                }
             }
             if (change.list === 'library') {
                 const standardLegacy = await em

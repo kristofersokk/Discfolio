@@ -139,7 +139,8 @@ export const editionSelectionsChangeSchema = z
             .array(
                 z.object({
                     name: editionNameSchema.nullable(),
-                    formats: editionFormatsSchema,
+                    formats: editionFormatsSchema.nullable(),
+                    releaseIds: z.array(z.uuid()).max(500).default([]),
                     removeWish: z.boolean().optional(),
                 }),
             )
@@ -159,7 +160,16 @@ export const editionSelectionsChangeSchema = z
                 });
             }
             names.add(name);
-            if (value.list === 'library' && selection.formats.length === 0) {
+            if (selection.formats === null && selection.releaseIds.length === 0)
+                context.addIssue({
+                    code: 'custom',
+                    message: 'Choose an unspecified or exact Release.',
+                });
+            if (
+                value.list === 'library' &&
+                selection.formats !== null &&
+                selection.formats.length === 0
+            ) {
                 context.addIssue({
                     code: 'custom',
                     message:
@@ -167,11 +177,19 @@ export const editionSelectionsChangeSchema = z
                 });
             }
         }
+        const releases = value.selections.flatMap((item) => item.releaseIds);
+        if (new Set(releases).size !== releases.length)
+            context.addIssue({
+                code: 'custom',
+                message: 'Select each Release only once.',
+            });
     });
 
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
     hasWishlist: z.boolean(),
+    libraryReleaseIds: z.array(z.uuid()).default([]),
+    wishlistReleaseIds: z.array(z.uuid()).default([]),
     editions: z.array(
         z.object({
             id: albumIdSchema,
