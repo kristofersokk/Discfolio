@@ -1,0 +1,29 @@
+# Edition-first collection
+
+This effort breaks the edition-first collection specification into vertical
+implementation tickets. Statuses follow the local issue tracker workflow.
+
+## Decisions-so-far
+
+- Local Markdown is the configured issue tracker.
+- All tickets use `ready-for-agent` until claimed or resolved.
+- The one-time database reset is a deliberate prototype operation, never
+  startup or refresh behavior.
+- Catalog cache and collection membership remain separate concerns.
+
+## Tickets
+
+| Ticket | Title | Type | Blocked by | Status |
+| --- | --- | --- | --- | --- |
+| [01](./issues/01-establish-collection-model.md) | Establish the Edition-first collection model | implementation | None | ready-for-agent |
+| [02](./issues/02-record-edition-selections.md) | Record Edition selections in Library and Wishlist | implementation | 01 | ready-for-agent |
+| [03](./issues/03-select-exact-releases.md) | Optionally select exact Releases | implementation | 02 | ready-for-agent |
+| [04](./issues/04-preserve-copies-and-wishes.md) | Preserve independent Copies and Wishlist desires | implementation | 02, 03 | ready-for-agent |
+| [05](./issues/05-discover-releases-on-visits.md) | Discover Releases on Album visits | implementation | 01 | ready-for-agent |
+| [06](./issues/06-cache-release-discovery.md) | Make Release cache freshness predictable | implementation | 05 | ready-for-agent |
+| [07](./issues/07-present-editions-and-releases.md) | Present Editions and Releases Edition-first | implementation | 02, 05 | ready-for-agent |
+| [08](./issues/08-add-scoped-collection-actions.md) | Add scoped Album and Edition actions | implementation | 03, 04 | ready-for-agent |
+| [09](./issues/09-stabilize-sidebar-counts.md) | Keep sidebar counts stable | implementation | 02, 08 | ready-for-agent |
+| [10](./issues/10-add-artwork-transitions.md) | Add artwork and page transitions | implementation | 07 | ready-for-agent |
+| [11](./issues/11-complete-responsive-accessibility.md) | Complete accessibility and responsive behavior | implementation | 07, 08, 09, 10 | ready-for-agent |
+| [12](./issues/12-harden-end-to-end.md) | Harden and verify end-to-end behavior | implementation | 05, 06, 07, 08, 09, 10 | ready-for-agent |
