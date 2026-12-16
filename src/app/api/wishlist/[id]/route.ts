@@ -1,6 +1,7 @@
 import { CatalogError } from '../../../../catalog/musicbrainz.ts';
 import { albumIdSchema } from '../../../../catalog/schemas.ts';
 import { wishlistChangeSchema } from '../../../../library/schemas.ts';
+import { listSelectedAlbums } from '../../../../library/selections.ts';
 import {
     changeWishlist,
     findWishedAlbum,
@@ -36,7 +37,11 @@ export async function GET(
     if (!id.success)
         return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
     try {
-        return Response.json(await findWishedAlbum(id.data), {
+        const legacy = await findWishedAlbum(id.data);
+        const selected = legacy
+            ? null
+            : ((await listSelectedAlbums('wishlist', id.data))[0] ?? null);
+        return Response.json(legacy ?? selected, {
             headers: { 'Cache-Control': 'no-store' },
         });
     } catch (error) {

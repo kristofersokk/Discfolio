@@ -20,14 +20,19 @@ The project is currently a solo prototype. Track work in the roadmap and
 commits; GitHub issues and pull requests are not required.
 
 Search accepts combined artist and album words or separate advanced fields;
-open a result to record one or more owned formats or save a Wishlist entry.
+open a result and choose Editions before saving Library or Wishlist selections.
+The standard Edition appears first, followed by named Editions alphabetically.
+Add a named Edition manually when the catalog is incomplete. Selection changes
+are not recorded until **Save selections** is pressed.
 The Artist tab searches names and aliases. Open an artist or an identifiable
 album credit to browse their album-level discography. Discographies load
 automatically, indicate when results are incomplete, and sort by release year.
-Wishlist formats are optional: an empty selection means any format is acceptable.
+For an unspecified Release, select at least one Library Format; each selected
+Format creates one Copy. Wishlist Formats are optional: an empty selection means
+any Format is acceptable.
 Wishlist entries remain independent of ownership, including for owned formats.
-Named editions can be created without selecting a release, renamed across both
-lists, and saved with independent formats. Names are unique within each album
+Named Editions can be created without selecting a Release and saved with
+independent Formats. Names are unique within each album
 ignoring case and surrounding whitespace.
 Catalog Release Formats describe the catalog issuing, not personal ownership.
 Personal released-Format evidence is not stored; owned music is represented by
@@ -38,7 +43,7 @@ Unsaved cover art is requested directly from the Cover Art Archive by the
 browser, not stored in an application artwork cache. Artwork successfully
 retrieved for saved albums is stored in SQLite and remains available offline.
 Edition artwork uses an associated release when available, falling back to the
-album cover. Removing an album's final saved entry also removes its artwork.
+album cover. Removing a normalized selection retains cached artwork.
 Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.
 Opening an album starts Release discovery without adding it to either list.
@@ -162,15 +167,15 @@ and closes a connection on each check.
 The Library and Wishlist store album metadata, album artist credits, and
 standard and named editions with owned and desired formats locally. Unlisted
 edition metadata remains while another edition of the album is saved. Removing
-an album's final entry from either list deletes that metadata and cached
-artwork after confirmation. Migration `009-create-edition-collection-model`
+an album's final normalized selection does not delete catalog metadata or cached
+artwork. Migration `009-create-edition-collection-model`
 adds the Edition, Copy, and Wishlist selection tables and removes personal
 released-Format evidence. Catalog Release Formats remain independent of owned
 Copies.
 Apply migrations through `010-release-discovery-freshness` to existing
-databases before using this version. Existing Library and Wishlist tables and
-entries are retained; the new normalized tables are ready for the subsequent
-Edition-first collection workflows.
+databases before using this version. Existing Library and Wishlist entries are
+shown in the editor and move to the normalized tables only when their list is
+explicitly saved.
 
 Define entities with MikroORM's `defineEntity` and register them in
 [src/db/config.ts](src/db/config.ts). Generate and review schema changes with

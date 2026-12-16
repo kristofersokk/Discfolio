@@ -17,22 +17,12 @@ import {
 } from '../db/entities.ts';
 import {
     editionNameConflictMessage,
+    normalizeEditionName,
     type NamedEdition,
     type OwnedFormat,
 } from './schemas.ts';
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
-import { LibraryError } from './store.ts';
-
-function normalizeEditionName(name: string): string {
-    // Unicode case-insensitive matching equates final sigma and similar variants.
-    return Array.from(name.toLowerCase(), (character) => {
-        const folded = character.toUpperCase().toLowerCase();
-        return Array.from(folded).length > 1 ||
-            new RegExp(`^${RegExp.escape(character)}$`, 'iu').test(folded)
-            ? folded
-            : character;
-    }).join('');
-}
+import { hasEditionFirstMembership, LibraryError } from './store.ts';
 
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
@@ -462,7 +452,11 @@ export async function updateNamedEdition(
                     const wish = await em
                         .getRepository(WishlistEntryEntity)
                         .findOne({ album: albumId });
-                    if (!remainingNamed && !standard && !wish) {
+                    const hasNewEntry = await hasEditionFirstMembership(
+                        em,
+                        albumId,
+                    );
+                    if (!remainingNamed && !standard && !wish && !hasNewEntry) {
                         if (!change.confirmRemoval)
                             throw new LibraryError(
                                 'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',

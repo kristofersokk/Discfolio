@@ -150,6 +150,15 @@ test(
                             });
                         }
                     }
+                } else if (url.pathname.endsWith('/selections')) {
+                    if (request.method() !== 'GET') writes += 1;
+                    await route.fulfill({
+                        json: {
+                            editions: [],
+                            hasLibrary: false,
+                            hasWishlist: false,
+                        },
+                    });
                 } else if (url.pathname.endsWith('/editions')) {
                     await route.fulfill({
                         json:
@@ -213,11 +222,13 @@ test(
                 ),
             );
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
+            await page.getByRole('button', { name: 'Manage Library' }).click();
             await page
-                .getByRole('button', { name: 'Create named edition' })
-                .click();
+                .getByRole('dialog')
+                .getByLabel('New Edition name')
+                .waitFor();
             await page
-                .getByRole('dialog', { name: 'Create named edition' })
+                .getByRole('dialog')
                 .getByRole('button', { name: 'Close' })
                 .click();
             assert.ok(continuePage);
@@ -268,6 +279,7 @@ test(
                 true,
             );
             await page.getByRole('button', { name: 'Manage Library' }).click();
+            await page.getByRole('dialog').getByLabel('Standard').check();
             assert.equal(
                 await page
                     .getByRole('dialog')

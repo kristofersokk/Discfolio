@@ -1,13 +1,23 @@
 import { listLibrary } from '../../../library/store.ts';
+import { listSelectedAlbums } from '../../../library/selections.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<Response> {
     try {
-        return Response.json(await listLibrary(), {
-            headers: { 'Cache-Control': 'no-store' },
-        });
+        return Response.json(
+            [
+                ...(await listLibrary()),
+                ...(await listSelectedAlbums('library')),
+            ].sort(
+                (a, b) =>
+                    a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+            ),
+            {
+                headers: { 'Cache-Control': 'no-store' },
+            },
+        );
     } catch (error) {
         console.error('Library loading failed:', error);
         return Response.json(

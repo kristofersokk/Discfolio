@@ -18,6 +18,15 @@ export const editionNameSchema = z
     .max(200);
 export const editionNameConflictMessage =
     'An edition with this name already exists.';
+export function normalizeEditionName(name: string): string {
+    return Array.from(name.toLowerCase(), (character) => {
+        const folded = character.toUpperCase().toLowerCase();
+        return Array.from(folded).length > 1 ||
+            new RegExp(`^${RegExp.escape(character)}$`, 'iu').test(folded)
+            ? folded
+            : character;
+    }).join('');
+}
 export const namedEditionSchema = z.object({
     id: z.uuid(),
     name: editionNameSchema,
@@ -122,6 +131,61 @@ export const albumMetadataSchema = z.object({
     credits: z.array(artistCreditSchema),
 });
 
+export const editionSelectionsChangeSchema = z
+    .object({
+        list: z.enum(['library', 'wishlist']),
+        confirmRemoval: z.boolean().optional(),
+        selections: z
+            .array(
+                z.object({
+                    name: editionNameSchema.nullable(),
+                    formats: editionFormatsSchema,
+                    removeWish: z.boolean().optional(),
+                }),
+            )
+            .max(100),
+        album: albumMetadataSchema.optional(),
+    })
+    .superRefine((value, context) => {
+        const names = new Set<string>();
+        for (const selection of value.selections) {
+            const name = selection.name
+                ? normalizeEditionName(selection.name)
+                : '';
+            if (names.has(name)) {
+                context.addIssue({
+                    code: 'custom',
+                    message: 'Select each Edition only once.',
+                });
+            }
+            names.add(name);
+            if (value.list === 'library' && selection.formats.length === 0) {
+                context.addIssue({
+                    code: 'custom',
+                    message:
+                        'Choose at least one owned format for each Edition.',
+                });
+            }
+        }
+    });
+
+export const editionSelectionsResponseSchema = z.object({
+    hasLibrary: z.boolean(),
+    hasWishlist: z.boolean(),
+    editions: z.array(
+        z.object({
+            id: albumIdSchema,
+            name: editionNameSchema.nullable(),
+            libraryFormats: z.array(ownedFormatSchema).nullable(),
+            wishlistFormats: z.array(ownedFormatSchema).nullable(),
+            libraryCopyCount: z.number().int().nonnegative(),
+        }),
+    ),
+});
+export type EditionSelection = z.infer<
+    typeof editionSelectionsResponseSchema
+>['editions'][number];
+
 export const catalogReleaseSchema = z.object({
     id: z.uuid(),
     title: z.string(),
@@ -149,7 +213,7 @@ export const namedEditionsResponseSchema = z.object({
 });
 
 export const savedAlbumSchema = albumMetadataSchema.extend({
-    formats: z.array(ownedFormatSchema).min(1),
+    formats: z.array(ownedFormatSchema),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });
