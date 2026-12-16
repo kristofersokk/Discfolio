@@ -356,7 +356,7 @@ export function AlbumSearch() {
                                     router.push(`/albums/${item.id}`);
                                 }}
                             >
-                                <AlbumArtwork id={item.id} />
+                                <AlbumArtwork id={item.id} transition />
                                 <span>
                                     <Link
                                         className='card-primary-link'

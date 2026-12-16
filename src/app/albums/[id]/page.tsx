@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { albumIdSchema } from '../../../catalog/schemas';
 import { AlbumDetail } from './detail';
 
@@ -23,10 +24,12 @@ export default async function AlbumPage({
     }
     const from = albumIdSchema.safeParse((await searchParams).fromArtist);
     return (
-        <AlbumDetail
-            key={parsed.data}
-            id={parsed.data}
-            fromArtist={from.success ? from.data : null}
-        />
+        <ViewTransition name='page-content' share='auto' default='none'>
+            <AlbumDetail
+                key={parsed.data}
+                id={parsed.data}
+                fromArtist={from.success ? from.data : null}
+            />
+        </ViewTransition>
     );
 }
