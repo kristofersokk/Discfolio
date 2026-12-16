@@ -19,6 +19,7 @@ import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
+import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -1262,6 +1263,10 @@ test(
                         {
                             name: '009-create-edition-collection-model',
                             class: Migration009CreateEditionCollectionModel,
+                        },
+                        {
+                            name: '010-release-discovery-freshness',
+                            class: Migration010ReleaseDiscoveryFreshness,
                         },
                     ],
                 },
@@ -3386,18 +3391,21 @@ test(
                     refreshedAlbum = true;
                     refreshedRelease = true;
                     updatedArtwork = true;
+                    await releases
+                        .getByText('Loading releases...')
+                        .waitFor({ state: 'hidden' });
                     const countBeforeReload = releaseRequests;
-                    const discoveryOnVisit = page.waitForResponse(
+                    const cachedOnVisit = page.waitForResponse(
                         (response) =>
                             response
                                 .url()
                                 .includes(`/albums/${id(11)}/releases?`) &&
-                            response.request().method() === 'PUT',
+                            response.request().method() === 'GET',
                     );
                     await page.reload();
                     await visible(page, 'heading', 'Refresh album');
-                    await discoveryOnVisit;
-                    assert.ok(releaseRequests > countBeforeReload);
+                    await cachedOnVisit;
+                    assert.equal(releaseRequests, countBeforeReload);
                     assert.equal(
                         await releaseDisclosure.evaluate(
                             (element) => (element as HTMLDetailsElement).open,

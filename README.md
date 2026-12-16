@@ -48,7 +48,9 @@ Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.
 Opening an album starts Release discovery without adding it to either list.
 Cached and incremental results remain usable while discovery continues;
-incomplete or failed discovery can be retried without losing shown results.
+completed discovery is fresh for 30 days. Incomplete or failed discovery can
+be retried without losing shown results. The Release refresh icon forces a
+new discovery without refreshing unrelated metadata.
 Manual Edition entry remains available without choosing a Release. For a saved
 album, **Refresh catalog metadata** separately updates saved source details and
 artwork. Refresh preserves personal edition names, release assignments,
@@ -170,7 +172,7 @@ artwork. Migration `009-create-edition-collection-model`
 adds the Edition, Copy, and Wishlist selection tables and removes personal
 released-Format evidence. Catalog Release Formats remain independent of owned
 Copies.
-Apply migrations through `009-create-edition-collection-model` to existing
+Apply migrations through `010-release-discovery-freshness` to existing
 databases before using this version. Existing Library and Wishlist entries are
 shown in the editor and move to the normalized tables only when their list is
 explicitly saved.
