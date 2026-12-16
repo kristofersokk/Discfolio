@@ -597,9 +597,25 @@ test(
                         },
                     }),
                 );
-                await page
-                    .getByRole('button', { name: 'Artist', exact: true })
-                    .click();
+                const searchTabs = page.getByRole('tablist', {
+                    name: 'Search type',
+                });
+                const artistTab = searchTabs.getByRole('tab', {
+                    name: 'Artist',
+                    exact: true,
+                });
+                await searchTabs
+                    .getByRole('tab', { name: 'Album', exact: true })
+                    .focus();
+                await page.keyboard.press('ArrowRight');
+                assert.equal(
+                    await artistTab.getAttribute('aria-selected'),
+                    'true',
+                );
+                assert.equal(
+                    await artistTab.getAttribute('aria-controls'),
+                    await page.getByRole('tabpanel').getAttribute('id'),
+                );
                 await page.getByLabel('Artist name').fill('long');
                 await page.getByLabel('Artist name').press('Enter');
                 await page
@@ -668,10 +684,19 @@ test(
                 await page.getByLabel('Artist or album').fill('radio');
                 await page.keyboard.press('Shift+Tab');
                 assert.equal(
+                    await page
+                        .getByRole('tabpanel')
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await page.keyboard.press('Shift+Tab');
+                assert.equal(
                     await page.evaluate(() =>
                         document.activeElement?.textContent?.trim(),
                     ),
-                    'Artist',
+                    'Album',
                 );
                 assert.equal(
                     await page.evaluate(
@@ -681,7 +706,7 @@ test(
                     ),
                     '3px',
                 );
-                await page.keyboard.press('Enter');
+                await page.keyboard.press('ArrowRight');
                 assert.equal(
                     await page.getByLabel('Artist name').inputValue(),
                     'radio',
@@ -787,7 +812,7 @@ test(
                 assert.equal(await page.getByText('Stale artist').count(), 0);
                 await page.unroute('**/api/artists/search?*');
                 await page
-                    .getByRole('button', { name: 'Album', exact: true })
+                    .getByRole('tab', { name: 'Album', exact: true })
                     .click();
                 assert.equal(
                     await page.getByLabel('Artist or album').inputValue(),
@@ -796,32 +821,42 @@ test(
                 await page
                     .getByRole('button', { name: 'Advanced search' })
                     .click();
-                await page.getByLabel('Artist', { exact: true }).fill('radio');
-                await page.getByLabel('Album', { exact: true }).fill('eraser');
                 await page
-                    .getByRole('button', { name: 'Artist', exact: true })
+                    .getByRole('textbox', { name: 'Artist', exact: true })
+                    .fill('radio');
+                await page
+                    .getByRole('textbox', { name: 'Album', exact: true })
+                    .fill('eraser');
+                await page
+                    .getByRole('tab', { name: 'Artist', exact: true })
                     .click();
                 assert.equal(
                     await page.getByLabel('Artist name').inputValue(),
                     'radio',
                 );
                 await page
-                    .getByRole('button', { name: 'Album', exact: true })
+                    .getByRole('tab', { name: 'Album', exact: true })
                     .click();
                 assert.equal(
                     await page
-                        .getByLabel('Artist', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Artist',
+                            exact: true,
+                        })
                         .inputValue(),
                     'radio',
                 );
                 assert.equal(
                     await page
-                        .getByLabel('Album', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Album',
+                            exact: true,
+                        })
                         .inputValue(),
                     'eraser',
                 );
                 await page
-                    .getByRole('button', { name: 'Artist', exact: true })
+                    .getByRole('tab', { name: 'Artist', exact: true })
                     .click();
                 const savedArtwork = await page.request.get(
                     `${base}/api/albums/${albumId(10)}/artwork`,
