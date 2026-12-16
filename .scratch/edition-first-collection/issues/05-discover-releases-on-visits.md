@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Begin catalog Release discovery when an Album view opens,
 without changing Library or Wishlist membership. Display cached and incremental

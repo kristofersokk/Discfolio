@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Make the Library and Wishlist add/edit workflows start at
 Edition selection. Collectors can use the standard Edition or a named Edition,

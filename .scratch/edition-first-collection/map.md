@@ -19,10 +19,10 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 | Ticket                                                 | Title                                             | Type           | Blocked by             | Status          |
 | ------------------------------------------------------ | ------------------------------------------------- | -------------- | ---------------------- | --------------- |
 | [01](./issues/01-establish-collection-model.md)        | Establish the Edition-first collection model      | implementation | None                   | resolved        |
-| [02](./issues/02-record-edition-selections.md)         | Record Edition selections in Library and Wishlist | implementation | 01                     | ready-for-agent |
+| [02](./issues/02-record-edition-selections.md)         | Record Edition selections in Library and Wishlist | implementation | 01                     | claimed         |
 | [03](./issues/03-select-exact-releases.md)             | Optionally select exact Releases                  | implementation | 02                     | ready-for-agent |
 | [04](./issues/04-preserve-copies-and-wishes.md)        | Preserve independent Copies and Wishlist desires  | implementation | 02, 03                 | ready-for-agent |
-| [05](./issues/05-discover-releases-on-visits.md)       | Discover Releases on Album visits                 | implementation | 01                     | ready-for-agent |
+| [05](./issues/05-discover-releases-on-visits.md)       | Discover Releases on Album visits                 | implementation | 01                     | claimed         |
 | [06](./issues/06-cache-release-discovery.md)           | Make Release cache freshness predictable          | implementation | 05                     | ready-for-agent |
 | [07](./issues/07-present-editions-and-releases.md)     | Present Editions and Releases Edition-first       | implementation | 02, 05                 | ready-for-agent |
 | [08](./issues/08-add-scoped-collection-actions.md)     | Add scoped Album and Edition actions              | implementation | 03, 04                 | ready-for-agent |
