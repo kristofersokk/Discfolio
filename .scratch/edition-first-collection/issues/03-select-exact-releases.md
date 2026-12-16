@@ -14,11 +14,11 @@ both.
 
 - [ ] Release drill-down is available from the selected Edition.
 - [ ] Only Releases associated with the selected Edition are offered, plus
-  Unclassified Releases.
+      Unclassified Releases.
 - [ ] Unclassified and unknown-Format Releases can be selected without guessing.
 - [ ] Multiple exact Releases can be selected before saving.
 - [ ] A multi-Format Release is stored as one whole Release selection.
 - [ ] Selecting a specific Release does not silently create an unspecified
-  entry.
+      entry.
 - [ ] A collector can deliberately save both a specific Release and an
-  unspecified entry.
+      unspecified entry.

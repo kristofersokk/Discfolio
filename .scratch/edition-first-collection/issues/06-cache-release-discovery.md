@@ -17,6 +17,6 @@ refresh remains a separate operation.
 - [ ] Broader Album metadata refresh is available separately.
 - [ ] Incremental retries preserve already loaded and saved results.
 - [ ] Catalog omissions and source refreshes cannot delete saved Copies, wishes,
-  or user-corrected Release associations.
+      or user-corrected Release associations.
 - [ ] Saved Releases retain current catalog details and corrections after
-  refresh.
+      refresh.

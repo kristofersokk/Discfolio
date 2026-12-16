@@ -11,6 +11,7 @@ import {
     catalogReleasePageSchema,
     formatLabels,
     normalizeEditionName,
+    ownedFormats,
     type EditionSelection,
     type CatalogRelease,
     type NamedEdition,
@@ -975,61 +976,59 @@ export function EditionSelections({
                                                         : 'Unspecified Release: desired formats (leave empty for any format), or choose exact Releases below.'}
                                                 </p>
                                                 <div className='format-options'>
-                                                    {(
-                                                        Object.keys(
-                                                            formatLabels,
-                                                        ) as OwnedFormat[]
-                                                    ).map((format) => (
-                                                        <label key={format}>
-                                                            <input
-                                                                type='checkbox'
-                                                                checked={item.formats.includes(
-                                                                    format,
-                                                                )}
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setDraft(
-                                                                        (
-                                                                            current,
-                                                                        ) =>
-                                                                            current.map(
-                                                                                (
-                                                                                    row,
-                                                                                    i,
-                                                                                ) =>
-                                                                                    i ===
-                                                                                    index
-                                                                                        ? {
-                                                                                              ...row,
-                                                                                              formats:
-                                                                                                  event
-                                                                                                      .target
-                                                                                                      .checked
-                                                                                                      ? [
-                                                                                                            ...row.formats,
-                                                                                                            format,
-                                                                                                        ]
-                                                                                                      : row.formats.filter(
-                                                                                                            (
-                                                                                                                value,
-                                                                                                            ) =>
-                                                                                                                value !==
+                                                    {ownedFormats.map(
+                                                        (format) => (
+                                                            <label key={format}>
+                                                                <input
+                                                                    type='checkbox'
+                                                                    checked={item.formats.includes(
+                                                                        format,
+                                                                    )}
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setDraft(
+                                                                            (
+                                                                                current,
+                                                                            ) =>
+                                                                                current.map(
+                                                                                    (
+                                                                                        row,
+                                                                                        i,
+                                                                                    ) =>
+                                                                                        i ===
+                                                                                        index
+                                                                                            ? {
+                                                                                                  ...row,
+                                                                                                  formats:
+                                                                                                      event
+                                                                                                          .target
+                                                                                                          .checked
+                                                                                                          ? [
+                                                                                                                ...row.formats,
                                                                                                                 format,
-                                                                                                        ),
-                                                                                          }
-                                                                                        : row,
-                                                                            ),
-                                                                    )
+                                                                                                            ]
+                                                                                                          : row.formats.filter(
+                                                                                                                (
+                                                                                                                    value,
+                                                                                                                ) =>
+                                                                                                                    value !==
+                                                                                                                    format,
+                                                                                                            ),
+                                                                                              }
+                                                                                            : row,
+                                                                                ),
+                                                                        )
+                                                                    }
+                                                                />{' '}
+                                                                {
+                                                                    formatLabels[
+                                                                        format
+                                                                    ]
                                                                 }
-                                                            />{' '}
-                                                            {
-                                                                formatLabels[
-                                                                    format
-                                                                ]
-                                                            }
-                                                        </label>
-                                                    ))}
+                                                            </label>
+                                                        ),
+                                                    )}
                                                 </div>
                                                 <details className='release-picker'>
                                                     <summary>

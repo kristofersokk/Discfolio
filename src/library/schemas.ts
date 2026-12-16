@@ -3,6 +3,7 @@ import { albumIdSchema } from '../catalog/schemas.ts';
 
 export const ownedFormatSchema = z.enum(['vinyl', 'cd', 'digital', 'cassette']);
 export type OwnedFormat = z.infer<typeof ownedFormatSchema>;
+export const ownedFormats = ownedFormatSchema.options;
 
 export const formatLabels: Record<OwnedFormat, string> = {
     vinyl: 'Vinyl/LP',

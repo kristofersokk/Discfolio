@@ -19,6 +19,6 @@ Unknown tabs.
 - [ ] Multi-Format Releases appear in every applicable Format tab.
 - [ ] Releases are newest-first with partial-date precision supported.
 - [ ] Missing or unparseable dates are last and ties use a consistent alphabetic
-  order.
+      order.
 - [ ] Confident catalog Editions are discoverable before they are saved.
 - [ ] Uncertain Releases remain unclassified and selectable.

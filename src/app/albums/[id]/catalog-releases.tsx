@@ -6,6 +6,7 @@ import {
     catalogReleasePageSchema,
     formatLabels,
     namedEditionSchema,
+    ownedFormats,
     type CatalogRelease,
     type NamedEdition,
     type OwnedFormat,
@@ -16,7 +17,7 @@ import { compareReleases } from '../../../library/release-order';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
-    ...(Object.keys(formatLabels) as OwnedFormat[]),
+    ...ownedFormats,
     'unknown',
 ];
 

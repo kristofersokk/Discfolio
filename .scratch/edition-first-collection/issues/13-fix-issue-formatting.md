@@ -2,9 +2,12 @@
 
 **Type:** maintenance
 
-**Status:** needs-triage
+**Status:** resolved
 
-The repository-wide `npm run format:check` reports formatting errors in the
-Edition-first issue files 02–09 and 11–12 on the Ticket 10 base. Format these
-files once their concurrent edits have settled so the repository-wide check
-passes.
+The repository-wide `npm run format:check` reported formatting errors in the
+Edition-first issue files 02–07 on the latest integration tip.
+
+## Answer
+
+Formatted issue files 02–07 with Oxfmt. The repository-wide
+`npm run format:check` now passes.

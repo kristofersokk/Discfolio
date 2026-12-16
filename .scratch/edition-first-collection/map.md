@@ -19,6 +19,8 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 - Ticket 09 preserves distinct-Album sidebar counts across navigation and
   successful collection changes without collapsing loading, error, and zero.
   See the [ticket 09 answer](./issues/09-stabilize-sidebar-counts.md#answer).
+- Ticket 13 formats issue files 02–07 and restores a passing repository-wide
+  formatting check. See the [ticket 13 answer](./issues/13-fix-issue-formatting.md#answer).
 
 ## Tickets
 
@@ -36,4 +38,4 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 | [10](./issues/10-add-artwork-transitions.md)           | Add artwork and page transitions                  | implementation | 07                     | claimed         |
 | [11](./issues/11-complete-responsive-accessibility.md) | Complete accessibility and responsive behavior    | implementation | 07, 08, 09, 10         | ready-for-agent |
 | [12](./issues/12-harden-end-to-end.md)                 | Harden and verify end-to-end behavior             | implementation | 05, 06, 07, 08, 09, 10 | claimed         |
-| [13](./issues/13-fix-issue-formatting.md)              | Fix Edition-first issue formatting                | maintenance    | None                   | needs-triage    |
+| [13](./issues/13-fix-issue-formatting.md)              | Fix Edition-first issue formatting                | maintenance    | None                   | resolved        |
