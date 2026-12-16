@@ -15,7 +15,7 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 
 | Ticket | Title | Type | Blocked by | Status |
 | --- | --- | --- | --- | --- |
-| [01](./issues/01-establish-collection-model.md) | Establish the Edition-first collection model | implementation | None | ready-for-agent |
+| [01](./issues/01-establish-collection-model.md) | Establish the Edition-first collection model | implementation | None | claimed |
 | [02](./issues/02-record-edition-selections.md) | Record Edition selections in Library and Wishlist | implementation | 01 | ready-for-agent |
 | [03](./issues/03-select-exact-releases.md) | Optionally select exact Releases | implementation | 02 | ready-for-agent |
 | [04](./issues/04-preserve-copies-and-wishes.md) | Preserve independent Copies and Wishlist desires | implementation | 02, 03 | ready-for-agent |

@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Create the persistent data model and migration path needed
 for Editions, catalog Releases, individual owned Copies, and independent
