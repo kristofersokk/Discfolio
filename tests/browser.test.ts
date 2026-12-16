@@ -1561,11 +1561,16 @@ test(
                         await visible(page, 'button', 'Advanced search')
                     ).click();
                     await page
-                        .getByLabel('Artist', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Artist',
+                            exact: true,
+                        })
                         .fill('radio');
-                    await page.getByLabel('Album', { exact: true }).fill('kid');
                     await page
-                        .getByLabel('Album', { exact: true })
+                        .getByRole('textbox', { name: 'Album', exact: true })
+                        .fill('kid');
+                    await page
+                        .getByRole('textbox', { name: 'Album', exact: true })
                         .press('Enter');
                     await page
                         .getByText('Live album', { exact: true })
