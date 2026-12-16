@@ -343,6 +343,21 @@ h2 {
     object-fit: cover;
     width: 100%;
 }
+.album-art-error {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.2rem;
+}
+.album-art-error .button {
+    font-size: 0.7rem;
+    line-height: 1.1;
+    min-height: 24px;
+    min-width: 0;
+    padding: 0.25rem 0.4rem;
+    white-space: normal;
+}
 .album-detail .album-art {
     aspect-ratio: 1;
     height: auto;
