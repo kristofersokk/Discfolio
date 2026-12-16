@@ -44,6 +44,10 @@ Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album
 ignoring case and surrounding whitespace.
 Catalog Release Formats describe the catalog issuing, not personal ownership.
+The Releases section groups issuings by Format (including Unknown) and orders
+them newest first, with incomplete dates and alphabetical ties handled
+consistently. Explicitly named catalog Editions can be suggested before saving;
+ambiguous Releases remain unclassified.
 Personal released-Format evidence is not stored; owned music is represented by
 Library selections and Copies.
 Digital means owned or downloaded music, not streaming access alone. Saved
