@@ -30,6 +30,11 @@ automatically, indicate when results are incomplete, and sort by release year.
 For an unspecified Release, select at least one Library Format; each selected
 Format creates one Copy. Wishlist Formats are optional: an empty selection means
 any Format is acceptable.
+To identify a particular issuing, select an Edition and open **Choose exact
+Releases**. The list includes its Releases and Unclassified Releases, including
+those with unknown Formats. Select multiple Releases if needed; a multi-Format
+Release is one selection. Choosing an exact Release does not add an unspecified
+entry unless you also choose Formats or explicitly add one.
 Wishlist entries remain independent of ownership, including for owned formats.
 Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album
