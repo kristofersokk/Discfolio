@@ -60,7 +60,6 @@ export function AlbumDetail({
     const [wishError, setWishError] = useState('');
     const [artworkRevision, setArtworkRevision] = useState(0);
     const [catalogRevision, setCatalogRevision] = useState(0);
-    const [catalogComplete, setCatalogComplete] = useState(false);
     const [refreshMessage, setRefreshMessage] = useState('');
     const [refreshError, setRefreshError] = useState('');
     const [refreshing, setRefreshing] = useState(false);
@@ -352,7 +351,6 @@ export function AlbumDetail({
                 ),
             );
             if (updated.album) setAlbum(updated.album);
-            setCatalogComplete(!result.incomplete);
             setCatalogRevision((value) => value + 1);
             artworkChanged();
             setRefreshMessage(
@@ -362,7 +360,6 @@ export function AlbumDetail({
             );
         } catch (caught) {
             if (cursor) {
-                setCatalogComplete(false);
                 setCatalogRevision((value) => value + 1);
                 artworkChanged();
                 try {
@@ -932,8 +929,6 @@ export function AlbumDetail({
                         key={`${id}-${catalogRevision}`}
                         albumId={id}
                         editions={editions}
-                        enabled={hasSavedEntry}
-                        knownComplete={catalogComplete}
                         onChanged={artworkChanged}
                     />
                     <NamedEditions
