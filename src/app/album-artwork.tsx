@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ViewTransition } from 'react';
 
 type SavedArtwork =
     | { source: string; url: string; error: null }
@@ -12,12 +12,14 @@ export function AlbumArtwork({
     edition,
     release,
     revision = 0,
+    transition = false,
 }: {
     id: string;
     saved?: boolean;
     edition?: string | undefined;
     release?: string | undefined;
     revision?: number;
+    transition?: boolean;
 }) {
     const [unavailable, setUnavailable] = useState<{
         source: string;
@@ -105,7 +107,7 @@ export function AlbumArtwork({
           ? albumSource
           : source;
     const error = saved ? result?.error : null;
-    return (
+    const artwork = (
         <div className='album-art'>
             {error === 'storage' || error === 'network' ? (
                 <span role='alert'>
@@ -133,5 +135,12 @@ export function AlbumArtwork({
                 />
             )}
         </div>
+    );
+    return transition ? (
+        <ViewTransition name={`album-${id}`} share='auto' default='none'>
+            {artwork}
+        </ViewTransition>
+    ) : (
+        artwork
     );
 }
