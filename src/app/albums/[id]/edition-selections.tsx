@@ -1,6 +1,7 @@
 'use client';
 
 import { Dialog } from '@base-ui/react/dialog';
+import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, SetStateAction } from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
@@ -1055,352 +1056,155 @@ export function EditionSelections({
                                                                 available.
                                                             </p>
                                                         )}
-                                                    <div
-                                                        role='tablist'
-                                                        aria-label='Release formats'
+                                                    <Tabs.Root
+                                                        className='segmented-tabs release-picker-tabs'
+                                                        value={
+                                                            item.releaseFilter
+                                                        }
+                                                        onValueChange={(
+                                                            value,
+                                                        ) => {
+                                                            const releaseFilter =
+                                                                releaseTabs.find(
+                                                                    ([
+                                                                        candidate,
+                                                                    ]) =>
+                                                                        candidate ===
+                                                                        value,
+                                                                )?.[0];
+                                                            if (
+                                                                releaseFilter ===
+                                                                undefined
+                                                            )
+                                                                return;
+                                                            setDraft(
+                                                                (current) =>
+                                                                    current.map(
+                                                                        (
+                                                                            row,
+                                                                            i,
+                                                                        ) =>
+                                                                            i ===
+                                                                            index
+                                                                                ? {
+                                                                                      ...row,
+                                                                                      releaseFilter:
+                                                                                          releaseFilter,
+                                                                                  }
+                                                                                : row,
+                                                                    ),
+                                                            );
+                                                        }}
                                                     >
-                                                        {releaseTabs.map(
-                                                            (
-                                                                [value, label],
-                                                                tabIndex,
-                                                                tabs,
-                                                            ) => (
-                                                                <button
-                                                                    key={value}
-                                                                    type='button'
-                                                                    role='tab'
-                                                                    id={`release-tab-${index}-${value}`}
-                                                                    aria-controls={`release-panel-${index}`}
-                                                                    aria-selected={
-                                                                        item.releaseFilter ===
-                                                                        value
-                                                                    }
-                                                                    tabIndex={
-                                                                        item.releaseFilter ===
-                                                                        value
-                                                                            ? 0
-                                                                            : -1
-                                                                    }
-                                                                    onClick={() =>
-                                                                        setDraft(
-                                                                            (
-                                                                                current,
-                                                                            ) =>
-                                                                                current.map(
-                                                                                    (
-                                                                                        row,
-                                                                                        i,
-                                                                                    ) =>
-                                                                                        i ===
-                                                                                        index
-                                                                                            ? {
-                                                                                                  ...row,
-                                                                                                  releaseFilter:
-                                                                                                      value,
-                                                                                              }
-                                                                                            : row,
-                                                                                ),
-                                                                        )
-                                                                    }
-                                                                    onKeyDown={(
-                                                                        event,
+                                                        <Tabs.List
+                                                            className='segmented-tabs-list'
+                                                            aria-label='Release formats'
+                                                            activateOnFocus
+                                                        >
+                                                            {releaseTabs.map(
+                                                                ([
+                                                                    value,
+                                                                    label,
+                                                                ]) => (
+                                                                    <Tabs.Tab
+                                                                        className='segmented-tabs-tab'
+                                                                        key={
+                                                                            value
+                                                                        }
+                                                                        value={
+                                                                            value
+                                                                        }
+                                                                    >
+                                                                        {label}
+                                                                    </Tabs.Tab>
+                                                                ),
+                                                            )}
+                                                        </Tabs.List>
+                                                        <Tabs.Panel
+                                                            className='segmented-tabs-panel release-picker-panel'
+                                                            value={
+                                                                item.releaseFilter
+                                                            }
+                                                        >
+                                                            {releases
+                                                                .filter(
+                                                                    (
+                                                                        release,
                                                                     ) => {
-                                                                        const next =
-                                                                            event.key ===
-                                                                            'ArrowRight'
-                                                                                ? (tabIndex +
-                                                                                      1) %
-                                                                                  tabs.length
-                                                                                : event.key ===
-                                                                                    'ArrowLeft'
-                                                                                  ? (tabIndex +
-                                                                                        tabs.length -
-                                                                                        1) %
-                                                                                    tabs.length
-                                                                                  : event.key ===
-                                                                                      'Home'
-                                                                                    ? 0
-                                                                                    : event.key ===
-                                                                                        'End'
-                                                                                      ? tabs.length -
-                                                                                        1
-                                                                                      : -1;
-                                                                        if (
-                                                                            next <
-                                                                            0
-                                                                        )
-                                                                            return;
-                                                                        event.preventDefault();
-                                                                        event.currentTarget.parentElement
-                                                                            ?.querySelectorAll<HTMLButtonElement>(
-                                                                                '[role=tab]',
-                                                                            )
-                                                                            [
-                                                                                next
-                                                                            ]?.click();
-                                                                        event.currentTarget.parentElement
-                                                                            ?.querySelectorAll<HTMLButtonElement>(
-                                                                                '[role=tab]',
-                                                                            )
-                                                                            [
-                                                                                next
-                                                                            ]?.focus();
-                                                                    }}
-                                                                >
-                                                                    {label}
-                                                                </button>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                    <div
-                                                        role='tabpanel'
-                                                        id={`release-panel-${index}`}
-                                                        aria-labelledby={`release-tab-${index}-${item.releaseFilter}`}
-                                                    >
-                                                        {releases
-                                                            .filter(
-                                                                (release) => {
-                                                                    const named =
-                                                                        catalog.find(
-                                                                            (
-                                                                                edition,
-                                                                            ) =>
-                                                                                item.name !==
-                                                                                    null &&
-                                                                                normalizeEditionName(
-                                                                                    edition.name,
-                                                                                ) ===
-                                                                                    normalizeEditionName(
-                                                                                        item.name,
-                                                                                    ),
-                                                                        );
-                                                                    return (
-                                                                        (scope ===
-                                                                            undefined &&
-                                                                            !release.standard &&
-                                                                            !release.editionId) ||
-                                                                        (item.name ===
-                                                                        null
-                                                                            ? release.standard
-                                                                            : release.editionId ===
-                                                                              named?.id)
-                                                                    );
-                                                                },
-                                                            )
-                                                            .filter(
-                                                                (release) =>
-                                                                    item.releaseFilter ===
-                                                                        'all' ||
-                                                                    (item.releaseFilter ===
-                                                                    'unknown'
-                                                                        ? release
-                                                                              .formats
-                                                                              .length ===
-                                                                          0
-                                                                        : release.formats.some(
-                                                                              (
-                                                                                  format,
-                                                                              ) =>
-                                                                                  format ===
-                                                                                  item.releaseFilter,
-                                                                          )),
-                                                            )
-                                                            .sort(
-                                                                compareReleases,
-                                                            )
-                                                            .map((release) => (
-                                                                <div
-                                                                    key={
-                                                                        release.id
-                                                                    }
-                                                                >
-                                                                    <label>
-                                                                        <input
-                                                                            type='checkbox'
-                                                                            checked={
-                                                                                item.releaseIds.includes(
-                                                                                    release.id,
-                                                                                ) ||
-                                                                                (savedReleases[
-                                                                                    list ??
-                                                                                        'library'
-                                                                                ].includes(
-                                                                                    release.id,
-                                                                                ) &&
-                                                                                    !removedReleaseIds.includes(
-                                                                                        release.id,
-                                                                                    ))
-                                                                            }
-                                                                            onChange={(
-                                                                                event,
-                                                                            ) => {
-                                                                                const checked =
-                                                                                    event
-                                                                                        .target
-                                                                                        .checked;
-                                                                                if (
-                                                                                    savedReleases[
-                                                                                        list ??
-                                                                                            'library'
-                                                                                    ].includes(
-                                                                                        release.id,
-                                                                                    )
-                                                                                ) {
-                                                                                    setRemovedReleaseIds(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            checked
-                                                                                                ? current.filter(
-                                                                                                      (
-                                                                                                          id,
-                                                                                                      ) =>
-                                                                                                          id !==
-                                                                                                          release.id,
-                                                                                                  )
-                                                                                                : [
-                                                                                                      ...current,
-                                                                                                      release.id,
-                                                                                                  ],
-                                                                                    );
-                                                                                    if (
-                                                                                        !checked
-                                                                                    )
-                                                                                        setDraft(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        row,
-                                                                                                    ) => ({
-                                                                                                        ...row,
-                                                                                                        removeWishReleaseIds:
-                                                                                                            row.removeWishReleaseIds.filter(
-                                                                                                                (
-                                                                                                                    id,
-                                                                                                                ) =>
-                                                                                                                    id !==
-                                                                                                                    release.id,
-                                                                                                            ),
-                                                                                                    }),
-                                                                                                ),
-                                                                                        );
-                                                                                    return;
-                                                                                }
-                                                                                setDraft(
-                                                                                    (
-                                                                                        current,
-                                                                                    ) =>
-                                                                                        current.map(
-                                                                                            (
-                                                                                                row,
-                                                                                                i,
-                                                                                            ) =>
-                                                                                                i ===
-                                                                                                index
-                                                                                                    ? {
-                                                                                                          ...row,
-                                                                                                          releaseIds:
-                                                                                                              event
-                                                                                                                  .target
-                                                                                                                  .checked
-                                                                                                                  ? [
-                                                                                                                        ...row.releaseIds,
-                                                                                                                        release.id,
-                                                                                                                    ]
-                                                                                                                  : row.releaseIds.filter(
-                                                                                                                        (
-                                                                                                                            id,
-                                                                                                                        ) =>
-                                                                                                                            id !==
-                                                                                                                            release.id,
-                                                                                                                    ),
-                                                                                                          removeWishReleaseIds:
-                                                                                                              checked
-                                                                                                                  ? row.removeWishReleaseIds
-                                                                                                                  : row.removeWishReleaseIds.filter(
-                                                                                                                        (
-                                                                                                                            id,
-                                                                                                                        ) =>
-                                                                                                                            id !==
-                                                                                                                            release.id,
-                                                                                                                    ),
-                                                                                                      }
-                                                                                                    : row,
-                                                                                        ),
-                                                                                );
-                                                                            }}
-                                                                        />{' '}
-                                                                        {
-                                                                            release.title
-                                                                        }{' '}
-                                                                        —{' '}
-                                                                        {release.date ??
-                                                                            'Unknown date'}{' '}
-                                                                        —{' '}
-                                                                        {release
-                                                                            .formats
-                                                                            .length
-                                                                            ? release.formats
-                                                                                  .map(
-                                                                                      (
-                                                                                          format,
-                                                                                      ) =>
-                                                                                          formatLabels[
-                                                                                              format
-                                                                                          ],
-                                                                                  )
-                                                                                  .join(
-                                                                                      ', ',
-                                                                                  )
-                                                                            : 'Unknown format'}
-                                                                        {!release.standard &&
-                                                                        !release.editionId
-                                                                            ? ' — Unclassified'
-                                                                            : ''}
-                                                                        {savedReleases[
-                                                                            list ??
-                                                                                'library'
-                                                                        ].includes(
-                                                                            release.id,
-                                                                        )
-                                                                            ? ' — already saved'
-                                                                            : ''}
-                                                                        {list ===
-                                                                            'library' &&
-                                                                            (releaseCopyCounts.find(
+                                                                        const named =
+                                                                            catalog.find(
                                                                                 (
-                                                                                    entry,
+                                                                                    edition,
                                                                                 ) =>
-                                                                                    entry.releaseId ===
-                                                                                    release.id,
-                                                                            )
-                                                                                ?.count ??
-                                                                                0) >
-                                                                                1 &&
-                                                                            ` — ${releaseCopyCounts.find((entry) => entry.releaseId === release.id)?.count} Copies saved`}
-                                                                    </label>
-                                                                    {list ===
-                                                                        'library' &&
-                                                                        savedReleases.wishlist.includes(
-                                                                            release.id,
-                                                                        ) &&
-                                                                        !removedReleaseIds.includes(
-                                                                            release.id,
-                                                                        ) &&
-                                                                        (item.releaseIds.includes(
-                                                                            release.id,
-                                                                        ) ||
-                                                                            savedReleases.library.includes(
-                                                                                release.id,
-                                                                            )) && (
+                                                                                    item.name !==
+                                                                                        null &&
+                                                                                    normalizeEditionName(
+                                                                                        edition.name,
+                                                                                    ) ===
+                                                                                        normalizeEditionName(
+                                                                                            item.name,
+                                                                                        ),
+                                                                            );
+                                                                        return (
+                                                                            (scope ===
+                                                                                undefined &&
+                                                                                !release.standard &&
+                                                                                !release.editionId) ||
+                                                                            (item.name ===
+                                                                            null
+                                                                                ? release.standard
+                                                                                : release.editionId ===
+                                                                                  named?.id)
+                                                                        );
+                                                                    },
+                                                                )
+                                                                .filter(
+                                                                    (release) =>
+                                                                        item.releaseFilter ===
+                                                                            'all' ||
+                                                                        (item.releaseFilter ===
+                                                                        'unknown'
+                                                                            ? release
+                                                                                  .formats
+                                                                                  .length ===
+                                                                              0
+                                                                            : release.formats.some(
+                                                                                  (
+                                                                                      format,
+                                                                                  ) =>
+                                                                                      format ===
+                                                                                      item.releaseFilter,
+                                                                              )),
+                                                                )
+                                                                .sort(
+                                                                    compareReleases,
+                                                                )
+                                                                .map(
+                                                                    (
+                                                                        release,
+                                                                    ) => (
+                                                                        <div
+                                                                            key={
+                                                                                release.id
+                                                                            }
+                                                                        >
                                                                             <label>
                                                                                 <input
                                                                                     type='checkbox'
-                                                                                    checked={item.removeWishReleaseIds.includes(
-                                                                                        release.id,
-                                                                                    )}
+                                                                                    checked={
+                                                                                        item.releaseIds.includes(
+                                                                                            release.id,
+                                                                                        ) ||
+                                                                                        (savedReleases[
+                                                                                            list ??
+                                                                                                'library'
+                                                                                        ].includes(
+                                                                                            release.id,
+                                                                                        ) &&
+                                                                                            !removedReleaseIds.includes(
+                                                                                                release.id,
+                                                                                            ))
+                                                                                    }
                                                                                     onChange={(
                                                                                         event,
                                                                                     ) => {
@@ -1408,6 +1212,56 @@ export function EditionSelections({
                                                                                             event
                                                                                                 .target
                                                                                                 .checked;
+                                                                                        if (
+                                                                                            savedReleases[
+                                                                                                list ??
+                                                                                                    'library'
+                                                                                            ].includes(
+                                                                                                release.id,
+                                                                                            )
+                                                                                        ) {
+                                                                                            setRemovedReleaseIds(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    checked
+                                                                                                        ? current.filter(
+                                                                                                              (
+                                                                                                                  id,
+                                                                                                              ) =>
+                                                                                                                  id !==
+                                                                                                                  release.id,
+                                                                                                          )
+                                                                                                        : [
+                                                                                                              ...current,
+                                                                                                              release.id,
+                                                                                                          ],
+                                                                                            );
+                                                                                            if (
+                                                                                                !checked
+                                                                                            )
+                                                                                                setDraft(
+                                                                                                    (
+                                                                                                        current,
+                                                                                                    ) =>
+                                                                                                        current.map(
+                                                                                                            (
+                                                                                                                row,
+                                                                                                            ) => ({
+                                                                                                                ...row,
+                                                                                                                removeWishReleaseIds:
+                                                                                                                    row.removeWishReleaseIds.filter(
+                                                                                                                        (
+                                                                                                                            id,
+                                                                                                                        ) =>
+                                                                                                                            id !==
+                                                                                                                            release.id,
+                                                                                                                    ),
+                                                                                                            }),
+                                                                                                        ),
+                                                                                                );
+                                                                                            return;
+                                                                                        }
                                                                                         setDraft(
                                                                                             (
                                                                                                 current,
@@ -1421,12 +1275,24 @@ export function EditionSelections({
                                                                                                         index
                                                                                                             ? {
                                                                                                                   ...row,
-                                                                                                                  removeWishReleaseIds:
-                                                                                                                      checked
+                                                                                                                  releaseIds:
+                                                                                                                      event
+                                                                                                                          .target
+                                                                                                                          .checked
                                                                                                                           ? [
-                                                                                                                                ...row.removeWishReleaseIds,
+                                                                                                                                ...row.releaseIds,
                                                                                                                                 release.id,
                                                                                                                             ]
+                                                                                                                          : row.releaseIds.filter(
+                                                                                                                                (
+                                                                                                                                    id,
+                                                                                                                                ) =>
+                                                                                                                                    id !==
+                                                                                                                                    release.id,
+                                                                                                                            ),
+                                                                                                                  removeWishReleaseIds:
+                                                                                                                      checked
+                                                                                                                          ? row.removeWishReleaseIds
                                                                                                                           : row.removeWishReleaseIds.filter(
                                                                                                                                 (
                                                                                                                                     id,
@@ -1440,17 +1306,127 @@ export function EditionSelections({
                                                                                         );
                                                                                     }}
                                                                                 />{' '}
-                                                                                Remove{' '}
                                                                                 {
                                                                                     release.title
                                                                                 }{' '}
-                                                                                from
-                                                                                Wishlist
+                                                                                —{' '}
+                                                                                {release.date ??
+                                                                                    'Unknown date'}{' '}
+                                                                                —{' '}
+                                                                                {release
+                                                                                    .formats
+                                                                                    .length
+                                                                                    ? release.formats
+                                                                                          .map(
+                                                                                              (
+                                                                                                  format,
+                                                                                              ) =>
+                                                                                                  formatLabels[
+                                                                                                      format
+                                                                                                  ],
+                                                                                          )
+                                                                                          .join(
+                                                                                              ', ',
+                                                                                          )
+                                                                                    : 'Unknown format'}
+                                                                                {!release.standard &&
+                                                                                !release.editionId
+                                                                                    ? ' — Unclassified'
+                                                                                    : ''}
+                                                                                {savedReleases[
+                                                                                    list ??
+                                                                                        'library'
+                                                                                ].includes(
+                                                                                    release.id,
+                                                                                )
+                                                                                    ? ' — already saved'
+                                                                                    : ''}
+                                                                                {list ===
+                                                                                    'library' &&
+                                                                                    (releaseCopyCounts.find(
+                                                                                        (
+                                                                                            entry,
+                                                                                        ) =>
+                                                                                            entry.releaseId ===
+                                                                                            release.id,
+                                                                                    )
+                                                                                        ?.count ??
+                                                                                        0) >
+                                                                                        1 &&
+                                                                                    ` — ${releaseCopyCounts.find((entry) => entry.releaseId === release.id)?.count} Copies saved`}
                                                                             </label>
-                                                                        )}
-                                                                </div>
-                                                            ))}
-                                                    </div>
+                                                                            {list ===
+                                                                                'library' &&
+                                                                                savedReleases.wishlist.includes(
+                                                                                    release.id,
+                                                                                ) &&
+                                                                                !removedReleaseIds.includes(
+                                                                                    release.id,
+                                                                                ) &&
+                                                                                (item.releaseIds.includes(
+                                                                                    release.id,
+                                                                                ) ||
+                                                                                    savedReleases.library.includes(
+                                                                                        release.id,
+                                                                                    )) && (
+                                                                                    <label>
+                                                                                        <input
+                                                                                            type='checkbox'
+                                                                                            checked={item.removeWishReleaseIds.includes(
+                                                                                                release.id,
+                                                                                            )}
+                                                                                            onChange={(
+                                                                                                event,
+                                                                                            ) => {
+                                                                                                const checked =
+                                                                                                    event
+                                                                                                        .target
+                                                                                                        .checked;
+                                                                                                setDraft(
+                                                                                                    (
+                                                                                                        current,
+                                                                                                    ) =>
+                                                                                                        current.map(
+                                                                                                            (
+                                                                                                                row,
+                                                                                                                i,
+                                                                                                            ) =>
+                                                                                                                i ===
+                                                                                                                index
+                                                                                                                    ? {
+                                                                                                                          ...row,
+                                                                                                                          removeWishReleaseIds:
+                                                                                                                              checked
+                                                                                                                                  ? [
+                                                                                                                                        ...row.removeWishReleaseIds,
+                                                                                                                                        release.id,
+                                                                                                                                    ]
+                                                                                                                                  : row.removeWishReleaseIds.filter(
+                                                                                                                                        (
+                                                                                                                                            id,
+                                                                                                                                        ) =>
+                                                                                                                                            id !==
+                                                                                                                                            release.id,
+                                                                                                                                    ),
+                                                                                                                      }
+                                                                                                                    : row,
+                                                                                                        ),
+                                                                                                );
+                                                                                            }}
+                                                                                        />{' '}
+                                                                                        Remove{' '}
+                                                                                        {
+                                                                                            release.title
+                                                                                        }{' '}
+                                                                                        from
+                                                                                        Wishlist
+                                                                                    </label>
+                                                                                )}
+                                                                        </div>
+                                                                    ),
+                                                                )}
+                                                        </Tabs.Panel>
+                                                    </Tabs.Root>
                                                 </details>
                                                 {item.releaseIds.length > 0 && (
                                                     <label>
