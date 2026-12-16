@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Separate completed 30-day Release discovery freshness from
 failed or incomplete discovery, and keep Refresh behavior predictable. Release
