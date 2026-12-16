@@ -8,6 +8,7 @@ import {
     namedEditionsResponseSchema,
     refreshCursorSchema,
     type NamedEdition,
+    type CatalogRelease,
     type RefreshCursor,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
@@ -26,6 +27,7 @@ export function AlbumDetail({
 }) {
     const [album, setAlbum] = useState<Album | null>(null);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
+    const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [hasMembership, setHasMembership] = useState(false);
@@ -223,6 +225,7 @@ export function AlbumDetail({
                     <EditionSelections
                         album={album}
                         catalog={editions}
+                        releases={releases}
                         onMembershipChange={membershipChanged}
                     />
                     {hasMembership && (
@@ -251,6 +254,7 @@ export function AlbumDetail({
                         albumId={id}
                         editions={editions}
                         onChanged={artworkChanged}
+                        onReleasesChanged={setReleases}
                     />
                 </>
             ) : error ? (

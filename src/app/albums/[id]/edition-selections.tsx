@@ -1,7 +1,7 @@
 'use client';
 
 import { Dialog } from '@base-ui/react/dialog';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
@@ -13,9 +13,11 @@ import {
     type EditionSelection,
     type NamedEdition,
     type OwnedFormat,
+    type CatalogRelease,
 } from '../../../library/schemas';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
+import { AlbumArtwork } from '../../album-artwork';
 
 type List = 'library' | 'wishlist';
 type Draft = {
@@ -36,6 +38,7 @@ function makeDraft(
     list: List,
     editions: EditionSelection[],
     catalog: NamedEdition[],
+    suggestions: string[],
 ): Draft[] {
     const named = new Map<string, string>();
     for (const name of [
@@ -43,6 +46,7 @@ function makeDraft(
             edition.name === null ? [] : [edition.name],
         ),
         ...catalog.map((edition) => edition.name),
+        ...suggestions,
     ]) {
         const key = normalizeEditionName(name);
         if (!named.has(key)) named.set(key, name);
@@ -66,13 +70,38 @@ function makeDraft(
     });
 }
 
+function addSuggestions(rows: Draft[], suggestions: string[]): Draft[] {
+    const names = new Set(
+        rows.flatMap((row) =>
+            row.name ? [normalizeEditionName(row.name)] : [],
+        ),
+    );
+    const added: Draft[] = [];
+    for (const name of suggestions) {
+        const key = normalizeEditionName(name);
+        if (names.has(key)) continue;
+        names.add(key);
+        added.push({ name, selected: false, formats: [], removeWish: false });
+    }
+    if (!added.length) return rows;
+    return [...rows, ...added].sort((a, b) =>
+        a.name === null
+            ? -1
+            : b.name === null
+              ? 1
+              : a.name.localeCompare(b.name),
+    );
+}
+
 export function EditionSelections({
     album,
     catalog,
+    releases,
     onMembershipChange,
 }: {
     album: Album;
     catalog: NamedEdition[];
+    releases: CatalogRelease[];
     onMembershipChange: (hasMembership: boolean) => void;
 }) {
     const [editions, setEditions] = useState<EditionSelection[]>([]);
@@ -85,7 +114,7 @@ export function EditionSelections({
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
     const [draft, setDraft] = useState<Draft[]>([]);
-    const [initial, setInitial] = useState('');
+    const [initial, setInitial] = useState<Draft[]>([]);
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
     const [statusUnknown, setStatusUnknown] = useState(false);
@@ -93,6 +122,27 @@ export function EditionSelections({
     const libraryTrigger = useRef<HTMLButtonElement>(null);
     const wishlistTrigger = useRef<HTMLButtonElement>(null);
     const [lastList, setLastList] = useState<List>('library');
+    const suggestions = useMemo(
+        () =>
+            releases.flatMap((release) => {
+                if (release.uncertain || release.standard || release.editionId)
+                    return [];
+                const prefix = `${album.title} (`;
+                if (
+                    !release.title.startsWith(prefix) ||
+                    !release.title.endsWith(')')
+                )
+                    return [];
+                const name = release.title.slice(prefix.length, -1).trim();
+                return /^(?!standard\b).+\bedition$/iu.test(name) &&
+                    editionNameSchema.safeParse(name).success
+                    ? [name]
+                    : [];
+            }),
+        [album.title, releases],
+    );
+
+    const visibleDraft = addSuggestions(draft, suggestions);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -129,9 +179,9 @@ export function EditionSelections({
 
     function open(next: List) {
         setLastList(next);
-        const rows = makeDraft(next, editions, catalog);
+        const rows = makeDraft(next, editions, catalog, suggestions);
         setDraft(rows);
-        setInitial(JSON.stringify(rows));
+        setInitial(rows);
         setName('');
         setError('');
         setMessage('');
@@ -141,7 +191,9 @@ export function EditionSelections({
     function close() {
         if (busy) return;
         if (
-            (JSON.stringify(draft) !== initial || name.trim()) &&
+            (JSON.stringify(visibleDraft) !==
+                JSON.stringify(addSuggestions(initial, suggestions)) ||
+                name.trim()) &&
             !window.confirm('Discard unsaved Edition changes?')
         )
             return;
@@ -158,7 +210,7 @@ export function EditionSelections({
             return;
         }
         if (
-            draft.some(
+            visibleDraft.some(
                 (item) =>
                     item.name &&
                     normalizeEditionName(item.name) ===
@@ -332,296 +384,359 @@ export function EditionSelections({
     }
 
     return (
-        <section
-            className='album-collection-status'
-            aria-label='Edition collection selections'
-        >
-            <div>
-                <p>
-                    {membership.hasLibrary
-                        ? 'In your Library'
-                        : 'Not in your Library'}
-                </p>
-                <button
-                    ref={libraryTrigger}
-                    type='button'
-                    className='button secondary-button'
-                    aria-haspopup='dialog'
-                    aria-expanded={list === 'library'}
-                    disabled={loading || !!error}
-                    onClick={() => open('library')}
-                >
-                    Manage Library
-                </button>
-            </div>
-            <div>
-                <p>
-                    {membership.hasWishlist
-                        ? 'In your Wishlist'
-                        : 'Not in your Wishlist'}
-                </p>
-                <button
-                    ref={wishlistTrigger}
-                    type='button'
-                    className='button secondary-button'
-                    aria-haspopup='dialog'
-                    aria-expanded={list === 'wishlist'}
-                    disabled={loading || !!error}
-                    onClick={() => open('wishlist')}
-                >
-                    Manage Wishlist
-                </button>
-            </div>
-            {loading && <p role='status'>Loading Editions...</p>}
-            {!list && error && (
-                <div role='alert'>
-                    <p>{error}</p>
+        <>
+            <section className='collection-form' aria-label='Editions'>
+                <h2>Editions</h2>
+                <div className='edition-cards'>
+                    {makeDraft('library', editions, catalog, suggestions).map(
+                        (item) => {
+                            const catalogEdition = catalog.find(
+                                (entry) => entry.name === item.name,
+                            );
+                            const release = releases.find((entry) =>
+                                item.name === null
+                                    ? entry.standard
+                                    : !entry.uncertain &&
+                                      !entry.editionId &&
+                                      entry.title ===
+                                          `${album.title} (${item.name})`,
+                            );
+                            return (
+                                <article
+                                    key={item.name ?? 'standard'}
+                                    className='edition-editor'
+                                >
+                                    <AlbumArtwork
+                                        id={album.id}
+                                        saved={Boolean(catalogEdition)}
+                                        edition={catalogEdition?.id}
+                                        release={release?.id}
+                                    />
+                                    <h3>{item.name ?? 'Standard'}</h3>
+                                </article>
+                            );
+                        },
+                    )}
+                </div>
+            </section>
+            <section
+                className='album-collection-status'
+                aria-label='Edition collection selections'
+            >
+                <div>
+                    <p>
+                        {membership.hasLibrary
+                            ? 'In your Library'
+                            : 'Not in your Library'}
+                    </p>
                     <button
+                        ref={libraryTrigger}
                         type='button'
                         className='button secondary-button'
-                        onClick={() => {
-                            if (statusUnknown) {
-                                window.location.reload();
-                                return;
-                            }
-                            setLoading(true);
-                            setError('');
-                            setAttempt((value) => value + 1);
-                        }}
+                        aria-haspopup='dialog'
+                        aria-expanded={list === 'library'}
+                        disabled={loading || !!error}
+                        onClick={() => open('library')}
                     >
-                        {statusUnknown ? 'Reload page' : 'Retry'}
+                        Manage Library
                     </button>
                 </div>
-            )}
-            {message && <p role='status'>{message}</p>}
-            <Dialog.Root
-                open={list !== null}
-                onOpenChange={(openValue) => {
-                    if (!openValue) close();
-                }}
-            >
-                <Dialog.Portal>
-                    <Dialog.Backdrop className='format-dialog-backdrop' />
-                    <Dialog.Popup
-                        className='format-dialog'
-                        finalFocus={
-                            lastList === 'library'
-                                ? libraryTrigger
-                                : wishlistTrigger
-                        }
+                <div>
+                    <p>
+                        {membership.hasWishlist
+                            ? 'In your Wishlist'
+                            : 'Not in your Wishlist'}
+                    </p>
+                    <button
+                        ref={wishlistTrigger}
+                        type='button'
+                        className='button secondary-button'
+                        aria-haspopup='dialog'
+                        aria-expanded={list === 'wishlist'}
+                        disabled={loading || !!error}
+                        onClick={() => open('wishlist')}
                     >
-                        <Dialog.Title>
-                            {list === 'library' ? 'Library' : 'Wishlist'}{' '}
-                            Editions
-                        </Dialog.Title>
-                        <Dialog.Description>
-                            Select Editions and save your choices.
-                        </Dialog.Description>
-                        <form className='collection-form' onSubmit={save}>
-                            {list === 'library' && (
-                                <p className='muted'>
-                                    Digital means owned or downloaded music, not
-                                    streaming access alone.
-                                </p>
-                            )}
-                            {draft.map((item, index) => (
-                                <fieldset
-                                    key={item.name ?? 'standard'}
-                                    disabled={busy || statusUnknown}
-                                    aria-describedby={
-                                        error
-                                            ? 'edition-selection-error'
-                                            : undefined
-                                    }
-                                >
-                                    <legend>
-                                        <label>
-                                            <input
-                                                type='checkbox'
-                                                checked={item.selected}
-                                                onChange={(event) =>
-                                                    setDraft((current) =>
-                                                        current.map((row, i) =>
-                                                            i === index
-                                                                ? {
-                                                                      ...row,
-                                                                      selected:
-                                                                          event
-                                                                              .target
-                                                                              .checked,
-                                                                  }
-                                                                : row,
-                                                        ),
-                                                    )
-                                                }
-                                            />{' '}
-                                            {item.name ?? 'Standard'}
-                                        </label>
-                                    </legend>
-                                    {list === 'library' &&
-                                        (editions.find(
-                                            (edition) =>
-                                                edition.name === item.name,
-                                        )?.libraryCopyCount ?? 0) > 1 && (
-                                            <p>
-                                                Multiple unspecified-release
-                                                Copies are saved for this
-                                                Edition.
-                                            </p>
-                                        )}
-                                    {item.selected && (
-                                        <>
-                                            {list === 'library' &&
-                                                editions.find(
-                                                    (edition) =>
-                                                        edition.name ===
-                                                        item.name,
-                                                )?.wishlistFormats != null && (
-                                                    <label>
-                                                        <input
-                                                            type='checkbox'
-                                                            checked={
-                                                                item.removeWish
-                                                            }
-                                                            onChange={(event) =>
-                                                                setDraft(
-                                                                    (current) =>
-                                                                        current.map(
-                                                                            (
-                                                                                row,
-                                                                                i,
-                                                                            ) =>
-                                                                                i ===
-                                                                                index
-                                                                                    ? {
-                                                                                          ...row,
-                                                                                          removeWish:
-                                                                                              event
-                                                                                                  .target
-                                                                                                  .checked,
-                                                                                      }
-                                                                                    : row,
-                                                                        ),
-                                                                )
-                                                            }
-                                                        />{' '}
-                                                        Remove{' '}
-                                                        {item.name ??
-                                                            'Standard'}{' '}
-                                                        from Wishlist
-                                                    </label>
-                                                )}
-                                            <p>
-                                                {list === 'library'
-                                                    ? 'Owned formats (choose at least one)'
-                                                    : 'Desired formats (leave empty for any format)'}
-                                            </p>
-                                            <div className='format-options'>
-                                                {(
-                                                    Object.keys(
-                                                        formatLabels,
-                                                    ) as OwnedFormat[]
-                                                ).map((format) => (
-                                                    <label key={format}>
-                                                        <input
-                                                            type='checkbox'
-                                                            checked={item.formats.includes(
-                                                                format,
-                                                            )}
-                                                            onChange={(event) =>
-                                                                setDraft(
-                                                                    (current) =>
-                                                                        current.map(
-                                                                            (
-                                                                                row,
-                                                                                i,
-                                                                            ) =>
-                                                                                i ===
-                                                                                index
-                                                                                    ? {
-                                                                                          ...row,
-                                                                                          formats:
-                                                                                              event
-                                                                                                  .target
-                                                                                                  .checked
-                                                                                                  ? [
-                                                                                                        ...row.formats,
-                                                                                                        format,
-                                                                                                    ]
-                                                                                                  : row.formats.filter(
-                                                                                                        (
-                                                                                                            value,
-                                                                                                        ) =>
-                                                                                                            value !==
+                        Manage Wishlist
+                    </button>
+                </div>
+                {loading && <p role='status'>Loading Editions...</p>}
+                {!list && error && (
+                    <div role='alert'>
+                        <p>{error}</p>
+                        <button
+                            type='button'
+                            className='button secondary-button'
+                            onClick={() => {
+                                if (statusUnknown) {
+                                    window.location.reload();
+                                    return;
+                                }
+                                setLoading(true);
+                                setError('');
+                                setAttempt((value) => value + 1);
+                            }}
+                        >
+                            {statusUnknown ? 'Reload page' : 'Retry'}
+                        </button>
+                    </div>
+                )}
+                {message && <p role='status'>{message}</p>}
+                <Dialog.Root
+                    open={list !== null}
+                    onOpenChange={(openValue) => {
+                        if (!openValue) close();
+                    }}
+                >
+                    <Dialog.Portal>
+                        <Dialog.Backdrop className='format-dialog-backdrop' />
+                        <Dialog.Popup
+                            className='format-dialog'
+                            finalFocus={
+                                lastList === 'library'
+                                    ? libraryTrigger
+                                    : wishlistTrigger
+                            }
+                        >
+                            <Dialog.Title>
+                                {list === 'library' ? 'Library' : 'Wishlist'}{' '}
+                                Editions
+                            </Dialog.Title>
+                            <Dialog.Description>
+                                Select Editions and save your choices.
+                            </Dialog.Description>
+                            <form className='collection-form' onSubmit={save}>
+                                {list === 'library' && (
+                                    <p className='muted'>
+                                        Digital means owned or downloaded music,
+                                        not streaming access alone.
+                                    </p>
+                                )}
+                                {visibleDraft.map((item, index) => (
+                                    <fieldset
+                                        key={item.name ?? 'standard'}
+                                        disabled={busy || statusUnknown}
+                                        aria-describedby={
+                                            error
+                                                ? 'edition-selection-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <legend>
+                                            <label>
+                                                <input
+                                                    type='checkbox'
+                                                    checked={item.selected}
+                                                    onChange={(event) =>
+                                                        setDraft((current) =>
+                                                            addSuggestions(
+                                                                current,
+                                                                suggestions,
+                                                            ).map((row, i) =>
+                                                                i === index
+                                                                    ? {
+                                                                          ...row,
+                                                                          selected:
+                                                                              event
+                                                                                  .target
+                                                                                  .checked,
+                                                                      }
+                                                                    : row,
+                                                            ),
+                                                        )
+                                                    }
+                                                />{' '}
+                                                {item.name ?? 'Standard'}
+                                            </label>
+                                        </legend>
+                                        {list === 'library' &&
+                                            (editions.find(
+                                                (edition) =>
+                                                    edition.name === item.name,
+                                            )?.libraryCopyCount ?? 0) > 1 && (
+                                                <p>
+                                                    Multiple unspecified-release
+                                                    Copies are saved for this
+                                                    Edition.
+                                                </p>
+                                            )}
+                                        {item.selected && (
+                                            <>
+                                                {list === 'library' &&
+                                                    editions.find(
+                                                        (edition) =>
+                                                            edition.name ===
+                                                            item.name,
+                                                    )?.wishlistFormats !=
+                                                        null && (
+                                                        <label>
+                                                            <input
+                                                                type='checkbox'
+                                                                checked={
+                                                                    item.removeWish
+                                                                }
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    setDraft(
+                                                                        (
+                                                                            current,
+                                                                        ) =>
+                                                                            addSuggestions(
+                                                                                current,
+                                                                                suggestions,
+                                                                            ).map(
+                                                                                (
+                                                                                    row,
+                                                                                    i,
+                                                                                ) =>
+                                                                                    i ===
+                                                                                    index
+                                                                                        ? {
+                                                                                              ...row,
+                                                                                              removeWish:
+                                                                                                  event
+                                                                                                      .target
+                                                                                                      .checked,
+                                                                                          }
+                                                                                        : row,
+                                                                            ),
+                                                                    )
+                                                                }
+                                                            />{' '}
+                                                            Remove{' '}
+                                                            {item.name ??
+                                                                'Standard'}{' '}
+                                                            from Wishlist
+                                                        </label>
+                                                    )}
+                                                <p>
+                                                    {list === 'library'
+                                                        ? 'Owned formats (choose at least one)'
+                                                        : 'Desired formats (leave empty for any format)'}
+                                                </p>
+                                                <div className='format-options'>
+                                                    {(
+                                                        Object.keys(
+                                                            formatLabels,
+                                                        ) as OwnedFormat[]
+                                                    ).map((format) => (
+                                                        <label key={format}>
+                                                            <input
+                                                                type='checkbox'
+                                                                checked={item.formats.includes(
+                                                                    format,
+                                                                )}
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    setDraft(
+                                                                        (
+                                                                            current,
+                                                                        ) =>
+                                                                            addSuggestions(
+                                                                                current,
+                                                                                suggestions,
+                                                                            ).map(
+                                                                                (
+                                                                                    row,
+                                                                                    i,
+                                                                                ) =>
+                                                                                    i ===
+                                                                                    index
+                                                                                        ? {
+                                                                                              ...row,
+                                                                                              formats:
+                                                                                                  event
+                                                                                                      .target
+                                                                                                      .checked
+                                                                                                      ? [
+                                                                                                            ...row.formats,
                                                                                                             format,
-                                                                                                    ),
-                                                                                      }
-                                                                                    : row,
-                                                                        ),
-                                                                )
+                                                                                                        ]
+                                                                                                      : row.formats.filter(
+                                                                                                            (
+                                                                                                                value,
+                                                                                                            ) =>
+                                                                                                                value !==
+                                                                                                                format,
+                                                                                                        ),
+                                                                                          }
+                                                                                        : row,
+                                                                            ),
+                                                                    )
+                                                                }
+                                                            />{' '}
+                                                            {
+                                                                formatLabels[
+                                                                    format
+                                                                ]
                                                             }
-                                                        />{' '}
-                                                        {formatLabels[format]}
-                                                    </label>
-                                                ))}
-                                            </div>
-                                        </>
-                                    )}
-                                </fieldset>
-                            ))}
-                            <label>
-                                New Edition name{' '}
-                                <input
-                                    value={name}
-                                    maxLength={200}
-                                    disabled={busy || statusUnknown}
-                                    onChange={(event) =>
-                                        setName(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <button
-                                type='button'
-                                className='button secondary-button'
-                                disabled={busy || statusUnknown}
-                                onClick={addEdition}
-                            >
-                                Add named Edition
-                            </button>
-                            {error && (
-                                <p id='edition-selection-error' role='alert'>
-                                    {error}
-                                </p>
-                            )}
-                            {statusUnknown && (
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            </>
+                                        )}
+                                    </fieldset>
+                                ))}
+                                <label>
+                                    New Edition name{' '}
+                                    <input
+                                        value={name}
+                                        maxLength={200}
+                                        disabled={busy || statusUnknown}
+                                        onChange={(event) =>
+                                            setName(event.target.value)
+                                        }
+                                    />
+                                </label>
                                 <button
                                     type='button'
                                     className='button secondary-button'
-                                    onClick={() => window.location.reload()}
+                                    disabled={busy || statusUnknown}
+                                    onClick={addEdition}
                                 >
-                                    Reload page
+                                    Add named Edition
                                 </button>
-                            )}
-                            {busy && <p role='status'>Saving selections...</p>}
-                            <button
-                                type='submit'
-                                className='button'
-                                disabled={busy || statusUnknown}
-                            >
-                                {busy ? 'Saving...' : 'Save selections'}
-                            </button>
-                            <button
-                                type='button'
-                                className='button secondary-button'
-                                disabled={busy}
-                                onClick={close}
-                            >
-                                Close
-                            </button>
-                        </form>
-                    </Dialog.Popup>
-                </Dialog.Portal>
-            </Dialog.Root>
-        </section>
+                                {error && (
+                                    <p
+                                        id='edition-selection-error'
+                                        role='alert'
+                                    >
+                                        {error}
+                                    </p>
+                                )}
+                                {statusUnknown && (
+                                    <button
+                                        type='button'
+                                        className='button secondary-button'
+                                        onClick={() => window.location.reload()}
+                                    >
+                                        Reload page
+                                    </button>
+                                )}
+                                {busy && (
+                                    <p role='status'>Saving selections...</p>
+                                )}
+                                <button
+                                    type='submit'
+                                    className='button'
+                                    disabled={busy || statusUnknown}
+                                >
+                                    {busy ? 'Saving...' : 'Save selections'}
+                                </button>
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    disabled={busy}
+                                    onClick={close}
+                                >
+                                    Close
+                                </button>
+                            </form>
+                        </Dialog.Popup>
+                    </Dialog.Portal>
+                </Dialog.Root>
+            </section>
+        </>
     );
 }

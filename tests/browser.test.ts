@@ -2525,7 +2525,7 @@ test(
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
                     const releases = page.getByRole('region', {
-                        name: 'Catalog releases',
+                        name: 'Releases',
                     });
                     const releaseDisclosure = releases.locator('details');
                     const releaseSummary = releaseDisclosure.locator('summary');
@@ -2642,6 +2642,7 @@ test(
                         .getByRole('heading', { name: 'Updated release' })
                         .waitFor();
                     await releases
+                        .getByRole('tabpanel')
                         .getByText('Cassette', { exact: true })
                         .waitFor();
                     assert.equal(
@@ -2673,6 +2674,7 @@ test(
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
                     await releases
+                        .getByRole('tabpanel')
                         .getByText('Cassette', { exact: true })
                         .waitFor();
                     mediaMode = 'blank';
@@ -2685,6 +2687,7 @@ test(
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
                     await releases
+                        .getByRole('tabpanel')
                         .getByText('Cassette', { exact: true })
                         .waitFor();
                     mediaMode = 'unsupported';
@@ -2786,7 +2789,7 @@ test(
                     await page.goto(base + '/albums/' + albumId);
                     await visible(page, 'heading', 'Updated album');
                     const releases = page.getByRole('region', {
-                        name: 'Catalog releases',
+                        name: 'Releases',
                     });
                     const refresh = page.getByRole('button', {
                         name: 'Refresh catalog metadata',
