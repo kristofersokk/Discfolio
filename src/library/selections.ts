@@ -16,6 +16,7 @@ import {
     normalizeEditionName,
     ownedFormatSchema,
     type editionSelectionsChangeSchema,
+    type scopedCollectionRemovalSchema,
     type OwnedFormat,
 } from './schemas.ts';
 import { LibraryError } from './store.ts';
@@ -163,15 +164,135 @@ export async function listEditionSelections(albumId: string) {
             wishlistReleaseIds: allWishes.flatMap((wish) =>
                 wish.release ? [wish.release.id] : [],
             ),
-            editions: rows.sort((a, b) =>
-                a.name === null
-                    ? -1
-                    : b.name === null
-                      ? 1
-                      : a.name.localeCompare(b.name),
-            ),
+            editions: rows
+                .map((row) => ({
+                    ...row,
+                    libraryCount:
+                        allCopies.filter((copy) => copy.edition?.id === row.id)
+                            .length +
+                        legacy
+                            .filter((item) =>
+                                item.name === null || row.name === null
+                                    ? item.name === row.name
+                                    : normalizeEditionName(item.name) ===
+                                      normalizeEditionName(row.name),
+                            )
+                            .reduce(
+                                (sum, item) =>
+                                    sum + (item.libraryFormats?.length ?? 0),
+                                0,
+                            ),
+                    wishlistCount:
+                        allWishes.filter((wish) => wish.edition?.id === row.id)
+                            .length +
+                        legacy.filter(
+                            (item) =>
+                                (item.name === null || row.name === null
+                                    ? item.name === row.name
+                                    : normalizeEditionName(item.name) ===
+                                      normalizeEditionName(row.name)) &&
+                                item.wishlistFormats !== null,
+                        ).length,
+                }))
+                .sort((a, b) =>
+                    a.name === null
+                        ? -1
+                        : b.name === null
+                          ? 1
+                          : a.name.localeCompare(b.name),
+                ),
         };
     });
+}
+
+export async function removeScopedCollection(
+    albumId: string,
+    change: z.infer<typeof scopedCollectionRemovalSchema>,
+) {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const copies = await em
+                .getRepository(CopyEntity)
+                .find({ album: albumId }, { populate: ['edition'] });
+            const wishes = await em
+                .getRepository(WishlistSelectionEntity)
+                .find({ album: albumId }, { populate: ['edition'] });
+            const standard = await em
+                .getRepository(StandardEditionEntity)
+                .findOne({ album: albumId });
+            const standardWish = await em
+                .getRepository(WishlistEntryEntity)
+                .findOne({ album: albumId });
+            const named = await em
+                .getRepository(NamedEditionEntity)
+                .find({ album: albumId });
+            const matches = (name: string | null | undefined) =>
+                change.edition === undefined ||
+                (name !== undefined &&
+                    (name === null
+                        ? change.edition === null
+                        : change.edition !== null &&
+                          normalizeEditionName(name) ===
+                              normalizeEditionName(change.edition)));
+            const scopedCopies = copies.filter((copy) =>
+                matches(copy.edition?.name),
+            );
+            const scopedWishes = wishes.filter((wish) =>
+                matches(wish.edition?.name),
+            );
+            const scopedNamed = named.filter((edition) =>
+                matches(edition.name),
+            );
+            const legacyCount =
+                change.list === 'library'
+                    ? (matches(null) ? (standard?.formats.length ?? 0) : 0) +
+                      scopedNamed.reduce(
+                          (sum, item) =>
+                              sum + (item.libraryFormats?.length ?? 0),
+                          0,
+                      )
+                    : (matches(null) && standardWish ? 1 : 0) +
+                      scopedNamed.filter(
+                          (item) => item.wishlistFormats !== null,
+                      ).length;
+            const removed =
+                (change.list === 'library'
+                    ? scopedCopies.length
+                    : scopedWishes.length) + legacyCount;
+            const total =
+                copies.length +
+                wishes.length +
+                (standard?.formats.length ?? 0) +
+                (standardWish ? 1 : 0) +
+                named.reduce(
+                    (sum, item) =>
+                        sum +
+                        (item.libraryFormats?.length ?? 0) +
+                        (item.wishlistFormats === null ? 0 : 1),
+                    0,
+                );
+            if (
+                removed &&
+                (removed > 1 || removed === total) &&
+                !change.confirmRemoval
+            )
+                throw new LibraryError(
+                    'Confirm removal of multiple entries or the last collection entry and its local metadata and artwork.',
+                    409,
+                );
+            if (change.list === 'library') {
+                for (const copy of scopedCopies) em.remove(copy);
+                if (matches(null) && standard) em.remove(standard);
+                for (const item of scopedNamed) item.libraryFormats = null;
+            } else {
+                for (const wish of scopedWishes) em.remove(wish);
+                if (matches(null) && standardWish) em.remove(standardWish);
+                for (const item of scopedNamed) item.wishlistFormats = null;
+            }
+            await em.flush();
+        }),
+    );
+    return listEditionSelections(albumId);
 }
 
 export async function listSelectedAlbums(

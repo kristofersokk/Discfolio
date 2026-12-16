@@ -143,6 +143,16 @@ async function visible(
     return locator;
 }
 
+async function openAlbumActions(page: Page) {
+    const summary = page.getByLabel('Album actions');
+    if (
+        !(await summary.evaluate((element) =>
+            element.parentElement?.hasAttribute('open'),
+        ))
+    )
+        await summary.click();
+}
+
 async function openStandard(
     page: Page,
     list: 'Library' | 'Wishlist',
@@ -158,6 +168,7 @@ async function openStandard(
             await activeDialog.waitFor({ state: 'hidden' });
         }
     }
+    await openAlbumActions(page);
     await page
         .getByRole('button', {
             name: new RegExp(`^(Manage|Edit) ${list}$`, 'u'),
@@ -178,6 +189,7 @@ async function openEditionSelections(
         await activeDialog.getByRole('button', { name: 'Close' }).click();
         await activeDialog.waitFor({ state: 'hidden' });
     }
+    await openAlbumActions(page);
     await page.getByRole('button', { name: `Manage ${list}` }).click();
     const dialog = page.getByRole('dialog', { name: `${list} Editions` });
     await dialog.waitFor({ state: 'visible' });
@@ -580,6 +592,7 @@ test(
                 await page
                     .getByText('In your Library', { exact: true })
                     .waitFor();
+                await openAlbumActions(page);
                 await page
                     .getByRole('button', { name: 'Manage Library' })
                     .click();
@@ -780,6 +793,7 @@ test(
             );
             await page.goto(`${base}/albums/${id(10)}`);
             await visible(page, 'heading', 'Another album');
+            await openAlbumActions(page);
             const libraryTrigger = page.getByRole('button', {
                 name: 'Manage Library',
             });
@@ -2154,6 +2168,7 @@ test(
                         .getByRole('button', { name: 'Save selections' })
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
+                    await openAlbumActions(page);
                     await page
                         .getByRole('button', { name: 'Manage Library' })
                         .click();
@@ -2209,6 +2224,7 @@ test(
                         .getByRole('button', { name: 'Save selections' })
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
+                    await openAlbumActions(page);
                     await page
                         .getByRole('button', { name: 'Manage Library' })
                         .click();

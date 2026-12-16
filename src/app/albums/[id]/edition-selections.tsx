@@ -147,6 +147,7 @@ export function EditionSelections({
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
+    const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
     const [name, setName] = useState('');
@@ -165,9 +166,7 @@ export function EditionSelections({
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
-    const libraryTrigger = useRef<HTMLButtonElement>(null);
-    const wishlistTrigger = useRef<HTMLButtonElement>(null);
-    const [lastList, setLastList] = useState<List>('library');
+    const dialogTrigger = useRef<HTMLElement>(null);
     const suggestions = useMemo(
         () =>
             catalogReleases.flatMap((release) => {
@@ -188,6 +187,9 @@ export function EditionSelections({
         [album.title, catalogReleases],
     );
     const visibleDraft = addSuggestions(draft, suggestions);
+    const scopedDraft = visibleDraft
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => scope === undefined || item.name === scope);
     function setDraft(update: SetStateAction<Draft[]>) {
         setDraftState((current) =>
             typeof update === 'function'
@@ -274,8 +276,12 @@ export function EditionSelections({
         return () => controller.abort();
     }, [album.id, list, releaseRevision]);
 
-    function open(next: List) {
-        setLastList(next);
+    function open(next: List, edition?: string | null) {
+        dialogTrigger.current =
+            document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+        setScope(edition);
         const rows = makeDraft(next, editions, catalog, suggestions);
         setDraft(rows);
         setRemovedReleaseIds([]);
@@ -284,6 +290,84 @@ export function EditionSelections({
         setError('');
         setMessage('');
         setList(next);
+    }
+
+    async function remove(next: List, edition?: string | null) {
+        const label = next === 'library' ? 'Library' : 'Wishlist';
+        const target =
+            edition === undefined
+                ? 'this Album'
+                : `${edition ?? 'Standard'} Edition`;
+        if (
+            !window.confirm(
+                `Remove ${target} from ${label}? This removes all entries and Copies in this scope. Removing the last collection entry may delete local collection metadata and artwork.`,
+            )
+        )
+            return;
+        setBusy(true);
+        setError('');
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(album.id)}/selections`,
+                {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        list: next,
+                        edition,
+                        confirmRemoval: true,
+                    }),
+                },
+            );
+            const data = readSelections(
+                await readLibraryResponse(response, 'Editions'),
+            );
+            setEditions(data.editions);
+            setSavedReleases({
+                library: data.libraryReleaseIds,
+                wishlist: data.wishlistReleaseIds,
+            });
+            setReleaseCopyCounts(data.libraryReleaseCopyCounts);
+            setMembership({
+                hasLibrary: data.hasLibrary,
+                hasWishlist: data.hasWishlist,
+            });
+            onMembershipChange(data.hasLibrary || data.hasWishlist);
+            requestCollectionCountRefresh();
+            setMessage(`${target} removed from ${label}.`);
+        } catch (caught) {
+            setError(
+                caught instanceof Error
+                    ? caught.message
+                    : 'Removal failed. Please retry.',
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function action(next: List, active: boolean, edition?: string | null) {
+        const label = next === 'library' ? 'Library' : 'Wishlist';
+        const target =
+            edition === undefined
+                ? 'Album'
+                : `${edition ?? 'Standard'} Edition`;
+        return (
+            <button
+                type='button'
+                className='button secondary-button'
+                aria-label={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
+                title={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
+                disabled={loading || busy || !!error}
+                onClick={() =>
+                    active ? void remove(next, edition) : open(next, edition)
+                }
+            >
+                <span aria-hidden='true'>
+                    {next === 'library' ? '▣' : '♥'} {active ? '✓' : '+'}
+                </span>
+            </button>
+        );
     }
 
     function close() {
@@ -440,7 +524,7 @@ export function EditionSelections({
         if (
             removing &&
             !window.confirm(
-                `Remove the deselected unspecified-release ${list === 'library' ? 'Copies' : 'Wishlist preferences'}?`,
+                `Remove the deselected unspecified-release ${list === 'library' ? 'Copies' : 'Wishlist preferences'}? Removing the last collection entry may delete local collection metadata and artwork.`,
             )
         )
             return;
@@ -448,8 +532,8 @@ export function EditionSelections({
             removedReleaseIds.length > 0 &&
             !window.confirm(
                 list === 'library'
-                    ? 'Remove the selected Releases and all of their Copies?'
-                    : 'Remove the selected Releases from your Wishlist?',
+                    ? 'Remove the selected Releases and all of their Copies? Removing the last collection entry may delete local collection metadata and artwork.'
+                    : 'Remove the selected Releases from your Wishlist? Removing the last collection entry may delete local collection metadata and artwork.',
             )
         )
             return;
@@ -606,6 +690,66 @@ export function EditionSelections({
                                         release={release?.id}
                                     />
                                     <h3>{item.name ?? 'Standard'}</h3>
+                                    {(['library', 'wishlist'] as const).map(
+                                        (next) => {
+                                            const selected = editions.find(
+                                                (entry) =>
+                                                    entry.name === item.name,
+                                            );
+                                            const active =
+                                                next === 'library'
+                                                    ? (selected?.libraryCount ??
+                                                          0) > 0
+                                                    : (selected?.wishlistCount ??
+                                                          0) > 0;
+                                            return (
+                                                <span key={next}>
+                                                    {action(
+                                                        next,
+                                                        active,
+                                                        item.name,
+                                                    )}
+                                                </span>
+                                            );
+                                        },
+                                    )}
+                                    <details className='collection-actions'>
+                                        <summary
+                                            aria-label={`${item.name ?? 'Standard'} Edition actions`}
+                                        >
+                                            ⋯
+                                        </summary>
+                                        <button
+                                            type='button'
+                                            className='button secondary-button'
+                                            aria-haspopup='dialog'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            onClick={() =>
+                                                open('library', item.name)
+                                            }
+                                        >
+                                            Edit {item.name ?? 'Standard'}{' '}
+                                            Library selections and exact
+                                            Releases
+                                        </button>
+                                        <button
+                                            type='button'
+                                            className='button secondary-button'
+                                            aria-haspopup='dialog'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            onClick={() =>
+                                                open('wishlist', item.name)
+                                            }
+                                        >
+                                            Edit {item.name ?? 'Standard'}{' '}
+                                            Wishlist selections and exact
+                                            Releases
+                                        </button>
+                                    </details>
                                 </article>
                             );
                         },
@@ -617,13 +761,24 @@ export function EditionSelections({
                 aria-label='Edition collection selections'
             >
                 <div>
+                    {action('library', membership.hasLibrary)}
                     <p>
                         {membership.hasLibrary
                             ? 'In your Library'
                             : 'Not in your Library'}
                     </p>
+                </div>
+                <div>
+                    {action('wishlist', membership.hasWishlist)}
+                    <p>
+                        {membership.hasWishlist
+                            ? 'In your Wishlist'
+                            : 'Not in your Wishlist'}
+                    </p>
+                </div>
+                <details className='collection-actions'>
+                    <summary aria-label='Album actions'>⋯</summary>
                     <button
-                        ref={libraryTrigger}
                         type='button'
                         className='button secondary-button'
                         aria-haspopup='dialog'
@@ -633,15 +788,7 @@ export function EditionSelections({
                     >
                         Manage Library
                     </button>
-                </div>
-                <div>
-                    <p>
-                        {membership.hasWishlist
-                            ? 'In your Wishlist'
-                            : 'Not in your Wishlist'}
-                    </p>
                     <button
-                        ref={wishlistTrigger}
                         type='button'
                         className='button secondary-button'
                         aria-haspopup='dialog'
@@ -651,7 +798,7 @@ export function EditionSelections({
                     >
                         Manage Wishlist
                     </button>
-                </div>
+                </details>
                 {loading && <p role='status'>Loading Editions...</p>}
                 {!list && error && (
                     <div role='alert'>
@@ -684,11 +831,7 @@ export function EditionSelections({
                         <Dialog.Backdrop className='format-dialog-backdrop' />
                         <Dialog.Popup
                             className='format-dialog'
-                            finalFocus={
-                                lastList === 'library'
-                                    ? libraryTrigger
-                                    : wishlistTrigger
-                            }
+                            finalFocus={dialogTrigger}
                         >
                             <Dialog.Title>
                                 {list === 'library' ? 'Library' : 'Wishlist'}{' '}
@@ -715,7 +858,7 @@ export function EditionSelections({
                                             edits preserve them.
                                         </p>
                                     )}
-                                {visibleDraft.map((item, index) => (
+                                {scopedDraft.map(({ item, index }) => (
                                     <fieldset
                                         key={item.name ?? 'standard'}
                                         disabled={busy || statusUnknown}
@@ -1016,7 +1159,9 @@ export function EditionSelections({
                                                                                     ),
                                                                         );
                                                                     return (
-                                                                        (!release.standard &&
+                                                                        (scope ===
+                                                                            undefined &&
+                                                                            !release.standard &&
                                                                             !release.editionId) ||
                                                                         (item.name ===
                                                                         null
@@ -1328,25 +1473,29 @@ export function EditionSelections({
                                         )}
                                     </fieldset>
                                 ))}
-                                <label>
-                                    New Edition name{' '}
-                                    <input
-                                        value={name}
-                                        maxLength={200}
-                                        disabled={busy || statusUnknown}
-                                        onChange={(event) =>
-                                            setName(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <button
-                                    type='button'
-                                    className='button secondary-button'
-                                    disabled={busy || statusUnknown}
-                                    onClick={addEdition}
-                                >
-                                    Add named Edition
-                                </button>
+                                {scope === undefined && (
+                                    <>
+                                        <label>
+                                            New Edition name{' '}
+                                            <input
+                                                value={name}
+                                                maxLength={200}
+                                                disabled={busy || statusUnknown}
+                                                onChange={(event) =>
+                                                    setName(event.target.value)
+                                                }
+                                            />
+                                        </label>
+                                        <button
+                                            type='button'
+                                            className='button secondary-button'
+                                            disabled={busy || statusUnknown}
+                                            onClick={addEdition}
+                                        >
+                                            Add named Edition
+                                        </button>
+                                    </>
+                                )}
                                 {error && (
                                     <p
                                         id='edition-selection-error'

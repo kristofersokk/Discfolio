@@ -40,6 +40,12 @@ When adding to the Library, optionally remove a matching Edition or exact
 Release wish. Existing multiple Copies are disclosed and preserved by ordinary
 edits; removing an exact Release requires confirmation and removes all its
 Copies.
+Album and Edition Library and Wishlist controls show aggregate membership.
+An inactive control opens the selection editor; an active control removes only
+that list at the indicated scope, after confirmation. Use the three-dot actions
+to edit selections or choose exact Releases without removing the whole scope.
+Unclassified Releases are available in the Album editor. Removing the last
+collection entry retains the ordinary catalog cache and, currently, cached artwork.
 Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album
 ignoring case and surrounding whitespace.
