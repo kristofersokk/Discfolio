@@ -330,6 +330,7 @@ export async function listSelectedAlbums(
                 year: string | null;
                 credits: (typeof rows)[number]['album']['credits'];
                 formats: OwnedFormat[];
+                hasUnknownFormat?: boolean;
                 editionId?: string;
                 editionName?: string;
             }
@@ -345,6 +346,7 @@ export async function listSelectedAlbums(
                     year: row.album.year ?? null,
                     credits: row.album.credits,
                     formats: [],
+                    ...(list === 'library' ? { hasUnknownFormat: false } : {}),
                     ...(row.edition &&
                     !row.edition.isStandard &&
                     row.edition.name
@@ -363,6 +365,12 @@ export async function listSelectedAlbums(
                       ? [ownedFormatSchema.parse(row.format)]
                       : [];
             entry.formats = [...new Set([...entry.formats, ...formats])];
+            if (
+                list === 'library' &&
+                !('formats' in row) &&
+                row.format === null
+            )
+                entry.hasUnknownFormat = true;
         }
         return [...grouped.values()];
     });
