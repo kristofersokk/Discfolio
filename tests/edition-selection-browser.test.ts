@@ -201,6 +201,53 @@ test(
             await dialog.waitFor({ state: 'hidden' });
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            const selectionsRoute = `**/api/albums/${id}/selections`;
+            await page.route(selectionsRoute, async (route) => {
+                if (route.request().method() === 'PUT')
+                    await route.fulfill({
+                        status: 503,
+                        json: { error: 'Storage unavailable.' },
+                    });
+                else await route.continue();
+            });
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog
+                .getByRole('alert')
+                .filter({ hasText: 'Storage unavailable.' })
+                .waitFor();
+            assert.equal(
+                (await (await page.request.get(`${base}/api/wishlist`)).json())
+                    .length,
+                2,
+            );
+            await page.unroute(selectionsRoute);
+            await page.route(selectionsRoute, async (route) => {
+                if (route.request().method() === 'PUT') {
+                    await route.fetch();
+                    await route.abort();
+                } else await route.continue();
+            });
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
+            await page.getByText('Library selections saved.').waitFor();
+            const confirmedWishes = await (
+                await page.request.get(`${base}/api/wishlist`)
+            ).json();
+            assert.equal(confirmedWishes.length, 1);
+            await page.unroute(selectionsRoute);
+
+            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await dialog.getByLabel('Deluxe', { exact: true }).check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
             await page.route(`**/api/albums/${id}/selections`, (route) =>
                 route.fulfill({
                     status: 503,
