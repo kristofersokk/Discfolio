@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** claimed
+**Status:** resolved
 
 **What to build:** Begin catalog Release discovery when an Album view opens,
 without changing Library or Wishlist membership. Display cached and incremental
@@ -11,12 +11,18 @@ is unavailable or incomplete.
 
 **Blocked by:** 01: Establish the Edition-first collection model
 
-- [ ] Visiting an Album starts Release discovery without creating collection
+- [x] Visiting an Album starts Release discovery without creating collection
       membership.
-- [ ] Cached Releases are visible immediately.
-- [ ] Incremental results become usable as discovery continues.
-- [ ] Loading, incomplete, failed, and retryable states are visible.
-- [ ] A failed discovery preserves already displayed results.
-- [ ] Unsaved Albums and offline users can still record an unspecified-release
+- [x] Cached Releases are visible immediately.
+- [x] Incremental results become usable as discovery continues.
+- [x] Loading, incomplete, failed, and retryable states are visible.
+- [x] A failed discovery preserves already displayed results.
+- [x] Unsaved Albums and offline users can still record an unspecified-release
       Edition where the existing catalog boundary permits.
-- [ ] Offline users see a retryable discovery error when no cache exists.
+- [x] Offline users see a retryable discovery error when no cache exists.
+
+## Answer
+
+Album visits now start Release discovery without changing collection membership.
+Cached and incremental results remain usable, with visible incomplete/error
+states and retry behavior for unavailable catalog data.

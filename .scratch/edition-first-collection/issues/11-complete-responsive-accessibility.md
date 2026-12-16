@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **What to build:** Complete the Edition-first workflows for keyboard, screen
 reader, narrow-screen, and high-zoom users. Ensure controls and status are

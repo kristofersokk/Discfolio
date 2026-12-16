@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **What to build:** Let collectors optionally drill into exact catalog Releases
 after choosing an Edition. The picker must keep Unclassified Releases visible,
@@ -12,13 +12,20 @@ both.
 
 **Blocked by:** 02: Record Edition selections in Library and Wishlist
 
-- [ ] Release drill-down is available from the selected Edition.
-- [ ] Only Releases associated with the selected Edition are offered, plus
+- [x] Release drill-down is available from the selected Edition.
+- [x] Only Releases associated with the selected Edition are offered, plus
       Unclassified Releases.
-- [ ] Unclassified and unknown-Format Releases can be selected without guessing.
-- [ ] Multiple exact Releases can be selected before saving.
-- [ ] A multi-Format Release is stored as one whole Release selection.
-- [ ] Selecting a specific Release does not silently create an unspecified
+- [x] Unclassified and unknown-Format Releases can be selected without guessing.
+- [x] Multiple exact Releases can be selected before saving.
+- [x] A multi-Format Release is stored as one whole Release selection.
+- [x] Selecting a specific Release does not silently create an unspecified
       entry.
-- [ ] A collector can deliberately save both a specific Release and an
+- [x] A collector can deliberately save both a specific Release and an
       unspecified entry.
+
+## Answer
+
+The Edition picker supports selecting multiple exact Releases, including
+Unclassified and unknown-Format entries, without creating an unspecified
+selection implicitly. Focused API and browser tests cover deliberate mixed
+selections.
