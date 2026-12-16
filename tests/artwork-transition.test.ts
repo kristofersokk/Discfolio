@@ -11,7 +11,7 @@ test('Album detail renders its artwork while metadata is loading', () => {
     const markup = renderToStaticMarkup(
         createElement(AlbumDetail, {
             id: '00000000-0000-0000-0000-000000000001',
-            fromArtist: null,
+            returnTo: '/search',
         }),
     );
     assert.match(markup, /class="album-art"/);

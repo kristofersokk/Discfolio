@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { formatLabels, type WishedAlbum } from '../library/schemas';
+import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
@@ -15,8 +16,15 @@ import {
     readWishlist,
 } from './library-response';
 
-export function Library({ wishlist = false }: { wishlist?: boolean }) {
+export function Library({
+    wishlist = false,
+    returnTo,
+}: {
+    wishlist?: boolean;
+    returnTo?: string;
+}) {
     const router = useRouter();
+    const sourcePath = returnTo ?? (wishlist ? '/wishlist' : '/');
     const [albums, setAlbums] = useState<WishedAlbum[] | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -112,7 +120,7 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                             onClick={(event) => {
                                 if (isCardInteractiveTarget(event.target))
                                     return;
-                                router.push(`/albums/${album.id}`);
+                                router.push(albumHref(album.id, sourcePath));
                             }}
                         >
                             <AlbumArtwork
@@ -124,7 +132,7 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                             <div className='collection-card-details'>
                                 <Link
                                     className='card-primary-link'
-                                    href={`/albums/${album.id}`}
+                                    href={albumHref(album.id, sourcePath)}
                                     id={`album-${album.id}`}
                                     aria-labelledby={`album-${album.id} editions-${album.id}`}
                                 >
