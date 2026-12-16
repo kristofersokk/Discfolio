@@ -13,6 +13,8 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 - Ticket 01 adds the normalized Edition, Copy, and Wishlist-selection model,
   removes personal released-Format evidence, and documents the explicit reset.
   See the [ticket 01 answer](./issues/01-establish-collection-model.md#answer).
+- Ticket 11 closes Edition action disclosures with Escape and returns focus to
+  their triggers. See the [ticket 11 answer](./issues/11-complete-responsive-accessibility.md#answer).
 
 - Ticket 09 preserves distinct-Album sidebar counts across navigation and
   successful collection changes without collapsing loading, error, and zero.

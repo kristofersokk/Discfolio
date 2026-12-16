@@ -220,10 +220,23 @@ test(
                 '**/api/library',
             );
             try {
-                await page.getByLabel('Album actions').click();
-                await page
-                    .getByRole('button', { name: 'Manage Wishlist' })
-                    .click();
+                const albumActions = page.getByLabel('Album actions');
+                await albumActions.click();
+                const manageWishlist = page.getByRole('button', {
+                    name: 'Manage Wishlist',
+                });
+                assert.equal(await manageWishlist.isVisible(), true);
+                await manageWishlist.focus();
+                await page.keyboard.press('Escape');
+                assert.equal(await manageWishlist.isVisible(), false);
+                assert.equal(
+                    await albumActions.evaluate(
+                        (element) => element === document.activeElement,
+                    ),
+                    true,
+                );
+                await albumActions.click();
+                await manageWishlist.click();
                 await dialog.getByLabel('Deluxe').check();
                 await dialog
                     .getByRole('button', { name: 'Save selections' })
