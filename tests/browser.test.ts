@@ -616,6 +616,11 @@ test(
                 });
                 await owned.waitFor();
                 const ownedCd = owned.getByLabel('CD', { exact: true });
+                await page.waitForFunction(
+                    () =>
+                        document.activeElement?.getAttribute('type') ===
+                        'checkbox',
+                );
                 assert.equal(
                     await owned
                         .getByLabel('Standard', { exact: true })
@@ -2061,28 +2066,29 @@ test(
                 async () => {
                     await page.goto(`${base}/albums/${id(9)}`);
                     await visible(page, 'heading', 'Unofficial album');
-                    const owned = page.locator('form').filter({
-                        has: page.getByText(
-                            'Digital means owned or downloaded music, not streaming access alone.',
-                        ),
-                    });
-                    const wish = page.locator('form').filter({
-                        has: page.getByText(/Leave all formats unchecked/u),
-                    });
+                    const owned = page.getByRole('dialog').locator('form');
+                    const wish = owned;
                     await openStandard(page, 'Library');
                     assert.equal(
-                        await owned.getByLabel('Remove from Wishlist').count(),
+                        await owned
+                            .getByLabel('Remove Standard from Wishlist')
+                            .count(),
                         0,
                     );
+                    page.once('dialog', (dialog) => dialog.accept());
                     await openStandard(page, 'Wishlist');
                     await wish.getByLabel('Digital').check();
                     await wish
-                        .getByRole('button', { name: 'Add to Wishlist' })
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await wish.getByText('Wishlist updated.').waitFor();
+                    await page
+                        .getByText('Wishlist selections saved.')
+                        .waitFor();
                     await openStandard(page, 'Library');
                     await owned.getByLabel('CD', { exact: true }).check();
-                    const removeWish = owned.getByLabel('Remove from Wishlist');
+                    const removeWish = owned.getByLabel(
+                        'Remove Standard from Wishlist',
+                    );
                     assert.equal(await removeWish.isChecked(), false);
                     for (const width of [390, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
@@ -2108,10 +2114,8 @@ test(
                         ),
                         true,
                     );
-                    await owned
-                        .getByRole('button', { name: 'Add to Library' })
-                        .focus();
-                    await page.keyboard.press('Shift+Tab');
+                    await owned.getByLabel('Standard', { exact: true }).focus();
+                    await page.keyboard.press('Tab');
                     assert.equal(
                         await removeWish.evaluate(
                             (element) => element === document.activeElement,
@@ -2131,9 +2135,9 @@ test(
                     });
                     await page.setViewportSize({ width: 1280, height: 900 });
                     await owned
-                        .getByRole('button', { name: 'Add to Library' })
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await owned.getByText('Library updated.').waitFor();
+                    await page.getByText('Library selections saved.').waitFor();
                     await page.reload();
                     await visible(page, 'heading', 'Unofficial album');
                     await openStandard(page, 'Library');
@@ -2146,14 +2150,14 @@ test(
                     await page
                         .getByText('Not in your Wishlist')
                         .waitFor({ state: 'attached' });
-                    await owned.getByLabel('CD', { exact: true }).uncheck();
+                    await owned
+                        .getByLabel('Standard', { exact: true })
+                        .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await owned
-                        .getByRole('button', { name: 'Save changes' })
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await owned
-                        .getByText('Album removed from Library.')
-                        .waitFor();
+                    await page.getByText('Library selections saved.').waitFor();
                 },
             );
             await t.test(
@@ -2161,128 +2165,90 @@ test(
                 async () => {
                     await page.goto(`${base}/albums/${id(9)}`);
                     await visible(page, 'heading', 'Unofficial album');
-                    const standardWish = page.locator('form').filter({
-                        has: page.getByText(/Leave all formats unchecked/u),
-                    });
+                    const dialog = page.getByRole('dialog');
                     await openStandard(page, 'Wishlist');
-                    await standardWish.getByLabel('Digital').check();
-                    await standardWish
-                        .getByRole('button', { name: 'Add to Wishlist' })
-                        .click();
-                    await standardWish.getByText('Wishlist updated.').waitFor();
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await page
-                        .getByRole('link', {
-                            name: 'Wishlist',
-                            description: '2 albums',
-                        })
-                        .waitFor();
-                    const create = await openNamedCreation(page);
-                    await create.getByLabel('Save to').selectOption('wishlist');
+                    await dialog.getByLabel('Digital').check();
                     for (const name of ['Deluxe', 'Live']) {
-                        await create.getByLabel('Edition name').fill(name);
-                        await create.getByLabel('CD', { exact: true }).check();
-                        await create
-                            .getByRole('button', { name: 'Create edition' })
+                        await dialog.getByLabel('New Edition name').fill(name);
+                        await dialog
+                            .getByRole('button', { name: 'Add named Edition' })
                             .click();
-                        await create
-                            .getByRole('status')
-                            .getByText('Edition created.')
-                            .waitFor();
+                        await dialog
+                            .getByRole('group', { name })
+                            .getByLabel('CD', { exact: true })
+                            .check();
                     }
-                    await create.getByRole('button', { name: 'Close' }).click();
-                    await page
-                        .getByRole('link', {
-                            name: 'Wishlist',
-                            description: '2 albums',
-                        })
-                        .waitFor();
-                    const deluxe = await openNamedEditor(page, 'Deluxe');
-                    const deluxeOwned = deluxe.getByRole('group', {
-                        name: 'Owned formats',
-                    });
-                    const live = await openNamedEditor(page, 'Live');
-                    const liveOwned = live.getByRole('group', {
-                        name: 'Owned formats',
-                    });
-                    await openNamedEditor(page, 'Deluxe');
-                    await deluxeOwned.getByLabel('Vinyl/LP').check();
-                    await deluxeOwned
-                        .getByLabel('Remove from Wishlist')
-                        .waitFor({ timeout: 5000 });
-                    await deluxeOwned
-                        .getByLabel('Remove from Wishlist')
-                        .check();
-                    await deluxeOwned
-                        .getByRole('button', { name: 'Add to Library' })
+                    await dialog
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await deluxe.getByText('Library updated.').waitFor();
-                    await waitForNavigationCount(page, 'library', '1 album');
-                    await openNamedEditor(page, 'Live');
-                    await liveOwned.getByLabel('Digital').check();
+                    await dialog.waitFor({ state: 'hidden' });
+                    await page
+                        .getByRole('button', { name: 'Manage Library' })
+                        .click();
+                    const deluxe = dialog.getByRole('group', {
+                        name: 'Deluxe',
+                    });
+                    const live = dialog.getByRole('group', { name: 'Live' });
+                    await deluxe.getByLabel('Deluxe', { exact: true }).check();
+                    await deluxe.getByLabel('Vinyl/LP').check();
+                    await deluxe
+                        .getByLabel('Remove Deluxe from Wishlist')
+                        .check();
+                    await live.getByLabel('Live', { exact: true }).check();
+                    await live.getByLabel('Digital').check();
                     assert.equal(
-                        await liveOwned
-                            .getByLabel('Remove from Wishlist')
+                        await live
+                            .getByLabel('Remove Live from Wishlist')
                             .isChecked(),
                         false,
                     );
-                    await liveOwned
-                        .getByRole('button', { name: 'Add to Library' })
+                    await dialog
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await live.getByText('Library updated.').waitFor();
-                    await waitForNavigationCount(page, 'library', '1 album');
+                    await dialog.waitFor({ state: 'hidden' });
                     await page.reload();
                     await visible(page, 'heading', 'Unofficial album');
-                    await openNamedEditor(page, 'Deluxe');
-                    await deluxe
-                        .getByRole('button', { name: 'Add to Wishlist' })
-                        .waitFor();
-                    await openNamedEditor(page, 'Live');
+                    await openStandard(page, 'Wishlist');
+                    assert.equal(
+                        await deluxe
+                            .getByLabel('Deluxe', { exact: true })
+                            .isChecked(),
+                        false,
+                    );
                     assert.equal(
                         await live
-                            .getByRole('group', { name: 'Desired formats' })
                             .getByLabel('CD', { exact: true })
                             .isChecked(),
                         true,
                     );
-                    await openStandard(page, 'Wishlist');
                     assert.equal(
-                        await standardWish.getByLabel('Digital').isChecked(),
+                        await dialog
+                            .getByRole('group', { name: 'Standard' })
+                            .getByLabel('Digital')
+                            .isChecked(),
                         true,
                     );
-                    await standardWish
-                        .getByRole('button', { name: 'Remove from Wishlist' })
+                    await dialog
+                        .getByLabel('Standard', { exact: true })
+                        .uncheck();
+                    await live.getByLabel('Live', { exact: true }).uncheck();
+                    page.once('dialog', (dialog) => dialog.accept());
+                    await dialog
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await standardWish
-                        .getByText('Album removed from Wishlist.')
-                        .waitFor();
+                    await dialog.waitFor({ state: 'hidden' });
                     await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await openNamedEditor(page, 'Deluxe');
-                    await deluxeOwned
-                        .getByRole('button', { name: 'Remove from Library' })
+                        .getByRole('button', { name: 'Manage Library' })
                         .click();
                     await deluxe
-                        .getByText('Edition removed from list.')
-                        .waitFor();
-                    await openNamedEditor(page, 'Live');
-                    await live
-                        .getByRole('button', { name: 'Remove from Wishlist' })
-                        .click();
-                    await live
-                        .getByText('Edition removed from list.')
-                        .waitFor();
-                    await waitForNavigationCount(page, 'wishlist', '1 album');
+                        .getByLabel('Deluxe', { exact: true })
+                        .uncheck();
+                    await live.getByLabel('Live', { exact: true }).uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
-                    await liveOwned
-                        .getByRole('button', { name: 'Remove from Library' })
+                    await dialog
+                        .getByRole('button', { name: 'Save selections' })
                         .click();
-                    await live.waitFor({ state: 'hidden' });
+                    await dialog.waitFor({ state: 'hidden' });
                 },
             );
             await t.test(
