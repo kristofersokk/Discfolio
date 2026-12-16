@@ -576,10 +576,17 @@ test(
                     ),
                     '3px',
                 );
-                assert.equal(
-                    await albumLink.getAttribute('href'),
-                    `/albums/${albumId(94)}?returnTo=%2Fsearch`,
+                const albumUrl = new URL(
+                    (await albumLink.getAttribute('href'))!,
+                    base,
                 );
+                assert.equal(albumUrl.pathname, `/albums/${albumId(94)}`);
+                const returnTo = new URL(
+                    albumUrl.searchParams.get('returnTo')!,
+                    base,
+                );
+                assert.equal(returnTo.pathname, '/search');
+                assert.equal(returnTo.searchParams.get('q'), 'long');
                 await page.unroute('**/api/albums/search?*');
                 await page.route('**/api/artists/search?*', (route) =>
                     route.fulfill({
@@ -614,7 +621,9 @@ test(
                 );
                 assert.equal(
                     await artistTab.getAttribute('aria-controls'),
-                    await page.getByRole('tabpanel').getAttribute('id'),
+                    await page
+                        .getByRole('tabpanel', { name: 'Artist' })
+                        .getAttribute('id'),
                 );
                 await page.getByLabel('Artist name').fill('long');
                 await page.getByLabel('Artist name').press('Enter');
