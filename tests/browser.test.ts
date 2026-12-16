@@ -2430,7 +2430,13 @@ test(
                             .count(),
                         1,
                     );
-                    assert.equal(await dialog.getByLabel('Release').count(), 0);
+                    assert.equal(
+                        await dialog
+                            .getByRole('group', { name: 'Personal edition' })
+                            .getByText('Choose exact Releases', { exact: true })
+                            .count(),
+                        1,
+                    );
                     assert.equal(
                         (
                             await (
