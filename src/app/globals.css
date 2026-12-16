@@ -294,6 +294,30 @@ h2 {
 .collection-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
+.library-format-filter {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 1.5rem 0 1rem;
+}
+.library-format-filter label {
+    font-weight: 600;
+}
+.library-format-filter select {
+    background: var(--color-surface);
+    border: 1px solid var(--color-input);
+    border-radius: 0.4rem;
+    color: var(--color-foreground);
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.8rem;
+    width: min(16rem, 100%);
+}
+.library-format-filter select:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+}
 .collection-card {
     align-items: stretch;
     flex-direction: column;

@@ -269,6 +269,7 @@ export const namedEditionsResponseSchema = z.object({
 
 export const savedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
+    hasUnknownFormat: z.boolean().default(false),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });
