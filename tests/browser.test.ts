@@ -1656,18 +1656,94 @@ test(
                         new URL(page.url()).pathname,
                         new RegExp(`/albums/${id(1)}$`, 'u'),
                     );
-                    assert.equal(
-                        new URL(page.url()).searchParams.get('returnTo'),
-                        '/search',
+                    const returnTo = new URL(
+                        new URL(page.url()).searchParams.get('returnTo')!,
+                        base,
                     );
+                    assert.equal(returnTo.pathname, '/search');
+                    assert.equal(returnTo.searchParams.get('q'), 'radio kid');
                     await (await visible(page, 'link', 'Back')).click();
                     await visible(page, 'heading', 'Search albums');
+                    assert.equal(
+                        await page.getByLabel('Artist or album').inputValue(),
+                        'radio kid',
+                    );
+                    await page
+                        .getByRole('list', { name: 'Album results' })
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 20_000 });
+                },
+            );
+
+            await t.test(
+                'returning from an Album restores advanced Search and results',
+                async () => {
+                    await page.goto(`${base}/search`);
+                    await (
+                        await visible(page, 'button', 'Advanced search')
+                    ).click();
+                    await page
+                        .getByLabel('Artist', { exact: true })
+                        .fill('radio');
+                    await page
+                        .getByRole('textbox', { name: 'Album', exact: true })
+                        .fill('kid');
+                    await page
+                        .getByRole('textbox', { name: 'Album', exact: true })
+                        .press('Enter');
+                    const results = page.getByRole('list', {
+                        name: 'Album results',
+                    });
+                    await results
+                        .getByText('Live album', { exact: true })
+                        .waitFor();
+                    await results
+                        .getByRole('link', { name: 'Kid A Radiohead · 2000' })
+                        .first()
+                        .click();
+                    await visible(page, 'heading', 'Kid A');
+                    await (await visible(page, 'link', 'Back')).click();
+                    await visible(page, 'heading', 'Search albums');
+                    assert.equal(
+                        await page
+                            .getByRole('tab', { name: 'Album' })
+                            .getAttribute('aria-selected'),
+                        'true',
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('textbox', {
+                                name: 'Artist',
+                                exact: true,
+                            })
+                            .count(),
+                        1,
+                    );
+                    assert.equal(
+                        await page
+                            .getByLabel('Artist', { exact: true })
+                            .inputValue(),
+                        'radio',
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('textbox', {
+                                name: 'Album',
+                                exact: true,
+                            })
+                            .inputValue(),
+                        'kid',
+                    );
+                    await results
+                        .getByText('Live album', { exact: true })
+                        .waitFor({ timeout: 20_000 });
                 },
             );
 
             await t.test(
                 'typing debounce, reversed words, and advanced fields',
                 async () => {
+                    await page.goto(`${base}/search`);
                     await page.waitForTimeout(1200);
                     const before = requests.length;
                     const input = page.getByLabel('Artist or album');
