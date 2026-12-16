@@ -46,11 +46,13 @@ Edition artwork uses an associated release when available, falling back to the
 album cover. Removing a normalized selection retains cached artwork.
 Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.
-On a saved album, use **Discover catalog releases** to find releases
-incrementally, or **Refresh catalog metadata** to update saved source details
-and artwork. Refresh preserves personal edition names, release assignments,
-ownership, and wishes. Incomplete refreshes and failures can be retried;
-previously saved information remains available offline.
+Opening an album starts Release discovery without adding it to either list.
+Cached and incremental results remain usable while discovery continues;
+incomplete or failed discovery can be retried without losing shown results.
+Manual Edition entry remains available without choosing a Release. For a saved
+album, **Refresh catalog metadata** separately updates saved source details and
+artwork. Refresh preserves personal edition names, release assignments,
+ownership, and wishes. Previously saved information remains available offline.
 
 The endpoint accepts `GET /api/albums/search?q=artist+album` or separate
 `artist` and `album` parameters. Its response contains `albums` and a

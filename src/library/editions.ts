@@ -154,14 +154,26 @@ export async function listCatalogReleases(
     incomplete: boolean;
 }> {
     const page = await searchReleases(albumId, offset, refresh);
+    const exists = await withDatabase(async (orm) =>
+        Boolean(
+            await orm.em
+                .fork()
+                .getRepository(AlbumEntity)
+                .findOne({ id: albumId }),
+        ),
+    );
+    const catalogAlbum = exists ? null : await getAlbum(albumId);
     return withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const album = await em
-                .getRepository(AlbumEntity)
-                .findOne({ id: albumId });
+            const albums = em.getRepository(AlbumEntity);
+            let album = await albums.findOne({ id: albumId });
+            if (!album && catalogAlbum) {
+                album = albums.create(catalogAlbum);
+                em.persist(album);
+            }
             if (!album)
                 throw new LibraryError(
-                    'Save this album to Library or Wishlist before discovering releases.',
+                    'This album changed. Please reload and try again.',
                     409,
                 );
             if (
