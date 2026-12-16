@@ -1,6 +1,37 @@
 import { createServer } from 'node:http';
 import next from 'next';
 
+if (
+    !process.env.DISCFOLIO_CONFIG_DIR ||
+    !process.env.DISCFOLIO_MUSICBRAINZ_URL ||
+    !process.env.DISCFOLIO_ARTWORK_URL
+) {
+    console.error(
+        'Browser tests require isolated storage and catalog settings.',
+    );
+    process.exit(1);
+}
+
+for (const endpoint of [
+    process.env.DISCFOLIO_MUSICBRAINZ_URL,
+    process.env.DISCFOLIO_ARTWORK_URL,
+]) {
+    let url;
+    try {
+        url = new URL(endpoint);
+    } catch {
+        console.error('Browser tests require local catalog endpoints.');
+        process.exit(1);
+    }
+    if (
+        url.protocol !== 'http:' ||
+        !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+    ) {
+        console.error('Browser tests require local catalog endpoints.');
+        process.exit(1);
+    }
+}
+
 const port = Number(process.env.PORT);
 const hostname = '127.0.0.1';
 const app = next({

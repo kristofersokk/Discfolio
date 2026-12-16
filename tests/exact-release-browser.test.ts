@@ -117,6 +117,7 @@ test(
                     PORT: String(port),
                     DISCFOLIO_CONFIG_DIR: directory,
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                    DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
                     NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
                     TEMP: directory,
@@ -224,6 +225,21 @@ test(
             );
             await standard.getByRole('tab', { name: 'CD' }).click();
             await standard.getByLabel(/Multi format/).check();
+            await standard.getByRole('tab', { name: 'Vinyl/LP' }).click();
+            assert.equal(
+                await standard.getByLabel(/Multi format/).isChecked(),
+                true,
+            );
+            await standard.getByRole('tab', { name: 'Unknown' }).click();
+            assert.equal(await standard.getByText(/Multi format/).count(), 0);
+            assert.equal(
+                await standard
+                    .getByRole('checkbox', {
+                        name: /Unknown format — Unknown date/,
+                    })
+                    .isChecked(),
+                true,
+            );
             await standard
                 .getByLabel('Also add an unspecified Release')
                 .check();
@@ -246,6 +262,13 @@ test(
                 await page.request.get(`${base}/api/albums/${id}/selections`)
             ).json();
             assert.equal(both.wishlistReleaseIds.length, 3);
+            assert.equal(
+                both.wishlistReleaseIds.filter(
+                    (releaseId: string) =>
+                        releaseId === '00000000-0000-4000-8000-000000000002',
+                ).length,
+                1,
+            );
             assert.deepEqual(both.editions[0].wishlistFormats, []);
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await dialog.getByLabel('Standard', { exact: true }).check();

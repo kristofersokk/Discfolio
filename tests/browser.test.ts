@@ -255,6 +255,8 @@ test(
                         ...process.env,
                         PORT: String(port),
                         DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
+                        DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                        DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
                         NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },

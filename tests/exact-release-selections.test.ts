@@ -11,6 +11,63 @@ const multi = '00000000-0000-4000-8000-000000000002';
 const unknown = '00000000-0000-4000-8000-000000000003';
 const context = { params: Promise.resolve({ id }) };
 
+test('duplicate Unclassified Release selections are rejected without changing either list', async () => {
+    const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
+    const previous = process.env.DISCFOLIO_CONFIG_DIR;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: { ...config.migrations, snapshot: false },
+    });
+    try {
+        await orm.migrator.up();
+        const db = orm.em.getConnection();
+        await db.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            [id, 'Album', 'Artist', '[]'],
+        );
+        await db.execute(
+            'insert into catalog_releases (id, album_id, title, formats, standard) values (?, ?, ?, ?, ?)',
+            [unknown, id, 'Unknown', '[]', 0],
+        );
+        for (const list of ['library', 'wishlist']) {
+            const response = await PUT(
+                new Request('http://localhost', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        list,
+                        selections: [
+                            {
+                                name: null,
+                                formats: null,
+                                releaseIds: [unknown],
+                            },
+                            {
+                                name: 'Deluxe',
+                                formats: null,
+                                releaseIds: [unknown],
+                            },
+                        ],
+                    }),
+                }),
+                context,
+            );
+            assert.equal(response.status, 400, await response.clone().text());
+        }
+        const result = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(result.libraryReleaseCopyCounts, []);
+        assert.deepEqual(result.wishlistReleaseIds, []);
+    } finally {
+        await orm.close();
+        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previous;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('exact Releases can be saved without an implicit unspecified selection', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
     const previous = process.env.DISCFOLIO_CONFIG_DIR;
