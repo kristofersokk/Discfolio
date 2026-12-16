@@ -459,7 +459,7 @@ export async function updateNamedEdition(
                     if (!remainingNamed && !standard && !wish && !hasNewEntry) {
                         if (!change.confirmRemoval)
                             throw new LibraryError(
-                                'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
+                                'Confirm removal of this album and its locally stored metadata and corrections. Cached artwork will remain.',
                                 409,
                             );
                         em.remove(edition.album);

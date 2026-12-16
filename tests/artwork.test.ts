@@ -18,6 +18,7 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -112,6 +113,10 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
                         name: '010-release-discovery-freshness',
                         class: Migration010ReleaseDiscoveryFreshness,
                     },
+                    {
+                        name: '011-persist-artwork-independently',
+                        class: Migration011PersistArtworkIndependently,
+                    },
                 ],
             },
         });
@@ -124,6 +129,55 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
         const { GET } =
             await import('../src/app/api/albums/[id]/artwork/route.ts');
         const context = { params: Promise.resolve({ id }) };
+        const requestArtwork = async (edition?: string) => {
+            const url = new URL(`http://localhost/api/albums/${id}/artwork`);
+            if (edition) url.searchParams.set('edition', edition);
+            let response = await GET(new Request(url), context);
+            if (response.status === 307) {
+                response = await GET(
+                    new Request(
+                        new URL(response.headers.get('Location')!, url),
+                    ),
+                    context,
+                );
+            }
+            return response;
+        };
+        const unsavedArtwork = await requestArtwork();
+        assert.equal(unsavedArtwork.status, 200);
+        assert.deepEqual(
+            Buffer.from(await unsavedArtwork.arrayBuffer()),
+            pixel,
+        );
+        assert.equal(
+            unsavedArtwork.headers.get('Cache-Control'),
+            'public, max-age=604800, immutable',
+        );
+        const cachedBeforeSave = new DatabaseSync(
+            join(directory, 'discfolio.sqlite'),
+        );
+        try {
+            assert.deepEqual(
+                {
+                    ...cachedBeforeSave
+                        .prepare(
+                            'select content_type, data from cached_artwork where source = ?',
+                        )
+                        .get(`group:${id}`),
+                },
+                { content_type: 'image/png', data: pixel.toString('base64') },
+            );
+            assert.equal(
+                cachedBeforeSave
+                    .prepare(
+                        'select count(*) as count from saved_albums where id = ?',
+                    )
+                    .get(id)?.count,
+                0,
+            );
+        } finally {
+            cachedBeforeSave.close();
+        }
         const saved = await PUT(
             new Request(`http://localhost/api/wishlist/${id}`, {
                 method: 'PUT',
@@ -133,29 +187,27 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
             context,
         );
         assert.equal(saved.status, 200);
-        const getImage = () =>
-            GET(
-                new Request(
-                    `http://localhost/api/albums/${id}/artwork?edition=standard`,
-                ),
-                context,
-            );
+        const getImage = () => requestArtwork('standard');
         const image = await getImage();
         assert.equal(image.status, 200);
         assert.deepEqual(Buffer.from(await image.arrayBuffer()), pixel);
         const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         try {
             database
-                .prepare('delete from cached_artwork where album_id = ?')
-                .run(id);
+                .prepare('delete from cached_artwork where source = ?')
+                .run(`group:${id}`);
         } finally {
             database.close();
         }
         slow = false;
         artworkStatus = 503;
-        assert.equal((await getImage()).status, 503);
+        const unavailable = await getImage();
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.headers.get('Cache-Control'), 'no-store');
         artworkStatus = 404;
-        assert.equal((await getImage()).status, 404);
+        const missing = await getImage();
+        assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get('Cache-Control'), 'no-store');
         artworkStatus = 200;
         assert.deepEqual(
             Buffer.from(await (await getImage()).arrayBuffer()),
@@ -188,6 +240,7 @@ test('saved album artwork is available after the artwork service goes offline', 
     let offline = false;
     let releaseAvailable = false;
     let delayRelease = false;
+    let groupArtwork = pixel;
     let blankTitle = false;
     let blankReleaseTitle = false;
     let failReleasePage = false;
@@ -210,7 +263,9 @@ test('saved album artwork is available after the artwork service goes offline', 
                 response
                     .writeHead(200, { 'Content-Type': 'image/png' })
                     .end(
-                        request.url.includes(releaseId) ? editionPixel : pixel,
+                        request.url.includes(releaseId)
+                            ? editionPixel
+                            : groupArtwork,
                     );
         } else if (request.url?.startsWith('/release?')) {
             if (failReleasePage) {
@@ -262,6 +317,39 @@ test('saved album artwork is available after the artwork service goes offline', 
                 }),
             );
         }
+    });
+
+    test('artwork requests reject invalid album, edition, and release identifiers clearly', async () => {
+        const { GET } =
+            await import('../src/app/api/albums/[id]/artwork/route.ts');
+        const validId = '00000000-0000-0000-0000-000000000001';
+        const request = (url: string, id = validId) =>
+            GET(new Request(url), { params: Promise.resolve({ id }) });
+
+        const invalidAlbum = await request(
+            'http://localhost/api/albums/not-an-id/artwork',
+            'not-an-id',
+        );
+        assert.equal(invalidAlbum.status, 400);
+        assert.match((await invalidAlbum.json()).error, /invalid album id/i);
+
+        const invalidEdition = await request(
+            `http://localhost/api/albums/${validId}/artwork?edition=https://example.com/image`,
+        );
+        assert.equal(invalidEdition.status, 400);
+        assert.match(
+            (await invalidEdition.json()).error,
+            /invalid artwork edition/i,
+        );
+
+        const invalidRelease = await request(
+            `http://localhost/api/albums/${validId}/artwork?release=https://example.com/image`,
+        );
+        assert.equal(invalidRelease.status, 400);
+        assert.match(
+            (await invalidRelease.json()).error,
+            /invalid artwork release/i,
+        );
     });
     try {
         server.listen(0, '127.0.0.1');
@@ -316,11 +404,15 @@ test('saved album artwork is available after the artwork service goes offline', 
                         name: '010-release-discovery-freshness',
                         class: Migration010ReleaseDiscoveryFreshness,
                     },
+                    {
+                        name: '011-persist-artwork-independently',
+                        class: Migration011PersistArtworkIndependently,
+                    },
                 ],
             },
         });
         try {
-            await orm.migrator.up({ to: '005-catalog-releases' });
+            await orm.migrator.up({ to: '006-cache-artwork' });
             await orm.em
                 .getConnection()
                 .execute(
@@ -333,6 +425,12 @@ test('saved album artwork is available after the artwork service goes offline', 
                     'insert into standard_editions (album_id, formats) values (?, ?)',
                     ['legacy', '["vinyl"]'],
                 );
+            await orm.em
+                .getConnection()
+                .execute(
+                    'insert into cached_artwork (album_id, source, content_type, data) values (?, ?, ?, ?)',
+                    ['legacy', 'group:legacy', 'image/png', 'legacy-artwork'],
+                );
             await orm.migrator.up();
             const existing = await orm.em
                 .getConnection()
@@ -344,6 +442,17 @@ test('saved album artwork is available after the artwork service goes offline', 
                 title: 'Existing album',
                 formats: '["vinyl"]',
             });
+            const existingArtwork = await orm.em
+                .getConnection()
+                .execute(
+                    'select source, content_type, data from cached_artwork where source = ?',
+                    ['group:legacy'],
+                );
+            assert.deepEqual(existingArtwork[0], {
+                source: 'group:legacy',
+                content_type: 'image/png',
+                data: 'legacy-artwork',
+            });
         } finally {
             await orm.close();
         }
@@ -351,12 +460,31 @@ test('saved album artwork is available after the artwork service goes offline', 
         const { GET } =
             await import('../src/app/api/albums/[id]/artwork/route.ts');
         const context = { params: Promise.resolve({ id }) };
+        const getArtwork = async (url: string) => {
+            let response = await GET(new Request(url), context);
+            if (response.status === 307)
+                response = await GET(
+                    new Request(
+                        new URL(response.headers.get('Location')!, url),
+                    ),
+                    context,
+                );
+            return response;
+        };
         const image = () =>
-            GET(
+            getArtwork(`http://localhost/api/albums/${id}/artwork`);
+        const artworkVersion = async () => {
+            const response = await GET(
                 new Request(`http://localhost/api/albums/${id}/artwork`),
                 context,
             );
-        assert.equal((await image()).status, 404);
+            assert.equal(response.status, 307);
+            const location = response.headers.get('Location');
+            assert.ok(location);
+            return new URL(location, 'http://localhost').searchParams.get('v');
+        };
+        const initialVersion = await artworkVersion();
+        assert.equal((await image()).status, 200);
         const saved = await PUT(
             new Request(`http://localhost/api/library/${id}`, {
                 method: 'PUT',
@@ -378,9 +506,30 @@ test('saved album artwork is available after the artwork service goes offline', 
         );
         const albumsBeforeRetry = albumRequests;
         const artworkBeforeRetry = artworkRequests;
+        assert.equal(firstRefresh.next.phase, 'album-artwork');
+        offline = true;
+        const failedArtwork = await refreshSavedAlbum(id, {
+            ...firstRefresh.next,
+            incomplete: false,
+        });
+        assert.equal(failedArtwork.incomplete, true);
+        assert.equal(await artworkVersion(), initialVersion);
+        assert.deepEqual(
+            Buffer.from(await (await image()).arrayBuffer()),
+            pixel,
+        );
+        offline = false;
+        groupArtwork = editionPixel;
         const groupBatch = await refreshSavedAlbum(id, firstRefresh.next);
-        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.equal(artworkRequests, artworkBeforeRetry + 2);
         assert.ok(groupBatch.next);
+        const refreshedVersion = await artworkVersion();
+        assert.notEqual(refreshedVersion, initialVersion);
+        assert.deepEqual(
+            Buffer.from(await (await image()).arrayBuffer()),
+            editionPixel,
+        );
+        groupArtwork = pixel;
         failReleasePage = true;
         await assert.rejects(
             refreshSavedAlbum(id, groupBatch.next),
@@ -389,7 +538,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         failReleasePage = false;
         const releaseBatch = await refreshSavedAlbum(id, groupBatch.next);
         assert.equal(albumRequests, albumsBeforeRetry);
-        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.equal(artworkRequests, artworkBeforeRetry + 2);
         assert.ok(releaseBatch.next);
         const eligibilityBatch = await refreshSavedAlbum(id, releaseBatch.next);
         assert.ok(eligibilityBatch.next);
@@ -397,7 +546,7 @@ test('saved album artwork is available after the artwork service goes offline', 
             id,
             eligibilityBatch.next,
         );
-        assert.equal(artworkRequests, artworkBeforeRetry + 2);
+        assert.equal(artworkRequests, artworkBeforeRetry + 3);
         assert.equal(releaseArtworkBatch.next, null);
         assert.equal(releaseArtworkBatch.incomplete, true);
         await assert.rejects(
@@ -419,8 +568,8 @@ test('saved album artwork is available after the artwork service goes offline', 
         stallMetadata = false;
         const clearRefreshArtwork = new DatabaseSync(database);
         clearRefreshArtwork
-            .prepare('delete from cached_artwork where album_id = ?')
-            .run(id);
+            .prepare('delete from cached_artwork where source = ?')
+            .run(`group:${id}`);
         clearRefreshArtwork.close();
         const databaseConnection = new DatabaseSync(database);
         try {
@@ -497,18 +646,13 @@ test('saved album artwork is available after the artwork service goes offline', 
             200,
         );
         const namedImage = () =>
-            GET(
-                new Request(
-                    `http://localhost/api/albums/${id}/artwork?edition=${edition.id}`,
-                ),
-                context,
+            getArtwork(
+                `http://localhost/api/albums/${id}/artwork?edition=${edition.id}`,
             );
         const clearGroup = new DatabaseSync(database);
         clearGroup
-            .prepare(
-                'delete from cached_artwork where album_id = ? and source = ?',
-            )
-            .run(id, `group:${id}`);
+            .prepare('delete from cached_artwork where source = ?')
+            .run(`group:${id}`);
         clearGroup.close();
         delayRelease = true;
         const start = Date.now();
@@ -565,7 +709,7 @@ test('saved album artwork is available after the artwork service goes offline', 
             editionPixel,
         );
         assert.equal((await removeNamed(true)).status, 200);
-        assert.equal((await image()).status, 404);
+        assert.equal((await image()).status, 200);
         assert.equal(
             (
                 await PUT(
@@ -579,7 +723,7 @@ test('saved album artwork is available after the artwork service goes offline', 
             ).status,
             200,
         );
-        assert.equal((await image()).status, 503);
+        assert.equal((await image()).status, 200);
         const abandoned = await refreshSavedAlbum(id);
         assert.ok(abandoned.next);
         assert.equal((await replace(true)).status, 200);

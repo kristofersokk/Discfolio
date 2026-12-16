@@ -1,6 +1,6 @@
 # Refine collection browsing, Album details, and artwork caching
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem
 

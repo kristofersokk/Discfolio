@@ -5,7 +5,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
+
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.getByLabel('Album actions').click();
+    await page.getByRole('menuitem', { name }).click();
+}
 
 test(
     'Album visits show cached and incremental Releases and allow retry without saving',
@@ -124,11 +129,14 @@ test(
                 const url = new URL(request.url());
                 if (url.pathname.endsWith('/artwork')) {
                     artworkRequests.push(
-                        url.searchParams.get('edition') ?? 'album',
+                        url.searchParams.get('edition') ??
+                            url.searchParams.get('release') ??
+                            'album',
                     );
                     if (
                         url.searchParams.get('edition')?.endsWith('21') ||
-                        !url.searchParams.has('edition')
+                        url.searchParams.get('edition')?.endsWith('22') ||
+                        url.searchParams.has('release')
                     ) {
                         await route.fulfill({
                             contentType: 'image/png',
@@ -341,9 +349,25 @@ test(
             assert.ok(continueCache);
             continueCache();
             await standardCard
-                .locator('img[src*="/release/"]')
+                .locator('img[src*="/api/albums/"]')
                 .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
+            await page.setViewportSize({ width: 320, height: 844 });
+            const releaseTabs = section.getByRole('tablist', {
+                name: 'Release formats',
+            });
+            assert.equal(
+                await releaseTabs.evaluate(
+                    (element) => getComputedStyle(element).flexWrap,
+                ),
+                'nowrap',
+            );
+            assert.equal(
+                await releaseTabs.evaluate(
+                    (element) => element.scrollWidth > element.clientWidth,
+                ),
+                true,
+            );
             for (const name of [
                 'All',
                 'Vinyl/LP',
@@ -368,6 +392,25 @@ test(
                     .getByRole('tab', { name: 'Vinyl/LP' })
                     .getAttribute('aria-selected'),
                 'true',
+            );
+            await page.keyboard.press('End');
+            assert.equal(
+                await section
+                    .getByRole('tab', { name: 'Unknown' })
+                    .getAttribute('aria-selected'),
+                'true',
+            );
+            assert.equal(
+                await releaseTabs.evaluate((element) => {
+                    const selected = element.querySelector<HTMLElement>(
+                        '[aria-selected="true"]',
+                    );
+                    if (!selected) return false;
+                    const list = element.getBoundingClientRect();
+                    const tab = selected.getBoundingClientRect();
+                    return tab.left >= list.left && tab.right <= list.right;
+                }),
+                true,
             );
             await page.keyboard.press('Home');
             await section
@@ -472,17 +515,11 @@ test(
                         article
                             .querySelector('img')
                             ?.src.includes(
-                                '/release/00000000-0000-4000-8000-000000000015/',
+                                '/api/albums/00000000-0000-4000-8000-000000000001/artwork?',
                             ),
                 ),
             );
-            assert.ok(
-                externalArtworkRequests.some((path) =>
-                    path.includes(
-                        '/release/00000000-0000-4000-8000-000000000015/',
-                    ),
-                ),
-            );
+            assert.equal(externalArtworkRequests.length, 0);
             assert.equal(
                 await editionsSection
                     .getByRole('heading', { name: 'Collector Edition' })
@@ -518,8 +555,7 @@ test(
                 ),
             );
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page
                 .getByRole('dialog')
                 .getByLabel('New Edition name')
@@ -549,8 +585,10 @@ test(
                 await section.getByText('First discovered release').isVisible(),
                 true,
             );
-            await section.getByRole('button', { name: 'Retry' }).click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await section
+                .getByRole('button', { name: 'Retry', exact: true })
+                .click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page.waitForFunction(
                 () => document.querySelector('[role=dialog]') !== null,
             );
@@ -608,7 +646,7 @@ test(
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(
                 await section
-                    .getByRole('button', { name: 'Retry' })
+                    .getByRole('button', { name: 'Retry', exact: true })
                     .isVisible(),
                 true,
             );
@@ -631,12 +669,11 @@ test(
                 .waitFor();
             assert.equal(
                 await section
-                    .getByRole('button', { name: 'Retry' })
+                    .getByRole('button', { name: 'Retry', exact: true })
                     .isVisible(),
                 true,
             );
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page.getByRole('dialog').getByLabel('Standard').check();
             assert.equal(
                 await page

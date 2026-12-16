@@ -10,9 +10,10 @@ when the system changes; record significant rationale separately in
   search, artist discographies, a shared album detail page, and a health
   endpoint.
 - Search, discography browsing, and album lookup query MusicBrainz through a
-  process-wide rate-limited client. Unsaved search artwork loads directly from
-  the Cover Art Archive. Successfully fetched artwork for saved albums is
-  cached locally, with edition artwork falling back to album artwork.
+  process-wide rate-limited client. Artwork is fetched on demand from the
+  Cover Art Archive through a validated Discfolio endpoint and cached locally
+  independently of collection entries. Edition and Release artwork falls
+  back to Album artwork when needed.
 - Zod schemas validate search input and album IDs at the server boundary;
   search input is also validated in the browser.
 - The health endpoint opens a local SQLite database through MikroORM, checks

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
 import { albumIdSchema } from '../../../catalog/schemas';
+import { safeAlbumReturnPath } from '../../album-navigation';
 import { AlbumDetail } from './detail';
 
 export default async function AlbumPage({
@@ -8,7 +9,10 @@ export default async function AlbumPage({
     searchParams,
 }: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ fromArtist?: string }>;
+    searchParams: Promise<{
+        fromArtist?: string;
+        returnTo?: string;
+    }>;
 }) {
     const { id } = await params;
     const parsed = albumIdSchema.safeParse(id);
@@ -22,13 +26,17 @@ export default async function AlbumPage({
             </section>
         );
     }
-    const from = albumIdSchema.safeParse((await searchParams).fromArtist);
+    const query = await searchParams;
+    const from = albumIdSchema.safeParse(query.fromArtist);
+    const returnTo =
+        safeAlbumReturnPath(query.returnTo) ??
+        (from.success ? `/artists/${from.data}` : '/search');
     return (
         <ViewTransition name='page-content' share='auto' default='none'>
             <AlbumDetail
                 key={parsed.data}
                 id={parsed.data}
-                fromArtist={from.success ? from.data : null}
+                returnTo={returnTo}
             />
         </ViewTransition>
     );

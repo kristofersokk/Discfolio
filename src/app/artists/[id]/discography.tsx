@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
 import { albumIdSchema } from '../../../catalog/schemas';
+import { albumHref } from '../../album-navigation';
 import {
     albumMetadataSchema,
     type SavedAlbum,
@@ -510,16 +511,17 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         scroll: window.scrollY,
                                     });
                                     router.push(
-                                        `/albums/${album.id}?fromArtist=${id}`,
+                                        albumHref(
+                                            album.id,
+                                            `/artists/${id}`,
+                                            id,
+                                        ),
                                     );
                                 }}
                             >
                                 <AlbumArtwork
                                     id={album.id}
                                     transition
-                                    saved={savedEntries.some(
-                                        (item) => item.id === album.id,
-                                    )}
                                     edition={
                                         savedEntries.find(
                                             (item) => item.id === album.id,
@@ -529,7 +531,11 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 <span>
                                     <Link
                                         className='card-primary-link'
-                                        href={`/albums/${album.id}?fromArtist=${id}`}
+                                        href={albumHref(
+                                            album.id,
+                                            `/artists/${id}`,
+                                            id,
+                                        )}
                                         onClick={() =>
                                             cache.set(id, {
                                                 ...data,
