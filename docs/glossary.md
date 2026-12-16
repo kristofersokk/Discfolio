@@ -32,10 +32,14 @@ A particular issuing of an **Album**, which can differ from another release by
 format, country, label, or other details. Multiple releases can correspond to
 one **Edition**.
 
+**Copy**:
+An owned physical or digital instance of an **Edition**, optionally identified
+as a specific **Release**.
+
 **Library**:
-The collection of **Editions** for which a person has recorded one or more
-owned **Formats**.
+The collection of a person's owned **Copies**.
 
 **Wishlist**:
-The collection of **Editions** a person wants, optionally specifying desired
-**Formats**. An edition can be on the wishlist and in the **Library**.
+The collection of **Editions** or specific **Releases** a person wants,
+optionally specifying desired **Formats**. An edition or release can be on the
+wishlist and in the **Library**.
