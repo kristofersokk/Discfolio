@@ -208,12 +208,7 @@ export function AlbumDetail({
                 Wishlist
             </Link>
             {(album || !error) && (
-                <AlbumArtwork
-                    id={id}
-                    transition
-                    saved={hasMembership}
-                    revision={artworkRevision}
-                />
+                <AlbumArtwork id={id} transition revision={artworkRevision} />
             )}
             {album ? (
                 <>
