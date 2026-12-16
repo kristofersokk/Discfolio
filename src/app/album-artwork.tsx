@@ -19,7 +19,10 @@ export function AlbumArtwork({
     release?: string | undefined;
     revision?: number;
 }) {
-    const [unavailableSource, setUnavailableSource] = useState('');
+    const [unavailable, setUnavailable] = useState<{
+        source: string;
+        image: string;
+    } | null>(null);
     const [savedArtwork, setSavedArtwork] = useState<SavedArtwork | null>(null);
     const albumSource = `https://coverartarchive.org/release-group/${encodeURIComponent(id)}/front-250`;
     const source = saved
@@ -94,10 +97,11 @@ export function AlbumArtwork({
     }, [saved, source, edition, id, revision]);
 
     const result = savedArtwork?.source === source ? savedArtwork : null;
+    const unavailableImage =
+        unavailable?.source === source ? unavailable.image : null;
     const imageSource = saved
         ? result?.url
-        : release &&
-            (unavailableSource === source || unavailableSource === albumSource)
+        : release && unavailableImage
           ? albumSource
           : source;
     const error = saved ? result?.error : null;
@@ -109,7 +113,7 @@ export function AlbumArtwork({
                         ? 'Artwork storage failed. Please retry.'
                         : 'Artwork could not be loaded. Please retry.'}
                 </span>
-            ) : error === 'missing' || unavailableSource === imageSource ? (
+            ) : error === 'missing' || unavailableImage === imageSource ? (
                 <span aria-hidden='true'>No artwork</span>
             ) : !imageSource ? (
                 <span aria-hidden='true'>Loading artwork...</span>
@@ -123,7 +127,9 @@ export function AlbumArtwork({
                     height={250}
                     loading='lazy'
                     referrerPolicy='no-referrer'
-                    onError={() => setUnavailableSource(imageSource)}
+                    onError={() =>
+                        setUnavailable({ source, image: imageSource })
+                    }
                 />
             )}
         </div>
