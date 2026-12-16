@@ -127,6 +127,72 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 ?.count,
             3,
         );
+        await db.execute(
+            'insert into copies (id, album_id, edition_id, release_id) values (?, ?, ?, ?)',
+            [
+                '00000000-0000-4000-8000-000000000006',
+                id,
+                selected.editions[0].id,
+                multi,
+            ],
+        );
+        const multiple = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(
+            multiple.libraryReleaseCopyCounts.find(
+                (item: { releaseId: string }) => item.releaseId === multi,
+            ),
+            { releaseId: multi, count: 2 },
+        );
+        const removeWish = await PUT(
+            new Request('http://localhost', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    list: 'library',
+                    selections: [
+                        {
+                            name: null,
+                            formats: ['cd'],
+                            releaseIds: [multi],
+                            removeWishReleaseIds: [multi],
+                        },
+                    ],
+                }),
+            }),
+            context,
+        );
+        assert.equal(removeWish.status, 200);
+        const afterWishRemoval = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(afterWishRemoval.wishlistReleaseIds, [unknown]);
+        assert.equal(
+            afterWishRemoval.libraryReleaseCopyCounts.find(
+                (item: { releaseId: string }) => item.releaseId === multi,
+            ).count,
+            2,
+        );
+        const remove = (confirmRemoval: boolean) =>
+            PUT(
+                new Request('http://localhost', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        list: 'library',
+                        selections: [{ name: null, formats: ['cd'] }],
+                        removeReleaseIds: [multi],
+                        confirmRemoval,
+                    }),
+                }),
+                context,
+            );
+        assert.equal((await remove(false)).status, 409);
+        assert.equal((await remove(true)).status, 200);
+        const afterRemoval = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(afterRemoval.libraryReleaseIds, [unknown]);
+        assert.deepEqual(afterRemoval.wishlistReleaseIds, [unknown]);
     } finally {
         await orm.close();
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;

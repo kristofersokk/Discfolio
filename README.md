@@ -36,6 +36,10 @@ those with unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 Wishlist entries remain independent of ownership, including for owned formats.
+When adding to the Library, optionally remove a matching Edition or exact
+Release wish. Existing multiple Copies are disclosed and preserved by ordinary
+edits; removing an exact Release requires confirmation and removes all its
+Copies.
 Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album
 ignoring case and surrounding whitespace.

@@ -143,9 +143,23 @@ export async function listEditionSelections(albumId: string) {
             hasWishlist:
                 allWishes.length > 0 ||
                 legacy.some((item) => item.wishlistFormats !== null),
-            libraryReleaseIds: allCopies.flatMap((copy) =>
-                copy.release ? [copy.release.id] : [],
-            ),
+            libraryReleaseIds: [
+                ...new Set(
+                    allCopies.flatMap((copy) =>
+                        copy.release ? [copy.release.id] : [],
+                    ),
+                ),
+            ],
+            libraryReleaseCopyCounts: [
+                ...allCopies.reduce((counts, copy) => {
+                    if (copy.release)
+                        counts.set(
+                            copy.release.id,
+                            (counts.get(copy.release.id) ?? 0) + 1,
+                        );
+                    return counts;
+                }, new Map<string, number>()),
+            ].map(([releaseId, count]) => ({ releaseId, count })),
             wishlistReleaseIds: allWishes.flatMap((wish) =>
                 wish.release ? [wish.release.id] : [],
             ),
@@ -253,6 +267,28 @@ export async function saveEditionSelections(albumId: string, change: Change) {
             const namedLegacy = await em
                 .getRepository(NamedEditionEntity)
                 .find({ album: albumId });
+            if (change.removeReleaseIds.length) {
+                if (change.list === 'library') {
+                    const copies = await em.getRepository(CopyEntity).find({
+                        album: albumId,
+                        release: { $in: change.removeReleaseIds },
+                    });
+                    if (copies.length && !change.confirmRemoval)
+                        throw new LibraryError(
+                            'Confirm removal of all Copies of the selected Releases.',
+                            409,
+                        );
+                    for (const copy of copies) em.remove(copy);
+                } else {
+                    const wishes = await em
+                        .getRepository(WishlistSelectionEntity)
+                        .find({
+                            album: albumId,
+                            release: { $in: change.removeReleaseIds },
+                        });
+                    for (const wish of wishes) em.remove(wish);
+                }
+            }
             const selected = new Map<string, OwnedFormat[]>();
             const matchingWishesToRemove = new Set<string>();
             for (const selection of change.selections) {
@@ -302,6 +338,14 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                     const classifiedEdition =
                         release.standard || release.editionId ? edition : null;
                     if (change.list === 'library') {
+                        if (
+                            selection.removeWishReleaseIds.includes(releaseId)
+                        ) {
+                            const wishes = await em
+                                .getRepository(WishlistSelectionEntity)
+                                .find({ album: albumId, release: releaseId });
+                            for (const wish of wishes) em.remove(wish);
+                        }
                         const copies = await em.getRepository(CopyEntity).find({
                             album: albumId,
                             release: releaseId,

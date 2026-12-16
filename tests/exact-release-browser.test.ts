@@ -239,6 +239,152 @@ test(
             ).json();
             assert.deepEqual(libraryBoth.editions[0].libraryFormats, ['cd']);
             assert.equal(libraryBoth.libraryReleaseIds.length, 2);
+            const duplicateOrm = await MikroORM.init({
+                ...config,
+                migrations: { ...config.migrations, snapshot: false },
+            });
+            await duplicateOrm.em
+                .getConnection()
+                .execute(
+                    'insert into copies (id, album_id, edition_id, release_id) values (?, ?, ?, ?)',
+                    [
+                        '00000000-0000-4000-8000-000000000099',
+                        id,
+                        libraryBoth.editions[0].id,
+                        '00000000-0000-4000-8000-000000000002',
+                    ],
+                );
+            await duplicateOrm.close();
+            await page.reload();
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await dialog
+                .getByText(/multiple Copies of an exact Release/i)
+                .waitFor({ timeout: 2_000 });
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await standard.getByText(/2 Copies saved/).waitFor();
+            await standard
+                .getByLabel('Remove Multi format from Wishlist')
+                .check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            let current = await (
+                await page.request.get(`${base}/api/albums/${id}/selections`)
+            ).json();
+            assert.equal(
+                current.libraryReleaseCopyCounts.find(
+                    (item: { releaseId: string }) =>
+                        item.releaseId ===
+                        '00000000-0000-4000-8000-000000000002',
+                ).count,
+                2,
+            );
+            assert.equal(
+                current.wishlistReleaseIds.includes(
+                    '00000000-0000-4000-8000-000000000002',
+                ),
+                false,
+            );
+            assert.equal(
+                current.wishlistReleaseIds.includes(
+                    '00000000-0000-4000-8000-000000000003',
+                ),
+                true,
+            );
+
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await standard.getByLabel(/Multi format —/).uncheck();
+            page.once('dialog', async (prompt) => {
+                assert.match(prompt.message(), /all.*Copies/i);
+                await prompt.accept();
+            });
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            current = await (
+                await page.request.get(`${base}/api/albums/${id}/selections`)
+            ).json();
+            assert.equal(
+                current.libraryReleaseIds.includes(
+                    '00000000-0000-4000-8000-000000000002',
+                ),
+                false,
+            );
+            assert.equal(
+                current.libraryReleaseIds.includes(
+                    '00000000-0000-4000-8000-000000000003',
+                ),
+                true,
+            );
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await standard.getByLabel('CD', { exact: true }).uncheck();
+            page.once('dialog', (prompt) => prompt.accept());
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await dialog.getByLabel('Standard', { exact: true }).check();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await standard
+                .getByLabel(/Unknown format — Unknown date/)
+                .uncheck();
+            page.once('dialog', (prompt) => prompt.accept());
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+            current = await (
+                await page.request.get(`${base}/api/albums/${id}/selections`)
+            ).json();
+            assert.deepEqual(current.libraryReleaseIds, []);
+            assert.equal(
+                (
+                    await page.request.put(
+                        `${base}/api/albums/${id}/selections`,
+                        {
+                            data: {
+                                list: 'wishlist',
+                                selections: [{ name: 'Deluxe', formats: [] }],
+                            },
+                        },
+                    )
+                ).status(),
+                200,
+            );
+            await page.reload();
+            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await dialog.getByLabel('Standard', { exact: true }).check();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await standard
+                .getByLabel(/Unknown format — Unknown date/)
+                .uncheck();
+            page.once('dialog', (prompt) => prompt.accept());
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            current = await (
+                await page.request.get(`${base}/api/albums/${id}/selections`)
+            ).json();
+            assert.equal(current.editions[0].wishlistFormats, null);
+            assert.equal(
+                current.wishlistReleaseIds.includes(
+                    '00000000-0000-4000-8000-000000000003',
+                ),
+                false,
+            );
         } finally {
             await browser?.close();
             if (child.exitCode === null) {
