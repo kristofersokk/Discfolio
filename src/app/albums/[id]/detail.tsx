@@ -19,7 +19,6 @@ import {
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
 import { NamedEditions } from './named-editions';
-import { FormatEvidence } from './format-evidence';
 import { CatalogReleases } from './catalog-releases';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
@@ -46,7 +45,6 @@ export function AlbumDetail({
     const [removeWishOnSave, setRemoveWishOnSave] = useState(false);
     const [wishStatusUnknown, setWishStatusUnknown] = useState(false);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
-    const [userFormats, setUserFormats] = useState<OwnedFormat[]>([]);
     const [desiredFormats, setDesiredFormats] = useState<OwnedFormat[]>([]);
     const [savedDesiredFormats, setSavedDesiredFormats] = useState<
         OwnedFormat[]
@@ -115,7 +113,6 @@ export function AlbumDetail({
                 setDesiredFormats(wishedAlbum?.formats ?? []);
                 setSavedDesiredFormats(wishedAlbum?.formats ?? []);
                 setEditions(namedResult.data.editions);
-                setUserFormats(namedResult.data.userFormats);
                 if (savedAlbum) {
                     setAlbum(savedAlbum);
                 } else if (wishedAlbum) {
@@ -208,7 +205,6 @@ export function AlbumDetail({
             if (result) setAlbum((current) => current ?? result);
             else if (change.data.confirmRemoval) {
                 setEditions([]);
-                setUserFormats([]);
             }
             if (!result) setRemoveWishOnSave(false);
             ownershipSaved = result !== null;
@@ -461,7 +457,6 @@ export function AlbumDetail({
                 change.data.confirmRemoval
             ) {
                 setEditions([]);
-                setUserFormats([]);
             }
             setWishMessage(
                 result ? 'Wishlist updated.' : 'Album removed from Wishlist.',
@@ -667,18 +662,6 @@ export function AlbumDetail({
                             {refreshError && <p role='alert'>{refreshError}</p>}
                         </div>
                     )}
-                    <FormatEvidence
-                        key={hasSavedEntry ? 'saved' : 'unsaved'}
-                        albumId={id}
-                        editionId={null}
-                        formats={userFormats}
-                        enabled={hasSavedEntry}
-                        disabled={saving}
-                        onBusyChange={setSaving}
-                        onSaved={(result) => {
-                            if (Array.isArray(result)) setUserFormats(result);
-                        }}
-                    />
                     <Dialog.Root
                         open={libraryOpen}
                         onOpenChange={changeLibraryOpen}
@@ -959,7 +942,6 @@ export function AlbumDetail({
                         setEditions={setEditions}
                         standardSaved={saved}
                         standardWished={wished}
-                        onAlbumRemoved={() => setUserFormats([])}
                         artworkRevision={artworkRevision}
                     />
                 </>

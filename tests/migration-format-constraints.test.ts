@@ -69,6 +69,42 @@ test('generated table rebuilds preserve edition format constraints', async () =>
         await orm.em
             .getConnection()
             .execute(
+                'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
+                ['model-edition', 'existing-album', 'Model', 'model', 0],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
+                ['model-standard', 'existing-album', null, '', 1],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into catalog_releases (id, album_id, title, formats) values (?, ?, ?, ?)',
+                ['model-release', 'existing-album', 'Model release', '["cd"]'],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into copies (id, album_id, edition_id, release_id, format) values (?, ?, ?, ?, ?)',
+                [
+                    'model-copy',
+                    'existing-album',
+                    'model-edition',
+                    'model-release',
+                    null,
+                ],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
+                ['model-wish', 'existing-album', 'model-edition', null, '[]'],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
                 'alter table standard_editions add column review_marker text',
             );
         await orm.em
@@ -80,6 +116,17 @@ test('generated table rebuilds preserve edition format constraints', async () =>
             .getConnection()
             .execute(
                 'alter table named_editions add column review_marker text',
+            );
+        await orm.em
+            .getConnection()
+            .execute('alter table editions add column review_marker text');
+        await orm.em
+            .getConnection()
+            .execute('alter table copies add column review_marker text');
+        await orm.em
+            .getConnection()
+            .execute(
+                'alter table wishlist_selections add column review_marker text',
             );
 
         const generated = await orm.migrator.create(
@@ -124,6 +171,18 @@ test('generated table rebuilds preserve edition format constraints', async () =>
                 tableSql(migration, 'named_editions'),
                 /library_formats.*json_array_length.*wishlist_formats.*json_type/u,
             );
+            assert.match(
+                tableSql(migration, 'editions'),
+                /check.*is_standard.*normalized_name.*length/u,
+            );
+            assert.match(
+                tableSql(migration, 'copies'),
+                /edition_id.*release_id.*check.*format.*vinyl.*cd.*digital.*cassette.*format.*not null/u,
+            );
+            assert.match(
+                tableSql(migration, 'wishlist_selections'),
+                /edition_id.*release_id.*json_valid.*json_type/u,
+            );
         }
 
         const className = /export class (\w+)/u.exec(generated.code)?.[1];
@@ -160,12 +219,33 @@ test('generated table rebuilds preserve edition format constraints', async () =>
                 'select library_formats, wishlist_formats from named_editions where id = ?',
                 ['existing-edition'],
             );
+            const edition = await connection.execute(
+                'select name, normalized_name from editions where id = ?',
+                ['model-edition'],
+            );
+            const copy = await connection.execute(
+                'select format, release_id from copies where id = ?',
+                ['model-copy'],
+            );
+            const selection = await connection.execute(
+                'select formats from wishlist_selections where id = ?',
+                ['model-wish'],
+            );
             assert.deepEqual(standard[0], { formats: '["vinyl"]' });
             assert.deepEqual(wishlist[0], { formats: '[]' });
             assert.deepEqual(named[0], {
                 library_formats: '["cd"]',
                 wishlist_formats: '[]',
             });
+            assert.deepEqual(edition[0], {
+                name: 'Model',
+                normalized_name: 'model',
+            });
+            assert.deepEqual(copy[0], {
+                format: null,
+                release_id: 'model-release',
+            });
+            assert.deepEqual(selection[0], { formats: '[]' });
             await assert.rejects(
                 connection.execute(
                     "update standard_editions set formats = '[]' where album_id = ?",
@@ -191,6 +271,52 @@ test('generated table rebuilds preserve edition format constraints', async () =>
                 connection.execute(
                     "update named_editions set wishlist_formats = '{}' where id = ?",
                     ['existing-edition'],
+                ),
+                /check constraint failed/iu,
+            );
+            await assert.rejects(
+                connection.execute(
+                    'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
+                    [
+                        'invalid-standard',
+                        'existing-album',
+                        'Standard',
+                        'standard',
+                        1,
+                    ],
+                ),
+                /check constraint failed/iu,
+            );
+            await assert.rejects(
+                connection.execute(
+                    'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
+                    ['duplicate-standard', 'existing-album', null, '', 1],
+                ),
+                /unique constraint failed/iu,
+            );
+            await assert.rejects(
+                connection.execute(
+                    'insert into copies (id, album_id, edition_id, release_id, format) values (?, ?, ?, ?, ?)',
+                    [
+                        'invalid-copy-format',
+                        'existing-album',
+                        'model-edition',
+                        null,
+                        'streaming',
+                    ],
+                ),
+                /check constraint failed/iu,
+            );
+            await assert.rejects(
+                connection.execute(
+                    'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
+                    [
+                        'invalid-wish-formats',
+                        'existing-album',
+                        'model-edition',
+                        null,
+                        '{}',
+                    ],
                 ),
                 /check constraint failed/iu,
             );
@@ -262,8 +388,14 @@ test('generated migrations leave catalog releases and cached artwork unchanged',
             'investigate-cache-table-rebuilds',
         );
 
-        assert.doesNotMatch(generated.code, /catalog_releases/u);
-        assert.doesNotMatch(generated.code, /cached_artwork/u);
+        assert.doesNotMatch(
+            generated.code,
+            /(?:alter|drop|create)\s+table\s+`catalog_releases`/iu,
+        );
+        assert.doesNotMatch(
+            generated.code,
+            /(?:alter|drop|create)\s+table\s+`cached_artwork`/iu,
+        );
         const release = await connection.execute(
             'select id, album_id, title from catalog_releases where id = ?',
             ['catalog-release'],

@@ -16,7 +16,6 @@ import {
 import { readLibraryResponse } from '../../library-response';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { useListAnimation } from '../../list-animation';
-import { FormatEvidence } from './format-evidence';
 import { AlbumArtwork } from '../../album-artwork';
 
 type List = 'library' | 'wishlist';
@@ -91,7 +90,6 @@ export function NamedEditions({
     setEditions,
     standardSaved,
     standardWished,
-    onAlbumRemoved,
     artworkRevision,
 }: {
     id: string;
@@ -99,7 +97,6 @@ export function NamedEditions({
     setEditions: Dispatch<SetStateAction<NamedEdition[]>>;
     standardSaved: boolean;
     standardWished: boolean;
-    onAlbumRemoved: () => void;
     artworkRevision: number;
 }) {
     const [createOpen, setCreateOpen] = useState(false);
@@ -143,7 +140,6 @@ export function NamedEditions({
     }
 
     function update(edition: NamedEdition | null, editionId: string) {
-        if (edition === null) onAlbumRemoved();
         setEditions((current) =>
             edition === null
                 ? []
@@ -610,17 +606,6 @@ function EditionEditor({
                     </p>
                 </div>
             </div>
-            <FormatEvidence
-                albumId={albumId}
-                editionId={edition.id}
-                formats={edition.userFormats}
-                enabled
-                disabled={busy}
-                onBusyChange={setBusy}
-                onSaved={(result) => {
-                    if (!Array.isArray(result)) onUpdate(result, edition.id);
-                }}
-            />
             <Dialog.Root open={open} onOpenChange={changeOpen}>
                 <Dialog.Trigger
                     ref={trigger}

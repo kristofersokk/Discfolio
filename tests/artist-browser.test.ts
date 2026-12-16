@@ -910,7 +910,7 @@ test(
                 );
                 await page.route('**/api/albums/*/editions', (route) =>
                     route.fulfill({
-                        json: { album: null, userFormats: [], editions: [] },
+                        json: { album: null, editions: [] },
                     }),
                 );
                 await page.setViewportSize({ width: 390, height: 300 });

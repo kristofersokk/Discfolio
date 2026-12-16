@@ -11,7 +11,6 @@ export const AlbumEntity = defineEntity({
         artist: p.string(),
         year: p.string().nullable(),
         credits: p.json<z.infer<typeof artistCreditSchema>[]>(),
-        userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
         catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
@@ -45,7 +44,6 @@ export const NamedEditionEntity = defineEntity({
         normalizedName: p.string(),
         libraryFormats: p.json<OwnedFormat[]>().nullable(),
         wishlistFormats: p.json<OwnedFormat[]>().nullable(),
-        userFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
         catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
@@ -68,6 +66,47 @@ export const CatalogReleaseEntity = defineEntity({
         uncertain: p.boolean().defaultRaw('1'),
         editionId: p.string().nullable(),
         standard: p.boolean().defaultRaw('0'),
+    },
+});
+
+export const EditionEntity = defineEntity({
+    name: 'Edition',
+    tableName: 'editions',
+    uniques: [{ properties: ['album', 'normalizedName'] }],
+    properties: {
+        id: p.string().primary(),
+        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        name: p.string().nullable(),
+        normalizedName: p.string(),
+        isStandard: p.boolean().defaultRaw('0'),
+    },
+});
+
+export const CopyEntity = defineEntity({
+    name: 'Copy',
+    tableName: 'copies',
+    properties: {
+        id: p.string().primary(),
+        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        edition: () =>
+            p.manyToOne(EditionEntity).nullable().deleteRule('restrict'),
+        release: () =>
+            p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
+        format: p.string().nullable(),
+    },
+});
+
+export const WishlistSelectionEntity = defineEntity({
+    name: 'WishlistSelection',
+    tableName: 'wishlist_selections',
+    properties: {
+        id: p.string().primary(),
+        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        edition: () =>
+            p.manyToOne(EditionEntity).nullable().deleteRule('restrict'),
+        release: () =>
+            p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
+        formats: p.json<OwnedFormat[]>(),
     },
 });
 

@@ -2,7 +2,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
-const FORMAT_CHECKS: Record<string, string[]> = {
+const TABLE_CHECKS: Record<string, string[]> = {
     standard_editions: [
         "check (json_valid(`formats`) and json_type(`formats`) = 'array' and json_array_length(`formats`) > 0)",
     ],
@@ -13,20 +13,33 @@ const FORMAT_CHECKS: Record<string, string[]> = {
         "check (`library_formats` is null or (json_valid(`library_formats`) and json_type(`library_formats`) = 'array' and json_array_length(`library_formats`) > 0))",
         "check (`wishlist_formats` is null or (json_valid(`wishlist_formats`) and json_type(`wishlist_formats`) = 'array'))",
     ],
+    editions: [
+        "check ((`is_standard` = 1 and `name` is null and `normalized_name` = '') or (`is_standard` = 0 and `name` is not null and length(trim(`name`)) > 0 and length(trim(`normalized_name`)) > 0))",
+    ],
+    copies: [
+        'check (`edition_id` is not null or `release_id` is not null)',
+        "check (`format` is null or `format` in ('vinyl', 'cd', 'digital', 'cassette'))",
+        'check (`release_id` is null or `format` is null)',
+        'check (`release_id` is not null or `format` is not null)',
+    ],
+    wishlist_selections: [
+        'check (`edition_id` is not null or `release_id` is not null)',
+        "check (json_valid(`formats`) and json_type(`formats`) = 'array')",
+    ],
 };
 
 function normalizeSql(sql: string): string {
     return sql.toLowerCase().replace(/[`"\s]/gu, '');
 }
 
-function preserveFormatChecks(sql: string): string {
+function preserveTableChecks(sql: string): string {
     const table =
         /^(\s*create\s+table\s+(?:if\s+not\s+exists\s+)?[`"]([^`"]+)[`"]\s*\()([\s\S]*)(\)\s*;?\s*)$/iu.exec(
             sql,
         );
     if (!table) return sql;
     const baseName = table[2]!.replace(/__temp_alter$/u, '').toLowerCase();
-    const checks = FORMAT_CHECKS[baseName];
+    const checks = TABLE_CHECKS[baseName];
     if (!checks) return sql;
 
     const body = table[3]!;
@@ -75,8 +88,8 @@ export class NumberedMigrationGenerator extends TSMigrationGenerator {
             .map((part) => part[0]!.toUpperCase() + part.slice(1))
             .join('')}`;
         const checkedDiff = {
-            up: diff.up.map(preserveFormatChecks),
-            down: diff.down.map(preserveFormatChecks),
+            up: diff.up.map(preserveTableChecks),
+            down: diff.down.map(preserveTableChecks),
         };
         const generated = this.generateMigrationFile(className, checkedDiff);
         const defaultName = `override name = '${className}';`;

@@ -66,13 +66,12 @@ workflows remain. Accounts and shared libraries are out of scope.
   confirm or correct them. Permit manually named editions and allow release
   associations to be corrected later.
 - Load large release and edition lists incrementally, indicating when they are
-  incomplete. Reassigning a source release moves its catalog-derived format
-  evidence, not the user's ownership or wishes.
+  incomplete. Reassigning a source release changes its catalog association,
+  not the user's ownership or wishes.
 - Support vinyl/LP, CD, digital, and cassette. Digital ownership excludes
-  streaming subscription access alone. A known released format is not a claim
-  that it is currently for sale; missing evidence means unknown, not
-  unavailable. Users can add or correct their own format evidence, and
-  incomplete catalog data must not prevent recording an owned format.
+  streaming subscription access alone. Catalog Release Formats describe the
+  issuing and are separate from owned Copies. Incomplete catalog data must not
+  prevent recording an owned Copy.
 - Prefer edition-specific artwork where known, otherwise use album artwork.
   Covers can be representative rather than an exact match for a copy.
 
@@ -95,7 +94,7 @@ workflows remain. Accounts and shared libraries are out of scope.
 
 - Keep saved entries and metadata locally so they remain browsable and editable
   without MusicBrainz. Refresh source metadata only on request, preserving
-  manual edition corrections and format evidence.
+  manual edition corrections, Copies, and Wishlist selections.
 - Cache artwork only for albums stored locally, not unsaved search results.
   Retain unlisted edition metadata while another edition of the album remains
   saved. Warn before removing the final library or wishlist entry: doing so
