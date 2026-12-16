@@ -467,7 +467,7 @@ function EditionEditor({
         if (
             finalEntry &&
             !window.confirm(
-                'Remove this album? Its locally stored album metadata and corrections will be deleted, along with cached artwork.',
+                'Remove this album? Its locally stored album metadata and corrections will be deleted. Cached artwork will remain.',
             )
         )
             return;

@@ -48,7 +48,6 @@ export function AlbumArtwork({
         void (async () => {
             try {
                 const response = await fetch(source, {
-                    cache: 'no-store',
                     signal: controller.signal,
                 });
                 if (!response.ok) {

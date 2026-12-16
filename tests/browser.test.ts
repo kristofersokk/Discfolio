@@ -2698,6 +2698,12 @@ test(
                         await (await page.request.get(artworkUrl)).body(),
                         pixel,
                     );
+                    const heroArtwork = page.locator(
+                        '.album-detail > .album-art img',
+                    );
+                    await heroArtwork.waitFor();
+                    const originalArtwork =
+                        await heroArtwork.getAttribute('src');
                     refreshedAlbum = true;
                     refreshedRelease = true;
                     updatedArtwork = true;
@@ -2781,6 +2787,31 @@ test(
                     assert.deepEqual(
                         await (await page.request.get(artworkUrl)).body(),
                         editionPixel,
+                    );
+                    await page.waitForFunction(
+                        (previous) =>
+                            document
+                                .querySelector('.album-detail > .album-art img')
+                                ?.getAttribute('src') !== previous &&
+                            !!document.querySelector(
+                                '.album-detail > .album-art img',
+                            ),
+                        originalArtwork,
+                    );
+                    const refreshedArtwork =
+                        await heroArtwork.getAttribute('src');
+                    await page.reload();
+                    await heroArtwork.waitFor();
+                    assert.equal(
+                        await heroArtwork.getAttribute('src'),
+                        refreshedArtwork,
+                    );
+                    await page.goto(base + '/wishlist');
+                    await page.goto(base + '/albums/' + albumId);
+                    await heroArtwork.waitFor();
+                    assert.equal(
+                        await heroArtwork.getAttribute('src'),
+                        refreshedArtwork,
                     );
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(

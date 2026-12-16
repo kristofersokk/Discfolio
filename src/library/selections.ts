@@ -277,7 +277,7 @@ export async function removeScopedCollection(
                 !change.confirmRemoval
             )
                 throw new LibraryError(
-                    'Confirm removal of multiple entries or the last collection entry and its local metadata and artwork.',
+                    'Confirm removal of multiple entries or the last collection entry and its local metadata. Cached artwork will remain.',
                     409,
                 );
             if (change.list === 'library') {
