@@ -1741,6 +1741,84 @@ test(
             );
 
             await t.test(
+                'Search URL state accepts valid values and ignores invalid fields',
+                async () => {
+                    await page.goto(
+                        `${base}/search?tab=artist&artistQuery=radio&advanced=1&artist=radio&album=kid`,
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('tab', { name: 'Artist' })
+                            .getAttribute('aria-selected'),
+                        'true',
+                    );
+                    assert.equal(
+                        await page.getByLabel('Artist name').inputValue(),
+                        'radio',
+                    );
+
+                    const params = new URLSearchParams({
+                        q: 'x'.repeat(201),
+                        album: 'kid',
+                    });
+                    params.append('tab', 'artist');
+                    params.append('tab', 'album');
+                    params.append('advanced', '1');
+                    params.append('advanced', '0');
+                    params.append('artist', 'first');
+                    params.append('artist', 'second');
+                    await page.goto(`${base}/search?${params}`);
+                    assert.equal(
+                        await page
+                            .getByRole('tab', { name: 'Album' })
+                            .getAttribute('aria-selected'),
+                        'true',
+                    );
+                    assert.equal(
+                        await page.getByLabel('Artist or album').inputValue(),
+                        '',
+                    );
+                    await (
+                        await visible(page, 'button', 'Advanced search')
+                    ).click();
+                    assert.equal(
+                        await page
+                            .getByLabel('Artist', { exact: true })
+                            .inputValue(),
+                        '',
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('textbox', {
+                                name: 'Album',
+                                exact: true,
+                            })
+                            .inputValue(),
+                        'kid',
+                    );
+
+                    const bounded = 'x'.repeat(200);
+                    await page.goto(
+                        `${base}/search?${new URLSearchParams({
+                            tab: 'unknown',
+                            advanced: 'yes',
+                            q: bounded,
+                        })}`,
+                    );
+                    assert.equal(
+                        await page
+                            .getByRole('tab', { name: 'Album' })
+                            .getAttribute('aria-selected'),
+                        'true',
+                    );
+                    assert.equal(
+                        await page.getByLabel('Artist or album').inputValue(),
+                        bounded,
+                    );
+                },
+            );
+
+            await t.test(
                 'typing debounce, reversed words, and advanced fields',
                 async () => {
                     await page.goto(`${base}/search`);
