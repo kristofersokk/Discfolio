@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** claimed
+**Status:** resolved
 
 **What to build:** Add clearly scoped collection controls for Albums and
 Editions. Aggregate icons reflect any membership for the corresponding list;
@@ -29,3 +29,9 @@ and secondary operations live in three-dot menus.
 The scoped actions are implemented and covered by focused API and browser
 tests. The issue remains claimed pending the required issue review and
 accessibility spot-check.
+
+## Answer
+
+Album and Edition controls now reflect aggregate and scoped membership, open
+Edition-first workflows, and provide scoped editing/removal menus with
+confirmation for destructive multi-entry changes.

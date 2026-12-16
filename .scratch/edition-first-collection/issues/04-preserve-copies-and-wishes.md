@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **What to build:** Persist individual owned Copies and independent Wishlist
 desires. Ordinary edits must disclose and preserve existing Copy multiplicity,
@@ -11,12 +11,18 @@ Release's Copies.
 
 **Blocked by:** 02: Record Edition selections in Library and Wishlist, 03: Optionally select exact Releases
 
-- [ ] Owned Copies are persisted independently for Edition and exact-Release
+- [x] Owned Copies are persisted independently for Edition and exact-Release
       selections.
-- [ ] Editing a selection creates one Copy per ordinary new selection and never
+- [x] Editing a selection creates one Copy per ordinary new selection and never
       silently collapses existing multiplicity.
-- [ ] Existing multiple Copies are disclosed before an edit.
-- [ ] Wishlist entries remain independent desires rather than Copy records.
-- [ ] The same Edition or Release can exist in both Library and Wishlist.
-- [ ] Library addition offers optional removal of a matching wish.
-- [ ] Removing a Release exposes the scope of removing all of its Copies.
+- [x] Existing multiple Copies are disclosed before an edit.
+- [x] Wishlist entries remain independent desires rather than Copy records.
+- [x] The same Edition or Release can exist in both Library and Wishlist.
+- [x] Library addition offers optional removal of a matching wish.
+- [x] Removing a Release exposes the scope of removing all of its Copies.
+
+## Answer
+
+Copies and Wishlist desires persist independently. Ordinary edits preserve
+existing Copy multiplicity, and removing exact Releases explains and confirms
+the scope of removing all associated Copies.
