@@ -42,6 +42,19 @@ async function holdGetRequest(page: Page, url: string) {
     };
 }
 
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.waitForFunction(() => {
+        const trigger = document.querySelector<HTMLButtonElement>(
+            '[aria-label="Album actions"]',
+        );
+        return trigger !== null && !trigger.disabled;
+    });
+    await page.getByLabel('Album actions').click();
+    const item = page.getByRole('menuitem', { name });
+    await item.waitFor({ state: 'visible' });
+    await item.click();
+}
+
 test(
     'Edition selections keep sidebar counts distinct and stable across navigation',
     { timeout: 120_000 },
@@ -145,10 +158,10 @@ test(
                     cacheHits.push(Boolean(response.fromDiskCache));
             });
             await cachePage.goto(`${base}/albums/${id}`);
-            await cachePage.locator('.album-detail > .album-art img').waitFor();
+            await cachePage.locator('.album-hero .album-art img').waitFor();
             cacheHits.length = 0;
             await cachePage.reload();
-            await cachePage.locator('.album-detail > .album-art img').waitFor();
+            await cachePage.locator('.album-hero .album-art img').waitFor();
             assert.ok(
                 cacheHits.length > 0 && cacheHits.every(Boolean),
                 'versioned artwork should be served from browser cache on reload',
@@ -163,6 +176,71 @@ test(
                     : route.abort(),
             );
             await page.goto(`${base}/albums/${id}`);
+            const albumHero = page.locator('.album-hero');
+            await albumHero.waitFor();
+            const back = page.getByRole('link', { name: 'Back' });
+            assert.equal(
+                new URL((await back.getAttribute('href')) ?? '', base).pathname,
+                '/search',
+            );
+            const heroActions: [string, string][] = [
+                ['Add Album to Library', 'false'],
+                ['Add Album to Wishlist', 'false'],
+            ];
+            for (const [name, pressed] of heroActions) {
+                const action = albumHero.getByRole('button', { name });
+                assert.equal(
+                    await action.getAttribute('aria-pressed'),
+                    pressed,
+                );
+            }
+            const libraryAction = albumHero.getByRole('button', {
+                name: 'Add Album to Library',
+            });
+            await page.waitForFunction(() => {
+                const button = document.querySelector<HTMLButtonElement>(
+                    '.hero-collection-action',
+                );
+                return button !== null && !button.disabled;
+            });
+            await libraryAction.focus();
+            await libraryAction.locator('.collection-action-tooltip').waitFor();
+            const albumActions = page.getByRole('button', {
+                name: 'Album actions',
+            });
+            await albumActions.click();
+            const albumMenu = page.getByRole('menu');
+            await albumMenu.waitFor();
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('Escape');
+            await albumMenu.waitFor({ state: 'hidden' });
+            assert.equal(
+                await albumActions.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
+            for (const width of [320, 768, 1280]) {
+                await page.setViewportSize({ width, height: 844 });
+                assert.equal(
+                    await page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <=
+                            window.innerWidth,
+                    ),
+                    true,
+                );
+                assert.equal(
+                    await albumHero.evaluate(
+                        (element) =>
+                            getComputedStyle(element).gridTemplateColumns.split(
+                                ' ',
+                            ).length,
+                    ),
+                    width <= 672 ? 1 : 2,
+                );
+            }
+            await page.setViewportSize({ width: 390, height: 844 });
             await page
                 .getByRole('button', { name: 'Add Album to Library' })
                 .click();
@@ -201,6 +279,28 @@ test(
                 (await (await page.request.get(`${base}/api/library`)).json())
                     .length,
                 2,
+            );
+            assert.equal(
+                await albumHero
+                    .getByRole('button', {
+                        name: 'Remove Album from Library',
+                    })
+                    .getAttribute('aria-pressed'),
+                'true',
+            );
+            assert.equal(
+                await albumHero
+                    .getByRole('button', { name: 'Add Album to Wishlist' })
+                    .getAttribute('aria-pressed'),
+                'false',
+            );
+            assert.equal(
+                await page
+                    .getByRole('button', {
+                        name: 'Remove Standard Edition from Library',
+                    })
+                    .getAttribute('aria-pressed'),
+                'true',
             );
             await page
                 .getByRole('link', { name: 'Library', description: '1 album' })
@@ -294,14 +394,23 @@ test(
             );
             try {
                 const albumActions = page.getByLabel('Album actions');
+                await page.waitForFunction(() => {
+                    const trigger = document.querySelector<HTMLButtonElement>(
+                        '[aria-label="Album actions"]',
+                    );
+                    return trigger !== null && !trigger.disabled;
+                });
                 await albumActions.click();
-                const manageWishlist = page.getByRole('button', {
+                const manageWishlist = page.getByRole('menuitem', {
                     name: 'Manage Wishlist',
                 });
-                assert.equal(await manageWishlist.isVisible(), true);
+                await manageWishlist.waitFor({ state: 'visible' });
                 await manageWishlist.focus();
                 await page.keyboard.press('Escape');
-                assert.equal(await manageWishlist.isVisible(), false);
+                await manageWishlist.waitFor({
+                    state: 'hidden',
+                    timeout: 2_000,
+                });
                 assert.equal(
                     await albumActions.evaluate(
                         (element) => element === document.activeElement,
@@ -337,8 +446,7 @@ test(
             assert.equal(wished[0].editionName, 'Deluxe');
             assert.deepEqual(wished[0].formats, []);
             await page.reload();
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await openAlbumMenuItem(page, 'Manage Wishlist');
             assert.deepEqual(
                 (await dialog.locator('legend').allTextContents()).map((item) =>
                     item.trim(),
@@ -370,7 +478,7 @@ test(
                 ).formats,
                 [],
             );
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Remove Deluxe from Wishlist')
                 .waitFor({ timeout: 2_000 });
@@ -384,13 +492,13 @@ test(
             ).json();
             assert.equal(remainingWishes.length, 1);
             assert.deepEqual(remainingWishes[0].formats, ['cd']);
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog.getByLabel('Deluxe', { exact: true }).check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog.getByLabel('Remove Deluxe from Wishlist').check();
             const selectionsRoute = `**/api/albums/${id}/selections`;
             await page.route(selectionsRoute, async (route) => {
@@ -431,13 +539,13 @@ test(
             assert.equal(confirmedWishes.length, 1);
             await page.unroute(selectionsRoute);
 
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog.getByLabel('Deluxe', { exact: true }).check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog.getByLabel('Remove Deluxe from Wishlist').check();
             await page.route(`**/api/albums/${id}/selections`, (route) =>
                 route.fulfill({
@@ -497,7 +605,7 @@ test(
                 .waitFor();
             await page.getByLabel('Deluxe Edition actions').click();
             await page
-                .getByRole('button', {
+                .getByRole('menuitem', {
                     name: 'Edit Deluxe Library selections and exact Releases',
                 })
                 .click();
@@ -513,12 +621,22 @@ test(
             assert.equal(
                 await page
                     .getByRole('button', {
-                        name: 'Edit Deluxe Library selections and exact Releases',
+                        name: 'Deluxe Edition actions',
                     })
                     .evaluate((element) => document.activeElement === element),
                 true,
             );
-            page.once('dialog', (confirmation) => confirmation.accept());
+            page.once('dialog', (confirmation) => {
+                assert.match(
+                    confirmation.message(),
+                    /Cached artwork will remain/i,
+                );
+                assert.doesNotMatch(
+                    confirmation.message(),
+                    /may delete local collection metadata and artwork/i,
+                );
+                confirmation.accept();
+            });
             await page
                 .getByRole('button', { name: 'Remove Album from Library' })
                 .click();

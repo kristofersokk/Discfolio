@@ -8,6 +8,7 @@ import type { FormEvent } from 'react';
 import type { Album, Artist } from '../../catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
 import { Button } from '../../components/ui/button';
+import { albumHref } from '../album-navigation';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
 import { isCardInteractiveTarget } from '../card-navigation';
@@ -359,14 +360,14 @@ export function AlbumSearch() {
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    router.push(`/albums/${item.id}`);
+                                    router.push(albumHref(item.id, '/search'));
                                 }}
                             >
                                 <AlbumArtwork id={item.id} transition />
                                 <span>
                                     <Link
                                         className='card-primary-link'
-                                        href={`/albums/${item.id}`}
+                                        href={albumHref(item.id, '/search')}
                                         aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                     >
                                         <strong>{item.title}</strong>

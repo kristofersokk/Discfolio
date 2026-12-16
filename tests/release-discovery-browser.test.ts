@@ -5,7 +5,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
+
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.getByLabel('Album actions').click();
+    await page.getByRole('menuitem', { name }).click();
+}
 
 test(
     'Album visits show cached and incremental Releases and allow retry without saving',
@@ -550,8 +555,7 @@ test(
                 ),
             );
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page
                 .getByRole('dialog')
                 .getByLabel('New Edition name')
@@ -584,7 +588,7 @@ test(
             await section
                 .getByRole('button', { name: 'Retry', exact: true })
                 .click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page.waitForFunction(
                 () => document.querySelector('[role=dialog]') !== null,
             );
@@ -669,8 +673,7 @@ test(
                     .isVisible(),
                 true,
             );
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await page.getByRole('dialog').getByLabel('Standard').check();
             assert.equal(
                 await page

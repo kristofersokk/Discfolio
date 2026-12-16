@@ -367,6 +367,35 @@ h2 {
     object-fit: cover;
     width: 100%;
 }
+.album-detail {
+    min-width: 0;
+}
+.album-back-link {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    min-height: 2.75rem;
+}
+.album-back-link svg {
+    height: 1.2rem;
+    width: 1.2rem;
+}
+.album-hero {
+    align-items: center;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--color-brand) 13%, var(--color-surface)),
+        var(--color-surface) 72%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: 0.9rem;
+    display: grid;
+    gap: clamp(1.25rem, 4vw, 2.5rem);
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 2rem);
+}
 .album-art-error {
     display: flex;
     flex-direction: column;
@@ -385,7 +414,10 @@ h2 {
 .album-detail .album-art {
     aspect-ratio: 1;
     height: auto;
-    width: min(60vw, 15rem, 100%);
+    width: min(100%, 15rem);
+}
+.album-hero-content {
+    min-width: 0;
 }
 .album-detail .album-art img {
     object-fit: contain;
@@ -394,36 +426,151 @@ h2 {
 .album-detail h1 {
     margin-top: 1rem;
 }
-.album-collection-status {
+.album-hero h1 {
+    font-size: clamp(1.75rem, 4.5vw, 3rem);
+    line-height: 1.1;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.album-hero p {
+    margin: 0.6rem 0 1.2rem;
+    overflow-wrap: anywhere;
+}
+.album-hero-actions {
+    align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem 2rem;
-    margin-top: 1.5rem;
+    gap: 0.5rem;
 }
-.collection-actions summary {
+.collection-icon-button,
+.collection-menu-trigger {
     align-items: center;
-    border: 1px solid var(--color-input);
-    border-radius: 0.4rem;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    color: var(--color-foreground);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    height: 2.75rem;
+    justify-content: center;
+    padding: 0;
+    position: relative;
+    width: 2.75rem;
+}
+.collection-icon-button:hover,
+.collection-menu-trigger:hover,
+.collection-menu-trigger[data-popup-open] {
+    background: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+}
+.collection-icon-button[aria-pressed='true'] {
+    color: var(--color-brand);
+}
+.collection-icon-button:active,
+.collection-menu-trigger:active {
+    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+}
+.collection-icon-button:disabled,
+.collection-menu-trigger:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+.collection-icon {
+    height: 1.35rem;
+    width: 1.35rem;
+}
+.collection-icon-shape {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+.collection-icon-button[aria-pressed='true'] .collection-icon-shape {
+    fill: currentColor;
+}
+.collection-icon-center {
+    fill: currentColor;
+    stroke: currentColor;
+}
+.collection-icon-button[aria-pressed='true'] .collection-icon-center {
+    fill: var(--color-surface);
+    stroke: var(--color-surface);
+}
+.collection-action-tooltip {
+    background: var(--color-foreground);
+    border-radius: 0.35rem;
+    bottom: auto;
+    color: var(--color-background);
+    font-size: 0.8rem;
+    font-weight: 600;
+    left: 50%;
+    max-width: min(14rem, calc(100vw - 1rem));
+    opacity: 0;
+    padding: 0.35rem 0.55rem;
+    pointer-events: none;
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    transform: translate(-50%, -0.2rem);
+    transition:
+        opacity 100ms ease,
+        transform 100ms ease;
+    visibility: hidden;
+    white-space: nowrap;
+    z-index: 2;
+}
+.hero-collection-action:hover .collection-action-tooltip,
+.hero-collection-action:focus .collection-action-tooltip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    visibility: visible;
+}
+.collection-menu-positioner {
+    z-index: 30;
+}
+.collection-menu {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.55rem;
+    box-shadow: 0 0.6rem 1.75rem rgb(0 0 0 / 35%);
+    color: var(--color-foreground);
+    max-width: calc(100vw - 1rem);
+    min-width: 12rem;
+    outline: none;
+    padding: 0.35rem;
+}
+.collection-menu-item {
+    align-items: center;
+    border-radius: 0.35rem;
     cursor: pointer;
     display: flex;
-    justify-content: center;
-    list-style: none;
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+    min-height: 2.5rem;
+    outline: none;
+    overflow-wrap: anywhere;
+    padding: 0.55rem 0.7rem;
 }
-.collection-actions summary::-webkit-details-marker {
-    display: none;
+.collection-menu-item:hover,
+.collection-menu-item[data-highlighted] {
+    background: var(--color-accent);
+    color: var(--color-foreground);
 }
-.collection-actions > button {
-    display: block;
-    margin-top: 0.4rem;
-    min-height: 2.75rem;
-    text-align: left;
+.collection-menu-item[aria-disabled='true'] {
+    cursor: wait;
+    opacity: 0.6;
 }
-.album-collection-status > div {
-    display: grid;
-    gap: 0.5rem;
-    justify-items: start;
+@media (max-width: 42rem) {
+    .album-hero {
+        align-items: start;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .album-hero .album-art {
+        width: min(100%, 14rem);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .collection-action-tooltip {
+        transition: none;
+    }
 }
 .format-dialog-backdrop {
     position: fixed;

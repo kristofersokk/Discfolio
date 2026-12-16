@@ -578,7 +578,7 @@ test(
                 );
                 assert.equal(
                     await albumLink.getAttribute('href'),
-                    `/albums/${albumId(94)}`,
+                    `/albums/${albumId(94)}?returnTo=%2Fsearch`,
                 );
                 await page.unroute('**/api/albums/search?*');
                 await page.route('**/api/artists/search?*', (route) =>
@@ -677,7 +677,7 @@ test(
                             exact: true,
                         })
                         .getAttribute('href'),
-                    `/albums/${albumId(94)}?fromArtist=${albumId(93)}`,
+                    `/albums/${albumId(94)}?returnTo=%2Fartists%2F${albumId(93)}&fromArtist=${albumId(93)}`,
                 );
                 await page.goto(`${base}/search`);
                 await page.setViewportSize({ width: 390, height: 844 });
@@ -1038,9 +1038,7 @@ test(
                         await route.continue();
                     },
                 );
-                await page
-                    .getByRole('link', { name: 'Back to artist' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page.getByText('Discography complete').waitFor();
                 await page
                     .getByText('Checking saved album status...')
@@ -1091,9 +1089,7 @@ test(
                         await route.continue();
                     },
                 );
-                await page
-                    .getByRole('link', { name: 'Back to artist' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor();
@@ -1124,9 +1120,7 @@ test(
                         oldScroll + 100,
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
-                await page
-                    .getByRole('link', { name: 'Back to search' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page.waitForURL(`${base}/search`);
                 await page.route('**/api/artists/*/albums?*', (route) =>
                     route.fulfill({

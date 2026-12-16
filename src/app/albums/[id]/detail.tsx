@@ -12,7 +12,6 @@ import {
     type RefreshCursor,
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
-import { ArtistCredits } from '../../artist-credits';
 import { readAlbum, readCatalogResponse } from '../../catalog-response';
 import { readLibraryResponse } from '../../library-response';
 import { CatalogReleases } from './catalog-releases';
@@ -20,10 +19,10 @@ import { EditionSelections } from './edition-selections';
 
 export function AlbumDetail({
     id,
-    fromArtist,
+    returnTo,
 }: {
     id: string;
-    fromArtist: string | null;
+    returnTo: string;
 }) {
     const [album, setAlbum] = useState<Album | null>(null);
     const [editions, setEditions] = useState<NamedEdition[]>([]);
@@ -184,42 +183,21 @@ export function AlbumDetail({
 
     return (
         <section className='album-detail'>
-            {fromArtist && (
-                <>
-                    <Link
-                        className='back-link'
-                        href={`/artists/${fromArtist}`}
-                        scroll={false}
-                    >
-                        Back to artist
-                    </Link>
-                    {' · '}
-                </>
-            )}
-            <Link className='back-link' href='/search'>
-                Back to search
+            <Link className='back-link album-back-link' href={returnTo}>
+                <svg aria-hidden='true' viewBox='0 0 24 24' focusable='false'>
+                    <path
+                        d='m14.5 5-7 7 7 7M8 12h12'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                        strokeWidth='1.8'
+                    />
+                </svg>
+                <span>Back</span>
             </Link>
-            {' · '}
-            <Link className='back-link' href='/'>
-                Library
-            </Link>
-            {' · '}
-            <Link className='back-link' href='/wishlist'>
-                Wishlist
-            </Link>
-            {(album || !error) && (
-                <AlbumArtwork id={id} transition revision={artworkRevision} />
-            )}
             {album ? (
                 <>
-                    <h1>{album.title}</h1>
-                    <p className='muted'>
-                        <ArtistCredits
-                            credits={album.credits}
-                            fallback={album.artist}
-                        />
-                        {album.year ? ` · ${album.year}` : ''}
-                    </p>
                     <EditionSelections
                         album={album}
                         catalog={editions}
@@ -268,9 +246,16 @@ export function AlbumDetail({
                     </button>
                 </div>
             ) : (
-                <p className='search-status' role='status'>
-                    Loading album...
-                </p>
+                <div className='album-hero album-hero-loading'>
+                    <AlbumArtwork
+                        id={id}
+                        transition
+                        revision={artworkRevision}
+                    />
+                    <p className='search-status' role='status'>
+                        Loading album...
+                    </p>
+                </div>
             )}
         </section>
     );
