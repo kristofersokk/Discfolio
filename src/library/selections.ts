@@ -247,6 +247,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                 .getRepository(NamedEditionEntity)
                 .find({ album: albumId });
             const selected = new Map<string, OwnedFormat[]>();
+            const matchingWishesToRemove = new Set<string>();
             for (const selection of change.selections) {
                 const normalizedName = selection.name
                     ? normalizeEditionName(selection.name)
@@ -266,6 +267,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                     existing.push(edition);
                 }
                 selected.set(edition.id, selection.formats);
+                if (change.list === 'library' && selection.removeWish)
+                    matchingWishesToRemove.add(edition.id);
             }
             if (change.list === 'library') {
                 const standardLegacy = await em
@@ -372,6 +375,37 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                 }
                 if (standardLegacy) em.remove(standardLegacy);
                 for (const item of namedLegacy) item.libraryFormats = null;
+                if (matchingWishesToRemove.size) {
+                    const wishes = await em
+                        .getRepository(WishlistSelectionEntity)
+                        .find(
+                            { album: albumId, release: null },
+                            { populate: ['edition'] },
+                        );
+                    for (const wish of wishes) {
+                        if (
+                            wish.edition &&
+                            matchingWishesToRemove.has(wish.edition.id)
+                        )
+                            em.remove(wish);
+                    }
+                    for (const edition of existing) {
+                        if (!matchingWishesToRemove.has(edition.id)) continue;
+                        if (edition.isStandard) {
+                            const standardWish = await em
+                                .getRepository(WishlistEntryEntity)
+                                .findOne({ album: albumId });
+                            if (standardWish) em.remove(standardWish);
+                        } else {
+                            const legacy = namedLegacy.find(
+                                (item) =>
+                                    item.normalizedName ===
+                                    edition.normalizedName,
+                            );
+                            if (legacy) legacy.wishlistFormats = null;
+                        }
+                    }
+                }
             } else {
                 const standardLegacy = await em
                     .getRepository(WishlistEntryEntity)

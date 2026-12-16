@@ -179,6 +179,47 @@ test(
                 ).formats,
                 [],
             );
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await dialog
+                .getByLabel('Remove Deluxe from Wishlist')
+                .waitFor({ timeout: 2_000 });
+            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            const remainingWishes = await (
+                await page.request.get(`${base}/api/wishlist`)
+            ).json();
+            assert.equal(remainingWishes.length, 1);
+            assert.deepEqual(remainingWishes[0].formats, ['cd']);
+            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await dialog.getByLabel('Deluxe', { exact: true }).check();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            await page.route(`**/api/albums/${id}/selections`, (route) =>
+                route.fulfill({
+                    status: 503,
+                    json: { error: 'Storage unavailable.' },
+                }),
+            );
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog
+                .getByRole('alert')
+                .filter({ hasText: /could not be confirmed.*reload/i })
+                .waitFor({ timeout: 2_000 });
+            assert.equal(
+                await dialog
+                    .getByRole('button', { name: 'Save selections' })
+                    .isDisabled(),
+                true,
+            );
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

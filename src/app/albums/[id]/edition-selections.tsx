@@ -18,7 +18,12 @@ import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 
 type List = 'library' | 'wishlist';
-type Draft = { name: string | null; selected: boolean; formats: OwnedFormat[] };
+type Draft = {
+    name: string | null;
+    selected: boolean;
+    formats: OwnedFormat[];
+    removeWish: boolean;
+};
 
 function readSelections(value: unknown) {
     const result = editionSelectionsResponseSchema.safeParse(value);
@@ -52,7 +57,12 @@ function makeDraft(
             list === 'library'
                 ? edition?.libraryFormats
                 : edition?.wishlistFormats;
-        return { name, selected: formats != null, formats: formats ?? [] };
+        return {
+            name,
+            selected: formats != null,
+            formats: formats ?? [],
+            removeWish: false,
+        };
     });
 }
 
@@ -78,6 +88,7 @@ export function EditionSelections({
     const [initial, setInitial] = useState('');
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
+    const [statusUnknown, setStatusUnknown] = useState(false);
     const [message, setMessage] = useState('');
     const libraryTrigger = useRef<HTMLButtonElement>(null);
     const wishlistTrigger = useRef<HTMLButtonElement>(null);
@@ -135,7 +146,7 @@ export function EditionSelections({
         )
             return;
         setList(null);
-        setError('');
+        if (!statusUnknown) setError('');
     }
 
     function addEdition() {
@@ -160,7 +171,12 @@ export function EditionSelections({
         setDraft((current) =>
             [
                 ...current,
-                { name: parsed.data, selected: true, formats: [] },
+                {
+                    name: parsed.data,
+                    selected: true,
+                    formats: [],
+                    removeWish: false,
+                },
             ].sort((a, b) =>
                 a.name === null
                     ? -1
@@ -185,9 +201,10 @@ export function EditionSelections({
             album: { ...album, credits: album.credits ?? [] },
             selections: draft
                 .filter((item) => item.selected)
-                .map(({ name: editionName, formats }) => ({
+                .map(({ name: editionName, formats, removeWish }) => ({
                     name: editionName,
                     formats,
+                    removeWish,
                 })),
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
@@ -249,6 +266,33 @@ export function EditionSelections({
                 `${list === 'library' ? 'Library' : 'Wishlist'} selections saved.`,
             );
         } catch (caught) {
+            if (
+                parsed.data.selections.some((selection) => selection.removeWish)
+            ) {
+                try {
+                    const response = await fetch(
+                        `/api/albums/${encodeURIComponent(album.id)}/selections`,
+                    );
+                    const current = readSelections(
+                        await readLibraryResponse(response, 'Editions'),
+                    );
+                    setEditions(current.editions);
+                    setMembership({
+                        hasLibrary: current.hasLibrary,
+                        hasWishlist: current.hasWishlist,
+                    });
+                    onMembershipChange(
+                        current.hasLibrary || current.hasWishlist,
+                    );
+                    requestCollectionCountRefresh();
+                } catch {
+                    setStatusUnknown(true);
+                    setError(
+                        'Wishlist state could not be confirmed. Reload the page before making changes.',
+                    );
+                    return;
+                }
+            }
             setError(
                 caught instanceof Error
                     ? caught.message
@@ -274,6 +318,8 @@ export function EditionSelections({
                     ref={libraryTrigger}
                     type='button'
                     className='button secondary-button'
+                    aria-haspopup='dialog'
+                    aria-expanded={list === 'library'}
                     disabled={loading || !!error}
                     onClick={() => open('library')}
                 >
@@ -290,6 +336,8 @@ export function EditionSelections({
                     ref={wishlistTrigger}
                     type='button'
                     className='button secondary-button'
+                    aria-haspopup='dialog'
+                    aria-expanded={list === 'wishlist'}
                     disabled={loading || !!error}
                     onClick={() => open('wishlist')}
                 >
@@ -304,12 +352,16 @@ export function EditionSelections({
                         type='button'
                         className='button secondary-button'
                         onClick={() => {
+                            if (statusUnknown) {
+                                window.location.reload();
+                                return;
+                            }
                             setLoading(true);
                             setError('');
                             setAttempt((value) => value + 1);
                         }}
                     >
-                        Retry
+                        {statusUnknown ? 'Reload page' : 'Retry'}
                     </button>
                 </div>
             )}
@@ -338,10 +390,21 @@ export function EditionSelections({
                             Select Editions and save your choices.
                         </Dialog.Description>
                         <form className='collection-form' onSubmit={save}>
+                            {list === 'library' && (
+                                <p className='muted'>
+                                    Digital means owned or downloaded music, not
+                                    streaming access alone.
+                                </p>
+                            )}
                             {draft.map((item, index) => (
                                 <fieldset
                                     key={item.name ?? 'standard'}
-                                    disabled={busy}
+                                    disabled={busy || statusUnknown}
+                                    aria-describedby={
+                                        error
+                                            ? 'edition-selection-error'
+                                            : undefined
+                                    }
                                 >
                                     <legend>
                                         <label>
@@ -380,6 +443,46 @@ export function EditionSelections({
                                         )}
                                     {item.selected && (
                                         <>
+                                            {list === 'library' &&
+                                                editions.find(
+                                                    (edition) =>
+                                                        edition.name ===
+                                                        item.name,
+                                                )?.wishlistFormats != null && (
+                                                    <label>
+                                                        <input
+                                                            type='checkbox'
+                                                            checked={
+                                                                item.removeWish
+                                                            }
+                                                            onChange={(event) =>
+                                                                setDraft(
+                                                                    (current) =>
+                                                                        current.map(
+                                                                            (
+                                                                                row,
+                                                                                i,
+                                                                            ) =>
+                                                                                i ===
+                                                                                index
+                                                                                    ? {
+                                                                                          ...row,
+                                                                                          removeWish:
+                                                                                              event
+                                                                                                  .target
+                                                                                                  .checked,
+                                                                                      }
+                                                                                    : row,
+                                                                        ),
+                                                                )
+                                                            }
+                                                        />{' '}
+                                                        Remove{' '}
+                                                        {item.name ??
+                                                            'Standard'}{' '}
+                                                        from Wishlist
+                                                    </label>
+                                                )}
                                             <p>
                                                 {list === 'library'
                                                     ? 'Owned formats (choose at least one)'
@@ -443,7 +546,7 @@ export function EditionSelections({
                                 <input
                                     value={name}
                                     maxLength={200}
-                                    disabled={busy}
+                                    disabled={busy || statusUnknown}
                                     onChange={(event) =>
                                         setName(event.target.value)
                                     }
@@ -452,16 +555,30 @@ export function EditionSelections({
                             <button
                                 type='button'
                                 className='button secondary-button'
-                                disabled={busy}
+                                disabled={busy || statusUnknown}
                                 onClick={addEdition}
                             >
                                 Add named Edition
                             </button>
-                            {error && <p role='alert'>{error}</p>}
+                            {error && (
+                                <p id='edition-selection-error' role='alert'>
+                                    {error}
+                                </p>
+                            )}
+                            {statusUnknown && (
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    onClick={() => window.location.reload()}
+                                >
+                                    Reload page
+                                </button>
+                            )}
+                            {busy && <p role='status'>Saving selections...</p>}
                             <button
                                 type='submit'
                                 className='button'
-                                disabled={busy}
+                                disabled={busy || statusUnknown}
                             >
                                 {busy ? 'Saving...' : 'Save selections'}
                             </button>
