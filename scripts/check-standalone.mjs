@@ -17,6 +17,7 @@ import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
+import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -97,6 +98,10 @@ try {
                 {
                     name: '009-create-edition-collection-model',
                     class: Migration009CreateEditionCollectionModel,
+                },
+                {
+                    name: '010-release-discovery-freshness',
+                    class: Migration010ReleaseDiscoveryFreshness,
                 },
             ],
         },
@@ -181,6 +186,9 @@ try {
     await stop();
     await close(catalog);
     await start();
+    response = await fetch(`${base}/api/albums/${id}/releases`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).fresh, false);
     response = await fetch(`${base}/api/albums/${id}/editions`);
     assert.equal('userFormats' in (await response.json()), false);
     response = await fetch(`${base}/api/library`);

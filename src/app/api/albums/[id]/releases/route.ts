@@ -4,8 +4,11 @@ import { albumIdSchema } from '../../../../../catalog/schemas.ts';
 import {
     assignCatalogRelease,
     listCachedCatalogReleases,
-    listCatalogReleases,
 } from '../../../../../library/editions.ts';
+import {
+    discoverReleasePage,
+    releasesAreFresh,
+} from '../../../../../library/release-discovery.ts';
 import { catalogReleasePageSchema } from '../../../../../library/schemas.ts';
 import { LibraryError } from '../../../../../library/store.ts';
 
@@ -52,9 +55,17 @@ export async function GET(
         );
     try {
         const page = await listCachedCatalogReleases(id.data, offset);
-        return Response.json(catalogReleasePageSchema.parse(page), {
-            headers: { 'Cache-Control': 'no-store' },
-        });
+        const fresh = await releasesAreFresh(id.data);
+        return Response.json(
+            catalogReleasePageSchema.parse({
+                ...page,
+                fresh,
+                incomplete: !fresh,
+            }),
+            {
+                headers: { 'Cache-Control': 'no-store' },
+            },
+        );
     } catch (error) {
         return failure(error);
     }
@@ -76,7 +87,11 @@ export async function PUT(
     try {
         return Response.json(
             catalogReleasePageSchema.parse(
-                await listCatalogReleases(id.data, offset),
+                await discoverReleasePage(
+                    id.data,
+                    offset,
+                    new URL(request.url).searchParams.get('token'),
+                ),
             ),
         );
     } catch (error) {

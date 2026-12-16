@@ -33,6 +33,7 @@ export function CatalogReleases({
         offset: 0,
     });
     const discoveryPartial = useRef(false);
+    const discoveryToken = useRef<string | null>(null);
     const corrections = useRef(
         new Map<string, { editionId: string | null; standard: boolean }>(),
     );
@@ -47,13 +48,27 @@ export function CatalogReleases({
             try {
                 for (;;) {
                     const { phase, offset } = cursor.current;
+                    const query = new URLSearchParams({
+                        offset: String(offset),
+                    });
+                    if (
+                        phase === 'discovery' &&
+                        offset > 0 &&
+                        discoveryToken.current
+                    )
+                        query.set('token', discoveryToken.current);
                     const response = await fetch(
-                        `/api/albums/${encodeURIComponent(albumId)}/releases?offset=${offset}`,
+                        `/api/albums/${encodeURIComponent(albumId)}/releases?${query}`,
                         {
                             signal: controller.signal,
                             method: phase === 'discovery' ? 'PUT' : 'GET',
                         },
                     );
+                    if (response.status === 409 && phase === 'discovery') {
+                        cursor.current = { phase: 'discovery', offset: 0 };
+                        discoveryToken.current = null;
+                        discoveryPartial.current = false;
+                    }
                     const body = await readLibraryResponse(
                         response,
                         'Releases',
@@ -80,6 +95,8 @@ export function CatalogReleases({
                     });
                     if (phase === 'discovery') {
                         discoveryPartial.current ||= parsed.data.incomplete;
+                        discoveryToken.current =
+                            parsed.data.discoveryToken ?? null;
                         onChanged();
                     }
                     if (parsed.data.nextOffset !== null) {
@@ -88,6 +105,11 @@ export function CatalogReleases({
                             offset: parsed.data.nextOffset,
                         };
                     } else if (phase === 'cache') {
+                        if (parsed.data.fresh) {
+                            setIncomplete(false);
+                            cursor.current = { phase: 'discovery', offset: 0 };
+                            break;
+                        }
                         cursor.current = { phase: 'discovery', offset: 0 };
                         discoveryPartial.current = false;
                     } else {
@@ -164,6 +186,21 @@ export function CatalogReleases({
     return (
         <section className='collection-form' aria-label='Catalog releases'>
             <h2>Catalog releases</h2>
+            <button
+                type='button'
+                className='button secondary-button'
+                aria-label='Refresh releases'
+                title='Refresh releases'
+                disabled={busy}
+                onClick={() => {
+                    cursor.current = { phase: 'discovery', offset: 0 };
+                    discoveryToken.current = null;
+                    discoveryPartial.current = false;
+                    setAttempt((current) => current + 1);
+                }}
+            >
+                <span aria-hidden='true'>↻</span>
+            </button>
             {incomplete && (
                 <p className='muted' role='status'>
                     Catalog results may be incomplete.

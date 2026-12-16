@@ -144,3 +144,15 @@ export const AlbumRefreshProgressEntity = defineEntity({
         token: p.string(),
     },
 });
+
+export const ReleaseDiscoveryEntity = defineEntity({
+    name: 'ReleaseDiscovery',
+    tableName: 'release_discovery',
+    properties: {
+        albumId: p.string().primary(),
+        completedAt: p.string().nullable(),
+        token: p.string().nullable(),
+        nextOffset: p.integer().nullable(),
+        incomplete: p.boolean().defaultRaw('0'),
+    },
+});

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { GET, PUT } from '../src/app/api/albums/[id]/releases/route.ts';
+import { GET, POST, PUT } from '../src/app/api/albums/[id]/releases/route.ts';
 import { createDatabaseConfig } from '../src/db/config.ts';
 import {
     changeLibrary,
@@ -23,12 +23,21 @@ test('discovering Releases for an unsaved Album caches results without collectio
     const releaseId = '00000000-0000-4000-8000-000000000002';
     const context = { params: Promise.resolve({ id }) };
     let offline = false;
+    let incomplete = false;
+    let omitted = false;
+    let paged = false;
+    let title = 'Album';
     const catalog = createServer((request, response) => {
         if (offline) {
-            response.writeHead(503).end();
+            response.writeHead(500).end();
             return;
         }
         response.setHeader('Content-Type', 'application/json');
+        const offset = Number(
+            new URL(request.url ?? '/', 'http://localhost').searchParams.get(
+                'offset',
+            ),
+        );
         response.end(
             JSON.stringify(
                 request.url?.startsWith('/release-group/')
@@ -39,15 +48,22 @@ test('discovering Releases for an unsaved Album caches results without collectio
                           'artist-credit': [{ artist: { name: 'Artist' } }],
                       }
                     : {
-                          count: 1,
-                          releases: [
-                              {
-                                  id: releaseId,
-                                  title: 'Album',
-                                  status: 'Official',
-                                  media: [{ format: 'CD' }],
-                              },
-                          ],
+                          count: omitted ? 0 : paged ? 2 : 1,
+                          releases: omitted
+                              ? []
+                              : [
+                                    {
+                                        id:
+                                            paged && offset > 0
+                                                ? '00000000-0000-4000-8000-000000000003'
+                                                : releaseId,
+                                        title,
+                                        status: 'Official',
+                                        ...(incomplete
+                                            ? {}
+                                            : { media: [{ format: 'CD' }] }),
+                                    },
+                                ],
                       },
             ),
         );
@@ -77,13 +93,179 @@ test('discovering Releases for an unsaved Album caches results without collectio
         assert.equal(discovered.status, 200, await discovered.clone().text());
         assert.equal((await discovered.json()).releases[0].id, releaseId);
         const cached = await GET(new Request(url), context);
-        assert.equal((await cached.json()).releases[0].id, releaseId);
+        const cachedPage = await cached.json();
+        assert.equal(cachedPage.releases[0].id, releaseId);
+        assert.equal(cachedPage.fresh, true);
+        const now = Date.now;
+        try {
+            const started = now();
+            Date.now = () => started + 30 * 24 * 60 * 60 * 1000;
+            assert.equal(
+                (await (await GET(new Request(url), context)).json()).fresh,
+                false,
+            );
+        } finally {
+            Date.now = now;
+        }
         assert.equal(await findSavedAlbum(id), null);
         assert.equal(await findWishedAlbum(id), null);
+        const corrected = await POST(
+            new Request(url, {
+                method: 'POST',
+                body: JSON.stringify({
+                    releaseId,
+                    editionId: null,
+                    standard: false,
+                }),
+            }),
+            context,
+        );
+        assert.equal(corrected.status, 200);
+        const fixture = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            const db = fixture.em.getConnection();
+            await db.execute(
+                'insert into copies (id, album_id, release_id) values (?, ?, ?)',
+                ['copy-1', id, releaseId],
+            );
+            await db.execute(
+                "insert into wishlist_selections (id, album_id, release_id, formats) values (?, ?, ?, '[]')",
+                ['wish-1', id, releaseId],
+            );
+        } finally {
+            await fixture.close();
+        }
+        title = 'Updated pressing';
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            200,
+        );
+        let current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.releases[0].title, 'Updated pressing');
+        assert.equal(current.releases[0].standard, false);
+        omitted = true;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            200,
+        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.releases[0].title, 'Updated pressing');
+        assert.equal(current.releases[0].standard, false);
+        const check = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            assert.equal(
+                (
+                    await check.em
+                        .getConnection()
+                        .execute('select id from copies where release_id = ?', [
+                            releaseId,
+                        ])
+                ).length,
+                1,
+            );
+            assert.equal(
+                (
+                    await check.em
+                        .getConnection()
+                        .execute(
+                            'select id from wishlist_selections where release_id = ?',
+                            [releaseId],
+                        )
+                ).length,
+                1,
+            );
+        } finally {
+            await check.close();
+        }
         offline = true;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            502,
+        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.fresh, false);
+        assert.equal(current.releases[0].title, 'Updated pressing');
+        offline = false;
+        omitted = false;
+        incomplete = true;
+        assert.equal(
+            (
+                await (
+                    await PUT(new Request(url, { method: 'PUT' }), context)
+                ).json()
+            ).incomplete,
+            true,
+        );
+        assert.equal(
+            (await (await GET(new Request(url), context)).json()).fresh,
+            false,
+        );
+        paged = true;
+        const firstPage = await (
+            await PUT(new Request(url, { method: 'PUT' }), context)
+        ).json();
+        assert.equal(firstPage.nextOffset, 1);
+        assert.equal(
+            (await (await GET(new Request(url), context)).json()).fresh,
+            false,
+        );
+        offline = true;
+        const nextUrl = `${url}?offset=1&token=${firstPage.discoveryToken}`;
+        assert.equal(
+            (await PUT(new Request(nextUrl, { method: 'PUT' }), context))
+                .status,
+            502,
+        );
+        assert.equal(
+            (await (await GET(new Request(url), context)).json()).fresh,
+            false,
+        );
+        offline = false;
+        incomplete = false;
+        const lastPage = await (
+            await PUT(new Request(nextUrl, { method: 'PUT' }), context)
+        ).json();
+        assert.equal(lastPage.incomplete, true);
+        assert.equal(
+            (await (await GET(new Request(url), context)).json()).fresh,
+            false,
+        );
+        offline = true;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            502,
+        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.fresh, false);
+        assert.equal(current.releases[0].title, 'Updated pressing');
         const saved = await changeLibrary(id, { mode: 'add', formats: ['cd'] });
         assert.deepEqual(saved?.formats, ['cd']);
         assert.equal(await findWishedAlbum(id), null);
+        offline = false;
+        paged = false;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            200,
+        );
+        const cleanup = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await cleanup.em.getConnection().execute('delete from copies');
+            await cleanup.em
+                .getConnection()
+                .execute('delete from wishlist_selections');
+        } finally {
+            await cleanup.close();
+        }
+        await changeLibrary(id, {
+            mode: 'replace',
+            formats: [],
+            confirmRemoval: true,
+        });
+        await changeLibrary(id, { mode: 'add', formats: ['cd'] });
+        assert.equal(
+            (await (await GET(new Request(url), context)).json()).fresh,
+            false,
+        );
     } finally {
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;
