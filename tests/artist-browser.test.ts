@@ -20,6 +20,7 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -115,10 +116,12 @@ test(
             if (url.pathname.startsWith('/artwork/')) {
                 if (catalogOffline) {
                     response.writeHead(500).end();
-                } else {
+                } else if (url.pathname.includes(albumId(10))) {
                     response
                         .writeHead(200, { 'Content-Type': 'image/png' })
                         .end(pixel);
+                } else {
+                    response.writeHead(404).end();
                 }
                 return;
             }
@@ -415,6 +418,10 @@ test(
                             name: '010-release-discovery-freshness',
                             class: Migration010ReleaseDiscoveryFreshness,
                         },
+                        {
+                            name: '011-persist-artwork-independently',
+                            class: Migration011PersistArtworkIndependently,
+                        },
                     ],
                 },
             });
@@ -569,10 +576,17 @@ test(
                     ),
                     '3px',
                 );
-                assert.equal(
-                    await albumLink.getAttribute('href'),
-                    `/albums/${albumId(94)}`,
+                const albumUrl = new URL(
+                    (await albumLink.getAttribute('href'))!,
+                    base,
                 );
+                assert.equal(albumUrl.pathname, `/albums/${albumId(94)}`);
+                const returnTo = new URL(
+                    albumUrl.searchParams.get('returnTo')!,
+                    base,
+                );
+                assert.equal(returnTo.pathname, '/search');
+                assert.equal(returnTo.searchParams.get('q'), 'long');
                 await page.unroute('**/api/albums/search?*');
                 await page.route('**/api/artists/search?*', (route) =>
                     route.fulfill({
@@ -590,9 +604,27 @@ test(
                         },
                     }),
                 );
-                await page
-                    .getByRole('button', { name: 'Artist', exact: true })
-                    .click();
+                const searchTabs = page.getByRole('tablist', {
+                    name: 'Search type',
+                });
+                const artistTab = searchTabs.getByRole('tab', {
+                    name: 'Artist',
+                    exact: true,
+                });
+                await searchTabs
+                    .getByRole('tab', { name: 'Album', exact: true })
+                    .focus();
+                await page.keyboard.press('ArrowRight');
+                assert.equal(
+                    await artistTab.getAttribute('aria-selected'),
+                    'true',
+                );
+                assert.equal(
+                    await artistTab.getAttribute('aria-controls'),
+                    await page
+                        .getByRole('tabpanel', { name: 'Artist' })
+                        .getAttribute('id'),
+                );
                 await page.getByLabel('Artist name').fill('long');
                 await page.getByLabel('Artist name').press('Enter');
                 await page
@@ -654,17 +686,26 @@ test(
                             exact: true,
                         })
                         .getAttribute('href'),
-                    `/albums/${albumId(94)}?fromArtist=${albumId(93)}`,
+                    `/albums/${albumId(94)}?returnTo=%2Fartists%2F${albumId(93)}&fromArtist=${albumId(93)}`,
                 );
                 await page.goto(`${base}/search`);
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.getByLabel('Artist or album').fill('radio');
                 await page.keyboard.press('Shift+Tab');
                 assert.equal(
+                    await page
+                        .getByRole('tabpanel')
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await page.keyboard.press('Shift+Tab');
+                assert.equal(
                     await page.evaluate(() =>
                         document.activeElement?.textContent?.trim(),
                     ),
-                    'Artist',
+                    'Album',
                 );
                 assert.equal(
                     await page.evaluate(
@@ -674,7 +715,7 @@ test(
                     ),
                     '3px',
                 );
-                await page.keyboard.press('Enter');
+                await page.keyboard.press('ArrowRight');
                 assert.equal(
                     await page.getByLabel('Artist name').inputValue(),
                     'radio',
@@ -763,7 +804,9 @@ test(
                 await page
                     .getByText('Search unavailable. Please retry.')
                     .waitFor();
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page.getByText('No artists found.').waitFor();
                 await page.getByLabel('Artist name').fill('stale');
                 await page.getByLabel('Artist name').press('Enter');
@@ -778,7 +821,7 @@ test(
                 assert.equal(await page.getByText('Stale artist').count(), 0);
                 await page.unroute('**/api/artists/search?*');
                 await page
-                    .getByRole('button', { name: 'Album', exact: true })
+                    .getByRole('tab', { name: 'Album', exact: true })
                     .click();
                 assert.equal(
                     await page.getByLabel('Artist or album').inputValue(),
@@ -787,33 +830,47 @@ test(
                 await page
                     .getByRole('button', { name: 'Advanced search' })
                     .click();
-                await page.getByLabel('Artist', { exact: true }).fill('radio');
-                await page.getByLabel('Album', { exact: true }).fill('eraser');
                 await page
-                    .getByRole('button', { name: 'Artist', exact: true })
+                    .getByRole('textbox', { name: 'Artist', exact: true })
+                    .fill('radio');
+                await page
+                    .getByRole('textbox', { name: 'Album', exact: true })
+                    .fill('eraser');
+                await page
+                    .getByRole('tab', { name: 'Artist', exact: true })
                     .click();
                 assert.equal(
                     await page.getByLabel('Artist name').inputValue(),
                     'radio',
                 );
                 await page
-                    .getByRole('button', { name: 'Album', exact: true })
+                    .getByRole('tab', { name: 'Album', exact: true })
                     .click();
                 assert.equal(
                     await page
-                        .getByLabel('Artist', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Artist',
+                            exact: true,
+                        })
                         .inputValue(),
                     'radio',
                 );
                 assert.equal(
                     await page
-                        .getByLabel('Album', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Album',
+                            exact: true,
+                        })
                         .inputValue(),
                     'eraser',
                 );
                 await page
-                    .getByRole('button', { name: 'Artist', exact: true })
+                    .getByRole('tab', { name: 'Artist', exact: true })
                     .click();
+                const savedArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork`,
+                );
+                assert.equal(savedArtwork.status(), 200);
                 await page.getByLabel('Artist name').press('Enter');
                 await page
                     .getByRole('link', {
@@ -843,12 +900,16 @@ test(
                     0,
                 );
                 assert.equal(await page.getByText('Namesake album').count(), 0);
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByRole('alert')
                     .getByText(/incomplete album artist credits/u)
                     .waitFor({ timeout: 15_000 });
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByText('Discography complete')
                     .waitFor({ timeout: 45_000 });
@@ -874,11 +935,13 @@ test(
                     .filter({ hasText: 'Saved collaboration' })
                     .getByText('Saved-only')
                     .waitFor();
-                await albums
+                const savedArtworkFrame = albums
                     .getByRole('listitem')
                     .filter({ hasText: 'Saved collaboration' })
-                    .locator('img[src^="blob:"]')
-                    .waitFor();
+                    .locator('.album-art');
+                await savedArtworkFrame
+                    .locator('img[src*="/api/albums/"]')
+                    .waitFor({ timeout: 5000 });
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
                     [
@@ -984,9 +1047,7 @@ test(
                         await route.continue();
                     },
                 );
-                await page
-                    .getByRole('link', { name: 'Back to artist' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page.getByText('Discography complete').waitFor();
                 await page
                     .getByText('Checking saved album status...')
@@ -1037,9 +1098,7 @@ test(
                         await route.continue();
                     },
                 );
-                await page
-                    .getByRole('link', { name: 'Back to artist' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor();
@@ -1070,9 +1129,7 @@ test(
                         oldScroll + 100,
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
-                await page
-                    .getByRole('link', { name: 'Back to search' })
-                    .click();
+                await page.getByRole('link', { name: 'Back' }).click();
                 await page.waitForURL(`${base}/search`);
                 await page.route('**/api/artists/*/albums?*', (route) =>
                     route.fulfill({
@@ -1222,6 +1279,14 @@ test(
                             catalogRequests.slice(index - 1, index + 1),
                         ),
                     );
+                const cachedSavedArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork`,
+                );
+                assert.equal(cachedSavedArtwork.status(), 200);
+                const cachedEditionArtwork = await page.request.get(
+                    `${base}/api/albums/${albumId(10)}/artwork?edition=standard`,
+                );
+                assert.equal(cachedEditionArtwork.status(), 200);
                 catalogOffline = true;
                 const offline = await browser.newPage();
                 try {
@@ -1253,7 +1318,7 @@ test(
                         .getByRole('listitem')
                         .filter({ hasText: 'Saved collaboration' });
                     await row.getByText('On Wishlist').waitFor();
-                    await row.locator('img[src^="blob:"]').waitFor();
+                    await row.locator('img[src*="/api/albums/"]').waitFor();
                     await offline.getByText('Library unavailable.').waitFor();
                     assert.equal(
                         await offline.getByText('In Library').count(),

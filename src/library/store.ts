@@ -61,6 +61,7 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
+                hasUnknownFormat: false,
             })),
             ...named.flatMap(({ id, name, album, libraryFormats }) =>
                 libraryFormats == null
@@ -73,6 +74,7 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
                               year: album.year ?? null,
                               credits: album.credits,
                               formats: libraryFormats,
+                              hasUnknownFormat: false,
                               editionId: id,
                               editionName: name,
                           },
@@ -100,6 +102,7 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
             year: album.year ?? null,
             credits: album.credits,
             formats,
+            hasUnknownFormat: false,
         };
     });
 }
@@ -243,7 +246,7 @@ export async function changeLibrary(
                         !change.confirmRemoval
                     ) {
                         throw new LibraryError(
-                            'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
+                            'Confirm removal of this album and its locally stored metadata and corrections. Cached artwork will remain.',
                             409,
                         );
                     }
@@ -266,6 +269,7 @@ export async function changeLibrary(
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
+                hasUnknownFormat: false,
             };
         }),
     );
@@ -328,7 +332,7 @@ export async function changeWishlist(
                     !change.confirmRemoval
                 ) {
                     throw new LibraryError(
-                        'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
+                        'Confirm removal of this album and its locally stored metadata and corrections. Cached artwork will remain.',
                         409,
                     );
                 }

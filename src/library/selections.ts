@@ -277,7 +277,7 @@ export async function removeScopedCollection(
                 !change.confirmRemoval
             )
                 throw new LibraryError(
-                    'Confirm removal of multiple entries or the last collection entry and its local metadata and artwork.',
+                    'Confirm removal of multiple entries or the last collection entry and its local metadata. Cached artwork will remain.',
                     409,
                 );
             if (change.list === 'library') {
@@ -330,6 +330,7 @@ export async function listSelectedAlbums(
                 year: string | null;
                 credits: (typeof rows)[number]['album']['credits'];
                 formats: OwnedFormat[];
+                hasUnknownFormat?: boolean;
                 editionId?: string;
                 editionName?: string;
             }
@@ -345,6 +346,7 @@ export async function listSelectedAlbums(
                     year: row.album.year ?? null,
                     credits: row.album.credits,
                     formats: [],
+                    ...(list === 'library' ? { hasUnknownFormat: false } : {}),
                     ...(row.edition &&
                     !row.edition.isStandard &&
                     row.edition.name
@@ -363,6 +365,12 @@ export async function listSelectedAlbums(
                       ? [ownedFormatSchema.parse(row.format)]
                       : [];
             entry.formats = [...new Set([...entry.formats, ...formats])];
+            if (
+                list === 'library' &&
+                !('formats' in row) &&
+                row.format === null
+            )
+                entry.hasUnknownFormat = true;
         }
         return [...grouped.values()];
     });
