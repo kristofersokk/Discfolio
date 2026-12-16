@@ -82,6 +82,8 @@ test(
             let writes = 0;
             let pageAttempts = 0;
             let offline = false;
+            let fresh = false;
+            let discoveries = 0;
             let continuePage: (() => void) | undefined;
             await page.route('**/api/**', async (route) => {
                 const request = route.request();
@@ -108,10 +110,12 @@ test(
                             json: {
                                 releases: [release(2, 'Cached release')],
                                 nextOffset: null,
-                                incomplete: true,
+                                incomplete: !fresh,
+                                fresh,
                             },
                         });
                     } else if (url.searchParams.get('offset') === '0') {
+                        discoveries += 1;
                         await route.fulfill({
                             json: {
                                 releases: [
@@ -252,6 +256,16 @@ test(
                 true,
             );
             assert.equal(writes, 0);
+            fresh = true;
+            const beforeReload = discoveries;
+            await page.reload();
+            await section.getByText('Cached release').waitFor();
+            await section
+                .getByRole('button', { name: 'Refresh releases' })
+                .click();
+            await section.getByText('First discovered release').waitFor();
+            assert.equal(discoveries, beforeReload + 1);
+            fresh = false;
             offline = true;
             await page.reload();
             await section

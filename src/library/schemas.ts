@@ -203,6 +203,8 @@ export const catalogReleasePageSchema = z.object({
     releases: z.array(catalogReleaseSchema),
     nextOffset: z.number().int().nonnegative().nullable(),
     incomplete: z.boolean().default(false),
+    fresh: z.boolean().default(false),
+    discoveryToken: z.uuid().nullable().optional(),
 });
 
 export const namedEditionsResponseSchema = z.object({

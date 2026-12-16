@@ -100,6 +100,7 @@ test('numbered migration is discovered and applied once', async () => {
                     '007-save-album-eligibility',
                     '008-bind-refresh-progress',
                     '009-create-edition-collection-model',
+                    '010-release-discovery-freshness',
                 ],
             );
             assert.equal((await fresh.migrator.up()).length, 0);
