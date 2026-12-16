@@ -19,6 +19,14 @@ expect contributors to perform, not checks that are all automated today.
   their order, blockers, and status. Keep the map current as work progresses;
   follow the [issue tracker conventions](agents/issue-tracker.md) for its
   location and workflow.
+- When developing a new spec, identify lasting, reusable decisions and
+  propose updates to these conventions; record agreed decisions here and use
+  the glossary or decision records as appropriate. Do not turn conventions
+  into a history of one-off feature details.
+- Use `/mattpocock-skills:grill-with-docs` for discussion and convention
+  updates only, not for writing a spec or implementing it. The user invokes
+  `/mattpocock-skills:to-spec`, `/mattpocock-skills:to-tickets`, and
+  `/mattpocock-skills:implement-spec` when wanted.
 
 ## TypeScript and Next.js
 
@@ -85,6 +93,16 @@ These conventions apply when the planned integration is implemented.
 
 - Design and check UI changes at phone, tablet, and desktop widths. Keep
   navigation, content, and controls usable as the layout adapts.
+- Use purposeful animations or transitions for most visible UI changes,
+  including artwork changes and dialogs. Respect reduced-motion preferences
+  and avoid delaying or obscuring content and interaction.
+- Place links to external services in a three-dot menu rather than displaying
+  them as standalone links. Keep ordinary in-app navigation accessible.
+
+## Image analysis
+
+- Perform image analysis locally, without sending images to external analysis
+  services. Downloading source images is permitted.
 
 ## Accessibility
 
