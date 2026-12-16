@@ -3,7 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { formatLabels, type WishedAlbum } from '../library/schemas';
+import {
+    formatLabels,
+    type SavedAlbum,
+    type WishedAlbum,
+} from '../library/schemas';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
@@ -15,17 +19,27 @@ import {
     readLibraryResponse,
     readWishlist,
 } from './library-response';
+import {
+    filterLibraryByFormat,
+    getAvailableLibraryFormats,
+    parseLibraryFormatFilter,
+    type LibraryFormatFilter,
+} from '../library/library-format-filter';
 
 export function Library({
     wishlist = false,
     returnTo,
+    formatFilter = 'all',
 }: {
     wishlist?: boolean;
     returnTo?: string;
+    formatFilter?: LibraryFormatFilter;
 }) {
     const router = useRouter();
     const sourcePath = returnTo ?? (wishlist ? '/wishlist' : '/');
-    const [albums, setAlbums] = useState<WishedAlbum[] | null>(null);
+    const [albums, setAlbums] = useState<Array<
+        SavedAlbum | WishedAlbum
+    > | null>(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const listRef = useListAnimation<HTMLUListElement>();
@@ -84,6 +98,44 @@ export function Library({
                 Loading {wishlist ? 'Wishlist' : 'Library'}...
             </p>
         );
+    const availableFormats = wishlist ? [] : getAvailableLibraryFormats(albums);
+    const formatOptions =
+        formatFilter !== 'all' && !availableFormats.includes(formatFilter)
+            ? [...availableFormats, formatFilter]
+            : availableFormats;
+    const formatFilterControl = !wishlist ? (
+        <div className='library-format-filter'>
+            <label htmlFor='library-format-filter'>Format</label>
+            <select
+                id='library-format-filter'
+                value={formatFilter}
+                onChange={(event) => {
+                    const selected = parseLibraryFormatFilter(
+                        event.currentTarget.value,
+                    );
+                    router.push(
+                        selected === 'all'
+                            ? '/'
+                            : `/?format=${encodeURIComponent(selected)}`,
+                        { scroll: false },
+                    );
+                }}
+            >
+                <option value='all'>All formats</option>
+                {formatOptions.map((format) => (
+                    <option key={format} value={format}>
+                        {format === 'unknown'
+                            ? 'Unknown'
+                            : formatLabels[format]}
+                    </option>
+                ))}
+            </select>
+        </div>
+    ) : null;
+    const clearFormatFilter = () => router.push('/', { scroll: false });
+    const filteredAlbums = wishlist
+        ? albums
+        : filterLibraryByFormat(albums, formatFilter);
     if (albums.length === 0) {
         return (
             <div className='empty-state'>
@@ -99,85 +151,120 @@ export function Library({
             </div>
         );
     }
-    const grouped = new Map<string, WishedAlbum[]>();
-    for (const album of albums) {
+    if (filteredAlbums.length === 0) {
+        return (
+            <>
+                {formatFilterControl}
+                <div className='empty-state'>
+                    <h2>No albums match this format</h2>
+                    <p>
+                        No owned Copies in your Library match the selected
+                        format.
+                    </p>
+                    <button
+                        className='button secondary-button'
+                        type='button'
+                        onClick={clearFormatFilter}
+                    >
+                        Show all formats
+                    </button>
+                </div>
+            </>
+        );
+    }
+    const grouped = new Map<string, Array<SavedAlbum | WishedAlbum>>();
+    for (const album of filteredAlbums) {
         const entries = grouped.get(album.id);
         if (entries) entries.push(album);
         else grouped.set(album.id, [album]);
     }
     return (
-        <ul
-            ref={listRef}
-            className='results collection-grid'
-            aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
-        >
-            {[...grouped.values()].map((entries) => {
-                const album = entries[0]!;
-                return (
-                    <li key={album.id}>
-                        <div
-                            className='album-card collection-card clickable-card'
-                            onClick={(event) => {
-                                if (isCardInteractiveTarget(event.target))
-                                    return;
-                                router.push(albumHref(album.id, sourcePath));
-                            }}
-                        >
-                            <AlbumArtwork
-                                id={album.id}
-                                transition
-                                saved
-                                edition={album.editionId ?? 'standard'}
-                            />
-                            <div className='collection-card-details'>
-                                <Link
-                                    className='card-primary-link'
-                                    href={albumHref(album.id, sourcePath)}
-                                    id={`album-${album.id}`}
-                                    aria-labelledby={`album-${album.id} editions-${album.id}`}
-                                >
-                                    <strong>{album.title}</strong>
-                                    <span className='sr-only'>
-                                        {' '}
-                                        {album.artist}
+        <>
+            {formatFilterControl}
+            <ul
+                ref={listRef}
+                className='results collection-grid'
+                aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
+            >
+                {[...grouped.values()].map((entries) => {
+                    const album = entries[0]!;
+                    return (
+                        <li key={album.id}>
+                            <div
+                                className='album-card collection-card clickable-card'
+                                onClick={(event) => {
+                                    if (isCardInteractiveTarget(event.target))
+                                        return;
+                                    router.push(
+                                        albumHref(album.id, sourcePath),
+                                    );
+                                }}
+                            >
+                                <AlbumArtwork
+                                    id={album.id}
+                                    transition
+                                    edition={album.editionId ?? 'standard'}
+                                />
+                                <div className='collection-card-details'>
+                                    <Link
+                                        className='card-primary-link'
+                                        href={albumHref(album.id, sourcePath)}
+                                        id={`album-${album.id}`}
+                                        aria-labelledby={`album-${album.id} editions-${album.id}`}
+                                    >
+                                        <strong>{album.title}</strong>
+                                        <span className='sr-only'>
+                                            {' '}
+                                            {album.artist}
+                                        </span>
+                                    </Link>
+                                    <span className='muted block'>
+                                        <ArtistCredits
+                                            credits={album.credits}
+                                            fallback={album.artist}
+                                        />
+                                        {album.year ? ` · ${album.year}` : ''}
                                     </span>
-                                </Link>
-                                <span className='muted block'>
-                                    <ArtistCredits
-                                        credits={album.credits}
-                                        fallback={album.artist}
-                                    />
-                                    {album.year ? ` · ${album.year}` : ''}
-                                </span>
-                                <div
-                                    className='collection-editions'
-                                    id={`editions-${album.id}`}
-                                >
-                                    {entries.map((entry) => (
-                                        <div
-                                            key={entry.editionId ?? 'standard'}
-                                        >
-                                            {entry.editionName || 'Standard'} ·{' '}
-                                            {entry.formats.length === 0
-                                                ? wishlist
-                                                    ? 'Any format'
-                                                    : 'Unknown format'
-                                                : entry.formats
-                                                      .map(
-                                                          (format) =>
-                                                              formatLabels[
-                                                                  format
-                                                              ],
-                                                      )
-                                                      .join(', ')}
-                                        </div>
-                                    ))}
+                                    <div
+                                        className='collection-editions'
+                                        id={`editions-${album.id}`}
+                                    >
+                                        {entries.map((entry) => (
+                                            <div
+                                                key={
+                                                    entry.editionId ??
+                                                    'standard'
+                                                }
+                                            >
+                                                {entry.editionName ||
+                                                    'Standard'}
+                                                {wishlist && (
+                                                    <>
+                                                        {' · '}
+                                                        {entry.formats
+                                                            .length === 0
+                                                            ? 'Any format'
+                                                            : entry.formats
+                                                                  .map(
+                                                                      (
+                                                                          format,
+                                                                      ) =>
+                                                                          formatLabels[
+                                                                              format
+                                                                          ],
+                                                                  )
+                                                                  .join(', ')}
+                                                    </>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </li>
-                );
-            })}
-        </ul>
+                        </li>
+                    );
+                })}
+            </ul>
+        </>
     );
 }

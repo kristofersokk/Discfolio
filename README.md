@@ -191,8 +191,10 @@ artwork. Migration `009-create-edition-collection-model`
 adds the Edition, Copy, and Wishlist selection tables and removes personal
 released-Format evidence. Catalog Release Formats remain independent of owned
 Copies.
-Apply migrations through `010-release-discovery-freshness` to existing
-databases before using this version. Existing Library and Wishlist entries are
+Apply migrations through `011-persist-artwork-independently` to existing
+databases before using this version. Migration 011 preserves cached images
+while decoupling them from saved Albums so artwork remains available after
+collection removal. Existing Library and Wishlist entries are
 shown in the editor and move to the normalized tables only when their list is
 explicitly saved.
 

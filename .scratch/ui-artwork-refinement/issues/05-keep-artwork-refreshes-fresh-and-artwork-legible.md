@@ -6,7 +6,7 @@
 
 **Blocked by:** 04: Serve and persist artwork through Discfolio.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Apply a one-week browser cache policy to successful artwork responses without treating error responses as successful artwork.
 - [ ] Make a successful explicit refresh display the new artwork immediately, including after navigation and reload, while retaining the existing saved-Album refresh workflow.

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tabs } from '@base-ui/react/tabs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -202,118 +203,123 @@ export function AlbumSearch() {
         void search(0);
     }
 
+    function selectSearchType(next: 'album' | 'artist') {
+        if (tab === next) return;
+        invalidate();
+        if (next === 'album') {
+            if (!advanced) setQuery(artistQuery);
+        } else {
+            setArtistQuery(advanced ? artist : query);
+        }
+        setTab(next);
+    }
+
     return (
         <>
-            <div
-                className='search-actions search-types'
-                role='group'
-                aria-label='Search type'
+            <Tabs.Root
+                className='segmented-tabs search-tabs'
+                value={tab}
+                onValueChange={(value) => {
+                    if (value === 'album' || value === 'artist')
+                        selectSearchType(value);
+                }}
             >
-                <button
-                    type='button'
-                    className='button secondary-button'
-                    aria-pressed={tab === 'album'}
-                    onClick={() => {
-                        if (tab === 'album') return;
-                        invalidate();
-                        if (!advanced) setQuery(artistQuery);
-                        setTab('album');
-                    }}
+                <Tabs.List
+                    className='segmented-tabs-list'
+                    aria-label='Search type'
+                    activateOnFocus
                 >
-                    Album
-                </button>
-                <button
-                    type='button'
-                    className='button secondary-button'
-                    aria-pressed={tab === 'artist'}
-                    onClick={() => {
-                        if (tab === 'artist') return;
-                        invalidate();
-                        setArtistQuery(advanced ? artist : query);
-                        setTab('artist');
-                    }}
-                >
-                    Artist
-                </button>
-            </div>
-            <form className='search-form' onSubmit={submit}>
-                {tab === 'artist' ? (
-                    <div className='search-field'>
-                        <label htmlFor='artist-query'>Artist name</label>
-                        <input
-                            id='artist-query'
-                            value={artistQuery}
-                            maxLength={200}
-                            onChange={(event) => {
-                                invalidate();
-                                setArtistQuery(event.target.value);
-                            }}
-                        />
-                    </div>
-                ) : advanced ? (
-                    <>
+                    <Tabs.Tab className='segmented-tabs-tab' value='album'>
+                        Album
+                    </Tabs.Tab>
+                    <Tabs.Tab className='segmented-tabs-tab' value='artist'>
+                        Artist
+                    </Tabs.Tab>
+                </Tabs.List>
+                <form className='search-form' onSubmit={submit}>
+                    <Tabs.Panel className='segmented-tabs-panel' value='artist'>
                         <div className='search-field'>
-                            <label htmlFor='artist'>Artist</label>
+                            <label htmlFor='artist-query'>Artist name</label>
                             <input
-                                id='artist'
-                                value={artist}
+                                id='artist-query'
+                                value={artistQuery}
                                 maxLength={200}
                                 onChange={(event) => {
                                     invalidate();
-                                    setArtist(event.target.value);
+                                    setArtistQuery(event.target.value);
                                 }}
                             />
                         </div>
-                        <div className='search-field'>
-                            <label htmlFor='album'>Album</label>
-                            <input
-                                id='album'
-                                value={album}
-                                maxLength={200}
-                                onChange={(event) => {
-                                    invalidate();
-                                    setAlbum(event.target.value);
-                                }}
-                            />
-                        </div>
-                    </>
-                ) : (
-                    <div className='search-field'>
-                        <label htmlFor='query'>Artist or album</label>
-                        <input
-                            id='query'
-                            value={query}
-                            maxLength={200}
-                            placeholder='e.g. radio kid'
-                            onChange={(event) => {
-                                invalidate();
-                                setQuery(event.target.value);
-                            }}
-                        />
-                    </div>
-                )}
-                <div className='search-actions'>
-                    <Button
-                        className='button h-auto text-base'
-                        type='submit'
-                        disabled={!hasTerms}
-                    >
-                        Search
-                    </Button>
-                    {tab === 'album' && (
-                        <button
-                            className='button secondary-button'
-                            type='button'
-                            onClick={() => {
-                                invalidate();
-                                setAdvanced(!advanced);
-                            }}
+                    </Tabs.Panel>
+                    <Tabs.Panel className='segmented-tabs-panel' value='album'>
+                        {advanced ? (
+                            <>
+                                <div className='search-field'>
+                                    <label htmlFor='artist'>Artist</label>
+                                    <input
+                                        id='artist'
+                                        value={artist}
+                                        maxLength={200}
+                                        onChange={(event) => {
+                                            invalidate();
+                                            setArtist(event.target.value);
+                                        }}
+                                    />
+                                </div>
+                                <div className='search-field'>
+                                    <label htmlFor='album'>Album</label>
+                                    <input
+                                        id='album'
+                                        value={album}
+                                        maxLength={200}
+                                        onChange={(event) => {
+                                            invalidate();
+                                            setAlbum(event.target.value);
+                                        }}
+                                    />
+                                </div>
+                            </>
+                        ) : (
+                            <div className='search-field'>
+                                <label htmlFor='query'>Artist or album</label>
+                                <input
+                                    id='query'
+                                    value={query}
+                                    maxLength={200}
+                                    placeholder='e.g. radio kid'
+                                    onChange={(event) => {
+                                        invalidate();
+                                        setQuery(event.target.value);
+                                    }}
+                                />
+                            </div>
+                        )}
+                    </Tabs.Panel>
+                    <div className='search-actions'>
+                        <Button
+                            className='button h-auto text-base'
+                            type='submit'
+                            disabled={!hasTerms}
                         >
-                            {advanced ? 'Use simple search' : 'Advanced search'}
-                        </button>
-                    )}
-                </div>
-            </form>
+                            Search
+                        </Button>
+                        {tab === 'album' && (
+                            <button
+                                className='button secondary-button'
+                                type='button'
+                                onClick={() => {
+                                    invalidate();
+                                    setAdvanced(!advanced);
+                                }}
+                            >
+                                {advanced
+                                    ? 'Use simple search'
+                                    : 'Advanced search'}
+                            </button>
+                        )}
+                    </div>
+                </form>
+            </Tabs.Root>
 
             <div className='search-status' role='status' aria-live='polite'>
                 {status === 'idle' &&

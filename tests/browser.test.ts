@@ -20,6 +20,7 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -339,7 +340,12 @@ test(
                                       album(10, 'Another album'),
                                       {
                                           ...album(1, 'Kid A'),
-                                          formats: wishlist ? [] : ['vinyl'],
+                                          formats: wishlist
+                                              ? []
+                                              : ['vinyl', 'cd'],
+                                          ...(wishlist
+                                              ? {}
+                                              : { hasUnknownFormat: true }),
                                       },
                                       {
                                           ...album(1, 'Kid A'),
@@ -354,6 +360,7 @@ test(
                                               'AnExtraordinarilyLongUnbrokenAlbumTitleToTestNarrowScreens',
                                           ),
                                           artist: 'AnExtraordinarilyLongUnbrokenArtistName',
+                                          formats: ['digital'],
                                           credits: [
                                               {
                                                   id: id(91),
@@ -483,7 +490,7 @@ test(
                 document.body.style.zoom = '';
             });
             for (const [path, list] of [
-                ['/?format=cd', 'Library'],
+                ['/?format=all', 'Library'],
                 ['/wishlist?view=compact', 'Wishlist'],
             ] as const) {
                 await page.setViewportSize({ width: 1280, height: 900 });
@@ -549,12 +556,19 @@ test(
                 await page.emulateMedia({ reducedMotion: 'no-preference' });
                 assert.match(
                     await cards.nth(0).innerText(),
-                    /Another album.*Radiohead.*2000.*Standard · CD/su,
+                    list === 'Wishlist'
+                        ? /Another album.*Radiohead.*2000.*Standard · CD/su
+                        : /Another album.*Radiohead.*2000.*Standard/su,
                 );
                 assert.match(
                     await cards.nth(1).innerText(),
                     wishlistFormat(list),
                 );
+                if (list === 'Library')
+                    assert.doesNotMatch(
+                        await cards.nth(1).innerText(),
+                        /Vinyl\/LP|Digital|CD|Unknown format/su,
+                    );
                 assert.match(
                     await cards.nth(2).innerText(),
                     /AnExtraordinarilyLongUnbrokenAlbumTitle.*AnExtraordinarilyLongUnbrokenArtistName/su,
@@ -636,6 +650,11 @@ test(
                 page.once('dialog', (dialog) => dialog.accept());
                 await page.keyboard.press('Escape');
                 await owned.waitFor({ state: 'hidden' });
+                await page.waitForFunction(
+                    () =>
+                        document.activeElement?.getAttribute('aria-label') ===
+                        'Album actions',
+                );
                 assert.equal(
                     await page
                         .getByLabel('Album actions')
@@ -643,6 +662,11 @@ test(
                             (element) => element === document.activeElement,
                         ),
                     true,
+                    await page.evaluate(
+                        () =>
+                            (document.activeElement as HTMLElement | null)
+                                ?.outerHTML ?? 'no focused element',
+                    ),
                 );
                 await page.goto(`${base}${path}`);
                 await cards.nth(1).waitFor();
@@ -689,7 +713,9 @@ test(
                     .getByText('List unavailable. Please retry.')
                     .waitFor();
                 state = 'empty';
-                await page.getByRole('button', { name: 'Retry' }).click();
+                await page
+                    .getByRole('button', { name: 'Retry', exact: true })
+                    .click();
                 await page
                     .getByRole('heading', {
                         name: `Your ${list.toLowerCase()} is empty`,
@@ -716,6 +742,93 @@ test(
                 await page.waitForURL('**/search');
             }
             state = 'data';
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(base);
+            const formatFilter = page.getByLabel('Format', { exact: true });
+            await formatFilter.waitFor();
+            assert.deepEqual(
+                await formatFilter.locator('option').allTextContents(),
+                ['All formats', 'Vinyl/LP', 'CD', 'Digital', 'Unknown'],
+            );
+            await formatFilter.selectOption('cd');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'cd',
+            );
+            assert.equal(await formatFilter.inputValue(), 'cd');
+            const libraryCards = page
+                .getByRole('list', { name: 'Library albums' })
+                .getByRole('listitem');
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 2,
+            );
+            await libraryCards.nth(1).waitFor();
+            assert.equal(await libraryCards.count(), 2);
+            assert.equal(await libraryCards.getByText('Kid A').count(), 1);
+            assert.equal(await libraryCards.getByText('Deluxe').count(), 0);
+            await navigation
+                .getByRole('link', {
+                    name: 'Library',
+                    description: '3 albums',
+                })
+                .waitFor();
+            await formatFilter.selectOption('unknown');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'unknown',
+            );
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 1,
+            );
+            assert.equal(await libraryCards.count(), 1);
+            assert.equal(await libraryCards.getByText('Kid A').count(), 1);
+            assert.equal(await libraryCards.getByText('Deluxe').count(), 0);
+            await page.goBack();
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'cd',
+            );
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 2,
+            );
+            assert.equal(await formatFilter.inputValue(), 'cd');
+            await page.goBack();
+            await page.waitForURL((url) => !url.searchParams.has('format'));
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 3,
+            );
+            assert.equal(await formatFilter.inputValue(), 'all');
+            assert.equal(await libraryCards.count(), 3);
+            await page.goto(`${base}/?format=cassette`);
+            await page
+                .getByRole('heading', { name: 'No albums match this format' })
+                .waitFor();
+            assert.equal(await formatFilter.inputValue(), 'cassette');
+            await page
+                .getByRole('button', { name: 'Show all formats' })
+                .click();
+            await page.waitForURL(base);
+            assert.equal(await libraryCards.count(), 3);
+            await page.goto(`${base}/wishlist`);
+            assert.equal(
+                await page.getByLabel('Format', { exact: true }).count(),
+                0,
+            );
+            assert.match(
+                await page
+                    .getByRole('list', { name: 'Wishlist albums' })
+                    .innerText(),
+                /Standard · Any format.*Deluxe · Digital/su,
+            );
             await page.route('**/api/albums/*/artwork?*', (route) =>
                 route.fulfill({ status: 503 }),
             );
@@ -985,7 +1098,7 @@ test(
 function wishlistFormat(list: 'Library' | 'Wishlist') {
     return list === 'Wishlist'
         ? /Kid A.*Radiohead.*2000.*Standard · Any format.*Deluxe · Digital/su
-        : /Kid A.*Radiohead.*2000.*Standard · Vinyl\/LP.*Deluxe · Digital/su;
+        : /Kid A.*Radiohead.*2000.*Standard.*Deluxe/su;
 }
 
 test(
@@ -1028,7 +1141,9 @@ test(
                 if (
                     artworkOffline ||
                     (url.pathname.includes('/release/') &&
-                        !releaseArtworkAvailable)
+                        !releaseArtworkAvailable) ||
+                    (url.pathname.includes('/release-group/') &&
+                        url.pathname.includes(id(2)))
                 ) {
                     response.writeHead(404).end();
                 } else {
@@ -1271,6 +1386,10 @@ test(
                             name: '010-release-discovery-freshness',
                             class: Migration010ReleaseDiscoveryFreshness,
                         },
+                        {
+                            name: '011-persist-artwork-independently',
+                            class: Migration011PersistArtworkIndependently,
+                        },
                     ],
                 },
             });
@@ -1325,14 +1444,7 @@ test(
             await context.route('**/*', async (route) => {
                 const url = new URL(route.request().url());
                 if (url.hostname === 'coverartarchive.org') {
-                    if (url.pathname.includes(id(2)))
-                        await route.fulfill({ status: 404 });
-                    else
-                        await route.fulfill({
-                            status: 200,
-                            contentType: 'image/png',
-                            body: pixel,
-                        });
+                    throw new Error('Artwork requests must use Discfolio.');
                 } else if (url.origin === base) {
                     await route.continue();
                 } else {
@@ -1573,11 +1685,16 @@ test(
                         await visible(page, 'button', 'Advanced search')
                     ).click();
                     await page
-                        .getByLabel('Artist', { exact: true })
+                        .getByRole('textbox', {
+                            name: 'Artist',
+                            exact: true,
+                        })
                         .fill('radio');
-                    await page.getByLabel('Album', { exact: true }).fill('kid');
                     await page
-                        .getByLabel('Album', { exact: true })
+                        .getByRole('textbox', { name: 'Album', exact: true })
+                        .fill('kid');
+                    await page
+                        .getByRole('textbox', { name: 'Album', exact: true })
                         .press('Enter');
                     await page
                         .getByText('Live album', { exact: true })
@@ -1758,9 +1875,7 @@ test(
                         })
                         .waitFor();
                     await page.goto(base);
-                    await page
-                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
-                        .waitFor();
+                    await page.getByRole('link', { name: /Kid A/u }).waitFor();
 
                     await stopApp(child!, () => logs);
                     child = startApp();
@@ -1769,9 +1884,7 @@ test(
                     failures = 50;
                     failureStatus = 500;
                     await page.goto(base);
-                    await page
-                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
-                        .click();
+                    await page.getByRole('link', { name: /Kid A/u }).click();
                     await visible(page, 'heading', 'Kid A');
                     await openStandard(page, 'Library');
                     await owned.getByLabel('Vinyl/LP').uncheck();
@@ -2607,6 +2720,12 @@ test(
                         await (await page.request.get(artworkUrl)).body(),
                         pixel,
                     );
+                    const heroArtwork = page.locator(
+                        '.album-hero .album-art img',
+                    );
+                    await heroArtwork.waitFor();
+                    const originalArtwork =
+                        await heroArtwork.getAttribute('src');
                     refreshedAlbum = true;
                     refreshedRelease = true;
                     updatedArtwork = true;
@@ -2690,6 +2809,31 @@ test(
                     assert.deepEqual(
                         await (await page.request.get(artworkUrl)).body(),
                         editionPixel,
+                    );
+                    await page.waitForFunction(
+                        (previous) =>
+                            document
+                                .querySelector('.album-hero .album-art img')
+                                ?.getAttribute('src') !== previous &&
+                            !!document.querySelector(
+                                '.album-hero .album-art img',
+                            ),
+                        originalArtwork,
+                    );
+                    const refreshedArtwork =
+                        await heroArtwork.getAttribute('src');
+                    await page.reload();
+                    await heroArtwork.waitFor();
+                    assert.equal(
+                        await heroArtwork.getAttribute('src'),
+                        refreshedArtwork,
+                    );
+                    await page.goto(base + '/wishlist');
+                    await page.goto(base + '/albums/' + albumId);
+                    await heroArtwork.waitFor();
+                    assert.equal(
+                        await heroArtwork.getAttribute('src'),
+                        refreshedArtwork,
                     );
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(
@@ -2913,18 +3057,18 @@ test(
                 },
             );
             await t.test(
-                'saved album artwork remains available offline while an Edition is collected',
+                'unsaved artwork remains available offline after an Edition is collected',
                 async () => {
                     const albumId = id(3);
                     const artworkUrl =
                         base + '/api/albums/' + albumId + '/artwork';
                     assert.equal(
                         (await page.request.get(artworkUrl)).status(),
-                        404,
+                        200,
                     );
                     assert.equal(
                         artworkRequests.some((path) => path.includes(albumId)),
-                        false,
+                        true,
                     );
                     await page.goto(base + '/albums/' + albumId);
                     await visible(page, 'heading', 'Live album');
