@@ -36,5 +36,8 @@ claimed pending review.
 The isolated full suite passed 53 tests; the additional browser-server isolation
 tests passed separately. The production build and standalone check passed.
 Repository-wide formatting remains blocked by the existing issue 13. Ticket 12
-remains claimed pending integration of Ticket 11, subsequent verification, and
-the required issue review.
+remains claimed pending the required issue review and accessibility spot-check.
+Ticket 11 was merged from integration commit
+`2e7ae7e6a8e3ddf5e0519629f180091d10fbb5d79ba1a193ee141b10e076d6f9`;
+the affected browser tests, build, lint, typecheck, and standalone check passed
+after the merge.
