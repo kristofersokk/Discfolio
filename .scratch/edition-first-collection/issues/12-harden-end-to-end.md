@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Complete focused integration and browser verification for
 the Edition-first collection workflows. The final ticket proves persistence,
@@ -12,17 +12,29 @@ behavior, and normal application deployment checks.
 **Blocked by:** 05: Discover Releases on Album visits, 06: Make Release cache freshness predictable, 07: Present Editions and Releases Edition-first, 08: Add scoped Album and Edition actions, 09: Keep sidebar counts stable, 10: Add artwork and page transitions
 
 - [ ] Browser workflows cover Edition, exact-Release, Format, confirmation,
-  tabs, cache, offline, counts, accessibility, and scoped editing behavior.
+      tabs, cache, offline, counts, accessibility, and scoped editing behavior.
 - [ ] Database integration tests cover Copy multiplicity, independent wishes,
-  Unclassified and unknown-Format Releases, refresh omissions, corrections,
-  partial discovery, cache freshness, and failures.
+      Unclassified and unknown-Format Releases, refresh omissions, corrections,
+      partial discovery, cache freshness, and failures.
 - [ ] Release date sorting covers complete, partial, missing, tied, and
-  unparseable dates.
+      unparseable dates.
 - [ ] Multi-Format and Unknown tabs do not duplicate or misclassify selections.
 - [ ] Unrelated edits protect hidden multiple Copies.
 - [ ] Isolated reset and append-only migration checks prove normal startup and
-  refresh are not destructive.
+      refresh are not destructive.
 - [ ] Tests use temporary storage and controlled catalog responses, never a
-  developer database or live catalog service.
+      developer database or live catalog service.
 - [ ] Build, lint, format, typecheck, tests, and applicable standalone checks
-  pass.
+      pass.
+
+## Comments
+
+Claimed against the requested integration base through Ticket 09. Ticket 10's
+implementation is an ancestor of that base, although its tracker status remains
+claimed pending review.
+
+The isolated full suite passed 53 tests; the additional browser-server isolation
+tests passed separately. The production build and standalone check passed.
+Repository-wide formatting remains blocked by the existing issue 13. Ticket 12
+remains claimed pending integration of Ticket 11, subsequent verification, and
+the required issue review.

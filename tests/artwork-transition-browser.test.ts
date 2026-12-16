@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
@@ -18,7 +18,10 @@ test(
         const port = address.port;
         await new Promise<void>((done) => listener.close(() => done()));
         const base = `http://127.0.0.1:${port}`;
-        const fontMock = resolve(`.transition-test-font-${process.pid}.cjs`);
+        const directory = await mkdtemp(
+            resolve('.scratch', 'transition-browser-'),
+        );
+        const fontMock = resolve(directory, 'fonts.cjs');
         await writeFile(
             fontMock,
             `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
@@ -33,13 +36,20 @@ test(
                     PORT: String(port),
                     NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
+                    DISCFOLIO_CONFIG_DIR: directory,
+                    DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                    DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
+                    TEMP: directory,
+                    TMP: directory,
                 },
                 stdio: 'ignore',
             },
         );
         let browser: Browser | undefined;
         try {
-            browser = await chromium.launch();
+            browser = await chromium.launch({
+                env: { ...process.env, TEMP: directory, TMP: directory },
+            });
             const page = await browser.newPage();
             await page.addInitScript(() => {
                 const start = document.startViewTransition.bind(document);
@@ -286,7 +296,7 @@ test(
                 app.kill();
                 await exited;
             }
-            await rm(fontMock, { force: true });
+            await rm(directory, { recursive: true, force: true });
         }
     },
 );

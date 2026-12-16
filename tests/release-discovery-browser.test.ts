@@ -39,6 +39,11 @@ test(
                     PORT: String(port),
                     NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
+                    DISCFOLIO_CONFIG_DIR: directory,
+                    DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                    DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
+                    TEMP: directory,
+                    TMP: directory,
                 },
                 stdio: ['ignore', 'pipe', 'pipe'],
             },
@@ -65,7 +70,9 @@ test(
                     break;
                 await new Promise((resolve) => setTimeout(resolve, 250));
             }
-            browser = await chromium.launch();
+            browser = await chromium.launch({
+                env: { ...process.env, TEMP: directory, TMP: directory },
+            });
             const page = await browser.newPage();
             const id = '00000000-0000-4000-8000-000000000001';
             const release = (number: number, title: string) => ({
@@ -156,6 +163,16 @@ test(
                                     {
                                         ...release(10, 'Z unknown'),
                                         date: 'not-a-date',
+                                        formats: [],
+                                    },
+                                    {
+                                        ...release(18, 'Invalid leap day'),
+                                        date: '2021-02-29',
+                                        formats: [],
+                                    },
+                                    {
+                                        ...release(19, 'Valid leap day'),
+                                        date: '2000-02-29',
                                         formats: [],
                                     },
                                     {
@@ -374,7 +391,9 @@ test(
                 'A tied',
                 'B tied',
                 'Year only',
+                'Valid leap day',
                 'Cached release',
+                'Invalid leap day',
                 'Z unknown',
             ]);
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
@@ -410,7 +429,11 @@ test(
             await section
                 .getByText('A tied', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['Z unknown']);
+            assert.deepEqual(await cachedTitles(), [
+                'Valid leap day',
+                'Invalid leap day',
+                'Z unknown',
+            ]);
             await section
                 .getByRole('tab', { name: 'All', exact: true })
                 .click();
