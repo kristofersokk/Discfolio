@@ -1,8 +1,12 @@
 import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { editionSelectionsChangeSchema } from '../../../../../library/schemas.ts';
+import {
+    editionSelectionsChangeSchema,
+    scopedCollectionRemovalSchema,
+} from '../../../../../library/schemas.ts';
 import {
     listEditionSelections,
     saveEditionSelections,
+    removeScopedCollection,
 } from '../../../../../library/selections.ts';
 import { LibraryError } from '../../../../../library/store.ts';
 
@@ -25,6 +29,40 @@ export async function GET(
         console.error('Edition selections loading failed:', error);
         return Response.json(
             { error: 'Edition selections could not be loaded. Please retry.' },
+            { status: 500 },
+        );
+    }
+}
+
+export async function DELETE(
+    request: Request,
+    { params }: Context,
+): Promise<Response> {
+    const id = albumIdSchema.safeParse((await params).id);
+    if (!id.success)
+        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
+    let body: unknown;
+    try {
+        body = await request.json();
+    } catch {
+        return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+    }
+    const change = scopedCollectionRemovalSchema.safeParse(body);
+    if (!change.success)
+        return Response.json({ error: 'Invalid removal.' }, { status: 400 });
+    try {
+        return Response.json(
+            await removeScopedCollection(id.data, change.data),
+        );
+    } catch (error) {
+        if (error instanceof LibraryError)
+            return Response.json(
+                { error: error.message },
+                { status: error.status },
+            );
+        console.error('Scoped collection removal failed:', error);
+        return Response.json(
+            { error: 'Removal failed. Please retry.' },
             { status: 500 },
         );
     }
