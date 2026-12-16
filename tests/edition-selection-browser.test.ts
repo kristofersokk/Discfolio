@@ -6,11 +6,44 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '../src/db/config.ts';
 
+async function holdGetRequest(page: Page, url: string) {
+    let releaseRequest: (() => void) | undefined;
+    let resolveStarted: (() => void) | undefined;
+    let resolveContinued: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+        resolveStarted = resolve;
+    });
+    const continued = new Promise<void>((resolve) => {
+        resolveContinued = resolve;
+    });
+    await page.route(url, async (route) => {
+        if (route.request().method() !== 'GET') {
+            await route.continue();
+            return;
+        }
+        resolveStarted?.();
+        await new Promise<void>((resolve) => {
+            releaseRequest = resolve;
+        });
+        await route.continue();
+        resolveContinued?.();
+    });
+    return {
+        started,
+        async release() {
+            const intercepted = releaseRequest !== undefined;
+            releaseRequest?.();
+            if (intercepted) await continued;
+            await page.unroute(url);
+        },
+    };
+}
+
 test(
-    'Edition-first picker keeps selections unsaved until confirmation and supports any-format wishes',
+    'Edition selections keep sidebar counts distinct and stable across navigation',
     { timeout: 120_000 },
     async () => {
         const directory = mkdtempSync(
@@ -137,13 +170,80 @@ test(
                     .length,
                 2,
             );
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
-            await dialog.getByLabel('Deluxe').check();
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
-            await dialog.waitFor({ state: 'hidden' });
+            await page
+                .getByRole('link', { name: 'Library', description: '1 album' })
+                .waitFor();
+            await page
+                .getByRole('link', {
+                    name: 'Wishlist',
+                    description: '0 albums',
+                })
+                .waitFor();
+            const delayedNavigationCount = await holdGetRequest(
+                page,
+                '**/api/library',
+            );
+            try {
+                await page
+                    .getByRole('navigation', { name: 'Main navigation' })
+                    .getByRole('link', { name: 'Wishlist' })
+                    .click();
+                await page.waitForURL('**/wishlist');
+                await page
+                    .getByRole('heading', { name: 'Your wishlist is empty' })
+                    .waitFor();
+                const libraryLink = page.getByRole('link', {
+                    name: 'Library',
+                    description: '1 album',
+                });
+                assert.equal(await libraryLink.count(), 1);
+                assert.equal(
+                    await libraryLink.getByText('1', { exact: true }).count(),
+                    1,
+                );
+            } finally {
+                await delayedNavigationCount.release();
+            }
+            await page.goto(`${base}/albums/${id}`);
+            await page
+                .getByRole('link', { name: 'Library', description: '1 album' })
+                .waitFor();
+            await page
+                .getByRole('link', {
+                    name: 'Wishlist',
+                    description: '0 albums',
+                })
+                .waitFor();
+            const delayedMembershipRefresh = await holdGetRequest(
+                page,
+                '**/api/library',
+            );
+            try {
+                await page.getByLabel('Album actions').click();
+                await page
+                    .getByRole('button', { name: 'Manage Wishlist' })
+                    .click();
+                await dialog.getByLabel('Deluxe').check();
+                await dialog
+                    .getByRole('button', { name: 'Save selections' })
+                    .click();
+                await dialog.waitFor({ state: 'hidden' });
+                await delayedMembershipRefresh.started;
+                assert.equal(
+                    await page
+                        .getByRole('link', {
+                            name: 'Library',
+                            description: '1 album',
+                        })
+                        .count(),
+                    1,
+                );
+            } finally {
+                await delayedMembershipRefresh.release();
+            }
+            await page
+                .getByRole('link', { name: 'Wishlist', description: '1 album' })
+                .waitFor();
             const wished = await (
                 await page.request.get(`${base}/api/wishlist`)
             ).json();
@@ -296,6 +396,12 @@ test(
                     .length,
                 2,
             );
+            await page
+                .getByRole('link', { name: 'Library', description: '1 album' })
+                .waitFor();
+            await page
+                .getByRole('link', { name: 'Wishlist', description: '1 album' })
+                .waitFor();
             await page.getByLabel('Deluxe Edition actions').click();
             await page
                 .getByRole('button', {
@@ -328,11 +434,17 @@ test(
                 await (await page.request.get(`${base}/api/library`)).json(),
                 [],
             );
+            await page
+                .getByRole('link', { name: 'Library', description: '0 albums' })
+                .waitFor();
             assert.equal(
                 (await (await page.request.get(`${base}/api/wishlist`)).json())
                     .length,
                 2,
             );
+            await page
+                .getByRole('link', { name: 'Wishlist', description: '1 album' })
+                .waitFor();
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

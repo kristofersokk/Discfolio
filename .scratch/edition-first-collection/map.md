@@ -14,6 +14,10 @@ implementation tickets. Statuses follow the local issue tracker workflow.
   removes personal released-Format evidence, and documents the explicit reset.
   See the [ticket 01 answer](./issues/01-establish-collection-model.md#answer).
 
+- Ticket 09 preserves distinct-Album sidebar counts across navigation and
+  successful collection changes without collapsing loading, error, and zero.
+  See the [ticket 09 answer](./issues/09-stabilize-sidebar-counts.md#answer).
+
 ## Tickets
 
 | Ticket                                                 | Title                                             | Type           | Blocked by             | Status          |
@@ -26,7 +30,7 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 | [06](./issues/06-cache-release-discovery.md)           | Make Release cache freshness predictable          | implementation | 05                     | claimed         |
 | [07](./issues/07-present-editions-and-releases.md)     | Present Editions and Releases Edition-first       | implementation | 02, 05                 | ready-for-agent |
 | [08](./issues/08-add-scoped-collection-actions.md)     | Add scoped Album and Edition actions              | implementation | 03, 04                 | claimed         |
-| [09](./issues/09-stabilize-sidebar-counts.md)          | Keep sidebar counts stable                        | implementation | 02, 08                 | ready-for-agent |
+| [09](./issues/09-stabilize-sidebar-counts.md)          | Keep sidebar counts stable                        | implementation | 02, 08                 | resolved        |
 | [10](./issues/10-add-artwork-transitions.md)           | Add artwork and page transitions                  | implementation | 07                     | claimed         |
 | [11](./issues/11-complete-responsive-accessibility.md) | Complete accessibility and responsive behavior    | implementation | 07, 08, 09, 10         | ready-for-agent |
 | [12](./issues/12-harden-end-to-end.md)                 | Harden and verify end-to-end behavior             | implementation | 05, 06, 07, 08, 09, 10 | ready-for-agent |

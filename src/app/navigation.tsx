@@ -69,10 +69,6 @@ export function Navigation() {
             controller?.abort();
             const requestController = new AbortController();
             controller = requestController;
-            setCounts({
-                library: { status: 'loading' },
-                wishlist: { status: 'loading' },
-            });
             for (const list of ['library', 'wishlist'] as const) {
                 void (async () => {
                     try {
@@ -118,7 +114,7 @@ export function Navigation() {
                 refresh,
             );
         };
-    }, [pathname]);
+    }, []);
 
     return (
         <aside className='sidebar'>
