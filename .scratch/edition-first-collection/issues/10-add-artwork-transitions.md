@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **What to build:** Animate matching Album artwork from the actual clicked card
 into the Album detail view, with a matching return transition where possible,
@@ -11,9 +11,15 @@ motion must receive ordinary navigation behavior.
 
 **Blocked by:** 07: Present Editions and Releases Edition-first
 
-- [ ] Matching clicked Album artwork transitions into the detail view.
-- [ ] Matching artwork transitions back when a matching element is available.
-- [ ] Page content transitions alongside artwork navigation where supported.
-- [ ] Reduced-motion preferences disable or reduce transitions.
-- [ ] Unsupported browsers use ordinary navigation.
-- [ ] Navigation remains usable if a matching artwork element is unavailable.
+- [x] Matching clicked Album artwork transitions into the detail view.
+- [x] Matching artwork transitions back when a matching element is available.
+- [x] Page content transitions alongside artwork navigation where supported.
+- [x] Reduced-motion preferences disable or reduce transitions.
+- [x] Unsupported browsers use ordinary navigation.
+- [x] Navigation remains usable if a matching artwork element is unavailable.
+
+## Comments
+
+Implementation and focused Chromium checks are complete. Independent
+standards and specification review remains pending before resolution. Browser
+Back/Forward navigation remains unanimated, as documented by Next.js.
