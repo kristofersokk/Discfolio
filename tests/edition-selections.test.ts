@@ -316,6 +316,78 @@ test('Edition selections require explicit valid Library formats and persist inde
                 .execute('select count(*) as count from wishlist_selections'),
             [{ count: 2 }],
         );
+        assert.equal(
+            (
+                await save({
+                    list: 'wishlist',
+                    selections: [
+                        { name: null, formats: [] },
+                        { name: 'Anniversary', formats: ['cd'] },
+                    ],
+                })
+            ).status,
+            200,
+        );
+        await orm.em
+            .getConnection()
+            .execute(
+                "create trigger reject_wish_removal before delete on wishlist_selections begin select raise(abort, 'storage failure'); end",
+            );
+        assert.equal(
+            (
+                await save({
+                    list: 'library',
+                    selections: [
+                        {
+                            name: null,
+                            formats: ['cd', 'digital'],
+                            removeWish: true,
+                        },
+                        ...remaining,
+                    ],
+                })
+            ).status,
+            500,
+        );
+        const rolledBack = await GET(new Request('http://localhost'), context);
+        const unchanged = (await rolledBack.json()).editions.find(
+            (edition: { name: string | null }) => edition.name === null,
+        );
+        assert.deepEqual(unchanged.libraryFormats, ['cd']);
+        assert.deepEqual(unchanged.wishlistFormats, []);
+        await orm.em
+            .getConnection()
+            .execute('drop trigger reject_wish_removal');
+        assert.equal(
+            (
+                await save({
+                    list: 'library',
+                    selections: [
+                        { name: null, formats: ['cd'], removeWish: true },
+                        ...remaining,
+                    ],
+                })
+            ).status,
+            200,
+        );
+        const afterWishRemoval = await GET(
+            new Request('http://localhost'),
+            context,
+        );
+        const independent = (await afterWishRemoval.json()).editions;
+        assert.equal(
+            independent.find(
+                (edition: { name: string | null }) => edition.name === null,
+            ).wishlistFormats,
+            null,
+        );
+        assert.deepEqual(
+            independent.find(
+                (edition: { name: string | null }) =>
+                    edition.name === 'Anniversary',
+            ).wishlistFormats,
+            ['cd'],
+        );
         const releaseId = '00000000-0000-4000-8000-000000000010';
         await orm.em
             .getConnection()

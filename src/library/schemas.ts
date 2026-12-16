@@ -140,6 +140,7 @@ export const editionSelectionsChangeSchema = z
                 z.object({
                     name: editionNameSchema.nullable(),
                     formats: editionFormatsSchema,
+                    removeWish: z.boolean().optional(),
                 }),
             )
             .max(100),
