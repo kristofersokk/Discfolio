@@ -18,10 +18,9 @@ import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
+import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const evidenceOnly =
-    process.env.DISCFOLIO_BROWSER_CASE === 'released-format-evidence';
 const id = (number: number) =>
     `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
 const group = (
@@ -140,19 +139,6 @@ async function visible(
         .filter({ visible: true });
     await locator.waitFor({ state: 'visible', timeout: 20_000 });
     return locator;
-}
-
-async function isFocused(locator: Locator) {
-    return locator.evaluate((element) => element === document.activeElement);
-}
-
-async function waitForFocus(page: Page, locator: Locator) {
-    const element = await locator.elementHandle();
-    assert.ok(element);
-    await page.waitForFunction(
-        (focusedElement) => document.activeElement === focusedElement,
-        element,
-    );
 }
 
 async function closeActiveDialog(page: Page) {
@@ -322,7 +308,7 @@ test(
             );
             await page.route(`**/api/albums/${id(1)}/editions`, (route) =>
                 route.fulfill({
-                    json: { album: null, userFormats: [], editions: [] },
+                    json: { album: null, editions: [] },
                 }),
             );
             let state: 'loading' | 'error' | 'empty' | 'data' = 'data';
@@ -746,7 +732,7 @@ test(
             );
             await page.route(`**/api/albums/${id(10)}/editions`, (route) =>
                 route.fulfill({
-                    json: { album: null, userFormats: [], editions: [] },
+                    json: { album: null, editions: [] },
                 }),
             );
             await page.route(`**/api/library/${id(10)}`, async (route) => {
@@ -978,9 +964,8 @@ function wishlistFormat(list: 'Library' | 'Wishlist') {
 
 test(
     'album search works in the application with isolated catalog services',
-    { timeout: 360_000, only: evidenceOnly },
+    { timeout: 360_000 },
     async (t) => {
-        if (evidenceOnly) t.runOnly(true);
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-browser-'));
         const project = join(directory, 'app');
         const config = join(directory, 'config');
@@ -1251,6 +1236,10 @@ test(
                         {
                             name: '008-bind-refresh-progress',
                             class: Migration008BindRefreshProgress,
+                        },
+                        {
+                            name: '009-create-edition-collection-model',
+                            class: Migration009CreateEditionCollectionModel,
                         },
                     ],
                 },
@@ -3186,7 +3175,6 @@ test(
                     );
                     assert.deepEqual(await remaining.json(), {
                         album: null,
-                        userFormats: [],
                         editions: [],
                     });
                     assert.equal(requests.length, catalogCount);
@@ -3231,413 +3219,35 @@ test(
                 },
             );
             await t.test(
-                'released-format evidence is independent and editable offline',
-                { only: evidenceOnly },
+                'personal released-format evidence is no longer exposed',
                 async () => {
                     await page.goto(`${base}/albums/${id(1)}`);
                     await visible(page, 'heading', 'Kid A');
-                    const evidenceTrigger = page
-                        .getByRole('button', {
-                            name: 'Edit released-format evidence',
-                            exact: true,
-                        })
-                        .first();
-                    await page
-                        .getByText('Known released formats: Unknown')
-                        .waitFor();
-                    await evidenceTrigger.click();
-                    let evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    let evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    assert.equal(
-                        await evidence.getByLabel('Cassette').isDisabled(),
-                        true,
-                    );
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await evidenceDialog.waitFor({ state: 'hidden' });
-                    assert.equal(await evidenceDialog.isVisible(), false);
-                    assert.equal(await isFocused(evidenceTrigger), true);
-                    const owned = page.getByRole('group', {
-                        name: 'Owned formats',
-                    });
-                    await openStandard(page, 'Library');
-                    await owned.getByLabel('CD', { exact: true }).check();
-                    await owned
-                        .getByRole('button', { name: 'Add to Library' })
-                        .click();
-                    await page.getByText('Library updated.').waitFor();
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await page
-                        .getByRole('button', { name: 'Manage Wishlist' })
-                        .click();
-                    const wishlist = page
-                        .getByRole('dialog')
-                        .getByRole('group', { name: 'Desired formats' });
-                    await wishlist.getByLabel('Vinyl/LP').check();
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Add to Wishlist' })
-                        .click();
-                    await page.getByText('Wishlist updated.').waitFor();
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-
-                    await page.setViewportSize({ width: 320, height: 844 });
-                    await page.evaluate(() => {
-                        document.body.style.zoom = '2';
-                    });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await evidenceDialog
-                        .getByText(/missing evidence means unknown/iu)
-                        .waitFor();
-                    await waitForFocus(page, evidence.getByLabel('Vinyl/LP'));
-                    assert.equal(
-                        await isFocused(evidence.getByLabel('Vinyl/LP')),
-                        true,
-                    );
-                    await page.keyboard.press('Shift+Tab');
-                    const closeEvidence = evidenceDialog.getByRole('button', {
-                        name: 'Close',
-                    });
-                    await waitForFocus(page, closeEvidence);
-                    assert.equal(await isFocused(closeEvidence), true);
-                    await page.keyboard.press('Tab');
-                    await waitForFocus(page, evidence.getByLabel('Vinyl/LP'));
-                    assert.equal(
-                        await isFocused(evidence.getByLabel('Vinyl/LP')),
-                        true,
-                    );
-                    await evidence.getByLabel('Cassette').focus();
-                    assert.equal(
-                        await isFocused(evidence.getByLabel('Cassette')),
-                        true,
-                    );
-                    await evidence.getByLabel('Cassette').check();
-                    page.once('dialog', (dialog) => dialog.dismiss());
-                    await page.keyboard.press('Escape');
-                    assert.equal(await evidenceDialog.isVisible(), true);
-                    assert.equal(
-                        await evidence.getByLabel('Cassette').isChecked(),
-                        true,
-                    );
-                    page.once('dialog', (dialog) => dialog.accept());
-                    await page.keyboard.press('Escape');
-                    await evidenceDialog.waitFor({ state: 'hidden' });
-                    assert.equal(await evidenceDialog.isVisible(), false);
-                    assert.equal(await isFocused(evidenceTrigger), true);
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await evidence.getByLabel('Cassette').focus();
-                    await page.keyboard.press('Space');
-                    assert.equal(
-                        await evidence.getByLabel('Cassette').isChecked(),
-                        true,
-                    );
-                    await page.evaluate(() => {
-                        document.body.style.zoom = '';
-                    });
-                    await page.setViewportSize({ width: 1280, height: 900 });
-                    const evidenceRoute = '**/api/albums/*/editions';
-                    await page.route(evidenceRoute, async (route) => {
-                        if (route.request().method() === 'POST') {
-                            await new Promise((resolve) =>
-                                setTimeout(resolve, 200),
-                            );
-                            await route.continue();
-                        } else await route.continue();
-                    });
-                    await evidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByRole('status')
-                        .getByText('Saving evidence...')
-                        .waitFor();
-                    await evidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await page
-                        .getByText('Known released formats: Cassette')
-                        .waitFor();
-                    await page.unroute(evidenceRoute);
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    failures = 50;
-                    const catalogCount = requests.length;
-                    await page.reload();
-                    await visible(page, 'heading', 'Kid A');
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    assert.equal(
-                        await evidence.getByLabel('Cassette').isChecked(),
-                        true,
-                    );
-                    await openStandard(page, 'Library');
                     assert.equal(
                         await page
-                            .getByRole('group', { name: 'Owned formats' })
-                            .getByLabel('CD', { exact: true })
-                            .isChecked(),
-                        true,
+                            .getByRole('button', {
+                                name: 'Edit released-format evidence',
+                            })
+                            .count(),
+                        0,
                     );
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await evidence.getByLabel('Cassette').uncheck();
-                    await evidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await page.reload();
-                    await visible(page, 'heading', 'Kid A');
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
                     assert.equal(
-                        await evidence.getByLabel('Cassette').isChecked(),
+                        await page
+                            .getByText(/Known released formats:/u)
+                            .count(),
+                        0,
+                    );
+                    const response = await page.request.get(
+                        `${base}/api/albums/${id(1)}/editions`,
+                    );
+                    const body = await response.json();
+                    assert.equal('userFormats' in body, false);
+                    assert.equal(
+                        body.editions.some(
+                            (edition: object) => 'userFormats' in edition,
+                        ),
                         false,
                     );
-                    const create = await openNamedCreation(page);
-                    await create.getByLabel('Edition name').fill('Deluxe');
-                    await create.getByLabel('Save to').selectOption('wishlist');
-                    await create.getByLabel('Vinyl/LP').check();
-                    await create
-                        .getByRole('button', { name: 'Create edition' })
-                        .click();
-                    await create.getByRole('button', { name: 'Close' }).click();
-                    const deluxeRegion = page.getByRole('region', {
-                        name: 'Deluxe edition',
-                    });
-                    const namedEvidenceTrigger = deluxeRegion.getByRole(
-                        'button',
-                        { name: 'Edit released-format evidence' },
-                    );
-                    await namedEvidenceTrigger.click();
-                    let namedEvidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    let namedEvidence = namedEvidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await namedEvidence.getByLabel('Digital').check();
-                    await namedEvidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await namedEvidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await namedEvidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await page.reload();
-                    await deluxeRegion.waitFor();
-                    await namedEvidenceTrigger.click();
-                    namedEvidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    namedEvidence = namedEvidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    assert.equal(
-                        await namedEvidence.getByLabel('Digital').isChecked(),
-                        true,
-                    );
-                    await namedEvidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    const deluxe = await openNamedEditor(page, 'Deluxe');
-                    assert.equal(
-                        await deluxe
-                            .getByRole('group', { name: 'Desired formats' })
-                            .getByLabel('Vinyl/LP')
-                            .isChecked(),
-                        true,
-                    );
-                    await deluxe.getByRole('button', { name: 'Close' }).click();
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    assert.equal(
-                        await evidence.getByLabel('Digital').isChecked(),
-                        false,
-                    );
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await namedEvidenceTrigger.click();
-                    namedEvidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    namedEvidence = namedEvidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await namedEvidence.getByLabel('Digital').uncheck();
-                    await namedEvidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await namedEvidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await namedEvidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    const savedDeluxe = await openNamedEditor(page, 'Deluxe');
-                    assert.equal(
-                        await savedDeluxe
-                            .getByRole('group', { name: 'Desired formats' })
-                            .getByLabel('Vinyl/LP')
-                            .isChecked(),
-                        true,
-                    );
-                    await savedDeluxe
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    const routePattern = '**/api/albums/*/editions';
-                    let evidenceFailure = 0;
-                    await page.route(routePattern, async (route) => {
-                        if (
-                            route.request().method() === 'POST' &&
-                            evidenceFailure === 1
-                        ) {
-                            await route.fulfill({
-                                status: 400,
-                                json: {
-                                    error: 'Format evidence is invalid.',
-                                },
-                            });
-                        } else if (
-                            route.request().method() === 'POST' &&
-                            evidenceFailure === 2
-                        ) {
-                            await route.fulfill({
-                                status: 503,
-                                json: {
-                                    error: 'Evidence storage unavailable.',
-                                },
-                            });
-                        } else await route.continue();
-                    });
-                    await evidenceTrigger.click();
-                    evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await evidence.getByLabel('Vinyl/LP').check();
-                    evidenceFailure = 1;
-                    await evidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByRole('alert')
-                        .getByText('Format evidence is invalid.')
-                        .waitFor();
-                    const fieldErrorId = await evidence
-                        .getByLabel('Vinyl/LP')
-                        .getAttribute('aria-describedby');
-                    assert.equal(
-                        await evidence.getAttribute('aria-describedby'),
-                        fieldErrorId,
-                    );
-                    assert.equal(
-                        await evidenceDialog
-                            .getByRole('alert')
-                            .getAttribute('id'),
-                        fieldErrorId,
-                    );
-                    evidenceFailure = 2;
-                    await evidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByRole('alert')
-                        .getByText('Evidence storage unavailable.')
-                        .waitFor();
-                    await page.unroute(routePattern);
-                    await evidence
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    await page
-                        .getByRole('button', { name: 'Edit Wishlist' })
-                        .click();
-                    const wishlistAfterEvidence = page
-                        .getByRole('dialog')
-                        .getByRole('group', { name: 'Desired formats' });
-                    assert.equal(
-                        await wishlistAfterEvidence
-                            .getByLabel('Vinyl/LP')
-                            .isChecked(),
-                        true,
-                    );
-                    await page
-                        .getByRole('dialog')
-                        .getByRole('button', { name: 'Close' })
-                        .click();
-                    assert.equal(requests.length, catalogCount);
-                    failures = 0;
                 },
             );
             await t.test(
@@ -3748,27 +3358,14 @@ test(
                         .getByRole('button', { name: 'Close' })
                         .click();
                     await edition.waitFor({ state: 'hidden' });
-                    const namedEvidenceTrigger = editionRegion.getByRole(
-                        'button',
-                        { name: 'Edit released-format evidence' },
+                    assert.equal(
+                        await editionRegion
+                            .getByRole('button', {
+                                name: 'Edit released-format evidence',
+                            })
+                            .count(),
+                        0,
                     );
-                    await namedEvidenceTrigger.click();
-                    const evidenceDialog = page.getByRole('dialog', {
-                        name: 'Released-format evidence',
-                    });
-                    const evidence = evidenceDialog.getByRole('group', {
-                        name: 'Released-format evidence',
-                    });
-                    await evidence.getByLabel('Digital').check();
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Save evidence' })
-                        .click();
-                    await evidenceDialog
-                        .getByText('Format evidence saved.')
-                        .waitFor();
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
                     await Promise.all([
                         page.waitForResponse(
                             (response) =>
@@ -4003,14 +3600,14 @@ test(
                         .getByRole('button', { name: 'Close' })
                         .click();
                     await edition.waitFor({ state: 'hidden' });
-                    await namedEvidenceTrigger.click();
                     assert.equal(
-                        await evidence.getByLabel('Digital').isChecked(),
-                        true,
+                        await editionRegion
+                            .getByRole('button', {
+                                name: 'Edit released-format evidence',
+                            })
+                            .count(),
+                        0,
                     );
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
                     await page.reload();
                     await visible(page, 'heading', 'Updated album');
                     edition = await openNamedEditor(page, 'My remaster');
@@ -4022,14 +3619,14 @@ test(
                         .getByRole('button', { name: 'Close' })
                         .click();
                     await edition.waitFor({ state: 'hidden' });
-                    await namedEvidenceTrigger.click();
                     assert.equal(
-                        await evidence.getByLabel('Digital').isChecked(),
-                        true,
+                        await editionRegion
+                            .getByRole('button', {
+                                name: 'Edit released-format evidence',
+                            })
+                            .count(),
+                        0,
                     );
-                    await evidenceDialog
-                        .getByRole('button', { name: 'Close' })
-                        .click();
                     await openStandard(page, 'Wishlist');
                     assert.equal(
                         await wish.getByLabel('Digital').isChecked(),

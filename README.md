@@ -29,9 +29,9 @@ Wishlist entries remain independent of ownership, including for owned formats.
 Named editions can be created without selecting a release, renamed across both
 lists, and saved with independent formats. Names are unique within each album
 ignoring case and surrounding whitespace.
-For saved albums, personal released-format evidence can be edited per edition
-independently of Library and Wishlist selections. Missing evidence means unknown,
-and a known release does not imply current availability.
+Catalog Release Formats describe the catalog issuing, not personal ownership.
+Personal released-Format evidence is not stored; owned music is represented by
+Library selections and Copies.
 Digital means owned or downloaded music, not streaming access alone. Saved
 album details and formats remain available when MusicBrainz is offline.
 Unsaved cover art is requested directly from the Cover Art Archive by the
@@ -44,8 +44,8 @@ reported separately from missing images.
 On a saved album, use **Discover catalog releases** to find releases
 incrementally, or **Refresh catalog metadata** to update saved source details
 and artwork. Refresh preserves personal edition names, release assignments,
-format evidence, ownership, and wishes. Incomplete refreshes and failures can
-be retried; previously saved information remains available offline.
+ownership, and wishes. Incomplete refreshes and failures can be retried;
+previously saved information remains available offline.
 
 The endpoint accepts `GET /api/albums/search?q=artist+album` or separate
 `artist` and `album` parameters. Its response contains `albums` and a
@@ -159,9 +159,14 @@ The Library and Wishlist store album metadata, album artist credits, and
 standard and named editions with owned and desired formats locally. Unlisted
 edition metadata remains while another edition of the album is saved. Removing
 an album's final entry from either list deletes that metadata and cached
-artwork after confirmation.
-Apply migrations through `006-cache-artwork` to existing databases before
-using this version; existing Library and Wishlist entries are preserved.
+artwork after confirmation. Migration `009-create-edition-collection-model`
+adds the Edition, Copy, and Wishlist selection tables and removes personal
+released-Format evidence. Catalog Release Formats remain independent of owned
+Copies.
+Apply migrations through `009-create-edition-collection-model` to existing
+databases before using this version. Existing Library and Wishlist tables and
+entries are retained; the new normalized tables are ready for the subsequent
+Edition-first collection workflows.
 
 Define entities with MikroORM's `defineEntity` and register them in
 [src/db/config.ts](src/db/config.ts). Generate and review schema changes with
@@ -183,6 +188,11 @@ After displaying the database path, the command requires typing `destroy`;
 it deletes the SQLite database and its sidecar files. It uses
 `DISCFOLIO_CONFIG_DIR` when set and does not remove a Docker named volume.
 Run `npm run db:migration:up` to create a fresh database.
+
+The one-time Edition-first prototype reset is separate from ordinary startup
+and refresh. Its backup, destructive scope, migration and restoration
+procedures are documented in
+[Edition-first collection reset](docs/edition-first-collection-reset.md).
 
 Databases that applied the earlier timestamp-named initial migration are not
 automatically upgraded to the renamed migration.

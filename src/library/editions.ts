@@ -47,7 +47,6 @@ async function withDatabase<T>(
 
 export async function listNamedEditions(id: string): Promise<{
     album: AlbumDetail | null;
-    userFormats: OwnedFormat[];
     editions: NamedEdition[];
 }> {
     return withDatabase(async (orm) => {
@@ -67,21 +66,18 @@ export async function listNamedEditions(id: string): Promise<{
                       catalogFormats: album.catalogFormats,
                   }
                 : null,
-            userFormats: album?.userFormats ?? [],
             editions: editions.map(
                 ({
                     id,
                     name,
                     libraryFormats,
                     wishlistFormats,
-                    userFormats,
                     catalogFormats,
                 }) => ({
                     id,
                     name,
                     libraryFormats: libraryFormats ?? null,
                     wishlistFormats: wishlistFormats ?? null,
-                    userFormats,
                     catalogFormats,
                 }),
             ),
@@ -131,7 +127,6 @@ export async function createNamedEdition(
                         change.list === 'library' ? change.formats : null,
                     wishlistFormats:
                         change.list === 'wishlist' ? change.formats : null,
-                    userFormats: [],
                     catalogFormats: [],
                 });
                 em.persist(edition);
@@ -141,7 +136,6 @@ export async function createNamedEdition(
                     name: edition.name,
                     libraryFormats: edition.libraryFormats ?? null,
                     wishlistFormats: edition.wishlistFormats ?? null,
-                    userFormats: edition.userFormats,
                     catalogFormats: edition.catalogFormats,
                 };
             }),
@@ -388,7 +382,6 @@ export async function updateNamedEdition(
     albumId: string,
     change:
         | { action: 'rename'; id: string; name: string }
-        | { action: 'evidence'; id: string | null; formats: OwnedFormat[] }
         | {
               action: 'save';
               id: string;
@@ -402,23 +395,10 @@ export async function updateNamedEdition(
               list: 'library' | 'wishlist';
               confirmRemoval?: boolean | undefined;
           },
-): Promise<NamedEdition | OwnedFormat[] | null> {
+): Promise<NamedEdition | null> {
     try {
         return await withDatabase((orm) =>
             orm.em.fork().transactional(async (em) => {
-                if (change.action === 'evidence' && change.id === null) {
-                    const album = await em
-                        .getRepository(AlbumEntity)
-                        .findOne({ id: albumId });
-                    if (!album)
-                        throw new LibraryError(
-                            'Save this album to Library or Wishlist before recording format evidence.',
-                            409,
-                        );
-                    album.userFormats = change.formats;
-                    await em.flush();
-                    return change.formats;
-                }
                 const editions = em.getRepository(NamedEditionEntity);
                 const edition = await editions.findOne(
                     { id: change.id, album: albumId },
@@ -429,9 +409,7 @@ export async function updateNamedEdition(
                         'This edition no longer exists.',
                         404,
                     );
-                if (change.action === 'evidence') {
-                    edition.userFormats = change.formats;
-                } else if (change.action === 'rename') {
+                if (change.action === 'rename') {
                     const normalizedName = normalizeEditionName(change.name);
                     const existing = await editions.findOne({
                         album: albumId,
@@ -496,7 +474,6 @@ export async function updateNamedEdition(
                     name: edition.name,
                     libraryFormats: edition.libraryFormats ?? null,
                     wishlistFormats: edition.wishlistFormats ?? null,
-                    userFormats: edition.userFormats,
                     catalogFormats: edition.catalogFormats,
                 };
             }),

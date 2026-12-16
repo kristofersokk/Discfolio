@@ -23,7 +23,6 @@ export const namedEditionSchema = z.object({
     name: editionNameSchema,
     libraryFormats: z.array(ownedFormatSchema).nullable(),
     wishlistFormats: z.array(ownedFormatSchema).nullable(),
-    userFormats: z.array(ownedFormatSchema),
     catalogFormats: z.array(ownedFormatSchema).default([]),
 });
 export type NamedEdition = z.infer<typeof namedEditionSchema>;
@@ -87,11 +86,6 @@ export const editionChangeSchema = z
             name: editionNameSchema,
         }),
         z.object({
-            action: z.literal('evidence'),
-            id: z.uuid().nullable(),
-            formats: editionFormatsSchema,
-        }),
-        z.object({
             action: z.literal('remove'),
             id: z.uuid(),
             list: z.enum(['library', 'wishlist']),
@@ -149,7 +143,6 @@ export const catalogReleasePageSchema = z.object({
 
 export const namedEditionsResponseSchema = z.object({
     album: albumMetadataSchema.nullable(),
-    userFormats: z.array(ownedFormatSchema),
     editions: z.array(namedEditionSchema),
 });
 

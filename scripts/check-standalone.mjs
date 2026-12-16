@@ -16,6 +16,7 @@ import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
+import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
@@ -92,6 +93,10 @@ try {
                 {
                     name: '008-bind-refresh-progress',
                     class: Migration008BindRefreshProgress,
+                },
+                {
+                    name: '009-create-edition-collection-model',
+                    class: Migration009CreateEditionCollectionModel,
                 },
             ],
         },
@@ -173,23 +178,11 @@ try {
     });
     assert.equal(response.status, 200);
     const edition = await response.json();
-    response = await fetch(`${base}/api/albums/${id}/editions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            action: 'evidence',
-            id: edition.id,
-            formats: ['cassette'],
-        }),
-    });
-    assert.equal(response.status, 200);
     await stop();
     await close(catalog);
     await start();
     response = await fetch(`${base}/api/albums/${id}/editions`);
-    assert.deepEqual((await response.json()).editions[0].userFormats, [
-        'cassette',
-    ]);
+    assert.equal('userFormats' in (await response.json()), false);
     response = await fetch(`${base}/api/library`);
     assert.equal(response.status, 200);
     const albums = await response.json();

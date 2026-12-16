@@ -7,10 +7,13 @@ import {
     AlbumRefreshProgressEntity,
     CachedArtworkEntity,
     CatalogReleaseEntity,
+    CopyEntity,
+    EditionEntity,
     NamedEditionEntity,
     SavedAlbumEligibilityEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
+    WishlistSelectionEntity,
 } from './entities.ts';
 import { NumberedMigrationGenerator } from './migration-generator.ts';
 
@@ -38,6 +41,9 @@ export function createDatabaseConfig(
             WishlistEntryEntity,
             NamedEditionEntity,
             CatalogReleaseEntity,
+            EditionEntity,
+            CopyEntity,
+            WishlistSelectionEntity,
             CachedArtworkEntity,
             SavedAlbumEligibilityEntity,
         ],
