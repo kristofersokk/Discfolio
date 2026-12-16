@@ -401,6 +401,21 @@ test('Edition selections require explicit valid Library formats and persist inde
                 'insert into copies (id, album_id, release_id, format) values (?, ?, ?, ?)',
                 ['00000000-0000-4000-8000-000000000011', id, releaseId, null],
             );
+        const standardEdition = (
+            await orm.em
+                .getConnection()
+                .execute(
+                    'select id from editions where album_id = ? and is_standard = 1',
+                    [id],
+                )
+        )[0];
+        assert.ok(standardEdition);
+        await orm.em
+            .getConnection()
+            .execute('update copies set edition_id = ? where id = ?', [
+                standardEdition.id,
+                '00000000-0000-4000-8000-000000000011',
+            ]);
         assert.equal(
             (
                 await save({
@@ -411,6 +426,17 @@ test('Edition selections require explicit valid Library formats and persist inde
             ).status,
             200,
         );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into copies (id, album_id, edition_id, format) values (?, ?, ?, ?)',
+                [
+                    '00000000-0000-4000-8000-000000000012',
+                    id,
+                    standardEdition.id,
+                    'cd',
+                ],
+            );
         const remainingRelease = await GET(
             new Request('http://localhost'),
             context,
@@ -419,6 +445,8 @@ test('Edition selections require explicit valid Library formats and persist inde
         const displayed = await (await getLibrary()).json();
         assert.equal(displayed.length, 1);
         assert.equal(savedAlbumSchema.safeParse(displayed[0]).success, true);
+        assert.deepEqual(displayed[0].formats, ['cd']);
+        assert.equal(displayed[0].hasUnknownFormat, true);
     } finally {
         await orm.close();
         if (previousDirectory === undefined)

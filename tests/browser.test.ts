@@ -345,7 +345,12 @@ test(
                                       album(10, 'Another album'),
                                       {
                                           ...album(1, 'Kid A'),
-                                          formats: wishlist ? [] : ['vinyl'],
+                                          formats: wishlist
+                                              ? []
+                                              : ['vinyl', 'cd'],
+                                          ...(wishlist
+                                              ? {}
+                                              : { hasUnknownFormat: true }),
                                       },
                                       {
                                           ...album(1, 'Kid A'),
@@ -360,6 +365,7 @@ test(
                                               'AnExtraordinarilyLongUnbrokenAlbumTitleToTestNarrowScreens',
                                           ),
                                           artist: 'AnExtraordinarilyLongUnbrokenArtistName',
+                                          formats: ['digital'],
                                           credits: [
                                               {
                                                   id: id(91),
@@ -539,12 +545,19 @@ test(
                 await page.emulateMedia({ reducedMotion: 'no-preference' });
                 assert.match(
                     await cards.nth(0).innerText(),
-                    /Another album.*Radiohead.*2000.*Standard · CD/su,
+                    list === 'Wishlist'
+                        ? /Another album.*Radiohead.*2000.*Standard · CD/su
+                        : /Another album.*Radiohead.*2000.*Standard/su,
                 );
                 assert.match(
                     await cards.nth(1).innerText(),
                     wishlistFormat(list),
                 );
+                if (list === 'Library')
+                    assert.doesNotMatch(
+                        await cards.nth(1).innerText(),
+                        /Vinyl\/LP|Digital|CD|Unknown format/su,
+                    );
                 assert.match(
                     await cards.nth(2).innerText(),
                     /AnExtraordinarilyLongUnbrokenAlbumTitle.*AnExtraordinarilyLongUnbrokenArtistName/su,
@@ -706,6 +719,93 @@ test(
                 await page.waitForURL('**/search');
             }
             state = 'data';
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(base);
+            const formatFilter = page.getByLabel('Format', { exact: true });
+            await formatFilter.waitFor();
+            assert.deepEqual(
+                await formatFilter.locator('option').allTextContents(),
+                ['All formats', 'Vinyl/LP', 'CD', 'Digital', 'Unknown'],
+            );
+            await formatFilter.selectOption('cd');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'cd',
+            );
+            assert.equal(await formatFilter.inputValue(), 'cd');
+            const libraryCards = page
+                .getByRole('list', { name: 'Library albums' })
+                .getByRole('listitem');
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 2,
+            );
+            await libraryCards.nth(1).waitFor();
+            assert.equal(await libraryCards.count(), 2);
+            assert.equal(await libraryCards.getByText('Kid A').count(), 1);
+            assert.equal(await libraryCards.getByText('Deluxe').count(), 0);
+            await navigation
+                .getByRole('link', {
+                    name: 'Library',
+                    description: '3 albums',
+                })
+                .waitFor();
+            await formatFilter.selectOption('unknown');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'unknown',
+            );
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 1,
+            );
+            assert.equal(await libraryCards.count(), 1);
+            assert.equal(await libraryCards.getByText('Kid A').count(), 1);
+            assert.equal(await libraryCards.getByText('Deluxe').count(), 0);
+            await page.goBack();
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'cd',
+            );
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 2,
+            );
+            assert.equal(await formatFilter.inputValue(), 'cd');
+            await page.goBack();
+            await page.waitForURL((url) => !url.searchParams.has('format'));
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '[aria-label="Library albums"] li',
+                    ).length === 3,
+            );
+            assert.equal(await formatFilter.inputValue(), 'all');
+            assert.equal(await libraryCards.count(), 3);
+            await page.goto(`${base}/?format=cassette`);
+            await page
+                .getByRole('heading', { name: 'No albums match this format' })
+                .waitFor();
+            assert.equal(await formatFilter.inputValue(), 'cassette');
+            await page
+                .getByRole('button', { name: 'Show all formats' })
+                .click();
+            await page.waitForURL(base);
+            assert.equal(await libraryCards.count(), 3);
+            await page.goto(`${base}/wishlist`);
+            assert.equal(
+                await page.getByLabel('Format', { exact: true }).count(),
+                0,
+            );
+            assert.match(
+                await page
+                    .getByRole('list', { name: 'Wishlist albums' })
+                    .innerText(),
+                /Standard · Any format.*Deluxe · Digital/su,
+            );
             await page.route('**/api/albums/*/artwork?*', (route) =>
                 route.fulfill({ status: 503 }),
             );
@@ -975,7 +1075,7 @@ test(
 function wishlistFormat(list: 'Library' | 'Wishlist') {
     return list === 'Wishlist'
         ? /Kid A.*Radiohead.*2000.*Standard · Any format.*Deluxe · Digital/su
-        : /Kid A.*Radiohead.*2000.*Standard · Vinyl\/LP.*Deluxe · Digital/su;
+        : /Kid A.*Radiohead.*2000.*Standard.*Deluxe/su;
 }
 
 test(
@@ -1746,9 +1846,7 @@ test(
                         })
                         .waitFor();
                     await page.goto(base);
-                    await page
-                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
-                        .waitFor();
+                    await page.getByRole('link', { name: /Kid A/u }).waitFor();
 
                     await stopApp(child!, () => logs);
                     child = startApp();
@@ -1757,9 +1855,7 @@ test(
                     failures = 50;
                     failureStatus = 500;
                     await page.goto(base);
-                    await page
-                        .getByRole('link', { name: /Kid A.*Vinyl\/LP, CD/u })
-                        .click();
+                    await page.getByRole('link', { name: /Kid A/u }).click();
                     await visible(page, 'heading', 'Kid A');
                     await openStandard(page, 'Library');
                     await owned.getByLabel('Vinyl/LP').uncheck();
