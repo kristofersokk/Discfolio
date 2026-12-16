@@ -19,5 +19,5 @@ selected Format, while a Wishlist selection can request Formats or any Format.
 - [ ] Unspecific-release Library selections require one or more Formats.
 - [ ] Unspecific-release Library selections create one Copy per selected Format.
 - [ ] Unspecific-release Wishlist selections support selected Formats or any
-  Format.
+      Format.
 - [ ] Client and server input remain validated and errors are clear.

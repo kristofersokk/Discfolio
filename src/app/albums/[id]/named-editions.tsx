@@ -10,6 +10,7 @@ import {
     formatLabels,
     namedEditionSchema,
     namedEditionsResponseSchema,
+    ownedFormats,
     type NamedEdition,
     type OwnedFormat,
 } from '../../../library/schemas';
@@ -31,7 +32,7 @@ function Formats({
 }) {
     return (
         <div className='format-options'>
-            {(Object.keys(formatLabels) as OwnedFormat[]).map((format) => (
+            {ownedFormats.map((format) => (
                 <label key={format}>
                     <input
                         type='checkbox'
