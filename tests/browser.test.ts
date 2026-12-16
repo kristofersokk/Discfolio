@@ -145,13 +145,7 @@ async function visible(
 }
 
 async function openAlbumActions(page: Page) {
-    const summary = page.getByLabel('Album actions');
-    if (
-        !(await summary.evaluate((element) =>
-            element.parentElement?.hasAttribute('open'),
-        ))
-    )
-        await summary.click();
+    await page.getByLabel('Album actions').click();
 }
 
 async function openStandard(
@@ -171,7 +165,7 @@ async function openStandard(
     }
     await openAlbumActions(page);
     await page
-        .getByRole('button', {
+        .getByRole('menuitem', {
             name: new RegExp(`^(Manage|Edit) ${list}$`, 'u'),
         })
         .click();
@@ -191,7 +185,7 @@ async function openEditionSelections(
         await activeDialog.waitFor({ state: 'hidden' });
     }
     await openAlbumActions(page);
-    await page.getByRole('button', { name: `Manage ${list}` }).click();
+    await page.getByRole('menuitem', { name: `Manage ${list}` }).click();
     const dialog = page.getByRole('dialog', { name: `${list} Editions` });
     await dialog.waitFor({ state: 'visible' });
     return dialog;
@@ -496,8 +490,8 @@ test(
                 document.body.style.zoom = '';
             });
             for (const [path, list] of [
-                ['', 'Library'],
-                ['/wishlist', 'Wishlist'],
+                ['/?format=all', 'Library'],
+                ['/wishlist?view=compact', 'Wishlist'],
             ] as const) {
                 await page.setViewportSize({ width: 1280, height: 900 });
                 state = 'loading';
@@ -527,6 +521,22 @@ test(
                     .getByRole('listitem');
                 await cards.nth(2).waitFor();
                 assert.equal(await cards.count(), 3);
+                const listAlbumLink = cards.first().getByRole('link').first();
+                const albumUrl = new URL(
+                    (await listAlbumLink.getAttribute('href')) ?? '',
+                    base,
+                );
+                assert.equal(albumUrl.searchParams.get('returnTo'), path);
+                await listAlbumLink.click();
+                const back = page.getByRole('link', { name: 'Back' });
+                await back.waitFor();
+                assert.equal(
+                    new URL((await back.getAttribute('href')) ?? '', base).href,
+                    new URL(path, base).href,
+                );
+                await back.click();
+                await page.waitForURL(`${base}${path}`);
+                await cards.nth(2).waitFor();
                 const firstCard = cards.first().locator('.album-card');
                 await page.emulateMedia({ reducedMotion: 'no-preference' });
                 assert.ok(
@@ -603,14 +613,14 @@ test(
                     .nth(1)
                     .getByRole('link', { name: /Kid A/u });
                 await cards.nth(1).locator('.album-art').click();
-                await page.waitForURL(`**/albums/${id(1)}`);
+                await page.waitForURL(`**/albums/${id(1)}?*`);
                 await visible(page, 'heading', 'Kid A');
                 await page
                     .getByText('In your Library', { exact: true })
                     .waitFor();
                 await openAlbumActions(page);
                 await page
-                    .getByRole('button', { name: 'Manage Library' })
+                    .getByRole('menuitem', { name: 'Manage Library' })
                     .click();
                 const owned = page.getByRole('dialog', {
                     name: 'Library Editions',
@@ -640,13 +650,23 @@ test(
                 page.once('dialog', (dialog) => dialog.accept());
                 await page.keyboard.press('Escape');
                 await owned.waitFor({ state: 'hidden' });
+                await page.waitForFunction(
+                    () =>
+                        document.activeElement?.getAttribute('aria-label') ===
+                        'Album actions',
+                );
                 assert.equal(
                     await page
-                        .getByRole('button', { name: 'Manage Library' })
+                        .getByLabel('Album actions')
                         .evaluate(
                             (element) => element === document.activeElement,
                         ),
                     true,
+                    await page.evaluate(
+                        () =>
+                            (document.activeElement as HTMLElement | null)
+                                ?.outerHTML ?? 'no focused element',
+                    ),
                 );
                 await page.goto(`${base}${path}`);
                 await cards.nth(1).waitFor();
@@ -673,7 +693,7 @@ test(
                 await cards.nth(1).waitFor();
                 await albumLink.focus();
                 await page.keyboard.press('Enter');
-                await page.waitForURL(`**/albums/${id(1)}`);
+                await page.waitForURL(`**/albums/${id(1)}?*`);
                 await visible(page, 'heading', 'Kid A');
 
                 state = 'error';
@@ -899,7 +919,7 @@ test(
             await page.goto(`${base}/albums/${id(10)}`);
             await visible(page, 'heading', 'Another album');
             await openAlbumActions(page);
-            const libraryTrigger = page.getByRole('button', {
+            const libraryTrigger = page.getByRole('menuitem', {
                 name: 'Manage Library',
             });
             assert.equal(
@@ -1010,8 +1030,8 @@ test(
             await page.getByText('In your Library', { exact: true }).waitFor();
             await page.waitForFunction(
                 () =>
-                    document.activeElement?.textContent?.trim() ===
-                    'Manage Library',
+                    document.activeElement?.getAttribute('aria-label') ===
+                    'Album actions',
             );
 
             await openStandard(page, 'Wishlist');
@@ -1633,12 +1653,14 @@ test(
                         .click();
                     await visible(page, 'heading', 'Kid A');
                     assert.match(
-                        page.url(),
+                        new URL(page.url()).pathname,
                         new RegExp(`/albums/${id(1)}$`, 'u'),
                     );
-                    await (
-                        await visible(page, 'link', 'Back to search')
-                    ).click();
+                    assert.equal(
+                        new URL(page.url()).searchParams.get('returnTo'),
+                        '/search',
+                    );
+                    await (await visible(page, 'link', 'Back')).click();
                     await visible(page, 'heading', 'Search albums');
                 },
             );
@@ -1921,6 +1943,36 @@ test(
                             description: '0 albums',
                         })
                         .waitFor();
+                    let emptyLibraryRequests = 0;
+                    await page.route('**/api/library', async (route) => {
+                        emptyLibraryRequests += 1;
+                        await route.fulfill({ json: [] });
+                    });
+                    try {
+                        await page.goto(`${base}/?format=cd`);
+                        await visible(
+                            page,
+                            'heading',
+                            'No albums match this format',
+                        );
+                        assert.ok(emptyLibraryRequests > 0);
+                        assert.equal(
+                            await page
+                                .getByLabel('Format', { exact: true })
+                                .inputValue(),
+                            'cd',
+                        );
+                        await page
+                            .getByRole('button', { name: 'Show all formats' })
+                            .waitFor();
+                        await page
+                            .getByRole('button', { name: 'Show all formats' })
+                            .click();
+                        await page.waitForURL(base);
+                        await visible(page, 'heading', 'Your library is empty');
+                    } finally {
+                        await page.unroute('**/api/library');
+                    }
                     failures = 0;
                 },
             );
@@ -2275,7 +2327,7 @@ test(
                     await dialog.waitFor({ state: 'hidden' });
                     await openAlbumActions(page);
                     await page
-                        .getByRole('button', { name: 'Manage Library' })
+                        .getByRole('menuitem', { name: 'Manage Library' })
                         .click();
                     const deluxe = dialog.getByRole('group', {
                         name: 'Deluxe',
@@ -2331,7 +2383,7 @@ test(
                     await dialog.waitFor({ state: 'hidden' });
                     await openAlbumActions(page);
                     await page
-                        .getByRole('button', { name: 'Manage Library' })
+                        .getByRole('menuitem', { name: 'Manage Library' })
                         .click();
                     await deluxe
                         .getByLabel('Deluxe', { exact: true })
@@ -2699,7 +2751,7 @@ test(
                         pixel,
                     );
                     const heroArtwork = page.locator(
-                        '.album-detail > .album-art img',
+                        '.album-hero .album-art img',
                     );
                     await heroArtwork.waitFor();
                     const originalArtwork =
@@ -2791,10 +2843,10 @@ test(
                     await page.waitForFunction(
                         (previous) =>
                             document
-                                .querySelector('.album-detail > .album-art img')
+                                .querySelector('.album-hero .album-art img')
                                 ?.getAttribute('src') !== previous &&
                             !!document.querySelector(
-                                '.album-detail > .album-art img',
+                                '.album-hero .album-art img',
                             ),
                         originalArtwork,
                     );
@@ -3056,13 +3108,11 @@ test(
                         .getByRole('button', { name: 'Save selections' })
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
-                    const image = page.locator(
-                        '.album-detail > .album-art img',
-                    );
+                    const image = page.locator('.album-hero .album-art img');
                     await image.waitFor();
                     await page.waitForFunction(() => {
                         const img = document.querySelector<HTMLImageElement>(
-                            '.album-detail > .album-art img',
+                            '.album-hero .album-art img',
                         );
                         return img?.complete && img.naturalWidth > 0;
                     });
@@ -3082,7 +3132,7 @@ test(
                     await visible(page, 'heading', 'Live album');
                     await page.waitForFunction(() => {
                         const img = document.querySelector<HTMLImageElement>(
-                            '.album-detail > .album-art img',
+                            '.album-hero .album-art img',
                         );
                         return img?.complete && img.naturalWidth > 0;
                     });

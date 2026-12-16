@@ -8,6 +8,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '../library/schemas';
+import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
@@ -27,12 +28,15 @@ import {
 
 export function Library({
     wishlist = false,
+    returnTo,
     formatFilter = 'all',
 }: {
     wishlist?: boolean;
+    returnTo?: string;
     formatFilter?: LibraryFormatFilter;
 }) {
     const router = useRouter();
+    const sourcePath = returnTo ?? (wishlist ? '/wishlist' : '/');
     const [albums, setAlbums] = useState<Array<
         SavedAlbum | WishedAlbum
     > | null>(null);
@@ -191,7 +195,9 @@ export function Library({
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    router.push(`/albums/${album.id}`);
+                                    router.push(
+                                        albumHref(album.id, sourcePath),
+                                    );
                                 }}
                             >
                                 <AlbumArtwork
@@ -202,7 +208,7 @@ export function Library({
                                 <div className='collection-card-details'>
                                     <Link
                                         className='card-primary-link'
-                                        href={`/albums/${album.id}`}
+                                        href={albumHref(album.id, sourcePath)}
                                         id={`album-${album.id}`}
                                         aria-labelledby={`album-${album.id} editions-${album.id}`}
                                     >
