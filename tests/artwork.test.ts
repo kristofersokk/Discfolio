@@ -201,9 +201,13 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
         }
         slow = false;
         artworkStatus = 503;
-        assert.equal((await getImage()).status, 503);
+        const unavailable = await getImage();
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.headers.get('Cache-Control'), 'no-store');
         artworkStatus = 404;
-        assert.equal((await getImage()).status, 404);
+        const missing = await getImage();
+        assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get('Cache-Control'), 'no-store');
         artworkStatus = 200;
         assert.deepEqual(
             Buffer.from(await (await getImage()).arrayBuffer()),
@@ -502,9 +506,22 @@ test('saved album artwork is available after the artwork service goes offline', 
         );
         const albumsBeforeRetry = albumRequests;
         const artworkBeforeRetry = artworkRequests;
+        assert.equal(firstRefresh.next.phase, 'album-artwork');
+        offline = true;
+        const failedArtwork = await refreshSavedAlbum(id, {
+            ...firstRefresh.next,
+            incomplete: false,
+        });
+        assert.equal(failedArtwork.incomplete, true);
+        assert.equal(await artworkVersion(), initialVersion);
+        assert.deepEqual(
+            Buffer.from(await (await image()).arrayBuffer()),
+            pixel,
+        );
+        offline = false;
         groupArtwork = editionPixel;
         const groupBatch = await refreshSavedAlbum(id, firstRefresh.next);
-        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.equal(artworkRequests, artworkBeforeRetry + 2);
         assert.ok(groupBatch.next);
         const refreshedVersion = await artworkVersion();
         assert.notEqual(refreshedVersion, initialVersion);
@@ -521,7 +538,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         failReleasePage = false;
         const releaseBatch = await refreshSavedAlbum(id, groupBatch.next);
         assert.equal(albumRequests, albumsBeforeRetry);
-        assert.equal(artworkRequests, artworkBeforeRetry + 1);
+        assert.equal(artworkRequests, artworkBeforeRetry + 2);
         assert.ok(releaseBatch.next);
         const eligibilityBatch = await refreshSavedAlbum(id, releaseBatch.next);
         assert.ok(eligibilityBatch.next);
@@ -529,7 +546,7 @@ test('saved album artwork is available after the artwork service goes offline', 
             id,
             eligibilityBatch.next,
         );
-        assert.equal(artworkRequests, artworkBeforeRetry + 2);
+        assert.equal(artworkRequests, artworkBeforeRetry + 3);
         assert.equal(releaseArtworkBatch.next, null);
         assert.equal(releaseArtworkBatch.incomplete, true);
         await assert.rejects(
