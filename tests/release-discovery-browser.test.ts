@@ -347,6 +347,22 @@ test(
                 .locator('img[src*="/api/albums/"]')
                 .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
+            await page.setViewportSize({ width: 320, height: 844 });
+            const releaseTabs = section.getByRole('tablist', {
+                name: 'Release formats',
+            });
+            assert.equal(
+                await releaseTabs.evaluate(
+                    (element) => getComputedStyle(element).flexWrap,
+                ),
+                'nowrap',
+            );
+            assert.equal(
+                await releaseTabs.evaluate(
+                    (element) => element.scrollWidth > element.clientWidth,
+                ),
+                true,
+            );
             for (const name of [
                 'All',
                 'Vinyl/LP',
@@ -371,6 +387,25 @@ test(
                     .getByRole('tab', { name: 'Vinyl/LP' })
                     .getAttribute('aria-selected'),
                 'true',
+            );
+            await page.keyboard.press('End');
+            assert.equal(
+                await section
+                    .getByRole('tab', { name: 'Unknown' })
+                    .getAttribute('aria-selected'),
+                'true',
+            );
+            assert.equal(
+                await releaseTabs.evaluate((element) => {
+                    const selected = element.querySelector<HTMLElement>(
+                        '[aria-selected="true"]',
+                    );
+                    if (!selected) return false;
+                    const list = element.getBoundingClientRect();
+                    const tab = selected.getBoundingClientRect();
+                    return tab.left >= list.left && tab.right <= list.right;
+                }),
+                true,
             );
             await page.keyboard.press('Home');
             await section
