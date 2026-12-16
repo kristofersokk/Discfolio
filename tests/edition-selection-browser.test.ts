@@ -220,6 +220,21 @@ test(
                 ),
                 true,
             );
+            const editionActions = page.getByRole('button', {
+                name: 'Standard Edition actions',
+            });
+            await editionActions.focus();
+            await page.keyboard.press('Enter');
+            await page.getByRole('menu').waitFor();
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('Escape');
+            await page.getByRole('menu').waitFor({ state: 'hidden' });
+            assert.equal(
+                await editionActions.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
             for (const width of [320, 768, 1280]) {
                 await page.setViewportSize({ width, height: 844 });
                 assert.equal(

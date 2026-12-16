@@ -21,14 +21,25 @@ import {
 
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export function AlbumSearch() {
+export function AlbumSearch({
+    initialSearch,
+}: {
+    initialSearch: {
+        query: string;
+        artist: string;
+        album: string;
+        artistQuery: string;
+        advanced: boolean;
+        tab: 'album' | 'artist';
+    };
+}) {
     const router = useRouter();
-    const [query, setQuery] = useState('');
-    const [artist, setArtist] = useState('');
-    const [album, setAlbum] = useState('');
-    const [advanced, setAdvanced] = useState(false);
-    const [tab, setTab] = useState<'album' | 'artist'>('album');
-    const [artistQuery, setArtistQuery] = useState('');
+    const [query, setQuery] = useState(initialSearch.query);
+    const [artist, setArtist] = useState(initialSearch.artist);
+    const [album, setAlbum] = useState(initialSearch.album);
+    const [advanced, setAdvanced] = useState(initialSearch.advanced);
+    const [tab, setTab] = useState<'album' | 'artist'>(initialSearch.tab);
+    const [artistQuery, setArtistQuery] = useState(initialSearch.artistQuery);
     const [artists, setArtists] = useState<Artist[]>([]);
     const [albums, setAlbums] = useState<Album[]>([]);
     const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -46,6 +57,15 @@ export function AlbumSearch() {
             : advanced
               ? Boolean(artist.trim() || album.trim())
               : Boolean(query.trim());
+    const returnParams = new URLSearchParams({
+        tab,
+        q: query,
+        artist,
+        album,
+        artistQuery,
+        advanced: advanced ? '1' : '0',
+    });
+    const returnTo = `/search?${returnParams}`;
 
     function invalidate() {
         sequence.current += 1;
@@ -360,14 +380,14 @@ export function AlbumSearch() {
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    router.push(albumHref(item.id, '/search'));
+                                    router.push(albumHref(item.id, returnTo));
                                 }}
                             >
                                 <AlbumArtwork id={item.id} transition />
                                 <span>
                                     <Link
                                         className='card-primary-link'
-                                        href={albumHref(item.id, '/search')}
+                                        href={albumHref(item.id, returnTo)}
                                         aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                     >
                                         <strong>{item.title}</strong>

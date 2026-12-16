@@ -16,7 +16,7 @@ const searchParamValueSchema = z.union([
 ]);
 const albumReturnPathSchema = z
     .string()
-    .max(2048)
+    .max(10000)
     .startsWith('/')
     .refine((value) => !value.startsWith('//') && !value.includes('\\'));
 
