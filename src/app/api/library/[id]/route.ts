@@ -1,6 +1,7 @@
 import { CatalogError } from '../../../../catalog/musicbrainz.ts';
 import { albumIdSchema } from '../../../../catalog/schemas.ts';
 import { libraryChangeSchema } from '../../../../library/schemas.ts';
+import { listSelectedAlbums } from '../../../../library/selections.ts';
 import {
     changeLibrary,
     findSavedAlbum,
@@ -36,7 +37,11 @@ export async function GET(
     if (!id.success)
         return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
     try {
-        return Response.json(await findSavedAlbum(id.data), {
+        const legacy = await findSavedAlbum(id.data);
+        const selected = legacy
+            ? null
+            : ((await listSelectedAlbums('library', id.data))[0] ?? null);
+        return Response.json(legacy ?? selected, {
             headers: { 'Cache-Control': 'no-store' },
         });
     } catch (error) {
