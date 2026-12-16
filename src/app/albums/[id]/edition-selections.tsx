@@ -2,7 +2,7 @@
 
 import { Dialog } from '@base-ui/react/dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, SetStateAction } from 'react';
+import type { FormEvent, KeyboardEvent, SetStateAction } from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
     editionNameSchema,
@@ -44,6 +44,15 @@ function selectionSnapshot(rows: Draft[]): string {
             ({ releaseFilter: _releaseFilter, ...selection }) => selection,
         ),
     );
+}
+
+function closeCollectionActionsOnEscape(
+    event: KeyboardEvent<HTMLDetailsElement>,
+) {
+    if (event.key !== 'Escape' || !event.currentTarget.open) return;
+    event.preventDefault();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector('summary')?.focus();
 }
 
 function readSelections(value: unknown) {
@@ -713,7 +722,12 @@ export function EditionSelections({
                                             );
                                         },
                                     )}
-                                    <details className='collection-actions'>
+                                    <details
+                                        className='collection-actions'
+                                        onKeyDown={
+                                            closeCollectionActionsOnEscape
+                                        }
+                                    >
                                         <summary
                                             aria-label={`${item.name ?? 'Standard'} Edition actions`}
                                         >
@@ -776,7 +790,10 @@ export function EditionSelections({
                             : 'Not in your Wishlist'}
                     </p>
                 </div>
-                <details className='collection-actions'>
+                <details
+                    className='collection-actions'
+                    onKeyDown={closeCollectionActionsOnEscape}
+                >
                     <summary aria-label='Album actions'>⋯</summary>
                     <button
                         type='button'

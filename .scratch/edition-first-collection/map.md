@@ -13,6 +13,8 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 - Ticket 01 adds the normalized Edition, Copy, and Wishlist-selection model,
   removes personal released-Format evidence, and documents the explicit reset.
   See the [ticket 01 answer](./issues/01-establish-collection-model.md#answer).
+- Ticket 11 closes Edition action disclosures with Escape and returns focus to
+  their triggers. See the [ticket 11 answer](./issues/11-complete-responsive-accessibility.md#answer).
 
 - Ticket 09 preserves distinct-Album sidebar counts across navigation and
   successful collection changes without collapsing loading, error, and zero.
@@ -32,6 +34,6 @@ implementation tickets. Statuses follow the local issue tracker workflow.
 | [08](./issues/08-add-scoped-collection-actions.md)     | Add scoped Album and Edition actions              | implementation | 03, 04                 | claimed         |
 | [09](./issues/09-stabilize-sidebar-counts.md)          | Keep sidebar counts stable                        | implementation | 02, 08                 | resolved        |
 | [10](./issues/10-add-artwork-transitions.md)           | Add artwork and page transitions                  | implementation | 07                     | claimed         |
-| [11](./issues/11-complete-responsive-accessibility.md) | Complete accessibility and responsive behavior    | implementation | 07, 08, 09, 10         | ready-for-agent |
+| [11](./issues/11-complete-responsive-accessibility.md) | Complete accessibility and responsive behavior    | implementation | 07, 08, 09, 10         | resolved        |
 | [12](./issues/12-harden-end-to-end.md)                 | Harden and verify end-to-end behavior             | implementation | 05, 06, 07, 08, 09, 10 | ready-for-agent |
 | [13](./issues/13-fix-issue-formatting.md)              | Fix Edition-first issue formatting                | maintenance    | None                   | needs-triage    |
