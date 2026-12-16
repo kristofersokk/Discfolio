@@ -389,6 +389,38 @@ h2 {
 .collection-form {
     margin-top: 1.5rem;
 }
+.edition-cards {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+}
+.edition-cards .edition-editor {
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    margin: 0;
+    padding: 1rem;
+}
+.edition-cards .album-art {
+    margin: 0;
+    width: 100%;
+}
+.release-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+.release-tabs button {
+    border: 1px solid var(--color-border);
+    border-radius: 0.35rem;
+    cursor: pointer;
+    padding: 0.4rem 0.7rem;
+}
+.release-tabs button[aria-selected='true'] {
+    background: var(--color-foreground);
+    color: var(--color-background);
+    font-weight: 700;
+}
 .named-editions,
 .edition-editor {
     border-top: 1px solid var(--color-border);
