@@ -18,10 +18,19 @@ import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-e
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
-const catalog = createServer((_request, response) => {
+const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    'base64',
+);
+const catalog = createServer((request, response) => {
+    if (request.url?.includes('front-250')) {
+        response.writeHead(200, { 'Content-Type': 'image/png' }).end(pixel);
+        return;
+    }
     response.setHeader('Content-Type', 'application/json');
     response.end(
         JSON.stringify({
@@ -103,6 +112,10 @@ try {
                     name: '010-release-discovery-freshness',
                     class: Migration010ReleaseDiscoveryFreshness,
                 },
+                {
+                    name: '011-persist-artwork-independently',
+                    class: Migration011PersistArtworkIndependently,
+                },
             ],
         },
     });
@@ -133,6 +146,7 @@ try {
                 HOSTNAME: '127.0.0.1',
                 DISCFOLIO_CONFIG_DIR: directory,
                 DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/`,
+                DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/`,
             },
             stdio: ['ignore', 'pipe', 'pipe'],
         });
@@ -163,7 +177,18 @@ try {
         });
 
     await start();
-    let response = await update(['vinyl', 'cd']);
+    let response = await fetch(`${base}/api/albums/${id}/artwork`, {
+        cache: 'no-store',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(
+        response.headers.get('Cache-Control'),
+        'public, max-age=604800, immutable',
+    );
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
+    response = await fetch(`${base}/api/library`);
+    assert.deepEqual(await response.json(), []);
+    response = await update(['vinyl', 'cd']);
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/wishlist/${id}`, {
         method: 'PUT',
@@ -186,6 +211,11 @@ try {
     await stop();
     await close(catalog);
     await start();
+    response = await fetch(`${base}/api/albums/${id}/artwork`, {
+        cache: 'no-store',
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
     response = await fetch(`${base}/api/albums/${id}/releases`);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).fresh, false);

@@ -17,4 +17,4 @@
 | [02: Filter Library by owned Format](./issues/02-filter-library-by-owned-format.md) | None | claimed |
 | [03: Use segmented controls for tab groups](./issues/03-use-segmented-controls-for-tab-groups.md) | None | claimed |
 | [04: Serve and persist artwork through Discfolio](./issues/04-serve-and-persist-artwork-through-discfolio.md) | None | claimed |
-| [05: Keep artwork refreshes fresh and artwork legible](./issues/05-keep-artwork-refreshes-fresh-and-artwork-legible.md) | 04 | ready-for-agent |
+| [05: Keep artwork refreshes fresh and artwork legible](./issues/05-keep-artwork-refreshes-fresh-and-artwork-legible.md) | 04 | claimed |
