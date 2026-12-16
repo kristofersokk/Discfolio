@@ -6,8 +6,13 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '../src/db/config.ts';
+
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.getByLabel('Album actions').click();
+    await page.getByRole('menuitem', { name }).click();
+}
 
 test(
     'Edition picker offers scoped and Unclassified Releases without implicit unspecified ownership',
@@ -157,8 +162,7 @@ test(
                     : route.abort(),
             );
             await page.goto(`${base}/albums/${id}`);
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             const dialog = page.getByRole('dialog');
             await dialog.getByLabel('Standard', { exact: true }).check();
             const standard = dialog.getByRole('group', { name: 'Standard' });
@@ -203,7 +207,7 @@ test(
             ).json();
             assert.equal(selections.libraryReleaseIds.length, 2);
             assert.equal(selections.editions[0].libraryFormats, null);
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog.getByLabel('Standard', { exact: true }).check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
@@ -270,7 +274,7 @@ test(
                 1,
             );
             assert.deepEqual(both.editions[0].wishlistFormats, []);
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog.getByLabel('Standard', { exact: true }).check();
             await standard.getByLabel('CD', { exact: true }).check();
             await dialog
@@ -299,8 +303,7 @@ test(
                 );
             await duplicateOrm.close();
             await page.reload();
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByText(/multiple Copies of an exact Release/i)
                 .waitFor({ timeout: 2_000 });
@@ -339,7 +342,7 @@ test(
                 true,
             );
 
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
@@ -367,14 +370,14 @@ test(
                 ),
                 true,
             );
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await standard.getByLabel('CD', { exact: true }).uncheck();
             page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog.getByLabel('Standard', { exact: true }).check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
@@ -406,8 +409,7 @@ test(
                 200,
             );
             await page.reload();
-            await page.getByLabel('Album actions').click();
-            await page.getByRole('button', { name: 'Manage Wishlist' }).click();
+            await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog.getByLabel('Standard', { exact: true }).check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })

@@ -203,7 +203,7 @@ test(
                     delete document.documentElement.dataset
                         .transitionAnimations,
             );
-            await page.getByRole('link', { name: 'Back to artist' }).click();
+            await page.getByRole('link', { name: 'Back' }).click();
             await page
                 .getByRole('link', { name: 'Album 2', exact: true })
                 .waitFor();
@@ -253,7 +253,7 @@ test(
                     delete document.documentElement.dataset
                         .transitionAnimations,
             );
-            await page.getByRole('link', { name: 'Back to search' }).click();
+            await page.getByRole('link', { name: 'Back' }).click();
             await page
                 .getByRole('heading', { name: 'Search albums' })
                 .waitFor();
@@ -285,10 +285,8 @@ test(
             });
             await page.getByRole('link', { name: /Album 2 Artist/u }).click();
             await page.getByRole('heading', { name: 'Album 2' }).waitFor();
-            await page.getByRole('link', { name: 'Back to search' }).click();
-            await page
-                .getByRole('heading', { name: 'Search albums' })
-                .waitFor();
+            await page.getByRole('link', { name: 'Back' }).click();
+            await page.getByRole('heading', { name: 'Library' }).waitFor();
         } finally {
             await browser?.close();
             if (app.exitCode === null && app.signalCode === null) {
