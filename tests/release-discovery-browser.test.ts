@@ -495,6 +495,7 @@ test(
                 ),
             );
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await page
                 .getByRole('dialog')
@@ -611,6 +612,7 @@ test(
                     .isVisible(),
                 true,
             );
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await page.getByRole('dialog').getByLabel('Standard').check();
             assert.equal(

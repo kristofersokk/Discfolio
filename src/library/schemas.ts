@@ -205,6 +205,12 @@ export const editionSelectionsChangeSchema = z
             });
     });
 
+export const scopedCollectionRemovalSchema = z.strictObject({
+    list: z.enum(['library', 'wishlist']),
+    edition: editionNameSchema.nullable().optional(),
+    confirmRemoval: z.boolean().optional(),
+});
+
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
     hasWishlist: z.boolean(),
@@ -225,6 +231,8 @@ export const editionSelectionsResponseSchema = z.object({
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),
+            libraryCount: z.number().int().nonnegative().default(0),
+            wishlistCount: z.number().int().nonnegative().default(0),
         }),
     ),
 });

@@ -358,6 +358,26 @@ h2 {
     gap: 1rem 2rem;
     margin-top: 1.5rem;
 }
+.collection-actions summary {
+    align-items: center;
+    border: 1px solid var(--color-input);
+    border-radius: 0.4rem;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    list-style: none;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+}
+.collection-actions summary::-webkit-details-marker {
+    display: none;
+}
+.collection-actions > button {
+    display: block;
+    margin-top: 0.4rem;
+    min-height: 2.75rem;
+    text-align: left;
+}
 .album-collection-status > div {
     display: grid;
     gap: 0.5rem;
