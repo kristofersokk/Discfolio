@@ -15,73 +15,87 @@ import { useListAnimation } from '../../list-animation';
 export function CatalogReleases({
     albumId,
     editions,
-    enabled,
-    knownComplete,
     onChanged,
 }: {
     albumId: string;
     editions: NamedEdition[];
-    enabled: boolean;
-    knownComplete: boolean;
     onChanged: () => void;
 }) {
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
-    const [offset, setOffset] = useState<number | null>(0);
     const [attempt, setAttempt] = useState(0);
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(true);
+    const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
-    const [incomplete, setIncomplete] = useState(false);
-    const [discovering, setDiscovering] = useState(false);
+    const [assignmentError, setAssignmentError] = useState('');
+    const [incomplete, setIncomplete] = useState(true);
+    const cursor = useRef<{ phase: 'cache' | 'discovery'; offset: number }>({
+        phase: 'cache',
+        offset: 0,
+    });
     const discoveryPartial = useRef(false);
+    const corrections = useRef(
+        new Map<string, { editionId: string | null; standard: boolean }>(),
+    );
     const releasesRef = useListAnimation<HTMLDivElement>();
 
     useEffect(() => {
-        if (!enabled) return;
-        if (offset === null) return;
         const controller = new AbortController();
         void (async () => {
             setBusy(true);
             setError('');
+            setIncomplete(true);
             try {
-                const response = await fetch(
-                    `/api/albums/${encodeURIComponent(albumId)}/releases?offset=${offset}`,
-                    {
-                        signal: controller.signal,
-                        method: discovering ? 'PUT' : 'GET',
-                    },
-                );
-                const body = await readLibraryResponse(response, 'Releases');
-                const parsed = catalogReleasePageSchema.safeParse(body);
-                if (!parsed.success)
-                    throw new Error(
-                        'Releases returned an invalid response. Please retry.',
+                for (;;) {
+                    const { phase, offset } = cursor.current;
+                    const response = await fetch(
+                        `/api/albums/${encodeURIComponent(albumId)}/releases?offset=${offset}`,
+                        {
+                            signal: controller.signal,
+                            method: phase === 'discovery' ? 'PUT' : 'GET',
+                        },
                     );
-                if (controller.signal.aborted) return;
-                setReleases((current) => {
-                    if (!discovering && offset === 0)
-                        return parsed.data.releases;
-                    const incoming = new Set(
-                        parsed.data.releases.map((release) => release.id),
+                    const body = await readLibraryResponse(
+                        response,
+                        'Releases',
                     );
-                    return [
-                        ...current.filter(
-                            (release) => !incoming.has(release.id),
-                        ),
-                        ...parsed.data.releases,
-                    ];
-                });
-                if (discovering) {
-                    if (offset === 0) discoveryPartial.current = false;
-                    discoveryPartial.current ||= parsed.data.incomplete;
+                    const parsed = catalogReleasePageSchema.safeParse(body);
+                    if (!parsed.success)
+                        throw new Error(
+                            'Releases returned an invalid response. Please retry.',
+                        );
+                    if (controller.signal.aborted) return;
+                    setReleases((current) => {
+                        const incoming = new Set(
+                            parsed.data.releases.map((release) => release.id),
+                        );
+                        return [
+                            ...current.filter(
+                                (release) => !incoming.has(release.id),
+                            ),
+                            ...parsed.data.releases.map((release) => ({
+                                ...release,
+                                ...corrections.current.get(release.id),
+                            })),
+                        ];
+                    });
+                    if (phase === 'discovery') {
+                        discoveryPartial.current ||= parsed.data.incomplete;
+                        onChanged();
+                    }
+                    if (parsed.data.nextOffset !== null) {
+                        cursor.current = {
+                            phase,
+                            offset: parsed.data.nextOffset,
+                        };
+                    } else if (phase === 'cache') {
+                        cursor.current = { phase: 'discovery', offset: 0 };
+                        discoveryPartial.current = false;
+                    } else {
+                        setIncomplete(discoveryPartial.current);
+                        cursor.current = { phase: 'discovery', offset: 0 };
+                        break;
+                    }
                 }
-                setIncomplete(
-                    (discovering
-                        ? discoveryPartial.current
-                        : parsed.data.incomplete && !knownComplete) ||
-                        parsed.data.nextOffset !== null,
-                );
-                setOffset(parsed.data.nextOffset);
-                onChanged();
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setIncomplete(true);
@@ -96,23 +110,15 @@ export function CatalogReleases({
             }
         })();
         return () => controller.abort();
-    }, [
-        albumId,
-        offset,
-        attempt,
-        enabled,
-        onChanged,
-        discovering,
-        knownComplete,
-    ]);
+    }, [albumId, attempt, onChanged]);
 
     async function assign(
         releaseId: string,
         editionId: string | null,
         standard: boolean,
     ) {
-        setBusy(true);
-        setError('');
+        setAssigning(true);
+        setAssignmentError('');
         try {
             const response = await fetch(
                 `/api/albums/${encodeURIComponent(albumId)}/editions`,
@@ -135,6 +141,7 @@ export function CatalogReleases({
                 throw new Error(
                     'Release association returned an invalid response. Please retry.',
                 );
+            corrections.current.set(releaseId, { editionId, standard });
             setReleases((current) =>
                 current.map((release) =>
                     release.id === releaseId
@@ -144,40 +151,25 @@ export function CatalogReleases({
             );
             onChanged();
         } catch (caught) {
-            setError(
+            setAssignmentError(
                 caught instanceof Error
                     ? caught.message
                     : 'Release reassignment failed.',
             );
         } finally {
-            setBusy(false);
+            setAssigning(false);
         }
     }
 
     return (
         <section className='collection-form' aria-label='Catalog releases'>
             <h2>Catalog releases</h2>
-            {enabled && (
-                <button
-                    type='button'
-                    className='button secondary-button'
-                    disabled={busy}
-                    onClick={() => {
-                        setDiscovering(true);
-                        setOffset(0);
-                        setAttempt((current) => current + 1);
-                    }}
-                >
-                    Discover catalog releases
-                </button>
-            )}
             {incomplete && (
                 <p className='muted' role='status'>
-                    Catalog results may be incomplete; saved releases are shown
-                    below. Discover catalog releases to look for more.
+                    Catalog results may be incomplete.
                 </p>
             )}
-            <details className='catalog-release-disclosure'>
+            <details className='catalog-release-disclosure' open>
                 <summary>Saved catalog releases ({releases.length})</summary>
                 <div ref={releasesRef}>
                     {releases.map((release) => (
@@ -204,7 +196,7 @@ export function CatalogReleases({
                             <label>
                                 Edition
                                 <select
-                                    disabled={busy}
+                                    disabled={assigning}
                                     value={
                                         release.standard
                                             ? 'standard'
@@ -243,22 +235,32 @@ export function CatalogReleases({
                     ))}
                 </div>
             </details>
-            {busy && <p className='search-status'>Loading releases...</p>}
+            {busy && (
+                <p className='search-status' role='status'>
+                    Loading releases...
+                </p>
+            )}
             {error && (
                 <div className='search-status' role='alert'>
                     <p>{error}</p>
-                    <button
-                        type='button'
-                        className='button secondary-button'
-                        disabled={busy}
-                        onClick={() => {
-                            if (offset === null) setOffset(0);
-                            setAttempt((current) => current + 1);
-                        }}
-                    >
-                        Retry
-                    </button>
                 </div>
+            )}
+            {assignmentError && (
+                <p className='search-status' role='alert'>
+                    {assignmentError}
+                </p>
+            )}
+            {!busy && (error || incomplete) && (
+                <button
+                    type='button'
+                    className='button secondary-button'
+                    onClick={() => {
+                        if (!error) discoveryPartial.current = false;
+                        setAttempt((current) => current + 1);
+                    }}
+                >
+                    Retry
+                </button>
             )}
         </section>
     );
