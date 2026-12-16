@@ -156,6 +156,7 @@ test(
                     : route.abort(),
             );
             await page.goto(`${base}/albums/${id}`);
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Library' }).click();
             const dialog = page.getByRole('dialog');
             await dialog.getByLabel('Standard', { exact: true }).check();
@@ -275,6 +276,7 @@ test(
                 );
             await duplicateOrm.close();
             await page.reload();
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await dialog
                 .getByText(/multiple Copies of an exact Release/i)
@@ -381,6 +383,7 @@ test(
                 200,
             );
             await page.reload();
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Wishlist' }).click();
             await dialog.getByLabel('Standard', { exact: true }).check();
             await standard

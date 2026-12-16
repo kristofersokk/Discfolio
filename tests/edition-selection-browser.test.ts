@@ -98,7 +98,9 @@ test(
                     : route.abort(),
             );
             await page.goto(`${base}/albums/${id}`);
-            await page.getByRole('button', { name: 'Manage Library' }).click();
+            await page
+                .getByRole('button', { name: 'Add Album to Library' })
+                .click();
             const dialog = page.getByRole('dialog');
             await dialog.getByLabel('Standard').check();
             await dialog
@@ -135,6 +137,7 @@ test(
                     .length,
                 2,
             );
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Wishlist' }).click();
             await dialog.getByLabel('Deluxe').check();
             await dialog
@@ -147,6 +150,7 @@ test(
             assert.equal(wished[0].editionName, 'Deluxe');
             assert.deepEqual(wished[0].formats, []);
             await page.reload();
+            await page.getByLabel('Album actions').click();
             await page.getByRole('button', { name: 'Manage Wishlist' }).click();
             assert.deepEqual(
                 (await dialog.locator('legend').allTextContents()).map((item) =>
@@ -266,6 +270,68 @@ test(
                     .getByRole('button', { name: 'Save selections' })
                     .isDisabled(),
                 true,
+            );
+            await page.unroute(selectionsRoute);
+            await page.reload();
+            page.once('dialog', (confirmation) => confirmation.accept());
+            await page
+                .getByRole('button', {
+                    name: 'Remove Standard Edition from Library',
+                })
+                .click();
+            await page
+                .getByText('Standard Edition removed from Library.')
+                .waitFor();
+            const libraryAfterEdition = await (
+                await page.request.get(`${base}/api/library`)
+            ).json();
+            assert.deepEqual(
+                libraryAfterEdition.map(
+                    (item: { editionName?: string }) => item.editionName,
+                ),
+                ['Deluxe'],
+            );
+            assert.equal(
+                (await (await page.request.get(`${base}/api/wishlist`)).json())
+                    .length,
+                2,
+            );
+            await page.getByLabel('Deluxe Edition actions').click();
+            await page
+                .getByRole('button', {
+                    name: 'Edit Deluxe Library selections and exact Releases',
+                })
+                .click();
+            assert.equal(
+                await dialog.getByRole('group', { name: 'Deluxe' }).count(),
+                1,
+            );
+            assert.equal(
+                await dialog.getByRole('group', { name: 'Standard' }).count(),
+                0,
+            );
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            assert.equal(
+                await page
+                    .getByRole('button', {
+                        name: 'Edit Deluxe Library selections and exact Releases',
+                    })
+                    .evaluate((element) => document.activeElement === element),
+                true,
+            );
+            page.once('dialog', (confirmation) => confirmation.accept());
+            await page
+                .getByRole('button', { name: 'Remove Album from Library' })
+                .click();
+            await page.getByText('this Album removed from Library.').waitFor();
+            assert.deepEqual(
+                await (await page.request.get(`${base}/api/library`)).json(),
+                [],
+            );
+            assert.equal(
+                (await (await page.request.get(`${base}/api/wishlist`)).json())
+                    .length,
+                2,
             );
         } finally {
             await browser?.close();
