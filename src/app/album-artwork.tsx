@@ -116,6 +116,7 @@ export function AlbumArtwork({
         ) : result?.error === 'missing' ? (
             <span aria-hidden='true'>No artwork</span>
         ) : result?.url ? (
+            // Blob URLs bypass Next's persistent image cache so refreshed artwork appears immediately.
             // oxlint-disable-next-line nextjs/no-img-element
             <img
                 src={result.url}

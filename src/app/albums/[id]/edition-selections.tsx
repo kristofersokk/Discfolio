@@ -4,7 +4,12 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, SetStateAction } from 'react';
+import type {
+    ComponentProps,
+    FormEvent,
+    ReactNode,
+    SetStateAction,
+} from 'react';
 import type { Album } from '../../../catalog/musicbrainz';
 import {
     editionNameSchema,
@@ -26,6 +31,49 @@ import { ArtistCredits } from '../../artist-credits';
 import { compareReleases } from '../../../library/release-order';
 
 type List = 'library' | 'wishlist';
+
+function ActionMenu({
+    label,
+    disabled,
+    triggerRef,
+    finalFocus,
+    children,
+}: {
+    label: string;
+    disabled: boolean;
+    triggerRef: ComponentProps<typeof Menu.Trigger>['ref'];
+    finalFocus: ComponentProps<typeof Menu.Popup>['finalFocus'];
+    children: ReactNode;
+}) {
+    return (
+        <Menu.Root>
+            <Menu.Trigger
+                ref={triggerRef}
+                className='collection-menu-trigger'
+                aria-label={label}
+                disabled={disabled}
+            >
+                <span aria-hidden='true'>⋯</span>
+            </Menu.Trigger>
+            <Menu.Portal>
+                <Menu.Positioner
+                    className='collection-menu-positioner'
+                    side='bottom'
+                    align='end'
+                    sideOffset={6}
+                >
+                    <Menu.Popup
+                        className='collection-menu'
+                        finalFocus={finalFocus}
+                    >
+                        {children}
+                    </Menu.Popup>
+                </Menu.Positioner>
+            </Menu.Portal>
+        </Menu.Root>
+    );
+}
+
 const releaseTabs: [string, string][] = [
     ['all', 'All'],
     ...Object.entries(formatLabels),
@@ -750,60 +798,43 @@ export function EditionSelections({
                             undefined,
                             true,
                         )}
-                        <Menu.Root>
-                            <Menu.Trigger
-                                ref={albumActionsTrigger}
-                                className='collection-menu-trigger'
-                                aria-label='Album actions'
+                        <ActionMenu
+                            triggerRef={albumActionsTrigger}
+                            label='Album actions'
+                            disabled={loading || !!error}
+                            finalFocus={albumActionsTrigger}
+                        >
+                            <Menu.Item
+                                className='collection-menu-item'
                                 disabled={loading || !!error}
+                                aria-haspopup='dialog'
+                                aria-expanded={list === 'library'}
+                                onClick={() =>
+                                    open(
+                                        'library',
+                                        undefined,
+                                        albumActionsTrigger.current,
+                                    )
+                                }
                             >
-                                <span aria-hidden='true'>⋯</span>
-                            </Menu.Trigger>
-                            <Menu.Portal>
-                                <Menu.Positioner
-                                    className='collection-menu-positioner'
-                                    side='bottom'
-                                    align='end'
-                                    sideOffset={6}
-                                >
-                                    <Menu.Popup
-                                        className='collection-menu'
-                                        finalFocus={albumActionsTrigger}
-                                    >
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            disabled={loading || !!error}
-                                            aria-haspopup='dialog'
-                                            aria-expanded={list === 'library'}
-                                            onClick={() =>
-                                                open(
-                                                    'library',
-                                                    undefined,
-                                                    albumActionsTrigger.current,
-                                                )
-                                            }
-                                        >
-                                            Manage Library
-                                        </Menu.Item>
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            disabled={loading || !!error}
-                                            aria-haspopup='dialog'
-                                            aria-expanded={list === 'wishlist'}
-                                            onClick={() =>
-                                                open(
-                                                    'wishlist',
-                                                    undefined,
-                                                    albumActionsTrigger.current,
-                                                )
-                                            }
-                                        >
-                                            Manage Wishlist
-                                        </Menu.Item>
-                                    </Menu.Popup>
-                                </Menu.Positioner>
-                            </Menu.Portal>
-                        </Menu.Root>
+                                Manage Library
+                            </Menu.Item>
+                            <Menu.Item
+                                className='collection-menu-item'
+                                disabled={loading || !!error}
+                                aria-haspopup='dialog'
+                                aria-expanded={list === 'wishlist'}
+                                onClick={() =>
+                                    open(
+                                        'wishlist',
+                                        undefined,
+                                        albumActionsTrigger.current,
+                                    )
+                                }
+                            >
+                                Manage Wishlist
+                            </Menu.Item>
+                        </ActionMenu>
                     </div>
                 </div>
             </section>
@@ -858,99 +889,70 @@ export function EditionSelections({
                                             );
                                         },
                                     )}
-                                    <Menu.Root>
-                                        <Menu.Trigger
-                                            ref={(
-                                                element: HTMLButtonElement | null,
-                                            ) => {
-                                                const key =
-                                                    item.name ?? 'standard';
-                                                if (element)
-                                                    editionMenuTriggers.current.set(
-                                                        key,
-                                                        element,
-                                                    );
-                                                else
-                                                    editionMenuTriggers.current.delete(
-                                                        key,
-                                                    );
-                                            }}
-                                            className='collection-menu-trigger'
-                                            aria-label={`${item.name ?? 'Standard'} Edition actions`}
-                                            disabled={loading || !!error}
+                                    <ActionMenu
+                                        triggerRef={(
+                                            element: HTMLButtonElement | null,
+                                        ) => {
+                                            const key = item.name ?? 'standard';
+                                            if (element)
+                                                editionMenuTriggers.current.set(
+                                                    key,
+                                                    element,
+                                                );
+                                            else
+                                                editionMenuTriggers.current.delete(
+                                                    key,
+                                                );
+                                        }}
+                                        label={`${item.name ?? 'Standard'} Edition actions`}
+                                        disabled={loading || !!error}
+                                        finalFocus={() =>
+                                            editionMenuTriggers.current.get(
+                                                item.name ?? 'standard',
+                                            ) ?? null
+                                        }
+                                    >
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            aria-haspopup='dialog'
+                                            onClick={() =>
+                                                open(
+                                                    'library',
+                                                    item.name,
+                                                    editionMenuTriggers.current.get(
+                                                        item.name ?? 'standard',
+                                                    ),
+                                                )
+                                            }
                                         >
-                                            <span aria-hidden='true'>⋯</span>
-                                        </Menu.Trigger>
-                                        <Menu.Portal>
-                                            <Menu.Positioner
-                                                className='collection-menu-positioner'
-                                                side='bottom'
-                                                align='end'
-                                                sideOffset={6}
-                                            >
-                                                <Menu.Popup
-                                                    className='collection-menu'
-                                                    finalFocus={() =>
-                                                        editionMenuTriggers.current.get(
-                                                            item.name ??
-                                                                'standard',
-                                                        ) ?? null
-                                                    }
-                                                >
-                                                    <Menu.Item
-                                                        className='collection-menu-item'
-                                                        disabled={
-                                                            loading ||
-                                                            busy ||
-                                                            !!error
-                                                        }
-                                                        aria-haspopup='dialog'
-                                                        onClick={() =>
-                                                            open(
-                                                                'library',
-                                                                item.name,
-                                                                editionMenuTriggers.current.get(
-                                                                    item.name ??
-                                                                        'standard',
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        Edit{' '}
-                                                        {item.name ??
-                                                            'Standard'}{' '}
-                                                        Library selections and
-                                                        exact Releases
-                                                    </Menu.Item>
-                                                    <Menu.Item
-                                                        className='collection-menu-item'
-                                                        disabled={
-                                                            loading ||
-                                                            busy ||
-                                                            !!error
-                                                        }
-                                                        aria-haspopup='dialog'
-                                                        onClick={() =>
-                                                            open(
-                                                                'wishlist',
-                                                                item.name,
-                                                                editionMenuTriggers.current.get(
-                                                                    item.name ??
-                                                                        'standard',
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        Edit{' '}
-                                                        {item.name ??
-                                                            'Standard'}{' '}
-                                                        Wishlist selections and
-                                                        exact Releases
-                                                    </Menu.Item>
-                                                </Menu.Popup>
-                                            </Menu.Positioner>
-                                        </Menu.Portal>
-                                    </Menu.Root>
+                                            Edit {item.name ?? 'Standard'}{' '}
+                                            Library selections and exact
+                                            Releases
+                                        </Menu.Item>
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            aria-haspopup='dialog'
+                                            onClick={() =>
+                                                open(
+                                                    'wishlist',
+                                                    item.name,
+                                                    editionMenuTriggers.current.get(
+                                                        item.name ?? 'standard',
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            Edit {item.name ?? 'Standard'}{' '}
+                                            Wishlist selections and exact
+                                            Releases
+                                        </Menu.Item>
+                                    </ActionMenu>
                                 </article>
                             );
                         },
