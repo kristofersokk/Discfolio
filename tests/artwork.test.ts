@@ -16,6 +16,8 @@ import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
+import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
+import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -101,6 +103,14 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
                     {
                         name: '008-bind-refresh-progress',
                         class: Migration008BindRefreshProgress,
+                    },
+                    {
+                        name: '009-create-edition-collection-model',
+                        class: Migration009CreateEditionCollectionModel,
+                    },
+                    {
+                        name: '010-release-discovery-freshness',
+                        class: Migration010ReleaseDiscoveryFreshness,
                     },
                 ],
             },
@@ -297,6 +307,14 @@ test('saved album artwork is available after the artwork service goes offline', 
                     {
                         name: '008-bind-refresh-progress',
                         class: Migration008BindRefreshProgress,
+                    },
+                    {
+                        name: '009-create-edition-collection-model',
+                        class: Migration009CreateEditionCollectionModel,
+                    },
+                    {
+                        name: '010-release-discovery-freshness',
+                        class: Migration010ReleaseDiscoveryFreshness,
                     },
                 ],
             },
