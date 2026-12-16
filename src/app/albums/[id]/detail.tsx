@@ -207,13 +207,16 @@ export function AlbumDetail({
             <Link className='back-link' href='/wishlist'>
                 Wishlist
             </Link>
+            {(album || !error) && (
+                <AlbumArtwork
+                    id={id}
+                    transition
+                    saved={hasMembership}
+                    revision={artworkRevision}
+                />
+            )}
             {album ? (
                 <>
-                    <AlbumArtwork
-                        id={album.id}
-                        saved={hasMembership}
-                        revision={artworkRevision}
-                    />
                     <h1>{album.title}</h1>
                     <p className='muted'>
                         <ArtistCredits

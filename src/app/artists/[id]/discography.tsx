@@ -516,6 +516,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                             >
                                 <AlbumArtwork
                                     id={album.id}
+                                    transition
                                     saved={savedEntries.some(
                                         (item) => item.id === album.id,
                                     )}
