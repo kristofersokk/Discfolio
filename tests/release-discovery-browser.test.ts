@@ -124,11 +124,14 @@ test(
                 const url = new URL(request.url());
                 if (url.pathname.endsWith('/artwork')) {
                     artworkRequests.push(
-                        url.searchParams.get('edition') ?? 'album',
+                        url.searchParams.get('edition') ??
+                            url.searchParams.get('release') ??
+                            'album',
                     );
                     if (
                         url.searchParams.get('edition')?.endsWith('21') ||
-                        !url.searchParams.has('edition')
+                        url.searchParams.get('edition')?.endsWith('22') ||
+                        url.searchParams.has('release')
                     ) {
                         await route.fulfill({
                             contentType: 'image/png',
@@ -341,7 +344,7 @@ test(
             assert.ok(continueCache);
             continueCache();
             await standardCard
-                .locator('img[src*="/release/"]')
+                .locator('img[src*="/api/albums/"]')
                 .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
             for (const name of [
@@ -472,17 +475,11 @@ test(
                         article
                             .querySelector('img')
                             ?.src.includes(
-                                '/release/00000000-0000-4000-8000-000000000015/',
+                                '/api/albums/00000000-0000-4000-8000-000000000001/artwork?',
                             ),
                 ),
             );
-            assert.ok(
-                externalArtworkRequests.some((path) =>
-                    path.includes(
-                        '/release/00000000-0000-4000-8000-000000000015/',
-                    ),
-                ),
-            );
+            assert.equal(externalArtworkRequests.length, 0);
             assert.equal(
                 await editionsSection
                     .getByRole('heading', { name: 'Collector Edition' })
@@ -549,7 +546,9 @@ test(
                 await section.getByText('First discovered release').isVisible(),
                 true,
             );
-            await section.getByRole('button', { name: 'Retry' }).click();
+            await section
+                .getByRole('button', { name: 'Retry', exact: true })
+                .click();
             await page.getByRole('button', { name: 'Manage Library' }).click();
             await page.waitForFunction(
                 () => document.querySelector('[role=dialog]') !== null,
@@ -608,7 +607,7 @@ test(
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(
                 await section
-                    .getByRole('button', { name: 'Retry' })
+                    .getByRole('button', { name: 'Retry', exact: true })
                     .isVisible(),
                 true,
             );
@@ -631,7 +630,7 @@ test(
                 .waitFor();
             assert.equal(
                 await section
-                    .getByRole('button', { name: 'Retry' })
+                    .getByRole('button', { name: 'Retry', exact: true })
                     .isVisible(),
                 true,
             );

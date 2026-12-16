@@ -695,7 +695,6 @@ export function EditionSelections({
                                 >
                                     <AlbumArtwork
                                         id={album.id}
-                                        saved={Boolean(catalogEdition)}
                                         edition={catalogEdition?.id}
                                         release={release?.id}
                                     />

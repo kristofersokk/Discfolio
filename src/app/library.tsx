@@ -118,7 +118,6 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                             <AlbumArtwork
                                 id={album.id}
                                 transition
-                                saved
                                 edition={album.editionId ?? 'standard'}
                             />
                             <div className='collection-card-details'>
