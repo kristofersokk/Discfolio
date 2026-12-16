@@ -66,6 +66,16 @@ test(
                 'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
                 [id, 'Example Album', 'Artist', '[]'],
             );
+        await orm.em
+            .getConnection()
+            .execute(
+                'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
+                [
+                    `group:${id}`,
+                    'image/png',
+                    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+                ],
+            );
         await orm.close();
         const portServer = createServer();
         portServer.listen(0, '127.0.0.1');
@@ -123,6 +133,27 @@ test(
             browser = await chromium.launch({
                 env: { ...process.env, TEMP: directory, TMP: directory },
             });
+            const cachePage = await browser.newPage();
+            const cdp = await cachePage.context().newCDPSession(cachePage);
+            await cdp.send('Network.enable');
+            const cacheHits: boolean[] = [];
+            cdp.on('Network.responseReceived', ({ response }) => {
+                if (
+                    response.url.includes('/artwork?') &&
+                    response.url.includes('v=')
+                )
+                    cacheHits.push(Boolean(response.fromDiskCache));
+            });
+            await cachePage.goto(`${base}/albums/${id}`);
+            await cachePage.locator('.album-detail > .album-art img').waitFor();
+            cacheHits.length = 0;
+            await cachePage.reload();
+            await cachePage.locator('.album-detail > .album-art img').waitFor();
+            assert.ok(
+                cacheHits.length > 0 && cacheHits.every(Boolean),
+                'versioned artwork should be served from browser cache on reload',
+            );
+            await cachePage.close();
             const page = await browser.newPage({
                 viewport: { width: 390, height: 844 },
             });
@@ -180,6 +211,48 @@ test(
                     description: '0 albums',
                 })
                 .waitFor();
+            const artworkRoute = '**/api/albums/*/artwork**';
+            await page.route(artworkRoute, (route) => {
+                return route.fulfill({
+                    contentType: 'image/svg+xml',
+                    body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="red"/></svg>',
+                });
+            });
+            await page.route('**/api/albums/*/refresh', (route) =>
+                route.fulfill({ json: { incomplete: false, next: null } }),
+            );
+            await page.reload();
+            const editionArtwork = page
+                .locator('.edition-cards .album-art img')
+                .first();
+            await editionArtwork.waitFor();
+            await page
+                .locator('.edition-cards .album-art img')
+                .last()
+                .waitFor();
+            assert.equal(
+                await editionArtwork.evaluate(
+                    (image) => getComputedStyle(image).objectFit,
+                ),
+                'contain',
+            );
+            const frame = await editionArtwork.locator('..').boundingBox();
+            assert.ok(frame && Math.abs(frame.width - frame.height) < 1);
+            let responses = 0;
+            const refreshedArtwork = page.waitForResponse(
+                (response) =>
+                    response.url().includes('/artwork') &&
+                    response.request().resourceType() === 'fetch' &&
+                    ++responses === 3,
+                { timeout: 10_000 },
+            );
+            await page
+                .getByRole('button', { name: 'Refresh catalog metadata' })
+                .click();
+            await page.getByText('Catalog metadata refreshed.').waitFor();
+            await refreshedArtwork;
+            await page.unroute(artworkRoute);
+            await page.unroute('**/api/albums/*/refresh');
             const delayedNavigationCount = await holdGetRequest(
                 page,
                 '**/api/library',
@@ -387,7 +460,11 @@ test(
             );
             await page.unroute(selectionsRoute);
             await page.reload();
-            page.once('dialog', (confirmation) => confirmation.accept());
+            let removalWarning = '';
+            page.once('dialog', (confirmation) => {
+                removalWarning = confirmation.message();
+                return confirmation.accept();
+            });
             await page
                 .getByRole('button', {
                     name: 'Remove Standard Edition from Library',
@@ -396,6 +473,8 @@ test(
             await page
                 .getByText('Standard Edition removed from Library.')
                 .waitFor();
+            assert.match(removalWarning, /cached artwork (?:will )?remain/i);
+            assert.match(removalWarning, /collection metadata/i);
             const libraryAfterEdition = await (
                 await page.request.get(`${base}/api/library`)
             ).json();
