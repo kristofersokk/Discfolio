@@ -73,6 +73,17 @@ test(
         await db.execute(
             'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
             [
+                '00000000-0000-4000-8000-000000000007',
+                id,
+                'Z invalid year',
+                '0000',
+                '[]',
+                1,
+            ],
+        );
+        await db.execute(
+            'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
+            [
                 '00000000-0000-4000-8000-000000000006',
                 id,
                 'Invalid date',
@@ -160,6 +171,14 @@ test(
                 releaseLabels.findIndex((text) => text.includes('Valid date')) <
                     releaseLabels.findIndex((text) =>
                         text.includes('Invalid date'),
+                    ),
+            );
+            assert.ok(
+                releaseLabels.findIndex((text) =>
+                    text.includes('Invalid date'),
+                ) <
+                    releaseLabels.findIndex((text) =>
+                        text.includes('Z invalid year'),
                     ),
             );
             await standard.getByLabel(/Multi format/).check();

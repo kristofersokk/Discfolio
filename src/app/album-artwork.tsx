@@ -10,21 +10,29 @@ export function AlbumArtwork({
     id,
     saved = false,
     edition,
+    release,
     revision = 0,
 }: {
     id: string;
     saved?: boolean;
     edition?: string | undefined;
+    release?: string | undefined;
     revision?: number;
 }) {
-    const [unavailableSource, setUnavailableSource] = useState('');
+    const [unavailable, setUnavailable] = useState<{
+        source: string;
+        image: string;
+    } | null>(null);
     const [savedArtwork, setSavedArtwork] = useState<SavedArtwork | null>(null);
+    const albumSource = `https://coverartarchive.org/release-group/${encodeURIComponent(id)}/front-250`;
     const source = saved
         ? `/api/albums/${encodeURIComponent(id)}/artwork?${new URLSearchParams({
               ...(edition ? { edition } : {}),
               v: String(revision),
           })}`
-        : `https://coverartarchive.org/release-group/${encodeURIComponent(id)}/front-250`;
+        : release
+          ? `https://coverartarchive.org/release/${encodeURIComponent(release)}/front-250`
+          : albumSource;
 
     useEffect(() => {
         if (!saved) return;
@@ -32,10 +40,33 @@ export function AlbumArtwork({
         let objectUrl: string | undefined;
         void (async () => {
             try {
-                const response = await fetch(source, {
-                    cache: 'no-store',
-                    signal: controller.signal,
-                });
+                let response: Response;
+                let usedFallback = false;
+                try {
+                    response = await fetch(source, {
+                        cache: 'no-store',
+                        signal: controller.signal,
+                    });
+                } catch (error) {
+                    if (!edition || controller.signal.aborted) throw error;
+                    usedFallback = true;
+                    response = await fetch(
+                        `/api/albums/${encodeURIComponent(id)}/artwork?v=${revision}`,
+                        {
+                            cache: 'no-store',
+                            signal: controller.signal,
+                        },
+                    );
+                }
+                if (!response.ok && edition && !usedFallback) {
+                    response = await fetch(
+                        `/api/albums/${encodeURIComponent(id)}/artwork?v=${revision}`,
+                        {
+                            cache: 'no-store',
+                            signal: controller.signal,
+                        },
+                    );
+                }
                 if (!response.ok) {
                     if (!controller.signal.aborted)
                         setSavedArtwork({
@@ -63,10 +94,16 @@ export function AlbumArtwork({
             controller.abort();
             if (objectUrl) URL.revokeObjectURL(objectUrl);
         };
-    }, [saved, source]);
+    }, [saved, source, edition, id, revision]);
 
     const result = savedArtwork?.source === source ? savedArtwork : null;
-    const imageSource = saved ? result?.url : source;
+    const unavailableImage =
+        unavailable?.source === source ? unavailable.image : null;
+    const imageSource = saved
+        ? result?.url
+        : release && unavailableImage
+          ? albumSource
+          : source;
     const error = saved ? result?.error : null;
     return (
         <div className='album-art'>
@@ -76,7 +113,7 @@ export function AlbumArtwork({
                         ? 'Artwork storage failed. Please retry.'
                         : 'Artwork could not be loaded. Please retry.'}
                 </span>
-            ) : error === 'missing' || unavailableSource === source ? (
+            ) : error === 'missing' || unavailableImage === imageSource ? (
                 <span aria-hidden='true'>No artwork</span>
             ) : !imageSource ? (
                 <span aria-hidden='true'>Loading artwork...</span>
@@ -90,7 +127,9 @@ export function AlbumArtwork({
                     height={250}
                     loading='lazy'
                     referrerPolicy='no-referrer'
-                    onError={() => setUnavailableSource(source)}
+                    onError={() =>
+                        setUnavailable({ source, image: imageSource })
+                    }
                 />
             )}
         </div>
