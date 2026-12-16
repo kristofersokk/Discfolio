@@ -135,6 +135,7 @@ export const editionSelectionsChangeSchema = z
     .object({
         list: z.enum(['library', 'wishlist']),
         confirmRemoval: z.boolean().optional(),
+        removeReleaseIds: z.array(z.uuid()).max(500).default([]),
         selections: z
             .array(
                 z.object({
@@ -142,6 +143,10 @@ export const editionSelectionsChangeSchema = z
                     formats: editionFormatsSchema.nullable(),
                     releaseIds: z.array(z.uuid()).max(500).default([]),
                     removeWish: z.boolean().optional(),
+                    removeWishReleaseIds: z
+                        .array(z.uuid())
+                        .max(500)
+                        .default([]),
                 }),
             )
             .max(100),
@@ -160,6 +165,16 @@ export const editionSelectionsChangeSchema = z
                 });
             }
             names.add(name);
+            if (
+                selection.removeWishReleaseIds.some(
+                    (id) => !selection.releaseIds.includes(id),
+                ) ||
+                (selection.removeWish && selection.formats === null)
+            )
+                context.addIssue({
+                    code: 'custom',
+                    message: 'Remove only wishes matching selected entries.',
+                });
             if (selection.formats === null && selection.releaseIds.length === 0)
                 context.addIssue({
                     code: 'custom',
@@ -183,12 +198,25 @@ export const editionSelectionsChangeSchema = z
                 code: 'custom',
                 message: 'Select each Release only once.',
             });
+        if (value.removeReleaseIds.some((id) => releases.includes(id)))
+            context.addIssue({
+                code: 'custom',
+                message: 'A Release cannot be added and removed together.',
+            });
     });
 
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
     hasWishlist: z.boolean(),
     libraryReleaseIds: z.array(z.uuid()).default([]),
+    libraryReleaseCopyCounts: z
+        .array(
+            z.object({
+                releaseId: z.uuid(),
+                count: z.number().int().positive(),
+            }),
+        )
+        .default([]),
     wishlistReleaseIds: z.array(z.uuid()).default([]),
     editions: z.array(
         z.object({
