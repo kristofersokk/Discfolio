@@ -285,6 +285,34 @@ export function EditionSelections({
                         current.hasLibrary || current.hasWishlist,
                     );
                     requestCollectionCountRefresh();
+                    const actual = current.editions.filter(
+                        (edition) => edition.libraryFormats !== null,
+                    );
+                    const confirmed =
+                        actual.length === parsed.data.selections.length &&
+                        parsed.data.selections.every((selection) => {
+                            const edition = actual.find((item) =>
+                                selection.name === null
+                                    ? item.name === null
+                                    : item.name !== null &&
+                                      normalizeEditionName(item.name) ===
+                                          normalizeEditionName(selection.name),
+                            );
+                            return (
+                                edition?.libraryFormats?.length ===
+                                    selection.formats.length &&
+                                selection.formats.every((format) =>
+                                    edition.libraryFormats?.includes(format),
+                                ) &&
+                                (!selection.removeWish ||
+                                    edition.wishlistFormats === null)
+                            );
+                        });
+                    if (confirmed) {
+                        setList(null);
+                        setMessage('Library selections saved.');
+                        return;
+                    }
                 } catch {
                     setStatusUnknown(true);
                     setError(
