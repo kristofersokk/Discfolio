@@ -1,6 +1,24 @@
 import { albumIdSchema } from '../catalog/schemas';
+import { z } from 'zod';
 
-type SearchParams = Record<string, string | string[] | undefined>;
+const searchParamsSchema = z.custom<Record<string, unknown>>(
+    (value): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null && !Array.isArray(value),
+);
+const searchParamKeySchema = z
+    .string()
+    .max(128)
+    .regex(/^[A-Za-z0-9._~-]+$/u);
+const searchParamValueSchema = z.union([
+    z.string().max(2048),
+    z.array(z.string().max(2048)).max(32),
+    z.undefined(),
+]);
+const albumReturnPathSchema = z
+    .string()
+    .max(2048)
+    .startsWith('/')
+    .refine((value) => !value.startsWith('//') && !value.includes('\\'));
 
 export function albumHref(
     id: string,
@@ -14,29 +32,33 @@ export function albumHref(
 
 export function pathWithSearchParams(
     pathname: string,
-    values: SearchParams,
+    values: unknown,
 ): string {
+    const parsed = searchParamsSchema.safeParse(values);
+    if (!parsed.success) return pathname;
+
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(values)) {
-        if (typeof value === 'string') params.set(key, value);
-        else value?.forEach((item) => params.append(key, item));
+    for (const [key, value] of Object.entries(parsed.data)) {
+        const parsedKey = searchParamKeySchema.safeParse(key);
+        const parsedValue = searchParamValueSchema.safeParse(value);
+        if (!parsedKey.success || !parsedValue.success) continue;
+        if (typeof parsedValue.data === 'string')
+            params.set(parsedKey.data, parsedValue.data);
+        else
+            parsedValue.data?.forEach((item) =>
+                params.append(parsedKey.data, item),
+            );
     }
     const query = params.toString();
     return query ? `${pathname}?${query}` : pathname;
 }
 
 export function safeAlbumReturnPath(value: unknown): string | null {
-    if (
-        typeof value !== 'string' ||
-        value.length > 2048 ||
-        !value.startsWith('/') ||
-        value.startsWith('//') ||
-        value.includes('\\')
-    )
-        return null;
+    const parsed = albumReturnPathSchema.safeParse(value);
+    if (!parsed.success) return null;
 
     try {
-        const url = new URL(value, 'https://discfolio.invalid');
+        const url = new URL(parsed.data, 'https://discfolio.invalid');
         if (url.origin !== 'https://discfolio.invalid' || url.hash) return null;
 
         if (

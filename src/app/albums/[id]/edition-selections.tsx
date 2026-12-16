@@ -310,7 +310,7 @@ export function EditionSelections({
                 : `${edition ?? 'Standard'} Edition`;
         if (
             !window.confirm(
-                `Remove ${target} from ${label}? This removes all entries and Copies in this scope. Removing the last collection entry may delete local collection metadata and artwork.`,
+                `Remove ${target} from ${label}? This removes all entries and Copies in this scope. Removing the last collection entry may delete local collection metadata.`,
             )
         )
             return;
@@ -574,7 +574,7 @@ export function EditionSelections({
         if (
             removing &&
             !window.confirm(
-                `Remove the deselected unspecified-release ${list === 'library' ? 'Copies' : 'Wishlist preferences'}? Removing the last collection entry may delete local collection metadata and artwork.`,
+                `Remove the deselected unspecified-release ${list === 'library' ? 'Copies' : 'Wishlist preferences'}? Removing the last collection entry may delete local collection metadata.`,
             )
         )
             return;
@@ -582,8 +582,8 @@ export function EditionSelections({
             removedReleaseIds.length > 0 &&
             !window.confirm(
                 list === 'library'
-                    ? 'Remove the selected Releases and all of their Copies? Removing the last collection entry may delete local collection metadata and artwork.'
-                    : 'Remove the selected Releases from your Wishlist? Removing the last collection entry may delete local collection metadata and artwork.',
+                    ? 'Remove the selected Releases and all of their Copies? Removing the last collection entry may delete local collection metadata.'
+                    : 'Remove the selected Releases from your Wishlist? Removing the last collection entry may delete local collection metadata.',
             )
         )
             return;

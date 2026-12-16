@@ -334,7 +334,10 @@ test(
                 await manageWishlist.waitFor({ state: 'visible' });
                 await manageWishlist.focus();
                 await page.keyboard.press('Escape');
-                assert.equal(await manageWishlist.isVisible(), false);
+                await manageWishlist.waitFor({
+                    state: 'hidden',
+                    timeout: 2_000,
+                });
                 assert.equal(
                     await albumActions.evaluate(
                         (element) => element === document.activeElement,
@@ -544,7 +547,10 @@ test(
                     .evaluate((element) => document.activeElement === element),
                 true,
             );
-            page.once('dialog', (confirmation) => confirmation.accept());
+            page.once('dialog', (confirmation) => {
+                assert.doesNotMatch(confirmation.message(), /artwork/i);
+                confirmation.accept();
+            });
             await page
                 .getByRole('button', { name: 'Remove Album from Library' })
                 .click();

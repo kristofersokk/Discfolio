@@ -22,6 +22,18 @@ test('Album links preserve validated in-app return context', () => {
     );
 });
 
+test('invalid URL search params are not copied into Album return links', () => {
+    assert.equal(pathWithSearchParams('/', { format: 1 }), '/');
+    assert.equal(
+        pathWithSearchParams('/', {
+            format: 'cd',
+            unexpected: 1,
+            'invalid key': 'value',
+        }),
+        '/?format=cd',
+    );
+});
+
 test('Album Back falls back instead of following external or unrelated routes', () => {
     assert.equal(safeAlbumReturnPath('https://example.invalid'), null);
     assert.equal(safeAlbumReturnPath('//example.invalid'), null);
