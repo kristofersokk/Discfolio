@@ -1,4 +1,4 @@
-import { MikroORM } from '@mikro-orm/sqlite';
+import { MikroORM, type EntityManager } from '@mikro-orm/sqlite';
 import { getAlbum } from '../catalog/musicbrainz.ts';
 import { createDatabaseConfig } from '../db/config.ts';
 import {
@@ -16,6 +16,21 @@ export class LibraryError extends Error {
         super(message);
         this.status = status;
     }
+}
+
+export async function hasEditionFirstMembership(
+    em: EntityManager,
+    albumId: string,
+): Promise<boolean> {
+    const tables = await em.execute(
+        "select name from sqlite_master where type = 'table' and name = 'copies'",
+    );
+    if (!tables.length) return false;
+    const entries = await em.execute(
+        'select id from copies where album_id = ? union all select id from wishlist_selections where album_id = ? limit 1',
+        [albumId, albumId],
+    );
+    return entries.length > 0;
 }
 
 async function withDatabase<T>(
@@ -220,13 +235,23 @@ export async function changeLibrary(
                             item.libraryFormats != null ||
                             item.wishlistFormats != null,
                     );
-                    if (!wish && !hasNamedEntry && !change.confirmRemoval) {
+                    const hasNewEntry = await hasEditionFirstMembership(em, id);
+                    if (
+                        !wish &&
+                        !hasNamedEntry &&
+                        !hasNewEntry &&
+                        !change.confirmRemoval
+                    ) {
                         throw new LibraryError(
                             'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
                             409,
                         );
                     }
-                    em.remove(wish || hasNamedEntry ? edition : edition.album);
+                    em.remove(
+                        wish || hasNamedEntry || hasNewEntry
+                            ? edition
+                            : edition.album,
+                    );
                     await em.flush();
                     return null;
                 }
@@ -295,13 +320,23 @@ export async function changeWishlist(
                         item.libraryFormats != null ||
                         item.wishlistFormats != null,
                 );
-                if (!libraryEntry && !hasNamedEntry && !change.confirmRemoval) {
+                const hasNewEntry = await hasEditionFirstMembership(em, id);
+                if (
+                    !libraryEntry &&
+                    !hasNamedEntry &&
+                    !hasNewEntry &&
+                    !change.confirmRemoval
+                ) {
                     throw new LibraryError(
                         'Confirm removal of this album and its locally stored metadata, corrections, and cached artwork.',
                         409,
                     );
                 }
-                em.remove(libraryEntry || hasNamedEntry ? entry : entry.album);
+                em.remove(
+                    libraryEntry || hasNamedEntry || hasNewEntry
+                        ? entry
+                        : entry.album,
+                );
                 await em.flush();
                 return null;
             }

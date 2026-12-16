@@ -1,0 +1,474 @@
+import { randomUUID } from 'node:crypto';
+import { MikroORM } from '@mikro-orm/sqlite';
+import type { z } from 'zod';
+import { createDatabaseConfig } from '../db/config.ts';
+import {
+    AlbumEntity,
+    CopyEntity,
+    EditionEntity,
+    NamedEditionEntity,
+    StandardEditionEntity,
+    WishlistEntryEntity,
+    WishlistSelectionEntity,
+} from '../db/entities.ts';
+import {
+    normalizeEditionName,
+    ownedFormatSchema,
+    type editionSelectionsChangeSchema,
+    type OwnedFormat,
+} from './schemas.ts';
+import { LibraryError } from './store.ts';
+
+type Change = z.infer<typeof editionSelectionsChangeSchema>;
+
+async function withDatabase<T>(
+    work: (orm: MikroORM) => Promise<T>,
+): Promise<T> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        return await work(orm);
+    } finally {
+        await orm.close();
+    }
+}
+
+export async function listEditionSelections(albumId: string) {
+    return withDatabase(async (orm) => {
+        const em = orm.em.fork();
+        const editions = await em
+            .getRepository(EditionEntity)
+            .find({ album: albumId });
+        const allCopies = await em
+            .getRepository(CopyEntity)
+            .find({ album: albumId }, { populate: ['edition'] });
+        const allWishes = await em
+            .getRepository(WishlistSelectionEntity)
+            .find({ album: albumId }, { populate: ['edition'] });
+        const copies = allCopies.filter((copy) => copy.release == null);
+        const wishes = allWishes.filter((wish) => wish.release == null);
+        const standard = await em
+            .getRepository(StandardEditionEntity)
+            .findOne({ album: albumId });
+        const standardWish = await em
+            .getRepository(WishlistEntryEntity)
+            .findOne({ album: albumId });
+        const named = await em
+            .getRepository(NamedEditionEntity)
+            .find({ album: albumId });
+        const rows = editions.map((edition) => {
+            const owned = copies.filter(
+                (copy) => copy.edition?.id === edition.id,
+            );
+            const wish = wishes.find(
+                (entry) => entry.edition?.id === edition.id,
+            );
+            return {
+                id: edition.id,
+                name: edition.name ?? null,
+                libraryFormats: owned.length
+                    ? [
+                          ...new Set(
+                              owned.map((copy) =>
+                                  ownedFormatSchema.parse(copy.format),
+                              ),
+                          ),
+                      ]
+                    : null,
+                libraryCopyCount: owned.length,
+                wishlistFormats: wish?.formats ?? null,
+            };
+        });
+        const legacy = [
+            ...(standard || standardWish
+                ? [
+                      {
+                          id: albumId,
+                          name: null,
+                          libraryFormats: standard?.formats ?? null,
+                          wishlistFormats: standardWish?.formats ?? null,
+                      },
+                  ]
+                : []),
+            ...named.map((edition) => ({
+                id: edition.id,
+                name: edition.name,
+                libraryFormats: edition.libraryFormats ?? null,
+                wishlistFormats: edition.wishlistFormats ?? null,
+            })),
+        ];
+        for (const item of legacy) {
+            const row = rows.find((edition) =>
+                item.name === null
+                    ? edition.name === null
+                    : edition.name !== null &&
+                      normalizeEditionName(edition.name) ===
+                          normalizeEditionName(item.name),
+            );
+            if (!row) {
+                rows.push({
+                    ...item,
+                    libraryCopyCount: item.libraryFormats?.length ?? 0,
+                });
+                continue;
+            }
+            if (item.libraryFormats !== null) {
+                row.libraryFormats = [
+                    ...new Set([
+                        ...(row.libraryFormats ?? []),
+                        ...item.libraryFormats,
+                    ]),
+                ];
+                row.libraryCopyCount += item.libraryFormats.length;
+            }
+            if (item.wishlistFormats !== null) {
+                row.wishlistFormats =
+                    row.wishlistFormats === null
+                        ? item.wishlistFormats
+                        : row.wishlistFormats.length === 0 ||
+                            item.wishlistFormats.length === 0
+                          ? []
+                          : [
+                                ...new Set([
+                                    ...row.wishlistFormats,
+                                    ...item.wishlistFormats,
+                                ]),
+                            ];
+            }
+        }
+        return {
+            hasLibrary:
+                allCopies.length > 0 ||
+                legacy.some((item) => item.libraryFormats !== null),
+            hasWishlist:
+                allWishes.length > 0 ||
+                legacy.some((item) => item.wishlistFormats !== null),
+            editions: rows.sort((a, b) =>
+                a.name === null
+                    ? -1
+                    : b.name === null
+                      ? 1
+                      : a.name.localeCompare(b.name),
+            ),
+        };
+    });
+}
+
+export async function listSelectedAlbums(
+    list: 'library' | 'wishlist',
+    albumId?: string,
+) {
+    return withDatabase(async (orm) => {
+        const em = orm.em.fork();
+        const table = list === 'library' ? 'copies' : 'wishlist_selections';
+        const present = await em
+            .getConnection()
+            .execute(
+                "select name from sqlite_master where type = 'table' and name = ?",
+                [table],
+            );
+        if (!present.length) return [];
+        const rows =
+            list === 'library'
+                ? await em
+                      .getRepository(CopyEntity)
+                      .find(albumId ? { album: albumId } : {}, {
+                          populate: ['album', 'edition'],
+                      })
+                : await em
+                      .getRepository(WishlistSelectionEntity)
+                      .find(albumId ? { album: albumId } : {}, {
+                          populate: ['album', 'edition'],
+                      });
+        const grouped = new Map<
+            string,
+            {
+                id: string;
+                title: string;
+                artist: string;
+                year: string | null;
+                credits: (typeof rows)[number]['album']['credits'];
+                formats: OwnedFormat[];
+                editionId?: string;
+                editionName?: string;
+            }
+        >();
+        for (const row of rows) {
+            const key = `${row.album.id}:${row.edition?.id ?? ''}`;
+            let entry = grouped.get(key);
+            if (!entry) {
+                entry = {
+                    id: row.album.id,
+                    title: row.album.title,
+                    artist: row.album.artist,
+                    year: row.album.year ?? null,
+                    credits: row.album.credits,
+                    formats: [],
+                    ...(row.edition &&
+                    !row.edition.isStandard &&
+                    row.edition.name
+                        ? {
+                              editionId: row.edition.id,
+                              editionName: row.edition.name,
+                          }
+                        : {}),
+                };
+                grouped.set(key, entry);
+            }
+            const formats =
+                'formats' in row
+                    ? row.formats
+                    : row.format
+                      ? [ownedFormatSchema.parse(row.format)]
+                      : [];
+            entry.formats = [...new Set([...entry.formats, ...formats])];
+        }
+        return [...grouped.values()];
+    });
+}
+
+export async function saveEditionSelections(albumId: string, change: Change) {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const albums = em.getRepository(AlbumEntity);
+            let album = await albums.findOne({ id: albumId });
+            if (!album && change.album?.id === albumId) {
+                album = albums.create(change.album);
+                em.persist(album);
+            }
+            if (!album)
+                throw new LibraryError(
+                    'Album details are unavailable. Reload and retry.',
+                    409,
+                );
+
+            const editions = em.getRepository(EditionEntity);
+            const existing = await editions.find({ album: albumId });
+            const namedLegacy = await em
+                .getRepository(NamedEditionEntity)
+                .find({ album: albumId });
+            const selected = new Map<string, OwnedFormat[]>();
+            for (const selection of change.selections) {
+                const normalizedName = selection.name
+                    ? normalizeEditionName(selection.name)
+                    : '';
+                let edition = existing.find(
+                    (item) => item.normalizedName === normalizedName,
+                );
+                if (!edition) {
+                    edition = editions.create({
+                        id: randomUUID(),
+                        album,
+                        name: selection.name,
+                        normalizedName,
+                        isStandard: selection.name === null,
+                    });
+                    em.persist(edition);
+                    existing.push(edition);
+                }
+                selected.set(edition.id, selection.formats);
+            }
+            if (change.list === 'library') {
+                const standardLegacy = await em
+                    .getRepository(StandardEditionEntity)
+                    .findOne({ album: albumId });
+                const legacy = [
+                    ...(standardLegacy
+                        ? [
+                              {
+                                  normalizedName: '',
+                                  formats: standardLegacy.formats,
+                              },
+                          ]
+                        : []),
+                    ...namedLegacy.flatMap((item) =>
+                        item.libraryFormats == null
+                            ? []
+                            : [
+                                  {
+                                      normalizedName: item.normalizedName,
+                                      formats: item.libraryFormats,
+                                  },
+                              ],
+                    ),
+                ];
+                const copies = await em
+                    .getRepository(CopyEntity)
+                    .find(
+                        { album: albumId, release: null },
+                        { populate: ['edition'] },
+                    );
+                const removed = copies.filter(
+                    (copy) =>
+                        !copy.edition ||
+                        !selected
+                            .get(copy.edition.id)
+                            ?.includes(ownedFormatSchema.parse(copy.format)),
+                );
+                const removedLegacy = legacy.flatMap((item) => {
+                    const edition = existing.find(
+                        (value) => value.normalizedName === item.normalizedName,
+                    );
+                    return item.formats.filter(
+                        (format) =>
+                            !edition ||
+                            !selected.get(edition.id)?.includes(format),
+                    );
+                });
+                if (
+                    removed.length + removedLegacy.length > 1 &&
+                    !change.confirmRemoval
+                )
+                    throw new LibraryError(
+                        'Confirm removal of multiple Copies.',
+                        409,
+                    );
+                for (const copy of removed) em.remove(copy);
+                for (const edition of existing) {
+                    for (const format of selected.get(edition.id) ?? []) {
+                        if (
+                            !copies.some(
+                                (copy) =>
+                                    copy.edition?.id === edition.id &&
+                                    copy.format === format,
+                            )
+                        ) {
+                            em.persist(
+                                em.getRepository(CopyEntity).create({
+                                    id: randomUUID(),
+                                    album,
+                                    edition,
+                                    release: null,
+                                    format,
+                                }),
+                            );
+                        }
+                    }
+                }
+                for (const item of legacy) {
+                    const edition = existing.find(
+                        (value) => value.normalizedName === item.normalizedName,
+                    );
+                    if (!edition) continue;
+                    for (const format of item.formats) {
+                        if (
+                            selected.get(edition.id)?.includes(format) &&
+                            copies.some(
+                                (copy) =>
+                                    copy.edition?.id === edition.id &&
+                                    copy.format === format,
+                            )
+                        ) {
+                            em.persist(
+                                em.getRepository(CopyEntity).create({
+                                    id: randomUUID(),
+                                    album,
+                                    edition,
+                                    release: null,
+                                    format,
+                                }),
+                            );
+                        }
+                    }
+                }
+                if (standardLegacy) em.remove(standardLegacy);
+                for (const item of namedLegacy) item.libraryFormats = null;
+            } else {
+                const standardLegacy = await em
+                    .getRepository(WishlistEntryEntity)
+                    .findOne({ album: albumId });
+                const legacy = [
+                    ...(standardLegacy
+                        ? [
+                              {
+                                  normalizedName: '',
+                                  formats: standardLegacy.formats,
+                              },
+                          ]
+                        : []),
+                    ...namedLegacy.flatMap((item) =>
+                        item.wishlistFormats == null
+                            ? []
+                            : [
+                                  {
+                                      normalizedName: item.normalizedName,
+                                      formats: item.wishlistFormats,
+                                  },
+                              ],
+                    ),
+                ];
+                const wishes = await em
+                    .getRepository(WishlistSelectionEntity)
+                    .find(
+                        { album: albumId, release: null },
+                        { populate: ['edition'] },
+                    );
+                const removed = wishes.filter(
+                    (wish) => !wish.edition || !selected.has(wish.edition.id),
+                );
+                const removedLegacy = legacy.filter((item) => {
+                    const edition = existing.find(
+                        (value) => value.normalizedName === item.normalizedName,
+                    );
+                    return !edition || !selected.has(edition.id);
+                });
+                if (
+                    removed.length + removedLegacy.length > 1 &&
+                    !change.confirmRemoval
+                )
+                    throw new LibraryError(
+                        'Confirm removal of multiple Wishlist selections.',
+                        409,
+                    );
+                for (const wish of wishes) {
+                    const formats = wish.edition
+                        ? selected.get(wish.edition.id)
+                        : undefined;
+                    if (formats === undefined) em.remove(wish);
+                    else wish.formats = formats;
+                }
+                for (const edition of existing) {
+                    const formats = selected.get(edition.id);
+                    if (
+                        formats !== undefined &&
+                        !wishes.some((wish) => wish.edition?.id === edition.id)
+                    ) {
+                        em.persist(
+                            em.getRepository(WishlistSelectionEntity).create({
+                                id: randomUUID(),
+                                album,
+                                edition,
+                                release: null,
+                                formats,
+                            }),
+                        );
+                    }
+                }
+                for (const item of legacy) {
+                    const edition = existing.find(
+                        (value) => value.normalizedName === item.normalizedName,
+                    );
+                    const formats = edition && selected.get(edition.id);
+                    if (
+                        edition &&
+                        formats !== undefined &&
+                        wishes.some((wish) => wish.edition?.id === edition.id)
+                    ) {
+                        em.persist(
+                            em.getRepository(WishlistSelectionEntity).create({
+                                id: randomUUID(),
+                                album,
+                                edition,
+                                release: null,
+                                formats,
+                            }),
+                        );
+                    }
+                }
+                if (standardLegacy) em.remove(standardLegacy);
+                for (const item of namedLegacy) item.wishlistFormats = null;
+            }
+            await em.flush();
+        }),
+    );
+    return listEditionSelections(albumId);
+}

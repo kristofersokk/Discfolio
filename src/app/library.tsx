@@ -150,7 +150,9 @@ export function Library({ wishlist = false }: { wishlist?: boolean }) {
                                         >
                                             {entry.editionName || 'Standard'} ·{' '}
                                             {entry.formats.length === 0
-                                                ? 'Any format'
+                                                ? wishlist
+                                                    ? 'Any format'
+                                                    : 'Unknown format'
                                                 : entry.formats
                                                       .map(
                                                           (format) =>
