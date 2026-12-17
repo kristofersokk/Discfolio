@@ -8,8 +8,9 @@
   provenance; tickets 10 and 11 extend Discogs collection persistence and safe
   cross-source reconciliation. Ticket 12 requires Release browsing and detail
   support from ticket 04.
-- Ticket 03 is resolved in commits `e9a0f0e` and `52903b6`; Library and Wishlist
-  support Format/text filters, title/Artist/date sorting, and durable entry dates.
+- Ticket 03 is resolved in commits `e9a0f0e`, `52903b6`, and `b035fde`; Library
+  and Wishlist support Format/text filters, title/Artist/date sorting, and durable
+  entry dates.
 - Ticket 08 is resolved in commits `92d5ace` and `a6cc161`; provider-neutral
   metadata updates support Discogs values while ticket 09 owns Discogs discovery.
 - Ticket status and blockers are authoritative; start with the first unblocked,

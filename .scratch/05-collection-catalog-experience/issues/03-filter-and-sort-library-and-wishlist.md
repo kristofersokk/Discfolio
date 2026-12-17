@@ -18,9 +18,9 @@
 
 ## Answer
 
-Implemented in commits `e9a0f0e` and `52903b6`: Library and Wishlist browsing
-now supports Format/text filtering, title/Artist/date-added sorting, URL
-restoration, stable unfiltered Album counts, and distinct empty/no-match states.
-Migration `013-collection-entry-dates` records actual dates for new entries
-without inventing history for legacy records. Focused tests cover filtering,
-sorting, URL validation/state, counts, and date lifecycle.
+Implemented in commits `e9a0f0e` and `52903b6`, with the integration merge
+`b035fde` appending the date migration as `013-collection-entry-dates`. Library
+and Wishlist browsing supports Format/text filtering, title/Artist/date-added
+sorting, URL restoration, stable unfiltered Album counts, and distinct
+empty/no-match states. Focused tests cover filtering, sorting, URL validation,
+counts, and date lifecycle without inventing legacy history.
