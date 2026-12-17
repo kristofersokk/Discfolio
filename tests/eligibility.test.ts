@@ -16,6 +16,7 @@ import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.
 import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
 import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
 import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
+import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 
 const artist = '00000000-0000-0000-0000-000000000090';
 const album = '00000000-0000-0000-0000-000000000002';
@@ -131,6 +132,10 @@ test('upgraded saved albums retain only confirmed eligibility evidence', async (
                     {
                         name: '008-bind-refresh-progress',
                         class: Migration008BindRefreshProgress,
+                    },
+                    {
+                        name: '012-preserve-metadata-provenance',
+                        class: Migration012PreserveMetadataProvenance,
                     },
                 ],
             },

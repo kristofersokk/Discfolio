@@ -12,6 +12,7 @@ import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
 import { GET as listWishlist } from '../src/app/api/wishlist/route.ts';
 import {
@@ -84,6 +85,10 @@ test('Wishlist upgrades existing data and keeps membership and cleanup independe
                     {
                         name: '005-catalog-releases',
                         class: Migration005CatalogReleases,
+                    },
+                    {
+                        name: '012-preserve-metadata-provenance',
+                        class: Migration012PreserveMetadataProvenance,
                     },
                 ],
             },

@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button';
 import { albumHref } from '../album-navigation';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
+import { MetadataAttribution } from '../metadata-attribution';
 import { isCardInteractiveTarget } from '../card-navigation';
 import { useListAnimation } from '../list-animation';
 import {
@@ -399,6 +400,14 @@ export function AlbumSearch({
                                         />
                                         {item.year ? ` · ${item.year}` : ''}
                                     </span>
+                                    <MetadataAttribution
+                                        sources={item.metadataSources}
+                                        fields={
+                                            item.credits?.length
+                                                ? ['title', 'credits', 'year']
+                                                : ['title', 'artist', 'year']
+                                        }
+                                    />
                                 </span>
                             </div>
                         </li>

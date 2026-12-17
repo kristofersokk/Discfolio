@@ -14,6 +14,7 @@ import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { MetadataAttribution } from './metadata-attribution';
 import {
     readLibrary,
     readLibraryResponse,
@@ -225,6 +226,14 @@ export function Library({
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
+                                    <MetadataAttribution
+                                        sources={album.metadataSources}
+                                        fields={
+                                            album.credits?.length
+                                                ? ['title', 'credits', 'year']
+                                                : ['title', 'artist', 'year']
+                                        }
+                                    />
                                     <div
                                         className='collection-editions'
                                         id={`editions-${album.id}`}
