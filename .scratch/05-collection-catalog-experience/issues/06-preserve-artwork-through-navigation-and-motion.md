@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Keep the currently displayed image until its replacement is ready, then crossfade; after a definitive failure show the correct placeholder or retry state.
 - [ ] Carry artwork displayed on a collection card into Album navigation without silently choosing an Edition or implying that another Edition was selected.

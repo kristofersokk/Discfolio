@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Provide accessible segmented Format controls for Library and Wishlist, including All and unknown owned Formats; an any-Format wish matches each specific Format.
 - [ ] Filter by Album title, Artist, or Edition name; include Albums with any matching entry and show only matching Editions.

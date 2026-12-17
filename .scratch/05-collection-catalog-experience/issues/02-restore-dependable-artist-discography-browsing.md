@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Default to newest Album year first, with title tie-breaking and unknown years last; provide text filtering and title/year sorting in either year direction while more catalog pages load.
 - [ ] Restore complete cached discographies and scroll position on return within the browsing session; resume incomplete discovery from saved progress instead of restarting it.
