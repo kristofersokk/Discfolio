@@ -7,11 +7,7 @@ import {
     StandardEditionEntity,
     WishlistEntryEntity,
 } from '../db/entities.ts';
-import {
-    albumMetadataFields,
-    metadataProvenance,
-    newSavedAlbumData,
-} from './metadata.ts';
+import { albumDisplayedProvenance, newSavedAlbumData } from './metadata.ts';
 import type { OwnedFormat, SavedAlbum, WishedAlbum } from './schemas.ts';
 
 export class LibraryError extends Error {
@@ -65,10 +61,8 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
-                metadataSources: metadataProvenance(
-                    album.metadataValues,
-                    albumMetadataFields,
-                ),
+                sourceIds: album.sourceIds,
+                metadataSources: albumDisplayedProvenance(album),
                 formats,
                 hasUnknownFormat: false,
                 dateAdded,
@@ -84,10 +78,9 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
                                   artist: album.artist,
                                   year: album.year ?? null,
                                   credits: album.credits,
-                                  metadataSources: metadataProvenance(
-                                      album.metadataValues,
-                                      albumMetadataFields,
-                                  ),
+                                  sourceIds: album.sourceIds,
+                                  metadataSources:
+                                      albumDisplayedProvenance(album),
                                   formats: libraryFormats,
                                   hasUnknownFormat: false,
                                   editionId: id,
@@ -117,10 +110,8 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
             artist: album.artist,
             year: album.year ?? null,
             credits: album.credits,
-            metadataSources: metadataProvenance(
-                album.metadataValues,
-                albumMetadataFields,
-            ),
+            sourceIds: album.sourceIds,
+            metadataSources: albumDisplayedProvenance(album),
             formats,
             hasUnknownFormat: false,
             dateAdded,
@@ -144,10 +135,8 @@ export async function listWishlist(): Promise<WishedAlbum[]> {
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
-                metadataSources: metadataProvenance(
-                    album.metadataValues,
-                    albumMetadataFields,
-                ),
+                sourceIds: album.sourceIds,
+                metadataSources: albumDisplayedProvenance(album),
                 formats,
                 dateAdded,
             })),
@@ -162,10 +151,9 @@ export async function listWishlist(): Promise<WishedAlbum[]> {
                                   artist: album.artist,
                                   year: album.year ?? null,
                                   credits: album.credits,
-                                  metadataSources: metadataProvenance(
-                                      album.metadataValues,
-                                      albumMetadataFields,
-                                  ),
+                                  sourceIds: album.sourceIds,
+                                  metadataSources:
+                                      albumDisplayedProvenance(album),
                                   formats: wishlistFormats,
                                   editionId: id,
                                   editionName: name,
@@ -194,10 +182,8 @@ export async function findWishedAlbum(id: string): Promise<WishedAlbum | null> {
             artist: album.artist,
             year: album.year ?? null,
             credits: album.credits,
-            metadataSources: metadataProvenance(
-                album.metadataValues,
-                albumMetadataFields,
-            ),
+            sourceIds: album.sourceIds,
+            metadataSources: albumDisplayedProvenance(album),
             formats,
             dateAdded,
         };
@@ -309,10 +295,8 @@ export async function changeLibrary(
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
-                metadataSources: metadataProvenance(
-                    album.metadataValues,
-                    albumMetadataFields,
-                ),
+                sourceIds: album.sourceIds,
+                metadataSources: albumDisplayedProvenance(album),
                 formats,
                 hasUnknownFormat: false,
                 dateAdded,
@@ -421,10 +405,8 @@ export async function changeWishlist(
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
-                metadataSources: metadataProvenance(
-                    album.metadataValues,
-                    albumMetadataFields,
-                ),
+                sourceIds: album.sourceIds,
+                metadataSources: albumDisplayedProvenance(album),
                 formats,
                 dateAdded,
             };

@@ -12,6 +12,10 @@ import {
     metadataProvenance,
 } from '../src/library/metadata.ts';
 import { refreshSavedAlbum } from '../src/library/refresh.ts';
+import {
+    listCachedCatalogReleases,
+    listNamedEditions,
+} from '../src/library/editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000008';
 const releaseId = '00000000-0000-4000-8000-000000000009';
@@ -110,6 +114,13 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
         } finally {
             await orm.close();
         }
+        const cachedReleases = await listCachedCatalogReleases(id, 0);
+        assert.deepEqual(cachedReleases.releases[0]?.metadataValues?.title, {
+            unknown: 'Legacy release title',
+        });
+        assert.deepEqual(cachedReleases.releases[0]?.sourceIds, {
+            musicbrainz: releaseId,
+        });
 
         await refreshSavedAlbum(id);
         const readAlbum = async () => {
@@ -132,6 +143,11 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
             musicbrainz: 'Catalog title',
         });
         assert.deepEqual(album.sourceIds, { musicbrainz: id });
+        const detail = await listNamedEditions(id);
+        assert.deepEqual(detail.album?.metadataValues?.title, {
+            unknown: 'Legacy corrected title',
+            musicbrainz: 'Catalog title',
+        });
         assert.equal(
             metadataProvenance(album.metadataValues, albumMetadataFields).title,
             'unknown',

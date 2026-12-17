@@ -9,14 +9,17 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '../library/schemas';
-import { albumAttributionFields } from '../library/metadata';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
+import {
+    discogsAlbumUrl,
+    DisplayedDiscogsAttribution,
+    visibleAlbumFields,
+} from './discogs-attribution';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
-import { MetadataAttribution } from './metadata-attribution';
 import {
     readLibrary,
     readLibraryResponse,
@@ -297,10 +300,13 @@ export function Library({
                                                 ? ` · ${album.year}`
                                                 : ''}
                                         </span>
-                                        <MetadataAttribution
+                                        <DisplayedDiscogsAttribution
                                             sources={album.metadataSources}
-                                            fields={albumAttributionFields(
+                                            fields={visibleAlbumFields(
                                                 Boolean(album.credits?.length),
+                                            )}
+                                            url={discogsAlbumUrl(
+                                                album.sourceIds?.discogs,
                                             )}
                                         />
                                         <div

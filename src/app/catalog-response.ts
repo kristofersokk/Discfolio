@@ -5,6 +5,8 @@ import {
     albumMetadataSchema,
     artistCreditSchema,
     metadataProvenanceSchema,
+    metadataValuesSchema,
+    sourceIdentifiersSchema,
 } from '../library/schemas';
 
 const artistPageSchema = z.object({
@@ -46,7 +48,12 @@ function isAlbum(value: unknown): value is Album {
         (value.credits === undefined ||
             z.array(artistCreditSchema).safeParse(value.credits).success) &&
         (value.metadataSources === undefined ||
-            metadataProvenanceSchema.safeParse(value.metadataSources).success)
+            metadataProvenanceSchema.safeParse(value.metadataSources)
+                .success) &&
+        (value.metadataValues === undefined ||
+            metadataValuesSchema.safeParse(value.metadataValues).success) &&
+        (value.sourceIds === undefined ||
+            sourceIdentifiersSchema.safeParse(value.sourceIds).success)
     );
 }
 

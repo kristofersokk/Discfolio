@@ -12,6 +12,8 @@ import {
     releaseMetadataFields,
     mergeMetadataValues,
     type MetadataProvenance,
+    type MetadataValues,
+    type SourceIdentifiers,
 } from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
@@ -34,6 +36,8 @@ export type Album = {
     year: string | null;
     credits?: z.infer<typeof artistCreditSchema>[];
     metadataSources?: MetadataProvenance | undefined;
+    metadataValues?: MetadataValues | undefined;
+    sourceIds?: SourceIdentifiers | undefined;
 };
 
 export type AlbumDetail = Album & {
@@ -88,6 +92,8 @@ export type CatalogRelease = {
     }[];
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
+    metadataValues?: MetadataValues | undefined;
+    sourceIds?: SourceIdentifiers | undefined;
 };
 
 export type CatalogReleasePage = {

@@ -1272,6 +1272,35 @@ test(
                     await artistSource.getAttribute('target'),
                     '_blank',
                 );
+                await artistMenu
+                    .getByRole('menuitem', { name: 'View metadata' })
+                    .click();
+                const artistMetadata = page.getByRole('dialog', {
+                    name: 'Artist metadata',
+                });
+                await artistMetadata.getByText('Thom Yorke').waitFor();
+                assert.equal(
+                    await artistMetadata.getByText('MusicBrainz').count(),
+                    1,
+                );
+                await page.keyboard.press('Escape');
+                await artistMetadata.waitFor({ state: 'hidden' });
+                assert.equal(
+                    await page
+                        .getByRole('button', {
+                            name: 'Artist actions for Thom Yorke',
+                        })
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await page
+                    .getByRole('button', {
+                        name: 'Artist actions for Thom Yorke',
+                    })
+                    .click();
+                await artistMenu.waitFor({ state: 'visible' });
                 await page.keyboard.press('Escape');
                 await artistMenu.waitFor({ state: 'hidden' });
                 await page
@@ -1436,6 +1465,22 @@ test(
                     await offline
                         .getByRole('heading', { name: 'Thom Yorke' })
                         .waitFor();
+                    await offline
+                        .getByRole('button', {
+                            name: 'Artist actions for Thom Yorke',
+                        })
+                        .click();
+                    await offline
+                        .getByRole('menuitem', { name: 'View metadata' })
+                        .click();
+                    const offlineMetadata = offline.getByRole('dialog', {
+                        name: 'Artist metadata',
+                    });
+                    await offlineMetadata
+                        .getByText('Unknown', { exact: true })
+                        .waitFor();
+                    await offline.keyboard.press('Escape');
+                    await offlineMetadata.waitFor({ state: 'hidden' });
                     await offline
                         .getByRole('alert')
                         .getByText(/HTTP 500/u)

@@ -100,5 +100,19 @@ Album actions menu. Metadata refresh preserves personal Edition names, Release
 assignments, ownership, and wishes. Previously saved information remains
 available offline.
 
+Choose **View metadata** in an Artist, Album, Edition, or Release actions
+menu to inspect available values and their origins. Conflicting source values
+remain separate; **Displayed** identifies a value used in the view. Unknown
+means its origin was not recorded, and Local inference identifies a local
+grouping or derived value. An Edition is a local grouping, not a catalog
+identity. Legacy unknown values are preserved ahead of provider refreshes
+because they may contain corrections.
+
+Discogs values show attribution alongside the data. A source link is shown
+only when the stored identifier unambiguously identifies a Discogs page;
+otherwise the missing link is reported. Discogs API storage and offline-use
+conditions remain unresolved; this display does not establish compliance
+with those conditions.
+
 Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.

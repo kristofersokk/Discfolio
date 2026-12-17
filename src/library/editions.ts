@@ -23,11 +23,10 @@ import {
 } from './schemas.ts';
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
 import {
-    albumMetadataFields,
-    metadataProvenance,
+    albumDisplayedProvenance,
     mergeMetadataValues,
     newSavedAlbumData,
-    releaseMetadataFields,
+    releaseDisplayedProvenance,
     updateReleaseMetadataRecord,
 } from './metadata.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
@@ -62,10 +61,9 @@ export async function listNamedEditions(id: string): Promise<{
                       year: album.year ?? null,
                       credits: album.credits,
                       catalogFormats: album.catalogFormats,
-                      metadataSources: metadataProvenance(
-                          album.metadataValues,
-                          albumMetadataFields,
-                      ),
+                      metadataValues: album.metadataValues,
+                      sourceIds: album.sourceIds,
+                      metadataSources: albumDisplayedProvenance(album),
                   }
                 : null,
             editions: editions.map(
@@ -336,10 +334,9 @@ export async function listCatalogReleases(
                     uncertain: stored.uncertain ?? true,
                     editionId: stored.editionId ?? null,
                     standard: stored.standard ?? false,
-                    metadataSources: metadataProvenance(
-                        stored.metadataValues,
-                        releaseMetadataFields,
-                    ),
+                    metadataValues: stored.metadataValues,
+                    sourceIds: stored.sourceIds,
+                    metadataSources: releaseDisplayedProvenance(stored),
                 });
             }
             await em.flush();
@@ -404,10 +401,9 @@ export async function listCachedCatalogReleases(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
-                metadataSources: metadataProvenance(
-                    release.metadataValues,
-                    releaseMetadataFields,
-                ),
+                metadataValues: release.metadataValues,
+                sourceIds: release.sourceIds,
+                metadataSources: releaseDisplayedProvenance(release),
             })),
             nextOffset: stored.length === 25 ? offset + 25 : null,
             incomplete: true,
@@ -484,10 +480,9 @@ export async function assignCatalogRelease(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
-                metadataSources: metadataProvenance(
-                    release.metadataValues,
-                    releaseMetadataFields,
-                ),
+                metadataValues: release.metadataValues,
+                sourceIds: release.sourceIds,
+                metadataSources: releaseDisplayedProvenance(release),
             };
         }),
     );

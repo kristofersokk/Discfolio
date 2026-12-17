@@ -135,6 +135,14 @@ export const metadataProvenanceSchema = z.record(
     z.string(),
     metadataSourceSchema,
 );
+export const metadataValuesSchema = z.record(
+    z.string(),
+    z.partialRecord(metadataSourceSchema, z.json()),
+);
+export const sourceIdentifiersSchema = z.partialRecord(
+    metadataSourceSchema,
+    z.string(),
+);
 
 export const albumMetadataSchema = z.object({
     id: albumIdSchema,
@@ -143,6 +151,8 @@ export const albumMetadataSchema = z.object({
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
     metadataSources: metadataProvenanceSchema.optional(),
+    metadataValues: metadataValuesSchema.optional(),
+    sourceIds: sourceIdentifiersSchema.optional(),
 });
 
 export const editionSelectionsChangeSchema = z
@@ -277,6 +287,8 @@ export const catalogReleaseSchema = z.object({
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
     metadataSources: metadataProvenanceSchema.optional(),
+    metadataValues: metadataValuesSchema.optional(),
+    sourceIds: sourceIdentifiersSchema.optional(),
 });
 export type CatalogRelease = z.infer<typeof catalogReleaseSchema>;
 

@@ -38,7 +38,8 @@ export default function DemoPage() {
                         Antenna Bloom album details
                     </Link>{' '}
                     Open the Album actions menu to inspect Library, Wishlist,
-                    named-edition, and exact-Release interactions.
+                    named-edition, exact-Release interactions, and a synthetic
+                    metadata conflict.
                 </li>
                 <li>
                     <Link

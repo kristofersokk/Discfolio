@@ -18,7 +18,11 @@ import { filterAndSortReleases } from '../../../library/release-order';
 import { notifyError, useToasts } from '../../toasts';
 import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
-import { MetadataAttribution } from '../../metadata-attribution';
+import { metadataValuesWithFallback } from '../../../library/metadata';
+import {
+    discogsReleaseUrl,
+    DisplayedDiscogsAttribution,
+} from '../../discogs-attribution';
 import { ReleaseArtwork } from './release-artwork';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
@@ -341,6 +345,64 @@ export function CatalogReleases({
                                         <h3>{release.title}</h3>
                                         <CatalogSourceMenu
                                             label={`Release actions for ${release.title}`}
+                                            metadata={{
+                                                title: 'Release metadata',
+                                                values: metadataValuesWithFallback(
+                                                    release.metadataValues,
+                                                    release.metadataSources,
+                                                    {
+                                                        title: release.title,
+                                                        status: release.status,
+                                                        date: release.date,
+                                                        country:
+                                                            release.country,
+                                                        formats:
+                                                            release.formats,
+                                                        vinylSizes:
+                                                            release.vinylSizes,
+                                                        vinylCount:
+                                                            release.vinylCount,
+                                                        lpCount:
+                                                            release.lpCount,
+                                                        classifications:
+                                                            release.classifications.map(
+                                                                ({
+                                                                    name,
+                                                                    appliesTo,
+                                                                }) =>
+                                                                    `${name} (${appliesTo})`,
+                                                            ),
+                                                    },
+                                                ),
+                                                discogsUrl: discogsReleaseUrl(
+                                                    release.sourceIds?.discogs,
+                                                ),
+                                                displayed: {
+                                                    title: release.title,
+                                                    status: release.status,
+                                                    date: release.date,
+                                                    country: release.country,
+                                                    formats: release.formats,
+                                                    vinylSizes:
+                                                        release.vinylSizes,
+                                                    vinylCount:
+                                                        release.mediaKnown &&
+                                                        release.lpCount === null
+                                                            ? release.vinylCount
+                                                            : undefined,
+                                                    lpCount: release.mediaKnown
+                                                        ? release.lpCount
+                                                        : undefined,
+                                                    classifications:
+                                                        release.classifications.map(
+                                                            ({
+                                                                name,
+                                                                appliesTo,
+                                                            }) =>
+                                                                `${name} (${appliesTo})`,
+                                                        ),
+                                                },
+                                            }}
                                             actions={[
                                                 {
                                                     label: 'View Release in MusicBrainz',
@@ -361,7 +423,7 @@ export function CatalogReleases({
                                             .filter(Boolean)
                                             .join(' · ') || 'Catalog release'}
                                     </p>
-                                    <MetadataAttribution
+                                    <DisplayedDiscogsAttribution
                                         sources={release.metadataSources}
                                         fields={[
                                             'title',
@@ -370,6 +432,9 @@ export function CatalogReleases({
                                             'country',
                                             'formats',
                                         ]}
+                                        url={discogsReleaseUrl(
+                                            release.sourceIds?.discogs,
+                                        )}
                                     />
                                     <p>
                                         {release.formats.length > 0
