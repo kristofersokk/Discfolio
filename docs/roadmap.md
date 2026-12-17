@@ -89,7 +89,10 @@ workflows remain. Accounts and shared libraries are out of scope.
 
 - Keep saved entries and metadata locally so they remain browsable and editable
   without MusicBrainz. Refresh source metadata only on request, preserving
-  manual edition corrections, Copies, and Wishlist selections.
+  manual edition corrections, Copies, and Wishlist selections. Preserve
+  metadata values and provenance independently per field: user values and
+  unknown legacy values are not overwritten by refreshes, and MusicBrainz is
+  the displayed default when both MusicBrainz and Discogs provide a field.
 - Cache artwork only for albums stored locally, not unsaved search results.
   Retain unlisted edition metadata while another edition of the album remains
   saved. Warn before removing the final library or wishlist entry: doing so

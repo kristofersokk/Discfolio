@@ -91,7 +91,13 @@ test('discovering Releases for an unsaved Album caches results without collectio
             context,
         );
         assert.equal(discovered.status, 200, await discovered.clone().text());
-        assert.equal((await discovered.json()).releases[0].id, releaseId);
+        const discoveredPage = await discovered.json();
+        assert.equal(discoveredPage.releases[0].id, releaseId);
+        assert.deepEqual(discoveredPage.releases[0].metadataSources, {
+            title: 'musicbrainz',
+            status: 'musicbrainz',
+            formats: 'musicbrainz',
+        });
         const cached = await GET(new Request(url), context);
         const cachedPage = await cached.json();
         assert.equal(cachedPage.releases[0].id, releaseId);
