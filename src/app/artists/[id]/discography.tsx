@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
 import { albumIdSchema } from '../../../catalog/schemas';
@@ -36,6 +36,7 @@ const artistSchema = z.object({
     country: z.string().nullable(),
 });
 const discographySortSchema = z.enum(['year-desc', 'year-asc', 'title']);
+const discographyFilterSchema = z.string().max(200);
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
     ineligibleIds: z.array(albumIdSchema),
@@ -107,7 +108,21 @@ export function ArtistDiscography({ id }: { id: string }) {
         error: '',
     }));
     const scrollToRestore = useRef<number | null>(data.scroll || null);
+    const previousPathname = useRef(pathname);
+    const resumeOffset = useRef<number | null>(null);
     const listRef = useListAnimation<HTMLUListElement>();
+
+    const resumeIncompleteDiscovery = useCallback(() => {
+        const current = cache.get(id);
+        if (
+            !current ||
+            current.complete ||
+            current.offset === resumeOffset.current
+        )
+            return;
+        resumeOffset.current = current.offset;
+        setAttempt((value) => value + 1);
+    }, [id]);
 
     useEffect(() => {
         const cancel = () => {
@@ -131,7 +146,15 @@ export function ArtistDiscography({ id }: { id: string }) {
     }, [id]);
 
     useEffect(() => {
-        if (pathname !== `/artists/${id}`) return;
+        const returnedToArtist =
+            previousPathname.current !== pathname &&
+            pathname === `/artists/${id}`;
+        previousPathname.current = pathname;
+        if (pathname !== `/artists/${id}`) {
+            resumeOffset.current = null;
+            return;
+        }
+        if (returnedToArtist) resumeIncompleteDiscovery();
         const scroll = cache.get(id)?.scroll;
         if (scroll === undefined) return;
         scrollToRestore.current = scroll;
@@ -140,7 +163,16 @@ export function ArtistDiscography({ id }: { id: string }) {
             window.scrollTo(0, scroll);
         }, 50);
         return () => window.clearTimeout(timer);
-    }, [pathname, id]);
+    }, [pathname, id, resumeIncompleteDiscovery]);
+
+    useEffect(() => {
+        const handlePopState = () => {
+            if (window.location.pathname === `/artists/${id}`)
+                resumeIncompleteDiscovery();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, [id, resumeIncompleteDiscovery]);
 
     useEffect(() => {
         if (
@@ -197,9 +229,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
-                    savedCache.delete(id);
                     set({
-                        items: [],
+                        items: previous,
                         pending: false,
                         error:
                             caught instanceof Error
@@ -488,7 +519,13 @@ export function ArtistDiscography({ id }: { id: string }) {
                     <input
                         type='search'
                         value={filter}
-                        onChange={(event) => setFilter(event.target.value)}
+                        maxLength={200}
+                        onChange={(event) => {
+                            const parsed = discographyFilterSchema.safeParse(
+                                event.target.value,
+                            );
+                            if (parsed.success) setFilter(parsed.data);
+                        }}
                         aria-label='Filter discography'
                     />
                 </label>

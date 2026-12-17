@@ -1427,6 +1427,44 @@ test(
                     `${base}/api/albums/${albumId(10)}/artwork?edition=standard`,
                 );
                 assert.equal(cachedEditionArtwork.status(), 200);
+                const resume = await browser.newPage();
+                let failResumePage = true;
+                let resumePageRequests = 0;
+                await resume.route(
+                    new RegExp(`/api/artists/${artistId}/albums\\?offset=25$`),
+                    async (route) => {
+                        resumePageRequests += 1;
+                        if (failResumePage) {
+                            await route.fulfill({
+                                status: 503,
+                                json: { error: 'Injected page failure.' },
+                            });
+                        } else {
+                            await route.continue();
+                        }
+                    },
+                );
+                try {
+                    await resume.goto(`${base}/artists/${artistId}`);
+                    await resume
+                        .getByRole('alert')
+                        .getByText('Injected page failure.')
+                        .waitFor();
+                    await resume
+                        .getByRole('link', { name: 'Back to search' })
+                        .click();
+                    await resume.waitForURL(`${base}/search`);
+                    const requestsBeforeReturn = resumePageRequests;
+                    failResumePage = false;
+                    await resume.goBack();
+                    await resume.waitForURL(`${base}/artists/${artistId}`);
+                    await resume
+                        .getByText('Discography complete')
+                        .waitFor({ timeout: 45_000 });
+                    assert.ok(resumePageRequests > requestsBeforeReturn);
+                } finally {
+                    await resume.close();
+                }
                 catalogOffline = true;
                 const offline = await browser.newPage();
                 try {
@@ -1487,15 +1525,44 @@ test(
                         }),
                     );
                     await offline.goBack();
-                    await offline.getByText('Wishlist unavailable.').waitFor();
                     await offline
-                        .getByText('Saved collaboration')
-                        .waitFor({ state: 'detached' });
-                    assert.equal(
-                        await offline.getByText('Saved collaboration').count(),
-                        0,
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await offline.getByText('Wishlist unavailable.').waitFor();
+                    const cachedSaved = offline
+                        .getByRole('list', { name: 'Discography' })
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' });
+                    await cachedSaved.getByText('On Wishlist').waitFor();
+                    await offline.unroute('**/api/wishlist');
+                    await offline.route('**/api/library', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Library unavailable.' },
+                        }),
                     );
-                    await offline.getByText('In Library').waitFor();
+                    await offline
+                        .getByRole('link', { name: 'Saved collaboration' })
+                        .click();
+                    await offline
+                        .getByRole('heading', { name: 'Saved collaboration' })
+                        .waitFor();
+                    await offline.route('**/api/wishlist', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Wishlist unavailable.' },
+                        }),
+                    );
+                    await offline.goBack();
+                    await offline
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await offline.getByText('Library unavailable.').waitFor();
+                    await offline.getByText('Wishlist unavailable.').waitFor();
+                    const retainedSaved = offline
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' });
+                    await retainedSaved.getByText('On Wishlist').waitFor();
                     await offline.setViewportSize({ width: 768, height: 900 });
                     assert.equal(
                         await offline.evaluate(
