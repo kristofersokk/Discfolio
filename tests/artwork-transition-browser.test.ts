@@ -496,9 +496,8 @@ test(
                         .transitionAnimations,
             );
             await page.getByRole('link', { name: 'Back' }).click();
-            await page
-                .getByRole('heading', { name: 'Search albums' })
-                .waitFor();
+            await page.getByRole('heading', { name: 'Search music' }).waitFor();
+            await page.emulateMedia({ reducedMotion: 'reduce' });
             await page.goto(base);
             await page.getByRole('link', { name: /Album 2 Artist/u }).focus();
             await page.keyboard.press('Enter');

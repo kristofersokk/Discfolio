@@ -12,6 +12,7 @@ import {
     WishlistEntryEntity,
     WishlistSelectionEntity,
 } from '../db/entities.ts';
+import { newSavedAlbumData } from './metadata.ts';
 import {
     normalizeEditionName,
     ownedFormatSchema,
@@ -382,7 +383,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
             const albums = em.getRepository(AlbumEntity);
             let album = await albums.findOne({ id: albumId });
             if (!album && change.album?.id === albumId) {
-                album = albums.create(change.album);
+                album = albums.create(newSavedAlbumData(change.album));
                 em.persist(album);
             }
             if (!album)
