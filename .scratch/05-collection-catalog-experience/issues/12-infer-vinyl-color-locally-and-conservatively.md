@@ -6,7 +6,7 @@
 
 **Blocked by:** 04: Make Release browsing scannable and accurate.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Automatically evaluate eligible non-Discogs Medium images for every discovered vinyl Release while its Album page is open, including Releases outside the viewport.
 - [ ] Analyze images locally, consider multiple Medium images, bound downloads and processing concurrency, reuse cached results, and keep front artwork and ordinary browsing responsive.

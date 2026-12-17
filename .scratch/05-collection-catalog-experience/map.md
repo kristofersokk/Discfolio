@@ -40,7 +40,7 @@
 | [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | resolved        |
 | [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | resolved        |
 | [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved        |
-| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | ready-for-agent |
+| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md) | 08 | claimed |
 | [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | ready-for-agent |
 | [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md)                 | 10         | ready-for-agent |
-| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md)     | 04         | ready-for-agent |
+| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md) | 04 | claimed |
