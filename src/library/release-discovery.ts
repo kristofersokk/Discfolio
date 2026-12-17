@@ -6,6 +6,7 @@ import { createDatabaseConfig } from '../db/config.ts';
 import { AlbumEntity, ReleaseDiscoveryEntity } from '../db/entities.ts';
 import { listCatalogReleases } from './editions.ts';
 import { LibraryError } from './store.ts';
+import { newSavedAlbumData } from './metadata.ts';
 
 const FRESH_FOR = 30 * 24 * 60 * 60 * 1000;
 
@@ -42,10 +43,9 @@ export async function discoverReleasePage(
             if (!(await em.findOne(AlbumEntity, { id: albumId }))) {
                 const album = await getAlbum(albumId);
                 try {
-                    await orm.em.fork().insert(AlbumEntity, {
-                        ...album,
-                        catalogFormats: [],
-                    });
+                    await orm.em
+                        .fork()
+                        .insert(AlbumEntity, newSavedAlbumData(album));
                 } catch (error) {
                     if (!(error instanceof UniqueConstraintViolationException))
                         throw error;

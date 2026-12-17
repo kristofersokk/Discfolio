@@ -124,12 +124,25 @@ export const artistCreditSchema = z.object({
     joinPhrase: z.string(),
 });
 
+const metadataSourceSchema = z.enum([
+    'musicbrainz',
+    'discogs',
+    'user',
+    'locally-inferred',
+    'unknown',
+]);
+export const metadataProvenanceSchema = z.record(
+    z.string(),
+    metadataSourceSchema,
+);
+
 export const albumMetadataSchema = z.object({
     id: albumIdSchema,
     title: z.string(),
     artist: z.string(),
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
+    metadataSources: metadataProvenanceSchema.optional(),
 });
 
 export const editionSelectionsChangeSchema = z
@@ -251,6 +264,7 @@ export const catalogReleaseSchema = z.object({
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
+    metadataSources: metadataProvenanceSchema.optional(),
 });
 export type CatalogRelease = z.infer<typeof catalogReleaseSchema>;
 

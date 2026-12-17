@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration012CollectionEntryDates extends Migration {
-    override name = '012-collection-entry-dates';
+export class Migration013CollectionEntryDates extends Migration {
+    override name = '013-collection-entry-dates';
 
     override up(): void {
         this.addSql(

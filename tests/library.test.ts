@@ -21,7 +21,8 @@ import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
-import { Migration012CollectionEntryDates } from '../migrations/012-collection-entry-dates.ts';
+import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
+import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const artistId = '00000000-0000-0000-0000-000000000002';
@@ -132,8 +133,12 @@ test('Library persists, merges and edits formats offline and cleans up only afte
                         class: Migration011PersistArtworkIndependently,
                     },
                     {
-                        name: '012-collection-entry-dates',
-                        class: Migration012CollectionEntryDates,
+                        name: '012-preserve-metadata-provenance',
+                        class: Migration012PreserveMetadataProvenance,
+                    },
+                    {
+                        name: '013-collection-entry-dates',
+                        class: Migration013CollectionEntryDates,
                     },
                 ],
             },
