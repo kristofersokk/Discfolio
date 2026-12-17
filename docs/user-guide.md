@@ -18,6 +18,18 @@ those with unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 
+Use the Format segments and search field on the Library and Wishlist pages to
+find matching entries. Search checks Album title, Artist, and Edition name;
+matching an Album or Artist includes all its matching Editions. An any-Format
+Wishlist entry matches every specific Format. Sort by Album title, Artist, or
+date added; date sorting uses the newest matching entry for each Album and puts
+undated entries last. The URL keeps these choices when you reload or return
+from an Album, and the total Album count is not changed by filters.
+
+New Copies and Wishlist selections record when they were added. Editing an
+existing entry preserves its date; removing it and adding it again records a
+new date. Older entries without a recorded date remain undated.
+
 Wishlist entries remain independent of ownership, including for owned formats.
 When adding to the Library, optionally remove a matching Edition or exact
 Release wish. Existing multiple Copies are disclosed and preserved by ordinary
