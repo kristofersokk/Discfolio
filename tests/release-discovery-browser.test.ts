@@ -538,7 +538,7 @@ test(
                 await section
                     .locator('.edition-editor')
                     .filter({ hasText: 'Album (Collector Edition)' })
-                    .getByLabel('Edition')
+                    .getByRole('combobox')
                     .inputValue(),
                 'unclassified',
             );
@@ -549,7 +549,7 @@ test(
             const discoveredEdition = section
                 .locator('.edition-editor')
                 .filter({ hasText: 'First discovered release' })
-                .getByLabel('Edition');
+                .getByRole('combobox');
             await discoveredEdition.selectOption('unclassified');
             await discoveredEdition.waitFor({ state: 'visible' });
             await page.waitForFunction(() =>
@@ -663,9 +663,7 @@ test(
             const beforeReload = discoveries;
             await page.reload();
             await section.getByText('Cached release').waitFor();
-            await section
-                .getByRole('button', { name: 'Refresh releases' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh releases');
             await section.getByText('First discovered release').waitFor();
             assert.equal(discoveries, beforeReload + 1);
             fresh = false;

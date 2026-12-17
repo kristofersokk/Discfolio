@@ -24,6 +24,13 @@ import { LibraryError } from './store.ts';
 
 type Change = z.infer<typeof editionSelectionsChangeSchema>;
 
+function findLegacyEntryForEdition<T extends { normalizedName: string }>(
+    entries: readonly T[],
+    editionName: string,
+): T | undefined {
+    return entries.find((entry) => entry.normalizedName === editionName);
+}
+
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
 ): Promise<T> {
@@ -331,6 +338,7 @@ export async function listSelectedAlbums(
                 year: string | null;
                 credits: (typeof rows)[number]['album']['credits'];
                 formats: OwnedFormat[];
+                dateAdded: string | null;
                 hasUnknownFormat?: boolean;
                 editionId?: string;
                 editionName?: string;
@@ -347,6 +355,7 @@ export async function listSelectedAlbums(
                     year: row.album.year ?? null,
                     credits: row.album.credits,
                     formats: [],
+                    dateAdded: row.dateAdded ?? null,
                     ...(list === 'library' ? { hasUnknownFormat: false } : {}),
                     ...(row.edition &&
                     !row.edition.isStandard &&
@@ -359,6 +368,12 @@ export async function listSelectedAlbums(
                 };
                 grouped.set(key, entry);
             }
+            if (
+                row.dateAdded &&
+                (!entry.dateAdded ||
+                    Date.parse(row.dateAdded) > Date.parse(entry.dateAdded))
+            )
+                entry.dateAdded = row.dateAdded;
             const formats =
                 'formats' in row
                     ? row.formats
@@ -397,6 +412,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
             const namedLegacy = await em
                 .getRepository(NamedEditionEntity)
                 .find({ album: albumId });
+            const dateAdded = new Date().toISOString();
             if (change.removeReleaseIds.length) {
                 if (change.list === 'library') {
                     const copies = await em.getRepository(CopyEntity).find({
@@ -488,6 +504,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                     edition: classifiedEdition,
                                     release,
                                     format: null,
+                                    dateAdded,
                                 }),
                             );
                     } else {
@@ -507,6 +524,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                         edition: classifiedEdition,
                                         release,
                                         formats: [],
+                                        dateAdded,
                                     }),
                             );
                     }
@@ -522,6 +540,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                               {
                                   normalizedName: '',
                                   formats: standardLegacy.formats,
+                                  dateAdded: standardLegacy.dateAdded,
                               },
                           ]
                         : []),
@@ -532,6 +551,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                   {
                                       normalizedName: item.normalizedName,
                                       formats: item.libraryFormats,
+                                      dateAdded: item.libraryDateAdded,
                                   },
                               ],
                     ),
@@ -584,6 +604,15 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                     edition,
                                     release: null,
                                     format,
+                                    dateAdded: (() => {
+                                        const prior = findLegacyEntryForEdition(
+                                            legacy,
+                                            edition.normalizedName,
+                                        );
+                                        return prior?.formats.includes(format)
+                                            ? prior.dateAdded
+                                            : dateAdded;
+                                    })(),
                                 }),
                             );
                         }
@@ -610,13 +639,17 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                     edition,
                                     release: null,
                                     format,
+                                    dateAdded: item.dateAdded,
                                 }),
                             );
                         }
                     }
                 }
                 if (standardLegacy) em.remove(standardLegacy);
-                for (const item of namedLegacy) item.libraryFormats = null;
+                for (const item of namedLegacy) {
+                    item.libraryFormats = null;
+                    item.libraryDateAdded = null;
+                }
                 if (matchingWishesToRemove.size) {
                     const wishes = await em
                         .getRepository(WishlistSelectionEntity)
@@ -644,7 +677,10 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                     item.normalizedName ===
                                     edition.normalizedName,
                             );
-                            if (legacy) legacy.wishlistFormats = null;
+                            if (legacy) {
+                                legacy.wishlistFormats = null;
+                                legacy.wishlistDateAdded = null;
+                            }
                         }
                     }
                 }
@@ -658,6 +694,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                               {
                                   normalizedName: '',
                                   formats: standardLegacy.formats,
+                                  dateAdded: standardLegacy.dateAdded,
                               },
                           ]
                         : []),
@@ -668,6 +705,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                   {
                                       normalizedName: item.normalizedName,
                                       formats: item.wishlistFormats,
+                                      dateAdded: item.wishlistDateAdded,
                                   },
                               ],
                     ),
@@ -715,6 +753,13 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 edition,
                                 release: null,
                                 formats,
+                                dateAdded: (() => {
+                                    const prior = findLegacyEntryForEdition(
+                                        legacy,
+                                        edition.normalizedName,
+                                    );
+                                    return prior ? prior.dateAdded : dateAdded;
+                                })(),
                             }),
                         );
                     }
@@ -736,12 +781,16 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 edition,
                                 release: null,
                                 formats,
+                                dateAdded: item.dateAdded,
                             }),
                         );
                     }
                 }
                 if (standardLegacy) em.remove(standardLegacy);
-                for (const item of namedLegacy) item.wishlistFormats = null;
+                for (const item of namedLegacy) {
+                    item.wishlistFormats = null;
+                    item.wishlistDateAdded = null;
+                }
             }
             await em.flush();
         }),
