@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Replace the separate search modes with one query that searches both Artists and Albums, showing Artist results before Album results and clearly distinguishing each result type.
 - [ ] Keep pagination, loading, retry, and partial-failure behavior independent for Artists and Albums; either result set remains usable if the other request fails.

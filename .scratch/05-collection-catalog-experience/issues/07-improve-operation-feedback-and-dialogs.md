@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Report successful operations and errors in concise toasts without hiding failures or replacing actionable retry controls.
 - [ ] Keep validation errors beside their fields and provide accessible loading, incomplete, empty, and operation-status announcements.

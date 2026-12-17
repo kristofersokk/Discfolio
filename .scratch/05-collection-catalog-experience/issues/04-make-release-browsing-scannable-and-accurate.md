@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Show Releases directly in a bounded, vertically scrollable list with accessible Format controls outside the list and a height that adapts to small screens.
 - [ ] Filter by Release title, country, or date and sort by date or title, newest-first by default; clearly indicate incomplete Release discovery.

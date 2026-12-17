@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Track provenance per metadata field as MusicBrainz, Discogs, user, locally inferred, or unknown; preserve source-specific identifiers and values separately when they disagree.
 - [ ] Show the origin of displayed metadata and use MusicBrainz as the default displayed value when both catalogs provide a field, otherwise use Discogs; retain source-specific fields separately.

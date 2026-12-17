@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Place Add edition beside the Editions heading and give Edition cards consistent, balanced backgrounds, spacing, and responsive presentation while preserving existing Edition controls.
 - [ ] Put Album metadata refresh and Release refresh in the Album's three-dot menu as separately named actions, retaining their current availability and retry behavior.
