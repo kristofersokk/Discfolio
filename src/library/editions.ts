@@ -232,6 +232,14 @@ export async function listCatalogReleases(
                     stored.formats = release.formatsKnown
                         ? release.formats
                         : [...new Set([...stored.formats, ...release.formats])];
+                    if (release.mediaKnown) {
+                        stored.vinylSizes = release.vinylSizes;
+                        stored.vinylCount = release.vinylCount;
+                        stored.lpCount = release.lpCount;
+                        stored.mediaKnown = true;
+                    }
+                    if (release.classifications.length > 0)
+                        stored.classifications = release.classifications;
                     if (release.status !== null)
                         stored.uncertain = release.uncertain;
                 }
@@ -242,6 +250,11 @@ export async function listCatalogReleases(
                     date: stored.date ?? null,
                     country: stored.country ?? null,
                     formats: stored.formats,
+                    vinylSizes: stored.vinylSizes ?? [],
+                    vinylCount: stored.vinylCount ?? null,
+                    lpCount: stored.lpCount ?? null,
+                    mediaKnown: stored.mediaKnown ?? false,
+                    classifications: stored.classifications ?? [],
                     uncertain: stored.uncertain ?? true,
                     editionId: stored.editionId ?? null,
                     standard: stored.standard ?? false,
@@ -301,6 +314,11 @@ export async function listCachedCatalogReleases(
                 date: release.date ?? null,
                 country: release.country ?? null,
                 formats: release.formats,
+                vinylSizes: release.vinylSizes ?? [],
+                vinylCount: release.vinylCount ?? null,
+                lpCount: release.lpCount ?? null,
+                mediaKnown: release.mediaKnown ?? false,
+                classifications: release.classifications ?? [],
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
@@ -372,6 +390,11 @@ export async function assignCatalogRelease(
                 date: release.date ?? null,
                 country: release.country ?? null,
                 formats: release.formats,
+                vinylSizes: release.vinylSizes ?? [],
+                vinylCount: release.vinylCount ?? null,
+                lpCount: release.lpCount ?? null,
+                mediaKnown: release.mediaKnown ?? false,
+                classifications: release.classifications ?? [],
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,

@@ -136,14 +136,26 @@ function catalogResponse(request, response) {
         const id = query.startsWith('rgid:') ? query.slice(5) : '';
         const releases = previewReleases
             .filter((release) => release.albumId === id)
-            .map((release) => ({
-                id: release.id,
-                title: release.title,
-                status: release.status,
-                date: release.date,
-                country: release.country,
-                media: [{ format: release.format }],
-            }));
+            .map((release) => {
+                const releaseGroup = previewReleaseGroups.find(
+                    (group) => group.id === release.albumId,
+                );
+                return {
+                    id: release.id,
+                    title: release.title,
+                    status: release.status,
+                    date: release.date,
+                    country: release.country,
+                    media: [{ format: release.format }],
+                    'release-group': releaseGroup
+                        ? {
+                              'primary-type': releaseGroup['primary-type'],
+                              'secondary-types':
+                                  releaseGroup['secondary-types'] ?? [],
+                          }
+                        : undefined,
+                };
+            });
         json(response, 200, { count: releases.length, releases });
         return;
     }
@@ -244,8 +256,9 @@ async function seedDatabase(configDirectory) {
             await db.execute(
                 `insert into catalog_releases
                     (id, album_id, title, status, date, country, formats,
-                     uncertain, edition_id, standard)
-                 values (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+                     vinyl_sizes, vinyl_count, lp_count, media_known,
+                     classifications, uncertain, edition_id, standard)
+                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
                 [
                     release.id,
                     release.albumId,
@@ -254,6 +267,11 @@ async function seedDatabase(configDirectory) {
                     release.date,
                     release.country,
                     JSON.stringify(release.formats),
+                    JSON.stringify(release.vinylSizes),
+                    release.vinylCount,
+                    release.lpCount,
+                    release.mediaKnown ? 1 : 0,
+                    JSON.stringify(release.classifications),
                     release.editionId,
                     release.standard ? 1 : 0,
                 ],

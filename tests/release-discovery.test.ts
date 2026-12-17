@@ -59,9 +59,20 @@ test('discovering Releases for an unsaved Album caches results without collectio
                                                 : releaseId,
                                         title,
                                         status: 'Official',
+                                        'release-group': {
+                                            'primary-type': 'Album',
+                                            'secondary-types': ['EP'],
+                                        },
                                         ...(incomplete
                                             ? {}
-                                            : { media: [{ format: 'CD' }] }),
+                                            : {
+                                                  media: [
+                                                      { format: 'CD' },
+                                                      {
+                                                          format: '12" Vinyl',
+                                                      },
+                                                  ],
+                                              }),
                                     },
                                 ],
                       },
@@ -95,6 +106,14 @@ test('discovering Releases for an unsaved Album caches results without collectio
         const cached = await GET(new Request(url), context);
         const cachedPage = await cached.json();
         assert.equal(cachedPage.releases[0].id, releaseId);
+        assert.deepEqual(cachedPage.releases[0].vinylSizes, ['12-inch']);
+        assert.equal(cachedPage.releases[0].vinylCount, 1);
+        assert.equal(cachedPage.releases[0].lpCount, null);
+        assert.equal(cachedPage.releases[0].mediaKnown, true);
+        assert.deepEqual(cachedPage.releases[0].classifications, [
+            { name: 'Album', appliesTo: 'album-group' },
+            { name: 'EP', appliesTo: 'album-group' },
+        ]);
         assert.equal(cachedPage.fresh, true);
         const now = Date.now;
         try {
@@ -196,10 +215,10 @@ test('discovering Releases for an unsaved Album caches results without collectio
             ).incomplete,
             true,
         );
-        assert.equal(
-            (await (await GET(new Request(url), context)).json()).fresh,
-            false,
-        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.fresh, false);
+        assert.equal(current.releases[0].vinylCount, 1);
+        assert.deepEqual(current.releases[0].vinylSizes, ['12-inch']);
         paged = true;
         const firstPage = await (
             await PUT(new Request(url, { method: 'PUT' }), context)

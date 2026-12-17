@@ -23,3 +23,35 @@ export function compareReleases(a: CatalogRelease, b: CatalogRelease): number {
         a.id.localeCompare(b.id)
     );
 }
+
+export function filterAndSortReleases(
+    releases: CatalogRelease[],
+    options: {
+        format: 'all' | 'unknown' | CatalogRelease['formats'][number];
+        query: string;
+        sort: 'date' | 'title';
+    },
+): CatalogRelease[] {
+    const query = options.query.trim().toLowerCase();
+    return releases
+        .filter((release) => {
+            const matchesFormat =
+                options.format === 'all' ||
+                (options.format === 'unknown'
+                    ? release.formats.length === 0
+                    : release.formats.includes(options.format));
+            const matchesQuery =
+                !query ||
+                [release.title, release.country, release.date]
+                    .filter((value): value is string => value !== null)
+                    .some((value) => value.toLowerCase().includes(query));
+            return matchesFormat && matchesQuery;
+        })
+        .sort((a, b) =>
+            options.sort === 'date'
+                ? compareReleases(a, b)
+                : a.title.localeCompare(b.title) ||
+                  compareReleases(a, b) ||
+                  a.id.localeCompare(b.id),
+        );
+}
