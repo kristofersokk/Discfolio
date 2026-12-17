@@ -12,6 +12,8 @@
   statuses remain unchanged.
 - Ticket 06 gates provider discovery and must reconcile existing Discogs
   discovery work before it starts implementation.
+- Ticket 01 is resolved: metadata provenance and conflicts are inspectable
+  for catalog items (`ticket/06-01`, integrated in `646880c`).
 - Ticket 03 is resolved: catalog search pages now persist and refresh
   independently without changing collection data (`ticket/06-03`, commits
   `844120a` and `3ed993f`).
@@ -22,7 +24,7 @@
 
 | Ticket                                                                                                                                | Blocked by                    | Status          |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------- |
-| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None                          | claimed         |
+| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None                          | resolved        |
 | [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                            | ready-for-agent |
 | [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None                          | resolved        |
 | [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                            | ready-for-agent |
