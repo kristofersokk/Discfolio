@@ -23,6 +23,7 @@ import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
+import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -1477,6 +1478,10 @@ test(
                         {
                             name: '013-collection-entry-dates',
                             class: Migration013CollectionEntryDates,
+                        },
+                        {
+                            name: '014-release-detail-metadata',
+                            class: Migration014ReleaseDetailMetadata,
                         },
                     ],
                 },
@@ -3161,25 +3166,18 @@ test(
                     const releases = page.getByRole('region', {
                         name: 'Releases',
                     });
-                    const releaseDisclosure = releases.locator('details');
-                    const releaseSummary = releaseDisclosure.locator('summary');
                     await releases
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
                     assert.equal(
-                        await releaseDisclosure.evaluate(
-                            (element) => (element as HTMLDetailsElement).open,
-                        ),
-                        true,
+                        await releases
+                            .getByRole('list', { name: 'Release results' })
+                            .evaluate(
+                                (element) =>
+                                    getComputedStyle(element).overflowY,
+                            ),
+                        'auto',
                     );
-                    await releaseSummary.press('Space');
-                    assert.equal(
-                        await releaseDisclosure.evaluate(
-                            (element) => (element as HTMLDetailsElement).open,
-                        ),
-                        false,
-                    );
-                    await releaseSummary.press('Enter');
                     await Promise.all([
                         page.waitForResponse(
                             (response) =>
@@ -3192,11 +3190,11 @@ test(
                                 response.ok(),
                         ),
                         releases
-                            .getByRole('combobox')
+                            .getByLabel('Edition')
                             .selectOption({ label: 'Unclassified' }),
                     ]);
                     assert.equal(
-                        await releases.getByRole('combobox').inputValue(),
+                        await releases.getByLabel('Edition').inputValue(),
                         'unclassified',
                     );
                     const artworkUrl =
@@ -3234,7 +3232,7 @@ test(
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
                     assert.equal(
-                        await releases.getByRole('combobox').inputValue(),
+                        await releases.getByLabel('Edition').inputValue(),
                         'unclassified',
                     );
                     assert.deepEqual(

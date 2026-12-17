@@ -261,6 +261,18 @@ export const catalogReleaseSchema = z.object({
     date: z.string().nullable(),
     country: z.string().nullable(),
     formats: z.array(ownedFormatSchema),
+    vinylSizes: z.array(z.enum(['7-inch', '10-inch', '12-inch'])).default([]),
+    vinylCount: z.number().int().positive().nullable().default(null),
+    lpCount: z.number().int().positive().nullable().default(null),
+    mediaKnown: z.boolean().default(false),
+    classifications: z
+        .array(
+            z.object({
+                name: z.enum(['Album', 'EP', 'Single']),
+                appliesTo: z.enum(['release', 'album-group']),
+            }),
+        )
+        .default([]),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
