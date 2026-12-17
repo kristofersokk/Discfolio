@@ -21,16 +21,11 @@ workflows remain. Accounts and shared libraries are out of scope.
 - Start on Library, with sidebar navigation to Library, Wishlist, and Search;
   collapse navigation on narrow screens. Open an album's shared detail view
   from search or either list.
-- Search has Album and Artist tabs, with Album selected by default. Album
-  search accepts partial artist and album words together in either order, with
-  optional separate fields. Artist search accepts partial names and aliases.
-  Carry the default search text between tabs; when switching from advanced
-  album search, use its artist field and restore both fields on return.
-- Search on Enter or after a one-second pause, and allow loading more results.
-  Respect MusicBrainz API rate limits independently of the search debounce.
-  Show album title, artist, year when known, and available artwork. Show
-  identifying details for artists when available. Make failures and rate
-  limits clear and offer retry; saved lists remain usable.
+- Search uses one query for Artists and Albums, displaying Artist results
+  before Album results. It submits on Enter or searches after a one-second
+  pause. Each result type has independent pagination and recovery so a failure
+  cannot hide the other results. MusicBrainz requests remain rate-limited
+  independently of search debouncing.
 - Search and artist pages include album-type release groups, including live,
   compilation, unofficial, and bootleg albums, but exclude singles, EPs, and
   groups containing only pseudo-releases. Identify albums and artists by their
@@ -89,12 +84,21 @@ workflows remain. Accounts and shared libraries are out of scope.
 - An edition can be in both lists, and a desired format can already be owned.
   Ownership does not automatically remove or change a wish; when marking a
   wishlisted edition as owned, offer to remove it from the wishlist.
+- Filter both lists by Format and by Album title, Artist, or Edition name;
+  sort by Album title, Artist, or date added. Keep album counts independent of
+  filters, and retain filter and sort state in the URL.
+- Record dates for new Copies and Wishlist selections. Editing an entry
+  preserves its date; removing and adding it again starts a new date. Legacy
+  entries without dates remain undated.
 
 ### Persistence and offline use
 
 - Keep saved entries and metadata locally so they remain browsable and editable
   without MusicBrainz. Refresh source metadata only on request, preserving
-  manual edition corrections, Copies, and Wishlist selections.
+  manual edition corrections, Copies, and Wishlist selections. Preserve
+  metadata values and provenance independently per field: user values and
+  unknown legacy values are not overwritten by refreshes, and MusicBrainz is
+  the displayed default when both MusicBrainz and Discogs provide a field.
 - Cache artwork only for albums stored locally, not unsaved search results.
   Retain unlisted edition metadata while another edition of the album remains
   saved. Warn before removing the final library or wishlist entry: doing so
@@ -104,11 +108,10 @@ workflows remain. Accounts and shared libraries are out of scope.
 ### Deferred
 
 Price discovery, MP3 CDs, other unsupported formats, tracklists, artist
-following, artist biographies and photos, notes, ratings, acquisition dates,
-purchase prices, list sorting and filtering controls, and an edition-merge tool
-are outside this first workflow. New albums initially come from MusicBrainz;
-manual edition creation is supported, but fully manual album creation is
-deferred.
+following, artist biographies and photos, notes, ratings, purchase prices, and
+an edition-merge tool are outside this first workflow. New albums initially
+come from MusicBrainz; manual edition creation is supported, but fully manual
+album creation is deferred.
 
 ## Open questions
 

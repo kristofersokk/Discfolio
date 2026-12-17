@@ -9,6 +9,7 @@ import { AlbumEntity, AlbumRefreshProgressEntity } from '../db/entities.ts';
 import { refreshArtwork } from './artwork.ts';
 import { listCatalogReleases } from './editions.ts';
 import { recordAlbumEligibility } from './eligibility.ts';
+import { updateAlbumMetadataRecord } from './metadata.ts';
 import { LibraryError } from './store.ts';
 import type { RefreshCursor } from './schemas.ts';
 
@@ -163,10 +164,12 @@ export async function refreshSavedAlbum(
                     'Refresh progress expired. Please start again.',
                     409,
                 );
-            if (source.title.trim()) album.title = source.title;
-            if (creditsComplete) album.artist = source.artist;
-            if (source.year) album.year = source.year;
-            if (creditsComplete) album.credits = source.credits;
+            updateAlbumMetadataRecord(album, 'musicbrainz', source.id, {
+                title: source.title.trim() ? source.title : undefined,
+                artist: creditsComplete ? source.artist : undefined,
+                year: source.year ?? undefined,
+                credits: creditsComplete ? source.credits : undefined,
+            });
             await em.flush();
         });
         const incomplete = !creditsComplete || !source.title.trim();

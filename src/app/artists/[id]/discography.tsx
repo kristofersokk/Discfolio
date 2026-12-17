@@ -14,9 +14,13 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
+import { MetadataAttribution } from '../../metadata-attribution';
+import { albumAttributionFields } from '../../../library/metadata';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
 import { useListAnimation } from '../../list-animation';
+import { CatalogSourceMenu } from '../../catalog-source-menu';
+import { musicBrainzUrl } from '../../catalog-actions';
 import {
     readLibrary,
     readLibraryResponse,
@@ -424,7 +428,21 @@ export function ArtistDiscography({ id }: { id: string }) {
             </Link>
             {data.artist && (
                 <>
-                    <h1>{data.artist.name}</h1>
+                    <div className='artist-heading'>
+                        <h1>{data.artist.name}</h1>
+                        <CatalogSourceMenu
+                            label={`Artist actions for ${data.artist.name}`}
+                            actions={[
+                                {
+                                    label: 'View Artist in MusicBrainz',
+                                    href: musicBrainzUrl(
+                                        'artist',
+                                        data.artist.id,
+                                    ),
+                                },
+                            ]}
+                        />
+                    </div>
                     <p className='muted'>
                         {[
                             data.artist.disambiguation,
@@ -552,6 +570,12 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
+                                    <MetadataAttribution
+                                        sources={album.metadataSources}
+                                        fields={albumAttributionFields(
+                                            album.credits.length > 0,
+                                        )}
+                                    />
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,

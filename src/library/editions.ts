@@ -22,6 +22,14 @@ import {
     type OwnedFormat,
 } from './schemas.ts';
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
+import {
+    albumMetadataFields,
+    metadataProvenance,
+    mergeMetadataValues,
+    newSavedAlbumData,
+    releaseMetadataFields,
+    updateReleaseMetadataRecord,
+} from './metadata.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
 
 async function withDatabase<T>(
@@ -54,6 +62,10 @@ export async function listNamedEditions(id: string): Promise<{
                       year: album.year ?? null,
                       credits: album.credits,
                       catalogFormats: album.catalogFormats,
+                      metadataSources: metadataProvenance(
+                          album.metadataValues,
+                          albumMetadataFields,
+                      ),
                   }
                 : null,
             editions: editions.map(
@@ -93,7 +105,7 @@ export async function createNamedEdition(
                 const albums = em.getRepository(AlbumEntity);
                 let album = await albums.findOne({ id });
                 if (!album && catalogAlbum) {
-                    album = albums.create(catalogAlbum);
+                    album = albums.create(newSavedAlbumData(catalogAlbum));
                     em.persist(album);
                 }
 
@@ -117,6 +129,14 @@ export async function createNamedEdition(
                         change.list === 'library' ? change.formats : null,
                     wishlistFormats:
                         change.list === 'wishlist' ? change.formats : null,
+                    libraryDateAdded:
+                        change.list === 'library'
+                            ? new Date().toISOString()
+                            : null,
+                    wishlistDateAdded:
+                        change.list === 'wishlist'
+                            ? new Date().toISOString()
+                            : null,
                     catalogFormats: [],
                 });
                 em.persist(edition);
@@ -168,7 +188,7 @@ export async function listCatalogReleases(
             const albums = em.getRepository(AlbumEntity);
             let album = await albums.findOne({ id: albumId });
             if (!album && catalogAlbum) {
-                album = albums.create(catalogAlbum);
+                album = albums.create(newSavedAlbumData(catalogAlbum));
                 em.persist(album);
             }
             if (!album)
@@ -215,23 +235,76 @@ export async function listCatalogReleases(
                             editionId = suggested?.id ?? null;
                         }
                     }
-                    const { formatsKnown: _formatsKnown, ...metadata } =
-                        release;
+                    const metadataValues = mergeMetadataValues(
+                        {},
+                        {
+                            title: release.title,
+                            status: release.status ?? undefined,
+                            date: release.date ?? undefined,
+                            country: release.country ?? undefined,
+                            formats:
+                                release.formats.length > 0 ||
+                                release.formatsKnown
+                                    ? release.formats
+                                    : undefined,
+                        },
+                        'musicbrainz',
+                    );
                     stored = releases.create({
-                        ...metadata,
+                        id: release.id,
+                        title: release.title,
+                        status: release.status,
+                        date: release.date,
+                        country: release.country,
+                        formats: release.formats,
+                        uncertain: release.uncertain,
                         album,
                         editionId,
                         standard,
+                        metadataValues,
+                        sourceIds: { musicbrainz: release.id },
                     });
                     em.persist(stored);
                 } else if (refresh) {
-                    if (release.title.trim()) stored.title = release.title;
-                    stored.status = release.status ?? stored.status;
-                    stored.date = release.date ?? stored.date;
-                    stored.country = release.country ?? stored.country;
-                    stored.formats = release.formatsKnown
+                    const existingMusicBrainzFormats =
+                        stored.metadataValues.formats?.musicbrainz;
+                    const previousFormats = Array.isArray(
+                        existingMusicBrainzFormats,
+                    )
+                        ? existingMusicBrainzFormats.filter(
+                              (format): format is OwnedFormat =>
+                                  format === 'vinyl' ||
+                                  format === 'cd' ||
+                                  format === 'digital' ||
+                                  format === 'cassette',
+                          )
+                        : [];
+                    const updatedFormats = release.formatsKnown
                         ? release.formats
-                        : [...new Set([...stored.formats, ...release.formats])];
+                        : [
+                              ...new Set([
+                                  ...previousFormats,
+                                  ...release.formats,
+                              ]),
+                          ];
+                    updateReleaseMetadataRecord(
+                        stored,
+                        'musicbrainz',
+                        release.id,
+                        {
+                            title: release.title.trim()
+                                ? release.title
+                                : undefined,
+                            status: release.status ?? undefined,
+                            date: release.date ?? undefined,
+                            country: release.country ?? undefined,
+                            formats:
+                                release.formatsKnown ||
+                                release.formats.length > 0
+                                    ? updatedFormats
+                                    : undefined,
+                        },
+                    );
                     if (release.status !== null)
                         stored.uncertain = release.uncertain;
                 }
@@ -245,6 +318,10 @@ export async function listCatalogReleases(
                     uncertain: stored.uncertain ?? true,
                     editionId: stored.editionId ?? null,
                     standard: stored.standard ?? false,
+                    metadataSources: metadataProvenance(
+                        stored.metadataValues,
+                        releaseMetadataFields,
+                    ),
                 });
             }
             await em.flush();
@@ -304,6 +381,10 @@ export async function listCachedCatalogReleases(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
+                metadataSources: metadataProvenance(
+                    release.metadataValues,
+                    releaseMetadataFields,
+                ),
             })),
             nextOffset: stored.length === 25 ? offset + 25 : null,
             incomplete: true,
@@ -375,6 +456,10 @@ export async function assignCatalogRelease(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
+                metadataSources: metadataProvenance(
+                    release.metadataValues,
+                    releaseMetadataFields,
+                ),
             };
         }),
     );
@@ -466,12 +551,20 @@ export async function updateNamedEdition(
                         await em.flush();
                         return null;
                     }
-                    if (change.list === 'library')
+                    if (change.list === 'library') {
                         edition.libraryFormats = null;
-                    else edition.wishlistFormats = null;
+                        edition.libraryDateAdded = null;
+                    } else {
+                        edition.wishlistFormats = null;
+                        edition.wishlistDateAdded = null;
+                    }
                 } else if (change.list === 'library') {
+                    if (edition.libraryFormats == null)
+                        edition.libraryDateAdded = new Date().toISOString();
                     edition.libraryFormats = change.formats;
                 } else {
+                    if (edition.wishlistFormats == null)
+                        edition.wishlistDateAdded = new Date().toISOString();
                     edition.wishlistFormats = change.formats;
                 }
                 await em.flush();

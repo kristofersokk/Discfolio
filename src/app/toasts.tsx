@@ -20,7 +20,7 @@ export function notifyError(
     fallback: string,
 ): string {
     const message = error instanceof Error ? error.message : fallback;
-    notify(message, 'error');
+    notify(fallback, 'error');
     return message;
 }
 

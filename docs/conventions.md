@@ -86,7 +86,9 @@ These conventions apply when the planned integration is implemented.
   backoff rather than retrying immediately.
 - Use MusicBrainz IDs for source identities, validate external responses, and
   handle missing fields and incomplete pages without treating them as proof
-  that data does not exist. Keep user corrections separate from source metadata.
+  that data does not exist. Keep source values and user corrections separate,
+  track provenance per field, and preserve legacy values with unknown
+  provenance rather than assuming they are safe to overwrite.
 - Do not poll for metadata changes. Preserve local browsing and editing when
   the service is unavailable, and report failures and incomplete results
   clearly. Test integrations with controlled responses, not the live service.

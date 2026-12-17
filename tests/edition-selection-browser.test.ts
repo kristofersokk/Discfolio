@@ -460,9 +460,7 @@ test(
                     ++responses === 3,
                 { timeout: 10_000 },
             );
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             await page
                 .locator('[data-toast-kind="success"]')
                 .filter({ hasText: 'Catalog metadata refreshed.' })
@@ -635,7 +633,7 @@ test(
                 .waitFor();
             await page
                 .locator('[data-toast-kind="error"]')
-                .filter({ hasText: 'Storage unavailable.' })
+                .filter({ hasText: 'Selections could not be saved.' })
                 .waitFor();
             assert.equal(
                 await dialog
@@ -819,8 +817,8 @@ test(
             await page.reload();
             const releases = page.getByRole('region', { name: 'Releases' });
             const release = releases
-                .getByRole('heading', { name: 'Retryable release' })
-                .locator('..');
+                .locator('.edition-editor')
+                .filter({ hasText: 'Retryable release' });
             const editionSelect = release.getByLabel('Edition');
             await editionSelect.waitFor();
             let assignmentAttempts = 0;
