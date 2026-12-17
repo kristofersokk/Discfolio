@@ -31,22 +31,18 @@ export function AlbumDetail({
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
-    const [hasMembership, setHasMembership] = useState(false);
     const [artworkRevision, setArtworkRevision] = useState(0);
     const [catalogRevision, setCatalogRevision] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
     const [refreshProgress, setRefreshProgress] = useState('');
+    const [releasesRefreshing, setReleasesRefreshing] = useState(true);
+    const [releaseRefreshRequest, setReleaseRefreshRequest] = useState(0);
     const [refreshError, setRefreshError] = useState('');
     const refreshCursor = useRef<RefreshCursor | undefined>(undefined);
     const artworkChanged = useCallback(
         () => setArtworkRevision((value) => value + 1),
         [],
     );
-    const membershipChanged = useCallback(
-        (value: boolean) => setHasMembership(value),
-        [],
-    );
-
     useEffect(() => {
         const controller = new AbortController();
         void (async () => {
@@ -170,6 +166,7 @@ export function AlbumDetail({
             if (result.incomplete) {
                 const message =
                     'Catalog refresh is incomplete. Some information could not be updated; please retry.';
+                setRefreshProgress('');
                 setRefreshError(message);
                 notify('Catalog refresh incomplete.', 'error');
             } else {
@@ -177,6 +174,7 @@ export function AlbumDetail({
                 notify('Catalog metadata refreshed.');
             }
         } catch (caught) {
+            setRefreshProgress('');
             if (cursor) {
                 setCatalogRevision((value) => value + 1);
                 artworkChanged();
@@ -216,19 +214,15 @@ export function AlbumDetail({
                         catalog={editions}
                         catalogReleases={releases}
                         releaseRevision={artworkRevision}
-                        onMembershipChange={membershipChanged}
+                        onRefreshAlbumMetadata={() => void refreshCatalog()}
+                        refreshingAlbumMetadata={refreshing}
+                        onRefreshReleases={() =>
+                            setReleaseRefreshRequest((value) => value + 1)
+                        }
+                        refreshingReleases={releasesRefreshing}
                     />
-                    {hasMembership && (
+                    {(refreshing || refreshProgress || refreshError) && (
                         <div className='collection-form'>
-                            <button
-                                type='button'
-                                className='button secondary-button'
-                                disabled={refreshing}
-                                aria-busy={refreshing}
-                                onClick={() => void refreshCatalog()}
-                            >
-                                Refresh catalog metadata
-                            </button>
                             {refreshProgress && (
                                 <p role='status'>{refreshProgress}</p>
                             )}
@@ -241,6 +235,8 @@ export function AlbumDetail({
                         editions={editions}
                         onChanged={artworkChanged}
                         onReleasesChanged={setReleases}
+                        refreshRequest={releaseRefreshRequest}
+                        onBusyChange={setReleasesRefreshing}
                     />
                 </>
             ) : error ? (

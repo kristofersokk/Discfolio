@@ -16,6 +16,9 @@ import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
 import { compareReleases } from '../../../library/release-order';
 import { notifyError, useToasts } from '../../toasts';
+import { musicBrainzUrl } from '../../catalog-actions';
+import { CatalogSourceMenu } from '../../catalog-source-menu';
+import { MetadataAttribution } from '../../metadata-attribution';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
@@ -28,11 +31,15 @@ export function CatalogReleases({
     editions,
     onChanged,
     onReleasesChanged,
+    refreshRequest,
+    onBusyChange,
 }: {
     albumId: string;
     editions: NamedEdition[];
     onChanged: () => void;
     onReleasesChanged: (releases: CatalogRelease[]) => void;
+    refreshRequest: number;
+    onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
@@ -54,6 +61,7 @@ export function CatalogReleases({
         phase: 'cache',
         offset: 0,
     });
+    const previousRefreshRequest = useRef(refreshRequest);
     const discoveryPartial = useRef(false);
     const discoveryToken = useRef<string | null>(null);
     const corrections = useRef(
@@ -66,7 +74,14 @@ export function CatalogReleases({
     useEffect(() => {
         const controller = new AbortController();
         void (async () => {
+            if (previousRefreshRequest.current !== refreshRequest) {
+                previousRefreshRequest.current = refreshRequest;
+                cursor.current = { phase: 'discovery', offset: 0 };
+                discoveryToken.current = null;
+                discoveryPartial.current = false;
+            }
             setBusy(true);
+            onBusyChange(true);
             setError('');
             setIncomplete(true);
             try {
@@ -153,11 +168,14 @@ export function CatalogReleases({
                     setError(message);
                 }
             } finally {
-                if (!controller.signal.aborted) setBusy(false);
+                if (!controller.signal.aborted) {
+                    setBusy(false);
+                    onBusyChange(false);
+                }
             }
         })();
         return () => controller.abort();
-    }, [albumId, attempt, onChanged, notify]);
+    }, [albumId, attempt, notify, onBusyChange, onChanged, refreshRequest]);
 
     async function assign(
         releaseId: string,
@@ -220,21 +238,6 @@ export function CatalogReleases({
             aria-busy={busy || assigning}
         >
             <h2>Releases</h2>
-            <button
-                type='button'
-                className='button secondary-button'
-                aria-label='Refresh releases'
-                title='Refresh releases'
-                disabled={busy}
-                onClick={() => {
-                    cursor.current = { phase: 'discovery', offset: 0 };
-                    discoveryToken.current = null;
-                    discoveryPartial.current = false;
-                    setAttempt((current) => current + 1);
-                }}
-            >
-                <span aria-hidden='true'>↻</span>
-            </button>
             {incomplete && (
                 <p className='muted' role='status'>
                     Catalog results may be incomplete.
@@ -291,7 +294,21 @@ export function CatalogReleases({
                                         className='edition-editor'
                                         key={release.id}
                                     >
-                                        <h3>{release.title}</h3>
+                                        <div className='release-card-heading'>
+                                            <h3>{release.title}</h3>
+                                            <CatalogSourceMenu
+                                                label={`Release actions for ${release.title}`}
+                                                actions={[
+                                                    {
+                                                        label: 'View Release in MusicBrainz',
+                                                        href: musicBrainzUrl(
+                                                            'release',
+                                                            release.id,
+                                                        ),
+                                                    },
+                                                ]}
+                                            />
+                                        </div>
                                         <p className='muted'>
                                             {[
                                                 release.status,
@@ -302,6 +319,16 @@ export function CatalogReleases({
                                                 .join(' · ') ||
                                                 'Catalog release'}
                                         </p>
+                                        <MetadataAttribution
+                                            sources={release.metadataSources}
+                                            fields={[
+                                                'title',
+                                                'status',
+                                                'date',
+                                                'country',
+                                                'formats',
+                                            ]}
+                                        />
                                         <p>
                                             {release.formats.length > 0
                                                 ? release.formats
