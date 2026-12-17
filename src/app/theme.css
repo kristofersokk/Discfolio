@@ -17,6 +17,7 @@
     --popover-foreground: var(--foreground);
     --destructive: #7f1d1d;
     --destructive-foreground: var(--foreground);
+    --error-indicator: #fca5a5;
     --border: #415047;
     --input: #b7c2b9;
     --ring: var(--brand);
@@ -42,6 +43,7 @@
     --color-popover-foreground: var(--popover-foreground);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+    --color-error-indicator: var(--error-indicator);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

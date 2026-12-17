@@ -104,7 +104,8 @@ workflows remain. Accounts and shared libraries are out of scope.
 - Cache artwork only for albums stored locally, not unsaved search results.
   Retain unlisted edition metadata while another edition of the album remains
   saved. Warn before removing the final library or wishlist entry: doing so
-  removes the album's local metadata, edition corrections, and cached artwork.
+  removes the album's local metadata and edition corrections; cached artwork
+  remains.
 
 ### Deferred
 

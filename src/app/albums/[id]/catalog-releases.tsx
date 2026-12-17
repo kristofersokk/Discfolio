@@ -15,6 +15,7 @@ import {
 import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
 import { filterAndSortReleases } from '../../../library/release-order';
+import { notifyError, useToasts } from '../../toasts';
 import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
 import { MetadataAttribution } from '../../metadata-attribution';
@@ -41,12 +42,18 @@ export function CatalogReleases({
     refreshRequest: number;
     onBusyChange: (busy: boolean) => void;
 }) {
+    const notify = useToasts();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
     const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
     const [assignmentError, setAssignmentError] = useState('');
+    const [assignmentRetry, setAssignmentRetry] = useState<{
+        releaseId: string;
+        editionId: string | null;
+        standard: boolean;
+    } | null>(null);
     const [incomplete, setIncomplete] = useState(true);
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<'date' | 'title'>('date');
@@ -162,11 +169,12 @@ export function CatalogReleases({
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setIncomplete(true);
-                    setError(
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Catalog releases could not be loaded.',
+                    const message = notifyError(
+                        notify,
+                        caught,
+                        'Catalog releases could not be loaded.',
                     );
+                    setError(message);
                 }
             } finally {
                 if (!controller.signal.aborted) {
@@ -176,7 +184,7 @@ export function CatalogReleases({
             }
         })();
         return () => controller.abort();
-    }, [albumId, attempt, onBusyChange, onChanged, refreshRequest]);
+    }, [albumId, attempt, notify, onBusyChange, onChanged, refreshRequest]);
 
     async function assign(
         releaseId: string,
@@ -208,6 +216,8 @@ export function CatalogReleases({
                     'Release association returned an invalid response. Please retry.',
                 );
             corrections.current.set(releaseId, { editionId, standard });
+            setAssignmentRetry(null);
+            setAssignmentError('');
             setReleases((current) =>
                 current.map((release) =>
                     release.id === releaseId
@@ -216,12 +226,15 @@ export function CatalogReleases({
                 ),
             );
             onChanged();
+            notify('Release assignment updated.');
         } catch (caught) {
-            setAssignmentError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Release reassignment failed.',
+            const message = notifyError(
+                notify,
+                caught,
+                'Release reassignment failed.',
             );
+            setAssignmentError(message);
+            setAssignmentRetry({ releaseId, editionId, standard });
         } finally {
             setAssigning(false);
         }
@@ -269,6 +282,7 @@ export function CatalogReleases({
                 <Tabs.Panel
                     className='segmented-tabs-panel release-panel'
                     value={format}
+                    aria-busy={busy || assigning}
                 >
                     <div className='release-list-controls'>
                         <label className='search-field'>
@@ -490,8 +504,36 @@ export function CatalogReleases({
                 </div>
             )}
             {assignmentError && (
-                <p className='search-status' role='alert'>
-                    {assignmentError}
+                <div className='search-status' role='alert'>
+                    <p>{assignmentError}</p>
+                    {assignmentRetry && (
+                        <button
+                            type='button'
+                            className='button secondary-button'
+                            disabled={assigning}
+                            onClick={() =>
+                                void assign(
+                                    assignmentRetry.releaseId,
+                                    assignmentRetry.editionId,
+                                    assignmentRetry.standard,
+                                )
+                            }
+                        >
+                            Retry assignment
+                        </button>
+                    )}
+                </div>
+            )}
+            {assigning && (
+                <p role='status' aria-live='polite'>
+                    Updating Release assignment...
+                </p>
+            )}
+            {!busy && !error && releases.length === 0 && (
+                <p role='status' aria-live='polite'>
+                    {incomplete
+                        ? 'No Releases loaded yet; catalog discovery may be incomplete.'
+                        : 'No catalog Releases found.'}
                 </p>
             )}
             {!busy && (error || incomplete) && (

@@ -157,6 +157,13 @@ These conventions apply when the planned integration is implemented.
   indicators. Spot-check changed interactive flows with a screen reader.
 - No dedicated automated accessibility check is configured yet. An automated
   scan can supplement these checks, but does not replace manual testing.
+- Use concise, dismissible success toasts for operation confirmation. Keep
+  failures visible beside the affected content or fields, expose them as
+  accessible alerts, and retain a clear retry or recovery action; a toast must
+  not be the only way to discover or recover from an error.
+- Give dialogs visible labels and field-associated validation, consistent
+  action spacing, keyboard access, and predictable focus entry and restoration.
+  Style scrollbars with clear contrast while preserving native scrolling.
 
 ## Database
 
