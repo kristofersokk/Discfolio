@@ -398,7 +398,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 >
                     {statusMessage('artists', artists)}
                 </p>
-                {artists.items.length > 0 && (
+                {hasQuery && (
                     <button
                         className='button secondary-button'
                         type='button'
@@ -482,7 +482,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 >
                     {statusMessage('albums', albums)}
                 </p>
-                {albums.items.length > 0 && (
+                {hasQuery && (
                     <button
                         className='button secondary-button'
                         type='button'

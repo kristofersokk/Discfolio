@@ -1655,6 +1655,29 @@ test(
                                 query,
                                 offset,
                             });
+                            if (query === 'empty-cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                await route.fulfill({
+                                    json: {
+                                        artists: refresh
+                                            ? [
+                                                  {
+                                                      id: id(90),
+                                                      name: 'Refreshed empty artist',
+                                                      disambiguation: null,
+                                                      type: 'Person',
+                                                      country: null,
+                                                  },
+                                              ]
+                                            : [],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'fresh',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
                             if (query === 'cached-error') {
                                 if (parameters.get('refresh') === '1') {
                                     await route.fulfill({
@@ -1771,6 +1794,28 @@ test(
                                 query,
                                 offset,
                             });
+                            if (query === 'empty-cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                await route.fulfill({
+                                    json: {
+                                        albums: refresh
+                                            ? [
+                                                  {
+                                                      id: id(91),
+                                                      title: 'Refreshed empty album',
+                                                      artist: 'Cached artist',
+                                                      year: '2021',
+                                                  },
+                                              ]
+                                            : [],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'fresh',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
                             if (query === 'cached') {
                                 const refresh =
                                     parameters.get('refresh') === '1';
@@ -1983,6 +2028,27 @@ test(
                         .waitFor();
                     await page
                         .getByText('Refreshed album', { exact: true })
+                        .waitFor();
+
+                    await input.fill('empty-cached');
+                    await input.press('Enter');
+                    await page
+                        .getByText('No artists found.', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByText('No albums found.', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByRole('button', { name: 'Refresh artist results' })
+                        .click();
+                    await page
+                        .getByText('Refreshed empty artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByRole('button', { name: 'Refresh album results' })
+                        .click();
+                    await page
+                        .getByText('Refreshed empty album', { exact: true })
                         .waitFor();
 
                     await page.route('**/api/search/cache', (route) =>
