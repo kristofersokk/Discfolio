@@ -21,16 +21,11 @@ workflows remain. Accounts and shared libraries are out of scope.
 - Start on Library, with sidebar navigation to Library, Wishlist, and Search;
   collapse navigation on narrow screens. Open an album's shared detail view
   from search or either list.
-- Search has Album and Artist tabs, with Album selected by default. Album
-  search accepts partial artist and album words together in either order, with
-  optional separate fields. Artist search accepts partial names and aliases.
-  Carry the default search text between tabs; when switching from advanced
-  album search, use its artist field and restore both fields on return.
-- Search on Enter or after a one-second pause, and allow loading more results.
-  Respect MusicBrainz API rate limits independently of the search debounce.
-  Show album title, artist, year when known, and available artwork. Show
-  identifying details for artists when available. Make failures and rate
-  limits clear and offer retry; saved lists remain usable.
+- Search uses one query for Artists and Albums, displaying Artist results
+  before Album results. It submits on Enter or searches after a one-second
+  pause. Each result type has independent pagination and recovery so a failure
+  cannot hide the other results. MusicBrainz requests remain rate-limited
+  independently of search debouncing.
 - Search and artist pages include album-type release groups, including live,
   compilation, unofficial, and bootleg albums, but exclude singles, EPs, and
   groups containing only pseudo-releases. Identify albums and artists by their
