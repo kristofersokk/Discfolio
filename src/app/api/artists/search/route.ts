@@ -1,7 +1,5 @@
-import {
-    CatalogError,
-    searchArtists,
-} from '../../../../catalog/musicbrainz.ts';
+import { CatalogError } from '../../../../catalog/musicbrainz.ts';
+import { searchArtistPage } from '../../../../catalog/search-cache.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,10 +8,13 @@ export async function GET(request: Request): Promise<Response> {
     const parameters = new URL(request.url).searchParams;
     try {
         return Response.json(
-            await searchArtists({
-                query: parameters.get('q') ?? '',
-                offset: parameters.get('offset') ?? '0',
-            }),
+            await searchArtistPage(
+                {
+                    query: parameters.get('q') ?? '',
+                    offset: parameters.get('offset') ?? '0',
+                },
+                parameters.get('refresh') === '1',
+            ),
             { headers: { 'Cache-Control': 'no-store' } },
         );
     } catch (error) {

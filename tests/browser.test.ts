@@ -24,6 +24,7 @@ import { Migration011PersistArtworkIndependently } from '../migrations/011-persi
 import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
+import { Migration015CacheCatalogSearchPages } from '../migrations/015-cache-catalog-search-pages.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -1483,6 +1484,10 @@ test(
                             name: '014-release-detail-metadata',
                             class: Migration014ReleaseDetailMetadata,
                         },
+                        {
+                            name: '015-cache-catalog-search-pages',
+                            class: Migration015CacheCatalogSearchPages,
+                        },
                     ],
                 },
             });
@@ -1585,13 +1590,27 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
+                    const zoomLayout = await page.evaluate(() => ({
+                        scrollWidth: document.documentElement.scrollWidth,
+                        innerWidth: window.innerWidth,
+                        clientWidth: document.documentElement.clientWidth,
+                        overflowing: Array.from(document.querySelectorAll('*'))
+                            .filter(
+                                (element) =>
+                                    element.getBoundingClientRect().right >
+                                    document.documentElement.clientWidth + 1,
+                            )
+                            .map((element) => ({
+                                tag: element.tagName,
+                                text: element.textContent?.trim().slice(0, 60),
+                                right: element.getBoundingClientRect().right,
+                            }))
+                            .slice(0, 12),
+                    }));
                     assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
+                        zoomLayout.scrollWidth <= zoomLayout.innerWidth,
                         true,
+                        JSON.stringify(zoomLayout),
                     );
                     await page.evaluate(() => {
                         document.body.style.zoom = '';
@@ -1615,6 +1634,10 @@ test(
                     await page.goto(`${base}/search`);
                     let failArtist = true;
                     let failAlbum = true;
+                    let finishRefresh = () => {};
+                    const refreshGate = new Promise<void>((resolveRefresh) => {
+                        finishRefresh = resolveRefresh;
+                    });
                     const received: {
                         type: 'artist' | 'album';
                         query: string;
@@ -1632,6 +1655,79 @@ test(
                                 query,
                                 offset,
                             });
+                            if (query === 'empty-cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                await route.fulfill({
+                                    json: {
+                                        artists: refresh
+                                            ? [
+                                                  {
+                                                      id: id(90),
+                                                      name: 'Refreshed empty artist',
+                                                      disambiguation: null,
+                                                      type: 'Person',
+                                                      country: null,
+                                                  },
+                                              ]
+                                            : [],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'fresh',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
+                            if (query === 'cached-error') {
+                                if (parameters.get('refresh') === '1') {
+                                    await route.fulfill({
+                                        status: 503,
+                                        json: { error: 'Artist offline.' },
+                                    });
+                                } else {
+                                    await route.fulfill({
+                                        json: {
+                                            artists: [
+                                                {
+                                                    id: id(88),
+                                                    name: 'Offline cached artist',
+                                                    disambiguation: null,
+                                                    type: 'Group',
+                                                    country: null,
+                                                },
+                                            ],
+                                            nextOffset: null,
+                                            cacheState: 'stale',
+                                            cachedAt: new Date().toISOString(),
+                                        },
+                                    });
+                                }
+                                return;
+                            }
+                            if (query === 'cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                if (refresh) await refreshGate;
+                                await route.fulfill({
+                                    json: {
+                                        artists: [
+                                            {
+                                                id: id(86),
+                                                name: refresh
+                                                    ? 'Refreshed artist'
+                                                    : 'Cached artist',
+                                                disambiguation: null,
+                                                type: 'Group',
+                                                country: 'GB',
+                                            },
+                                        ],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'stale',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
                             if (
                                 query === 'partial' &&
                                 offset === '0' &&
@@ -1698,6 +1794,51 @@ test(
                                 query,
                                 offset,
                             });
+                            if (query === 'empty-cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                await route.fulfill({
+                                    json: {
+                                        albums: refresh
+                                            ? [
+                                                  {
+                                                      id: id(91),
+                                                      title: 'Refreshed empty album',
+                                                      artist: 'Cached artist',
+                                                      year: '2021',
+                                                  },
+                                              ]
+                                            : [],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'fresh',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
+                            if (query === 'cached') {
+                                const refresh =
+                                    parameters.get('refresh') === '1';
+                                if (refresh) await refreshGate;
+                                await route.fulfill({
+                                    json: {
+                                        albums: [
+                                            {
+                                                id: id(87),
+                                                title: refresh
+                                                    ? 'Refreshed album'
+                                                    : 'Cached album',
+                                                artist: 'Cached artist',
+                                                year: '2020',
+                                            },
+                                        ],
+                                        nextOffset: null,
+                                        cacheState: refresh ? 'live' : 'stale',
+                                        cachedAt: new Date().toISOString(),
+                                    },
+                                });
+                                return;
+                            }
                             if (query === 'albumfail' && failAlbum) {
                                 failAlbum = false;
                                 await route.fulfill({
@@ -1745,6 +1886,7 @@ test(
                         },
                     );
                     searchTest.after(async () => {
+                        finishRefresh();
                         await page.unroute('**/api/artists/search?*');
                         await page.unroute('**/api/albums/search?*');
                     });
@@ -1857,6 +1999,80 @@ test(
                             .sort(),
                         ['album', 'artist'],
                     );
+
+                    await input.fill('cached');
+                    await input.press('Enter');
+                    await page
+                        .getByText('Cached artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByText(
+                            'Showing cached artists while refreshing from MusicBrainz...',
+                        )
+                        .waitFor();
+                    await page
+                        .getByText('Cached album', { exact: true })
+                        .waitFor();
+                    assert.equal(
+                        received.some(
+                            ({ type, query, offset }) =>
+                                type === 'artist' &&
+                                query === 'cached' &&
+                                offset === '0',
+                        ),
+                        true,
+                    );
+                    finishRefresh();
+                    await page
+                        .getByText('Refreshed artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByText('Refreshed album', { exact: true })
+                        .waitFor();
+
+                    await input.fill('empty-cached');
+                    await input.press('Enter');
+                    await page
+                        .getByText('No artists found.', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByText('No albums found.', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByRole('button', { name: 'Refresh artist results' })
+                        .click();
+                    await page
+                        .getByText('Refreshed empty artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByRole('button', { name: 'Refresh album results' })
+                        .click();
+                    await page
+                        .getByText('Refreshed empty album', { exact: true })
+                        .waitFor();
+
+                    await page.route('**/api/search/cache', (route) =>
+                        route.fulfill({ json: { cleared: true, count: 2 } }),
+                    );
+                    await page
+                        .getByRole('button', { name: 'Clear cached searches' })
+                        .click();
+                    await page
+                        .getByText(
+                            'Cached searches cleared. Your Library and Wishlist were not changed.',
+                        )
+                        .waitFor();
+
+                    await input.fill('cached-error');
+                    await input.press('Enter');
+                    await page
+                        .getByText('Offline cached artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByText(
+                            'Artist offline. Showing saved results from cache.',
+                        )
+                        .waitFor();
                 },
             );
 
