@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Add item-specific metadata menus for Artists, Albums, Editions, and Releases.
 - [ ] Show available fields, their origins, conflicting source values, corrections, and unknown or inferred provenance honestly.

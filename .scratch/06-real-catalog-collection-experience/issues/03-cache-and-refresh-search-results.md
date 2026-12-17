@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Persist independent Artist and Album result pages across restarts.
 - [ ] Reuse completed results for 24 hours, then show stale results immediately while refreshing in the background.
