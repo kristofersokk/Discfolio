@@ -1,6 +1,6 @@
 import { ViewTransition } from 'react';
 import { z } from 'zod';
-import { AlbumSearch } from './search';
+import { CatalogSearch } from './search';
 
 const searchReturnStateSchema = z
     .object({
@@ -32,7 +32,7 @@ export default async function SearchPage({
             <section className='browse-page'>
                 <p className='eyebrow'>Explore MusicBrainz</p>
                 <h1>Search music</h1>
-                <AlbumSearch
+                <CatalogSearch
                     key={initialSearch.query}
                     initialQuery={initialSearch.query}
                 />
