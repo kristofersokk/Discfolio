@@ -101,6 +101,20 @@ These conventions apply when the planned integration is implemented.
 - Place links to external services in a three-dot menu rather than displaying
   them as standalone links. Keep ordinary in-app navigation accessible.
 
+## User flows and visual clarity
+
+- Start UI work from the user's goal and the path to complete it. Keep the
+  page's purpose, important information, and primary action easy to identify;
+  group related content and use descriptive headings, labels, and action text.
+- Remove repeated or unnecessary steps, but do not optimize for click count
+  alone. Evaluate task completion, time, errors, user understanding, and
+  accessibility; preserve meaningful choices, context, and recovery.
+- Use progressive disclosure for genuinely secondary information, not to hide
+  content most users need. Keep controls recognizable and their outcomes clear.
+- See the research on [modern UI, accessibility, and UX](research/modern-web-ui-style-trends-accessibility-and-ux-re.md),
+  [decluttering](research/ui-decluttering-guidance.md), and
+  [task flows, visual clarity, and action priority](research/task-flows-visual-clarity-and-action-prioritization.md).
+
 ## Theme and components
 
 - Use the semantic color utilities defined in `src/app/theme.css`, such as
