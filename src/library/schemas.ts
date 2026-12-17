@@ -270,6 +270,7 @@ export const namedEditionsResponseSchema = z.object({
 export const savedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
     hasUnknownFormat: z.boolean().default(false),
+    dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });
@@ -278,6 +279,7 @@ export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
 
 export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
+    dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });

@@ -54,7 +54,7 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
             .getRepository(NamedEditionEntity)
             .findAll({ populate: ['album'] });
         return [
-            ...editions.map(({ album, formats }) => ({
+            ...editions.map(({ album, formats, dateAdded }) => ({
                 id: album.id,
                 title: album.title,
                 artist: album.artist,
@@ -62,23 +62,26 @@ export async function listLibrary(): Promise<SavedAlbum[]> {
                 credits: album.credits,
                 formats,
                 hasUnknownFormat: false,
+                dateAdded,
             })),
-            ...named.flatMap(({ id, name, album, libraryFormats }) =>
-                libraryFormats == null
-                    ? []
-                    : [
-                          {
-                              id: album.id,
-                              title: album.title,
-                              artist: album.artist,
-                              year: album.year ?? null,
-                              credits: album.credits,
-                              formats: libraryFormats,
-                              hasUnknownFormat: false,
-                              editionId: id,
-                              editionName: name,
-                          },
-                      ],
+            ...named.flatMap(
+                ({ id, name, album, libraryFormats, libraryDateAdded }) =>
+                    libraryFormats == null
+                        ? []
+                        : [
+                              {
+                                  id: album.id,
+                                  title: album.title,
+                                  artist: album.artist,
+                                  year: album.year ?? null,
+                                  credits: album.credits,
+                                  formats: libraryFormats,
+                                  hasUnknownFormat: false,
+                                  editionId: id,
+                                  editionName: name,
+                                  dateAdded: libraryDateAdded,
+                              },
+                          ],
             ),
         ].sort(
             (a, b) =>
@@ -94,7 +97,7 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
             .getRepository(StandardEditionEntity)
             .findOne({ album: id }, { populate: ['album'] });
         if (!edition) return null;
-        const { album, formats } = edition;
+        const { album, formats, dateAdded } = edition;
         return {
             id: album.id,
             title: album.title,
@@ -103,6 +106,7 @@ export async function findSavedAlbum(id: string): Promise<SavedAlbum | null> {
             credits: album.credits,
             formats,
             hasUnknownFormat: false,
+            dateAdded,
         };
     });
 }
@@ -117,29 +121,32 @@ export async function listWishlist(): Promise<WishedAlbum[]> {
             .getRepository(NamedEditionEntity)
             .findAll({ populate: ['album'] });
         return [
-            ...entries.map(({ album, formats }) => ({
+            ...entries.map(({ album, formats, dateAdded }) => ({
                 id: album.id,
                 title: album.title,
                 artist: album.artist,
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
+                dateAdded,
             })),
-            ...named.flatMap(({ id, name, album, wishlistFormats }) =>
-                wishlistFormats == null
-                    ? []
-                    : [
-                          {
-                              id: album.id,
-                              title: album.title,
-                              artist: album.artist,
-                              year: album.year ?? null,
-                              credits: album.credits,
-                              formats: wishlistFormats,
-                              editionId: id,
-                              editionName: name,
-                          },
-                      ],
+            ...named.flatMap(
+                ({ id, name, album, wishlistFormats, wishlistDateAdded }) =>
+                    wishlistFormats == null
+                        ? []
+                        : [
+                              {
+                                  id: album.id,
+                                  title: album.title,
+                                  artist: album.artist,
+                                  year: album.year ?? null,
+                                  credits: album.credits,
+                                  formats: wishlistFormats,
+                                  editionId: id,
+                                  editionName: name,
+                                  dateAdded: wishlistDateAdded,
+                              },
+                          ],
             ),
         ].sort(
             (a, b) =>
@@ -155,7 +162,7 @@ export async function findWishedAlbum(id: string): Promise<WishedAlbum | null> {
             .getRepository(WishlistEntryEntity)
             .findOne({ album: id }, { populate: ['album'] });
         if (!entry) return null;
-        const { album, formats } = entry;
+        const { album, formats, dateAdded } = entry;
         return {
             id: album.id,
             title: album.title,
@@ -163,6 +170,7 @@ export async function findWishedAlbum(id: string): Promise<WishedAlbum | null> {
             year: album.year ?? null,
             credits: album.credits,
             formats,
+            dateAdded,
         };
     });
 }
@@ -219,7 +227,11 @@ export async function changeLibrary(
                     em.persist(album);
                 }
                 if (!album) throw new LibraryError('Album unavailable.', 409);
-                edition = editions.create({ album, formats: change.formats });
+                edition = editions.create({
+                    album,
+                    formats: change.formats,
+                    dateAdded: new Date().toISOString(),
+                });
                 em.persist(edition);
             } else {
                 const formats =
@@ -261,7 +273,7 @@ export async function changeLibrary(
                 edition.formats = formats;
             }
             await em.flush();
-            const { album, formats } = edition;
+            const { album, formats, dateAdded } = edition;
             return {
                 id: album.id,
                 title: album.title,
@@ -270,6 +282,7 @@ export async function changeLibrary(
                 credits: album.credits,
                 formats,
                 hasUnknownFormat: false,
+                dateAdded,
             };
         }),
     );
@@ -358,13 +371,17 @@ export async function changeWishlist(
                     em.persist(album);
                 }
                 if (!album) throw new LibraryError('Album unavailable.', 409);
-                entry = entries.create({ album, formats: change.formats });
+                entry = entries.create({
+                    album,
+                    formats: change.formats,
+                    dateAdded: new Date().toISOString(),
+                });
                 em.persist(entry);
             } else {
                 entry.formats = change.formats;
             }
             await em.flush();
-            const { album, formats } = entry;
+            const { album, formats, dateAdded } = entry;
             return {
                 id: album.id,
                 title: album.title,
@@ -372,6 +389,7 @@ export async function changeWishlist(
                 year: album.year ?? null,
                 credits: album.credits,
                 formats,
+                dateAdded,
             };
         }),
     );

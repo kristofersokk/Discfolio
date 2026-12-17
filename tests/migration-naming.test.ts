@@ -102,6 +102,7 @@ test('numbered migration is discovered and applied once', async () => {
                     '009-create-edition-collection-model',
                     '010-release-discovery-freshness',
                     '011-persist-artwork-independently',
+                    '012-collection-entry-dates',
                 ],
             );
             assert.equal((await fresh.migrator.up()).length, 0);
