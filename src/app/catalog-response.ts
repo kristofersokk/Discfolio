@@ -5,6 +5,7 @@ import {
     albumMetadataSchema,
     artistCreditSchema,
     metadataProvenanceSchema,
+    metadataValuesSchema,
     sourceIdentifiersSchema,
 } from '../library/schemas';
 
@@ -47,6 +48,8 @@ function isAlbum(value: unknown): value is Album {
         (value.metadataSources === undefined ||
             metadataProvenanceSchema.safeParse(value.metadataSources)
                 .success) &&
+        (value.metadataValues === undefined ||
+            metadataValuesSchema.safeParse(value.metadataValues).success) &&
         (value.sourceIds === undefined ||
             sourceIdentifiersSchema.safeParse(value.sourceIds).success)
     );

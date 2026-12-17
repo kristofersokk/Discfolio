@@ -383,6 +383,24 @@ export function CatalogReleases({
                                                     date: release.date,
                                                     country: release.country,
                                                     formats: release.formats,
+                                                    vinylSizes:
+                                                        release.vinylSizes,
+                                                    vinylCount:
+                                                        release.mediaKnown &&
+                                                        release.lpCount === null
+                                                            ? release.vinylCount
+                                                            : undefined,
+                                                    lpCount: release.mediaKnown
+                                                        ? release.lpCount
+                                                        : undefined,
+                                                    classifications:
+                                                        release.classifications.map(
+                                                            ({
+                                                                name,
+                                                                appliesTo,
+                                                            }) =>
+                                                                `${name} (${appliesTo})`,
+                                                        ),
                                                 },
                                             }}
                                             actions={[

@@ -460,6 +460,11 @@ test(
                 .getByText('12-inch', { exact: true })
                 .waitFor();
             await releaseMetadata
+                .getByRole('row')
+                .filter({ hasText: '12-inch' })
+                .getByText('Displayed', { exact: true })
+                .waitFor();
+            await releaseMetadata
                 .getByText('Unknown', { exact: true })
                 .first()
                 .waitFor();
@@ -805,6 +810,20 @@ test(
                 ),
                 false,
             );
+            await page.route(`**/api/albums/${id}/selections`, (route) =>
+                route.fulfill({
+                    status: 503,
+                    json: { error: 'Selections unavailable.' },
+                }),
+            );
+            await page.reload();
+            await page.getByText('Selections unavailable.').first().waitFor();
+            await page.getByRole('button', { name: 'Album actions' }).click();
+            await page.getByRole('menuitem', { name: 'View metadata' }).click();
+            await page
+                .getByRole('dialog', { name: 'Album metadata' })
+                .getByText('Catalog album')
+                .waitFor();
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

@@ -850,7 +850,7 @@ export function EditionSelections({
                         <ActionMenu
                             triggerRef={albumActionsTrigger}
                             label='Album actions'
-                            disabled={loading || !!error}
+                            disabled={false}
                             finalFocus={albumActionsTrigger}
                         >
                             <Menu.Item
@@ -900,7 +900,9 @@ export function EditionSelections({
                                 <Menu.Item
                                     key={action.action}
                                     className='collection-menu-item'
-                                    disabled={action.disabled}
+                                    disabled={
+                                        action.disabled || loading || !!error
+                                    }
                                     onClick={
                                         action.action === 'metadata'
                                             ? onRefreshAlbumMetadata
@@ -1051,7 +1053,7 @@ export function EditionSelections({
                                                 );
                                         }}
                                         label={`${item.name ?? 'Standard'} Edition actions`}
-                                        disabled={loading || !!error}
+                                        disabled={false}
                                         finalFocus={() =>
                                             editionMenuTriggers.current.get(
                                                 item.name ?? 'standard',
