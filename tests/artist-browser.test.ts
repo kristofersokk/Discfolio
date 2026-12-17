@@ -21,6 +21,7 @@ import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
+import { Migration012ReleaseDetailMetadata } from '../migrations/012-release-detail-metadata.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -421,6 +422,10 @@ test(
                         {
                             name: '011-persist-artwork-independently',
                             class: Migration011PersistArtworkIndependently,
+                        },
+                        {
+                            name: '012-release-detail-metadata',
+                            class: Migration012ReleaseDetailMetadata,
                         },
                     ],
                 },

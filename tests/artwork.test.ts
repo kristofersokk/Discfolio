@@ -19,6 +19,7 @@ import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
+import { Migration012ReleaseDetailMetadata } from '../migrations/012-release-detail-metadata.ts';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -116,6 +117,10 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
                     {
                         name: '011-persist-artwork-independently',
                         class: Migration011PersistArtworkIndependently,
+                    },
+                    {
+                        name: '012-release-detail-metadata',
+                        class: Migration012ReleaseDetailMetadata,
                     },
                 ],
             },
@@ -407,6 +412,10 @@ test('saved album artwork is available after the artwork service goes offline', 
                     {
                         name: '011-persist-artwork-independently',
                         class: Migration011PersistArtworkIndependently,
+                    },
+                    {
+                        name: '012-release-detail-metadata',
+                        class: Migration012ReleaseDetailMetadata,
                     },
                 ],
             },

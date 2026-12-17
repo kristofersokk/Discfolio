@@ -63,6 +63,20 @@ export const CatalogReleaseEntity = defineEntity({
         date: p.string().nullable(),
         country: p.string().nullable(),
         formats: p.json<OwnedFormat[]>(),
+        vinylSizes: p
+            .json<('7-inch' | '10-inch' | '12-inch')[]>()
+            .defaultRaw("'[]'"),
+        vinylCount: p.integer().nullable(),
+        lpCount: p.integer().nullable(),
+        mediaKnown: p.boolean().defaultRaw('0'),
+        classifications: p
+            .json<
+                {
+                    name: 'Album' | 'EP' | 'Single';
+                    appliesTo: 'release' | 'album-group';
+                }[]
+            >()
+            .defaultRaw("'[]'"),
         uncertain: p.boolean().defaultRaw('1'),
         editionId: p.string().nullable(),
         standard: p.boolean().defaultRaw('0'),

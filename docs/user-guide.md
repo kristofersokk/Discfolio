@@ -33,10 +33,17 @@ Unclassified Releases are available in the Album editor.
 Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album, ignoring case and
 surrounding whitespace. Catalog Release Formats describe the catalog issuing,
-not personal ownership. The Releases section groups issuings by Format
-(including Unknown) and orders them newest first, with incomplete dates and
-alphabetical ties handled consistently. Explicitly named catalog Editions can
-be suggested before saving; ambiguous Releases remain unclassified.
+not personal ownership. The Releases section keeps Format tabs and title,
+country, and date filters outside its bounded, scrollable list. It defaults to
+newest-first ordering; choose title order to scan alphabetically. Incomplete
+Release discovery is identified because filtered results may omit matches.
+Each Release uses only its own front cover: confirmed missing art has a
+placeholder, and retrieval failures can be retried. Supported vinyl sizes are
+shown separately from source classifications and labeled with their scope
+(Release or Album group). LP counts appear only when the source identifies LP
+media; other known vinyl counts are distinguished, and incomplete medium data
+does not produce a count. Explicitly named catalog Editions can be suggested
+before saving; ambiguous Releases remain unclassified.
 
 ## Artist pages and offline use
 

@@ -17,8 +17,10 @@ const group = (id: string, changes: Record<string, unknown> = {}) => ({
 
 test('catalog release discovery maps supported formats and paginates', async () => {
     let failures = 3;
+    const includes: string[] = [];
     const server = createServer((_request, response) => {
         const url = new URL(_request.url ?? '/', 'http://localhost');
+        includes.push(url.searchParams.get('inc') ?? '');
         response.setHeader('Content-Type', 'application/json');
         if (failures > 0) {
             failures -= 1;
@@ -41,12 +43,27 @@ test('catalog release discovery maps supported formats and paginates', async () 
                                   media: [
                                       { format: 'CD', 'track-count': 12 },
                                       { format: 'Digital Media' },
+                                      {
+                                          format: '12" Vinyl',
+                                          'track-count': 12,
+                                      },
+                                      { format: '7" Vinyl', 'track-count': 2 },
+                                      { format: 'LP', 'track-count': 12 },
                                   ],
+                                  'release-group': {
+                                      'primary-type': 'Album',
+                                      'secondary-types': [
+                                          'EP',
+                                          'Single',
+                                          'Compilation',
+                                      ],
+                                  },
                               },
                               {
                                   id: group('2').id,
                                   title: 'Kid A',
                                   status: 'Promotion',
+                                  'primary-type': 'Single',
                                   media: [{ format: 'Cassette' }],
                               },
                           ]
@@ -55,7 +72,10 @@ test('catalog release discovery maps supported formats and paginates', async () 
                                   id: group('3').id,
                                   title: 'Kid A',
                                   status: 'Official',
-                                  media: [{ format: '12" Vinyl' }],
+                                  media: [
+                                      { format: '12" Vinyl' },
+                                      { format: '' },
+                                  ],
                               },
                           ],
             }),
@@ -76,12 +96,34 @@ test('catalog release discovery maps supported formats and paginates', async () 
         );
         const first = await searchReleases(group('1').id, 0);
         assert.equal(first.nextOffset, 2);
-        assert.deepEqual(first.releases[0]?.formats, ['cd', 'digital']);
+        assert.deepEqual(first.releases[0]?.formats, [
+            'cd',
+            'digital',
+            'vinyl',
+        ]);
         assert.equal(first.releases[0]?.uncertain, false);
+        assert.deepEqual(first.releases[0]?.vinylSizes, ['7-inch', '12-inch']);
+        assert.equal(first.releases[0]?.vinylCount, 3);
+        assert.equal(first.releases[0]?.lpCount, 1);
+        assert.deepEqual(first.releases[0]?.classifications, [
+            { name: 'Album', appliesTo: 'album-group' },
+            { name: 'EP', appliesTo: 'album-group' },
+            { name: 'Single', appliesTo: 'album-group' },
+        ]);
         assert.equal(first.releases[1]?.uncertain, true);
+        assert.deepEqual(first.releases[1]?.classifications, [
+            { name: 'Single', appliesTo: 'release' },
+        ]);
         const next = await searchReleases(group('1').id, 25);
         assert.equal(next.nextOffset, null);
         assert.deepEqual(next.releases[0]?.formats, ['vinyl']);
+        assert.deepEqual(next.releases[0]?.vinylSizes, ['12-inch']);
+        assert.equal(next.releases[0]?.lpCount, null);
+        assert.equal(next.releases[0]?.vinylCount, null);
+        assert.equal(next.releases[0]?.mediaKnown, false);
+        assert.ok(
+            includes.every((include) => include === 'media+release-groups'),
+        );
     } finally {
         if (previous === undefined)
             delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
