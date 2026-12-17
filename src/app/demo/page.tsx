@@ -53,17 +53,7 @@ export default function DemoPage() {
             <ul className='space-y-3'>
                 <li>
                     <Link href='/search?q=The%20Quiet%20Orbit'>
-                        Album search results
-                    </Link>
-                </li>
-                <li>
-                    <Link href='/search?advanced=1&artist=The%20Quiet%20Orbit&album=Silent%20Geometry'>
-                        Advanced album search
-                    </Link>
-                </li>
-                <li>
-                    <Link href='/search?tab=artist&artistQuery=The%20Quiet%20Orbit'>
-                        Artist search results
+                        Artist and Album search results
                     </Link>
                 </li>
                 <li>

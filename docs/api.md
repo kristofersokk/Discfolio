@@ -1,14 +1,16 @@
 # API
 
-Album search accepts `GET /api/albums/search?q=artist+album` or separate
-`artist` and `album` parameters. Its response contains `albums` and a
-`nextOffset` for requesting another page. Requests are rate-limited together
-within the application server process and retry transient throttling with
-backoff. Other applications sharing the same public IP can still trigger
-MusicBrainz throttling.
+The unified search sends the same query to both catalog endpoints:
+`GET /api/artists/search?q=artist+album` and
+`GET /api/albums/search?q=artist+album`. Each response contains its own results
+and `nextOffset`; pagination and failures are independent. Album search also
+accepts separate `artist` and `album` parameters for existing API clients.
+Requests are rate-limited together within the application server process and
+retry transient throttling with backoff. Other applications sharing the same
+public IP can still trigger MusicBrainz throttling.
 
-Artist search uses `GET /api/artists/search?q=name`; artist details and
-discography pages use `/api/artists/{id}` and `/api/artists/{id}/albums`.
+Artist details and discography pages use `/api/artists/{id}` and
+`/api/artists/{id}/albums`.
 
 ## Isolated integration tests
 
