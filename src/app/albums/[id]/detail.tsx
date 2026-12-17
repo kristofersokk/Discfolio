@@ -29,10 +29,11 @@ export function AlbumDetail({
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
-    const [hasMembership, setHasMembership] = useState(false);
     const [artworkRevision, setArtworkRevision] = useState(0);
     const [catalogRevision, setCatalogRevision] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    const [releasesRefreshing, setReleasesRefreshing] = useState(true);
+    const [releaseRefreshRequest, setReleaseRefreshRequest] = useState(0);
     const [refreshMessage, setRefreshMessage] = useState('');
     const [refreshError, setRefreshError] = useState('');
     const refreshCursor = useRef<RefreshCursor | undefined>(undefined);
@@ -40,11 +41,6 @@ export function AlbumDetail({
         () => setArtworkRevision((value) => value + 1),
         [],
     );
-    const membershipChanged = useCallback(
-        (value: boolean) => setHasMembership(value),
-        [],
-    );
-
     useEffect(() => {
         const controller = new AbortController();
         void (async () => {
@@ -203,18 +199,15 @@ export function AlbumDetail({
                         catalog={editions}
                         catalogReleases={releases}
                         releaseRevision={artworkRevision}
-                        onMembershipChange={membershipChanged}
+                        onRefreshAlbumMetadata={() => void refreshCatalog()}
+                        refreshingAlbumMetadata={refreshing}
+                        onRefreshReleases={() =>
+                            setReleaseRefreshRequest((value) => value + 1)
+                        }
+                        refreshingReleases={releasesRefreshing}
                     />
-                    {hasMembership && (
+                    {(refreshing || refreshMessage || refreshError) && (
                         <div className='collection-form'>
-                            <button
-                                type='button'
-                                className='button secondary-button'
-                                disabled={refreshing}
-                                onClick={() => void refreshCatalog()}
-                            >
-                                Refresh catalog metadata
-                            </button>
                             {refreshing && (
                                 <p role='status'>
                                     Refreshing catalog metadata...
@@ -232,6 +225,8 @@ export function AlbumDetail({
                         editions={editions}
                         onChanged={artworkChanged}
                         onReleasesChanged={setReleases}
+                        refreshRequest={releaseRefreshRequest}
+                        onBusyChange={setReleasesRefreshing}
                     />
                 </>
             ) : error ? (

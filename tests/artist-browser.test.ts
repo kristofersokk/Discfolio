@@ -1103,6 +1103,28 @@ test(
                 );
                 await page.goto(`${base}/artists/${artistId}`);
                 await page
+                    .getByRole('heading', { name: 'Thom Yorke' })
+                    .waitFor();
+                await page
+                    .getByRole('button', {
+                        name: 'Artist actions for Thom Yorke',
+                    })
+                    .click();
+                const artistMenu = page.getByRole('menu');
+                const artistSource = artistMenu.getByRole('menuitem', {
+                    name: 'View Artist in MusicBrainz',
+                });
+                assert.equal(
+                    await artistSource.getAttribute('href'),
+                    `https://musicbrainz.org/artist/${artistId}`,
+                );
+                assert.equal(
+                    await artistSource.getAttribute('target'),
+                    '_blank',
+                );
+                await page.keyboard.press('Escape');
+                await artistMenu.waitFor({ state: 'hidden' });
+                await page
                     .getByText(
                         'Catalog complete. Checking saved album eligibility...',
                     )
