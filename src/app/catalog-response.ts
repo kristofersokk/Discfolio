@@ -1,7 +1,11 @@
 import type { Album, AlbumSearchPage } from '../catalog/musicbrainz';
 import { albumIdSchema } from '../catalog/schemas';
 import { z } from 'zod';
-import { albumMetadataSchema, artistCreditSchema } from '../library/schemas';
+import {
+    albumMetadataSchema,
+    artistCreditSchema,
+    metadataProvenanceSchema,
+} from '../library/schemas';
 
 const artistPageSchema = z.object({
     artists: z.array(
@@ -38,7 +42,9 @@ function isAlbum(value: unknown): value is Album {
         typeof value.artist === 'string' &&
         (typeof value.year === 'string' || value.year === null) &&
         (value.credits === undefined ||
-            z.array(artistCreditSchema).safeParse(value.credits).success)
+            z.array(artistCreditSchema).safeParse(value.credits).success) &&
+        (value.metadataSources === undefined ||
+            metadataProvenanceSchema.safeParse(value.metadataSources).success)
     );
 }
 
