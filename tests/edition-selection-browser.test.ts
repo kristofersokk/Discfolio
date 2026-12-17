@@ -361,9 +361,7 @@ test(
                     ++responses === 3,
                 { timeout: 10_000 },
             );
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             await page.getByText('Catalog metadata refreshed.').waitFor();
             await refreshedArtwork;
             await page.unroute(artworkRoute);
