@@ -15,7 +15,7 @@ import {
 import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
 import { compareReleases } from '../../../library/release-order';
-import { useToasts } from '../../toasts';
+import { notifyError, useToasts } from '../../toasts';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
@@ -145,12 +145,12 @@ export function CatalogReleases({
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setIncomplete(true);
-                    const message =
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Catalog releases could not be loaded.';
+                    const message = notifyError(
+                        notify,
+                        caught,
+                        'Catalog releases could not be loaded.',
+                    );
                     setError(message);
-                    notify(message, 'error');
                 }
             } finally {
                 if (!controller.signal.aborted) setBusy(false);
@@ -201,13 +201,13 @@ export function CatalogReleases({
             onChanged();
             notify('Release assignment updated.');
         } catch (caught) {
-            const message =
-                caught instanceof Error
-                    ? caught.message
-                    : 'Release reassignment failed.';
+            const message = notifyError(
+                notify,
+                caught,
+                'Release reassignment failed.',
+            );
             setAssignmentError(message);
             setAssignmentRetry({ releaseId, editionId, standard });
-            notify(message, 'error');
         } finally {
             setAssigning(false);
         }

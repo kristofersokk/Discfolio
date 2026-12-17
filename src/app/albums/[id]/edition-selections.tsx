@@ -28,7 +28,7 @@ import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
-import { useToasts } from '../../toasts';
+import { notifyError, useToasts } from '../../toasts';
 import { compareReleases } from '../../../library/release-order';
 
 type List = 'library' | 'wishlist';
@@ -281,12 +281,12 @@ export function EditionSelections({
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
-                    const message =
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Editions could not be loaded. Please retry.';
+                    const message = notifyError(
+                        notify,
+                        caught,
+                        'Editions could not be loaded. Please retry.',
+                    );
                     setError(message);
-                    notify(message, 'error');
                 }
             } finally {
                 if (!controller.signal.aborted) setLoading(false);
@@ -323,12 +323,12 @@ export function EditionSelections({
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
-                    const message =
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Releases could not be loaded.';
+                    const message = notifyError(
+                        notify,
+                        caught,
+                        'Releases could not be loaded.',
+                    );
                     setReleaseError(message);
-                    notify(message, 'error');
                 }
             } finally {
                 if (!controller.signal.aborted) setReleaseLoading(false);
@@ -402,12 +402,12 @@ export function EditionSelections({
             requestCollectionCountRefresh();
             notify(`${target} removed from ${label}.`);
         } catch (caught) {
-            const message =
-                caught instanceof Error
-                    ? caught.message
-                    : 'Removal failed. Please retry.';
+            const message = notifyError(
+                notify,
+                caught,
+                'Removal failed. Please retry.',
+            );
             setError(message);
-            notify(message, 'error');
         } finally {
             setBusy(false);
         }
@@ -777,12 +777,12 @@ export function EditionSelections({
                     return;
                 }
             }
-            const message =
-                caught instanceof Error
-                    ? caught.message
-                    : 'Selections could not be saved. Please retry.';
+            const message = notifyError(
+                notify,
+                caught,
+                'Selections could not be saved. Please retry.',
+            );
             setError(message);
-            notify(message, 'error');
         } finally {
             setBusy(false);
         }

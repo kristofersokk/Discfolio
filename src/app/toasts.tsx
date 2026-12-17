@@ -14,6 +14,16 @@ type ToastKind = 'success' | 'error';
 type Toast = { id: number; kind: ToastKind; message: string };
 type Notify = (message: string, kind?: ToastKind) => void;
 
+export function notifyError(
+    notify: Notify,
+    error: unknown,
+    fallback: string,
+): string {
+    const message = error instanceof Error ? error.message : fallback;
+    notify(message, 'error');
+    return message;
+}
+
 const ToastContext = createContext<Notify | null>(null);
 
 export function useToasts(): Notify {
