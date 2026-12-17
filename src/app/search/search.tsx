@@ -28,6 +28,17 @@ type SearchResults<T> = {
     failedOffset: number;
 };
 
+type SearchPage<T> = {
+    items: T[];
+    nextOffset: number | null;
+};
+
+type SearchPageRequest<T> = (
+    query: string,
+    offset: number,
+    signal: AbortSignal,
+) => Promise<SearchPage<T>>;
+
 function emptyResults<T>(): SearchResults<T> {
     return {
         items: [],
@@ -36,6 +47,124 @@ function emptyResults<T>(): SearchResults<T> {
         error: '',
         failedOffset: 0,
     };
+}
+
+function useCatalogSearch<T extends { id: string }>(
+    query: string,
+    requestPage: SearchPageRequest<T>,
+) {
+    const [results, setResults] = useState<SearchResults<T>>(() =>
+        emptyResults<T>(),
+    );
+    const sequence = useRef(0);
+    const controller = useRef<AbortController | null>(null);
+
+    const search = useCallback(
+        async (offset: number) => {
+            const requestId = ++sequence.current;
+            controller.current?.abort();
+            const currentController = new AbortController();
+            controller.current = currentController;
+            setResults((previous) => ({
+                ...previous,
+                error: '',
+                status: 'loading',
+            }));
+            try {
+                const page = await requestPage(
+                    query,
+                    offset,
+                    currentController.signal,
+                );
+                if (requestId !== sequence.current) return;
+                setResults((previous) =>
+                    mergeSearchPage(
+                        previous,
+                        page.items,
+                        page.nextOffset,
+                        offset,
+                    ),
+                );
+            } catch (error) {
+                if (
+                    requestId !== sequence.current ||
+                    currentController.signal.aborted
+                )
+                    return;
+                setResults((previous) => ({
+                    ...previous,
+                    failedOffset: offset,
+                    error:
+                        error instanceof Error
+                            ? error.message
+                            : 'The catalog request failed. Please retry.',
+                    status: 'error',
+                }));
+            }
+        },
+        [query, requestPage],
+    );
+
+    const reset = useCallback(() => {
+        sequence.current += 1;
+        controller.current?.abort();
+        setResults(emptyResults());
+    }, []);
+
+    useEffect(
+        () => () => {
+            sequence.current += 1;
+            controller.current?.abort();
+        },
+        [],
+    );
+
+    return { results, search, reset };
+}
+
+function validationError(message: string | undefined) {
+    return new Error(message ?? 'Invalid search input.');
+}
+
+async function requestArtistPage(
+    query: string,
+    offset: number,
+    signal: AbortSignal,
+): Promise<SearchPage<Artist>> {
+    const parsed = artistSearchSchema.safeParse({ query, offset });
+    if (!parsed.success) throw validationError(parsed.error.issues[0]?.message);
+    const parameters = new URLSearchParams({
+        q: parsed.data.query,
+        offset: String(parsed.data.offset),
+    });
+    const response = await fetch(`/api/artists/search?${parameters}`, {
+        signal,
+    });
+    const page = readArtistPage(await readCatalogResponse(response));
+    return { items: page.artists, nextOffset: page.nextOffset };
+}
+
+async function requestAlbumPage(
+    query: string,
+    offset: number,
+    signal: AbortSignal,
+): Promise<SearchPage<Album>> {
+    const parsed = albumSearchSchema.safeParse({
+        query,
+        artist: '',
+        album: '',
+        offset,
+    });
+    if (!parsed.success) throw validationError(parsed.error.issues[0]?.message);
+    const parameters = new URLSearchParams({
+        q: parsed.data.query,
+        offset: String(parsed.data.offset),
+    });
+    const response = await fetch(`/api/albums/search?${parameters}`, {
+        signal,
+    });
+    const page = readAlbumPage(await readCatalogResponse(response));
+    return { items: page.albums, nextOffset: page.nextOffset };
 }
 
 function mergeSearchPage<T extends { id: string }>(
@@ -61,164 +190,29 @@ function mergeSearchPage<T extends { id: string }>(
     };
 }
 
-export function AlbumSearch({ initialQuery }: { initialQuery: string }) {
+export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const router = useRouter();
     const [query, setQuery] = useState(initialQuery);
-    const [artists, setArtists] = useState<SearchResults<Artist>>(() =>
-        emptyResults<Artist>(),
-    );
-    const [albums, setAlbums] = useState<SearchResults<Album>>(() =>
-        emptyResults<Album>(),
-    );
+    const {
+        results: artists,
+        search: searchArtists,
+        reset: resetArtists,
+    } = useCatalogSearch(query, requestArtistPage);
+    const {
+        results: albums,
+        search: searchAlbums,
+        reset: resetAlbums,
+    } = useCatalogSearch(query, requestAlbumPage);
     const artistListRef = useListAnimation<HTMLUListElement>();
     const albumListRef = useListAnimation<HTMLUListElement>();
-    const artistSequence = useRef(0);
-    const albumSequence = useRef(0);
-    const artistController = useRef<AbortController | null>(null);
-    const albumController = useRef<AbortController | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
     const returnTo = `/search?${new URLSearchParams({ q: query })}`;
 
     function invalidateSearches() {
-        artistSequence.current += 1;
-        albumSequence.current += 1;
-        artistController.current?.abort();
-        albumController.current?.abort();
-        setArtists(emptyResults());
-        setAlbums(emptyResults());
+        resetArtists();
+        resetAlbums();
     }
-
-    const searchArtists = useCallback(
-        async (offset: number) => {
-            const requestId = ++artistSequence.current;
-            artistController.current?.abort();
-            const currentController = new AbortController();
-            artistController.current = currentController;
-            const parsed = artistSearchSchema.safeParse({ query, offset });
-            if (!parsed.success) {
-                setArtists((previous) => ({
-                    ...previous,
-                    failedOffset: offset,
-                    error:
-                        parsed.error.issues[0]?.message ??
-                        'Invalid search input.',
-                    status: 'error',
-                }));
-                return;
-            }
-            setArtists((previous) => ({
-                ...previous,
-                error: '',
-                status: 'loading',
-            }));
-            try {
-                const parameters = new URLSearchParams({
-                    q: parsed.data.query,
-                    offset: String(parsed.data.offset),
-                });
-                const response = await fetch(
-                    `/api/artists/search?${parameters}`,
-                    { signal: currentController.signal },
-                );
-                const page = readArtistPage(
-                    await readCatalogResponse(response),
-                );
-                if (requestId !== artistSequence.current) return;
-                setArtists((previous) =>
-                    mergeSearchPage(
-                        previous,
-                        page.artists,
-                        page.nextOffset,
-                        offset,
-                    ),
-                );
-            } catch (error) {
-                if (
-                    requestId !== artistSequence.current ||
-                    currentController.signal.aborted
-                )
-                    return;
-                setArtists((previous) => ({
-                    ...previous,
-                    failedOffset: offset,
-                    error:
-                        error instanceof Error
-                            ? error.message
-                            : 'The catalog request failed. Please retry.',
-                    status: 'error',
-                }));
-            }
-        },
-        [query],
-    );
-
-    const searchAlbums = useCallback(
-        async (offset: number) => {
-            const requestId = ++albumSequence.current;
-            albumController.current?.abort();
-            const currentController = new AbortController();
-            albumController.current = currentController;
-            const parsed = albumSearchSchema.safeParse({
-                query,
-                artist: '',
-                album: '',
-                offset,
-            });
-            if (!parsed.success) {
-                setAlbums((previous) => ({
-                    ...previous,
-                    failedOffset: offset,
-                    error:
-                        parsed.error.issues[0]?.message ??
-                        'Invalid search input.',
-                    status: 'error',
-                }));
-                return;
-            }
-            setAlbums((previous) => ({
-                ...previous,
-                error: '',
-                status: 'loading',
-            }));
-            try {
-                const parameters = new URLSearchParams({
-                    q: parsed.data.query,
-                    offset: String(parsed.data.offset),
-                });
-                const response = await fetch(
-                    `/api/albums/search?${parameters}`,
-                    { signal: currentController.signal },
-                );
-                const page = readAlbumPage(await readCatalogResponse(response));
-                if (requestId !== albumSequence.current) return;
-                setAlbums((previous) =>
-                    mergeSearchPage(
-                        previous,
-                        page.albums,
-                        page.nextOffset,
-                        offset,
-                    ),
-                );
-            } catch (error) {
-                if (
-                    requestId !== albumSequence.current ||
-                    currentController.signal.aborted
-                )
-                    return;
-                setAlbums((previous) => ({
-                    ...previous,
-                    failedOffset: offset,
-                    error:
-                        error instanceof Error
-                            ? error.message
-                            : 'The catalog request failed. Please retry.',
-                    status: 'error',
-                }));
-            }
-        },
-        [query],
-    );
 
     const searchBoth = useCallback(() => {
         void searchArtists(0);
@@ -233,16 +227,6 @@ export function AlbumSearch({ initialQuery }: { initialQuery: string }) {
             timer.current = null;
         };
     }, [hasQuery, searchBoth]);
-
-    useEffect(
-        () => () => {
-            artistSequence.current += 1;
-            albumSequence.current += 1;
-            artistController.current?.abort();
-            albumController.current?.abort();
-        },
-        [],
-    );
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
