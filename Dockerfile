@@ -23,6 +23,9 @@ RUN mkdir -p /config /app/.next && chown node:node /config /app/.next
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/migrations ./migrations
+COPY --from=build --chown=node:node /app/src/db ./src/db
+COPY --from=build --chown=node:node /app/scripts/start-standalone.mjs ./scripts/start-standalone.mjs
 USER node
 EXPOSE 47183
-CMD ["node", "server.js"]
+CMD ["node", "scripts/start-standalone.mjs"]

@@ -1,0 +1,59 @@
+# Database schema and migrations
+
+## Schema
+
+The Library and Wishlist store album metadata, album artist credits, and
+standard and named Editions with owned and desired Formats locally. Unlisted
+Edition metadata remains while another Edition of the Album is saved. Removing
+an Album's final normalized selection does not delete catalog metadata or
+cached artwork.
+
+Migration `009-create-edition-collection-model` adds the Edition, Copy, and
+Wishlist selection tables and removes personal released-Format evidence.
+Catalog Release Formats remain independent of owned Copies. Migration
+`011-persist-artwork-independently` preserves cached images while decoupling
+them from saved Albums so artwork remains available after collection removal.
+Existing Library and Wishlist entries are shown in the editor and move to the
+normalized tables only when their list is explicitly saved.
+
+## Creating and applying migrations
+
+Define entities with MikroORM's `defineEntity` and register them in
+[src/db/config.ts](../src/db/config.ts). Generate and review schema changes
+with:
+
+```sh
+npm run db:migration:create -- --name add-example
+```
+
+Generated filenames use a zero-padded index and a hyphenated description, such
+as `001-create-library.ts`. Apply migrations locally with:
+
+```sh
+npm run db:migration:up
+```
+
+Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
+dependencies. Docker applies pending migrations automatically before starting
+the application; local `npm start` and `npm run dev` do not. Back up existing
+data before applying migrations. The generated schema snapshot is local and
+ignored by Git; ensure it and the database reflect the current migrations
+before generating another migration.
+
+Migrations are append-only: never modify or delete an existing migration file.
+Add a new migration for schema or data changes, including fixes to earlier
+migrations. Databases that applied the earlier timestamp-named initial
+migration are not automatically upgraded to the renamed migration.
+
+## Database operations
+
+To destroy the local database, stop the application and any other database
+clients, back up any data you want to keep, and run `npm run db:destroy`. After
+displaying the database path, the command requires typing `destroy`; it deletes
+the SQLite database and its sidecar files. It uses `DISCFOLIO_CONFIG_DIR` when
+set and does not remove a Docker named volume.
+
+Run `npm run db:migration:up` to create a fresh database. The one-time
+Edition-first prototype reset is separate from ordinary startup and refresh;
+its backup, destructive scope, migration, and restoration procedures are
+documented in [Edition-first collection reset](edition-first-collection-reset.md).
