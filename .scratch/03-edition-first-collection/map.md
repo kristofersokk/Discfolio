@@ -1,4 +1,4 @@
-# Edition-first collection
+# 03: Edition-first collection
 
 This effort breaks the edition-first collection specification into vertical
 implementation tickets. Statuses follow the local issue tracker workflow.

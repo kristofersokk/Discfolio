@@ -1,4 +1,4 @@
-# Refine the Discfolio experience
+# 02: Refine the Discfolio experience
 
 Status: ready-for-agent
 

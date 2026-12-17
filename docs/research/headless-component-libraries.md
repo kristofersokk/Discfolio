@@ -2,7 +2,7 @@
 
 Researched: 2026-12-15. Scope: which headless (unstyled, accessible) React
 component library, if any, suits Discfolio's Next.js app. This is research, not
-a decision; if adopted, record it in [decisions](../decisions/README.md).
+a decision.
 
 Citation keys: **[R-…]** are local repository files and **[W-…]** are web
 primary sources listed at the end. Release dates reflect the moment of research.

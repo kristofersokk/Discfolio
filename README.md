@@ -20,6 +20,5 @@ collection data available offline and is distributed through Docker Hub.
 - [Roadmap](docs/roadmap.md): prototype priorities and open questions.
 - [Glossary](docs/glossary.md): agreed domain terminology.
 - [Architecture](docs/architecture.md): the current system.
-- [Decisions](docs/decisions/README.md): significant decisions and their rationale.
 - [Development conventions](docs/conventions.md): coding, testing, accessibility,
   and database practices.

@@ -1,4 +1,4 @@
-# Album collection and wishlist prototype
+# 01: Album collection and wishlist prototype
 
 Status: ready-for-agent
 

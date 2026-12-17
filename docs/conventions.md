@@ -15,13 +15,15 @@ expect contributors to perform, not checks that are all automated today.
 
 ## Issue tracking
 
+- Number epic directories in creation order, starting at `01`, and keep their
+  numbers stable. Number issues separately within each epic.
 - Every list of issues must have a map file linking its issues and recording
   their order, blockers, and status. Keep the map current as work progresses;
   follow the [issue tracker conventions](agents/issue-tracker.md) for its
   location and workflow.
 - When developing a new spec, identify lasting, reusable decisions and
   propose updates to these conventions; record agreed decisions here and use
-  the glossary or decision records as appropriate. Do not turn conventions
+  the glossary or relevant documentation as appropriate. Do not turn conventions
   into a history of one-off feature details.
 - Use `/mattpocock-skills:grill-with-docs` for discussion and convention
   updates only, not for writing a spec or implementing it. The user invokes
@@ -135,7 +137,7 @@ These conventions apply when the planned integration is implemented.
 
 ## Database
 
-- Follow the [MikroORM and SQLite decision](decisions/0001-mikroorm-sqlite.md):
+- Follow the [SQLite data access guidance](database.md#sqlite-data-access):
   use decorator-free `defineEntity` schemas, register entities in
   `src/db/config.ts`, and use repositories on the Node.js server.
 - Generate and review migrations for schema changes, commit them with the

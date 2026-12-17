@@ -19,6 +19,6 @@ Controlled browser tests cover responsive layouts, long names, missing artwork,
 loading and retry, keyboard navigation, and offline saved-data workflows.
 Contrast was measured at 7.73:1 or better for card text and 8.87:1 for the
 focus color on the card surface. The outstanding screen-reader spot check is
-tracked in [collection-prototype ticket 19](../../collection-prototype/issues/19-spot-check-screen-reader-workflows.md).
+tracked in [epic 01, ticket 19](../../01-collection-prototype/issues/19-spot-check-screen-reader-workflows.md).
 The spec and repository standards review found no remaining code findings.
 Before/after screenshots and a screen-reader spot check were not captured.

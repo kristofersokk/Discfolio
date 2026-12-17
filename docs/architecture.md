@@ -1,8 +1,8 @@
 # Architecture
 
 This page describes what exists today, not a target architecture. Update it
-when the system changes; record significant rationale separately in
-[decisions](decisions/README.md).
+when the system changes; record significant rationale in the relevant
+documentation.
 
 ## Current system
 

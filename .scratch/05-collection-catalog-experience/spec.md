@@ -1,4 +1,4 @@
-# Improve collection browsing and catalog inspection
+# 05: Improve collection browsing and catalog inspection
 
 Status: ready-for-agent
 
@@ -367,7 +367,7 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
 
 ## Further Notes
 
-This spec extends [the earlier UI and artwork refinement](../ui-artwork-refinement/spec.md).
+This spec extends [the earlier UI and artwork refinement](../04-ui-artwork-refinement/spec.md).
 The earlier implementation has been merged into `main`; build on its UI and
 artwork cache changes without discarding them.
 

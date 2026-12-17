@@ -1,4 +1,4 @@
-# Refine collection browsing, Album details, and artwork caching
+# 04: Refine collection browsing, Album details, and artwork caching
 
 Status: resolved
 
@@ -142,7 +142,7 @@ page overflow at 320px, 768px, and 1280px widths and at 200% zoom.
 
 ## Scope and relationship to prior work
 
-This spec extends [the previous UI refinement](../ui-refinement/spec.md). Its
+This spec extends [the previous UI refinement](../02-ui-refinement/spec.md). Its
 Library Format filter, removal of Format text from Library cards, artwork proxy,
 and persistent caching intentionally supersede that spec's corresponding
 out-of-scope and unchanged-persistence assumptions. It does not add a music

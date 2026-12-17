@@ -22,7 +22,7 @@ This is research, not a decision.
 
 ## Fit with Discfolio
 
-The [new spec](../../.scratch/collection-catalog-experience/spec.md) defines an
+The [new spec](../../.scratch/05-collection-catalog-experience/spec.md) defines an
 Album as a MusicBrainz Album-type release group and an Edition as a local
 grouping of Releases. It also requires offline behavior, preserved
 corrections, exact-Release artwork and clearly labeled color inference. The

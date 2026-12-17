@@ -2,7 +2,8 @@
 
 Researched: 2026-12-14. Scope: how Discfolio should connect to SQLite and
 later structure schema, migrations, and data access. This is research, not a
-decision; if adopted, record it in [decisions](../decisions/README.md).
+decision. The adopted approach is described in the
+[database guide](../database.md#sqlite-data-access).
 
 Citation keys: **[R-…]** are local repository files, **[N-…]** are the Next.js
 16.5.1 docs bundled in `node_modules/next/dist/docs/` (the version installed),

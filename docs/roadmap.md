@@ -116,5 +116,5 @@ deferred.
   worth adding after the first workflow?
 
 Break implementation into short checklists if useful, and remove or update
-them as the plan changes. Record significant trade-offs in
-[decisions](decisions/README.md).
+them as the plan changes. Record significant trade-offs in the relevant
+documentation.

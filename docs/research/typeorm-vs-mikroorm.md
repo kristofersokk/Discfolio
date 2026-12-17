@@ -3,8 +3,8 @@
 Checked: 2026-12-14. Research only: nothing was installed, built, or run
 against either ORM, and no project code was sent anywhere. This extends
 [sqlite-options.md](sqlite-options.md) with a focused comparison for the
-requested DAO layer. It does not make a decision. If one is adopted, record it in
-[decisions](../decisions/README.md).
+requested DAO layer. It does not make a decision; the adopted approach is
+described in the [database guide](../database.md#sqlite-data-access).
 
 Labels: **Fact** = stated by an official doc, package file, or tracker item
 linked here. **Local** = observed in this repo. **Inference** = my reasoning.
