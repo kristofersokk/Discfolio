@@ -1461,6 +1461,22 @@ test(
                         .getByRole('heading', { name: 'Thom Yorke' })
                         .waitFor();
                     await offline
+                        .getByRole('button', {
+                            name: 'Artist actions for Thom Yorke',
+                        })
+                        .click();
+                    await offline
+                        .getByRole('menuitem', { name: 'View metadata' })
+                        .click();
+                    const offlineMetadata = offline.getByRole('dialog', {
+                        name: 'Artist metadata',
+                    });
+                    await offlineMetadata
+                        .getByText('Unknown', { exact: true })
+                        .waitFor();
+                    await offline.keyboard.press('Escape');
+                    await offlineMetadata.waitFor({ state: 'hidden' });
+                    await offline
                         .getByRole('alert')
                         .getByText(/HTTP 500/u)
                         .waitFor();

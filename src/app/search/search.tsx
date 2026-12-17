@@ -10,8 +10,11 @@ import { Button } from '../../components/ui/button';
 import { albumHref } from '../album-navigation';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
-import { MetadataAttribution } from '../metadata-attribution';
-import { albumAttributionFields } from '../../library/metadata';
+import {
+    discogsAlbumUrl,
+    DisplayedDiscogsAttribution,
+    visibleAlbumFields,
+} from '../discogs-attribution';
 import { isCardInteractiveTarget } from '../card-navigation';
 import { useListAnimation } from '../list-animation';
 import {
@@ -420,10 +423,13 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                             />
                                             {item.year ? ` · ${item.year}` : ''}
                                         </span>
-                                        <MetadataAttribution
+                                        <DisplayedDiscogsAttribution
                                             sources={item.metadataSources}
-                                            fields={albumAttributionFields(
+                                            fields={visibleAlbumFields(
                                                 Boolean(item.credits?.length),
+                                            )}
+                                            url={discogsAlbumUrl(
+                                                item.sourceIds?.discogs,
                                             )}
                                         />
                                     </span>

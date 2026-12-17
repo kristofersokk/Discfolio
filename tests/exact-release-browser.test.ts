@@ -34,6 +34,35 @@ test(
             [id, 'Example Album', 'Artist', '[]'],
         );
         await db.execute(
+            'update saved_albums set metadata_values = ?, source_ids = ?, year = ? where id = ?',
+            [
+                JSON.stringify({
+                    title: {
+                        user: 'Example Album',
+                        musicbrainz: 'Catalog album',
+                        unknown: 'Legacy album',
+                    },
+                    artist: { unknown: 'Artist' },
+                    year: { discogs: '2001' },
+                    credits: {
+                        musicbrainz: [
+                            {
+                                id: null,
+                                name: 'First artist',
+                                joinPhrase: ' & ',
+                            },
+                            { id: null, name: 'Second artist', joinPhrase: '' },
+                        ],
+                    },
+                }),
+                JSON.stringify({
+                    discogs: 'https://www.discogs.com/master/123',
+                }),
+                '2001',
+                id,
+            ],
+        );
+        await db.execute(
             'insert into named_editions (id, album_id, name, normalized_name) values (?, ?, ?, ?)',
             ['00000000-0000-4000-8000-000000000010', id, 'Deluxe', 'deluxe'],
         );
@@ -67,6 +96,37 @@ test(
         await db.execute(
             'update catalog_releases set uncertain = 0 where id = ?',
             ['00000000-0000-4000-8000-000000000002'],
+        );
+        await db.execute(
+            'update catalog_releases set metadata_values = ?, source_ids = ?, vinyl_sizes = ?, vinyl_count = ?, media_known = 1 where id = ?',
+            [
+                JSON.stringify({
+                    title: {
+                        user: 'Multi format',
+                        musicbrainz: 'Catalog release',
+                        discogs: 'Discogs release',
+                    },
+                    country: { 'locally-inferred': 'GB' },
+                    formats: { musicbrainz: ['cassette'] },
+                }),
+                JSON.stringify({
+                    musicbrainz: '00000000-0000-4000-8000-000000000002',
+                    discogs: '12345',
+                }),
+                '["12-inch"]',
+                2,
+                '00000000-0000-4000-8000-000000000002',
+            ],
+        );
+        await db.execute(
+            'update catalog_releases set metadata_values = ?, source_ids = ? where id = ?',
+            [
+                JSON.stringify({
+                    title: { unknown: 'Older title', discogs: 'Deluxe only' },
+                }),
+                JSON.stringify({ discogs: '67890' }),
+                '00000000-0000-4000-8000-000000000004',
+            ],
         );
         await db.execute(
             'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
@@ -201,10 +261,29 @@ test(
                 })
                 .waitFor();
             await page.getByText('Discovery service unavailable.').waitFor();
+            assert.equal(await page.getByLabel('Metadata origins').count(), 0);
+            assert.equal(
+                await page
+                    .getByRole('region', { name: 'Album details' })
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/master/123',
+            );
+            const discogsCard = page.getByRole('listitem').filter({
+                has: page.getByRole('heading', { name: 'Deluxe only' }),
+            });
+            assert.equal(
+                await discogsCard
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/67890',
+            );
             const albumActions = page.getByRole('button', {
                 name: 'Album actions',
             });
-            await albumActions.click();
+            await page.setViewportSize({ width: 320, height: 844 });
+            await albumActions.focus();
+            await page.keyboard.press('Enter');
             const albumMenu = page.getByRole('menu');
             await albumMenu.waitFor();
             assert.equal(
@@ -231,6 +310,58 @@ test(
                 `https://musicbrainz.org/release-group/${id}`,
             );
             assert.equal(await albumSource.getAttribute('target'), '_blank');
+            await albumMenu
+                .getByRole('menuitem', { name: 'View metadata' })
+                .focus();
+            await page.keyboard.press('Enter');
+            const albumMetadata = page.getByRole('dialog', {
+                name: 'Album metadata',
+            });
+            await albumMetadata
+                .getByText('Example Album', { exact: true })
+                .waitFor();
+            await albumMetadata
+                .getByText('Catalog album', { exact: true })
+                .waitFor();
+            await albumMetadata
+                .getByText('Legacy album', { exact: true })
+                .waitFor();
+            await albumMetadata
+                .getByText('First artist & Second artist', { exact: true })
+                .waitFor();
+            assert.equal(
+                await albumMetadata.evaluate(
+                    (element) => element.scrollWidth <= element.clientWidth,
+                ),
+                true,
+            );
+            assert.equal(
+                await albumMetadata
+                    .getByText('Displayed', { exact: true })
+                    .count(),
+                3,
+            );
+            assert.equal(
+                await albumMetadata
+                    .getByText('Unknown', { exact: true })
+                    .count(),
+                2,
+            );
+            assert.equal(
+                await albumMetadata.getByText('You', { exact: true }).count(),
+                1,
+            );
+            await page.keyboard.press('Escape');
+            await albumMetadata.waitFor({ state: 'hidden' });
+            assert.equal(
+                await albumActions.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
+            await page.setViewportSize({ width: 390, height: 844 });
+            await albumActions.click();
+            await albumMenu.waitFor({ state: 'visible' });
             await page.keyboard.press('Escape');
             await albumMenu.waitFor({ state: 'hidden' });
 
@@ -257,6 +388,28 @@ test(
                 'https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002',
             );
             assert.equal(await editionRelease.getAttribute('target'), '_blank');
+            await editionMenu
+                .getByRole('menuitem', { name: 'View metadata' })
+                .click();
+            const editionMetadata = page.getByRole('dialog', {
+                name: 'Edition metadata',
+            });
+            await editionMetadata
+                .getByText('Standard', { exact: true })
+                .waitFor();
+            await editionMetadata
+                .getByText('Local inference', { exact: true })
+                .waitFor();
+            assert.equal(
+                await editionMetadata
+                    .getByText('MusicBrainz', { exact: true })
+                    .count(),
+                0,
+            );
+            await page.keyboard.press('Escape');
+            await editionMetadata.waitFor({ state: 'hidden' });
+            await editionActions.click();
+            await editionMenu.waitFor({ state: 'visible' });
             await page.keyboard.press('Escape');
             await editionMenu.waitFor({ state: 'hidden' });
 
@@ -273,8 +426,78 @@ test(
                 'https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002',
             );
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
+            await releaseMenu
+                .getByRole('menuitem', { name: 'View metadata' })
+                .click();
+            const releaseMetadata = page.getByRole('dialog', {
+                name: 'Release metadata',
+            });
+            await releaseMetadata
+                .getByText('Multi format', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('Catalog release', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('Discogs release', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('Local inference', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('cd, vinyl', { exact: true })
+                .waitFor();
+            const displayedFormats = releaseMetadata
+                .getByRole('row')
+                .filter({ hasText: 'cd, vinyl' });
+            await displayedFormats
+                .getByText('Unknown', { exact: true })
+                .waitFor();
+            await displayedFormats
+                .getByText('Displayed', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('12-inch', { exact: true })
+                .waitFor();
+            await releaseMetadata
+                .getByText('Unknown', { exact: true })
+                .first()
+                .waitFor();
+            assert.equal(
+                await releaseMetadata
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
+            await page.keyboard.press('Escape');
+            await releaseMetadata.waitFor({ state: 'hidden' });
+            await releaseActions.click();
+            await releaseMenu.waitFor({ state: 'visible' });
             await page.keyboard.press('Escape');
             await releaseMenu.waitFor({ state: 'hidden' });
+            await page
+                .getByRole('button', {
+                    name: 'Release actions for Unknown format',
+                })
+                .click();
+            await page.getByRole('menuitem', { name: 'View metadata' }).click();
+            const unknownMetadata = page.getByRole('dialog', {
+                name: 'Release metadata',
+            });
+            await unknownMetadata
+                .getByText('Unknown format', { exact: true })
+                .waitFor();
+            await unknownMetadata
+                .getByText('Unknown', { exact: true })
+                .waitFor();
+            assert.equal(
+                await unknownMetadata
+                    .getByText('MusicBrainz', { exact: true })
+                    .count(),
+                0,
+            );
+            await page.keyboard.press('Escape');
+            await unknownMetadata.waitFor({ state: 'hidden' });
 
             const releaseRefreshRequest = page.waitForRequest(
                 (request) =>
@@ -294,7 +517,7 @@ test(
             );
             await page
                 .getByRole('region', { name: 'Releases' })
-                .getByRole('button', { name: 'Retry' })
+                .getByRole('button', { name: 'Retry', exact: true })
                 .click();
             await retryRequest;
             await page.getByText('Discovery service unavailable.').waitFor();

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { namedEditionsResponseSchema } from '../src/library/schemas.ts';
 import {
     getDisplayedMetadataEntry,
+    metadataProvenance,
     mergeMetadataValues,
     mergeSourceIdentifier,
     updateAlbumMetadataRecord,
@@ -10,6 +11,21 @@ import {
     type MetadataOwnedFormat,
     type MetadataValues,
 } from '../src/library/metadata.ts';
+
+test('displayed source survives different key order in saved artist credits', () => {
+    assert.deepEqual(
+        metadataProvenance(
+            {
+                credits: {
+                    musicbrainz: [{ id: null, name: 'Artist', joinPhrase: '' }],
+                },
+            },
+            ['credits'],
+            { credits: [{ name: 'Artist', joinPhrase: '', id: null }] },
+        ),
+        { credits: 'musicbrainz' },
+    );
+});
 
 test('Album detail response retains conflicting source values', () => {
     const result = namedEditionsResponseSchema.parse({

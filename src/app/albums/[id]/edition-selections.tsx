@@ -27,8 +27,16 @@ import {
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
-import { MetadataAttribution } from '../../metadata-attribution';
-import { albumAttributionFields } from '../../../library/metadata';
+import {
+    metadataValuesWithFallback,
+    type MetadataValues,
+} from '../../../library/metadata';
+import { MetadataDialog } from '../../catalog-source-menu';
+import {
+    discogsAlbumUrl,
+    DisplayedDiscogsAttribution,
+    visibleAlbumFields,
+} from '../../discogs-attribution';
 import { ArtistCredits } from '../../artist-credits';
 import { notifyError, useToasts } from '../../toasts';
 import { compareReleases } from '../../../library/release-order';
@@ -211,6 +219,12 @@ export function EditionSelections({
         hasWishlist: false,
     });
     const [loading, setLoading] = useState(true);
+    const [showAlbumMetadata, setShowAlbumMetadata] = useState(false);
+    const [showEditionMetadata, setShowEditionMetadata] = useState(false);
+    const [editionMetadata, setEditionMetadata] = useState<{
+        key: string;
+        values: MetadataValues;
+    }>({ key: 'standard', values: {} });
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
@@ -813,11 +827,12 @@ export function EditionSelections({
                         />
                         {album.year ? ` · ${album.year}` : ''}
                     </p>
-                    <MetadataAttribution
+                    <DisplayedDiscogsAttribution
                         sources={album.metadataSources}
-                        fields={albumAttributionFields(
+                        fields={visibleAlbumFields(
                             Boolean(album.credits?.length),
                         )}
+                        url={discogsAlbumUrl(album.sourceIds?.discogs)}
                     />
                     <div className='album-hero-actions'>
                         {action(
@@ -838,6 +853,13 @@ export function EditionSelections({
                             disabled={loading || !!error}
                             finalFocus={albumActionsTrigger}
                         >
+                            <Menu.Item
+                                className='collection-menu-item'
+                                aria-haspopup='dialog'
+                                onClick={() => setShowAlbumMetadata(true)}
+                            >
+                                View metadata
+                            </Menu.Item>
                             <Menu.Item
                                 className='collection-menu-item'
                                 disabled={loading || !!error}
@@ -901,6 +923,39 @@ export function EditionSelections({
                     </div>
                 </div>
             </section>
+            <MetadataDialog
+                title='Album metadata'
+                values={metadataValuesWithFallback(
+                    album.metadataValues,
+                    album.metadataSources,
+                    {
+                        title: album.title,
+                        artist: album.artist,
+                        year: album.year,
+                        credits: album.credits,
+                    },
+                )}
+                open={showAlbumMetadata}
+                onOpenChange={setShowAlbumMetadata}
+                finalFocus={albumActionsTrigger}
+                discogsUrl={discogsAlbumUrl(album.sourceIds?.discogs)}
+                displayed={{
+                    title: album.title,
+                    ...(album.credits?.length
+                        ? { credits: album.credits }
+                        : { artist: album.artist }),
+                    year: album.year,
+                }}
+            />
+            <MetadataDialog
+                title='Edition metadata'
+                values={editionMetadata.values}
+                open={showEditionMetadata}
+                onOpenChange={setShowEditionMetadata}
+                finalFocus={() =>
+                    editionMenuTriggers.current.get(editionMetadata.key) ?? null
+                }
+            />
             <section
                 className='collection-form'
                 aria-label='Editions'
@@ -1003,6 +1058,71 @@ export function EditionSelections({
                                             ) ?? null
                                         }
                                     >
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            aria-haspopup='dialog'
+                                            onClick={() => {
+                                                const selected = editions.find(
+                                                    (entry) =>
+                                                        entry.name ===
+                                                        item.name,
+                                                );
+                                                setEditionMetadata({
+                                                    key:
+                                                        item.name ?? 'standard',
+                                                    values: {
+                                                        Name:
+                                                            item.name ===
+                                                                null ||
+                                                            (!catalogEdition &&
+                                                                !selected)
+                                                                ? {
+                                                                      'locally-inferred':
+                                                                          item.name ??
+                                                                          'Standard',
+                                                                  }
+                                                                : {
+                                                                      unknown:
+                                                                          item.name,
+                                                                  },
+                                                        ...(catalogEdition
+                                                            ?.catalogFormats
+                                                            .length
+                                                            ? {
+                                                                  'Associated Release formats':
+                                                                      {
+                                                                          'locally-inferred':
+                                                                              catalogEdition.catalogFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                        ...(selected
+                                                            ?.libraryFormats
+                                                            ?.length
+                                                            ? {
+                                                                  'Library formats':
+                                                                      {
+                                                                          user: selected.libraryFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                        ...(selected
+                                                            ?.wishlistFormats
+                                                            ?.length
+                                                            ? {
+                                                                  'Wishlist formats':
+                                                                      {
+                                                                          user: selected.wishlistFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                    },
+                                                });
+                                                setShowEditionMetadata(true);
+                                            }}
+                                        >
+                                            View metadata
+                                        </Menu.Item>
                                         <Menu.Item
                                             className='collection-menu-item'
                                             disabled={
