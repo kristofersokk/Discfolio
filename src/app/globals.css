@@ -184,6 +184,25 @@ h2 {
     border: 1px solid var(--color-input);
     color: var(--color-foreground);
 }
+@media (prefers-reduced-motion: no-preference) {
+    .format-dialog-backdrop {
+        transition: opacity 180ms ease;
+    }
+    .format-dialog {
+        transition:
+            opacity 180ms ease,
+            transform 180ms ease;
+    }
+    .format-dialog-backdrop[data-starting-style],
+    .format-dialog-backdrop[data-ending-style] {
+        opacity: 0;
+    }
+    .format-dialog[data-starting-style],
+    .format-dialog[data-ending-style] {
+        opacity: 0;
+        transform: translate(-50%, calc(-50% + 0.35rem));
+    }
+}
 .secondary-button[aria-pressed='true'] {
     background: var(--color-brand);
     border-color: var(--color-brand);
@@ -465,6 +484,7 @@ h2 {
     height: 5rem;
     justify-content: center;
     overflow: hidden;
+    position: relative;
     text-align: center;
     width: 5rem;
 }
@@ -472,6 +492,51 @@ h2 {
     height: 100%;
     object-fit: cover;
     width: 100%;
+}
+.album-art-image {
+    inset: 0;
+    position: absolute;
+}
+.album-art-preload {
+    opacity: 0;
+    pointer-events: none;
+}
+.album-art-image.is-entering {
+    animation: artwork-fade-in 180ms ease both;
+}
+.album-art-image.is-leaving {
+    animation: artwork-fade-out 180ms ease both;
+    pointer-events: none;
+}
+.album-art-previous {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+@keyframes artwork-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes artwork-fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .album-art-image.is-entering,
+    .album-art-image.is-leaving {
+        animation: none;
+    }
+    .album-art-image.is-leaving {
+        display: none;
+    }
 }
 .album-detail {
     min-width: 0;
@@ -527,6 +592,9 @@ h2 {
 }
 .album-detail .album-art img {
     object-fit: contain;
+}
+.album-detail .album-art-previous {
+    background-size: contain;
 }
 .album-detail .album-art,
 .album-detail h1 {
@@ -679,6 +747,22 @@ h2 {
     }
     .album-hero .album-art {
         width: min(100%, 14rem);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .collection-action-tooltip {
+        transition: none;
+    }
+    .format-dialog-backdrop,
+    .format-dialog {
+        transition: none;
+    }
+    .album-art-image.is-entering,
+    .album-art-image.is-leaving {
+        animation: none;
+    }
+    .album-art-image.is-leaving {
+        display: none;
     }
 }
 .format-dialog-backdrop {

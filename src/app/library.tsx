@@ -271,11 +271,7 @@ export function Library({
                                         );
                                     }}
                                 >
-                                    <AlbumArtwork
-                                        id={album.id}
-                                        transition
-                                        edition={album.editionId ?? 'standard'}
-                                    />
+                                    <AlbumArtwork id={album.id} transition />
                                     <div className='collection-card-details'>
                                         <Link
                                             className='card-primary-link'

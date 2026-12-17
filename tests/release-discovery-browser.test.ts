@@ -378,7 +378,7 @@ test(
             assert.ok(continueCache);
             continueCache();
             await standardCard
-                .locator('img[src*="/api/albums/"]')
+                .locator('img.album-art-image:not(.album-art-preload)')
                 .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
             await page.setViewportSize({ width: 320, height: 844 });
@@ -618,16 +618,24 @@ test(
                 ),
             );
             assert.ok(artworkRequests.includes('album'));
-            await page.waitForFunction(() =>
-                Array.from(document.querySelectorAll('article')).some(
-                    (article) =>
-                        article.textContent?.includes('Deluxe Edition') &&
-                        article
-                            .querySelector('img')
-                            ?.src.includes(
-                                '/api/albums/00000000-0000-4000-8000-000000000001/artwork?',
-                            ),
-                ),
+            await page.waitForFunction(
+                (albumId) =>
+                    Array.from(document.querySelectorAll('article')).some(
+                        (article) => {
+                            const image =
+                                article.querySelector<HTMLImageElement>(
+                                    `.album-art[data-album-id="${albumId}"] img.album-art-image:not(.album-art-preload)`,
+                                );
+                            return (
+                                article.textContent?.includes(
+                                    'Deluxe Edition',
+                                ) &&
+                                image?.complete &&
+                                image.naturalWidth > 0
+                            );
+                        },
+                    ),
+                id,
             );
             assert.equal(externalArtworkRequests.length, 0);
             assert.equal(

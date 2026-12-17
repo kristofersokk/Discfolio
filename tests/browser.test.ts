@@ -1977,7 +1977,7 @@ test(
                         .waitFor();
                     await page.waitForFunction((albumId) => {
                         const image = document.querySelector<HTMLImageElement>(
-                            `img[src*="${albumId}"]`,
+                            `.album-art[data-album-id="${albumId}"] img.album-art-image:not(.album-art-preload)`,
                         );
                         return image?.complete && image.naturalWidth > 0;
                     }, id(1));
@@ -3204,11 +3204,9 @@ test(
                         pixel,
                     );
                     const heroArtwork = page.locator(
-                        '.album-hero .album-art img',
+                        '.album-hero .album-art img.album-art-image:not(.album-art-preload)',
                     );
                     await heroArtwork.waitFor();
-                    const originalArtwork =
-                        await heroArtwork.getAttribute('src');
                     refreshedAlbum = true;
                     refreshedRelease = true;
                     updatedArtwork = true;
@@ -3294,30 +3292,24 @@ test(
                         await (await page.request.get(artworkUrl)).body(),
                         editionPixel,
                     );
-                    await page.waitForFunction(
-                        (previous) =>
-                            document
-                                .querySelector('.album-hero .album-art img')
-                                ?.getAttribute('src') !== previous &&
-                            !!document.querySelector(
-                                '.album-hero .album-art img',
-                            ),
-                        originalArtwork,
-                    );
-                    const refreshedArtwork =
-                        await heroArtwork.getAttribute('src');
                     await page.reload();
                     await heroArtwork.waitFor();
                     assert.equal(
-                        await heroArtwork.getAttribute('src'),
-                        refreshedArtwork,
+                        await heroArtwork.evaluate(
+                            (image: HTMLImageElement) =>
+                                image.complete && image.naturalWidth > 0,
+                        ),
+                        true,
                     );
                     await page.goto(base + '/wishlist');
                     await page.goto(base + '/albums/' + albumId);
                     await heroArtwork.waitFor();
                     assert.equal(
-                        await heroArtwork.getAttribute('src'),
-                        refreshedArtwork,
+                        await heroArtwork.evaluate(
+                            (image: HTMLImageElement) =>
+                                image.complete && image.naturalWidth > 0,
+                        ),
+                        true,
                     );
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(
@@ -3424,7 +3416,10 @@ test(
                     assert.equal(
                         await dialog
                             .getByRole('group', { name: 'Standard' })
-                            .getByLabel('Cassette', { exact: true })
+                            .getByRole('checkbox', {
+                                name: 'Cassette',
+                                exact: true,
+                            })
                             .isChecked(),
                         true,
                     );

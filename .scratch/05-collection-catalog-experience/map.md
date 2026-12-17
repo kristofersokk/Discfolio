@@ -25,6 +25,8 @@
 - [Ticket 02](./issues/02-restore-dependable-artist-discography-browsing.md#answer)
   restores dependable Artist browsing and incomplete-page recovery in commits
   `27506fd` and `6d14ecb`.
+- Ticket 06 is resolved; see its [answer](./issues/06-preserve-artwork-through-navigation-and-motion.md#answer)
+  and the [artwork implementation](../../src/app/album-artwork.tsx).
 
 ## Issue order
 
@@ -35,7 +37,7 @@
 | [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | resolved        |
 | [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
 | [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved        |
-| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | claimed         |
+| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | resolved        |
 | [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | resolved        |
 | [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved        |
 | [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | ready-for-agent |

@@ -893,7 +893,7 @@ test(
                     .filter({ hasText: 'Saved collaboration' })
                     .locator('.album-art');
                 await savedArtworkFrame
-                    .locator('img[src*="/api/albums/"]')
+                    .locator('img.album-art-image:not(.album-art-preload)')
                     .waitFor({ timeout: 5000 });
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
@@ -1449,7 +1449,9 @@ test(
                         .getByRole('listitem')
                         .filter({ hasText: 'Saved collaboration' });
                     await row.getByText('On Wishlist').waitFor();
-                    await row.locator('img[src*="/api/albums/"]').waitFor();
+                    await row
+                        .locator('img.album-art-image:not(.album-art-preload)')
+                        .waitFor();
                     await offline.getByText('Library unavailable.').waitFor();
                     assert.equal(
                         await offline.getByText('In Library').count(),
