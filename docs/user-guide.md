@@ -2,8 +2,10 @@
 
 ## Search and collections
 
-Search accepts combined artist and album words or separate advanced fields.
-Open a result and choose Editions before saving Library or Wishlist selections.
+Search accepts one query and shows Artist matches before Album matches. Either
+result type remains available when the other search fails; retries and
+pagination are independent. Open an Album result and choose Editions before
+saving Library or Wishlist selections.
 The standard Edition appears first, followed by named Editions alphabetically.
 Choose **Add edition** beside the Editions heading to add a named Edition when
 the catalog is incomplete. Selection changes are not recorded until
@@ -43,9 +45,10 @@ be suggested before saving; ambiguous Releases remain unclassified.
 
 ## Artist pages and offline use
 
-The Artist tab searches names and aliases. Open an artist or an identifiable
-album credit to browse their album-level discography. Discographies load
-automatically, indicate when results are incomplete, and sort by release year.
+Search matches Artist names and aliases alongside Albums. Open an Artist result
+or an identifiable album credit to browse their album-level discography.
+Discographies load automatically, indicate when results are incomplete, and
+sort by release year.
 
 Saved album details and formats remain available when MusicBrainz is offline.
 Use the Artist, Album, Release, or Edition three-dot menu to open the
