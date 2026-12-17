@@ -85,24 +85,45 @@ WCAG 2.2 criteria and their conformance levels are high-confidence normative ref
 ## Sources
 
 [^1]: GOV.UK Service Manual, [Start by learning user needs](https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs), published April 4, 2016, updated March 23, 2017.
+
 [^2]: GOV.UK Service Manual, [Creating an experience map](https://www.gov.uk/service-manual/user-research/creating-an-experience-map), published February 21, 2017.
+
 [^3]: Nielsen Norman Group, [10 Usability Heuristics for User Interface Design](https://www.nngroup.com/articles/ten-usability-heuristics/), originally published April 24, 1994, reviewed January 30, 2024.
+
 [^4]: GOV.UK Design System, [Details: when to use and when not to use](https://design-system.service.gov.uk/components/details/); [Accordion: when not to use](https://design-system.service.gov.uk/components/accordion/#when-not-to-use-this-component).
+
 [^5]: Nielsen Norman Group, [The 3-Click Rule for Navigation Is False](https://www.nngroup.com/articles/3-click-rule/), August 11, 2019. The original source referenced by the article was not accessible for independent methods review: [UIE, The 3 Click Rule](https://articles.uie.com/three_click_rule/).
+
 [^6]: W3C WAI, [Understanding WCAG 2.2: Headings and Labels (2.4.6)](https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html).
+
 [^7]: IBM Carbon Design System, [Designing with space](https://www.carbondesignsystem.com/building-blocks/foundations/spacing/overview#designing-with-space).
+
 [^8]: Nielsen Norman Group, [Information Scent: How Users Decide Where to Go Next](https://www.nngroup.com/articles/information-scent/), February 2, 2020.
+
 [^9]: Nielsen Norman Group, [Flat UI Elements Attract Less Attention and Cause Uncertainty](https://www.nngroup.com/articles/flat-ui-less-attention-cause-uncertainty/), September 2017.
+
 [^10]: GOV.UK Design System, [Button](https://design-system.service.gov.uk/components/button/).
+
 [^11]: WAI-ARIA APG, [Button Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/) and [Link Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/link/).
+
 [^12]: W3C WAI, [Understanding WCAG 2.2: Status Messages (4.1.3)](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
+
 [^13]: WCAG 2.2, [3.3.7 Redundant Entry](https://www.w3.org/TR/WCAG22/#redundant-entry).
+
 [^14]: GOV.UK Design System, [Radios: how it works](https://design-system.service.gov.uk/components/radios/#how-it-works).
+
 [^15]: W3C WAI, [Understanding WCAG 2.2: Error Prevention (Legal, Financial, Data) (3.3.4)](https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html).
+
 [^16]: WCAG 2.2, [1.3.1 Info and Relationships](https://www.w3.org/TR/WCAG22/#info-and-relationships), [3.3.2 Labels or Instructions](https://www.w3.org/TR/WCAG22/#labels-or-instructions), and [4.1.2 Name, Role, Value](https://www.w3.org/TR/WCAG22/#name-role-value).
+
 [^17]: WCAG 2.2, [2.1.1 Keyboard](https://www.w3.org/TR/WCAG22/#keyboard), [2.1.2 No Keyboard Trap](https://www.w3.org/TR/WCAG22/#no-keyboard-trap), and [2.4.7 Focus Visible](https://www.w3.org/TR/WCAG22/#focus-visible).
+
 [^18]: WCAG 2.2, [1.4.3 Contrast (Minimum)](https://www.w3.org/TR/WCAG22/#contrast-minimum), [1.4.11 Non-text Contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast), and [2.5.8 Target Size (Minimum)](https://www.w3.org/TR/WCAG22/#target-size-minimum).
+
 [^19]: WAI-ARIA APG, [Modal Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+
 [^20]: Discfolio, [`docs/vision.md`](../vision.md) and [`docs/user-guide.md`](../user-guide.md), repository documentation.
+
 [^21]: [kristofersokk/Discfolio](https://github.com/kristofersokk/Discfolio), indexed commit `049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45`, [`src/app/search/search.tsx`](https://github.com/kristofersokk/Discfolio/blob/049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45/src/app/search/search.tsx#L274-L390).
+
 [^22]: [kristofersokk/Discfolio](https://github.com/kristofersokk/Discfolio), indexed commit `049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45`, [`src/app/albums/[id]/edition-selections.tsx`](https://github.com/kristofersokk/Discfolio/blob/049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45/src/app/albums/%5Bid%5D/edition-selections.tsx#L790-L835), [same file: format guidance and exact Release choices](https://github.com/kristofersokk/Discfolio/blob/049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45/src/app/albums/%5Bid%5D/edition-selections.tsx#L1118-L1173), and [same file: Save selections](https://github.com/kristofersokk/Discfolio/blob/049bcf33ace7c0861bd4a3c69f4ee528360af1bb9b330973c9911f89c1a5ea45/src/app/albums/%5Bid%5D/edition-selections.tsx#L1628).
