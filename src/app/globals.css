@@ -242,6 +242,23 @@ h2 {
     display: inline-block;
     margin-bottom: 1rem;
 }
+.artist-heading,
+.edition-section-heading,
+.release-card-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    min-width: 0;
+}
+.artist-heading h1,
+.edition-section-heading h2,
+.release-card-heading h3 {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .artist-discography h2 {
     margin-top: 1.75rem;
 }
@@ -675,14 +692,30 @@ h2 {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
 }
 .edition-cards .edition-editor {
+    background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--color-brand) 7%, var(--color-surface)),
+        var(--color-surface) 72%
+    );
     border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
     margin: 0;
-    padding: 1rem;
+    min-width: 0;
+    padding: clamp(0.75rem, 2vw, 1.1rem);
+}
+.edition-cards .edition-editor h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 .edition-cards .album-art {
     margin: 0;
     width: 100%;
+}
+.release-card-heading {
+    gap: 0.25rem 0.5rem;
 }
 .segmented-tabs {
     max-width: 100%;

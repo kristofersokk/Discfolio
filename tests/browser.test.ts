@@ -150,6 +150,11 @@ async function openAlbumActions(page: Page) {
     await page.getByLabel('Album actions').click();
 }
 
+async function openAlbumMenuItem(page: Page, name: string) {
+    await openAlbumActions(page);
+    await page.getByRole('menuitem', { name }).click();
+}
+
 async function openStandard(
     page: Page,
     list: 'Library' | 'Wishlist',
@@ -3187,11 +3192,11 @@ test(
                                 response.ok(),
                         ),
                         releases
-                            .getByLabel('Edition')
+                            .getByRole('combobox')
                             .selectOption({ label: 'Unclassified' }),
                     ]);
                     assert.equal(
-                        await releases.getByLabel('Edition').inputValue(),
+                        await releases.getByRole('combobox').inputValue(),
                         'unclassified',
                     );
                     const artworkUrl =
@@ -3229,7 +3234,7 @@ test(
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
                     assert.equal(
-                        await releases.getByLabel('Edition').inputValue(),
+                        await releases.getByRole('combobox').inputValue(),
                         'unclassified',
                     );
                     assert.deepEqual(
@@ -3248,11 +3253,12 @@ test(
                         ),
                         true,
                     );
-                    await page
-                        .getByRole('button', {
-                            name: 'Refresh catalog metadata',
-                        })
-                        .focus();
+                    await page.getByLabel('Album actions').focus();
+                    await page.keyboard.press('Enter');
+                    const refreshMetadata = page.getByRole('menuitem', {
+                        name: 'Refresh album metadata',
+                    });
+                    await refreshMetadata.focus();
                     await page.keyboard.press('Enter');
                     await page.evaluate(() => {
                         document.body.style.zoom = '';
@@ -3325,11 +3331,7 @@ test(
                     );
                     await dialog.getByRole('button', { name: 'Close' }).click();
                     mediaMode = 'missing';
-                    await page
-                        .getByRole('button', {
-                            name: 'Refresh catalog metadata',
-                        })
-                        .click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
@@ -3338,11 +3340,7 @@ test(
                         .getByText('Cassette', { exact: true })
                         .waitFor();
                     mediaMode = 'blank';
-                    await page
-                        .getByRole('button', {
-                            name: 'Refresh catalog metadata',
-                        })
-                        .click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
@@ -3351,11 +3349,7 @@ test(
                         .getByText('Cassette', { exact: true })
                         .waitFor();
                     mediaMode = 'unsupported';
-                    await page
-                        .getByRole('button', {
-                            name: 'Refresh catalog metadata',
-                        })
-                        .click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText('Catalog metadata refreshed.')
                         .waitFor({ timeout: 30_000 });
@@ -3404,11 +3398,7 @@ test(
                         },
                     );
                     refreshedAlbum = true;
-                    await page
-                        .getByRole('button', {
-                            name: 'Refresh catalog metadata',
-                        })
-                        .click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText('Refreshing catalog metadata...')
                         .waitFor();
@@ -3451,15 +3441,12 @@ test(
                     const releases = page.getByRole('region', {
                         name: 'Releases',
                     });
-                    const refresh = page.getByRole('button', {
-                        name: 'Refresh catalog metadata',
-                    });
                     const artworkUrl =
                         base + '/api/albums/' + albumId + '/artwork';
                     failLaterReleasePage = true;
                     refreshedRelease = true;
                     updatedArtwork = true;
-                    await refresh.click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
@@ -3478,7 +3465,7 @@ test(
                     refreshedRelease = false;
                     failReleasePages = true;
                     artworkOffline = true;
-                    await refresh.click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
@@ -3496,7 +3483,7 @@ test(
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
                     failures = 50;
-                    await refresh.click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByRole('alert')
                         .getByText(/MusicBrainz returned HTTP 500/u)
@@ -3530,7 +3517,7 @@ test(
                     failReleasePages = false;
                     artworkOffline = false;
                     updatedArtwork = false;
-                    await refresh.click();
+                    await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText('Catalog metadata refreshed.')
                         .waitFor({ timeout: 30_000 });
