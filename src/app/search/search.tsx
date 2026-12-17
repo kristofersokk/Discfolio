@@ -12,6 +12,7 @@ import { albumHref } from '../album-navigation';
 import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
 import { MetadataAttribution } from '../metadata-attribution';
+import { albumAttributionFields } from '../../library/metadata';
 import { isCardInteractiveTarget } from '../card-navigation';
 import { useListAnimation } from '../list-animation';
 import {
@@ -402,11 +403,9 @@ export function AlbumSearch({
                                     </span>
                                     <MetadataAttribution
                                         sources={item.metadataSources}
-                                        fields={
-                                            item.credits?.length
-                                                ? ['title', 'credits', 'year']
-                                                : ['title', 'artist', 'year']
-                                        }
+                                        fields={albumAttributionFields(
+                                            Boolean(item.credits?.length),
+                                        )}
                                     />
                                 </span>
                             </div>

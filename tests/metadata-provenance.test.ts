@@ -4,6 +4,9 @@ import {
     getDisplayedMetadataEntry,
     mergeMetadataValues,
     mergeSourceIdentifier,
+    updateAlbumMetadataRecord,
+    updateReleaseMetadataRecord,
+    type MetadataOwnedFormat,
     type MetadataValues,
 } from '../src/library/metadata.ts';
 
@@ -122,4 +125,67 @@ test('refreshing one catalog identity does not replace another source identity',
         musicbrainz: 'mb-release',
         discogs: 'discogs-release',
     });
+});
+
+test('provider updates display Discogs-only fields without replacing MusicBrainz facts', () => {
+    const album = {
+        title: 'Blue Album',
+        artist: 'Artist',
+        year: null,
+        credits: [],
+        metadataValues: mergeMetadataValues(
+            {},
+            { title: 'Blue Album', artist: 'Artist' },
+            'musicbrainz',
+        ),
+        sourceIds: { musicbrainz: 'mb-release' },
+    };
+    updateAlbumMetadataRecord(album, 'discogs', 'discogs-release', {
+        title: 'The Blue Album',
+        year: '1998',
+    });
+
+    assert.deepEqual(album.sourceIds, {
+        musicbrainz: 'mb-release',
+        discogs: 'discogs-release',
+    });
+    assert.equal(album.title, 'Blue Album');
+    assert.equal(album.year, '1998');
+    assert.deepEqual(getDisplayedMetadataEntry(album.metadataValues, 'title'), {
+        source: 'musicbrainz',
+        value: 'Blue Album',
+    });
+    assert.deepEqual(getDisplayedMetadataEntry(album.metadataValues, 'year'), {
+        source: 'discogs',
+        value: '1998',
+    });
+
+    const release = {
+        title: 'Blue Album',
+        status: 'Official',
+        date: null,
+        country: null,
+        formats: ['cd'] as MetadataOwnedFormat[],
+        metadataValues: mergeMetadataValues(
+            {},
+            { title: 'Blue Album', status: 'Official', formats: ['cd'] },
+            'musicbrainz',
+        ),
+        sourceIds: { musicbrainz: 'mb-release' },
+    };
+    updateReleaseMetadataRecord(release, 'discogs', 'discogs-release', {
+        title: 'The Blue Album',
+        date: '1998',
+        country: 'GB',
+        formats: ['vinyl'],
+    });
+
+    assert.equal(release.title, 'Blue Album');
+    assert.equal(release.date, '1998');
+    assert.equal(release.country, 'GB');
+    assert.deepEqual(release.formats, ['cd']);
+    assert.equal(
+        getDisplayedMetadataEntry(release.metadataValues, 'country')?.source,
+        'discogs',
+    );
 });

@@ -12,6 +12,7 @@ export type MetadataArtistCredit = {
     name: string;
     joinPhrase: string;
 };
+export type MetadataOwnedFormat = 'vinyl' | 'cd' | 'digital' | 'cassette';
 export type MetadataValue =
     | string
     | number
@@ -38,6 +39,12 @@ export const releaseMetadataFields = [
     'country',
     'formats',
 ] as const;
+
+export function albumAttributionFields(hasCredits: boolean): readonly string[] {
+    return hasCredits
+        ? ['title', 'credits', 'year']
+        : ['title', 'artist', 'year'];
+}
 
 const sourcePriority: MetadataSource[] = [
     'user',
@@ -125,6 +132,92 @@ export function mergeSourceIdentifier(
     return { ...current, [source]: id };
 }
 
+export function updateMetadataRecord(
+    record: { metadataValues: MetadataValues; sourceIds: SourceIdentifiers },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<Record<string, MetadataValue | undefined>>,
+): void {
+    record.metadataValues = mergeMetadataValues(
+        record.metadataValues,
+        fields,
+        source,
+    );
+    record.sourceIds = mergeSourceIdentifier(
+        record.sourceIds,
+        source,
+        sourceId,
+    );
+}
+
+export function updateAlbumMetadataRecord(
+    record: {
+        title: string | undefined;
+        artist: string | undefined;
+        year: string | null | undefined;
+        credits: MetadataArtistCredit[] | undefined;
+        metadataValues: MetadataValues;
+        sourceIds: SourceIdentifiers;
+    },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<{
+        title?: string | undefined;
+        artist?: string | undefined;
+        year?: string | undefined;
+        credits?: MetadataArtistCredit[] | undefined;
+    }>,
+): void {
+    updateMetadataRecord(record, source, sourceId, fields);
+    const title = getDisplayedMetadataEntry(record.metadataValues, 'title');
+    const artist = getDisplayedMetadataEntry(record.metadataValues, 'artist');
+    const year = getDisplayedMetadataEntry(record.metadataValues, 'year');
+    const credits = getDisplayedMetadataEntry(record.metadataValues, 'credits');
+    if (typeof title?.value === 'string') record.title = title.value;
+    if (typeof artist?.value === 'string') record.artist = artist.value;
+    if (typeof year?.value === 'string') record.year = year.value;
+    if (
+        credits &&
+        Array.isArray(credits.value) &&
+        credits.value.every(isMetadataArtistCredit)
+    )
+        record.credits = credits.value;
+}
+
+export function updateReleaseMetadataRecord(
+    record: {
+        title: string;
+        status: string | null | undefined;
+        date: string | null | undefined;
+        country: string | null | undefined;
+        formats: MetadataOwnedFormat[] | undefined;
+        metadataValues: MetadataValues;
+        sourceIds: SourceIdentifiers;
+    },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<{
+        title?: string | undefined;
+        status?: string | undefined;
+        date?: string | undefined;
+        country?: string | undefined;
+        formats?: MetadataOwnedFormat[] | undefined;
+    }>,
+): void {
+    updateMetadataRecord(record, source, sourceId, fields);
+    for (const field of ['title', 'status', 'date', 'country'] as const) {
+        const entry = getDisplayedMetadataEntry(record.metadataValues, field);
+        if (typeof entry?.value === 'string') record[field] = entry.value;
+    }
+    const formats = getDisplayedMetadataEntry(record.metadataValues, 'formats');
+    if (
+        formats &&
+        Array.isArray(formats.value) &&
+        formats.value.every(isMetadataOwnedFormat)
+    )
+        record.formats = formats.value;
+}
+
 export function newSavedAlbumData(album: {
     id: string;
     title: string;
@@ -145,6 +238,30 @@ export function newSavedAlbumData(album: {
             metadataValuesForAlbum(album, 'musicbrainz'),
         ),
     };
+}
+
+function isMetadataArtistCredit(
+    value: MetadataValue,
+): value is MetadataArtistCredit {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        (value.id === null || typeof value.id === 'string') &&
+        typeof value.name === 'string' &&
+        typeof value.joinPhrase === 'string'
+    );
+}
+
+function isMetadataOwnedFormat(
+    value: MetadataValue,
+): value is MetadataOwnedFormat {
+    return (
+        value === 'vinyl' ||
+        value === 'cd' ||
+        value === 'digital' ||
+        value === 'cassette'
+    );
 }
 
 export function sourceLabel(source: MetadataSource | undefined): string {

@@ -9,12 +9,7 @@ import { AlbumEntity, AlbumRefreshProgressEntity } from '../db/entities.ts';
 import { refreshArtwork } from './artwork.ts';
 import { listCatalogReleases } from './editions.ts';
 import { recordAlbumEligibility } from './eligibility.ts';
-import {
-    getDisplayedMetadataEntry,
-    mergeMetadataValues,
-    mergeSourceIdentifier,
-} from './metadata.ts';
-import { artistCreditSchema } from './schemas.ts';
+import { updateAlbumMetadataRecord } from './metadata.ts';
 import { LibraryError } from './store.ts';
 import type { RefreshCursor } from './schemas.ts';
 
@@ -169,44 +164,12 @@ export async function refreshSavedAlbum(
                     'Refresh progress expired. Please start again.',
                     409,
                 );
-            album.metadataValues = mergeMetadataValues(
-                album.metadataValues,
-                {
-                    title: source.title.trim() ? source.title : undefined,
-                    artist: creditsComplete ? source.artist : undefined,
-                    year: source.year ?? undefined,
-                    credits: creditsComplete ? source.credits : undefined,
-                },
-                'musicbrainz',
-            );
-            album.sourceIds = mergeSourceIdentifier(
-                album.sourceIds,
-                'musicbrainz',
-                source.id,
-            );
-            const title = getDisplayedMetadataEntry(
-                album.metadataValues,
-                'title',
-            );
-            const artist = getDisplayedMetadataEntry(
-                album.metadataValues,
-                'artist',
-            );
-            const year = getDisplayedMetadataEntry(
-                album.metadataValues,
-                'year',
-            );
-            const credits = getDisplayedMetadataEntry(
-                album.metadataValues,
-                'credits',
-            );
-            if (typeof title?.value === 'string') album.title = title.value;
-            if (typeof artist?.value === 'string') album.artist = artist.value;
-            if (typeof year?.value === 'string') album.year = year.value;
-            const parsedCredits = credits
-                ? artistCreditSchema.array().safeParse(credits.value)
-                : null;
-            if (parsedCredits?.success) album.credits = parsedCredits.data;
+            updateAlbumMetadataRecord(album, 'musicbrainz', source.id, {
+                title: source.title.trim() ? source.title : undefined,
+                artist: creditsComplete ? source.artist : undefined,
+                year: source.year ?? undefined,
+                credits: creditsComplete ? source.credits : undefined,
+            });
             await em.flush();
         });
         const incomplete = !creditsComplete || !source.title.trim();

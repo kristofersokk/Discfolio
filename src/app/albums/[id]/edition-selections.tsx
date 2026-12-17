@@ -28,6 +28,7 @@ import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
 import { MetadataAttribution } from '../../metadata-attribution';
+import { albumAttributionFields } from '../../../library/metadata';
 import { ArtistCredits } from '../../artist-credits';
 import { compareReleases } from '../../../library/release-order';
 
@@ -788,11 +789,9 @@ export function EditionSelections({
                     </p>
                     <MetadataAttribution
                         sources={album.metadataSources}
-                        fields={
-                            album.credits?.length
-                                ? ['title', 'credits', 'year']
-                                : ['title', 'artist', 'year']
-                        }
+                        fields={albumAttributionFields(
+                            Boolean(album.credits?.length),
+                        )}
                     />
                     <div className='album-hero-actions'>
                         {action(
