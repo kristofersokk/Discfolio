@@ -15,6 +15,7 @@ import {
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
 import { MetadataAttribution } from '../../metadata-attribution';
+import { albumAttributionFields } from '../../../library/metadata';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
 import { useListAnimation } from '../../list-animation';
@@ -555,11 +556,9 @@ export function ArtistDiscography({ id }: { id: string }) {
                                     </span>
                                     <MetadataAttribution
                                         sources={album.metadataSources}
-                                        fields={
-                                            album.credits.length
-                                                ? ['title', 'credits', 'year']
-                                                : ['title', 'artist', 'year']
-                                        }
+                                        fields={albumAttributionFields(
+                                            album.credits.length > 0,
+                                        )}
                                     />
                                     {!library.pending &&
                                         library.items.some(

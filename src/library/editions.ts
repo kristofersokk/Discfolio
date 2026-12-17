@@ -24,12 +24,11 @@ import {
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
 import {
     albumMetadataFields,
-    getDisplayedMetadataEntry,
-    mergeSourceIdentifier,
     metadataProvenance,
     mergeMetadataValues,
     newSavedAlbumData,
     releaseMetadataFields,
+    updateReleaseMetadataRecord,
 } from './metadata.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
 
@@ -280,8 +279,10 @@ export async function listCatalogReleases(
                                   ...release.formats,
                               ]),
                           ];
-                    stored.metadataValues = mergeMetadataValues(
-                        stored.metadataValues,
+                    updateReleaseMetadataRecord(
+                        stored,
+                        'musicbrainz',
+                        release.id,
                         {
                             title: release.title.trim()
                                 ? release.title
@@ -295,50 +296,7 @@ export async function listCatalogReleases(
                                     ? updatedFormats
                                     : undefined,
                         },
-                        'musicbrainz',
                     );
-                    stored.sourceIds = mergeSourceIdentifier(
-                        stored.sourceIds,
-                        'musicbrainz',
-                        release.id,
-                    );
-                    const title = getDisplayedMetadataEntry(
-                        stored.metadataValues,
-                        'title',
-                    );
-                    const status = getDisplayedMetadataEntry(
-                        stored.metadataValues,
-                        'status',
-                    );
-                    const date = getDisplayedMetadataEntry(
-                        stored.metadataValues,
-                        'date',
-                    );
-                    const country = getDisplayedMetadataEntry(
-                        stored.metadataValues,
-                        'country',
-                    );
-                    const formats = getDisplayedMetadataEntry(
-                        stored.metadataValues,
-                        'formats',
-                    );
-                    if (typeof title?.value === 'string')
-                        stored.title = title.value;
-                    if (typeof status?.value === 'string')
-                        stored.status = status.value;
-                    if (typeof date?.value === 'string')
-                        stored.date = date.value;
-                    if (typeof country?.value === 'string')
-                        stored.country = country.value;
-                    if (Array.isArray(formats?.value)) {
-                        stored.formats = formats.value.filter(
-                            (format): format is OwnedFormat =>
-                                format === 'vinyl' ||
-                                format === 'cd' ||
-                                format === 'digital' ||
-                                format === 'cassette',
-                        );
-                    }
                     if (release.status !== null)
                         stored.uncertain = release.uncertain;
                 }

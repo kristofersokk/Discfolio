@@ -8,6 +8,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '../library/schemas';
+import { albumAttributionFields } from '../library/metadata';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
@@ -228,11 +229,9 @@ export function Library({
                                     </span>
                                     <MetadataAttribution
                                         sources={album.metadataSources}
-                                        fields={
-                                            album.credits?.length
-                                                ? ['title', 'credits', 'year']
-                                                : ['title', 'artist', 'year']
-                                        }
+                                        fields={albumAttributionFields(
+                                            Boolean(album.credits?.length),
+                                        )}
                                     />
                                     <div
                                         className='collection-editions'
