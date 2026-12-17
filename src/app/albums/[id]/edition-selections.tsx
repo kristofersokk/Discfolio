@@ -29,6 +29,11 @@ import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
 import { compareReleases } from '../../../library/release-order';
+import {
+    albumRefreshMenuActions,
+    editionReleases,
+    musicBrainzUrl,
+} from '../../catalog-actions';
 
 type List = 'library' | 'wishlist';
 
@@ -182,13 +187,19 @@ export function EditionSelections({
     catalog,
     catalogReleases,
     releaseRevision,
-    onMembershipChange,
+    onRefreshAlbumMetadata,
+    refreshingAlbumMetadata,
+    onRefreshReleases,
+    refreshingReleases,
 }: {
     album: Album;
     catalog: NamedEdition[];
     catalogReleases: CatalogRelease[];
     releaseRevision: number;
-    onMembershipChange: (hasMembership: boolean) => void;
+    onRefreshAlbumMetadata: () => void;
+    refreshingAlbumMetadata: boolean;
+    onRefreshReleases: () => void;
+    refreshingReleases: boolean;
 }) {
     const [editions, setEditions] = useState<EditionSelection[]>([]);
     const [membership, setMembership] = useState({
@@ -220,6 +231,7 @@ export function EditionSelections({
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const dialogTrigger = useRef<HTMLElement | null>(null);
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
+    const addEditionTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
     const suggestions = useMemo(
         () =>
@@ -274,7 +286,6 @@ export function EditionSelections({
                         hasLibrary: data.hasLibrary,
                         hasWishlist: data.hasWishlist,
                     });
-                    onMembershipChange(data.hasLibrary || data.hasWishlist);
                 }
             } catch (caught) {
                 if (!controller.signal.aborted)
@@ -288,7 +299,7 @@ export function EditionSelections({
             }
         })();
         return () => controller.abort();
-    }, [album.id, onMembershipChange, attempt]);
+    }, [album.id, attempt]);
 
     useEffect(() => {
         if (!list) return;
@@ -391,7 +402,6 @@ export function EditionSelections({
                 hasLibrary: data.hasLibrary,
                 hasWishlist: data.hasWishlist,
             });
-            onMembershipChange(data.hasLibrary || data.hasWishlist);
             requestCollectionCountRefresh();
             setMessage(`${target} removed from ${label}.`);
         } catch (caught) {
@@ -673,7 +683,6 @@ export function EditionSelections({
                 hasLibrary: data.hasLibrary,
                 hasWishlist: data.hasWishlist,
             });
-            onMembershipChange(data.hasLibrary || data.hasWishlist);
             requestCollectionCountRefresh();
             closeDialogAndRestoreFocus();
             setMessage(
@@ -704,9 +713,6 @@ export function EditionSelections({
                         hasLibrary: current.hasLibrary,
                         hasWishlist: current.hasWishlist,
                     });
-                    onMembershipChange(
-                        current.hasLibrary || current.hasWishlist,
-                    );
                     requestCollectionCountRefresh();
                     const actual = current.editions.filter(
                         (edition) => edition.libraryFormats !== null,
@@ -834,17 +840,70 @@ export function EditionSelections({
                             >
                                 Manage Wishlist
                             </Menu.Item>
+                            {albumRefreshMenuActions({
+                                hasMembership:
+                                    membership.hasLibrary ||
+                                    membership.hasWishlist,
+                                refreshingAlbum: refreshingAlbumMetadata,
+                                refreshingReleases,
+                            }).map((action) => (
+                                <Menu.Item
+                                    key={action.action}
+                                    className='collection-menu-item'
+                                    disabled={action.disabled}
+                                    onClick={
+                                        action.action === 'metadata'
+                                            ? onRefreshAlbumMetadata
+                                            : onRefreshReleases
+                                    }
+                                >
+                                    {action.label}
+                                </Menu.Item>
+                            ))}
+                            <Menu.LinkItem
+                                className='collection-menu-item'
+                                href={musicBrainzUrl('release-group', album.id)}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                closeOnClick
+                            >
+                                View Album in MusicBrainz
+                            </Menu.LinkItem>
                         </ActionMenu>
                     </div>
                 </div>
             </section>
             <section className='collection-form' aria-label='Editions'>
-                <h2>Editions</h2>
+                <div className='edition-section-heading'>
+                    <h2>Editions</h2>
+                    <button
+                        ref={addEditionTrigger}
+                        type='button'
+                        className='button secondary-button'
+                        disabled={loading || !!error || statusUnknown}
+                        onClick={() =>
+                            open(
+                                'library',
+                                undefined,
+                                addEditionTrigger.current,
+                            )
+                        }
+                    >
+                        Add edition
+                    </button>
+                </div>
                 <div className='edition-cards'>
                     {makeDraft('library', editions, catalog, suggestions).map(
                         (item) => {
                             const catalogEdition = catalog.find(
                                 (entry) => entry.name === item.name,
+                            );
+                            const associatedReleases = editionReleases(
+                                catalogReleases,
+                                {
+                                    editionId: catalogEdition?.id ?? null,
+                                    standard: item.name === null,
+                                },
                             );
                             const release = catalogReleases.find((entry) =>
                                 item.name === null
@@ -857,7 +916,7 @@ export function EditionSelections({
                             return (
                                 <article
                                     key={item.name ?? 'standard'}
-                                    className='edition-editor'
+                                    className='edition-editor edition-card'
                                 >
                                     <AlbumArtwork
                                         id={album.id}
@@ -952,6 +1011,25 @@ export function EditionSelections({
                                             Wishlist selections and exact
                                             Releases
                                         </Menu.Item>
+                                        {associatedReleases.map(
+                                            (associatedRelease) => (
+                                                <Menu.LinkItem
+                                                    key={associatedRelease.id}
+                                                    className='collection-menu-item'
+                                                    href={musicBrainzUrl(
+                                                        'release',
+                                                        associatedRelease.id,
+                                                    )}
+                                                    target='_blank'
+                                                    rel='noopener noreferrer'
+                                                    closeOnClick
+                                                >
+                                                    View{' '}
+                                                    {associatedRelease.title} in
+                                                    MusicBrainz
+                                                </Menu.LinkItem>
+                                            ),
+                                        )}
                                     </ActionMenu>
                                 </article>
                             );
