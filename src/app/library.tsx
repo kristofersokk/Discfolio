@@ -146,7 +146,7 @@ export function Library({
                         : 'Keep track of the editions you own.'}
                 </p>
                 <Link className='button' href='/search'>
-                    Search albums
+                    Search Artists and Albums
                 </Link>
             </div>
         );
