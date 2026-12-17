@@ -461,10 +461,29 @@ test(
                 { timeout: 10_000 },
             );
             await openAlbumMenuItem(page, 'Refresh album metadata');
-            await page
+            const refreshToast = page
                 .locator('[data-toast-kind="success"]')
-                .filter({ hasText: 'Catalog metadata refreshed.' })
-                .waitFor();
+                .filter({ hasText: 'Catalog metadata refreshed.' });
+            await refreshToast.waitFor();
+            const previouslyFocused = await page.evaluateHandle(
+                () => document.activeElement,
+            );
+            const dismissToast = refreshToast.getByRole('button', {
+                name: 'Dismiss notification',
+            });
+            await dismissToast.focus();
+            await dismissToast.click();
+            await page.waitForFunction(
+                (element) => document.activeElement === element,
+                previouslyFocused,
+            );
+            assert.equal(
+                await previouslyFocused.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
+            await previouslyFocused.dispose();
             await refreshedArtwork;
             await page.unroute(artworkRoute);
             await page.unroute('**/api/albums/*/refresh');
