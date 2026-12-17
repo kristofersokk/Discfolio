@@ -17,6 +17,7 @@ import { useListAnimation } from '../../list-animation';
 import { compareReleases } from '../../../library/release-order';
 import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
+import { MetadataAttribution } from '../../metadata-attribution';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
@@ -301,6 +302,16 @@ export function CatalogReleases({
                                                 .join(' · ') ||
                                                 'Catalog release'}
                                         </p>
+                                        <MetadataAttribution
+                                            sources={release.metadataSources}
+                                            fields={[
+                                                'title',
+                                                'status',
+                                                'date',
+                                                'country',
+                                                'formats',
+                                            ]}
+                                        />
                                         <p>
                                             {release.formats.length > 0
                                                 ? release.formats

@@ -8,6 +8,8 @@
   provenance; tickets 10 and 11 extend Discogs collection persistence and safe
   cross-source reconciliation. Ticket 12 requires Release browsing and detail
   support from ticket 04.
+- Ticket 08 is resolved in commits `92d5ace` and `a6cc161`; provider-neutral
+  metadata updates support Discogs values while ticket 09 owns Discogs discovery.
 - Ticket status and blockers are authoritative; start with the first unblocked,
   unclaimed ticket in issue order.
 - Update directly affected project documentation, including conflicting
@@ -15,17 +17,17 @@
 
 ## Issue order
 
-| Ticket | Blocked by | Status |
-| --- | --- | --- |
-| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md) | None | claimed |
-| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None | claimed |
-| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md) | None | claimed |
-| [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md) | None | claimed |
-| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md) | None | claimed |
-| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None | claimed |
-| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md) | None | claimed |
-| [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None | claimed |
-| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md) | 08 | ready-for-agent |
-| [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md) | 09 | ready-for-agent |
-| [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md) | 10 | ready-for-agent |
-| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md) | 04 | ready-for-agent |
+| Ticket                                                                                                              | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | claimed         |
+| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | claimed         |
+| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | claimed         |
+| [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
+| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | claimed         |
+| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | claimed         |
+| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | claimed         |
+| [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved        |
+| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | ready-for-agent |
+| [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | ready-for-agent |
+| [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md)                 | 10         | ready-for-agent |
+| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md)     | 04         | ready-for-agent |

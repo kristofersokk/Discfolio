@@ -8,12 +8,14 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '../library/schemas';
+import { albumAttributionFields } from '../library/metadata';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { MetadataAttribution } from './metadata-attribution';
 import {
     readLibrary,
     readLibraryResponse,
@@ -225,6 +227,12 @@ export function Library({
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
+                                    <MetadataAttribution
+                                        sources={album.metadataSources}
+                                        fields={albumAttributionFields(
+                                            Boolean(album.credits?.length),
+                                        )}
+                                    />
                                     <div
                                         className='collection-editions'
                                         id={`editions-${album.id}`}
