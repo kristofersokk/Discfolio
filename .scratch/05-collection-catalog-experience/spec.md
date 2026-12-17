@@ -114,6 +114,7 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
 83. As a collector, I want to know whether each catalog detail came from MusicBrainz, Discogs, or my own correction, so that I can judge and manage conflicting information.
 84. As a collector, I want my corrections and their provenance preserved across refreshes and offline use, so that catalog updates do not silently replace them.
 85. As a collector, I want physical record sizes shown separately from Album, EP, and Single classifications, so that I do not confuse a record's size with its release type.
+86. As a collector, I want dialog text inputs to be visibly identifiable before focus, so that I can find where to enter an Edition name.
 
 ## Implementation Decisions
 
@@ -293,6 +294,8 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
 - Show concise success and operation-error toasts. Keep inline field
   validation, loading and incomplete statuses, empty states, accessible
   announcements, and persistent retry controls where necessary for recovery.
+  Make dialog text inputs visibly identifiable before focus, including any
+  New Edition name field in a dialog, without relying on placeholder text.
   Leave a consistent gap between dialog buttons and style horizontal and
   vertical scrollbars without compromising native scrolling or contrast.
 - Preserve keyboard operation, focus management, screen-reader status,
@@ -347,9 +350,10 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
   uncertain results and that no image is transmitted to an external analysis
   service. Do not claim reliability from a trivial fixture or a few successes.
 - Inspect phone, tablet, desktop, and 200% zoom layouts. Check keyboard access,
-  focus restoration, screen-reader announcements, color contrast, native
-  scrollbar usability, and reduced motion. Run the repository's applicable
-  lint, formatting, type-check, tests, build, and persistence checks.
+  focus restoration, unfocused text-input visibility, screen-reader
+  announcements, color contrast, native scrollbar usability, and reduced
+  motion. Run the repository's applicable lint, formatting, type-check,
+  tests, build, and persistence checks.
 
 ## Out of Scope
 
