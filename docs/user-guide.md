@@ -64,10 +64,15 @@ before saving; ambiguous Releases remain unclassified.
 
 ## Artist pages and offline use
 
-Search matches Artist names and aliases alongside Albums. Open an Artist result
-or an identifiable album credit to browse their album-level discography.
-Discographies load automatically, indicate when results are incomplete, and
-sort by release year.
+The Artist tab searches names and aliases. Open an artist or an identifiable
+album credit to browse their album-level discography. Discographies load
+automatically, indicate when results are incomplete or a request fails, and
+default to newest year first with unknown years last. Filter by Album or Artist
+text, sort by newest year, oldest year, or title, and refresh the catalog
+deliberately. Filtering and sorting remain available while more pages load;
+returning to an Artist restores its completed catalog and position or resumes
+an incomplete catalog from saved progress. Saved-only Albums are identified
+only after catalog discovery completes.
 
 Saved album details and formats remain available when MusicBrainz is offline.
 Use the Artist, Album, Release, or Edition three-dot menu to open the

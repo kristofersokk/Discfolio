@@ -41,10 +41,13 @@ workflows remain. Accounts and shared libraries are out of scope.
   library or wishlist entries without implying all editions or formats are
   owned. Returning from an album preserves the artist page's loaded list and
   position.
-- Show albums oldest-first by release year, alphabetically within a year, with
-  unknown years last and alphabetically ordered. Automatically load remaining
-  catalog pages while the artist page is open, showing progress and re-sorting
-  the visible incomplete list as results arrive.
+- Default to newest-first release year, alphabetically within a year, with
+  unknown years last and alphabetically ordered. Offer oldest-first and
+  title-sorted views plus text filtering; filtering and sorting stay available
+  as catalog pages load and the visible list updates.
+- Cache completed discographies and scroll position for return navigation.
+  Resume incomplete discovery from saved progress, distinguish incomplete and
+  failed results, and provide deliberate refresh without hiding cached results.
 - Save artist identities with saved album credits. Offline, show matching saved
   albums and clearly indicate that the discography is incomplete. Also show
   eligible saved albums absent from the completed catalog result as saved-only;

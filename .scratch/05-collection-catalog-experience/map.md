@@ -22,13 +22,16 @@
   unclaimed ticket in issue order.
 - Update directly affected project documentation, including conflicting
   roadmap guidance, as part of the relevant implementation ticket.
+- [Ticket 02](./issues/02-restore-dependable-artist-discography-browsing.md#answer)
+  restores dependable Artist browsing and incomplete-page recovery in commits
+  `27506fd` and `6d14ecb`.
 
 ## Issue order
 
 | Ticket                                                                                                              | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | resolved        |
-| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | claimed         |
+| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | resolved        |
 | [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | resolved        |
 | [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
 | [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved        |
