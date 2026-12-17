@@ -23,6 +23,13 @@ import { LibraryError } from './store.ts';
 
 type Change = z.infer<typeof editionSelectionsChangeSchema>;
 
+function findLegacyEntryForEdition<T extends { normalizedName: string }>(
+    entries: readonly T[],
+    editionName: string,
+): T | undefined {
+    return entries.find((entry) => entry.normalizedName === editionName);
+}
+
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
 ): Promise<T> {
@@ -597,10 +604,9 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                     release: null,
                                     format,
                                     dateAdded: (() => {
-                                        const prior = legacy.find(
-                                            (item) =>
-                                                item.normalizedName ===
-                                                edition.normalizedName,
+                                        const prior = findLegacyEntryForEdition(
+                                            legacy,
+                                            edition.normalizedName,
                                         );
                                         return prior?.formats.includes(format)
                                             ? prior.dateAdded
@@ -747,10 +753,9 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 release: null,
                                 formats,
                                 dateAdded: (() => {
-                                    const prior = legacy.find(
-                                        (item) =>
-                                            item.normalizedName ===
-                                            edition.normalizedName,
+                                    const prior = findLegacyEntryForEdition(
+                                        legacy,
+                                        edition.normalizedName,
                                     );
                                     return prior ? prior.dateAdded : dateAdded;
                                 })(),
