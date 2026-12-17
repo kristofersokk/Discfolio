@@ -72,8 +72,10 @@ workflows remain. Accounts and shared libraries are out of scope.
   streaming subscription access alone. Catalog Release Formats describe the
   issuing and are separate from owned Copies. Incomplete catalog data must not
   prevent recording an owned Copy.
-- Prefer edition-specific artwork where known, otherwise use album artwork.
-  Covers can be representative rather than an exact match for a copy.
+- Grouped collection cards use Album-level artwork rather than implicitly
+  selecting one of the grouped Editions. Reuse that displayed image during
+  Album navigation; Edition-specific artwork is reserved for an explicitly
+  selected Edition or exact Release.
 
 ### Library and wishlist
 
