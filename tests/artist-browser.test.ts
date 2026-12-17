@@ -114,6 +114,7 @@ test(
         }[] = [];
         const releaseEligibilityRequests: string[] = [];
         const artistReleaseBatchOffsets: number[] = [];
+        const artistDiscographyOffsets: number[] = [];
         const catalog = createServer((request, response) => {
             const url = new URL(request.url ?? '/', 'http://localhost');
             if (url.pathname.startsWith('/artwork/')) {
@@ -182,6 +183,8 @@ test(
                 url.searchParams.has('artist')
             ) {
                 const offset = Number(url.searchParams.get('offset'));
+                if (url.searchParams.get('artist') === artistId)
+                    artistDiscographyOffsets.push(offset);
                 if (url.searchParams.get('artist') === albumId(92)) {
                     response.end(
                         JSON.stringify({
@@ -822,6 +825,25 @@ test(
                     await page.getByRole('status').innerText(),
                     /incomplete.*25 of 30/iu,
                 );
+                const discography = page.getByRole('list', {
+                    name: 'Discography',
+                });
+                await page.getByLabel('Filter discography').fill('Later');
+                await page.waitForFunction(
+                    () =>
+                        document
+                            .querySelector('[aria-label="Discography"]')
+                            ?.querySelectorAll('li').length === 1,
+                );
+                assert.deepEqual(
+                    await discography.locator('strong').allTextContents(),
+                    ['Later'],
+                );
+                assert.match(
+                    await page.getByRole('status').innerText(),
+                    /incomplete.*25 of 30/iu,
+                );
+                await page.getByLabel('Filter discography').fill('');
                 const pendingSaved = page
                     .getByRole('listitem')
                     .filter({ hasText: 'Saved collaboration' });
@@ -876,6 +898,20 @@ test(
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
                     [
+                        'Another later',
+                        'Later',
+                        'Mixed releases',
+                        'Earlier collaboration',
+                        'Saved collaboration',
+                        'Another unknown',
+                        'Unknown',
+                    ],
+                );
+                const discographySort = page.getByLabel('Sort discography');
+                await discographySort.selectOption('year-asc');
+                assert.deepEqual(
+                    await albums.locator('strong').allTextContents(),
+                    [
                         'Saved collaboration',
                         'Earlier collaboration',
                         'Another later',
@@ -884,6 +920,62 @@ test(
                         'Another unknown',
                         'Unknown',
                     ],
+                );
+                await discographySort.selectOption('title');
+                assert.deepEqual(
+                    await albums.locator('strong').allTextContents(),
+                    [
+                        'Another later',
+                        'Another unknown',
+                        'Earlier collaboration',
+                        'Later',
+                        'Mixed releases',
+                        'Saved collaboration',
+                        'Unknown',
+                    ],
+                );
+                await discographySort.selectOption('year-desc');
+                const refreshOffsets: string[] = [];
+                let continueRefresh = () => {};
+                const refreshGate = new Promise<void>((resolve) => {
+                    continueRefresh = resolve;
+                });
+                await page.route(
+                    `**/api/artists/${artistId}/albums?offset=0`,
+                    async (route) => {
+                        refreshOffsets.push(
+                            new URL(route.request().url()).searchParams.get(
+                                'offset',
+                            ) ?? '',
+                        );
+                        await refreshGate;
+                        await route.continue();
+                    },
+                );
+                await page
+                    .getByRole('button', { name: 'Refresh discography' })
+                    .click();
+                await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Saved collaboration' })
+                    .waitFor();
+                assert.equal(
+                    await albums
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' })
+                        .getByText('Saved-only')
+                        .count(),
+                    0,
+                );
+                continueRefresh();
+                await page.getByText('Discography complete').waitFor();
+                await page.unroute(
+                    `**/api/artists/${artistId}/albums?offset=0`,
+                );
+                assert.deepEqual(refreshOffsets, ['0']);
+                assert.deepEqual(
+                    artistDiscographyOffsets.slice(0, 4),
+                    [0, 25, 25, 25],
                 );
                 assert.equal(
                     await page.getByText('Pseudo', { exact: true }).count(),
@@ -900,12 +992,24 @@ test(
                 assert.equal(
                     await collaboration
                         .getByRole('link', {
+                            name: 'Thom Yorke',
+                            exact: true,
+                        })
+                        .count(),
+                    0,
+                );
+                assert.match(await collaboration.innerText(), /Thom Yorke/u);
+                assert.equal(
+                    await collaboration
+                        .getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
                         })
                         .getAttribute('href'),
                     `/artists/${albumId(91)}`,
                 );
+                const completedPageRequestCount =
+                    artistDiscographyOffsets.length;
                 await page.route('**/api/library/**', (route) =>
                     route.fulfill({ json: null }),
                 );
@@ -924,6 +1028,11 @@ test(
                     .locator('.album-art')
                     .scrollIntoViewIfNeeded();
                 const oldScroll = await page.evaluate(() => window.scrollY);
+                const oldCardTop = await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Earlier collaboration' })
+                    .locator('.album-art')
+                    .evaluate((artwork) => artwork.getBoundingClientRect().top);
                 await albums
                     .getByRole('listitem')
                     .filter({ hasText: 'Earlier collaboration' })
@@ -948,17 +1057,31 @@ test(
                     `/artists/${artistId}`,
                 );
                 await page.goBack();
-                await page.getByText('Discography complete').waitFor();
-                await page.waitForFunction(
-                    (previous) => Math.abs(window.scrollY - previous) < 2,
-                    oldScroll,
+                await page.waitForFunction(() =>
+                    /\bcomplete\b/iu.test(
+                        document.querySelector('[role="status"]')
+                            ?.textContent ?? '',
+                    ),
                 );
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor({ state: 'hidden' });
-                await page.waitForFunction(
-                    (previous) => Math.abs(window.scrollY - previous) < 2,
-                    oldScroll,
+                await page.waitForFunction((top) => {
+                    const link = [...document.querySelectorAll('a')].find(
+                        (element) =>
+                            element.textContent === 'Earlier collaboration',
+                    );
+                    const art = link
+                        ?.closest('.album-card')
+                        ?.querySelector('.album-art');
+                    return (
+                        art &&
+                        Math.abs(art.getBoundingClientRect().top - top) < 2
+                    );
+                }, oldCardTop);
+                assert.equal(
+                    artistDiscographyOffsets.length,
+                    completedPageRequestCount,
                 );
                 await page
                     .getByRole('list', { name: 'Discography' })
@@ -983,17 +1106,26 @@ test(
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor();
-                await page.waitForFunction(
-                    (previous) => Math.abs(window.scrollY - previous) < 2,
-                    oldScroll,
-                );
                 releaseSaved();
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor({ state: 'hidden' });
-                await page.waitForFunction(
-                    (previous) => Math.abs(window.scrollY - previous) < 2,
-                    oldScroll,
+                await page.waitForFunction((top) => {
+                    const link = [...document.querySelectorAll('a')].find(
+                        (element) =>
+                            element.textContent === 'Earlier collaboration',
+                    );
+                    const art = link
+                        ?.closest('.album-card')
+                        ?.querySelector('.album-art');
+                    return (
+                        art &&
+                        Math.abs(art.getBoundingClientRect().top - top) < 2
+                    );
+                }, oldCardTop);
+                assert.equal(
+                    artistDiscographyOffsets.length,
+                    completedPageRequestCount,
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
                 assert.deepEqual(
@@ -1002,11 +1134,11 @@ test(
                         .locator('strong')
                         .allTextContents(),
                     [
-                        'Saved collaboration',
-                        'Earlier collaboration',
                         'Another later',
                         'Later',
                         'Mixed releases',
+                        'Earlier collaboration',
+                        'Saved collaboration',
                         'Another unknown',
                         'Unknown',
                     ],
@@ -1062,21 +1194,29 @@ test(
                 await page.unroute(/\/api\/(library|wishlist)$/u);
                 await page.getByRole('link', { name: 'Back' }).click();
                 await page.waitForURL(`${base}/search`);
-                await page.route('**/api/artists/*/albums?*', (route) =>
-                    route.fulfill({
+                let cachedReturnFetches = 0;
+                await page.route('**/api/artists/*/albums?*', (route) => {
+                    cachedReturnFetches += 1;
+                    return route.fulfill({
                         status: 503,
-                        json: { error: 'Catalog unavailable. Please retry.' },
-                    }),
-                );
+                        json: {
+                            error: 'Catalog unavailable. Please retry.',
+                        },
+                    });
+                });
                 await page.goBack();
-                await page
-                    .getByText('Catalog unavailable. Please retry.')
-                    .waitFor();
-                assert.match(
-                    await page.getByRole('status').innerText(),
-                    /incomplete/iu,
+                await page.waitForFunction(() =>
+                    /\bcomplete\b/iu.test(
+                        document.querySelector('[role="status"]')
+                            ?.textContent ?? '',
+                    ),
                 );
-                assert.equal(await page.getByText('Saved-only').count(), 0);
+                await page.getByText('Saved-only').waitFor();
+                assert.equal(cachedReturnFetches, 0);
+                assert.equal(
+                    artistDiscographyOffsets.length,
+                    completedPageRequestCount,
+                );
                 await page.unroute('**/api/artists/*/albums?*');
                 let releaseEligibility = () => {};
                 const eligibilityGate = new Promise<void>((resolve) => {
@@ -1240,6 +1380,44 @@ test(
                     `${base}/api/albums/${albumId(10)}/artwork?edition=standard`,
                 );
                 assert.equal(cachedEditionArtwork.status(), 200);
+                const resume = await browser.newPage();
+                let failResumePage = true;
+                let resumePageRequests = 0;
+                await resume.route(
+                    new RegExp(`/api/artists/${artistId}/albums\\?offset=25$`),
+                    async (route) => {
+                        resumePageRequests += 1;
+                        if (failResumePage) {
+                            await route.fulfill({
+                                status: 503,
+                                json: { error: 'Injected page failure.' },
+                            });
+                        } else {
+                            await route.continue();
+                        }
+                    },
+                );
+                try {
+                    await resume.goto(`${base}/artists/${artistId}`);
+                    await resume
+                        .getByRole('alert')
+                        .getByText('Injected page failure.')
+                        .waitFor();
+                    await resume
+                        .getByRole('link', { name: 'Back to search' })
+                        .click();
+                    await resume.waitForURL(`${base}/search`);
+                    const requestsBeforeReturn = resumePageRequests;
+                    failResumePage = false;
+                    await resume.goBack();
+                    await resume.waitForURL(`${base}/artists/${artistId}`);
+                    await resume
+                        .getByText('Discography complete')
+                        .waitFor({ timeout: 45_000 });
+                    assert.ok(resumePageRequests > requestsBeforeReturn);
+                } finally {
+                    await resume.close();
+                }
                 catalogOffline = true;
                 const offline = await browser.newPage();
                 try {
@@ -1300,15 +1478,44 @@ test(
                         }),
                     );
                     await offline.goBack();
-                    await offline.getByText('Wishlist unavailable.').waitFor();
                     await offline
-                        .getByText('Saved collaboration')
-                        .waitFor({ state: 'detached' });
-                    assert.equal(
-                        await offline.getByText('Saved collaboration').count(),
-                        0,
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await offline.getByText('Wishlist unavailable.').waitFor();
+                    const cachedSaved = offline
+                        .getByRole('list', { name: 'Discography' })
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' });
+                    await cachedSaved.getByText('On Wishlist').waitFor();
+                    await offline.unroute('**/api/wishlist');
+                    await offline.route('**/api/library', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Library unavailable.' },
+                        }),
                     );
-                    await offline.getByText('In Library').waitFor();
+                    await offline
+                        .getByRole('link', { name: 'Saved collaboration' })
+                        .click();
+                    await offline
+                        .getByRole('heading', { name: 'Saved collaboration' })
+                        .waitFor();
+                    await offline.route('**/api/wishlist', (route) =>
+                        route.fulfill({
+                            status: 500,
+                            json: { error: 'Wishlist unavailable.' },
+                        }),
+                    );
+                    await offline.goBack();
+                    await offline
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await offline.getByText('Library unavailable.').waitFor();
+                    await offline.getByText('Wishlist unavailable.').waitFor();
+                    const retainedSaved = offline
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' });
+                    await retainedSaved.getByText('On Wishlist').waitFor();
                     await offline.setViewportSize({ width: 768, height: 900 });
                     assert.equal(
                         await offline.evaluate(
