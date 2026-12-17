@@ -47,6 +47,8 @@ export type AlbumDetail = Album & {
 export type AlbumSearchPage = {
     albums: Album[];
     nextOffset: number | null;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 export type Artist = {
@@ -60,6 +62,8 @@ export type Artist = {
 export type ArtistSearchPage = {
     artists: Artist[];
     nextOffset: number | null;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 export type DiscographyPage = {

@@ -20,6 +20,8 @@ const artistPageSchema = z.object({
         }),
     ),
     nextOffset: z.number().int().nonnegative().nullable(),
+    cacheState: z.enum(['live', 'fresh', 'stale']).optional(),
+    cachedAt: z.string().datetime().optional(),
 });
 
 export function readArtistPage(value: unknown) {
@@ -91,11 +93,26 @@ export function readAlbumPage(value: unknown): AlbumSearchPage {
         (value.nextOffset !== null &&
             (typeof value.nextOffset !== 'number' ||
                 !Number.isSafeInteger(value.nextOffset) ||
-                value.nextOffset < 0))
+                value.nextOffset < 0)) ||
+        ('cachedAt' in value &&
+            (typeof value.cachedAt !== 'string' ||
+                !z.string().datetime().safeParse(value.cachedAt).success))
     ) {
         throw new Error(
             'The catalog returned invalid search results. Please retry.',
         );
     }
-    return { albums: value.albums, nextOffset: value.nextOffset };
+    return {
+        albums: value.albums,
+        nextOffset: value.nextOffset,
+        ...('cacheState' in value &&
+        (value.cacheState === 'live' ||
+            value.cacheState === 'fresh' ||
+            value.cacheState === 'stale')
+            ? { cacheState: value.cacheState }
+            : {}),
+        ...('cachedAt' in value && typeof value.cachedAt === 'string'
+            ? { cachedAt: value.cachedAt }
+            : {}),
+    };
 }

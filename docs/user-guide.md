@@ -4,8 +4,12 @@
 
 Search accepts one query and shows Artist matches before Album matches. Either
 result type remains available when the other search fails; retries and
-pagination are independent. Open an Album result and choose Editions before
-saving Library or Wishlist selections.
+pagination are independent. Completed pages are saved across restarts. Pages
+remain fresh for 24 hours; stale pages can be reused for up to 30 days while
+the app refreshes them. Use **Refresh artist results** or **Refresh album results** to
+request updates, or **Clear cached searches** to remove saved search pages
+without changing your Library or Wishlist. Open an Album result and choose
+Editions before saving Library or Wishlist selections.
 The standard Edition appears first, followed by named Editions alphabetically.
 Choose **Add edition** beside the Editions heading to add a named Edition when
 the catalog is incomplete. Selection changes are not recorded until
