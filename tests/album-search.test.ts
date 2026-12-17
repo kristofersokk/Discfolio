@@ -186,6 +186,11 @@ test('album search uses MusicBrainz safely and handles paging, eligibility, and 
             title: 'Kid A',
             artist: 'Radiohead',
             year: '2000',
+            metadataSources: {
+                title: 'musicbrainz',
+                artist: 'musicbrainz',
+                year: 'musicbrainz',
+            },
         });
         assert.match(
             requests[0]?.userAgent ?? '',
