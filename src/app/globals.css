@@ -783,18 +783,82 @@ h2 {
 .edition-editor-dialog {
     margin-top: 1rem;
 }
-.catalog-release-disclosure {
-    border-top: 1px solid var(--color-border);
-    margin-top: 1rem;
+.release-list-controls {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    margin: 1rem 0;
 }
-.catalog-release-disclosure > summary {
-    color: var(--color-foreground);
-    cursor: pointer;
-    font-weight: 600;
-    padding: 0.75rem 0;
+.release-catalog-list {
+    border: 1px solid var(--color-border);
+    border-radius: 0.6rem;
+    display: grid;
+    gap: 0.75rem;
+    max-height: min(65vh, 40rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem;
+    scrollbar-width: thin;
 }
-.catalog-release-disclosure > summary::marker {
-    color: var(--color-brand);
+.release-card {
+    align-items: start;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: minmax(4.5rem, 7rem) minmax(0, 1fr);
+    margin: 0;
+    padding: 0.75rem;
+}
+.release-card > img,
+.release-artwork-placeholder,
+.release-artwork-error {
+    aspect-ratio: 1;
+    border-radius: 0.35rem;
+    min-width: 0;
+    width: 100%;
+}
+.release-card > img {
+    object-fit: cover;
+}
+.release-artwork-placeholder,
+.release-artwork-error {
+    align-items: center;
+    background: var(--color-muted);
+    color: var(--color-muted-foreground);
+    display: flex;
+    font-size: 0.8rem;
+    justify-content: center;
+    overflow-wrap: anywhere;
+    padding: 0.5rem;
+    text-align: center;
+}
+.release-artwork-error {
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.release-artwork-error .button {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.5rem;
+}
+.release-card-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.release-card-content h3,
+.release-card-content p {
+    margin: 0.15rem 0 0.5rem;
+}
+@media (max-width: 30rem) {
+    .release-catalog-list {
+        max-height: min(58vh, 32rem);
+        padding: 0.5rem;
+    }
+    .release-card {
+        gap: 0.6rem;
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        padding: 0.55rem;
+    }
 }
 .search-field + .button {
     margin-top: 0.75rem;

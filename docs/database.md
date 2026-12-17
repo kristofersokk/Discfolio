@@ -31,6 +31,8 @@ normalized tables only when their list is explicitly saved.
 Migration `013-collection-entry-dates` adds nullable addition dates to Library
 and Wishlist entries. Existing rows remain undated; the migration does not
 infer dates from Album or Release metadata.
+Migration `014-release-detail-metadata` adds Release media details and
+classifications from the catalog.
 
 ## Creating and applying migrations
 
