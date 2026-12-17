@@ -6,6 +6,15 @@ Discfolio aims to help track physical and digital music collections and explore
 prices for LPs and CDs. Search MusicBrainz artists and albums and save standard or named
 editions to a local Library or Wishlist; price search has not been implemented yet.
 
+For most people, [Discogs](https://www.discogs.com/) is the recommended choice:
+Discfolio is rudimentary by comparison. Discfolio is intended for people who
+want to self-host their collection. There are no plans to offer a hosted service;
+the intended distribution is through Docker Hub.
+
+Discfolio's main advantages are self-hosting with locally available offline
+data, and tracking digital media alongside physical media. Digital media
+syncing is not available yet.
+
 ## Project documentation
 
 - [Vision](docs/vision.md): purpose, goals, and non-goals.
