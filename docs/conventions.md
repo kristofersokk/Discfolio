@@ -106,6 +106,9 @@ These conventions apply when the planned integration is implemented.
 - Use the semantic color utilities defined in `src/app/theme.css`, such as
   `bg-background`, `bg-surface`, `bg-muted`, `text-foreground`,
   `text-muted-foreground`, `text-brand`, and `border-border`.
+- When creating or reworking UI, first consider existing shared components and
+  the available Base UI components. Prefer an appropriate, use-case-specific
+  component over composing simpler UI parts when it fits the interaction.
 - Add UI components with `npx shadcn@latest add <component>`. Generated source
   lives in `src/components/ui` and is maintained in this repository; review
   generated source and theme changes before accepting them.
