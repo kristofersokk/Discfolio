@@ -25,10 +25,10 @@
 | Ticket                                                                                                                                | Blocked by                    | Status          |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------- |
 | [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None                          | resolved        |
-| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                            | ready-for-agent |
+| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md) | 01 | claimed |
 | [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None                          | resolved        |
-| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                            | ready-for-agent |
-| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                            | ready-for-agent |
+| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01 | claimed |
+| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md) | 01 | claimed |
 | [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | 01; existing 05 tickets 09–11 | ready-for-agent |
 | [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                            | ready-for-agent |
 | [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07                        | ready-for-agent |

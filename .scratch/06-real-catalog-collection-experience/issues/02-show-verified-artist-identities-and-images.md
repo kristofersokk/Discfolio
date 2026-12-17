@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Show metadata provenance and conflicts.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Select an Artist image only through a verified relationship to the correct Artist and image rights; never by Artist name alone.
 - [ ] Display required image credit near the image and cache permitted images for offline use.

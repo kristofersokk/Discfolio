@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Show metadata provenance and conflicts.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Show a physical vinyl count once after its size, such as `12-inch vinyl (2LP)`, only when source data identifies the LP count.
 - [ ] Display known Album-group classification directly after Format without a scope label, without duplicating identical classifications.

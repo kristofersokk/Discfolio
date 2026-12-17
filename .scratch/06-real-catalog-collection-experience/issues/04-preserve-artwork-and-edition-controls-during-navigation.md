@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Show metadata provenance and conflicts.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Reuse the exact displayed cover for Library and Wishlist navigation, including supported return transitions.
 - [ ] Preserve the selected grouped Album view instead of silently choosing a different Edition.
