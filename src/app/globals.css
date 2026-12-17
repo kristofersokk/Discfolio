@@ -666,15 +666,6 @@ h2 {
         width: min(100%, 14rem);
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .collection-action-tooltip {
-        transition: none;
-    }
-    .format-dialog-backdrop,
-    .format-dialog {
-        transition: none;
-    }
-}
 .format-dialog-backdrop {
     position: fixed;
     inset: 0;
@@ -972,5 +963,12 @@ h2 {
 @media (max-width: 28rem) {
     .collection-browse-fields {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .collection-action-tooltip,
+    .format-dialog-backdrop,
+    .format-dialog {
+        transition: none;
     }
 }

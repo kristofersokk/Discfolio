@@ -232,11 +232,7 @@ export function CatalogReleases({
     }
 
     return (
-        <section
-            className='collection-form'
-            aria-label='Releases'
-            aria-busy={busy || assigning}
-        >
+        <section className='collection-form' aria-label='Releases'>
             <h2>Releases</h2>
             {incomplete && (
                 <p className='muted' role='status'>
@@ -276,6 +272,7 @@ export function CatalogReleases({
                 <Tabs.Panel
                     className='segmented-tabs-panel release-panel'
                     value={format}
+                    aria-busy={busy || assigning}
                 >
                     <details className='catalog-release-disclosure' open>
                         <summary>Releases ({releases.length})</summary>
