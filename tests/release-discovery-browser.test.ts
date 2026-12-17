@@ -98,6 +98,7 @@ test(
             let discoveries = 0;
             const artworkRequests: string[] = [];
             const externalArtworkRequests: string[] = [];
+            let exactArtworkMode: 'missing' | 'failed' | 'found' = 'missing';
             let continuePage: (() => void) | undefined;
             let continueRetry: (() => void) | undefined;
             let continueCache: (() => void) | undefined;
@@ -127,7 +128,19 @@ test(
             await page.route('**/api/**', async (route) => {
                 const request = route.request();
                 const url = new URL(request.url());
-                if (url.pathname.endsWith('/artwork')) {
+                if (url.pathname.includes('/api/releases/')) {
+                    if (exactArtworkMode === 'failed')
+                        await route.fulfill({ status: 503 });
+                    else if (exactArtworkMode === 'found')
+                        await route.fulfill({
+                            contentType: 'image/png',
+                            body: Buffer.from(
+                                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2cAAAAASUVORK5CYII=',
+                                'base64',
+                            ),
+                        });
+                    else await route.fulfill({ status: 404 });
+                } else if (url.pathname.endsWith('/artwork')) {
                     artworkRequests.push(
                         url.searchParams.get('edition') ??
                             url.searchParams.get('release') ??
@@ -186,11 +199,13 @@ test(
                                     {
                                         ...release(11, 'B tied'),
                                         date: '2021-06',
+                                        country: 'US',
                                         formats: ['vinyl', 'cd'],
                                     },
                                     {
                                         ...release(12, 'A tied'),
                                         date: '2021-06',
+                                        country: 'GB',
                                         formats: ['cd'],
                                     },
                                     {
@@ -202,6 +217,20 @@ test(
                                         ...release(14, 'Newest'),
                                         date: '2021-06-02',
                                         formats: ['vinyl'],
+                                        vinylSizes: ['12-inch'],
+                                        vinylCount: 2,
+                                        lpCount: 1,
+                                        mediaKnown: true,
+                                        classifications: [
+                                            {
+                                                name: 'Album',
+                                                appliesTo: 'album-group',
+                                            },
+                                            {
+                                                name: 'Single',
+                                                appliesTo: 'release',
+                                            },
+                                        ],
                                     },
                                     {
                                         ...release(
@@ -349,7 +378,7 @@ test(
             assert.ok(continueCache);
             continueCache();
             await standardCard
-                .locator('img[src*="/api/albums/"]')
+                .locator('img.album-art-image:not(.album-art-preload)')
                 .waitFor({ timeout: 5000 });
             await section.getByRole('heading', { name: 'Releases' }).waitFor();
             await page.setViewportSize({ width: 320, height: 844 });
@@ -439,6 +468,87 @@ test(
                 'Invalid leap day',
                 'Z unknown',
             ]);
+            const newestCard = section
+                .locator('.release-card')
+                .filter({ hasText: 'Newest' });
+            await newestCard
+                .getByText('Vinyl size: 12 inch', { exact: true })
+                .waitFor();
+            await newestCard
+                .getByText('1 LP · 1 other vinyl record', { exact: true })
+                .waitFor();
+            await newestCard
+                .getByText('Release classification: Single', { exact: true })
+                .waitFor();
+            await newestCard
+                .getByText('Album group classification: Album', { exact: true })
+                .waitFor();
+            await newestCard.getByText('No exact cover').waitFor();
+            exactArtworkMode = 'failed';
+            await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
+            await newestCard
+                .getByRole('status')
+                .getByText('Artwork could not be loaded.')
+                .waitFor();
+            exactArtworkMode = 'found';
+            await newestCard
+                .getByRole('button', { name: 'Retry artwork' })
+                .click();
+            await newestCard
+                .getByAltText('Newest Release front cover')
+                .waitFor();
+            await section
+                .getByRole('tab', { name: 'All', exact: true })
+                .click();
+
+            const list = section.getByRole('list', {
+                name: 'Release results',
+            });
+            assert.equal(
+                await list.evaluate(
+                    (element) => getComputedStyle(element).overflowY,
+                ),
+                'auto',
+            );
+            assert.ok(
+                await list.evaluate(
+                    (element) => element.scrollHeight > element.clientHeight,
+                ),
+            );
+            assert.equal(
+                await section
+                    .getByRole('tablist', { name: 'Release formats' })
+                    .evaluate(
+                        (element) => !element.closest('.release-catalog-list'),
+                    ),
+                true,
+            );
+            const releaseFilter = section.getByRole('searchbox', {
+                name: 'Filter Releases',
+            });
+            await releaseFilter.fill('GB');
+            await section
+                .getByText('Newest', { exact: true })
+                .waitFor({ state: 'detached' });
+            assert.deepEqual(await cachedTitles(), ['A tied']);
+            await releaseFilter.fill('2021-06-02');
+            await section
+                .getByText('A tied', { exact: true })
+                .waitFor({ state: 'detached' });
+            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await section.getByLabel('Sort Releases').selectOption('title');
+            await releaseFilter.fill('tied');
+            await section
+                .getByText('Newest', { exact: true })
+                .waitFor({ state: 'detached' });
+            assert.deepEqual(await cachedTitles(), ['A tied', 'B tied']);
+            await releaseFilter.fill('no matching release');
+            await section
+                .getByRole('status')
+                .getByText('No Releases match these filters.')
+                .waitFor();
+            await releaseFilter.fill('');
+            await section.getByLabel('Sort Releases').selectOption('date');
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
             await page.waitForFunction(
                 () =>
@@ -508,16 +618,24 @@ test(
                 ),
             );
             assert.ok(artworkRequests.includes('album'));
-            await page.waitForFunction(() =>
-                Array.from(document.querySelectorAll('article')).some(
-                    (article) =>
-                        article.textContent?.includes('Deluxe Edition') &&
-                        article
-                            .querySelector('img')
-                            ?.src.includes(
-                                '/api/albums/00000000-0000-4000-8000-000000000001/artwork?',
-                            ),
-                ),
+            await page.waitForFunction(
+                (albumId) =>
+                    Array.from(document.querySelectorAll('article')).some(
+                        (article) => {
+                            const image =
+                                article.querySelector<HTMLImageElement>(
+                                    `.album-art[data-album-id="${albumId}"] img.album-art-image:not(.album-art-preload)`,
+                                );
+                            return (
+                                article.textContent?.includes(
+                                    'Deluxe Edition',
+                                ) &&
+                                image?.complete &&
+                                image.naturalWidth > 0
+                            );
+                        },
+                    ),
+                id,
             );
             assert.equal(externalArtworkRequests.length, 0);
             assert.equal(
@@ -530,7 +648,7 @@ test(
                 await section
                     .locator('.edition-editor')
                     .filter({ hasText: 'Album (Collector Edition)' })
-                    .getByLabel('Edition')
+                    .getByRole('combobox')
                     .inputValue(),
                 'unclassified',
             );
@@ -541,7 +659,7 @@ test(
             const discoveredEdition = section
                 .locator('.edition-editor')
                 .filter({ hasText: 'First discovered release' })
-                .getByLabel('Edition');
+                .getByRole('combobox');
             await discoveredEdition.selectOption('unclassified');
             await discoveredEdition.waitFor({ state: 'visible' });
             await page.waitForFunction(() =>
@@ -655,9 +773,7 @@ test(
             const beforeReload = discoveries;
             await page.reload();
             await section.getByText('Cached release').waitFor();
-            await section
-                .getByRole('button', { name: 'Refresh releases' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh releases');
             await section.getByText('First discovered release').waitFor();
             assert.equal(discoveries, beforeReload + 1);
             fresh = false;

@@ -6,7 +6,7 @@
 
 **Blocked by:** 08: Preserve metadata provenance through refreshes.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Discover paginated Discogs candidates from a valid MusicBrainz Release Group master link, and permit an explicit candidate search when that link is absent.
 - [ ] Automatically use a Discogs Release identity only for exactly one valid, non-conflicting MusicBrainz Release relationship; treat multiple, invalid, or conflicting links as ambiguous and never guess a match from names, barcodes, or catalog numbers.

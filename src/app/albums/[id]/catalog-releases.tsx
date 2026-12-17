@@ -14,7 +14,12 @@ import {
 } from '../../../library/schemas';
 import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
-import { compareReleases } from '../../../library/release-order';
+import { filterAndSortReleases } from '../../../library/release-order';
+import { notifyError, useToasts } from '../../toasts';
+import { musicBrainzUrl } from '../../catalog-actions';
+import { CatalogSourceMenu } from '../../catalog-source-menu';
+import { MetadataAttribution } from '../../metadata-attribution';
+import { ReleaseArtwork } from './release-artwork';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
@@ -27,19 +32,31 @@ export function CatalogReleases({
     editions,
     onChanged,
     onReleasesChanged,
+    refreshRequest,
+    onBusyChange,
 }: {
     albumId: string;
     editions: NamedEdition[];
     onChanged: () => void;
     onReleasesChanged: (releases: CatalogRelease[]) => void;
+    refreshRequest: number;
+    onBusyChange: (busy: boolean) => void;
 }) {
+    const notify = useToasts();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
     const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
     const [assignmentError, setAssignmentError] = useState('');
+    const [assignmentRetry, setAssignmentRetry] = useState<{
+        releaseId: string;
+        editionId: string | null;
+        standard: boolean;
+    } | null>(null);
     const [incomplete, setIncomplete] = useState(true);
+    const [filter, setFilter] = useState('');
+    const [sort, setSort] = useState<'date' | 'title'>('date');
     const [format, setFormat] = useState<OwnedFormat | 'all' | 'unknown'>(
         'all',
     );
@@ -47,19 +64,33 @@ export function CatalogReleases({
         phase: 'cache',
         offset: 0,
     });
+    const previousRefreshRequest = useRef(refreshRequest);
     const discoveryPartial = useRef(false);
     const discoveryToken = useRef<string | null>(null);
     const corrections = useRef(
         new Map<string, { editionId: string | null; standard: boolean }>(),
     );
     const releasesRef = useListAnimation<HTMLDivElement>();
+    const visibleReleases = filterAndSortReleases(releases, {
+        format,
+        query: filter,
+        sort,
+    });
+    const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
     useEffect(() => onReleasesChanged(releases), [onReleasesChanged, releases]);
 
     useEffect(() => {
         const controller = new AbortController();
         void (async () => {
+            if (previousRefreshRequest.current !== refreshRequest) {
+                previousRefreshRequest.current = refreshRequest;
+                cursor.current = { phase: 'discovery', offset: 0 };
+                discoveryToken.current = null;
+                discoveryPartial.current = false;
+            }
             setBusy(true);
+            onBusyChange(true);
             setError('');
             setIncomplete(true);
             try {
@@ -138,18 +169,22 @@ export function CatalogReleases({
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setIncomplete(true);
-                    setError(
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Catalog releases could not be loaded.',
+                    const message = notifyError(
+                        notify,
+                        caught,
+                        'Catalog releases could not be loaded.',
                     );
+                    setError(message);
                 }
             } finally {
-                if (!controller.signal.aborted) setBusy(false);
+                if (!controller.signal.aborted) {
+                    setBusy(false);
+                    onBusyChange(false);
+                }
             }
         })();
         return () => controller.abort();
-    }, [albumId, attempt, onChanged]);
+    }, [albumId, attempt, notify, onBusyChange, onChanged, refreshRequest]);
 
     async function assign(
         releaseId: string,
@@ -181,6 +216,8 @@ export function CatalogReleases({
                     'Release association returned an invalid response. Please retry.',
                 );
             corrections.current.set(releaseId, { editionId, standard });
+            setAssignmentRetry(null);
+            setAssignmentError('');
             setReleases((current) =>
                 current.map((release) =>
                     release.id === releaseId
@@ -189,12 +226,15 @@ export function CatalogReleases({
                 ),
             );
             onChanged();
+            notify('Release assignment updated.');
         } catch (caught) {
-            setAssignmentError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Release reassignment failed.',
+            const message = notifyError(
+                notify,
+                caught,
+                'Release reassignment failed.',
             );
+            setAssignmentError(message);
+            setAssignmentRetry({ releaseId, editionId, standard });
         } finally {
             setAssigning(false);
         }
@@ -203,24 +243,10 @@ export function CatalogReleases({
     return (
         <section className='collection-form' aria-label='Releases'>
             <h2>Releases</h2>
-            <button
-                type='button'
-                className='button secondary-button'
-                aria-label='Refresh releases'
-                title='Refresh releases'
-                disabled={busy}
-                onClick={() => {
-                    cursor.current = { phase: 'discovery', offset: 0 };
-                    discoveryToken.current = null;
-                    discoveryPartial.current = false;
-                    setAttempt((current) => current + 1);
-                }}
-            >
-                <span aria-hidden='true'>↻</span>
-            </button>
             {incomplete && (
                 <p className='muted' role='status'>
-                    Catalog results may be incomplete.
+                    Catalog results may be incomplete; filtered results may omit
+                    undiscovered Releases.
                 </p>
             )}
             <Tabs.Root
@@ -256,97 +282,215 @@ export function CatalogReleases({
                 <Tabs.Panel
                     className='segmented-tabs-panel release-panel'
                     value={format}
+                    aria-busy={busy || assigning}
                 >
-                    <details className='catalog-release-disclosure' open>
-                        <summary>Releases ({releases.length})</summary>
-                        <div key={format} ref={releasesRef}>
-                            {releases
-                                .filter(
-                                    (release) =>
-                                        format === 'all' ||
-                                        (format === 'unknown'
-                                            ? release.formats.length === 0
-                                            : release.formats.includes(format)),
-                                )
-                                .sort(compareReleases)
-                                .map((release) => (
-                                    <div
-                                        className='edition-editor'
-                                        key={release.id}
-                                    >
+                    <div className='release-list-controls'>
+                        <label className='search-field'>
+                            Filter Releases
+                            <input
+                                type='search'
+                                value={filter}
+                                onChange={(event) =>
+                                    setFilter(event.target.value)
+                                }
+                                placeholder='Title, country, or date'
+                            />
+                        </label>
+                        <label className='search-field'>
+                            Sort Releases
+                            <select
+                                value={sort}
+                                onChange={(event) =>
+                                    setSort(
+                                        event.target.value === 'title'
+                                            ? 'title'
+                                            : 'date',
+                                    )
+                                }
+                            >
+                                <option value='date'>Newest first</option>
+                                <option value='title'>Title A to Z</option>
+                            </select>
+                        </label>
+                    </div>
+                    {visibleReleases.length === 0 &&
+                        (!busy || hasReleaseFilters) && (
+                            <p className='muted' role='status'>
+                                No Releases match these filters.
+                            </p>
+                        )}
+                    <div
+                        className='release-catalog-list'
+                        key={format}
+                        ref={releasesRef}
+                        role='list'
+                        aria-label='Release results'
+                    >
+                        {visibleReleases.map((release) => (
+                            <article
+                                className='edition-editor release-card'
+                                key={release.id}
+                                role='listitem'
+                            >
+                                <ReleaseArtwork
+                                    releaseId={release.id}
+                                    title={release.title}
+                                />
+                                <div className='release-card-content'>
+                                    <div className='release-card-heading'>
                                         <h3>{release.title}</h3>
-                                        <p className='muted'>
-                                            {[
-                                                release.status,
-                                                release.country,
-                                                release.date,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ') ||
-                                                'Catalog release'}
-                                        </p>
+                                        <CatalogSourceMenu
+                                            label={`Release actions for ${release.title}`}
+                                            actions={[
+                                                {
+                                                    label: 'View Release in MusicBrainz',
+                                                    href: musicBrainzUrl(
+                                                        'release',
+                                                        release.id,
+                                                    ),
+                                                },
+                                            ]}
+                                        />
+                                    </div>
+                                    <p className='muted'>
+                                        {[
+                                            release.status,
+                                            release.country,
+                                            release.date,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ') || 'Catalog release'}
+                                    </p>
+                                    <MetadataAttribution
+                                        sources={release.metadataSources}
+                                        fields={[
+                                            'title',
+                                            'status',
+                                            'date',
+                                            'country',
+                                            'formats',
+                                        ]}
+                                    />
+                                    <p>
+                                        {release.formats.length > 0
+                                            ? release.formats
+                                                  .map(
+                                                      (format) =>
+                                                          formatLabels[format],
+                                                  )
+                                                  .join(', ')
+                                            : 'Released formats unknown'}
+                                    </p>
+                                    {release.vinylSizes.length > 0 && (
                                         <p>
-                                            {release.formats.length > 0
-                                                ? release.formats
-                                                      .map(
-                                                          (format) =>
-                                                              formatLabels[
-                                                                  format
-                                                              ],
-                                                      )
-                                                      .join(', ')
-                                                : 'Released formats unknown'}
+                                            Vinyl size:{' '}
+                                            {release.vinylSizes
+                                                .map((size) =>
+                                                    size.replace('-', ' '),
+                                                )
+                                                .join(', ')}
                                         </p>
-                                        {release.uncertain && (
-                                            <p className='muted'>
-                                                Ambiguous match: confirm or
-                                                correct the edition.
+                                    )}
+                                    {release.mediaKnown &&
+                                        (release.lpCount !== null ||
+                                            release.vinylCount !== null) && (
+                                            <p>
+                                                {release.lpCount !== null
+                                                    ? `${release.lpCount} LP${release.lpCount === 1 ? '' : 's'}`
+                                                    : ''}
+                                                {release.lpCount !== null &&
+                                                    release.vinylCount !==
+                                                        null &&
+                                                    release.vinylCount >
+                                                        release.lpCount &&
+                                                    ' · '}
+                                                {release.vinylCount !== null &&
+                                                    release.vinylCount >
+                                                        (release.lpCount ??
+                                                            0) &&
+                                                    `${release.vinylCount - (release.lpCount ?? 0)} other vinyl ${release.vinylCount - (release.lpCount ?? 0) === 1 ? 'record' : 'records'}`}
+                                                {release.lpCount === null &&
+                                                    release.vinylCount !==
+                                                        null &&
+                                                    `${release.vinylCount} vinyl ${release.vinylCount === 1 ? 'record' : 'records'}`}
                                             </p>
                                         )}
-                                        <label>
-                                            Edition
-                                            <select
-                                                disabled={assigning}
-                                                value={
-                                                    release.standard
-                                                        ? 'standard'
-                                                        : (release.editionId ??
-                                                          'unclassified')
-                                                }
-                                                onChange={(event) => {
-                                                    const value =
-                                                        event.target.value;
-                                                    void assign(
-                                                        release.id,
-                                                        value === 'standard' ||
-                                                            value ===
-                                                                'unclassified'
-                                                            ? null
-                                                            : value,
-                                                        value === 'standard',
-                                                    );
-                                                }}
-                                            >
-                                                <option value='unclassified'>
-                                                    Unclassified
+                                    {(['release', 'album-group'] as const).map(
+                                        (scope) => {
+                                            const classifications =
+                                                release.classifications
+                                                    .filter(
+                                                        (item) =>
+                                                            item.appliesTo ===
+                                                            scope,
+                                                    )
+                                                    .map((item) => item.name);
+                                            if (!classifications.length)
+                                                return null;
+                                            return (
+                                                <p
+                                                    className='muted'
+                                                    key={scope}
+                                                >
+                                                    {scope === 'release'
+                                                        ? 'Release classification: '
+                                                        : 'Album group classification: '}
+                                                    {classifications.join(
+                                                        ' · ',
+                                                    )}
+                                                </p>
+                                            );
+                                        },
+                                    )}
+                                    {release.uncertain && (
+                                        <p className='muted'>
+                                            Ambiguous match: confirm or correct
+                                            the edition.
+                                        </p>
+                                    )}
+                                    <label>
+                                        Edition
+                                        <select
+                                            disabled={assigning}
+                                            value={
+                                                release.standard
+                                                    ? 'standard'
+                                                    : (release.editionId ??
+                                                      'unclassified')
+                                            }
+                                            onChange={(event) => {
+                                                const value =
+                                                    event.target.value;
+                                                void assign(
+                                                    release.id,
+                                                    value === 'standard' ||
+                                                        value === 'unclassified'
+                                                        ? null
+                                                        : value,
+                                                    value === 'standard',
+                                                );
+                                            }}
+                                        >
+                                            <option value='unclassified'>
+                                                Unclassified
+                                            </option>
+                                            <option value='standard'>
+                                                Standard edition
+                                            </option>
+                                            {editions.map((edition) => (
+                                                <option
+                                                    key={edition.id}
+                                                    value={edition.id}
+                                                >
+                                                    {edition.name}
                                                 </option>
-                                                <option value='standard'>
-                                                    Standard edition
-                                                </option>
-                                                {editions.map((edition) => (
-                                                    <option
-                                                        key={edition.id}
-                                                        value={edition.id}
-                                                    >
-                                                        {edition.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                    </div>
-                                ))}
-                        </div>
-                    </details>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
                 </Tabs.Panel>
             </Tabs.Root>
             {busy && (
@@ -360,8 +504,36 @@ export function CatalogReleases({
                 </div>
             )}
             {assignmentError && (
-                <p className='search-status' role='alert'>
-                    {assignmentError}
+                <div className='search-status' role='alert'>
+                    <p>{assignmentError}</p>
+                    {assignmentRetry && (
+                        <button
+                            type='button'
+                            className='button secondary-button'
+                            disabled={assigning}
+                            onClick={() =>
+                                void assign(
+                                    assignmentRetry.releaseId,
+                                    assignmentRetry.editionId,
+                                    assignmentRetry.standard,
+                                )
+                            }
+                        >
+                            Retry assignment
+                        </button>
+                    )}
+                </div>
+            )}
+            {assigning && (
+                <p role='status' aria-live='polite'>
+                    Updating Release assignment...
+                </p>
+            )}
+            {!busy && !error && releases.length === 0 && (
+                <p role='status' aria-live='polite'>
+                    {incomplete
+                        ? 'No Releases loaded yet; catalog discovery may be incomplete.'
+                        : 'No catalog Releases found.'}
                 </p>
             )}
             {!busy && (error || incomplete) && (

@@ -1,11 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
 import { albumIdSchema } from '../../../catalog/schemas';
+import {
+    filterDiscography,
+    sortDiscography,
+    type DiscographySort,
+} from '../discography-utils';
 import { albumHref } from '../../album-navigation';
 import {
     albumMetadataSchema,
@@ -14,9 +19,13 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
+import { MetadataAttribution } from '../../metadata-attribution';
+import { albumAttributionFields } from '../../../library/metadata';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
 import { useListAnimation } from '../../list-animation';
+import { CatalogSourceMenu } from '../../catalog-source-menu';
+import { musicBrainzUrl } from '../../catalog-actions';
 import {
     readLibrary,
     readLibraryResponse,
@@ -30,6 +39,8 @@ const artistSchema = z.object({
     type: z.string().nullable(),
     country: z.string().nullable(),
 });
+const discographySortSchema = z.enum(['year-desc', 'year-asc', 'title']);
+const discographyFilterSchema = z.string().max(200);
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
     ineligibleIds: z.array(albumIdSchema),
@@ -59,25 +70,8 @@ const savedCache = new Map<
 >();
 
 function initial(id: string): Discography {
-    const saved = cache.get(id);
-    if (saved)
-        return {
-            ...saved,
-            albums: [],
-            staleAlbums: [
-                ...new Map(
-                    [...saved.staleAlbums, ...saved.albums].map((album) => [
-                        album.id,
-                        album,
-                    ]),
-                ).values(),
-            ],
-            offset: 0,
-            total: null,
-            complete: false,
-        };
     return (
-        saved ?? {
+        cache.get(id) ?? {
             artist: null,
             albums: [],
             staleAlbums: [],
@@ -94,14 +88,19 @@ function initial(id: string): Discography {
 
 export function ArtistDiscography({ id }: { id: string }) {
     const router = useRouter();
+    const pathname = usePathname();
     const [data, setData] = useState<Discography>(() => initial(id));
     const [error, setError] = useState('');
     const [eligibilityError, setEligibilityError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [filter, setFilter] = useState('');
+    const [sort, setSort] = useState<DiscographySort>('year-desc');
     const [eligibilityPending, setEligibilityPending] = useState(
         () => !data.eligibilityKnown,
     );
-    const [eligibilityChecking, setEligibilityChecking] = useState(true);
+    const [eligibilityChecking, setEligibilityChecking] = useState(
+        () => !data.eligibilityKnown,
+    );
     const [library, setLibrary] = useState<SavedState<SavedAlbum>>(() => ({
         items: savedCache.get(id)?.library ?? [],
         pending: true,
@@ -113,28 +112,71 @@ export function ArtistDiscography({ id }: { id: string }) {
         error: '',
     }));
     const scrollToRestore = useRef<number | null>(data.scroll || null);
+    const previousPathname = useRef(pathname);
+    const resumeOffset = useRef<number | null>(null);
     const listRef = useListAnimation<HTMLUListElement>();
+
+    const resumeIncompleteDiscovery = useCallback(() => {
+        const current = cache.get(id);
+        if (
+            !current ||
+            current.complete ||
+            current.offset === resumeOffset.current
+        )
+            return;
+        resumeOffset.current = current.offset;
+        setAttempt((value) => value + 1);
+    }, [id]);
 
     useEffect(() => {
         const cancel = () => {
             scrollToRestore.current = null;
         };
-        const frame = requestAnimationFrame(() => {
+        const timer = window.setTimeout(() => {
             if (scrollToRestore.current !== null)
                 window.scrollTo(0, scrollToRestore.current);
-        });
+        }, 50);
         window.addEventListener('wheel', cancel, { passive: true });
         window.addEventListener('touchstart', cancel, { passive: true });
         window.addEventListener('pointerdown', cancel, { passive: true });
         window.addEventListener('keydown', cancel);
         return () => {
-            cancelAnimationFrame(frame);
+            window.clearTimeout(timer);
             window.removeEventListener('wheel', cancel);
             window.removeEventListener('touchstart', cancel);
             window.removeEventListener('pointerdown', cancel);
             window.removeEventListener('keydown', cancel);
         };
-    }, []);
+    }, [id]);
+
+    useEffect(() => {
+        const returnedToArtist =
+            previousPathname.current !== pathname &&
+            pathname === `/artists/${id}`;
+        previousPathname.current = pathname;
+        if (pathname !== `/artists/${id}`) {
+            resumeOffset.current = null;
+            return;
+        }
+        if (returnedToArtist) resumeIncompleteDiscovery();
+        const scroll = cache.get(id)?.scroll;
+        if (scroll === undefined) return;
+        scrollToRestore.current = scroll;
+        const timer = window.setTimeout(() => {
+            if (scrollToRestore.current !== scroll) return;
+            window.scrollTo(0, scroll);
+        }, 50);
+        return () => window.clearTimeout(timer);
+    }, [pathname, id, resumeIncompleteDiscovery]);
+
+    useEffect(() => {
+        const handlePopState = () => {
+            if (window.location.pathname === `/artists/${id}`)
+                resumeIncompleteDiscovery();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, [id, resumeIncompleteDiscovery]);
 
     useEffect(() => {
         if (
@@ -143,21 +185,21 @@ export function ArtistDiscography({ id }: { id: string }) {
             scrollToRestore.current === null
         )
             return;
-        const frame = requestAnimationFrame(() => {
+        const timer = window.setTimeout(() => {
             if (scrollToRestore.current === null) return;
             window.scrollTo(0, scrollToRestore.current);
             scrollToRestore.current = null;
-        });
-        return () => cancelAnimationFrame(frame);
+        }, 50);
+        return () => window.clearTimeout(timer);
     }, [library.pending, wishlist.pending]);
 
     useEffect(() => {
         if (!data.complete || scrollToRestore.current === null) return;
-        const frame = requestAnimationFrame(() => {
+        const timer = window.setTimeout(() => {
             if (scrollToRestore.current !== null)
                 window.scrollTo(0, scrollToRestore.current);
-        });
-        return () => cancelAnimationFrame(frame);
+        }, 50);
+        return () => window.clearTimeout(timer);
     }, [data.complete]);
 
     useEffect(() => {
@@ -191,9 +233,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
-                    savedCache.delete(id);
                     set({
-                        items: [],
+                        items: previous,
                         pending: false,
                         error:
                             caught instanceof Error
@@ -408,14 +449,35 @@ export function ArtistDiscography({ id }: { id: string }) {
     for (const album of savedAlbums)
         if (!merged.has(album.id) && !ineligibleIds.has(album.id))
             merged.set(album.id, album);
-    const albums = [...merged.values()].sort((a, b) => {
-        if (a.year === null && b.year !== null) return 1;
-        if (a.year !== null && b.year === null) return -1;
-        return (
-            (a.year ?? '').localeCompare(b.year ?? '') ||
-            a.title.localeCompare(b.title)
-        );
-    });
+    const albums = sortDiscography([...merged.values()], sort);
+    const visibleAlbums = filterDiscography(albums, filter);
+
+    function refreshDiscography() {
+        const current = cache.get(id) ?? data;
+        const staleAlbums = [
+            ...new Map(
+                [...current.staleAlbums, ...current.albums].map((album) => [
+                    album.id,
+                    album,
+                ]),
+            ).values(),
+        ];
+        const refreshed = {
+            ...current,
+            albums: [],
+            staleAlbums,
+            offset: 0,
+            total: null,
+            complete: false,
+        };
+        cache.set(id, refreshed);
+        setData(refreshed);
+        setAttempt((value) => value + 1);
+    }
+
+    function rememberScrollPosition() {
+        cache.set(id, { ...data, scroll: window.scrollY });
+    }
 
     return (
         <section className='browse-page artist-discography'>
@@ -424,7 +486,21 @@ export function ArtistDiscography({ id }: { id: string }) {
             </Link>
             {data.artist && (
                 <>
-                    <h1>{data.artist.name}</h1>
+                    <div className='artist-heading'>
+                        <h1>{data.artist.name}</h1>
+                        <CatalogSourceMenu
+                            label={`Artist actions for ${data.artist.name}`}
+                            actions={[
+                                {
+                                    label: 'View Artist in MusicBrainz',
+                                    href: musicBrainzUrl(
+                                        'artist',
+                                        data.artist.id,
+                                    ),
+                                },
+                            ]}
+                        />
+                    </div>
                     <p className='muted'>
                         {[
                             data.artist.disambiguation,
@@ -439,20 +515,63 @@ export function ArtistDiscography({ id }: { id: string }) {
             {!data.artist && savedArtistName && <h1>{savedArtistName}</h1>}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
-                {data.complete && eligibilityChecking
-                    ? 'Catalog complete. Checking saved album eligibility...'
-                    : data.complete && eligibilityError
-                      ? 'Catalog complete. Saved album eligibility could not be verified.'
-                      : data.complete
-                        ? albums.length
-                            ? 'Discography complete.'
-                            : library.pending || wishlist.pending
-                              ? 'Discography complete. Checking saved albums...'
-                              : library.error || wishlist.error
-                                ? 'No catalog albums found. Saved albums could not be verified.'
-                                : 'No albums found.'
-                        : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
+                {error
+                    ? `Discography incomplete. The last request failed. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`
+                    : data.complete && eligibilityChecking
+                      ? 'Catalog complete. Checking saved album eligibility...'
+                      : data.complete && eligibilityError
+                        ? 'Catalog complete. Saved album eligibility could not be verified.'
+                        : data.complete
+                          ? albums.length
+                              ? 'Discography complete.'
+                              : library.pending || wishlist.pending
+                                ? 'Discography complete. Checking saved albums...'
+                                : library.error || wishlist.error
+                                  ? 'No catalog albums found. Saved albums could not be verified.'
+                                  : 'No albums found.'
+                          : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
             </p>
+            <div className='discography-controls'>
+                <label className='search-field'>
+                    Filter discography
+                    <input
+                        type='search'
+                        value={filter}
+                        maxLength={200}
+                        onChange={(event) => {
+                            const parsed = discographyFilterSchema.safeParse(
+                                event.target.value,
+                            );
+                            if (parsed.success) setFilter(parsed.data);
+                        }}
+                        aria-label='Filter discography'
+                    />
+                </label>
+                <label className='search-field'>
+                    Sort discography
+                    <select
+                        value={sort}
+                        onChange={(event) => {
+                            const parsed = discographySortSchema.safeParse(
+                                event.target.value,
+                            );
+                            if (parsed.success) setSort(parsed.data);
+                        }}
+                        aria-label='Sort discography'
+                    >
+                        <option value='year-desc'>Newest year first</option>
+                        <option value='year-asc'>Oldest year first</option>
+                        <option value='title'>Title A–Z</option>
+                    </select>
+                </label>
+                <button
+                    type='button'
+                    className='button secondary-button'
+                    onClick={refreshDiscography}
+                >
+                    Refresh discography
+                </button>
+            </div>
             {error && (
                 <div role='alert'>
                     <p>{error}</p>
@@ -493,23 +612,20 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </button>
                 </div>
             )}
-            {albums.length > 0 && (
+            {visibleAlbums.length > 0 && (
                 <ul
                     ref={listRef}
                     className='results browse-results'
                     aria-label='Discography'
                 >
-                    {albums.map((album) => (
+                    {visibleAlbums.map((album) => (
                         <li key={album.id}>
                             <div
                                 className='album-card clickable-card'
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    cache.set(id, {
-                                        ...data,
-                                        scroll: window.scrollY,
-                                    });
+                                    rememberScrollPosition();
                                     router.push(
                                         albumHref(
                                             album.id,
@@ -536,12 +652,11 @@ export function ArtistDiscography({ id }: { id: string }) {
                                             `/artists/${id}`,
                                             id,
                                         )}
-                                        onClick={() =>
-                                            cache.set(id, {
-                                                ...data,
-                                                scroll: window.scrollY,
-                                            })
-                                        }
+                                        onPointerDown={rememberScrollPosition}
+                                        onClick={(event) => {
+                                            if (event.detail === 0)
+                                                rememberScrollPosition();
+                                        }}
                                     >
                                         <strong>{album.title}</strong>
                                     </Link>
@@ -549,9 +664,16 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         <ArtistCredits
                                             credits={album.credits}
                                             fallback={album.artist}
+                                            currentArtistId={id}
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
+                                    <MetadataAttribution
+                                        sources={album.metadataSources}
+                                        fields={albumAttributionFields(
+                                            album.credits.length > 0,
+                                        )}
+                                    />
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,
@@ -590,6 +712,9 @@ export function ArtistDiscography({ id }: { id: string }) {
                         </li>
                     ))}
                 </ul>
+            )}
+            {visibleAlbums.length === 0 && filter.trim() && (
+                <p>No albums match this filter.</p>
             )}
         </section>
     );

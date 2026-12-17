@@ -1,6 +1,6 @@
 import { ViewTransition } from 'react';
 import { z } from 'zod';
-import { AlbumSearch } from './search';
+import { CatalogSearch } from './search';
 
 const searchReturnStateSchema = z
     .object({
@@ -11,11 +11,15 @@ const searchReturnStateSchema = z
         advanced: z.enum(['0', '1']).catch('0'),
         tab: z.enum(['album', 'artist']).catch('album'),
     })
-    .transform(({ q, advanced, ...state }) => ({
-        ...state,
-        query: q,
-        advanced: advanced === '1',
-    }));
+    .transform(({ q, artist, album, artistQuery, advanced, tab }) => {
+        const query =
+            (tab === 'artist' ? artistQuery : '') ||
+            (advanced === '1'
+                ? [artist, album].filter(Boolean).join(' ')
+                : '') ||
+            q;
+        return { query: z.string().max(200).catch('').parse(query) };
+    });
 
 export default async function SearchPage({
     searchParams,
@@ -27,10 +31,10 @@ export default async function SearchPage({
         <ViewTransition name='page-content' share='auto' default='none'>
             <section className='browse-page'>
                 <p className='eyebrow'>Explore MusicBrainz</p>
-                <h1>Search albums</h1>
-                <AlbumSearch
-                    key={JSON.stringify(initialSearch)}
-                    initialSearch={initialSearch}
+                <h1>Search music</h1>
+                <CatalogSearch
+                    key={initialSearch.query}
+                    initialQuery={initialSearch.query}
                 />
             </section>
         </ViewTransition>

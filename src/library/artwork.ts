@@ -30,6 +30,19 @@ export class ArtworkUnavailableError extends Error {
     }
 }
 
+export async function exactReleaseArtwork(
+    releaseId: string,
+): Promise<
+    { status: 'found'; artwork: Artwork } | { status: 'missing' | 'failed' }
+> {
+    const result = await fetchArtwork(
+        `release/${releaseId}`,
+        AbortSignal.timeout(8000),
+    );
+    if (result.artwork) return { status: 'found', artwork: result.artwork };
+    return { status: result.failed ? 'failed' : 'missing' };
+}
+
 async function readImage(response: Response): Promise<Buffer | null> {
     if (!response.body) return null;
     const reader = response.body.getReader();

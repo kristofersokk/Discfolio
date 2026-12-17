@@ -124,12 +124,25 @@ export const artistCreditSchema = z.object({
     joinPhrase: z.string(),
 });
 
+const metadataSourceSchema = z.enum([
+    'musicbrainz',
+    'discogs',
+    'user',
+    'locally-inferred',
+    'unknown',
+]);
+export const metadataProvenanceSchema = z.record(
+    z.string(),
+    metadataSourceSchema,
+);
+
 export const albumMetadataSchema = z.object({
     id: albumIdSchema,
     title: z.string(),
     artist: z.string(),
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
+    metadataSources: metadataProvenanceSchema.optional(),
 });
 
 export const editionSelectionsChangeSchema = z
@@ -248,9 +261,22 @@ export const catalogReleaseSchema = z.object({
     date: z.string().nullable(),
     country: z.string().nullable(),
     formats: z.array(ownedFormatSchema),
+    vinylSizes: z.array(z.enum(['7-inch', '10-inch', '12-inch'])).default([]),
+    vinylCount: z.number().int().positive().nullable().default(null),
+    lpCount: z.number().int().positive().nullable().default(null),
+    mediaKnown: z.boolean().default(false),
+    classifications: z
+        .array(
+            z.object({
+                name: z.enum(['Album', 'EP', 'Single']),
+                appliesTo: z.enum(['release', 'album-group']),
+            }),
+        )
+        .default([]),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
+    metadataSources: metadataProvenanceSchema.optional(),
 });
 export type CatalogRelease = z.infer<typeof catalogReleaseSchema>;
 
@@ -270,6 +296,7 @@ export const namedEditionsResponseSchema = z.object({
 export const savedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
     hasUnknownFormat: z.boolean().default(false),
+    dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });
@@ -278,6 +305,7 @@ export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
 
 export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
+    dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
     editionName: editionNameSchema.optional(),
 });

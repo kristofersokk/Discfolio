@@ -14,6 +14,30 @@
     }
 }
 
+* {
+    scrollbar-color: var(--color-input) var(--color-surface);
+    scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+    height: 0.7rem;
+    width: 0.7rem;
+}
+
+*::-webkit-scrollbar-track {
+    background: var(--color-surface);
+}
+
+*::-webkit-scrollbar-thumb {
+    background: var(--color-input);
+    border: 2px solid var(--color-surface);
+    border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: var(--color-brand);
+}
+
 :focus-visible {
     outline: 3px solid var(--color-brand);
     outline-offset: 3px;
@@ -160,6 +184,25 @@ h2 {
     border: 1px solid var(--color-input);
     color: var(--color-foreground);
 }
+@media (prefers-reduced-motion: no-preference) {
+    .format-dialog-backdrop {
+        transition: opacity 180ms ease;
+    }
+    .format-dialog {
+        transition:
+            opacity 180ms ease,
+            transform 180ms ease;
+    }
+    .format-dialog-backdrop[data-starting-style],
+    .format-dialog-backdrop[data-ending-style] {
+        opacity: 0;
+    }
+    .format-dialog[data-starting-style],
+    .format-dialog[data-ending-style] {
+        opacity: 0;
+        transform: translate(-50%, calc(-50% + 0.35rem));
+    }
+}
 .secondary-button[aria-pressed='true'] {
     background: var(--color-brand);
     border-color: var(--color-brand);
@@ -219,9 +262,6 @@ h2 {
 .browse-page p {
     overflow-wrap: anywhere;
 }
-.search-tabs {
-    margin-top: 1.5rem;
-}
 .browse-page .search-form {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -234,12 +274,43 @@ h2 {
 .browse-page .search-status {
     color: var(--color-muted-foreground);
 }
+.search-result-section {
+    margin-top: 1.75rem;
+}
+.search-result-section h2 {
+    font-size: 1.35rem;
+    margin: 0;
+}
 .artist-discography > .back-link {
     display: inline-block;
     margin-bottom: 1rem;
 }
+.artist-heading,
+.edition-section-heading,
+.release-card-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    min-width: 0;
+}
+.artist-heading h1,
+.edition-section-heading h2,
+.release-card-heading h3 {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .artist-discography h2 {
     margin-top: 1.75rem;
+}
+.discography-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 0.75rem;
+    margin: 1rem 0;
 }
 .browse-results {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
@@ -294,17 +365,66 @@ h2 {
 .collection-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
-.library-format-filter {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin: 1.5rem 0 1rem;
+.collection-browse-controls {
+    display: grid;
+    gap: 1rem;
+    margin: 1.5rem 0 0;
 }
-.library-format-filter label {
+.library-format-filter {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+.library-format-filter legend,
+.collection-browse-fields label {
     font-weight: 600;
 }
-.library-format-filter select {
+.format-segments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+}
+.format-segment {
+    position: relative;
+}
+.format-segment input {
+    height: 1px;
+    opacity: 0;
+    position: absolute;
+    width: 1px;
+}
+.format-segment span {
+    background: var(--color-surface);
+    border: 1px solid var(--color-input);
+    border-radius: 999px;
+    color: var(--color-foreground);
+    cursor: pointer;
+    display: inline-block;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.75rem;
+}
+.format-segment input:checked + span {
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+    color: var(--color-background);
+}
+.format-segment input:focus-visible + span {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 3px;
+}
+.collection-browse-fields {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.collection-browse-fields label {
+    display: block;
+    margin-bottom: 0.35rem;
+}
+.collection-browse-fields input,
+.collection-browse-fields select {
     background: var(--color-surface);
     border: 1px solid var(--color-input);
     border-radius: 0.4rem;
@@ -312,11 +432,16 @@ h2 {
     max-width: 100%;
     min-width: 0;
     padding: 0.65rem 0.8rem;
-    width: min(16rem, 100%);
+    width: 100%;
 }
-.library-format-filter select:focus-visible {
+.collection-browse-fields input:focus-visible,
+.collection-browse-fields select:focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
+}
+.collection-result-count {
+    color: var(--color-muted-foreground);
+    margin: 0.75rem 0 0;
 }
 .collection-card {
     align-items: stretch;
@@ -359,6 +484,7 @@ h2 {
     height: 5rem;
     justify-content: center;
     overflow: hidden;
+    position: relative;
     text-align: center;
     width: 5rem;
 }
@@ -366,6 +492,51 @@ h2 {
     height: 100%;
     object-fit: cover;
     width: 100%;
+}
+.album-art-image {
+    inset: 0;
+    position: absolute;
+}
+.album-art-preload {
+    opacity: 0;
+    pointer-events: none;
+}
+.album-art-image.is-entering {
+    animation: artwork-fade-in 180ms ease both;
+}
+.album-art-image.is-leaving {
+    animation: artwork-fade-out 180ms ease both;
+    pointer-events: none;
+}
+.album-art-previous {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+@keyframes artwork-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes artwork-fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .album-art-image.is-entering,
+    .album-art-image.is-leaving {
+        animation: none;
+    }
+    .album-art-image.is-leaving {
+        display: none;
+    }
 }
 .album-detail {
     min-width: 0;
@@ -421,6 +592,9 @@ h2 {
 }
 .album-detail .album-art img {
     object-fit: contain;
+}
+.album-detail .album-art-previous {
+    background-size: contain;
 }
 .album-detail .album-art,
 .album-detail h1 {
@@ -559,6 +733,14 @@ h2 {
     opacity: 0.6;
 }
 @media (max-width: 42rem) {
+    .discography-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .discography-controls .button {
+        justify-self: start;
+    }
+
     .album-hero {
         align-items: start;
         grid-template-columns: minmax(0, 1fr);
@@ -571,12 +753,34 @@ h2 {
     .collection-action-tooltip {
         transition: none;
     }
+    .format-dialog-backdrop,
+    .format-dialog {
+        transition: none;
+    }
+    .album-art-image.is-entering,
+    .album-art-image.is-leaving {
+        animation: none;
+    }
+    .album-art-image.is-leaving {
+        display: none;
+    }
 }
 .format-dialog-backdrop {
     position: fixed;
     inset: 0;
     z-index: 20;
     background: rgb(0 0 0 / 75%);
+}
+.format-dialog-backdrop,
+.format-dialog {
+    opacity: 1;
+    transition: opacity 160ms ease;
+}
+.format-dialog-backdrop[data-starting-style],
+.format-dialog-backdrop[data-ending-style],
+.format-dialog[data-starting-style],
+.format-dialog[data-ending-style] {
+    opacity: 0;
 }
 .format-dialog {
     position: fixed;
@@ -591,6 +795,31 @@ h2 {
     border-radius: 0.75rem;
     background: var(--color-surface);
     color: var(--color-foreground);
+}
+.dialog-text-input {
+    background: var(--color-background);
+    border: 1px solid var(--color-input);
+    border-radius: 0.4rem;
+    color: var(--color-foreground);
+    min-height: 2.75rem;
+    padding: 0.65rem 0.8rem;
+    width: 100%;
+}
+.dialog-text-input[aria-invalid='true'] {
+    border-color: var(--color-error-indicator);
+}
+.dialog-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.dialog-actions > .button {
+    margin: 0;
+}
+.dialog-actions > .button:only-child {
+    margin-inline-start: auto;
 }
 .format-dialog h2 {
     font-size: 1.5rem;
@@ -611,20 +840,83 @@ h2 {
 .collection-form {
     margin-top: 1.5rem;
 }
+.toast-region {
+    display: grid;
+    gap: 0.65rem;
+    inset-block-start: 1rem;
+    inset-inline-end: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    pointer-events: none;
+    position: fixed;
+    width: min(28rem, calc(100vw - 2rem));
+    z-index: 60;
+}
+.toast {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-inline-start: 0.3rem solid var(--color-brand);
+    border-radius: 0.6rem;
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
+    color: var(--color-foreground);
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    pointer-events: none;
+    overflow-wrap: anywhere;
+}
+.toast-error {
+    border-inline-start-color: var(--color-error-indicator);
+}
+.toast-dismiss {
+    background: transparent;
+    border: 1px solid var(--color-input);
+    border-radius: 0.35rem;
+    color: inherit;
+    cursor: pointer;
+    flex: none;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.6rem;
+    pointer-events: auto;
+}
+.toast-dismiss:hover {
+    background: var(--color-accent);
+}
+.toast-dismiss:focus-visible {
+    outline-offset: 2px;
+}
 .edition-cards {
     display: grid;
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
 }
 .edition-cards .edition-editor {
+    background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--color-brand) 7%, var(--color-surface)),
+        var(--color-surface) 72%
+    );
     border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
     margin: 0;
-    padding: 1rem;
+    min-width: 0;
+    padding: clamp(0.75rem, 2vw, 1.1rem);
+}
+.edition-cards .edition-editor h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 .edition-cards .album-art {
     margin: 0;
     width: 100%;
+}
+.release-card-heading {
+    gap: 0.25rem 0.5rem;
 }
 .segmented-tabs {
     max-width: 100%;
@@ -692,18 +984,82 @@ h2 {
 .edition-editor-dialog {
     margin-top: 1rem;
 }
-.catalog-release-disclosure {
-    border-top: 1px solid var(--color-border);
-    margin-top: 1rem;
+.release-list-controls {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    margin: 1rem 0;
 }
-.catalog-release-disclosure > summary {
-    color: var(--color-foreground);
-    cursor: pointer;
-    font-weight: 600;
-    padding: 0.75rem 0;
+.release-catalog-list {
+    border: 1px solid var(--color-border);
+    border-radius: 0.6rem;
+    display: grid;
+    gap: 0.75rem;
+    max-height: min(65vh, 24rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem;
+    scrollbar-width: thin;
 }
-.catalog-release-disclosure > summary::marker {
-    color: var(--color-brand);
+.release-card {
+    align-items: start;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: minmax(4.5rem, 7rem) minmax(0, 1fr);
+    margin: 0;
+    padding: 0.75rem;
+}
+.release-card > img,
+.release-artwork-placeholder,
+.release-artwork-error {
+    aspect-ratio: 1;
+    border-radius: 0.35rem;
+    min-width: 0;
+    width: 100%;
+}
+.release-card > img {
+    object-fit: cover;
+}
+.release-artwork-placeholder,
+.release-artwork-error {
+    align-items: center;
+    background: var(--color-muted);
+    color: var(--color-muted-foreground);
+    display: flex;
+    font-size: 0.8rem;
+    justify-content: center;
+    overflow-wrap: anywhere;
+    padding: 0.5rem;
+    text-align: center;
+}
+.release-artwork-error {
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.release-artwork-error .button {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.5rem;
+}
+.release-card-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.release-card-content h3,
+.release-card-content p {
+    margin: 0.15rem 0 0.5rem;
+}
+@media (max-width: 30rem) {
+    .release-catalog-list {
+        max-height: min(58vh, 24rem);
+        padding: 0.5rem;
+    }
+    .release-card {
+        gap: 0.6rem;
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        padding: 0.55rem;
+    }
 }
 .search-field + .button {
     margin-top: 0.75rem;
@@ -765,5 +1121,17 @@ h2 {
     }
     .main-content {
         padding: 3rem;
+    }
+}
+@media (max-width: 28rem) {
+    .collection-browse-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .collection-action-tooltip,
+    .format-dialog-backdrop,
+    .format-dialog {
+        transition: none;
     }
 }

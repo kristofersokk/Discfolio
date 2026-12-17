@@ -5,6 +5,14 @@ import {
     offsetSchema,
 } from './schemas.ts';
 import type { z } from 'zod';
+import {
+    albumMetadataFields,
+    metadataProvenance,
+    metadataValuesForAlbum,
+    releaseMetadataFields,
+    mergeMetadataValues,
+    type MetadataProvenance,
+} from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
@@ -25,6 +33,7 @@ export type Album = {
     artist: string;
     year: string | null;
     credits?: z.infer<typeof artistCreditSchema>[];
+    metadataSources?: MetadataProvenance | undefined;
 };
 
 export type AlbumDetail = Album & {
@@ -65,7 +74,16 @@ export type CatalogRelease = {
     date: string | null;
     country: string | null;
     formats: OwnedFormat[];
+    vinylSizes: ('7-inch' | '10-inch' | '12-inch')[];
+    vinylCount: number | null;
+    lpCount: number | null;
+    mediaKnown: boolean;
+    classifications: {
+        name: 'Album' | 'EP' | 'Single';
+        appliesTo: 'release' | 'album-group';
+    }[];
     uncertain: boolean;
+    metadataSources?: MetadataProvenance | undefined;
 };
 
 export type CatalogReleasePage = {
@@ -327,7 +345,7 @@ function parseAlbum(group: unknown): Album {
     }
     const date = group['first-release-date'];
     const credits = artistCredits(group['artist-credit']);
-    return {
+    const album = {
         id: group.id.toLowerCase(),
         title: group.title,
         artist: artistCredit(group['artist-credit']),
@@ -337,6 +355,13 @@ function parseAlbum(group: unknown): Album {
                 : null,
         ...(credits.some((credit) => credit.id !== null) ? { credits } : {}),
     };
+    return {
+        ...album,
+        metadataSources: metadataProvenance(
+            metadataValuesForAlbum(album, 'musicbrainz'),
+            albumMetadataFields,
+        ),
+    };
 }
 
 function releaseFormat(value: unknown): OwnedFormat | null {
@@ -344,7 +369,7 @@ function releaseFormat(value: unknown): OwnedFormat | null {
     const format = value.trim().toLowerCase();
     if (
         format.includes('vinyl') ||
-        format.includes('lp') ||
+        /\blp\b/iu.test(format) ||
         format === '12"' ||
         format === '7"' ||
         format === '10"' ||
@@ -356,6 +381,115 @@ function releaseFormat(value: unknown): OwnedFormat | null {
         return 'digital';
     if (format.includes('cassette')) return 'cassette';
     return null;
+}
+
+type ReleaseClassification = CatalogRelease['classifications'][number];
+
+function releaseClassifications(
+    release: Record<string, unknown>,
+): ReleaseClassification[] {
+    const classifications: ReleaseClassification[] = [];
+    const add = (
+        source: Record<string, unknown>,
+        appliesTo: ReleaseClassification['appliesTo'],
+    ) => {
+        const values = [
+            source['primary-type'],
+            ...(Array.isArray(source['secondary-types'])
+                ? source['secondary-types']
+                : []),
+        ];
+        for (const value of values) {
+            const name =
+                typeof value === 'string'
+                    ? (['Album', 'EP', 'Single'] as const).find(
+                          (candidate) => candidate === value,
+                      )
+                    : undefined;
+            if (
+                name &&
+                !classifications.some(
+                    (item) =>
+                        item.name === name && item.appliesTo === appliesTo,
+                )
+            )
+                classifications.push({
+                    name,
+                    appliesTo,
+                });
+        }
+    };
+    add(release, 'release');
+    if (record(release['release-group']))
+        add(release['release-group'], 'album-group');
+    return classifications;
+}
+
+function isVinylFormat(format: string): boolean {
+    return (
+        format.includes('vinyl') ||
+        /\blps?\b/iu.test(format) ||
+        /\b(?:7|10|12)\s*(?:"|″|”|in(?:ch(?:es)?)?)(?=$|[\s,;/])/iu.test(format)
+    );
+}
+
+function vinylSize(format: string): '7-inch' | '10-inch' | '12-inch' | null {
+    const match =
+        /\b(7|10|12)\s*(?:"|″|”|in(?:ch(?:es)?)?)(?=$|[\s,;/])/iu.exec(format);
+    if (!match) return null;
+    const size = Number(match[1]);
+    return size === 7
+        ? '7-inch'
+        : size === 10
+          ? '10-inch'
+          : size === 12
+            ? '12-inch'
+            : null;
+}
+
+function mediumDetails(release: Record<string, unknown>): {
+    formats: OwnedFormat[];
+    formatsKnown: boolean;
+    mediaKnown: boolean;
+    vinylSizes: CatalogRelease['vinylSizes'];
+    vinylCount: number | null;
+    lpCount: number | null;
+} {
+    const media = Array.isArray(release.media) ? release.media : [];
+    const formats = new Set<OwnedFormat>();
+    const sizes = new Set<CatalogRelease['vinylSizes'][number]>();
+    let vinylCount = 0;
+    let lpCount = 0;
+    for (const medium of media) {
+        if (!record(medium) || typeof medium.format !== 'string') continue;
+        const sourceFormat = medium.format.trim();
+        const normalized = sourceFormat.toLowerCase();
+        const format = releaseFormat(sourceFormat);
+        if (format) formats.add(format);
+        if (!isVinylFormat(normalized)) continue;
+        vinylCount += 1;
+        const size = vinylSize(normalized);
+        if (size) sizes.add(size);
+        if (/\blps?\b/iu.test(normalized) && size !== '7-inch') lpCount += 1;
+    }
+    const mediaKnown =
+        media.length > 0 &&
+        media.every(
+            (medium) =>
+                record(medium) &&
+                typeof medium.format === 'string' &&
+                medium.format.trim().length > 0,
+        );
+    return {
+        formats: [...formats],
+        formatsKnown: mediaKnown,
+        mediaKnown,
+        vinylSizes: [...sizes].sort(
+            (a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10),
+        ),
+        vinylCount: mediaKnown && vinylCount > 0 ? vinylCount : null,
+        lpCount: mediaKnown && lpCount > 0 ? lpCount : null,
+    };
 }
 
 export async function searchReleases(
@@ -373,7 +507,7 @@ export async function searchReleases(
         fmt: 'json',
         limit: String(PAGE_SIZE),
         offset: String(offset),
-        inc: 'media',
+        inc: 'media+release-groups',
     });
     const data = await request(
         'release',
@@ -409,32 +543,35 @@ export async function searchReleases(
                 'MusicBrainz returned an invalid release. Please retry.',
                 502,
             );
-        const formats = new Set<OwnedFormat>();
-        if (Array.isArray(value.media)) {
-            for (const medium of value.media) {
-                if (!record(medium)) continue;
-                const format = releaseFormat(medium.format);
-                if (format) formats.add(format);
-            }
-        }
+        const details = mediumDetails(value);
         const status = typeof value.status === 'string' ? value.status : null;
-        releases.push({
+        const release = {
             id: value.id.toLowerCase(),
             title: value.title,
             status,
             date: typeof value.date === 'string' ? value.date : null,
             country: typeof value.country === 'string' ? value.country : null,
-            formats: [...formats],
-            formatsKnown:
-                Array.isArray(value.media) &&
-                value.media.length > 0 &&
-                value.media.every(
-                    (medium: unknown) =>
-                        record(medium) &&
-                        typeof medium.format === 'string' &&
-                        medium.format.trim().length > 0,
-                ),
+            ...details,
+            classifications: releaseClassifications(value),
             uncertain: status !== 'Official',
+        };
+        const metadataValues = mergeMetadataValues(
+            {},
+            {
+                title: release.title,
+                status: release.status ?? undefined,
+                date: release.date ?? undefined,
+                country: release.country ?? undefined,
+                formats: release.formatsKnown ? release.formats : undefined,
+            },
+            'musicbrainz',
+        );
+        releases.push({
+            ...release,
+            metadataSources: metadataProvenance(
+                metadataValues,
+                releaseMetadataFields,
+            ),
         });
     }
     const next = offset + data.releases.length;
