@@ -5,7 +5,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
+
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.getByLabel('Album actions').click();
+    await page.getByRole('menuitem', { name }).click();
+}
 
 test(
     'the clicked Album artwork participates in navigation to its detail',
@@ -99,6 +104,10 @@ test(
                 formats: ['cd'],
                 credits: [{ id: null, name: 'Artist', joinPhrase: '' }],
             });
+            const firstEdition = '00000000-0000-4000-8000-000000000091';
+            const secondEdition = '00000000-0000-4000-8000-000000000092';
+            let artworkRefreshAttempt = 0;
+            const albumArtworkQueries: string[] = [];
             await page.route('**/*', (route) =>
                 new URL(route.request().url()).origin === base
                     ? route.continue()
@@ -107,19 +116,93 @@ test(
             await page.route('**/api/**', (route) =>
                 route.fulfill({ json: [] }),
             );
+            await page.route(
+                /\/api\/albums\/[^/]+\/artwork(?:\?.*)?$/u,
+                async (route) => {
+                    const url = new URL(route.request().url());
+                    if (
+                        url.pathname.includes(album(2).id) &&
+                        route.request().resourceType() === 'fetch'
+                    )
+                        albumArtworkQueries.push(url.searchParams.toString());
+                    if (
+                        artworkRefreshAttempt === 1 &&
+                        route.request().resourceType() !== 'other'
+                    )
+                        await new Promise((done) => setTimeout(done, 900));
+                    if (
+                        artworkRefreshAttempt === 2 &&
+                        route.request().resourceType() === 'fetch'
+                    ) {
+                        await route.fulfill({ status: 503 });
+                        return;
+                    }
+                    const color =
+                        artworkRefreshAttempt === 0
+                            ? '#287f71'
+                            : artworkRefreshAttempt === 1
+                              ? '#b65372'
+                              : '#506bba';
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'image/svg+xml',
+                        headers: {
+                            'cache-control': 'no-store',
+                        },
+                        body: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="${color}"/></svg>`,
+                    });
+                },
+            );
             await page.route(/\/api\/(library|wishlist)$/u, (route) =>
                 route.fulfill({
                     json: route.request().url().endsWith('library')
-                        ? [album(1), album(2)]
+                        ? [
+                              album(1),
+                              {
+                                  ...album(2),
+                                  editionId: firstEdition,
+                                  editionName: 'First edition',
+                              },
+                              {
+                                  ...album(2),
+                                  editionId: secondEdition,
+                                  editionName: 'Second edition',
+                              },
+                          ]
                         : [],
                 }),
             );
             await page.route('**/api/albums/*/editions', (route) =>
                 route.fulfill({ json: { album: album(2), editions: [] } }),
             );
-            await page.route('**/api/albums/*/artwork?*', (route) =>
-                route.fulfill({ status: 404 }),
+            await page.route('**/api/albums/*/selections', (route) =>
+                route.fulfill({
+                    json: {
+                        hasLibrary: true,
+                        hasWishlist: false,
+                        libraryReleaseIds: [],
+                        libraryReleaseCopyCounts: [],
+                        wishlistReleaseIds: [],
+                        editions: [
+                            {
+                                id: album(2).id,
+                                name: null,
+                                libraryFormats: ['cd'],
+                                wishlistFormats: null,
+                                libraryCopyCount: 1,
+                                libraryCount: 1,
+                                wishlistCount: 0,
+                            },
+                        ],
+                    },
+                }),
             );
+            await page.route('**/api/albums/*/refresh', async (route) => {
+                artworkRefreshAttempt += 1;
+                await route.fulfill({
+                    json: { incomplete: false, next: null },
+                });
+            });
             await page.route('**/api/albums/search?*', (route) =>
                 route.fulfill({
                     json: { albums: [album(1), album(2)], nextOffset: null },
@@ -163,8 +246,164 @@ test(
                     await new Promise((done) => setTimeout(done, 250));
                 }
             }
+            const groupedCard = page
+                .locator('.collection-card')
+                .filter({ hasText: 'Album 2' });
+            await groupedCard.locator('.album-art img').waitFor();
+            const cardArtwork = await groupedCard
+                .locator('.album-art img')
+                .getAttribute('src');
+            assert.ok(cardArtwork);
+            assert.equal(
+                albumArtworkQueries.some((query) =>
+                    new URLSearchParams(query).has('edition'),
+                ),
+                false,
+                'grouped Album artwork must not choose one of its Editions',
+            );
             await page.getByRole('link', { name: /Album 2 Artist/u }).click();
             await page.getByRole('heading', { name: 'Album 2' }).waitFor();
+            const albumArtwork = page
+                .locator('.album-detail .album-art img')
+                .first();
+            await albumArtwork.waitFor();
+            assert.equal(
+                await albumArtwork.getAttribute('src'),
+                cardArtwork,
+                'Album navigation must retain the exact artwork shown on its grouped card',
+            );
+            assert.doesNotMatch(
+                (await albumArtwork.getAttribute('class')) ?? '',
+                /is-entering/u,
+                'cached artwork should remain visually continuous during navigation',
+            );
+            const previousImage = await albumArtwork.getAttribute('src');
+            assert.ok(previousImage);
+            const refreshArtwork = page.waitForRequest((request) => {
+                const url = new URL(request.url());
+                return (
+                    url.pathname.endsWith('/artwork') &&
+                    url.pathname.includes(album(2).id) &&
+                    request.resourceType() === 'fetch'
+                );
+            });
+            await openAlbumMenuItem(page, 'Refresh album metadata');
+            await refreshArtwork;
+            assert.equal(
+                await page
+                    .locator('.album-detail .album-art-image')
+                    .first()
+                    .getAttribute('src'),
+                previousImage,
+                'the currently displayed artwork must remain while a replacement is delayed',
+            );
+            await page.waitForFunction((previous) => {
+                const images = [
+                    ...document.querySelectorAll<HTMLImageElement>(
+                        '.album-detail .album-art-image',
+                    ),
+                ];
+                return (
+                    images.some((image) =>
+                        image.classList.contains('is-leaving'),
+                    ) &&
+                    images.some((image) =>
+                        image.classList.contains('is-entering'),
+                    ) &&
+                    images.some((image) => image.src !== previous)
+                );
+            }, previousImage);
+            await page.waitForFunction(
+                () =>
+                    !document.querySelector(
+                        '.album-detail .album-art-image.is-leaving',
+                    ),
+            );
+            await openAlbumMenuItem(page, 'Refresh album metadata');
+            await page
+                .locator('.album-detail .album-hero')
+                .getByRole('alert')
+                .filter({ hasText: 'Artwork could not be loaded.' })
+                .waitFor();
+            assert.equal(
+                await page.locator('.album-detail .album-art-image').count(),
+                0,
+                'a failed replacement must not leave the prior artwork visible as current',
+            );
+            const dialog = page.locator('.format-dialog');
+            await page
+                .getByRole('button', {
+                    name: 'Add Standard Edition to Wishlist',
+                })
+                .click();
+            await dialog.waitFor();
+            assert.notEqual(
+                await dialog.evaluate(
+                    (element) => getComputedStyle(element).transitionDuration,
+                ),
+                '0s',
+                'dialog entry should transition',
+            );
+            assert.notEqual(
+                await page
+                    .locator('.format-dialog-backdrop')
+                    .evaluate(
+                        (element) =>
+                            getComputedStyle(element).transitionDuration,
+                    ),
+                '0s',
+                'dialog backdrop should transition',
+            );
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            await page.locator('.format-dialog[data-ending-style]').waitFor();
+            assert.notEqual(
+                await dialog.evaluate(
+                    (element) => getComputedStyle(element).transitionDuration,
+                ),
+                '0s',
+                'dialog exit should transition',
+            );
+            await dialog.waitFor({ state: 'detached' });
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await openAlbumMenuItem(page, 'Refresh album metadata');
+            const currentArtwork = page.locator(
+                '.album-hero .album-art-image:not(.album-art-preload)',
+            );
+            await currentArtwork.waitFor();
+            await page.waitForFunction(() => {
+                const image = document.querySelector<HTMLImageElement>(
+                    '.album-hero .album-art-image:not(.album-art-preload)',
+                );
+                return image?.complete && image.naturalWidth > 0;
+            });
+            const previousReducedMotionArtwork =
+                await currentArtwork.getAttribute('src');
+            assert.ok(previousReducedMotionArtwork);
+            await openAlbumMenuItem(page, 'Refresh album metadata');
+            await page.waitForFunction((previous) => {
+                const image = document.querySelector<HTMLImageElement>(
+                    '.album-hero .album-art-image:not(.album-art-preload)',
+                );
+                return (
+                    image?.src !== previous &&
+                    image?.complete &&
+                    image.naturalWidth > 0
+                );
+            }, previousReducedMotionArtwork);
+            assert.equal(
+                await page
+                    .locator('.album-hero .album-art-image.is-entering')
+                    .count(),
+                0,
+                'artwork changes should not crossfade when reduced motion is enabled',
+            );
+            assert.equal(
+                await page
+                    .locator('.album-hero .album-art-image.is-leaving')
+                    .count(),
+                0,
+                'old artwork should not animate away when reduced motion is enabled',
+            );
             await page.waitForFunction(
                 () =>
                     document.documentElement.dataset.transitionAnimations !==
@@ -274,6 +513,34 @@ test(
                 Array.isArray(durations) &&
                     durations.every((duration: unknown) => duration === 0),
             );
+            await page
+                .getByRole('button', {
+                    name: 'Add Standard Edition to Wishlist',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .locator('.format-dialog')
+                    .evaluate(
+                        (element) =>
+                            getComputedStyle(element).transitionDuration,
+                    ),
+                '0s',
+            );
+            assert.equal(
+                await page
+                    .locator('.format-dialog-backdrop')
+                    .evaluate(
+                        (element) =>
+                            getComputedStyle(element).transitionDuration,
+                    ),
+                '0s',
+            );
+            await page
+                .locator('.format-dialog')
+                .getByRole('button', { name: 'Close' })
+                .click();
+            await page.locator('.format-dialog').waitFor({ state: 'detached' });
             await page.goto(base);
             await page.evaluate(() => {
                 Object.defineProperty(document, 'startViewTransition', {
