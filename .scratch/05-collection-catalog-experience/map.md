@@ -15,6 +15,9 @@
   metadata updates support Discogs values while ticket 09 owns Discogs discovery.
 - Ticket 05 is resolved in commit `40a94f8`; Album and Edition actions use
   contextual menus, with associated Release links limited to certain matches.
+- Ticket 07 is resolved in commits `407ee0e` through `053d8f2`; operation
+  feedback and dialogs now provide accessible status, validation, recovery,
+  and focus behavior.
 - Ticket status and blockers are authoritative; start with the first unblocked,
   unclaimed ticket in issue order.
 - Update directly affected project documentation, including conflicting
@@ -30,7 +33,7 @@
 | [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
 | [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved        |
 | [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | claimed         |
-| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | claimed         |
+| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | resolved        |
 | [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved        |
 | [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | ready-for-agent |
 | [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | ready-for-agent |
