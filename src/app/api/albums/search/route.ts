@@ -1,4 +1,5 @@
-import { CatalogError, searchAlbums } from '../../../../catalog/musicbrainz.ts';
+import { CatalogError } from '../../../../catalog/musicbrainz.ts';
+import { searchAlbumPage } from '../../../../catalog/search-cache.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -6,12 +7,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
     const parameters = new URL(request.url).searchParams;
     try {
-        const result = await searchAlbums({
-            query: parameters.get('q') ?? '',
-            artist: parameters.get('artist') ?? '',
-            album: parameters.get('album') ?? '',
-            offset: parameters.get('offset') ?? '0',
-        });
+        const result = await searchAlbumPage(
+            {
+                query: parameters.get('q') ?? '',
+                artist: parameters.get('artist') ?? '',
+                album: parameters.get('album') ?? '',
+                offset: parameters.get('offset') ?? '0',
+            },
+            parameters.get('refresh') === '1',
+        );
         return Response.json(result, {
             headers: { 'Cache-Control': 'no-store' },
         });

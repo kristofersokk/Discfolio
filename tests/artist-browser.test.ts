@@ -24,6 +24,7 @@ import { Migration011PersistArtworkIndependently } from '../migrations/011-persi
 import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
+import { Migration015CacheCatalogSearchPages } from '../migrations/015-cache-catalog-search-pages.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -439,6 +440,10 @@ test(
                         {
                             name: '014-release-detail-metadata',
                             class: Migration014ReleaseDetailMetadata,
+                        },
+                        {
+                            name: '015-cache-catalog-search-pages',
+                            class: Migration015CacheCatalogSearchPages,
                         },
                     ],
                 },

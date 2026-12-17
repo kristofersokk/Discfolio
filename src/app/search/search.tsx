@@ -28,17 +28,22 @@ type SearchResults<T> = {
     status: SearchStatus;
     error: string;
     failedOffset: number;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 type SearchPage<T> = {
     items: T[];
     nextOffset: number | null;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 type SearchPageRequest<T> = (
     query: string,
     offset: number,
     signal: AbortSignal,
+    refresh?: boolean,
 ) => Promise<SearchPage<T>>;
 
 function emptyResults<T>(): SearchResults<T> {
@@ -62,7 +67,7 @@ function useCatalogSearch<T extends { id: string }>(
     const controller = useRef<AbortController | null>(null);
 
     const search = useCallback(
-        async (offset: number) => {
+        async function searchPage(offset: number, refresh = false) {
             const requestId = ++sequence.current;
             controller.current?.abort();
             const currentController = new AbortController();
@@ -77,16 +82,25 @@ function useCatalogSearch<T extends { id: string }>(
                     query,
                     offset,
                     currentController.signal,
+                    refresh,
                 );
                 if (requestId !== sequence.current) return;
-                setResults((previous) =>
-                    mergeSearchPage(
+                setResults((previous) => ({
+                    ...mergeSearchPage(
                         previous,
                         page.items,
                         page.nextOffset,
                         offset,
                     ),
-                );
+                    ...((page.cacheState ?? previous.cacheState)
+                        ? { cacheState: page.cacheState ?? previous.cacheState }
+                        : {}),
+                    ...((page.cachedAt ?? previous.cachedAt)
+                        ? { cachedAt: page.cachedAt ?? previous.cachedAt }
+                        : {}),
+                }));
+                if (!refresh && page.cacheState === 'stale')
+                    void searchPage(offset, true);
             } catch (error) {
                 if (
                     requestId !== sequence.current ||
@@ -132,24 +146,32 @@ async function requestArtistPage(
     query: string,
     offset: number,
     signal: AbortSignal,
+    refresh = false,
 ): Promise<SearchPage<Artist>> {
     const parsed = artistSearchSchema.safeParse({ query, offset });
     if (!parsed.success) throw validationError(parsed.error.issues[0]?.message);
     const parameters = new URLSearchParams({
         q: parsed.data.query,
         offset: String(parsed.data.offset),
+        ...(refresh ? { refresh: '1' } : {}),
     });
     const response = await fetch(`/api/artists/search?${parameters}`, {
         signal,
     });
     const page = readArtistPage(await readCatalogResponse(response));
-    return { items: page.artists, nextOffset: page.nextOffset };
+    return {
+        items: page.artists,
+        nextOffset: page.nextOffset,
+        ...(page.cacheState ? { cacheState: page.cacheState } : {}),
+        ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
+    };
 }
 
 async function requestAlbumPage(
     query: string,
     offset: number,
     signal: AbortSignal,
+    refresh = false,
 ): Promise<SearchPage<Album>> {
     const parsed = albumSearchSchema.safeParse({
         query,
@@ -161,12 +183,18 @@ async function requestAlbumPage(
     const parameters = new URLSearchParams({
         q: parsed.data.query,
         offset: String(parsed.data.offset),
+        ...(refresh ? { refresh: '1' } : {}),
     });
     const response = await fetch(`/api/albums/search?${parameters}`, {
         signal,
     });
     const page = readAlbumPage(await readCatalogResponse(response));
-    return { items: page.albums, nextOffset: page.nextOffset };
+    return {
+        items: page.albums,
+        nextOffset: page.nextOffset,
+        ...(page.cacheState ? { cacheState: page.cacheState } : {}),
+        ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
+    };
 }
 
 function mergeSearchPage<T extends { id: string }>(
@@ -189,6 +217,8 @@ function mergeSearchPage<T extends { id: string }>(
         status: 'success',
         error: '',
         failedOffset: 0,
+        ...(previous.cacheState ? { cacheState: previous.cacheState } : {}),
+        ...(previous.cachedAt ? { cachedAt: previous.cachedAt } : {}),
     };
 }
 
@@ -210,6 +240,36 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
     const returnTo = `/search?${new URLSearchParams({ q: query })}`;
+    const [clearMessage, setClearMessage] = useState('');
+    const [clearFailed, setClearFailed] = useState(false);
+    const [clearing, setClearing] = useState(false);
+
+    async function clearSavedSearches() {
+        setClearing(true);
+        setClearMessage('');
+        setClearFailed(false);
+        try {
+            const response = await fetch('/api/search/cache', {
+                method: 'DELETE',
+            });
+            if (!response.ok)
+                throw new Error(
+                    'Search history could not be cleared. Please retry.',
+                );
+            setClearMessage(
+                'Cached searches cleared. Your Library and Wishlist were not changed.',
+            );
+        } catch (error) {
+            setClearFailed(true);
+            setClearMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'Search history could not be cleared. Please retry.',
+            );
+        } finally {
+            setClearing(false);
+        }
+    }
 
     function invalidateSearches() {
         resetArtists();
@@ -242,8 +302,18 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
         kind: 'artists' | 'albums',
         results: SearchResults<Artist> | SearchResults<Album>,
     ) {
+        if (results.status === 'loading' && results.items.length > 0)
+            return results.cacheState === 'stale'
+                ? `Showing cached ${kind} while refreshing from MusicBrainz...`
+                : `Refreshing ${kind} from MusicBrainz...`;
         if (results.status === 'loading')
             return `Searching MusicBrainz for ${kind}...`;
+        if (results.status === 'error' && results.items.length > 0)
+            return `${results.error} ${
+                results.cacheState && results.cacheState !== 'live'
+                    ? 'Showing saved results from cache.'
+                    : 'Keeping previous results visible.'
+            }`;
         if (results.status === 'error') return results.error;
         if (results.status === 'success' && results.items.length === 0)
             return results.nextOffset === null
@@ -252,7 +322,13 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
         if (results.status === 'success') {
             const noun = kind === 'artists' ? 'artist' : 'album';
             const plural = results.items.length === 1 ? '' : 's';
-            return `${results.items.length} ${noun}${plural} found.`;
+            const source =
+                results.cacheState === 'stale'
+                    ? ' Showing stale cached results.'
+                    : results.cacheState === 'fresh'
+                      ? ' Loaded saved results.'
+                      : '';
+            return `${results.items.length} ${noun}${plural} found.${source}`;
         }
         return hasQuery
             ? `Waiting to search for ${kind}...`
@@ -283,8 +359,30 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     >
                         Search
                     </Button>
+                    <Button
+                        className='button h-auto max-w-full min-w-0 whitespace-normal text-base'
+                        type='button'
+                        variant='secondary'
+                        disabled={
+                            clearing ||
+                            artists.status === 'loading' ||
+                            albums.status === 'loading'
+                        }
+                        onClick={() => void clearSavedSearches()}
+                    >
+                        {clearing ? 'Clearing…' : 'Clear cached searches'}
+                    </Button>
                 </div>
             </form>
+            {clearMessage && (
+                <p
+                    className='search-status'
+                    role={clearFailed ? 'alert' : 'status'}
+                    aria-live={clearFailed ? 'assertive' : 'polite'}
+                >
+                    {clearMessage}
+                </p>
+            )}
 
             <section
                 className='search-result-section'
@@ -300,15 +398,29 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 >
                     {statusMessage('artists', artists)}
                 </p>
-                {artists.status === 'error' && (
+                {artists.items.length > 0 && (
                     <button
                         className='button secondary-button'
                         type='button'
-                        onClick={() => void searchArtists(artists.failedOffset)}
+                        disabled={artists.status === 'loading'}
+                        onClick={() => void searchArtists(0, true)}
                     >
-                        Retry artist search
+                        Refresh artist results
                     </button>
                 )}
+                {artists.status === 'error' &&
+                    (artists.items.length === 0 ||
+                        artists.failedOffset > 0) && (
+                        <button
+                            className='button secondary-button'
+                            type='button'
+                            onClick={() =>
+                                void searchArtists(artists.failedOffset)
+                            }
+                        >
+                            Retry artist search
+                        </button>
+                    )}
                 {artists.items.length > 0 && (
                     <ul
                         ref={artistListRef}
@@ -370,15 +482,28 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 >
                     {statusMessage('albums', albums)}
                 </p>
-                {albums.status === 'error' && (
+                {albums.items.length > 0 && (
                     <button
                         className='button secondary-button'
                         type='button'
-                        onClick={() => void searchAlbums(albums.failedOffset)}
+                        disabled={albums.status === 'loading'}
+                        onClick={() => void searchAlbums(0, true)}
                     >
-                        Retry album search
+                        Refresh album results
                     </button>
                 )}
+                {albums.status === 'error' &&
+                    (albums.items.length === 0 || albums.failedOffset > 0) && (
+                        <button
+                            className='button secondary-button'
+                            type='button'
+                            onClick={() =>
+                                void searchAlbums(albums.failedOffset)
+                            }
+                        >
+                            Retry album search
+                        </button>
+                    )}
                 {albums.items.length > 0 && (
                     <ul
                         ref={albumListRef}
