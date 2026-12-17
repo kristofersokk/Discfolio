@@ -29,6 +29,9 @@ expect contributors to perform, not checks that are all automated today.
   updates only, not for writing a spec or implementing it. The user invokes
   `/mattpocock-skills:to-spec`, `/mattpocock-skills:to-tickets`, and
   `/mattpocock-skills:implement-spec` when wanted.
+- Use `/mattpocock-skills:to-spec` to create a new spec in a new epic
+  directory unless the user explicitly requests otherwise. Do not update an
+  existing spec by default.
 
 ## TypeScript and Next.js
 

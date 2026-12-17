@@ -32,6 +32,10 @@ A particular issuing of an **Album**, which can differ from another release by
 format, country, label, or other details. Multiple releases can correspond to
 one **Edition**.
 
+**Packaging**:
+The physical presentation of a **Release**, such as a gatefold sleeve, distinct
+from its **Edition** and **Format**.
+
 **Copy**:
 An owned physical or digital instance of an **Edition**, optionally identified
 as a specific **Release**.
