@@ -216,6 +216,7 @@ test(
                                     {
                                         ...release(14, 'Newest'),
                                         date: '2021-06-02',
+                                        country: 'XE',
                                         formats: ['vinyl'],
                                         vinylSizes: ['12-inch'],
                                         vinylCount: 2,
@@ -228,6 +229,10 @@ test(
                                             },
                                             {
                                                 name: 'Single',
+                                                appliesTo: 'release',
+                                            },
+                                            {
+                                                name: 'Album',
                                                 appliesTo: 'release',
                                             },
                                         ],
@@ -472,16 +477,15 @@ test(
                 .locator('.release-card')
                 .filter({ hasText: 'Newest' });
             await newestCard
-                .getByText('Vinyl size: 12 inch', { exact: true })
+                .getByText('Official · Europe · 2021-06-02')
                 .waitFor();
             await newestCard
-                .getByText('1 LP · 1 other vinyl record', { exact: true })
-                .waitFor();
-            await newestCard
-                .getByText('Release classification: Single', { exact: true })
-                .waitFor();
-            await newestCard
-                .getByText('Album group classification: Album', { exact: true })
+                .getByText(
+                    '12-inch vinyl (1LP, 1 other vinyl record) · Album · Single',
+                    {
+                        exact: true,
+                    },
+                )
                 .waitFor();
             await newestCard.getByText('No exact cover').waitFor();
             exactArtworkMode = 'failed';
@@ -526,6 +530,13 @@ test(
             const releaseFilter = section.getByRole('searchbox', {
                 name: 'Filter Releases',
             });
+            await releaseFilter.fill('Europe');
+            await section
+                .getByText('A tied', { exact: true })
+                .waitFor({ state: 'detached' });
+            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await releaseFilter.fill('XE');
+            assert.deepEqual(await cachedTitles(), ['Newest']);
             await releaseFilter.fill('GB');
             await section
                 .getByText('Newest', { exact: true })

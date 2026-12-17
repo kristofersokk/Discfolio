@@ -15,6 +15,8 @@ import {
 import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
 import { filterAndSortReleases } from '../../../library/release-order';
+import { releaseRegionName } from '../../../library/release-region';
+import { releaseFormatSummary } from '../../../library/release-presentation';
 import { notifyError, useToasts } from '../../toasts';
 import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
@@ -417,7 +419,7 @@ export function CatalogReleases({
                                     <p className='muted'>
                                         {[
                                             release.status,
-                                            release.country,
+                                            releaseRegionName(release.country),
                                             release.date,
                                         ]
                                             .filter(Boolean)
@@ -436,77 +438,7 @@ export function CatalogReleases({
                                             release.sourceIds?.discogs,
                                         )}
                                     />
-                                    <p>
-                                        {release.formats.length > 0
-                                            ? release.formats
-                                                  .map(
-                                                      (format) =>
-                                                          formatLabels[format],
-                                                  )
-                                                  .join(', ')
-                                            : 'Released formats unknown'}
-                                    </p>
-                                    {release.vinylSizes.length > 0 && (
-                                        <p>
-                                            Vinyl size:{' '}
-                                            {release.vinylSizes
-                                                .map((size) =>
-                                                    size.replace('-', ' '),
-                                                )
-                                                .join(', ')}
-                                        </p>
-                                    )}
-                                    {release.mediaKnown &&
-                                        (release.lpCount !== null ||
-                                            release.vinylCount !== null) && (
-                                            <p>
-                                                {release.lpCount !== null
-                                                    ? `${release.lpCount} LP${release.lpCount === 1 ? '' : 's'}`
-                                                    : ''}
-                                                {release.lpCount !== null &&
-                                                    release.vinylCount !==
-                                                        null &&
-                                                    release.vinylCount >
-                                                        release.lpCount &&
-                                                    ' · '}
-                                                {release.vinylCount !== null &&
-                                                    release.vinylCount >
-                                                        (release.lpCount ??
-                                                            0) &&
-                                                    `${release.vinylCount - (release.lpCount ?? 0)} other vinyl ${release.vinylCount - (release.lpCount ?? 0) === 1 ? 'record' : 'records'}`}
-                                                {release.lpCount === null &&
-                                                    release.vinylCount !==
-                                                        null &&
-                                                    `${release.vinylCount} vinyl ${release.vinylCount === 1 ? 'record' : 'records'}`}
-                                            </p>
-                                        )}
-                                    {(['release', 'album-group'] as const).map(
-                                        (scope) => {
-                                            const classifications =
-                                                release.classifications
-                                                    .filter(
-                                                        (item) =>
-                                                            item.appliesTo ===
-                                                            scope,
-                                                    )
-                                                    .map((item) => item.name);
-                                            if (!classifications.length)
-                                                return null;
-                                            return (
-                                                <p
-                                                    className='muted'
-                                                    key={scope}
-                                                >
-                                                    {scope === 'release'
-                                                        ? 'Release classification: '
-                                                        : 'Album group classification: '}
-                                                    {classifications.join(
-                                                        ' · ',
-                                                    )}
-                                                </p>
-                                            );
-                                        },
-                                    )}
+                                    <p>{releaseFormatSummary(release)}</p>
                                     {release.uncertain && (
                                         <p className='muted'>
                                             Ambiguous match: confirm or correct

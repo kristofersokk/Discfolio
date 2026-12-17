@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterAndSortReleases } from '../src/library/release-order.ts';
+import { releaseFormatSummary } from '../src/library/release-presentation.ts';
 import type { CatalogRelease } from '../src/library/schemas.ts';
 
 function release(
@@ -82,4 +83,62 @@ test('release filters match title, country, or date and sort titles alphabetical
         }).length,
         1,
     );
+});
+
+test('region filters accept Europe and Worldwide names and their original codes', () => {
+    const regions = [
+        release('4', 'First', null, 'XE'),
+        release('5', 'Second', null, 'XW'),
+        release('6', 'Third', null, 'ZZ'),
+    ];
+    for (const [query, title] of [
+        ['europe', 'First'],
+        ['xe', 'First'],
+        ['worldwide', 'Second'],
+        ['xw', 'Second'],
+        ['zz', 'Third'],
+    ] as const) {
+        assert.deepEqual(
+            filterAndSortReleases(regions, {
+                format: 'all',
+                query,
+                sort: 'title',
+            }).map((item) => item.title),
+            [title],
+        );
+    }
+});
+
+test('release format summaries distinguish sourced LP counts and deduplicate classifications', () => {
+    const item = release('4', 'Pressing', null, 'XE');
+    item.vinylSizes = ['12-inch'];
+    item.vinylCount = 2;
+    item.lpCount = 2;
+    item.mediaKnown = true;
+    item.classifications = [
+        { name: 'Album', appliesTo: 'release' },
+        { name: 'Album', appliesTo: 'album-group' },
+        { name: 'EP', appliesTo: 'album-group' },
+    ];
+    assert.equal(
+        releaseFormatSummary(item),
+        '12-inch vinyl (2LP) · Album · EP',
+    );
+    item.lpCount = null;
+    assert.equal(
+        releaseFormatSummary(item),
+        '12-inch vinyl (2 records) · Album · EP',
+    );
+    item.mediaKnown = false;
+    assert.equal(releaseFormatSummary(item), '12-inch vinyl · Album · EP');
+});
+
+test('Album-group classifications precede distinct Release classifications', () => {
+    const item = release('5', 'Pressing', null, null, ['cd']);
+    item.classifications = [
+        { name: 'Single', appliesTo: 'release' },
+        { name: 'Album', appliesTo: 'album-group' },
+        { name: 'Single', appliesTo: 'album-group' },
+    ];
+    assert.equal(releaseFormatSummary(item), 'CD · Album · Single');
 });
