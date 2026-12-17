@@ -21,6 +21,8 @@ import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-
 import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
+import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
+import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -95,7 +97,7 @@ const namesake = group(11, 'Namesake album', '1997', {
 });
 
 test(
-    'artist aliases and tab state are searchable in the browser',
+    'unified search finds Artists and preserves browser search behavior',
     { timeout: 150_000 },
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-artist-'));
@@ -139,7 +141,7 @@ test(
             if (url.pathname.endsWith('/artist')) {
                 assert.match(
                     url.searchParams.get('query') ?? '',
-                    /alias:radio\*/u,
+                    /\(artist:[^*]+\* OR alias:[^*]+\*\)/u,
                 );
                 const second = url.searchParams.get('offset') === '1';
                 response.end(
@@ -425,6 +427,14 @@ test(
                             name: '011-persist-artwork-independently',
                             class: Migration011PersistArtworkIndependently,
                         },
+                        {
+                            name: '012-preserve-metadata-provenance',
+                            class: Migration012PreserveMetadataProvenance,
+                        },
+                        {
+                            name: '013-collection-entry-dates',
+                            class: Migration013CollectionEntryDates,
+                        },
                     ],
                 },
             });
@@ -540,6 +550,11 @@ test(
                 await page.route('https://coverartarchive.org/**', (route) =>
                     route.fulfill({ status: 404 }),
                 );
+                await page.route('**/api/artists/search?*', (route) =>
+                    route.fulfill({
+                        json: { artists: [], nextOffset: null },
+                    }),
+                );
                 await page.route('**/api/albums/search?*', (route) =>
                     route.fulfill({
                         json: {
@@ -607,30 +622,10 @@ test(
                         },
                     }),
                 );
-                const searchTabs = page.getByRole('tablist', {
-                    name: 'Search type',
-                });
-                const artistTab = searchTabs.getByRole('tab', {
-                    name: 'Artist',
-                    exact: true,
-                });
-                await searchTabs
-                    .getByRole('tab', { name: 'Album', exact: true })
-                    .focus();
-                await page.keyboard.press('ArrowRight');
-                assert.equal(
-                    await artistTab.getAttribute('aria-selected'),
-                    'true',
-                );
-                assert.equal(
-                    await artistTab.getAttribute('aria-controls'),
-                    await page
-                        .getByRole('tabpanel', { name: 'Artist' })
-                        .getAttribute('id'),
-                );
-                await page.getByLabel('Artist name').fill('long');
-                await page.getByLabel('Artist name').press('Enter');
+                await page.getByLabel('Artist or album').fill('long');
+                await page.getByLabel('Artist or album').press('Enter');
                 await page
+                    .getByRole('list', { name: 'Artist results' })
                     .getByRole('link', { name: new RegExp(longName) })
                     .waitFor();
                 await checkReflow('Artist results');
@@ -673,6 +668,7 @@ test(
                         }),
                 );
                 await page
+                    .getByRole('list', { name: 'Artist results' })
                     .getByRole('link', { name: new RegExp(longName) })
                     .click();
                 await page.getByRole('heading', { name: longName }).waitFor();
@@ -694,42 +690,15 @@ test(
                 await page.goto(`${base}/search`);
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.getByLabel('Artist or album').fill('radio');
-                await page.keyboard.press('Shift+Tab');
-                assert.equal(
-                    await page
-                        .getByRole('tabpanel')
-                        .evaluate(
-                            (element) => element === document.activeElement,
-                        ),
-                    true,
-                );
-                await page.keyboard.press('Shift+Tab');
-                assert.equal(
-                    await page.evaluate(() =>
-                        document.activeElement?.textContent?.trim(),
-                    ),
-                    'Album',
-                );
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            getComputedStyle(document.activeElement!)
-                                .outlineWidth,
-                    ),
-                    '3px',
-                );
-                await page.keyboard.press('ArrowRight');
-                assert.equal(
-                    await page.getByLabel('Artist name').inputValue(),
-                    'radio',
-                );
-                await page.getByLabel('Artist name').press('Enter');
+                await page.getByLabel('Artist or album').press('Enter');
                 await page
                     .getByRole('link', {
                         name: /Thom Yorke.*Radiohead singer/u,
                     })
                     .waitFor({ timeout: 15_000 });
-                await page.getByRole('button', { name: 'Load more' }).click();
+                await page
+                    .getByRole('button', { name: 'Load more artists' })
+                    .click();
                 await page
                     .getByRole('link', { name: /Thomas.*Another artist/u })
                     .waitFor({ timeout: 15_000 });
@@ -795,26 +764,26 @@ test(
                     if (request.url().includes('q=debounce'))
                         debouncedRequest = true;
                 });
-                await page.getByLabel('Artist name').fill('debounce');
+                await page.getByLabel('Artist or album').fill('debounce');
                 await page.waitForTimeout(700);
                 assert.equal(debouncedRequest, false);
                 await page
                     .getByText('No artists found.')
                     .waitFor({ timeout: 5000 });
                 assert.equal(debouncedRequest, true);
-                await page.getByLabel('Artist name').fill('fault');
-                await page.getByLabel('Artist name').press('Enter');
+                await page.getByLabel('Artist or album').fill('fault');
+                await page.getByLabel('Artist or album').press('Enter');
                 await page
                     .getByText('Search unavailable. Please retry.')
                     .waitFor();
                 await page
-                    .getByRole('button', { name: 'Retry', exact: true })
+                    .getByRole('button', { name: 'Retry artist search' })
                     .click();
                 await page.getByText('No artists found.').waitFor();
-                await page.getByLabel('Artist name').fill('stale');
-                await page.getByLabel('Artist name').press('Enter');
-                await page.getByLabel('Artist name').fill('radio');
-                await page.getByLabel('Artist name').press('Enter');
+                await page.getByLabel('Artist or album').fill('stale');
+                await page.getByLabel('Artist or album').press('Enter');
+                await page.getByLabel('Artist or album').fill('radio');
+                await page.getByLabel('Artist or album').press('Enter');
                 await page
                     .getByRole('link', {
                         name: /Thom Yorke.*Radiohead singer/u,
@@ -823,58 +792,15 @@ test(
                 await page.waitForTimeout(3000);
                 assert.equal(await page.getByText('Stale artist').count(), 0);
                 await page.unroute('**/api/artists/search?*');
-                await page
-                    .getByRole('tab', { name: 'Album', exact: true })
-                    .click();
                 assert.equal(
                     await page.getByLabel('Artist or album').inputValue(),
                     'radio',
                 );
-                await page
-                    .getByRole('button', { name: 'Advanced search' })
-                    .click();
-                await page
-                    .getByRole('textbox', { name: 'Artist', exact: true })
-                    .fill('radio');
-                await page
-                    .getByRole('textbox', { name: 'Album', exact: true })
-                    .fill('eraser');
-                await page
-                    .getByRole('tab', { name: 'Artist', exact: true })
-                    .click();
-                assert.equal(
-                    await page.getByLabel('Artist name').inputValue(),
-                    'radio',
-                );
-                await page
-                    .getByRole('tab', { name: 'Album', exact: true })
-                    .click();
-                assert.equal(
-                    await page
-                        .getByRole('textbox', {
-                            name: 'Artist',
-                            exact: true,
-                        })
-                        .inputValue(),
-                    'radio',
-                );
-                assert.equal(
-                    await page
-                        .getByRole('textbox', {
-                            name: 'Album',
-                            exact: true,
-                        })
-                        .inputValue(),
-                    'eraser',
-                );
-                await page
-                    .getByRole('tab', { name: 'Artist', exact: true })
-                    .click();
                 const savedArtwork = await page.request.get(
                     `${base}/api/albums/${albumId(10)}/artwork`,
                 );
                 assert.equal(savedArtwork.status(), 200);
-                await page.getByLabel('Artist name').press('Enter');
+                await page.getByLabel('Artist or album').press('Enter');
                 await page
                     .getByRole('link', {
                         name: /Thom Yorke.*Radiohead singer/u,
@@ -1316,6 +1242,28 @@ test(
                     }),
                 );
                 await page.goto(`${base}/artists/${artistId}`);
+                await page
+                    .getByRole('heading', { name: 'Thom Yorke' })
+                    .waitFor();
+                await page
+                    .getByRole('button', {
+                        name: 'Artist actions for Thom Yorke',
+                    })
+                    .click();
+                const artistMenu = page.getByRole('menu');
+                const artistSource = artistMenu.getByRole('menuitem', {
+                    name: 'View Artist in MusicBrainz',
+                });
+                assert.equal(
+                    await artistSource.getAttribute('href'),
+                    `https://musicbrainz.org/artist/${artistId}`,
+                );
+                assert.equal(
+                    await artistSource.getAttribute('target'),
+                    '_blank',
+                );
+                await page.keyboard.press('Escape');
+                await artistMenu.waitFor({ state: 'hidden' });
                 await page
                     .getByText(
                         'Catalog complete. Checking saved album eligibility...',

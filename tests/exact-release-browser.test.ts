@@ -65,6 +65,10 @@ test(
                 [releaseId, id, title, formats, standard, editionId],
             );
         await db.execute(
+            'update catalog_releases set uncertain = 0 where id = ?',
+            ['00000000-0000-4000-8000-000000000002'],
+        );
+        await db.execute(
             'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
             [
                 '00000000-0000-4000-8000-000000000005',
@@ -161,7 +165,140 @@ test(
                     ? route.continue()
                     : route.abort(),
             );
+            await page.route(
+                `**/api/albums/${id}/releases**`,
+                async (route) => {
+                    if (route.request().method() === 'PUT') {
+                        await route.fulfill({
+                            status: 503,
+                            contentType: 'application/json',
+                            body: JSON.stringify({
+                                error: 'Discovery service unavailable.',
+                            }),
+                        });
+                        return;
+                    }
+                    await route.continue();
+                },
+            );
+            await page.route(`**/api/albums/${id}/refresh`, async (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ incomplete: false, next: null }),
+                }),
+            );
             await page.goto(`${base}/albums/${id}`);
+            await page.waitForFunction(() => {
+                const trigger = document.querySelector<HTMLButtonElement>(
+                    '[aria-label="Album actions"]',
+                );
+                return trigger !== null && !trigger.disabled;
+            });
+            await page
+                .getByRole('button', {
+                    name: 'Release actions for Multi format',
+                })
+                .waitFor();
+            await page.getByText('Discovery service unavailable.').waitFor();
+            const albumActions = page.getByRole('button', {
+                name: 'Album actions',
+            });
+            await albumActions.click();
+            const albumMenu = page.getByRole('menu');
+            await albumMenu.waitFor();
+            assert.equal(
+                await albumMenu
+                    .getByRole('menuitem', {
+                        name: 'Refresh releases',
+                    })
+                    .count(),
+                1,
+            );
+            assert.equal(
+                await albumMenu
+                    .getByRole('menuitem', {
+                        name: 'Refresh album metadata',
+                    })
+                    .count(),
+                0,
+            );
+            const albumSource = albumMenu.getByRole('menuitem', {
+                name: 'View Album in MusicBrainz',
+            });
+            assert.equal(
+                await albumSource.getAttribute('href'),
+                `https://musicbrainz.org/release-group/${id}`,
+            );
+            assert.equal(await albumSource.getAttribute('target'), '_blank');
+            await page.keyboard.press('Escape');
+            await albumMenu.waitFor({ state: 'hidden' });
+
+            await page.getByRole('button', { name: 'Add edition' }).click();
+            const addEditionDialog = page.getByRole('dialog', {
+                name: 'Library Editions',
+            });
+            await addEditionDialog.getByLabel('New Edition name').waitFor();
+            await addEditionDialog
+                .getByRole('button', { name: 'Close' })
+                .click();
+            await addEditionDialog.waitFor({ state: 'hidden' });
+
+            const editionActions = page.getByRole('button', {
+                name: 'Standard Edition actions',
+            });
+            await editionActions.click();
+            const editionMenu = page.getByRole('menu');
+            const editionRelease = editionMenu.getByRole('menuitem', {
+                name: 'View Multi format in MusicBrainz',
+            });
+            assert.equal(
+                await editionRelease.getAttribute('href'),
+                'https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002',
+            );
+            assert.equal(await editionRelease.getAttribute('target'), '_blank');
+            await page.keyboard.press('Escape');
+            await editionMenu.waitFor({ state: 'hidden' });
+
+            const releaseActions = page.getByRole('button', {
+                name: 'Release actions for Multi format',
+            });
+            await releaseActions.click();
+            const releaseMenu = page.getByRole('menu');
+            const releaseSource = releaseMenu.getByRole('menuitem', {
+                name: 'View Release in MusicBrainz',
+            });
+            assert.equal(
+                await releaseSource.getAttribute('href'),
+                'https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002',
+            );
+            assert.equal(await releaseSource.getAttribute('target'), '_blank');
+            await page.keyboard.press('Escape');
+            await releaseMenu.waitFor({ state: 'hidden' });
+
+            const releaseRefreshRequest = page.waitForRequest(
+                (request) =>
+                    request.method() === 'PUT' &&
+                    request.url().includes(`/api/albums/${id}/releases`),
+            );
+            await albumActions.click();
+            await page
+                .getByRole('menuitem', { name: 'Refresh releases' })
+                .click();
+            await releaseRefreshRequest;
+            await page.getByText('Discovery service unavailable.').waitFor();
+            const retryRequest = page.waitForRequest(
+                (request) =>
+                    request.method() === 'PUT' &&
+                    request.url().includes(`/api/albums/${id}/releases`),
+            );
+            await page
+                .getByRole('region', { name: 'Releases' })
+                .getByRole('button', { name: 'Retry' })
+                .click();
+            await retryRequest;
+            await page.getByText('Discovery service unavailable.').waitFor();
+
             await openAlbumMenuItem(page, 'Manage Library');
             const dialog = page.getByRole('dialog');
             await dialog.getByLabel('Standard', { exact: true }).check();
@@ -286,6 +423,19 @@ test(
             ).json();
             assert.deepEqual(libraryBoth.editions[0].libraryFormats, ['cd']);
             assert.equal(libraryBoth.libraryReleaseIds.length, 2);
+            await albumActions.click();
+            const metadataRefresh = page.getByRole('menuitem', {
+                name: 'Refresh album metadata',
+            });
+            await metadataRefresh.waitFor();
+            const metadataRefreshRequest = page.waitForRequest(
+                (request) =>
+                    request.method() === 'POST' &&
+                    request.url().endsWith(`/api/albums/${id}/refresh`),
+            );
+            await metadataRefresh.click();
+            await metadataRefreshRequest;
+            await page.getByText('Catalog metadata refreshed.').waitFor();
             const duplicateOrm = await MikroORM.init({
                 ...config,
                 migrations: { ...config.migrations, snapshot: false },
