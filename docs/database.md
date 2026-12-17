@@ -1,5 +1,18 @@
 # Database schema and migrations
 
+## SQLite data access
+
+Discfolio uses MikroORM with its `better-sqlite3` driver, decorator-free
+`defineEntity` schemas, repositories, and reviewed migrations. Persistence
+stays on the Node.js server; client components receive plain data.
+
+This choice was accepted on 2026-12-14 for a SQLite schema and DAO-style data
+access compatible with Next.js standalone output. It provides schema and
+repository tooling but introduces a native SQLite dependency and MikroORM's
+unit-of-work model. Test standalone deployment when changing persistence.
+See the [TypeORM and MikroORM comparison](research/typeorm-vs-mikroorm.md)
+for the alternatives considered.
+
 ## Schema
 
 The Library and Wishlist store album metadata, album artist credits, and

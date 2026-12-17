@@ -1,4 +1,4 @@
-# Edition-first collection management
+# 03: Edition-first collection management
 
 Status: ready-for-agent
 
