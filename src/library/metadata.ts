@@ -1,0 +1,282 @@
+export const metadataSources = [
+    'musicbrainz',
+    'discogs',
+    'user',
+    'locally-inferred',
+    'unknown',
+] as const;
+
+export type MetadataSource = (typeof metadataSources)[number];
+export type MetadataArtistCredit = {
+    id: string | null;
+    name: string;
+    joinPhrase: string;
+};
+export type MetadataOwnedFormat = 'vinyl' | 'cd' | 'digital' | 'cassette';
+export type MetadataValue =
+    | string
+    | number
+    | boolean
+    | null
+    | MetadataValue[]
+    | { [key: string]: MetadataValue };
+export type MetadataValues = Partial<
+    Record<string, Partial<Record<MetadataSource, MetadataValue>>>
+>;
+export type MetadataProvenance = Record<string, MetadataSource>;
+export type SourceIdentifiers = Partial<Record<MetadataSource, string>>;
+
+export const albumMetadataFields = [
+    'title',
+    'artist',
+    'year',
+    'credits',
+] as const;
+export const releaseMetadataFields = [
+    'title',
+    'status',
+    'date',
+    'country',
+    'formats',
+] as const;
+
+export function albumAttributionFields(hasCredits: boolean): readonly string[] {
+    return hasCredits
+        ? ['title', 'credits', 'year']
+        : ['title', 'artist', 'year'];
+}
+
+const sourcePriority: MetadataSource[] = [
+    'user',
+    'unknown',
+    'musicbrainz',
+    'discogs',
+    'locally-inferred',
+];
+
+export function mergeMetadataValues(
+    current: MetadataValues,
+    fields: Readonly<Record<string, MetadataValue | undefined>>,
+    source: MetadataSource,
+): MetadataValues {
+    const updated: MetadataValues = { ...current };
+    for (const [field, value] of Object.entries(fields)) {
+        if (value === undefined || value === null) continue;
+        updated[field] = { ...current[field], [source]: value };
+    }
+    return updated;
+}
+
+export function getDisplayedMetadataEntry(
+    values: MetadataValues,
+    field: string,
+): { source: MetadataSource; value: MetadataValue } | null {
+    const fieldValues = values[field];
+    if (!fieldValues) return null;
+    for (const source of sourcePriority) {
+        const value = fieldValues[source];
+        if (value !== undefined && value !== null) return { source, value };
+    }
+    return null;
+}
+
+export function metadataProvenance(
+    values: MetadataValues,
+    fields: readonly string[],
+): Record<string, MetadataSource> {
+    const provenance: Record<string, MetadataSource> = {};
+    for (const field of fields) {
+        const entry = getDisplayedMetadataEntry(values, field);
+        if (entry) provenance[field] = entry.source;
+    }
+    return provenance;
+}
+
+export function metadataValuesForAlbum(
+    album: {
+        title: string;
+        artist: string;
+        year: string | null;
+        credits?: MetadataArtistCredit[] | undefined;
+    },
+    source: MetadataSource,
+): MetadataValues {
+    return mergeMetadataValues(
+        {},
+        {
+            title: album.title,
+            artist: album.artist,
+            year: album.year ?? undefined,
+            credits: album.credits,
+        },
+        source,
+    );
+}
+
+export function sourceMetadataRecord(
+    source: MetadataSource,
+    sourceId: string,
+    values: MetadataValues,
+): { metadataValues: MetadataValues; sourceIds: SourceIdentifiers } {
+    return {
+        metadataValues: values,
+        sourceIds: { [source]: sourceId },
+    };
+}
+
+export function mergeSourceIdentifier(
+    current: SourceIdentifiers,
+    source: MetadataSource,
+    id: string,
+): SourceIdentifiers {
+    return { ...current, [source]: id };
+}
+
+export function updateMetadataRecord(
+    record: { metadataValues: MetadataValues; sourceIds: SourceIdentifiers },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<Record<string, MetadataValue | undefined>>,
+): void {
+    record.metadataValues = mergeMetadataValues(
+        record.metadataValues,
+        fields,
+        source,
+    );
+    record.sourceIds = mergeSourceIdentifier(
+        record.sourceIds,
+        source,
+        sourceId,
+    );
+}
+
+export function updateAlbumMetadataRecord(
+    record: {
+        title: string | undefined;
+        artist: string | undefined;
+        year: string | null | undefined;
+        credits: MetadataArtistCredit[] | undefined;
+        metadataValues: MetadataValues;
+        sourceIds: SourceIdentifiers;
+    },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<{
+        title?: string | undefined;
+        artist?: string | undefined;
+        year?: string | undefined;
+        credits?: MetadataArtistCredit[] | undefined;
+    }>,
+): void {
+    updateMetadataRecord(record, source, sourceId, fields);
+    const title = getDisplayedMetadataEntry(record.metadataValues, 'title');
+    const artist = getDisplayedMetadataEntry(record.metadataValues, 'artist');
+    const year = getDisplayedMetadataEntry(record.metadataValues, 'year');
+    const credits = getDisplayedMetadataEntry(record.metadataValues, 'credits');
+    if (typeof title?.value === 'string') record.title = title.value;
+    if (typeof artist?.value === 'string') record.artist = artist.value;
+    if (typeof year?.value === 'string') record.year = year.value;
+    if (
+        credits &&
+        Array.isArray(credits.value) &&
+        credits.value.every(isMetadataArtistCredit)
+    )
+        record.credits = credits.value;
+}
+
+export function updateReleaseMetadataRecord(
+    record: {
+        title: string;
+        status: string | null | undefined;
+        date: string | null | undefined;
+        country: string | null | undefined;
+        formats: MetadataOwnedFormat[] | undefined;
+        metadataValues: MetadataValues;
+        sourceIds: SourceIdentifiers;
+    },
+    source: MetadataSource,
+    sourceId: string,
+    fields: Readonly<{
+        title?: string | undefined;
+        status?: string | undefined;
+        date?: string | undefined;
+        country?: string | undefined;
+        formats?: MetadataOwnedFormat[] | undefined;
+    }>,
+): void {
+    updateMetadataRecord(record, source, sourceId, fields);
+    for (const field of ['title', 'status', 'date', 'country'] as const) {
+        const entry = getDisplayedMetadataEntry(record.metadataValues, field);
+        if (typeof entry?.value === 'string') record[field] = entry.value;
+    }
+    const formats = getDisplayedMetadataEntry(record.metadataValues, 'formats');
+    if (
+        formats &&
+        Array.isArray(formats.value) &&
+        formats.value.every(isMetadataOwnedFormat)
+    )
+        record.formats = formats.value;
+}
+
+export function newSavedAlbumData(album: {
+    id: string;
+    title: string;
+    artist: string;
+    year: string | null;
+    credits?: MetadataArtistCredit[] | undefined;
+}) {
+    return {
+        id: album.id,
+        title: album.title,
+        artist: album.artist,
+        year: album.year,
+        credits: album.credits ?? [],
+        catalogFormats: [],
+        ...sourceMetadataRecord(
+            'musicbrainz',
+            album.id,
+            metadataValuesForAlbum(album, 'musicbrainz'),
+        ),
+    };
+}
+
+function isMetadataArtistCredit(
+    value: MetadataValue,
+): value is MetadataArtistCredit {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        (value.id === null || typeof value.id === 'string') &&
+        typeof value.name === 'string' &&
+        typeof value.joinPhrase === 'string'
+    );
+}
+
+function isMetadataOwnedFormat(
+    value: MetadataValue,
+): value is MetadataOwnedFormat {
+    return (
+        value === 'vinyl' ||
+        value === 'cd' ||
+        value === 'digital' ||
+        value === 'cassette'
+    );
+}
+
+export function sourceLabel(source: MetadataSource | undefined): string {
+    switch (source) {
+        case 'musicbrainz':
+            return 'MusicBrainz';
+        case 'discogs':
+            return 'Discogs';
+        case 'user':
+            return 'You';
+        case 'locally-inferred':
+            return 'Local inference';
+        case 'unknown':
+            return 'Unknown';
+        default:
+            return 'Unknown';
+    }
+}
