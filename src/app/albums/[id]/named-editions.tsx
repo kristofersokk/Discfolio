@@ -18,7 +18,7 @@ import { readLibraryResponse } from '../../library-response';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { useListAnimation } from '../../list-animation';
 import { AlbumArtwork } from '../../album-artwork';
-import { useToasts } from '../../toasts';
+import { notifyError, useToasts } from '../../toasts';
 
 type List = 'library' | 'wishlist';
 
@@ -178,12 +178,12 @@ export function NamedEditions({
                 setErrorField('name');
             else if (list === 'library' && formats.length === 0)
                 setErrorField('formats');
-            const message =
-                caught instanceof Error
-                    ? caught.message
-                    : 'Edition creation failed.';
+            const message = notifyError(
+                notify,
+                caught,
+                'Edition creation failed.',
+            );
             setError(message);
-            notify(message, 'error');
         } finally {
             setBusy(false);
         }
@@ -428,12 +428,12 @@ function EditionEditor({
                     ? 'name'
                     : field,
             );
-            const message =
-                caught instanceof Error
-                    ? caught.message
-                    : 'Edition update failed.';
+            const message = notifyError(
+                notify,
+                caught,
+                'Edition update failed.',
+            );
             setError(message);
-            notify(message, 'error');
             return false;
         } finally {
             setBusy(false);

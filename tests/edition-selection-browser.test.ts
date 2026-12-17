@@ -175,7 +175,8 @@ test(
                     ? route.continue()
                     : route.abort(),
             );
-            await page.route(`**/api/albums/${id}/releases?*`, (route) =>
+            const releasesRoute = `**/api/albums/${id}/releases?*`;
+            await page.route(releasesRoute, (route) =>
                 route.fulfill({
                     json: {
                         releases: [],
@@ -789,6 +790,84 @@ test(
             await page
                 .getByRole('link', { name: 'Wishlist', description: '1 album' })
                 .waitFor();
+
+            await page.unroute(releasesRoute);
+            let assigned = false;
+            const releaseId = '00000000-0000-4000-8000-000000000022';
+            await page.route(releasesRoute, (route) =>
+                route.fulfill({
+                    json: {
+                        releases: [
+                            {
+                                id: releaseId,
+                                title: 'Retryable release',
+                                status: 'Official',
+                                date: '2000-10-02',
+                                country: 'GB',
+                                formats: ['cd'],
+                                uncertain: false,
+                                editionId: null,
+                                standard: assigned,
+                            },
+                        ],
+                        nextOffset: null,
+                        incomplete: false,
+                        fresh: true,
+                    },
+                }),
+            );
+            await page.reload();
+            const releases = page.getByRole('region', { name: 'Releases' });
+            const release = releases
+                .getByRole('heading', { name: 'Retryable release' })
+                .locator('..');
+            const editionSelect = release.getByLabel('Edition');
+            await editionSelect.waitFor();
+            let assignmentAttempts = 0;
+            const editionsRoute = `**/api/albums/${id}/editions`;
+            await page.route(editionsRoute, async (route) => {
+                if (route.request().method() !== 'POST') {
+                    await route.continue();
+                    return;
+                }
+                assignmentAttempts += 1;
+                if (assignmentAttempts === 1) {
+                    await route.fulfill({
+                        status: 503,
+                        json: { error: 'Storage unavailable.' },
+                    });
+                    return;
+                }
+                assigned = true;
+                await route.fulfill({
+                    json: {
+                        id: releaseId,
+                        title: 'Retryable release',
+                        status: 'Official',
+                        date: '2000-10-02',
+                        country: 'GB',
+                        formats: ['cd'],
+                        uncertain: false,
+                        editionId: null,
+                        standard: true,
+                    },
+                });
+            });
+            await editionSelect.selectOption('standard');
+            await releases
+                .getByRole('alert')
+                .filter({ hasText: 'Storage unavailable.' })
+                .waitFor();
+            await releases
+                .getByRole('button', { name: 'Retry assignment' })
+                .click();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Release assignment updated.' })
+                .waitFor();
+            assert.equal(assignmentAttempts, 2);
+            assert.equal(await editionSelect.inputValue(), 'standard');
+            await page.unroute(editionsRoute);
         } finally {
             await browser?.close();
             if (child.exitCode === null) {
