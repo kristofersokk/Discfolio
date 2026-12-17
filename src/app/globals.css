@@ -716,7 +716,7 @@ h2 {
     width: 100%;
 }
 .dialog-text-input[aria-invalid='true'] {
-    border-color: #fca5a5;
+    border-color: var(--color-error-indicator);
 }
 .dialog-actions {
     align-items: center;
@@ -778,7 +778,7 @@ h2 {
     overflow-wrap: anywhere;
 }
 .toast-error {
-    border-inline-start-color: #fca5a5;
+    border-inline-start-color: var(--color-error-indicator);
 }
 .toast-dismiss {
     background: transparent;
