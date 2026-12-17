@@ -22,6 +22,7 @@ import { Migration009CreateEditionCollectionModel } from '../migrations/009-crea
 import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
 import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
 import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
+import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -277,6 +278,12 @@ test(
                 year: '2000',
                 credits: [{ id: id(90), name: 'Radiohead', joinPhrase: '' }],
                 formats: ['cd'],
+                dateAdded:
+                    number === 10
+                        ? '2026-03-03T10:00:00.000Z'
+                        : number === 1
+                          ? '2026-03-02T10:00:00.000Z'
+                          : null,
             });
             await page.route('**/*', (route) =>
                 new URL(route.request().url()).origin === base
@@ -491,8 +498,8 @@ test(
                 document.body.style.zoom = '';
             });
             for (const [path, list] of [
-                ['/?format=all', 'Library'],
-                ['/wishlist?view=compact', 'Wishlist'],
+                ['/?sort=dateAdded', 'Library'],
+                ['/wishlist?sort=dateAdded', 'Wishlist'],
             ] as const) {
                 await page.setViewportSize({ width: 1280, height: 900 });
                 state = 'loading';
@@ -522,6 +529,39 @@ test(
                     .getByRole('listitem');
                 await cards.nth(2).waitFor();
                 assert.equal(await cards.count(), 3);
+                const format = list === 'Wishlist' ? 'vinyl' : 'unknown';
+                await page.goto(
+                    `${base}${list === 'Wishlist' ? '/wishlist' : '/'}?format=${format}&sort=dateAdded`,
+                );
+                const matchingCards = page
+                    .getByRole('list', { name: `${list} albums` })
+                    .getByRole('listitem');
+                await matchingCards.first().waitFor();
+                assert.equal(await matchingCards.count(), 1);
+                await page
+                    .getByRole('status')
+                    .getByText('Showing 1 of 3 albums')
+                    .waitFor();
+                await page.reload();
+                await matchingCards.first().waitFor();
+                assert.equal(await matchingCards.count(), 1);
+                await page.getByText('All', { exact: true }).click();
+                await page.waitForURL(`${base}${path}`);
+                await cards.nth(2).waitFor();
+                const search = page.getByLabel(
+                    'Search album, artist, or edition',
+                );
+                await search.fill('deluxe');
+                await cards.nth(1).waitFor({ state: 'detached' });
+                assert.equal(await cards.count(), 1);
+                assert.match(await cards.first().innerText(), /Deluxe/u);
+                await page.reload();
+                await cards.first().waitFor();
+                await cards.nth(1).waitFor({ state: 'detached' });
+                assert.equal(await cards.count(), 1);
+                await search.fill('');
+                await page.waitForURL(`${base}${path}`);
+                await cards.nth(2).waitFor();
                 const listAlbumLink = cards.first().getByRole('link').first();
                 const albumUrl = new URL(
                     (await listAlbumLink.getAttribute('href')) ?? '',
@@ -747,17 +787,31 @@ test(
             state = 'data';
             await page.setViewportSize({ width: 1280, height: 900 });
             await page.goto(base);
-            const formatFilter = page.getByLabel('Format', { exact: true });
-            await formatFilter.waitFor();
+            const formatSegments = page.getByRole('group', {
+                name: 'Format',
+            });
+            await formatSegments.waitFor();
             assert.deepEqual(
-                await formatFilter.locator('option').allTextContents(),
-                ['All formats', 'Vinyl/LP', 'CD', 'Digital', 'Unknown'],
+                await formatSegments
+                    .getByRole('radio')
+                    .evaluateAll((radios) =>
+                        radios.map(
+                            (radio) =>
+                                radio.parentElement?.textContent?.trim() ?? '',
+                        ),
+                    ),
+                ['All', 'Vinyl/LP', 'CD', 'Digital', 'Cassette', 'Unknown'],
             );
-            await formatFilter.selectOption('cd');
+            await page.getByText('CD', { exact: true }).click();
             await page.waitForURL(
                 (url) => url.searchParams.get('format') === 'cd',
             );
-            assert.equal(await formatFilter.inputValue(), 'cd');
+            assert.equal(
+                await formatSegments
+                    .getByRole('radio', { name: 'CD' })
+                    .isChecked(),
+                true,
+            );
             const libraryCards = page
                 .getByRole('list', { name: 'Library albums' })
                 .getByRole('listitem');
@@ -777,7 +831,7 @@ test(
                     description: '3 albums',
                 })
                 .waitFor();
-            await formatFilter.selectOption('unknown');
+            await page.getByText('Unknown', { exact: true }).click();
             await page.waitForURL(
                 (url) => url.searchParams.get('format') === 'unknown',
             );
@@ -800,7 +854,12 @@ test(
                         '[aria-label="Library albums"] li',
                     ).length === 2,
             );
-            assert.equal(await formatFilter.inputValue(), 'cd');
+            assert.equal(
+                await formatSegments
+                    .getByRole('radio', { name: 'CD' })
+                    .isChecked(),
+                true,
+            );
             await page.goBack();
             await page.waitForURL((url) => !url.searchParams.has('format'));
             await page.waitForFunction(
@@ -809,23 +868,30 @@ test(
                         '[aria-label="Library albums"] li',
                     ).length === 3,
             );
-            assert.equal(await formatFilter.inputValue(), 'all');
+            assert.equal(
+                await formatSegments
+                    .getByRole('radio', { name: 'All' })
+                    .isChecked(),
+                true,
+            );
             assert.equal(await libraryCards.count(), 3);
             await page.goto(`${base}/?format=cassette`);
             await page
-                .getByRole('heading', { name: 'No albums match this format' })
+                .getByRole('heading', {
+                    name: 'No albums match these filters',
+                })
                 .waitFor();
-            assert.equal(await formatFilter.inputValue(), 'cassette');
-            await page
-                .getByRole('button', { name: 'Show all formats' })
-                .click();
+            assert.equal(
+                await formatSegments
+                    .getByRole('radio', { name: 'Cassette' })
+                    .isChecked(),
+                true,
+            );
+            await page.getByRole('button', { name: 'Clear filters' }).click();
             await page.waitForURL(base);
             assert.equal(await libraryCards.count(), 3);
             await page.goto(`${base}/wishlist`);
-            assert.equal(
-                await page.getByLabel('Format', { exact: true }).count(),
-                0,
-            );
+            await page.getByRole('group', { name: 'Format' }).waitFor();
             assert.match(
                 await page
                     .getByRole('list', { name: 'Wishlist albums' })
@@ -1402,6 +1468,10 @@ test(
                         {
                             name: '012-preserve-metadata-provenance',
                             class: Migration012PreserveMetadataProvenance,
+                        },
+                        {
+                            name: '013-collection-entry-dates',
+                            class: Migration013CollectionEntryDates,
                         },
                     ],
                 },
@@ -2333,24 +2403,21 @@ test(
                     });
                     try {
                         await page.goto(`${base}/?format=cd`);
-                        await visible(
-                            page,
-                            'heading',
-                            'No albums match this format',
-                        );
+                        await visible(page, 'heading', 'Your library is empty');
                         assert.ok(emptyLibraryRequests > 0);
                         assert.equal(
-                            await page
-                                .getByLabel('Format', { exact: true })
-                                .inputValue(),
+                            new URL(page.url()).searchParams.get('format'),
                             'cd',
                         );
-                        await page
-                            .getByRole('button', { name: 'Show all formats' })
-                            .waitFor();
-                        await page
-                            .getByRole('button', { name: 'Show all formats' })
-                            .click();
+                        const emptyFormat = page.getByRole('radio', {
+                            name: 'CD',
+                        });
+                        assert.equal(await emptyFormat.isChecked(), true);
+                        assert.equal(
+                            await page.getByText('No albums match').count(),
+                            0,
+                        );
+                        await page.getByText('All', { exact: true }).click();
                         await page.waitForURL(base);
                         await visible(page, 'heading', 'Your library is empty');
                     } finally {

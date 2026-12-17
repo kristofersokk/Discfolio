@@ -84,6 +84,12 @@ workflows remain. Accounts and shared libraries are out of scope.
 - An edition can be in both lists, and a desired format can already be owned.
   Ownership does not automatically remove or change a wish; when marking a
   wishlisted edition as owned, offer to remove it from the wishlist.
+- Filter both lists by Format and by Album title, Artist, or Edition name;
+  sort by Album title, Artist, or date added. Keep album counts independent of
+  filters, and retain filter and sort state in the URL.
+- Record dates for new Copies and Wishlist selections. Editing an entry
+  preserves its date; removing and adding it again starts a new date. Legacy
+  entries without dates remain undated.
 
 ### Persistence and offline use
 
@@ -101,11 +107,10 @@ workflows remain. Accounts and shared libraries are out of scope.
 ### Deferred
 
 Price discovery, MP3 CDs, other unsupported formats, tracklists, artist
-following, artist biographies and photos, notes, ratings, acquisition dates,
-purchase prices, list sorting and filtering controls, and an edition-merge tool
-are outside this first workflow. New albums initially come from MusicBrainz;
-manual edition creation is supported, but fully manual album creation is
-deferred.
+following, artist biographies and photos, notes, ratings, purchase prices, and
+an edition-merge tool are outside this first workflow. New albums initially
+come from MusicBrainz; manual edition creation is supported, but fully manual
+album creation is deferred.
 
 ## Open questions
 
