@@ -3404,7 +3404,9 @@ test(
                     const standardWish = dialog.getByRole('group', {
                         name: 'Standard',
                     });
-                    await standardWish.getByLabel('Cassette').check();
+                    await standardWish
+                        .getByLabel('Cassette', { exact: true })
+                        .check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
@@ -3422,7 +3424,7 @@ test(
                     assert.equal(
                         await dialog
                             .getByRole('group', { name: 'Standard' })
-                            .getByLabel('Cassette')
+                            .getByLabel('Cassette', { exact: true })
                             .isChecked(),
                         true,
                     );
@@ -3475,7 +3477,9 @@ test(
                     const standardWish = dialog.getByRole('group', {
                         name: 'Standard',
                     });
-                    await standardWish.getByLabel('Cassette').check();
+                    await standardWish
+                        .getByLabel('Cassette', { exact: true })
+                        .check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
@@ -3503,7 +3507,9 @@ test(
                         name: 'Standard',
                     });
                     assert.equal(
-                        await reloadedWish.getByLabel('Cassette').isChecked(),
+                        await reloadedWish
+                            .getByLabel('Cassette', { exact: true })
+                            .isChecked(),
                         true,
                     );
                     await reloadedWish.getByLabel('Digital').uncheck();

@@ -18,6 +18,7 @@ import { readLibraryResponse } from '../../library-response';
 import { requestCollectionCountRefresh } from '../../collection-counts';
 import { useListAnimation } from '../../list-animation';
 import { AlbumArtwork } from '../../album-artwork';
+import { notifyError, useToasts } from '../../toasts';
 
 type List = 'library' | 'wishlist';
 
@@ -100,6 +101,7 @@ export function NamedEditions({
     standardWished: boolean;
     artworkRevision: number;
 }) {
+    const notify = useToasts();
     const [createOpen, setCreateOpen] = useState(false);
     const createTrigger = useRef<HTMLButtonElement>(null);
     const createNameInput = useRef<HTMLInputElement>(null);
@@ -111,7 +113,6 @@ export function NamedEditions({
     const [errorField, setErrorField] = useState<'name' | 'formats' | null>(
         null,
     );
-    const [message, setMessage] = useState('');
     const editionsRef = useListAnimation<HTMLElement>();
 
     function changeCreateOpen(
@@ -135,7 +136,6 @@ export function NamedEditions({
             setFormats([]);
             setError('');
             setErrorField(null);
-            setMessage('');
         }
         setCreateOpen(open);
     }
@@ -155,7 +155,6 @@ export function NamedEditions({
         event.preventDefault();
         setError('');
         setErrorField(null);
-        setMessage('');
         setBusy(true);
         try {
             const result = await submitChange(id, {
@@ -169,7 +168,7 @@ export function NamedEditions({
             update(result, result.id);
             setName('');
             setFormats([]);
-            setMessage('Edition created.');
+            notify('Edition created.');
         } catch (caught) {
             if (
                 !editionNameSchema.safeParse(name).success ||
@@ -179,11 +178,12 @@ export function NamedEditions({
                 setErrorField('name');
             else if (list === 'library' && formats.length === 0)
                 setErrorField('formats');
-            setError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Edition creation failed.',
+            const message = notifyError(
+                notify,
+                caught,
+                'Edition creation failed.',
             );
+            setError(message);
         } finally {
             setBusy(false);
         }
@@ -210,11 +210,13 @@ export function NamedEditions({
                         className='format-dialog'
                         initialFocus={createNameInput}
                         finalFocus={createTrigger}
+                        aria-busy={busy}
                     >
                         <Dialog.Title>Create named edition</Dialog.Title>
                         <form
                             className='collection-form'
                             aria-label='New edition'
+                            aria-busy={busy}
                             onSubmit={create}
                         >
                             <fieldset
@@ -279,15 +281,24 @@ export function NamedEditions({
                                             : undefined
                                     }
                                 />
-                                <button
-                                    className='button'
-                                    type='submit'
-                                    aria-disabled={busy}
-                                >
-                                    {busy
-                                        ? 'Creating edition…'
-                                        : 'Create edition'}
-                                </button>
+                                <div className='dialog-actions'>
+                                    <button
+                                        className='button'
+                                        type='submit'
+                                        aria-disabled={busy}
+                                    >
+                                        {busy
+                                            ? 'Creating edition…'
+                                            : 'Create edition'}
+                                    </button>
+                                    <Dialog.Close
+                                        className='button secondary-button'
+                                        type='button'
+                                        aria-disabled={busy}
+                                    >
+                                        Close
+                                    </Dialog.Close>
+                                </div>
                             </fieldset>
                             {busy && <p role='status'>Creating edition…</p>}
                             {error && (
@@ -299,18 +310,7 @@ export function NamedEditions({
                                     {error}
                                 </p>
                             )}
-                            {message && (
-                                <p role='status' className='search-status'>
-                                    {message}
-                                </p>
-                            )}
                         </form>
-                        <Dialog.Close
-                            className='button secondary-button'
-                            aria-disabled={busy}
-                        >
-                            Close
-                        </Dialog.Close>
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>
@@ -353,6 +353,7 @@ function EditionEditor({
     artworkRevision: number;
     focusFallback: RefObject<HTMLButtonElement | null>;
 }) {
+    const notify = useToasts();
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
     const nameInput = useRef<HTMLInputElement>(null);
@@ -370,7 +371,6 @@ function EditionEditor({
     const [errorField, setErrorField] = useState<'name' | 'formats' | null>(
         null,
     );
-    const [message, setMessage] = useState('');
 
     function formatsChanged(draft: OwnedFormat[], saved: OwnedFormat[] | null) {
         const current = saved ?? [];
@@ -404,7 +404,6 @@ function EditionEditor({
             setRemoveWishOnSave(false);
             setError('');
             setErrorField(null);
-            setMessage('');
         }
         setOpen(nextOpen);
     }
@@ -416,12 +415,11 @@ function EditionEditor({
     ): Promise<boolean> {
         setError('');
         setErrorField(null);
-        setMessage('');
         setBusy(true);
         try {
             const result = await submitChange(albumId, value);
             onUpdate(result, edition.id);
-            setMessage(success);
+            notify(success);
             return true;
         } catch (caught) {
             setErrorField(
@@ -430,11 +428,12 @@ function EditionEditor({
                     ? 'name'
                     : field,
             );
-            setError(
-                caught instanceof Error
-                    ? caught.message
-                    : 'Edition update failed.',
+            const message = notifyError(
+                notify,
+                caught,
+                'Edition update failed.',
             );
+            setError(message);
             return false;
         } finally {
             setBusy(false);
@@ -496,7 +495,6 @@ function EditionEditor({
     async function saveOwned() {
         setError('');
         setErrorField(null);
-        setMessage('');
         setBusy(true);
         let ownershipSaved = false;
         let removalUnconfirmed = false;
@@ -555,19 +553,19 @@ function EditionEditor({
                 }
                 setDesired([]);
                 setRemoveWishOnSave(false);
-                setMessage('Library updated. Edition removed from Wishlist.');
+                notify('Library updated. Edition removed from Wishlist.');
             } else {
-                setMessage('Library updated.');
+                notify('Library updated.');
             }
         } catch (caught) {
             if (owned.length === 0) setErrorField('formats');
-            setError(
-                `${removalUnconfirmed ? 'Library updated, but Wishlist state could not be confirmed. ' : ownershipSaved ? 'Library updated, but Wishlist removal failed. ' : ''}${
-                    caught instanceof Error
-                        ? caught.message
-                        : 'Edition update failed.'
-                }`,
-            );
+            const message = `${removalUnconfirmed ? 'Library updated, but Wishlist state could not be confirmed. ' : ownershipSaved ? 'Library updated, but Wishlist removal failed. ' : ''}${
+                caught instanceof Error
+                    ? caught.message
+                    : 'Edition update failed.'
+            }`;
+            setError(message);
+            notify(message, 'error');
         } finally {
             setBusy(false);
         }
@@ -622,11 +620,13 @@ function EditionEditor({
                         finalFocus={() =>
                             trigger.current ?? focusFallback.current
                         }
+                        aria-busy={busy}
                     >
                         <Dialog.Title>Edit {edition.name} edition</Dialog.Title>
                         <section
                             className='edition-editor-dialog'
                             aria-label={`${edition.name} edition settings`}
+                            aria-busy={busy}
                         >
                             <form
                                 className='collection-form'
@@ -838,18 +838,16 @@ function EditionEditor({
                                     {error}
                                 </p>
                             )}
-                            {message && (
-                                <p role='status' className='search-status'>
-                                    {message}
-                                </p>
-                            )}
                         </section>
-                        <Dialog.Close
-                            className='button secondary-button'
-                            aria-disabled={busy}
-                        >
-                            Close
-                        </Dialog.Close>
+                        <div className='dialog-actions'>
+                            <Dialog.Close
+                                className='button secondary-button'
+                                type='button'
+                                aria-disabled={busy}
+                            >
+                                Close
+                            </Dialog.Close>
+                        </div>
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>

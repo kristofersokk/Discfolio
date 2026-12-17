@@ -175,10 +175,43 @@ test(
                     ? route.continue()
                     : route.abort(),
             );
+            const releasesRoute = `**/api/albums/${id}/releases?*`;
+            await page.route(releasesRoute, (route) =>
+                route.fulfill({
+                    json: {
+                        releases: [],
+                        nextOffset: null,
+                        incomplete: true,
+                        fresh: false,
+                    },
+                }),
+            );
             await page.goto(`${base}/albums/${id}`);
             const albumHero = page.locator('.album-hero');
             await albumHero.waitFor();
+            await page
+                .getByRole('status')
+                .filter({ hasText: 'Catalog results may be incomplete;' })
+                .waitFor();
+            await page
+                .getByRole('status')
+                .filter({
+                    hasText:
+                        'No Releases loaded yet; catalog discovery may be incomplete.',
+                })
+                .waitFor();
             const back = page.getByRole('link', { name: 'Back' });
+            const releaseTabList = page.locator(
+                '.release-tabs .segmented-tabs-list',
+            );
+            await releaseTabList.waitFor();
+            assert.deepEqual(
+                await releaseTabList.evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    return [style.scrollbarWidth, style.overflowX];
+                }),
+                ['thin', 'auto'],
+            );
             assert.equal(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,
                 '/search',
@@ -260,6 +293,50 @@ test(
                 .getByRole('button', { name: 'Add Album to Library' })
                 .click();
             const dialog = page.getByRole('dialog');
+            const newEditionName = dialog.getByLabel('New Edition name');
+            assert.equal(
+                await dialog
+                    .getByLabel('Standard')
+                    .evaluate((input) => input === document.activeElement),
+                true,
+            );
+            assert.equal(
+                await newEditionName.getAttribute('placeholder'),
+                null,
+            );
+            await newEditionName.evaluate((input) => input.blur());
+            for (const width of [390, 1280]) {
+                await page.setViewportSize({ width, height: 844 });
+                const inputStyle = await newEditionName.evaluate((input) => {
+                    const style = getComputedStyle(input);
+                    return {
+                        border: style.borderTopStyle,
+                        borderColor: style.borderTopColor,
+                        background: style.backgroundColor,
+                    };
+                });
+                assert.notEqual(inputStyle.border, 'none');
+                assert.notEqual(inputStyle.borderColor, inputStyle.background);
+            }
+            await page.setViewportSize({ width: 390, height: 844 });
+            await dialog
+                .getByRole('button', { name: 'Add named Edition' })
+                .click();
+            assert.equal(
+                await newEditionName.getAttribute('aria-invalid'),
+                'true',
+            );
+            assert.ok(
+                (
+                    await newEditionName.getAttribute('aria-describedby')
+                )?.includes('edition-selection-error'),
+            );
+            assert.equal(
+                await newEditionName.evaluate(
+                    (input) => input === document.activeElement,
+                ),
+                true,
+            );
             await dialog.getByLabel('Standard').check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
@@ -274,7 +351,7 @@ test(
             );
             await dialog.getByLabel('CD', { exact: true }).check();
             await dialog.getByLabel('Vinyl/LP', { exact: true }).check();
-            await dialog.getByLabel('New Edition name').fill('Deluxe');
+            await newEditionName.fill('Deluxe');
             await dialog
                 .getByRole('button', { name: 'Add named Edition' })
                 .click();
@@ -290,6 +367,28 @@ test(
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
+            const savedToast = page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Library selections saved.' });
+            await savedToast.waitFor();
+            assert.equal(await savedToast.count(), 1);
+            assert.equal(
+                await albumHero
+                    .getByRole('button', {
+                        name: 'Remove Album from Library',
+                    })
+                    .evaluate((element) => element === document.activeElement),
+                true,
+            );
+            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({ state: 'hidden' });
+            assert.equal(
+                await albumActions.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
             assert.equal(
                 (await (await page.request.get(`${base}/api/library`)).json())
                     .length,
@@ -362,7 +461,29 @@ test(
                 { timeout: 10_000 },
             );
             await openAlbumMenuItem(page, 'Refresh album metadata');
-            await page.getByText('Catalog metadata refreshed.').waitFor();
+            const refreshToast = page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Catalog metadata refreshed.' });
+            await refreshToast.waitFor();
+            const previouslyFocused = await page.evaluateHandle(
+                () => document.activeElement,
+            );
+            const dismissToast = refreshToast.getByRole('button', {
+                name: 'Dismiss notification',
+            });
+            await dismissToast.focus();
+            await dismissToast.click();
+            await page.waitForFunction(
+                (element) => document.activeElement === element,
+                previouslyFocused,
+            );
+            assert.equal(
+                await previouslyFocused.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
+            await previouslyFocused.dispose();
             await refreshedArtwork;
             await page.unroute(artworkRoute);
             await page.unroute('**/api/albums/*/refresh');
@@ -529,6 +650,16 @@ test(
                 .getByRole('alert')
                 .filter({ hasText: 'Storage unavailable.' })
                 .waitFor();
+            await page
+                .locator('[data-toast-kind="error"]')
+                .filter({ hasText: 'Selections could not be saved.' })
+                .waitFor();
+            assert.equal(
+                await dialog
+                    .getByRole('button', { name: 'Save selections' })
+                    .isEnabled(),
+                true,
+            );
             assert.equal(
                 (await (await page.request.get(`${base}/api/wishlist`)).json())
                     .length,
@@ -545,7 +676,10 @@ test(
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
-            await page.getByText('Library selections saved.').waitFor();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Library selections saved.' })
+                .waitFor();
             const confirmedWishes = await (
                 await page.request.get(`${base}/api/wishlist`)
             ).json();
@@ -592,7 +726,8 @@ test(
                 })
                 .click();
             await page
-                .getByText('Standard Edition removed from Library.')
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Standard Edition removed from Library.' })
                 .waitFor();
             assert.match(removalWarning, /cached artwork (?:will )?remain/i);
             assert.match(removalWarning, /collection metadata/i);
@@ -653,7 +788,10 @@ test(
             await page
                 .getByRole('button', { name: 'Remove Album from Library' })
                 .click();
-            await page.getByText('this Album removed from Library.').waitFor();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'this Album removed from Library.' })
+                .waitFor();
             assert.deepEqual(
                 await (await page.request.get(`${base}/api/library`)).json(),
                 [],
@@ -669,6 +807,84 @@ test(
             await page
                 .getByRole('link', { name: 'Wishlist', description: '1 album' })
                 .waitFor();
+
+            await page.unroute(releasesRoute);
+            let assigned = false;
+            const releaseId = '00000000-0000-4000-8000-000000000022';
+            await page.route(releasesRoute, (route) =>
+                route.fulfill({
+                    json: {
+                        releases: [
+                            {
+                                id: releaseId,
+                                title: 'Retryable release',
+                                status: 'Official',
+                                date: '2000-10-02',
+                                country: 'GB',
+                                formats: ['cd'],
+                                uncertain: false,
+                                editionId: null,
+                                standard: assigned,
+                            },
+                        ],
+                        nextOffset: null,
+                        incomplete: false,
+                        fresh: true,
+                    },
+                }),
+            );
+            await page.reload();
+            const releases = page.getByRole('region', { name: 'Releases' });
+            const release = releases
+                .locator('.edition-editor')
+                .filter({ hasText: 'Retryable release' });
+            const editionSelect = release.getByLabel('Edition');
+            await editionSelect.waitFor();
+            let assignmentAttempts = 0;
+            const editionsRoute = `**/api/albums/${id}/editions`;
+            await page.route(editionsRoute, async (route) => {
+                if (route.request().method() !== 'POST') {
+                    await route.continue();
+                    return;
+                }
+                assignmentAttempts += 1;
+                if (assignmentAttempts === 1) {
+                    await route.fulfill({
+                        status: 503,
+                        json: { error: 'Storage unavailable.' },
+                    });
+                    return;
+                }
+                assigned = true;
+                await route.fulfill({
+                    json: {
+                        id: releaseId,
+                        title: 'Retryable release',
+                        status: 'Official',
+                        date: '2000-10-02',
+                        country: 'GB',
+                        formats: ['cd'],
+                        uncertain: false,
+                        editionId: null,
+                        standard: true,
+                    },
+                });
+            });
+            await editionSelect.selectOption('standard');
+            await releases
+                .getByRole('alert')
+                .filter({ hasText: 'Storage unavailable.' })
+                .waitFor();
+            await releases
+                .getByRole('button', { name: 'Retry assignment' })
+                .click();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Release assignment updated.' })
+                .waitFor();
+            assert.equal(assignmentAttempts, 2);
+            assert.equal(await editionSelect.inputValue(), 'standard');
+            await page.unroute(editionsRoute);
         } finally {
             await browser?.close();
             if (child.exitCode === null) {
