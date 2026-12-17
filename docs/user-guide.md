@@ -7,8 +7,9 @@ result type remains available when the other search fails; retries and
 pagination are independent. Open an Album result and choose Editions before
 saving Library or Wishlist selections.
 The standard Edition appears first, followed by named Editions alphabetically.
-Add a named Edition manually when the catalog is incomplete. Selection changes
-are not recorded until **Save selections** is pressed.
+Choose **Add edition** beside the Editions heading to add a named Edition when
+the catalog is incomplete. Selection changes are not recorded until
+**Save selections** is pressed.
 
 For an unspecified Release, select at least one Library Format; each selected
 Format creates one Copy. Wishlist Formats are optional: an empty selection means
@@ -20,6 +21,18 @@ those with unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 
+Use the Format segments and search field on the Library and Wishlist pages to
+find matching entries. Search checks Album title, Artist, and Edition name;
+matching an Album or Artist includes all its matching Editions. An any-Format
+Wishlist entry matches every specific Format. Sort by Album title, Artist, or
+date added; date sorting uses the newest matching entry for each Album and puts
+undated entries last. The URL keeps these choices when you reload or return
+from an Album, and the total Album count is not changed by filters.
+
+New Copies and Wishlist selections record when they were added. Editing an
+existing entry preserves its date; removing it and adding it again records a
+new date. Older entries without a recorded date remain undated.
+
 Wishlist entries remain independent of ownership, including for owned formats.
 When adding to the Library, optionally remove a matching Edition or exact
 Release wish. Existing multiple Copies are disclosed and preserved by ordinary
@@ -30,7 +43,9 @@ Album and Edition Library and Wishlist controls show aggregate membership.
 An inactive control opens the selection editor; an active control removes only
 that list at the indicated scope, after confirmation. Use the three-dot actions
 to edit selections or choose exact Releases without removing the whole scope.
-Unclassified Releases are available in the Album editor.
+Unclassified Releases are available in the Album editor. An Edition's actions
+also list its associated catalog Releases; Editions themselves do not have a
+MusicBrainz identity.
 
 Named Editions can be created without selecting a Release and saved with
 independent Formats. Names are unique within each album, ignoring case and
@@ -48,6 +63,9 @@ Discographies load automatically, indicate when results are incomplete, and
 sort by release year.
 
 Saved album details and formats remain available when MusicBrainz is offline.
+Use the Artist, Album, Release, or Edition three-dot menu to open the
+corresponding MusicBrainz entry in a new tab; an Edition menu links only its
+associated Releases.
 Unsaved cover art is requested directly from the Cover Art Archive by the
 browser. Artwork successfully retrieved for saved albums is stored in SQLite
 and remains available offline. Edition artwork uses an associated Release when
@@ -57,11 +75,12 @@ retains cached artwork.
 Opening an album starts Release discovery without adding it to either list.
 Cached and incremental results remain usable while discovery continues;
 completed discovery is fresh for 30 days. Incomplete or failed discovery can
-be retried without losing shown results. The Release refresh icon forces a
-new discovery without refreshing unrelated metadata.
+be retried without losing shown results. From the Album actions menu, **Refresh
+releases** forces a new discovery without refreshing album metadata.
 
-For a saved album, **Refresh catalog metadata** separately updates saved source
-details and artwork. Refresh preserves personal Edition names, Release
+For a saved album, **Refresh album metadata** separately updates saved source
+details and artwork. The refresh actions are distinct and available in the
+Album actions menu. Metadata refresh preserves personal Edition names, Release
 assignments, ownership, and wishes. Previously saved information remains
 available offline.
 

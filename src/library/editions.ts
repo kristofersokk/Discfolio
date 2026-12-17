@@ -129,6 +129,14 @@ export async function createNamedEdition(
                         change.list === 'library' ? change.formats : null,
                     wishlistFormats:
                         change.list === 'wishlist' ? change.formats : null,
+                    libraryDateAdded:
+                        change.list === 'library'
+                            ? new Date().toISOString()
+                            : null,
+                    wishlistDateAdded:
+                        change.list === 'wishlist'
+                            ? new Date().toISOString()
+                            : null,
                     catalogFormats: [],
                 });
                 em.persist(edition);
@@ -543,12 +551,20 @@ export async function updateNamedEdition(
                         await em.flush();
                         return null;
                     }
-                    if (change.list === 'library')
+                    if (change.list === 'library') {
                         edition.libraryFormats = null;
-                    else edition.wishlistFormats = null;
+                        edition.libraryDateAdded = null;
+                    } else {
+                        edition.wishlistFormats = null;
+                        edition.wishlistDateAdded = null;
+                    }
                 } else if (change.list === 'library') {
+                    if (edition.libraryFormats == null)
+                        edition.libraryDateAdded = new Date().toISOString();
                     edition.libraryFormats = change.formats;
                 } else {
+                    if (edition.wishlistFormats == null)
+                        edition.wishlistDateAdded = new Date().toISOString();
                     edition.wishlistFormats = change.formats;
                 }
                 await em.flush();

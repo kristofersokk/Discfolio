@@ -28,6 +28,9 @@ Catalog Release Formats remain independent of owned Copies. Migration
 them from saved Albums so artwork remains available after collection removal.
 Existing Library and Wishlist entries are shown in the editor and move to the
 normalized tables only when their list is explicitly saved.
+Migration `013-collection-entry-dates` adds nullable addition dates to Library
+and Wishlist entries. Existing rows remain undated; the migration does not
+infer dates from Album or Release metadata.
 
 ## Creating and applying migrations
 

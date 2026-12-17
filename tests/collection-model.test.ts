@@ -334,6 +334,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             'edition_id',
             'release_id',
             'format',
+            'date_added',
         ]);
         const wishColumns = await connection.execute(
             'pragma table_info(wishlist_selections)',
@@ -344,6 +345,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             'edition_id',
             'release_id',
             'formats',
+            'date_added',
         ]);
 
         const albumColumns = await connection.execute(

@@ -8,8 +8,13 @@
   provenance; tickets 10 and 11 extend Discogs collection persistence and safe
   cross-source reconciliation. Ticket 12 requires Release browsing and detail
   support from ticket 04.
+- Ticket 03 is resolved in commits `e9a0f0e`, `52903b6`, and `b035fde`; Library
+  and Wishlist support Format/text filters, title/Artist/date sorting, and durable
+  entry dates.
 - Ticket 08 is resolved in commits `92d5ace` and `a6cc161`; provider-neutral
   metadata updates support Discogs values while ticket 09 owns Discogs discovery.
+- Ticket 05 is resolved in commit `40a94f8`; Album and Edition actions use
+  contextual menus, with associated Release links limited to certain matches.
 - Ticket status and blockers are authoritative; start with the first unblocked,
   unclaimed ticket in issue order.
 - Update directly affected project documentation, including conflicting
@@ -23,9 +28,9 @@
 | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | resolved        |
 | [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | claimed         |
-| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | claimed         |
+| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | resolved        |
 | [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
-| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | claimed         |
+| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved        |
 | [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | resolved        |
 | [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | claimed         |
 | [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved        |
