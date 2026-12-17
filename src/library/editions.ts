@@ -22,6 +22,15 @@ import {
     type OwnedFormat,
 } from './schemas.ts';
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
+import {
+    albumMetadataFields,
+    getDisplayedMetadataEntry,
+    mergeSourceIdentifier,
+    metadataProvenance,
+    mergeMetadataValues,
+    newSavedAlbumData,
+    releaseMetadataFields,
+} from './metadata.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
 
 async function withDatabase<T>(
@@ -54,6 +63,10 @@ export async function listNamedEditions(id: string): Promise<{
                       year: album.year ?? null,
                       credits: album.credits,
                       catalogFormats: album.catalogFormats,
+                      metadataSources: metadataProvenance(
+                          album.metadataValues,
+                          albumMetadataFields,
+                      ),
                   }
                 : null,
             editions: editions.map(
@@ -93,7 +106,7 @@ export async function createNamedEdition(
                 const albums = em.getRepository(AlbumEntity);
                 let album = await albums.findOne({ id });
                 if (!album && catalogAlbum) {
-                    album = albums.create(catalogAlbum);
+                    album = albums.create(newSavedAlbumData(catalogAlbum));
                     em.persist(album);
                 }
 
@@ -168,7 +181,7 @@ export async function listCatalogReleases(
             const albums = em.getRepository(AlbumEntity);
             let album = await albums.findOne({ id: albumId });
             if (!album && catalogAlbum) {
-                album = albums.create(catalogAlbum);
+                album = albums.create(newSavedAlbumData(catalogAlbum));
                 em.persist(album);
             }
             if (!album)
@@ -215,23 +228,117 @@ export async function listCatalogReleases(
                             editionId = suggested?.id ?? null;
                         }
                     }
-                    const { formatsKnown: _formatsKnown, ...metadata } =
-                        release;
+                    const metadataValues = mergeMetadataValues(
+                        {},
+                        {
+                            title: release.title,
+                            status: release.status ?? undefined,
+                            date: release.date ?? undefined,
+                            country: release.country ?? undefined,
+                            formats:
+                                release.formats.length > 0 ||
+                                release.formatsKnown
+                                    ? release.formats
+                                    : undefined,
+                        },
+                        'musicbrainz',
+                    );
                     stored = releases.create({
-                        ...metadata,
+                        id: release.id,
+                        title: release.title,
+                        status: release.status,
+                        date: release.date,
+                        country: release.country,
+                        formats: release.formats,
+                        uncertain: release.uncertain,
                         album,
                         editionId,
                         standard,
+                        metadataValues,
+                        sourceIds: { musicbrainz: release.id },
                     });
                     em.persist(stored);
                 } else if (refresh) {
-                    if (release.title.trim()) stored.title = release.title;
-                    stored.status = release.status ?? stored.status;
-                    stored.date = release.date ?? stored.date;
-                    stored.country = release.country ?? stored.country;
-                    stored.formats = release.formatsKnown
+                    const existingMusicBrainzFormats =
+                        stored.metadataValues.formats?.musicbrainz;
+                    const previousFormats = Array.isArray(
+                        existingMusicBrainzFormats,
+                    )
+                        ? existingMusicBrainzFormats.filter(
+                              (format): format is OwnedFormat =>
+                                  format === 'vinyl' ||
+                                  format === 'cd' ||
+                                  format === 'digital' ||
+                                  format === 'cassette',
+                          )
+                        : [];
+                    const updatedFormats = release.formatsKnown
                         ? release.formats
-                        : [...new Set([...stored.formats, ...release.formats])];
+                        : [
+                              ...new Set([
+                                  ...previousFormats,
+                                  ...release.formats,
+                              ]),
+                          ];
+                    stored.metadataValues = mergeMetadataValues(
+                        stored.metadataValues,
+                        {
+                            title: release.title.trim()
+                                ? release.title
+                                : undefined,
+                            status: release.status ?? undefined,
+                            date: release.date ?? undefined,
+                            country: release.country ?? undefined,
+                            formats:
+                                release.formatsKnown ||
+                                release.formats.length > 0
+                                    ? updatedFormats
+                                    : undefined,
+                        },
+                        'musicbrainz',
+                    );
+                    stored.sourceIds = mergeSourceIdentifier(
+                        stored.sourceIds,
+                        'musicbrainz',
+                        release.id,
+                    );
+                    const title = getDisplayedMetadataEntry(
+                        stored.metadataValues,
+                        'title',
+                    );
+                    const status = getDisplayedMetadataEntry(
+                        stored.metadataValues,
+                        'status',
+                    );
+                    const date = getDisplayedMetadataEntry(
+                        stored.metadataValues,
+                        'date',
+                    );
+                    const country = getDisplayedMetadataEntry(
+                        stored.metadataValues,
+                        'country',
+                    );
+                    const formats = getDisplayedMetadataEntry(
+                        stored.metadataValues,
+                        'formats',
+                    );
+                    if (typeof title?.value === 'string')
+                        stored.title = title.value;
+                    if (typeof status?.value === 'string')
+                        stored.status = status.value;
+                    if (typeof date?.value === 'string')
+                        stored.date = date.value;
+                    if (typeof country?.value === 'string')
+                        stored.country = country.value;
+                    if (Array.isArray(formats?.value)) {
+                        stored.formats = formats.value.filter(
+                            (format): format is OwnedFormat =>
+                                format === 'vinyl' ||
+                                format === 'cd' ||
+                                format === 'digital' ||
+                                format === 'cassette',
+                        );
+                    }
                     if (release.status !== null)
                         stored.uncertain = release.uncertain;
                 }
@@ -245,6 +352,10 @@ export async function listCatalogReleases(
                     uncertain: stored.uncertain ?? true,
                     editionId: stored.editionId ?? null,
                     standard: stored.standard ?? false,
+                    metadataSources: metadataProvenance(
+                        stored.metadataValues,
+                        releaseMetadataFields,
+                    ),
                 });
             }
             await em.flush();
@@ -304,6 +415,10 @@ export async function listCachedCatalogReleases(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
+                metadataSources: metadataProvenance(
+                    release.metadataValues,
+                    releaseMetadataFields,
+                ),
             })),
             nextOffset: stored.length === 25 ? offset + 25 : null,
             incomplete: true,
@@ -375,6 +490,10 @@ export async function assignCatalogRelease(
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
+                metadataSources: metadataProvenance(
+                    release.metadataValues,
+                    releaseMetadataFields,
+                ),
             };
         }),
     );
