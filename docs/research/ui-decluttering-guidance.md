@@ -64,24 +64,45 @@ WCAG statements above cite the corresponding WCAG 2.2 understanding pages and di
 ## Sources
 
 [^1]: Nielsen Norman Group, [Usability Criteria for Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/), December 2006.
+
 [^2]: Nielsen Norman Group, [Characteristics of Minimalism](https://www.nngroup.com/articles/characteristics-minimalism/), July 2015.
+
 [^3]: Nielsen Norman Group, [Flat UI Elements Attract Less Attention and Cause Uncertainty](https://www.nngroup.com/articles/flat-ui-less-attention-cause-uncertainty/), September 2017.
+
 [^4]: Nielsen Norman Group, [Hamburger Menus and Hidden Navigation Hurt UX Metrics](https://www.nngroup.com/articles/hamburger-menus/), June 2016.
+
 [^5]: Nielsen Norman Group, [Hidden Navigation Methodology](https://www.nngroup.com/articles/hidden-navigation-methodology/), June 2016.
+
 [^6]: GOV.UK Design System, [Details: when not to use this component](https://design-system.service.gov.uk/components/details/#when-not-to-use-this-component); [Accordion: when not to use this component](https://design-system.service.gov.uk/components/accordion/#when-not-to-use-this-component).
+
 [^7]: IBM Carbon Design System, [Designing with space](https://www.carbondesignsystem.com/building-blocks/foundations/spacing/overview#designing-with-space), updated September 30, 2026.
+
 [^8]: W3C WAI, [Understanding WCAG 2.2: Reflow (1.4.10)](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+
 [^9]: GOV.UK Service Manual, [Structuring forms](https://www.gov.uk/service-manual/design/form-structure), updated August 7, 2018.
+
 [^10]: GOV.UK Design System, [Radios: how it works](https://design-system.service.gov.uk/components/radios/#how-it-works).
+
 [^11]: Scheibehenne, Greifeneder, and Todd, [Can There Ever Be Too Many Options? A Meta-Analytic Review of Choice Overload](https://doi.org/10.1086/651235), Journal of Consumer Research, 2010. The publisher page was inaccessible during research; bibliographic details were confirmed via Crossref, but substantive claims were not independently verified.
+
 [^12]: IBM Carbon Design System, [Types of empty states](https://www.carbondesignsystem.com/building-blocks/core/patterns/empty-states#types-of-empty-states), updated August 11, 2026.
+
 [^13]: Nielsen Norman Group, [Empty State Interface Design](https://www.nngroup.com/articles/empty-state-interface-design/), September 2021.
+
 [^14]: W3C WAI, [Understanding WCAG 2.2: Status Messages (4.1.3)](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
+
 [^15]: W3C, [WCAG 2.2: Layers of Guidance](https://www.w3.org/TR/WCAG22/#wcag-2-layers-of-guidance).
+
 [^16]: W3C, [Making Content Usable for People with Cognitive and Learning Disabilities](https://www.w3.org/TR/coga-usable/), April 29, 2021.
+
 [^17]: W3C WAI, [Understanding Contrast Minimum (1.4.3)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [Non-text Contrast (1.4.11)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+
 [^18]: W3C WAI, [Understanding Target Size (Minimum) (2.5.8)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+
 [^19]: W3C WAI, [Understanding Labels or Instructions (3.3.2)](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html) and [Keyboard (2.1.1)](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html).
+
 [^20]: W3C WAI, [Understanding Focus Visible (2.4.7)](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html).
+
 [^21]: W3C WAI, [Understanding Content on Hover or Focus (1.4.13)](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html).
+
 [^22]: W3C WAI, [Understanding Text Spacing (1.4.12)](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html).
