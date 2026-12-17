@@ -135,6 +135,10 @@ export const metadataProvenanceSchema = z.record(
     z.string(),
     metadataSourceSchema,
 );
+export const metadataValuesSchema = z.record(
+    z.string(),
+    z.partialRecord(metadataSourceSchema, z.json()),
+);
 
 export const albumMetadataSchema = z.object({
     id: albumIdSchema,
@@ -143,6 +147,7 @@ export const albumMetadataSchema = z.object({
     year: z.string().nullable(),
     credits: z.array(artistCreditSchema),
     metadataSources: metadataProvenanceSchema.optional(),
+    metadataValues: metadataValuesSchema.optional(),
 });
 
 export const editionSelectionsChangeSchema = z

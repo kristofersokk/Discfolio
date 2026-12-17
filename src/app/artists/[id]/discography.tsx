@@ -490,6 +490,36 @@ export function ArtistDiscography({ id }: { id: string }) {
                         <h1>{data.artist.name}</h1>
                         <CatalogSourceMenu
                             label={`Artist actions for ${data.artist.name}`}
+                            metadata={{
+                                title: 'Artist metadata',
+                                values: {
+                                    Name: { musicbrainz: data.artist.name },
+                                    ...(data.artist.disambiguation
+                                        ? {
+                                              Disambiguation: {
+                                                  musicbrainz:
+                                                      data.artist
+                                                          .disambiguation,
+                                              },
+                                          }
+                                        : {}),
+                                    ...(data.artist.type
+                                        ? {
+                                              Type: {
+                                                  musicbrainz: data.artist.type,
+                                              },
+                                          }
+                                        : {}),
+                                    ...(data.artist.country
+                                        ? {
+                                              Country: {
+                                                  musicbrainz:
+                                                      data.artist.country,
+                                              },
+                                          }
+                                        : {}),
+                                },
+                            }}
                             actions={[
                                 {
                                     label: 'View Artist in MusicBrainz',

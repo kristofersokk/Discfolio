@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { namedEditionsResponseSchema } from '../src/library/schemas.ts';
 import {
     getDisplayedMetadataEntry,
     mergeMetadataValues,
@@ -9,6 +10,26 @@ import {
     type MetadataOwnedFormat,
     type MetadataValues,
 } from '../src/library/metadata.ts';
+
+test('Album detail response retains conflicting source values', () => {
+    const result = namedEditionsResponseSchema.parse({
+        album: {
+            id: '00000000-0000-4000-8000-000000000008',
+            title: 'My title',
+            artist: 'Artist',
+            year: null,
+            credits: [],
+            metadataValues: {
+                title: { user: 'My title', musicbrainz: 'Catalog title' },
+            },
+        },
+        editions: [],
+    });
+    assert.deepEqual(result.album?.metadataValues?.title, {
+        user: 'My title',
+        musicbrainz: 'Catalog title',
+    });
+});
 
 test('MusicBrainz is displayed before Discogs while retaining both source values', () => {
     const musicBrainz = mergeMetadataValues(

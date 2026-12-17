@@ -62,6 +62,7 @@ export async function listNamedEditions(id: string): Promise<{
                       year: album.year ?? null,
                       credits: album.credits,
                       catalogFormats: album.catalogFormats,
+                      metadataValues: album.metadataValues,
                       metadataSources: metadataProvenance(
                           album.metadataValues,
                           albumMetadataFields,
