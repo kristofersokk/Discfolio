@@ -929,6 +929,12 @@ h2 {
     margin: 0;
     overflow-wrap: anywhere;
 }
+.edition-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
 .edition-cards .album-art {
     margin: 0;
     width: 100%;
