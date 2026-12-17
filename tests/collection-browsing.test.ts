@@ -213,4 +213,9 @@ test('browse state round-trips through shareable query parameters and rejects in
         ),
         { format: 'all', query: '', sort: 'title' },
     );
+    assert.equal(
+        parseCollectionBrowseState(new URLSearchParams(`q=${'x'.repeat(501)}`))
+            .query,
+        '',
+    );
 });

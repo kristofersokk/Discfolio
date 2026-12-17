@@ -1,7 +1,18 @@
+import { z } from 'zod';
 import { ownedFormatSchema, type OwnedFormat } from './schemas.ts';
 
-export type CollectionFormatFilter = 'all' | 'unknown' | OwnedFormat;
-export type CollectionSort = 'title' | 'artist' | 'dateAdded';
+const collectionFormatFilterSchema = z
+    .union([z.literal('all'), z.literal('unknown'), ownedFormatSchema])
+    .catch('all');
+const collectionQuerySchema = z.string().max(500).catch('');
+const collectionSortSchema = z
+    .enum(['title', 'artist', 'dateAdded'])
+    .catch('title');
+
+export type CollectionFormatFilter = z.infer<
+    typeof collectionFormatFilterSchema
+>;
+export type CollectionSort = z.infer<typeof collectionSortSchema>;
 export type CollectionList = 'library' | 'wishlist';
 
 export type CollectionBrowseState = {
@@ -37,20 +48,15 @@ export function parseCollectionBrowseState(
               ? value[0]
               : undefined;
     };
-    const rawFormat = get('format');
+    const parsedFormat = collectionFormatFilterSchema.parse(get('format'));
     const format: CollectionFormatFilter =
-        rawFormat === 'unknown' && list === 'library'
-            ? rawFormat
-            : rawFormat && ownedFormatSchema.safeParse(rawFormat).success
-              ? ownedFormatSchema.parse(rawFormat)
-              : 'all';
-    const rawSort = get('sort');
-    const sort: CollectionSort =
-        rawSort === 'artist' || rawSort === 'dateAdded' ? rawSort : 'title';
+        parsedFormat === 'unknown' && list === 'wishlist'
+            ? 'all'
+            : parsedFormat;
     return {
         format,
-        query: get('q') ?? '',
-        sort,
+        query: collectionQuerySchema.parse(get('q')),
+        sort: collectionSortSchema.parse(get('sort')),
     };
 }
 
