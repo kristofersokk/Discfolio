@@ -99,6 +99,18 @@ These conventions apply when the planned integration is implemented.
 - Place links to external services in a three-dot menu rather than displaying
   them as standalone links. Keep ordinary in-app navigation accessible.
 
+## Theme and components
+
+- Use the semantic color utilities defined in `src/app/theme.css`, such as
+  `bg-background`, `bg-surface`, `bg-muted`, `text-foreground`,
+  `text-muted-foreground`, `text-brand`, and `border-border`.
+- Add UI components with `npx shadcn@latest add <component>`. Generated source
+  lives in `src/components/ui` and is maintained in this repository; review
+  generated source and theme changes before accepting them.
+- Use the shared class-merging helper in `src/lib/utils.ts`.
+- The `font-sans` utility uses Inter, downloaded at build time and self-hosted
+  through Next.js. Building requires access to Google Fonts.
+
 ## Image analysis
 
 - Perform image analysis locally, without sending images to external analysis
@@ -128,8 +140,8 @@ These conventions apply when the planned integration is implemented.
   `src/db/config.ts`, and use repositories on the Node.js server.
 - Generate and review migrations for schema changes, commit them with the
   related code, and test supported upgrades against representative existing data.
-  Migrations are applied explicitly, not automatically at startup; see the
-  [README](../README.md#database-schema) for commands.
+  Docker applies pending migrations before startup; local `npm start` and
+  `npm run dev` do not. See the [database guide](database.md) for commands.
 - Keep migrations append-only: never modify or delete an existing migration
   file. Add a new migration for every schema or data change, including fixes
   to earlier migrations. Document breaking changes and their impact on

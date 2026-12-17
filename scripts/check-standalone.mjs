@@ -1,25 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
-import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
-import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
-import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
-import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
-import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
-import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
-import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
-import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
-import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
-import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
-
 const id = '00000000-0000-0000-0000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
 const pixel = Buffer.from(
@@ -67,69 +53,19 @@ async function stop() {
 }
 
 try {
-    const orm = await MikroORM.init({
-        ...createDatabaseConfig(directory),
-        migrations: {
-            snapshot: false,
-            migrationsList: [
-                {
-                    name: '001-create-library',
-                    class: Migration001CreateLibrary,
-                },
-                {
-                    name: '002-create-wishlist',
-                    class: Migration002CreateWishlist,
-                },
-                {
-                    name: '003-create-named-editions',
-                    class: Migration003CreateNamedEditions,
-                },
-                {
-                    name: '004-add-format-evidence',
-                    class: Migration004AddFormatEvidence,
-                },
-                {
-                    name: '005-catalog-releases',
-                    class: Migration005CatalogReleases,
-                },
-                {
-                    name: '006-cache-artwork',
-                    class: Migration006CacheArtwork,
-                },
-                {
-                    name: '007-save-album-eligibility',
-                    class: Migration007SaveAlbumEligibility,
-                },
-                {
-                    name: '008-bind-refresh-progress',
-                    class: Migration008BindRefreshProgress,
-                },
-                {
-                    name: '009-create-edition-collection-model',
-                    class: Migration009CreateEditionCollectionModel,
-                },
-                {
-                    name: '010-release-discovery-freshness',
-                    class: Migration010ReleaseDiscoveryFreshness,
-                },
-                {
-                    name: '011-persist-artwork-independently',
-                    class: Migration011PersistArtworkIndependently,
-                },
-            ],
-        },
-    });
-    try {
-        await orm.migrator.up();
-    } finally {
-        await orm.close();
-    }
     const catalogPort = await listen(catalog);
     const probe = createServer();
     const port = await listen(probe);
     await close(probe);
     const base = `http://127.0.0.1:${port}`;
     const standalone = resolve('.next', 'standalone');
+    cpSync('migrations', join(standalone, 'migrations'), { recursive: true });
+    cpSync('src/db', join(standalone, 'src', 'db'), { recursive: true });
+    mkdirSync(join(standalone, 'scripts'), { recursive: true });
+    cpSync(
+        'scripts/start-standalone.mjs',
+        join(standalone, 'scripts', 'start-standalone.mjs'),
+    );
     for (const suffix of ['', '-wal', '-shm', '-journal']) {
         assert.equal(
             existsSync(join(standalone, '.data', `discfolio.sqlite${suffix}`)),
@@ -138,7 +74,7 @@ try {
         );
     }
     async function start() {
-        child = spawn(process.execPath, ['server.js'], {
+        child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
             cwd: standalone,
             env: {
                 ...process.env,

@@ -21,15 +21,16 @@ when the system changes; record significant rationale separately in
 - MikroORM repositories store saved album metadata, album artist credits, and
   independent owned and desired formats for the standard and named editions.
   Confirmed album eligibility evidence is retained for offline artist pages;
-  unknown catalog status is not treated as proof of ineligibility. Reviewed
-  migrations are applied explicitly; saved details and entries are usable
-  offline.
+  unknown catalog status is not treated as proof of ineligibility. Docker
+  applies pending migrations before application startup; saved details and
+  entries are usable offline.
 - Explicit metadata refresh proceeds in resumable batches and preserves
   collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs
   the application with a persistent volume for its configuration directory.
 
-See the [README](../README.md) for setup, paths, and operating instructions.
+See the [local development](development.md) and [Docker deployment](deployment.md)
+guides for setup and operating instructions.
 
 ## Open design questions
 
