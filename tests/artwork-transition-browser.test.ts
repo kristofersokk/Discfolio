@@ -5,7 +5,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
+
+async function openAlbumMenuItem(page: Page, name: string) {
+    await page.getByLabel('Album actions').click();
+    await page.getByRole('menuitem', { name }).click();
+}
 
 test(
     'the clicked Album artwork participates in navigation to its detail',
@@ -282,9 +287,7 @@ test(
                     request.resourceType() === 'fetch'
                 );
             });
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             await refreshArtwork;
             assert.equal(
                 await page
@@ -316,9 +319,7 @@ test(
                         '.album-detail .album-art-image.is-leaving',
                     ),
             );
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             await page
                 .locator('.album-detail .album-hero')
                 .getByRole('alert')
@@ -364,9 +365,7 @@ test(
             );
             await dialog.waitFor({ state: 'detached' });
             await page.emulateMedia({ reducedMotion: 'reduce' });
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             const currentArtwork = page.locator(
                 '.album-hero .album-art-image:not(.album-art-preload)',
             );
@@ -380,9 +379,7 @@ test(
             const previousReducedMotionArtwork =
                 await currentArtwork.getAttribute('src');
             assert.ok(previousReducedMotionArtwork);
-            await page
-                .getByRole('button', { name: 'Refresh catalog metadata' })
-                .click();
+            await openAlbumMenuItem(page, 'Refresh album metadata');
             await page.waitForFunction((previous) => {
                 const image = document.querySelector<HTMLImageElement>(
                     '.album-hero .album-art-image:not(.album-art-preload)',
