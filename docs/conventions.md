@@ -111,6 +111,10 @@ These conventions apply when the planned integration is implemented.
   accessibility; preserve meaningful choices, context, and recovery.
 - Use progressive disclosure for genuinely secondary information, not to hide
   content most users need. Keep controls recognizable and their outcomes clear.
+- Every new view must be reachable from the synthetic-data demo at `/demo`.
+  Add representative fixtures and a link from that page when introducing a
+  view or a materially different view state. Start the isolated demo with
+  `npm run demo`.
 - See the research on [modern UI, accessibility, and UX](research/modern-web-ui-style-trends-accessibility-and-ux-re.md),
   [decluttering](research/ui-decluttering-guidance.md), and
   [task flows, visual clarity, and action priority](research/task-flows-visual-clarity-and-action-prioritization.md).
