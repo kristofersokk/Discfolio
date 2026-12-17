@@ -1,5 +1,6 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
+import type { MetadataValues, SourceIdentifiers } from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
 export const AlbumEntity = defineEntity({
@@ -12,6 +13,8 @@ export const AlbumEntity = defineEntity({
         year: p.string().nullable(),
         credits: p.json<z.infer<typeof artistCreditSchema>[]>(),
         catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
+        metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
+        sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
     },
 });
 
@@ -21,6 +24,7 @@ export const StandardEditionEntity = defineEntity({
     properties: {
         album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
         formats: p.json<OwnedFormat[]>(),
+        dateAdded: p.string().nullable(),
     },
 });
 
@@ -30,6 +34,7 @@ export const WishlistEntryEntity = defineEntity({
     properties: {
         album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
         formats: p.json<OwnedFormat[]>(),
+        dateAdded: p.string().nullable(),
     },
 });
 
@@ -44,6 +49,8 @@ export const NamedEditionEntity = defineEntity({
         normalizedName: p.string(),
         libraryFormats: p.json<OwnedFormat[]>().nullable(),
         wishlistFormats: p.json<OwnedFormat[]>().nullable(),
+        libraryDateAdded: p.string().nullable(),
+        wishlistDateAdded: p.string().nullable(),
         catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
@@ -66,6 +73,8 @@ export const CatalogReleaseEntity = defineEntity({
         uncertain: p.boolean().defaultRaw('1'),
         editionId: p.string().nullable(),
         standard: p.boolean().defaultRaw('0'),
+        metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
+        sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
     },
 });
 
@@ -93,6 +102,7 @@ export const CopyEntity = defineEntity({
         release: () =>
             p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
         format: p.string().nullable(),
+        dateAdded: p.string().nullable(),
     },
 });
 
@@ -107,6 +117,7 @@ export const WishlistSelectionEntity = defineEntity({
         release: () =>
             p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
         formats: p.json<OwnedFormat[]>(),
+        dateAdded: p.string().nullable(),
     },
 });
 

@@ -5,6 +5,14 @@ import {
     offsetSchema,
 } from './schemas.ts';
 import type { z } from 'zod';
+import {
+    albumMetadataFields,
+    metadataProvenance,
+    metadataValuesForAlbum,
+    releaseMetadataFields,
+    mergeMetadataValues,
+    type MetadataProvenance,
+} from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
@@ -25,6 +33,7 @@ export type Album = {
     artist: string;
     year: string | null;
     credits?: z.infer<typeof artistCreditSchema>[];
+    metadataSources?: MetadataProvenance | undefined;
 };
 
 export type AlbumDetail = Album & {
@@ -66,6 +75,7 @@ export type CatalogRelease = {
     country: string | null;
     formats: OwnedFormat[];
     uncertain: boolean;
+    metadataSources?: MetadataProvenance | undefined;
 };
 
 export type CatalogReleasePage = {
@@ -327,7 +337,7 @@ function parseAlbum(group: unknown): Album {
     }
     const date = group['first-release-date'];
     const credits = artistCredits(group['artist-credit']);
-    return {
+    const album = {
         id: group.id.toLowerCase(),
         title: group.title,
         artist: artistCredit(group['artist-credit']),
@@ -336,6 +346,13 @@ function parseAlbum(group: unknown): Album {
                 ? date.slice(0, 4)
                 : null,
         ...(credits.some((credit) => credit.id !== null) ? { credits } : {}),
+    };
+    return {
+        ...album,
+        metadataSources: metadataProvenance(
+            metadataValuesForAlbum(album, 'musicbrainz'),
+            albumMetadataFields,
+        ),
     };
 }
 
@@ -418,7 +435,7 @@ export async function searchReleases(
             }
         }
         const status = typeof value.status === 'string' ? value.status : null;
-        releases.push({
+        const release = {
             id: value.id.toLowerCase(),
             title: value.title,
             status,
@@ -435,6 +452,24 @@ export async function searchReleases(
                         medium.format.trim().length > 0,
                 ),
             uncertain: status !== 'Official',
+        };
+        const metadataValues = mergeMetadataValues(
+            {},
+            {
+                title: release.title,
+                status: release.status ?? undefined,
+                date: release.date ?? undefined,
+                country: release.country ?? undefined,
+                formats: release.formatsKnown ? release.formats : undefined,
+            },
+            'musicbrainz',
+        );
+        releases.push({
+            ...release,
+            metadataSources: metadataProvenance(
+                metadataValues,
+                releaseMetadataFields,
+            ),
         });
     }
     const next = offset + data.releases.length;

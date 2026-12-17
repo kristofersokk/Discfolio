@@ -11,6 +11,14 @@ import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts
 import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
 import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
 import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
+import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
+import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
+import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
+import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
+import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
+import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
+import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
+import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 import { GET, POST } from '../src/app/api/albums/[id]/editions/route.ts';
 import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
 import { createDatabaseConfig } from '../src/db/config.ts';
@@ -75,6 +83,38 @@ test('named editions can be saved without a release and names cannot conflict', 
                     {
                         name: '005-catalog-releases',
                         class: Migration005CatalogReleases,
+                    },
+                    {
+                        name: '006-cache-artwork',
+                        class: Migration006CacheArtwork,
+                    },
+                    {
+                        name: '007-save-album-eligibility',
+                        class: Migration007SaveAlbumEligibility,
+                    },
+                    {
+                        name: '008-bind-refresh-progress',
+                        class: Migration008BindRefreshProgress,
+                    },
+                    {
+                        name: '009-create-edition-collection-model',
+                        class: Migration009CreateEditionCollectionModel,
+                    },
+                    {
+                        name: '010-release-discovery-freshness',
+                        class: Migration010ReleaseDiscoveryFreshness,
+                    },
+                    {
+                        name: '011-persist-artwork-independently',
+                        class: Migration011PersistArtworkIndependently,
+                    },
+                    {
+                        name: '012-preserve-metadata-provenance',
+                        class: Migration012PreserveMetadataProvenance,
+                    },
+                    {
+                        name: '013-collection-entry-dates',
+                        class: Migration013CollectionEntryDates,
                     },
                 ],
             },
