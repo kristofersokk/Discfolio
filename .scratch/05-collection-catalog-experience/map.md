@@ -21,7 +21,7 @@
 
 | Ticket                                                                                                              | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | claimed         |
+| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | resolved        |
 | [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | claimed         |
 | [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | claimed         |
 | [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | claimed         |
