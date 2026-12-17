@@ -23,6 +23,15 @@ http://localhost:47183/api/health. Set `PORT` to override the local default.
 The local database defaults to `.data/discfolio.sqlite`; set
 `DISCFOLIO_CONFIG_DIR` to use another directory.
 
+## Demo mode
+
+Run `npm run demo` to start the application with deterministic
+synthetic collection data and local mock catalog and artwork services. Open the
+printed `/demo` URL to navigate the Library, Wishlist, album details,
+search modes, and artist discography. The preview uses a fresh temporary
+database and removes it when the server exits; it does not use or alter the
+local collection database.
+
 ## Checks and production runs
 
 ```sh
