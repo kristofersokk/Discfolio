@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Navigation } from './navigation';
+import { ToastProvider } from './toasts';
 import './globals.css';
 
 const inter = Inter({
@@ -23,12 +24,14 @@ export default function RootLayout({
                 <a className='skip-link' href='#main-content'>
                     Skip to content
                 </a>
-                <div className='app-shell'>
-                    <Navigation />
-                    <main id='main-content' className='main-content'>
-                        {children}
-                    </main>
-                </div>
+                <ToastProvider>
+                    <div className='app-shell'>
+                        <Navigation />
+                        <main id='main-content' className='main-content'>
+                            {children}
+                        </main>
+                    </div>
+                </ToastProvider>
             </body>
         </html>
     );

@@ -28,6 +28,7 @@ import { requestCollectionCountRefresh } from '../../collection-counts';
 import { readLibraryResponse } from '../../library-response';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
+import { useToasts } from '../../toasts';
 import { compareReleases } from '../../../library/release-order';
 
 type List = 'library' | 'wishlist';
@@ -190,6 +191,7 @@ export function EditionSelections({
     releaseRevision: number;
     onMembershipChange: (hasMembership: boolean) => void;
 }) {
+    const notify = useToasts();
     const [editions, setEditions] = useState<EditionSelection[]>([]);
     const [membership, setMembership] = useState({
         hasLibrary: false,
@@ -203,9 +205,9 @@ export function EditionSelections({
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
     const [name, setName] = useState('');
+    const [errorField, setErrorField] = useState<'name' | null>(null);
     const [busy, setBusy] = useState(false);
     const [statusUnknown, setStatusUnknown] = useState(false);
-    const [message, setMessage] = useState('');
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [savedReleases, setSavedReleases] = useState({
         library: [] as string[],
@@ -218,6 +220,7 @@ export function EditionSelections({
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
+    const nameInput = useRef<HTMLInputElement>(null);
     const dialogTrigger = useRef<HTMLElement | null>(null);
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
@@ -277,18 +280,20 @@ export function EditionSelections({
                     onMembershipChange(data.hasLibrary || data.hasWishlist);
                 }
             } catch (caught) {
-                if (!controller.signal.aborted)
-                    setError(
+                if (!controller.signal.aborted) {
+                    const message =
                         caught instanceof Error
                             ? caught.message
-                            : 'Editions could not be loaded. Please retry.',
-                    );
+                            : 'Editions could not be loaded. Please retry.';
+                    setError(message);
+                    notify(message, 'error');
+                }
             } finally {
                 if (!controller.signal.aborted) setLoading(false);
             }
         })();
         return () => controller.abort();
-    }, [album.id, onMembershipChange, attempt]);
+    }, [album.id, onMembershipChange, attempt, notify]);
 
     useEffect(() => {
         if (!list) return;
@@ -317,18 +322,20 @@ export function EditionSelections({
                     setReleasesIncomplete(incomplete);
                 }
             } catch (caught) {
-                if (!controller.signal.aborted)
-                    setReleaseError(
+                if (!controller.signal.aborted) {
+                    const message =
                         caught instanceof Error
                             ? caught.message
-                            : 'Releases could not be loaded.',
-                    );
+                            : 'Releases could not be loaded.';
+                    setReleaseError(message);
+                    notify(message, 'error');
+                }
             } finally {
                 if (!controller.signal.aborted) setReleaseLoading(false);
             }
         })();
         return () => controller.abort();
-    }, [album.id, list, releaseRevision]);
+    }, [album.id, list, releaseRevision, notify]);
 
     function open(
         next: List,
@@ -347,7 +354,7 @@ export function EditionSelections({
         setInitial(rows);
         setName('');
         setError('');
-        setMessage('');
+        setErrorField(null);
         setList(next);
     }
 
@@ -393,13 +400,14 @@ export function EditionSelections({
             });
             onMembershipChange(data.hasLibrary || data.hasWishlist);
             requestCollectionCountRefresh();
-            setMessage(`${target} removed from ${label}.`);
+            notify(`${target} removed from ${label}.`);
         } catch (caught) {
-            setError(
+            const message =
                 caught instanceof Error
                     ? caught.message
-                    : 'Removal failed. Please retry.',
-            );
+                    : 'Removal failed. Please retry.';
+            setError(message);
+            notify(message, 'error');
         } finally {
             setBusy(false);
         }
@@ -489,15 +497,20 @@ export function EditionSelections({
         )
             return;
         closeDialogAndRestoreFocus();
-        if (!statusUnknown) setError('');
+        if (!statusUnknown) {
+            setError('');
+            setErrorField(null);
+        }
     }
 
     function addEdition() {
         const parsed = editionNameSchema.safeParse(name);
         if (!parsed.success) {
+            setErrorField('name');
             setError(
                 parsed.error.issues[0]?.message ?? 'Enter an Edition name.',
             );
+            nameInput.current?.focus();
             return;
         }
         if (
@@ -508,7 +521,9 @@ export function EditionSelections({
                         normalizeEditionName(parsed.data),
             )
         ) {
+            setErrorField('name');
             setError('An Edition with this name already exists.');
+            nameInput.current?.focus();
             return;
         }
         setDraft((current) =>
@@ -534,12 +549,14 @@ export function EditionSelections({
         );
         setName('');
         setError('');
+        setErrorField(null);
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!list) return;
         if (name.trim()) {
+            setErrorField('name');
             setError('Add the named Edition before saving your selections.');
             return;
         }
@@ -608,10 +625,12 @@ export function EditionSelections({
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
         if (!parsed.success) {
+            setErrorField(name.trim() ? 'name' : null);
             setError(
                 parsed.error.issues[0]?.message ??
                     'Invalid Edition selections.',
             );
+            if (name.trim()) nameInput.current?.focus();
             return;
         }
         const removing = editions.some((edition) => {
@@ -676,9 +695,8 @@ export function EditionSelections({
             onMembershipChange(data.hasLibrary || data.hasWishlist);
             requestCollectionCountRefresh();
             closeDialogAndRestoreFocus();
-            setMessage(
-                `${list === 'library' ? 'Library' : 'Wishlist'} selections saved.`,
-            );
+            const message = `${list === 'library' ? 'Library' : 'Wishlist'} selections saved.`;
+            notify(message);
         } catch (caught) {
             if (
                 parsed.data.selections.some(
@@ -747,22 +765,24 @@ export function EditionSelections({
                         });
                     if (confirmed) {
                         closeDialogAndRestoreFocus();
-                        setMessage('Library selections saved.');
+                        notify('Library selections saved.');
                         return;
                     }
                 } catch {
                     setStatusUnknown(true);
-                    setError(
-                        'Wishlist state could not be confirmed. Reload the page before making changes.',
-                    );
+                    const message =
+                        'Wishlist state could not be confirmed. Reload the page before making changes.';
+                    setError(message);
+                    notify(message, 'error');
                     return;
                 }
             }
-            setError(
+            const message =
                 caught instanceof Error
                     ? caught.message
-                    : 'Selections could not be saved. Please retry.',
-            );
+                    : 'Selections could not be saved. Please retry.';
+            setError(message);
+            notify(message, 'error');
         } finally {
             setBusy(false);
         }
@@ -838,7 +858,11 @@ export function EditionSelections({
                     </div>
                 </div>
             </section>
-            <section className='collection-form' aria-label='Editions'>
+            <section
+                className='collection-form'
+                aria-label='Editions'
+                aria-busy={loading || busy}
+            >
                 <h2>Editions</h2>
                 <div className='edition-cards'>
                     {makeDraft('library', editions, catalog, suggestions).map(
@@ -985,6 +1009,7 @@ export function EditionSelections({
                             }
                             setLoading(true);
                             setError('');
+                            setErrorField(null);
                             setAttempt((value) => value + 1);
                         }}
                     >
@@ -992,7 +1017,6 @@ export function EditionSelections({
                     </button>
                 </div>
             )}
-            {message && <p role='status'>{message}</p>}
             <Dialog.Root
                 open={list !== null}
                 onOpenChange={(openValue) => {
@@ -1004,6 +1028,7 @@ export function EditionSelections({
                     <Dialog.Popup
                         className='format-dialog'
                         finalFocus={dialogTrigger}
+                        aria-busy={busy}
                     >
                         <Dialog.Title>
                             {list === 'library' ? 'Library' : 'Wishlist'}{' '}
@@ -1012,7 +1037,11 @@ export function EditionSelections({
                         <Dialog.Description>
                             Select Editions and save your choices.
                         </Dialog.Description>
-                        <form className='collection-form' onSubmit={save}>
+                        <form
+                            className='collection-form'
+                            aria-busy={busy}
+                            onSubmit={save}
+                        >
                             {list === 'library' && (
                                 <p className='muted'>
                                     Digital means owned or downloaded music, not
@@ -1584,25 +1613,45 @@ export function EditionSelections({
                             ))}
                             {scope === undefined && (
                                 <>
-                                    <label>
-                                        New Edition name{' '}
+                                    <div className='search-field'>
+                                        <label htmlFor='edition-selection-name'>
+                                            New Edition name
+                                        </label>
                                         <input
+                                            ref={nameInput}
+                                            id='edition-selection-name'
+                                            className='dialog-text-input'
                                             value={name}
                                             maxLength={200}
                                             disabled={busy || statusUnknown}
-                                            onChange={(event) =>
-                                                setName(event.target.value)
+                                            aria-invalid={
+                                                errorField === 'name' ||
+                                                undefined
                                             }
+                                            aria-describedby={
+                                                errorField === 'name'
+                                                    ? 'edition-selection-error'
+                                                    : undefined
+                                            }
+                                            onChange={(event) => {
+                                                setName(event.target.value);
+                                                if (errorField === 'name') {
+                                                    setError('');
+                                                    setErrorField(null);
+                                                }
+                                            }}
                                         />
-                                    </label>
-                                    <button
-                                        type='button'
-                                        className='button secondary-button'
-                                        disabled={busy || statusUnknown}
-                                        onClick={addEdition}
-                                    >
-                                        Add named Edition
-                                    </button>
+                                    </div>
+                                    <div className='dialog-actions'>
+                                        <button
+                                            type='button'
+                                            className='button secondary-button'
+                                            disabled={busy || statusUnknown}
+                                            onClick={addEdition}
+                                        >
+                                            Add named Edition
+                                        </button>
+                                    </div>
                                 </>
                             )}
                             {error && (
@@ -1620,21 +1669,23 @@ export function EditionSelections({
                                 </button>
                             )}
                             {busy && <p role='status'>Saving selections...</p>}
-                            <button
-                                type='submit'
-                                className='button'
-                                disabled={busy || statusUnknown}
-                            >
-                                {busy ? 'Saving...' : 'Save selections'}
-                            </button>
-                            <button
-                                type='button'
-                                className='button secondary-button'
-                                disabled={busy}
-                                onClick={close}
-                            >
-                                Close
-                            </button>
+                            <div className='dialog-actions'>
+                                <button
+                                    type='submit'
+                                    className='button'
+                                    disabled={busy || statusUnknown}
+                                >
+                                    {busy ? 'Saving...' : 'Save selections'}
+                                </button>
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    disabled={busy}
+                                    onClick={close}
+                                >
+                                    Close
+                                </button>
+                            </div>
                         </form>
                     </Dialog.Popup>
                 </Dialog.Portal>

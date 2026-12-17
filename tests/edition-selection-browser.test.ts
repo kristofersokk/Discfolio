@@ -175,10 +175,42 @@ test(
                     ? route.continue()
                     : route.abort(),
             );
+            await page.route(`**/api/albums/${id}/releases?*`, (route) =>
+                route.fulfill({
+                    json: {
+                        releases: [],
+                        nextOffset: null,
+                        incomplete: true,
+                        fresh: false,
+                    },
+                }),
+            );
             await page.goto(`${base}/albums/${id}`);
             const albumHero = page.locator('.album-hero');
             await albumHero.waitFor();
+            await page
+                .getByRole('status')
+                .filter({ hasText: 'Catalog results may be incomplete.' })
+                .waitFor();
+            await page
+                .getByRole('status')
+                .filter({
+                    hasText:
+                        'No Releases loaded yet; catalog discovery may be incomplete.',
+                })
+                .waitFor();
             const back = page.getByRole('link', { name: 'Back' });
+            const releaseTabList = page.locator(
+                '.release-tabs .segmented-tabs-list',
+            );
+            await releaseTabList.waitFor();
+            assert.deepEqual(
+                await releaseTabList.evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    return [style.scrollbarWidth, style.overflowX];
+                }),
+                ['thin', 'auto'],
+            );
             assert.equal(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,
                 '/search',
@@ -260,6 +292,50 @@ test(
                 .getByRole('button', { name: 'Add Album to Library' })
                 .click();
             const dialog = page.getByRole('dialog');
+            const newEditionName = dialog.getByLabel('New Edition name');
+            assert.equal(
+                await dialog
+                    .getByLabel('Standard')
+                    .evaluate((input) => input === document.activeElement),
+                true,
+            );
+            assert.equal(
+                await newEditionName.getAttribute('placeholder'),
+                null,
+            );
+            await newEditionName.evaluate((input) => input.blur());
+            for (const width of [390, 1280]) {
+                await page.setViewportSize({ width, height: 844 });
+                const inputStyle = await newEditionName.evaluate((input) => {
+                    const style = getComputedStyle(input);
+                    return {
+                        border: style.borderTopStyle,
+                        borderColor: style.borderTopColor,
+                        background: style.backgroundColor,
+                    };
+                });
+                assert.notEqual(inputStyle.border, 'none');
+                assert.notEqual(inputStyle.borderColor, inputStyle.background);
+            }
+            await page.setViewportSize({ width: 390, height: 844 });
+            await dialog
+                .getByRole('button', { name: 'Add named Edition' })
+                .click();
+            assert.equal(
+                await newEditionName.getAttribute('aria-invalid'),
+                'true',
+            );
+            assert.ok(
+                (
+                    await newEditionName.getAttribute('aria-describedby')
+                )?.includes('edition-selection-error'),
+            );
+            assert.equal(
+                await newEditionName.evaluate(
+                    (input) => input === document.activeElement,
+                ),
+                true,
+            );
             await dialog.getByLabel('Standard').check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
@@ -274,7 +350,7 @@ test(
             );
             await dialog.getByLabel('CD', { exact: true }).check();
             await dialog.getByLabel('Vinyl/LP', { exact: true }).check();
-            await dialog.getByLabel('New Edition name').fill('Deluxe');
+            await newEditionName.fill('Deluxe');
             await dialog
                 .getByRole('button', { name: 'Add named Edition' })
                 .click();
@@ -290,6 +366,28 @@ test(
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
+            const savedToast = page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Library selections saved.' });
+            await savedToast.waitFor();
+            assert.equal(await savedToast.count(), 1);
+            assert.equal(
+                await albumHero
+                    .getByRole('button', {
+                        name: 'Remove Album from Library',
+                    })
+                    .evaluate((element) => element === document.activeElement),
+                true,
+            );
+            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({ state: 'hidden' });
+            assert.equal(
+                await albumActions.evaluate(
+                    (element) => element === document.activeElement,
+                ),
+                true,
+            );
             assert.equal(
                 (await (await page.request.get(`${base}/api/library`)).json())
                     .length,
@@ -364,7 +462,10 @@ test(
             await page
                 .getByRole('button', { name: 'Refresh catalog metadata' })
                 .click();
-            await page.getByText('Catalog metadata refreshed.').waitFor();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Catalog metadata refreshed.' })
+                .waitFor();
             await refreshedArtwork;
             await page.unroute(artworkRoute);
             await page.unroute('**/api/albums/*/refresh');
@@ -531,6 +632,16 @@ test(
                 .getByRole('alert')
                 .filter({ hasText: 'Storage unavailable.' })
                 .waitFor();
+            await page
+                .locator('[data-toast-kind="error"]')
+                .filter({ hasText: 'Storage unavailable.' })
+                .waitFor();
+            assert.equal(
+                await dialog
+                    .getByRole('button', { name: 'Save selections' })
+                    .isEnabled(),
+                true,
+            );
             assert.equal(
                 (await (await page.request.get(`${base}/api/wishlist`)).json())
                     .length,
@@ -547,7 +658,10 @@ test(
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
-            await page.getByText('Library selections saved.').waitFor();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Library selections saved.' })
+                .waitFor();
             const confirmedWishes = await (
                 await page.request.get(`${base}/api/wishlist`)
             ).json();
@@ -594,7 +708,8 @@ test(
                 })
                 .click();
             await page
-                .getByText('Standard Edition removed from Library.')
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'Standard Edition removed from Library.' })
                 .waitFor();
             assert.match(removalWarning, /cached artwork (?:will )?remain/i);
             assert.match(removalWarning, /collection metadata/i);
@@ -655,7 +770,10 @@ test(
             await page
                 .getByRole('button', { name: 'Remove Album from Library' })
                 .click();
-            await page.getByText('this Album removed from Library.').waitFor();
+            await page
+                .locator('[data-toast-kind="success"]')
+                .filter({ hasText: 'this Album removed from Library.' })
+                .waitFor();
             assert.deepEqual(
                 await (await page.request.get(`${base}/api/library`)).json(),
                 [],
