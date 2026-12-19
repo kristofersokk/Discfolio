@@ -13,8 +13,8 @@ everyday actions.
 
 Collectors also need to inspect catalog sources and find physical Releases
 that may be missing from MusicBrainz, without mistaking representative
-artwork, ambiguous matches, or uncertain color guesses for facts. Messages
-should be concise and useful without hiding failures.
+artwork or ambiguous matches for facts. Messages should be concise and useful
+without hiding failures.
 
 ## Solution
 
@@ -22,10 +22,9 @@ Provide unified Album and Artist search, consistent list controls, useful
 catalog-source menus, calmer feedback, and smooth accessible transitions.
 Restore cached browsing state rather than unnecessarily reloading it. Make
 Release cards easier to scan with exact front artwork, reliable record counts,
-and locally inferred vinyl colors only where the evidence supports them. Add
-optional Discogs discovery and source-labeled physical-format details alongside
-MusicBrainz. Preserve collection data, offline behavior, user corrections, and
-the distinctions between Albums, Editions, Releases, Copies, and Formats.
+and source-labeled physical-format details alongside MusicBrainz. Preserve
+collection data, offline behavior, user corrections, and the distinctions
+between Albums, Editions, Releases, Copies, and Formats.
 
 ## User Stories
 
@@ -78,43 +77,36 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
 47. As a collector, I want an LP count when the source identifies the number of LPs, so that I can distinguish one- and two-record Releases.
 48. As a collector, I want other known vinyl counts distinguished from LP counts, so that a 7-inch record is not described as an LP.
 49. As a collector, I want incomplete medium data to leave the count unstated, so that I do not see a misleading total.
-50. As a collector, I want eligible vinyl Releases analyzed for color automatically, so that I can identify colored pressings without a separate action.
-51. As a collector, I want image analysis performed locally, so that my artwork is not sent to an external analysis service.
-52. As a collector, I want all eligible Medium images considered, so that the result can use the best available evidence.
-53. As a collector, I want confidently inferred colors identified as inferred, so that I do not mistake analysis for source-provided facts.
-54. As a collector, I want no inferred color shown when the image evidence is inconclusive, so that missing or ambiguous images do not imply black vinyl.
-55. As a collector, I want Release artwork and browsing to remain responsive during analysis, so that color detection does not block normal use.
-56. As a collector, I want analysis results reused, so that revisiting a Release does not repeat unnecessary work.
-57. As a collector, I want Artist, Album, Edition, and Release source actions in three-dot menus, so that I can inspect their catalog sources without cluttering the interface.
-58. As a collector, I want an Album's source action to open its MusicBrainz release group, so that I inspect the correct catalog entity.
-59. As a collector, I want a Release's MusicBrainz source action, when available, to open its own MusicBrainz Release, so that I can debug exact catalog data.
-60. As a collector, I want an Edition's menu to identify its associated Releases, so that I can inspect their sources without implying the Edition has its own MusicBrainz ID.
-61. As a collector, I want external-service actions to open in a new tab, so that my place in Discfolio is preserved.
-62. As a collector, I want normal in-app navigation to remain direct, so that external-link menus do not slow ordinary browsing.
-63. As a collector, I want successful operations and errors reported in concise toasts, so that I receive useful feedback without verbose alerts.
-64. As a collector, I want form errors attached to their fields and actionable retries retained, so that I can recover from failures.
-65. As a collector, I want modal buttons separated consistently, so that actions are easy to distinguish and activate.
-66. As a collector, I want dialogs and backdrops to fade in and out, so that opening and closing them feels smooth.
-67. As a collector, I want artwork changes to crossfade only when the replacement is ready, so that image slots do not flicker.
-68. As a collector, I want an Album opened from a collection card to retain its displayed artwork during navigation, so that the transition remains continuous.
-69. As a collector, I want the displayed artwork reused without silently selecting an Edition I did not choose, so that the interface does not imply a different selection.
-70. As a collector, I want clear missing-artwork or retry states when an image definitively fails, so that old artwork is not shown as if it were current.
-71. As a motion-sensitive collector, I want reduced-motion settings respected, so that transitions do not cause discomfort.
-72. As a collector, I want both horizontal and vertical scrollbars styled consistently, so that scrollable content fits the application.
-73. As a keyboard or screen-reader user, I want the controls, menus, statuses, and dialogs to remain accessible, so that I can complete the same workflows.
-74. As a collector using a small screen, I want filters, menus, artwork, and long lists to remain usable, so that I can browse without horizontal page overflow.
-75. As a collector, I want collection edits and manual Release associations preserved when source data refreshes, so that catalog updates do not overwrite my decisions.
-76. As a collector, I want to discover Discogs Releases alongside MusicBrainz Releases, so that I can find pressings missing from MusicBrainz.
-77. As a collector, I want to use an unambiguous MusicBrainz-to-Discogs Release link, so that matching does not depend on guessing from a title or barcode.
-78. As a collector, I want multiple Discogs links treated as ambiguous, so that details from an uncertain match are not presented as belonging to my Release.
-79. As a collector, I want source-provided Repress and Reissue descriptors and format text identified as Discogs data, so that I can distinguish source information from image-based inference.
-80. As a collector, I want Discogs-only Releases to remain distinguishable and usable in my collection, so that missing MusicBrainz entries do not prevent tracking a pressing.
-81. As a collector, I want Discogs failures or missing credentials to leave MusicBrainz and my saved collection usable, so that one service does not block the rest of the application.
-82. As a collector, I want incomplete or ambiguous Discogs discovery identified honestly, so that possible duplicates or missing links are not mistaken for definitive catalog facts.
-83. As a collector, I want to know whether each catalog detail came from MusicBrainz, Discogs, or my own correction, so that I can judge and manage conflicting information.
-84. As a collector, I want my corrections and their provenance preserved across refreshes and offline use, so that catalog updates do not silently replace them.
-85. As a collector, I want physical record sizes shown separately from Album, EP, and Single classifications, so that I do not confuse a record's size with its release type.
-86. As a collector, I want dialog text inputs to be visibly identifiable before focus, so that I can find where to enter an Edition name.
+50. As a collector, I want Artist, Album, Edition, and Release source actions in three-dot menus, so that I can inspect their catalog sources without cluttering the interface.
+51. As a collector, I want an Album's source action to open its MusicBrainz release group, so that I inspect the correct catalog entity.
+52. As a collector, I want a Release's MusicBrainz source action, when available, to open its own MusicBrainz Release, so that I can debug exact catalog data.
+53. As a collector, I want an Edition's menu to identify its associated Releases, so that I can inspect their sources without implying the Edition has its own MusicBrainz ID.
+54. As a collector, I want external-service actions to open in a new tab, so that my place in Discfolio is preserved.
+55. As a collector, I want normal in-app navigation to remain direct, so that external-link menus do not slow ordinary browsing.
+56. As a collector, I want successful operations and errors reported in concise toasts, so that I receive useful feedback without verbose alerts.
+57. As a collector, I want form errors attached to their fields and actionable retries retained, so that I can recover from failures.
+58. As a collector, I want modal buttons separated consistently, so that actions are easy to distinguish and activate.
+59. As a collector, I want dialogs and backdrops to fade in and out, so that opening and closing them feels smooth.
+60. As a collector, I want artwork changes to crossfade only when the replacement is ready, so that image slots do not flicker.
+61. As a collector, I want an Album opened from a collection card to retain its displayed artwork during navigation, so that the transition remains continuous.
+62. As a collector, I want the displayed artwork reused without silently selecting an Edition I did not choose, so that the interface does not imply a different selection.
+63. As a collector, I want clear missing-artwork or retry states when an image definitively fails, so that old artwork is not shown as if it were current.
+64. As a motion-sensitive collector, I want reduced-motion settings respected, so that transitions do not cause discomfort.
+65. As a collector, I want both horizontal and vertical scrollbars styled consistently, so that scrollable content fits the application.
+66. As a keyboard or screen-reader user, I want the controls, menus, statuses, and dialogs to remain accessible, so that I can complete the same workflows.
+67. As a collector using a small screen, I want filters, menus, artwork, and long lists to remain usable, so that I can browse without horizontal page overflow.
+68. As a collector, I want collection edits and manual Release associations preserved when source data refreshes, so that catalog updates do not overwrite my decisions.
+69. As a collector, I want to discover Discogs Releases alongside MusicBrainz Releases, so that I can find pressings missing from MusicBrainz.
+70. As a collector, I want to use an unambiguous MusicBrainz-to-Discogs Release link, so that matching does not depend on guessing from a title or barcode.
+71. As a collector, I want multiple Discogs links treated as ambiguous, so that details from an uncertain match are not presented as belonging to my Release.
+72. As a collector, I want source-provided Repress and Reissue descriptors and format text identified as Discogs data, so that I can distinguish source information from my own corrections.
+73. As a collector, I want Discogs-only Releases to remain distinguishable and usable in my collection, so that missing MusicBrainz entries do not prevent tracking a pressing.
+74. As a collector, I want Discogs failures or missing credentials to leave MusicBrainz and my saved collection usable, so that one service does not block the rest of the application.
+75. As a collector, I want incomplete or ambiguous Discogs discovery identified honestly, so that possible duplicates or missing links are not mistaken for definitive catalog facts.
+76. As a collector, I want to know whether each catalog detail came from MusicBrainz, Discogs, or my own correction, so that I can judge and manage conflicting information.
+77. As a collector, I want my corrections and their provenance preserved across refreshes and offline use, so that catalog updates do not silently replace them.
+78. As a collector, I want physical record sizes shown separately from Album, EP, and Single classifications, so that I do not confuse a record's size with its release type.
+79. As a collector, I want dialog text inputs to be visibly identifiable before focus, so that I can find where to enter an Edition name.
 
 ## Implementation Decisions
 
@@ -194,8 +186,8 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
   or weight descriptions, as Discogs text rather than asserting that all color
   words describe the vinyl. Do not infer an original pressing from absent
   tags, infer black from absent color, or guess reissues from dates. Keep
-  source-provided descriptions distinct from local image-based color
-  inference; never overwrite user corrections with either.
+  source-provided descriptions distinct from user corrections; never overwrite
+  user corrections with source data.
 - Apply the existing local catalog caching and explicit-refresh behavior to
   Discogs metadata and saved selections as well as MusicBrainz, including
   offline use. Track discovery freshness independently for each source and
@@ -271,20 +263,9 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
   Release. Show only supported classifications, allow more than one where
   the source provides them, and do not infer one from physical size or record
   count. This does not expand Album search to non-Album release groups.
-- Automatically evaluate available Medium images for every discovered vinyl
-  Release with eligible non-Discogs images while the Album page is open,
-  including Releases outside the viewport. Run image analysis locally,
-  consider multiple Medium images, bound downloads and processing concurrency,
-  cache results, and do not delay front artwork or normal browsing.
-  Eligible source-image downloads are permitted;
-  sending images to external analysis services is not.
-- Establish reliability using representative local image fixtures before
-  shipping inferred colors. Show only confidently supported inferred colors,
-  identify them as inferred, and show no inferred color when images are
-  absent, ambiguous, conflicting, or otherwise insufficient. Never assume
-  black because no color is known. If reliable detection cannot be validated,
-  leave inferred labels unshipped and report the limitation. No user color
-  correction is included.
+- Do not analyze Release or Medium images to infer vinyl color. Keep
+  source-provided descriptions attributed and user corrections distinct;
+  missing color information remains unknown.
 - Reuse the artwork already displayed during Album navigation. In grouped
   cards, preserve the displayed image without silently choosing another
   Edition. For image changes throughout the application, retain the previous
@@ -341,14 +322,9 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
   existing collection migration and offline preservation. Test field-level
   provenance, conflicting values, user corrections surviving refresh,
   unknown legacy provenance, independent source failures and freshness,
-  attributed Repress/Reissue tags, original free text, missing data, and
-  separation from inferred colors. Verify cache reuse, source notices, and
+  attributed Repress/Reissue tags, original free text, and missing data.
+  Verify cache reuse, source notices, and
   that Discogs artwork is neither downloaded nor used for analysis.
-- Evaluate local image analysis with representative permitted fixtures,
-  including black, colored, transparent, multicolored, sleeve/label-only,
-  conflicting, and missing Medium images. Verify conservative omission of
-  uncertain results and that no image is transmitted to an external analysis
-  service. Do not claim reliability from a trivial fixture or a few successes.
 - Inspect phone, tablet, desktop, and 200% zoom layouts. Check keyboard access,
   focus restoration, unfocused text-input visibility, screen-reader
   announcements, color contrast, native scrollbar usability, and reduced
@@ -359,8 +335,7 @@ the distinctions between Albums, Editions, Releases, Copies, and Formats.
 
 - A Release-detail page or a gallery of back, Medium, and other artwork.
 - Guessing reissues from dates, automatic heuristic cross-catalog merging,
-  and Discogs artwork ingestion or image analysis.
-- User editing or correction of detected vinyl colors.
+  Discogs artwork ingestion, and image-based vinyl-color inference.
 - New metadata field-editing controls; these are planned for a future spec.
 - External AI image analysis, fabricated historical added dates, or asserting
   a color from a front or back cover alone.
@@ -378,10 +353,9 @@ artwork cache changes without discarding them.
 The decisions here supersede the earlier Album/Artist search tabs, Library
 Format dropdown, absence of Wishlist Format filtering, collapsible Release
 list, and Release-to-Album artwork fallback specifically on Release cards.
-Automatic Medium-image analysis for discovered vinyl Releases also supersedes
-the earlier restriction against proactive catalog artwork downloads for this
-specific purpose. Other earlier requirements remain applicable where they do
-not conflict.
+This spec does not authorize proactive catalog artwork downloads to infer
+metadata. Other earlier requirements remain applicable where they do not
+conflict.
 
 MusicBrainz describes both sides of a vinyl record as normally belonging to one
 medium: https://musicbrainz.org/doc/Release. The existing roadmap's old search,

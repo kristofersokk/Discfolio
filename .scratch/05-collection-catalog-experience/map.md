@@ -33,22 +33,23 @@
   Discogs-only collection, and reconciliation scope in tickets 09–11. Those
   tickets are resolved as superseded; Epic 06 ticket 06 remains blocked by its
   terms and Release-access gate (ticket 10).
-- Ticket 12 is awaiting a representative, permission-cleared Medium-image
-  corpus and reliability evidence; no inferred color labels are shipped.
+- Ticket 12 is `wontfix`: image-based vinyl-color inference has been abandoned.
+  Preserve source-provided descriptions as attributed text; do not derive
+  color from images.
 
 ## Issue order
 
-| Ticket                                                                                                              | Blocked by | Status     |
-| ------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- |
-| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | resolved   |
-| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | resolved   |
-| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | resolved   |
-| [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | resolved   |
-| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved   |
-| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | resolved   |
-| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | resolved   |
-| [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved   |
-| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | resolved   |
-| [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | resolved   |
-| [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md)                 | 10         | resolved   |
-| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md)     | 04         | needs-info |
+| Ticket                                                                                                              | Blocked by | Status   |
+| ------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Unify Album and Artist search](./issues/01-unify-album-and-artist-search.md)                                   | None       | resolved |
+| [02: Restore dependable Artist discography browsing](./issues/02-restore-dependable-artist-discography-browsing.md) | None       | resolved |
+| [03: Filter and sort the Library and Wishlist](./issues/03-filter-and-sort-library-and-wishlist.md)                 | None       | resolved |
+| [04: Make Release browsing scannable and accurate](./issues/04-make-release-browsing-scannable-and-accurate.md)     | None       | resolved |
+| [05: Streamline Album and Edition actions](./issues/05-streamline-album-and-edition-actions.md)                     | None       | resolved |
+| [06: Preserve artwork through navigation and motion](./issues/06-preserve-artwork-through-navigation-and-motion.md) | None       | resolved |
+| [07: Improve operation feedback and dialogs](./issues/07-improve-operation-feedback-and-dialogs.md)                 | None       | resolved |
+| [08: Preserve metadata provenance through refreshes](./issues/08-preserve-metadata-provenance-through-refreshes.md) | None       | resolved |
+| [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | resolved |
+| [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | resolved |
+| [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md)                 | 10         | resolved |
+| [12: Do not infer vinyl color from images](./issues/12-infer-vinyl-color-locally-and-conservatively.md)             | 04         | wontfix  |

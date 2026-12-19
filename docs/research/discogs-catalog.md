@@ -25,9 +25,10 @@ This is research, not a decision.
 The [new spec](../../.scratch/05-collection-catalog-experience/spec.md) defines an
 Album as a MusicBrainz Album-type release group and an Edition as a local
 grouping of Releases. It also requires offline behavior, preserved
-corrections, exact-Release artwork and clearly labeled color inference. The
-spec now includes optional Discogs discovery and enrichment, subject to
-verification of current technical API requirements.
+corrections, and exact-Release artwork. The original proposal for image-based
+vinyl-color inference has since been abandoned. The spec includes optional
+Discogs discovery and enrichment, subject to verification of current technical
+API requirements.
 
 A Discogs release is a useful candidate for a physical issuing, while a
 Discogs master groups versions [W-models]. Neither should automatically
@@ -105,9 +106,9 @@ Discogs format entries can contain a quantity, descriptions and free text.
 The free text can specify nonstandard carrier color, but can also describe
 packaging, sleeve or label color, weight and other details [W-format].
 Displaying the original text as attributed source metadata is safer than
-assuming every color word describes the vinyl. Extract a normalized color
-only when the context supports it; otherwise leave it unknown. Distinguish
-source-provided text from the spec's locally inferred colors.
+assuming every color word describes the vinyl. Any normalized color must be
+supported by explicit source text; otherwise leave it unknown. Do not infer
+vinyl color from images.
 
 Reissue and Repress are distinct descriptors and can coexist [W-format].
 Display the actual tags when supplied; missing tags do not establish that a
