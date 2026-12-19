@@ -6,7 +6,7 @@
 
 **Blocked by:** 09: Discover Discogs Releases safely.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Superseding scope:** Epic 06 ticket 07 owns this work. Preserve collection
 selections independently of provider availability; retention and offline
@@ -17,3 +17,11 @@ display of Discogs API metadata are subject to verified provider conditions.
 - [ ] Preserve saved selections during refresh and make collection actions available offline without assuming indefinite retention of Discogs metadata.
 - [ ] Preserve existing data using append-only migrations and maintain MusicBrainz and user-maintained offline workflows independently of Discogs.
 - [ ] Add focused tests for saving, editing, removing, refreshing, and reopening Discogs-only selections offline, including identity and association preservation and permission-sensitive metadata retention.
+
+## Answer
+
+Resolved by supersession, not by implementing Discogs-only collection
+persistence in Epic 05. Epic 06 ticket 07 owns this scope and depends on
+Release discovery in [Epic 06 ticket 06](../../06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md).
+The newer scope retains only source IDs and does not promise offline Discogs
+metadata while provider terms remain unresolved.

@@ -1,6 +1,6 @@
 # 05: Improve collection browsing and catalog inspection
 
-Status: ready-for-agent
+Status: needs-info
 
 ## Problem Statement
 

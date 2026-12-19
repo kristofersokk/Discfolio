@@ -4,7 +4,7 @@
 
 **What to build:** Add optional Discogs Release discovery beside MusicBrainz without disrupting browsing or collection workflows when credentials, requests, or provider limits fail.
 
-**Blocked by:** 01: Show metadata provenance and conflicts; 10: Verify Discogs API terms and access; existing `.scratch/05-collection-catalog-experience` tickets 09–11 must be reconciled with the superseding real-catalog decisions.
+**Blocked by:** 01: Show metadata provenance and conflicts; 10: Verify Discogs API terms and access.
 
 **Status:** ready-for-agent
 
@@ -42,6 +42,10 @@
   Release-access questions. Ticket 06 is now `ready-for-agent` but cannot start
   until ticket 10 and its other blockers are resolved; no existing issue IDs
   were renumbered.
+- Epic 05 tickets 09–11 have been reconciled and resolved as superseded by
+  tickets 06–08 here. No Discogs Release discovery, persistence, or
+  reconciliation was integrated from Epic 05; ticket 10's verification gate
+  remains in effect.
 - On 2026-12-20, the project assumed public Discogs catalog entity IDs used by
   Discfolio (including Artist, Label, Master, and Release IDs) are stable and
   may be persisted in existing source-identity fields. This is not a

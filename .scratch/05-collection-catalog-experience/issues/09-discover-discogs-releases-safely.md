@@ -6,7 +6,7 @@
 
 **Blocked by:** 08: Preserve metadata provenance through refreshes.
 
-**Status:** claimed
+**Status:** resolved
 
 **Superseding scope:** Epic 06 ticket 06 owns discovery. Follow its
 [spec](../../06-real-catalog-collection-experience/spec.md): a unique,
@@ -21,3 +21,10 @@ offline retention.
 - [ ] Keep credentials server-side and out of client responses and logs; use an independent shared request queue of no more than one request per second initially, honor stricter limits, and back off on rate limiting.
 - [ ] Attribute Discogs values, show its required data notice and trademark disclaimer, distinguish source-provided Repress/Reissue tags and format text from inference, and do not use Discogs artwork.
 - [ ] Preserve MusicBrainz and offline workflows when Discogs is unavailable; add controlled-response tests for link validity/ambiguity, pagination, rate limits, credentials, failures, attribution, and retries.
+
+## Answer
+
+Resolved by supersession, not by implementing Discogs Release discovery in
+Epic 05. Epic 06 ticket 06 now owns that scope and remains blocked by its
+terms and Release-access verification ticket, [Epic 06 ticket 10](../../06-real-catalog-collection-experience/issues/10-verify-discogs-api-terms-and-access.md).
+No Release-discovery integration is enabled while that gate is unresolved.
