@@ -169,7 +169,18 @@ test(
                                   editionName: 'Second edition',
                               },
                           ]
-                        : [],
+                        : [
+                              {
+                                  ...album(2),
+                                  editionId: firstEdition,
+                                  editionName: 'First edition',
+                              },
+                              {
+                                  ...album(2),
+                                  editionId: secondEdition,
+                                  editionName: 'Second edition',
+                              },
+                          ],
                 }),
             );
             await page.route('**/api/albums/*/editions', (route) =>
@@ -263,6 +274,28 @@ test(
             );
             await page.getByRole('link', { name: /Album 2 Artist/u }).click();
             await page.getByRole('heading', { name: 'Album 2' }).waitFor();
+            const editionCard = page
+                .locator('.edition-card')
+                .filter({ hasText: 'Standard' });
+            const editionActions = [
+                editionCard.getByRole('button', {
+                    name: /Standard Edition .* Library/u,
+                }),
+                editionCard.getByRole('button', {
+                    name: /Standard Edition .* Wishlist/u,
+                }),
+                editionCard.getByRole('button', {
+                    name: 'Standard Edition actions',
+                }),
+            ];
+            const boxes = await Promise.all(
+                editionActions.map((action) => action.boundingBox()),
+            );
+            assert.ok(boxes.every((box) => box !== null));
+            assert.ok(
+                boxes.every((box) => box!.y === boxes[0]!.y),
+                'Edition actions should share a row',
+            );
             const albumArtwork = page
                 .locator('.album-detail .album-art img')
                 .first();
@@ -277,6 +310,31 @@ test(
                 /is-entering/u,
                 'cached artwork should remain visually continuous during navigation',
             );
+            await page.evaluate(
+                () =>
+                    delete document.documentElement.dataset
+                        .transitionAnimations,
+            );
+            await page.getByRole('link', { name: 'Back' }).click();
+            await groupedCard.locator('.album-art img').waitFor();
+            await page.waitForFunction(
+                () =>
+                    document.documentElement.dataset.transitionAnimations !==
+                    undefined,
+            );
+            assert.match(
+                (await page
+                    .locator('html')
+                    .getAttribute('data-transition-animations')) ?? '',
+                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                'returning to the Library should share the displayed artwork',
+            );
+            assert.equal(
+                await groupedCard.locator('.album-art img').getAttribute('src'),
+                cardArtwork,
+            );
+            await page.getByRole('link', { name: /Album 2 Artist/u }).click();
+            await page.getByRole('heading', { name: 'Album 2' }).waitFor();
             const previousImage = await albumArtwork.getAttribute('src');
             assert.ok(previousImage);
             const refreshArtwork = page.waitForRequest((request) => {
@@ -552,6 +610,91 @@ test(
             await page.getByRole('heading', { name: 'Album 2' }).waitFor();
             await page.getByRole('link', { name: 'Back' }).click();
             await page.getByRole('heading', { name: 'Library' }).waitFor();
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await page.goto(`${base}/wishlist`);
+            await page.setViewportSize({ width: 320, height: 800 });
+            const wishlistCard = page
+                .locator('.collection-card')
+                .filter({ hasText: 'Album 2' });
+            await wishlistCard.locator('.album-art img').waitFor();
+            const wishlistArtwork = await wishlistCard
+                .locator('.album-art img')
+                .getAttribute('src');
+            await wishlistCard
+                .getByRole('link', { name: /Album 2 Artist/u })
+                .focus();
+            await page.keyboard.press('Enter');
+            await page.getByRole('heading', { name: 'Album 2' }).waitFor();
+            assert.equal(
+                await albumArtwork.getAttribute('src'),
+                wishlistArtwork,
+            );
+            await page.waitForFunction(
+                () =>
+                    document.documentElement.dataset.transitionAnimations !==
+                    undefined,
+            );
+            assert.match(
+                (await page
+                    .locator('html')
+                    .getAttribute('data-transition-animations')) ?? '',
+                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+            );
+            const narrowCard = page
+                .locator('.edition-card')
+                .filter({ hasText: 'Standard' });
+            for (const action of [
+                narrowCard.getByRole('button', {
+                    name: /Standard Edition .* Library/u,
+                }),
+                narrowCard.getByRole('button', {
+                    name: /Standard Edition .* Wishlist/u,
+                }),
+                narrowCard.getByRole('button', {
+                    name: 'Standard Edition actions',
+                }),
+            ]) {
+                const box = await action.boundingBox();
+                assert.ok(
+                    box &&
+                        box.width >= 44 &&
+                        box.height >= 44 &&
+                        box.x >= 0 &&
+                        box.x + box.width <= 320,
+                );
+            }
+            await narrowCard
+                .getByRole('button', { name: 'Standard Edition actions' })
+                .focus();
+            await page.keyboard.press('Enter');
+            await page
+                .getByRole('menuitem', { name: 'View metadata' })
+                .waitFor();
+            await page.keyboard.press('Escape');
+            await page.evaluate(
+                () =>
+                    delete document.documentElement.dataset
+                        .transitionAnimations,
+            );
+            await page.getByRole('link', { name: 'Back' }).click();
+            await wishlistCard.locator('.album-art img').waitFor();
+            assert.equal(
+                await wishlistCard
+                    .locator('.album-art img')
+                    .getAttribute('src'),
+                wishlistArtwork,
+            );
+            await page.waitForFunction(
+                () =>
+                    document.documentElement.dataset.transitionAnimations !==
+                    undefined,
+            );
+            assert.match(
+                (await page
+                    .locator('html')
+                    .getAttribute('data-transition-animations')) ?? '',
+                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+            );
         } finally {
             await browser?.close();
             if (app.exitCode === null && app.signalCode === null) {

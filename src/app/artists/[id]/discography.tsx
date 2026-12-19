@@ -19,8 +19,12 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
-import { MetadataAttribution } from '../../metadata-attribution';
-import { albumAttributionFields } from '../../../library/metadata';
+import { ArtistImage } from '../../artist-image';
+import {
+    discogsAlbumUrl,
+    DisplayedDiscogsAttribution,
+    visibleAlbumFields,
+} from '../../discogs-attribution';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
 import { useListAnimation } from '../../list-animation';
@@ -484,12 +488,48 @@ export function ArtistDiscography({ id }: { id: string }) {
             <Link className='back-link' href='/search'>
                 Back to search
             </Link>
+            {(data.artist?.name || savedArtistName) && (
+                <ArtistImage
+                    id={id}
+                    name={data.artist?.name ?? savedArtistName ?? ''}
+                />
+            )}
             {data.artist && (
                 <>
                     <div className='artist-heading'>
                         <h1>{data.artist.name}</h1>
                         <CatalogSourceMenu
                             label={`Artist actions for ${data.artist.name}`}
+                            metadata={{
+                                title: 'Artist metadata',
+                                values: {
+                                    Name: { musicbrainz: data.artist.name },
+                                    ...(data.artist.disambiguation
+                                        ? {
+                                              Disambiguation: {
+                                                  musicbrainz:
+                                                      data.artist
+                                                          .disambiguation,
+                                              },
+                                          }
+                                        : {}),
+                                    ...(data.artist.type
+                                        ? {
+                                              Type: {
+                                                  musicbrainz: data.artist.type,
+                                              },
+                                          }
+                                        : {}),
+                                    ...(data.artist.country
+                                        ? {
+                                              Country: {
+                                                  musicbrainz:
+                                                      data.artist.country,
+                                              },
+                                          }
+                                        : {}),
+                                },
+                            }}
                             actions={[
                                 {
                                     label: 'View Artist in MusicBrainz',
@@ -512,7 +552,19 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </p>
                 </>
             )}
-            {!data.artist && savedArtistName && <h1>{savedArtistName}</h1>}
+            {!data.artist && savedArtistName && (
+                <div className='artist-heading'>
+                    <h1>{savedArtistName}</h1>
+                    <CatalogSourceMenu
+                        label={`Artist actions for ${savedArtistName}`}
+                        metadata={{
+                            title: 'Artist metadata',
+                            values: { Name: { unknown: savedArtistName } },
+                        }}
+                        actions={[]}
+                    />
+                </div>
+            )}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
                 {error
@@ -668,10 +720,13 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         />
                                         {album.year ? ` · ${album.year}` : ''}
                                     </span>
-                                    <MetadataAttribution
+                                    <DisplayedDiscogsAttribution
                                         sources={album.metadataSources}
-                                        fields={albumAttributionFields(
-                                            album.credits.length > 0,
+                                        fields={visibleAlbumFields(
+                                            Boolean(album.credits?.length),
+                                        )}
+                                        url={discogsAlbumUrl(
+                                            album.sourceIds?.discogs,
                                         )}
                                     />
                                     {!library.pending &&

@@ -1,4 +1,5 @@
 import type { CatalogRelease } from './schemas';
+import { releaseRegionName } from './release-region.ts';
 
 function dateKey(value: string | null): string {
     const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(value ?? '');
@@ -42,7 +43,12 @@ export function filterAndSortReleases(
                     : release.formats.includes(options.format));
             const matchesQuery =
                 !query ||
-                [release.title, release.country, release.date]
+                [
+                    release.title,
+                    release.country,
+                    releaseRegionName(release.country),
+                    release.date,
+                ]
                     .filter((value): value is string => value !== null)
                     .some((value) => value.toLowerCase().includes(query));
             return matchesFormat && matchesQuery;

@@ -38,13 +38,9 @@ export const releaseMetadataFields = [
     'date',
     'country',
     'formats',
+    'formatDescriptions',
+    'notes',
 ] as const;
-
-export function albumAttributionFields(hasCredits: boolean): readonly string[] {
-    return hasCredits
-        ? ['title', 'credits', 'year']
-        : ['title', 'artist', 'year'];
-}
 
 const sourcePriority: MetadataSource[] = [
     'user',
@@ -53,6 +49,38 @@ const sourcePriority: MetadataSource[] = [
     'discogs',
     'locally-inferred',
 ];
+
+export function metadataValuesEqual(
+    a: MetadataValue,
+    b: MetadataValue,
+): boolean {
+    if (a === b) return true;
+    if (Array.isArray(a) || Array.isArray(b))
+        return (
+            Array.isArray(a) &&
+            Array.isArray(b) &&
+            a.length === b.length &&
+            a.every((value, index) => {
+                const other = b[index];
+                return other !== undefined && metadataValuesEqual(value, other);
+            })
+        );
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object')
+        return false;
+    const keys = Object.keys(a);
+    return (
+        keys.length === Object.keys(b).length &&
+        keys.every((key) => {
+            const first = a[key];
+            const second = b[key];
+            return (
+                first !== undefined &&
+                second !== undefined &&
+                metadataValuesEqual(first, second)
+            );
+        })
+    );
+}
 
 export function mergeMetadataValues(
     current: MetadataValues,
@@ -65,6 +93,29 @@ export function mergeMetadataValues(
         updated[field] = { ...current[field], [source]: value };
     }
     return updated;
+}
+
+export function metadataValuesWithFallback(
+    values: MetadataValues | undefined,
+    provenance: MetadataProvenance | undefined,
+    fields: Readonly<Record<string, MetadataValue | undefined>>,
+): MetadataValues {
+    let result = values ?? {};
+    for (const [field, value] of Object.entries(fields)) {
+        if (
+            value === undefined ||
+            value === null ||
+            (Array.isArray(value) && value.length === 0) ||
+            getDisplayedMetadataEntry(result, field)
+        )
+            continue;
+        result = mergeMetadataValues(
+            result,
+            { [field]: value },
+            provenance?.[field] ?? 'unknown',
+        );
+    }
+    return result;
 }
 
 export function getDisplayedMetadataEntry(
@@ -83,13 +134,70 @@ export function getDisplayedMetadataEntry(
 export function metadataProvenance(
     values: MetadataValues,
     fields: readonly string[],
+    displayed?: Readonly<Record<string, MetadataValue | undefined>>,
 ): Record<string, MetadataSource> {
     const provenance: Record<string, MetadataSource> = {};
     for (const field of fields) {
+        if (displayed) {
+            const value = displayed[field];
+            if (value === undefined || value === null) continue;
+            const source = sourcePriority.find((candidate) => {
+                const candidateValue = values[field]?.[candidate];
+                return (
+                    candidateValue != null &&
+                    metadataValuesEqual(candidateValue, value)
+                );
+            });
+            provenance[field] = source ?? 'unknown';
+            continue;
+        }
         const entry = getDisplayedMetadataEntry(values, field);
         if (entry) provenance[field] = entry.source;
     }
     return provenance;
+}
+
+export function albumDisplayedProvenance(album: {
+    metadataValues: MetadataValues;
+    title: string;
+    artist: string;
+    year: string | null | undefined;
+    credits: MetadataArtistCredit[] | undefined;
+}): MetadataProvenance {
+    return metadataProvenance(album.metadataValues, albumMetadataFields, {
+        title: album.title,
+        artist: album.artist,
+        year: album.year,
+        credits: album.credits,
+    });
+}
+
+export function releaseDisplayedProvenance(release: {
+    metadataValues: MetadataValues;
+    title: string;
+    status: string | null | undefined;
+    date: string | null | undefined;
+    country: string | null | undefined;
+    formats: MetadataOwnedFormat[] | undefined;
+}): MetadataProvenance {
+    const displayed = {
+        title: release.title,
+        status: release.status,
+        date: release.date,
+        country: release.country,
+        formats: release.formats,
+        formatDescriptions: getDisplayedMetadataEntry(
+            release.metadataValues,
+            'formatDescriptions',
+        )?.value,
+        notes: getDisplayedMetadataEntry(release.metadataValues, 'notes')
+            ?.value,
+    };
+    return metadataProvenance(
+        release.metadataValues,
+        releaseMetadataFields,
+        displayed,
+    );
 }
 
 export function metadataValuesForAlbum(
@@ -202,6 +310,8 @@ export function updateReleaseMetadataRecord(
         date?: string | undefined;
         country?: string | undefined;
         formats?: MetadataOwnedFormat[] | undefined;
+        formatDescriptions?: string[] | undefined;
+        notes?: string | undefined;
     }>,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);

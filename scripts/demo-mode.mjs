@@ -203,6 +203,24 @@ async function seedDatabase(configDirectory) {
                     catalogFormats,
                 ],
             );
+            if (album.id === previewAlbums[0].id) {
+                await db.execute(
+                    'update saved_albums set metadata_values = ? where id = ?',
+                    [
+                        JSON.stringify({
+                            title: {
+                                user: album.title,
+                                musicbrainz: `${album.title} (catalog title)`,
+                            },
+                            artist: { unknown: album.artistName },
+                            year: {
+                                unknown: album.firstReleaseDate.slice(0, 4),
+                            },
+                        }),
+                        album.id,
+                    ],
+                );
+            }
 
             const standardEditionId =
                 album.id === previewAlbums[0].id

@@ -4,8 +4,12 @@
 
 Search accepts one query and shows Artist matches before Album matches. Either
 result type remains available when the other search fails; retries and
-pagination are independent. Open an Album result and choose Editions before
-saving Library or Wishlist selections.
+pagination are independent. Completed pages are saved across restarts. Pages
+remain fresh for 24 hours; stale pages can be reused for up to 30 days while
+the app refreshes them. Use **Refresh artist results** or **Refresh album results** to
+request updates, or **Clear cached searches** to remove saved search pages
+without changing your Library or Wishlist. Open an Album result and choose
+Editions before saving Library or Wishlist selections.
 The standard Edition appears first, followed by named Editions alphabetically.
 Choose **Add edition** beside the Editions heading to add a named Edition when
 the catalog is incomplete. Selection changes are not recorded until
@@ -95,6 +99,20 @@ details and artwork. The refresh actions are distinct and available in the
 Album actions menu. Metadata refresh preserves personal Edition names, Release
 assignments, ownership, and wishes. Previously saved information remains
 available offline.
+
+Choose **View metadata** in an Artist, Album, Edition, or Release actions
+menu to inspect available values and their origins. Conflicting source values
+remain separate; **Displayed** identifies a value used in the view. Unknown
+means its origin was not recorded, and Local inference identifies a local
+grouping or derived value. An Edition is a local grouping, not a catalog
+identity. Legacy unknown values are preserved ahead of provider refreshes
+because they may contain corrections.
+
+Discogs values show attribution alongside the data. A source link is shown
+only when the stored identifier unambiguously identifies a Discogs page;
+otherwise the missing link is reported. Discogs API storage and offline-use
+conditions remain unresolved; this display does not establish compliance
+with those conditions.
 
 Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.

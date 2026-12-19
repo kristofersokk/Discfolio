@@ -1,5 +1,9 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
+import type {
+    AlbumSearchPage,
+    ArtistSearchPage,
+} from '../catalog/musicbrainz.ts';
 import type { MetadataValues, SourceIdentifiers } from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
@@ -145,6 +149,20 @@ export const CachedArtworkEntity = defineEntity({
     },
 });
 
+export const CachedArtistImageEntity = defineEntity({
+    name: 'CachedArtistImage',
+    tableName: 'cached_artist_images',
+    properties: {
+        artistId: p.string().primary(),
+        contentType: p.string(),
+        data: p.text(),
+        credit: p.text(),
+        license: p.string(),
+        licenseUrl: p.string(),
+        sourceUrl: p.string(),
+    },
+});
+
 export const SavedAlbumEligibilityEntity = defineEntity({
     name: 'SavedAlbumEligibility',
     tableName: 'saved_album_eligibility',
@@ -172,5 +190,18 @@ export const ReleaseDiscoveryEntity = defineEntity({
         token: p.string().nullable(),
         nextOffset: p.integer().nullable(),
         incomplete: p.boolean().defaultRaw('0'),
+    },
+});
+
+export const CatalogSearchCacheEntity = defineEntity({
+    name: 'CatalogSearchCache',
+    tableName: 'catalog_search_cache',
+    properties: {
+        id: p.string().primary(),
+        kind: p.string(),
+        queryHash: p.string(),
+        offset: p.integer(),
+        page: p.json<AlbumSearchPage | ArtistSearchPage>(),
+        completedAt: p.string(),
     },
 });

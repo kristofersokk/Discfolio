@@ -105,6 +105,8 @@ test('numbered migration is discovered and applied once', async () => {
                     '012-preserve-metadata-provenance',
                     '013-collection-entry-dates',
                     '014-release-detail-metadata',
+                    '015-cache-catalog-search-pages',
+                    '016-cache-artist-images',
                 ],
             );
             assert.equal((await fresh.migrator.up()).length, 0);

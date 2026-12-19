@@ -2,14 +2,18 @@
 
 **Type:** implementation
 
-**What to build:** Let collectors save a Discogs Release that has no confirmed MusicBrainz match without fabricating an identity or losing access to it offline.
+**What to build:** Let collectors save a Discogs Release that has no confirmed MusicBrainz match without fabricating an identity or losing their selection offline.
 
 **Blocked by:** 09: Discover Discogs Releases safely.
 
 **Status:** ready-for-agent
 
+**Superseding scope:** Epic 06 ticket 07 owns this work. Preserve collection
+selections independently of provider availability; retention and offline
+display of Discogs API metadata are subject to verified provider conditions.
+
 - [ ] Let collectors explicitly add a Discogs-only Release to an Album's Edition, Library, or Wishlist without assigning it a MusicBrainz identity or claiming an unconfirmed match.
 - [ ] Keep Discogs identity, Album association, Edition assignment, and existing MusicBrainz Release selections distinct and usable.
-- [ ] Preserve saved selections during refresh and make their catalog details and collection actions available offline.
+- [ ] Preserve saved selections during refresh and make collection actions available offline without assuming indefinite retention of Discogs metadata.
 - [ ] Preserve existing data using append-only migrations and maintain MusicBrainz and user-maintained offline workflows independently of Discogs.
-- [ ] Add focused tests for saving, editing, removing, refreshing, and reopening Discogs-only selections offline, including identity and association preservation.
+- [ ] Add focused tests for saving, editing, removing, refreshing, and reopening Discogs-only selections offline, including identity and association preservation and permission-sensitive metadata retention.

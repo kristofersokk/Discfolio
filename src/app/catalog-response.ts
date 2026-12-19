@@ -5,6 +5,8 @@ import {
     albumMetadataSchema,
     artistCreditSchema,
     metadataProvenanceSchema,
+    metadataValuesSchema,
+    sourceIdentifiersSchema,
 } from '../library/schemas';
 
 const artistPageSchema = z.object({
@@ -18,6 +20,8 @@ const artistPageSchema = z.object({
         }),
     ),
     nextOffset: z.number().int().nonnegative().nullable(),
+    cacheState: z.enum(['live', 'fresh', 'stale']).optional(),
+    cachedAt: z.string().datetime().optional(),
 });
 
 export function readArtistPage(value: unknown) {
@@ -44,7 +48,12 @@ function isAlbum(value: unknown): value is Album {
         (value.credits === undefined ||
             z.array(artistCreditSchema).safeParse(value.credits).success) &&
         (value.metadataSources === undefined ||
-            metadataProvenanceSchema.safeParse(value.metadataSources).success)
+            metadataProvenanceSchema.safeParse(value.metadataSources)
+                .success) &&
+        (value.metadataValues === undefined ||
+            metadataValuesSchema.safeParse(value.metadataValues).success) &&
+        (value.sourceIds === undefined ||
+            sourceIdentifiersSchema.safeParse(value.sourceIds).success)
     );
 }
 
@@ -84,11 +93,26 @@ export function readAlbumPage(value: unknown): AlbumSearchPage {
         (value.nextOffset !== null &&
             (typeof value.nextOffset !== 'number' ||
                 !Number.isSafeInteger(value.nextOffset) ||
-                value.nextOffset < 0))
+                value.nextOffset < 0)) ||
+        ('cachedAt' in value &&
+            (typeof value.cachedAt !== 'string' ||
+                !z.string().datetime().safeParse(value.cachedAt).success))
     ) {
         throw new Error(
             'The catalog returned invalid search results. Please retry.',
         );
     }
-    return { albums: value.albums, nextOffset: value.nextOffset };
+    return {
+        albums: value.albums,
+        nextOffset: value.nextOffset,
+        ...('cacheState' in value &&
+        (value.cacheState === 'live' ||
+            value.cacheState === 'fresh' ||
+            value.cacheState === 'stale')
+            ? { cacheState: value.cacheState }
+            : {}),
+        ...('cachedAt' in value && typeof value.cachedAt === 'string'
+            ? { cachedAt: value.cachedAt }
+            : {}),
+    };
 }

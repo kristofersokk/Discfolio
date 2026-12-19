@@ -285,6 +285,45 @@ h2 {
     display: inline-block;
     margin-bottom: 1rem;
 }
+.artist-portrait,
+.artist-portrait-placeholder {
+    margin: 1rem 0;
+    max-width: 20rem;
+}
+
+.artist-portrait img,
+.artist-portrait-placeholder {
+    aspect-ratio: 1;
+    background: var(--color-muted);
+    border-radius: 0.75rem;
+    width: 100%;
+}
+
+.artist-portrait img {
+    display: block;
+    object-fit: cover;
+}
+
+.artist-portrait-placeholder {
+    align-items: center;
+    color: var(--color-muted-foreground);
+    display: flex;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+}
+
+.artist-portrait figcaption {
+    color: var(--color-muted-foreground);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+    padding-top: 0.4rem;
+}
+
+.artist-portrait figcaption a {
+    text-decoration: underline;
+}
+
 .artist-heading,
 .edition-section-heading,
 .release-card-heading {
@@ -827,6 +866,24 @@ h2 {
 .format-dialog > .button {
     margin-top: 1rem;
 }
+.metadata-table {
+    border-collapse: collapse;
+    margin-top: 1rem;
+    table-layout: fixed;
+    width: 100%;
+}
+.metadata-table th,
+.metadata-table td {
+    border-bottom: 1px solid var(--color-border);
+    overflow-wrap: anywhere;
+    padding: 0.5rem;
+    text-align: left;
+    vertical-align: top;
+}
+.metadata-table a {
+    color: var(--color-brand);
+    text-decoration: underline;
+}
 .format-dialog [aria-disabled='true'] {
     cursor: wait;
     opacity: 0.7;
@@ -910,6 +967,12 @@ h2 {
 .edition-cards .edition-editor h3 {
     margin: 0;
     overflow-wrap: anywhere;
+}
+.edition-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 .edition-cards .album-art {
     margin: 0;

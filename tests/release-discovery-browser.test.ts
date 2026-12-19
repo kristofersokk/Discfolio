@@ -91,6 +91,10 @@ test(
                 editionId: null,
                 standard: true,
             });
+            const discogsNotes =
+                'This pressing includes a printed inner sleeve and a distinctive label variant. '.repeat(
+                    5,
+                );
             let writes = 0;
             let pageAttempts = 0;
             let offline = false;
@@ -216,11 +220,29 @@ test(
                                     {
                                         ...release(14, 'Newest'),
                                         date: '2021-06-02',
+                                        country: 'XE',
                                         formats: ['vinyl'],
                                         vinylSizes: ['12-inch'],
                                         vinylCount: 2,
                                         lpCount: 1,
                                         mediaKnown: true,
+                                        standard: false,
+                                        formatDescriptions: [
+                                            'Vinyl, LP, Album, Limited Edition, Gatefold',
+                                        ],
+                                        metadataSources: {
+                                            formatDescriptions: 'discogs',
+                                            notes: 'discogs',
+                                        },
+                                        metadataValues: {
+                                            formatDescriptions: {
+                                                discogs: [
+                                                    'Vinyl, LP, Album, Limited Edition, Gatefold',
+                                                ],
+                                            },
+                                            notes: { discogs: discogsNotes },
+                                        },
+                                        sourceIds: { discogs: '12345' },
                                         classifications: [
                                             {
                                                 name: 'Album',
@@ -228,6 +250,10 @@ test(
                                             },
                                             {
                                                 name: 'Single',
+                                                appliesTo: 'release',
+                                            },
+                                            {
+                                                name: 'Album',
                                                 appliesTo: 'release',
                                             },
                                         ],
@@ -468,21 +494,113 @@ test(
                 'Invalid leap day',
                 'Z unknown',
             ]);
+            assert.equal(
+                await section
+                    .locator('.release-card')
+                    .filter({ hasText: 'Cached release' })
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .count(),
+                0,
+            );
             const newestCard = section
                 .locator('.release-card')
                 .filter({ hasText: 'Newest' });
             await newestCard
-                .getByText('Vinyl size: 12 inch', { exact: true })
+                .getByText('Official · Europe · 2021-06-02')
                 .waitFor();
             await newestCard
-                .getByText('1 LP · 1 other vinyl record', { exact: true })
+                .getByText(
+                    '12-inch vinyl (1LP, 1 other vinyl record) · Album · Single',
+                    {
+                        exact: true,
+                    },
+                )
                 .waitFor();
             await newestCard
-                .getByText('Release classification: Single', { exact: true })
+                .getByText(
+                    'Original source format: Vinyl, LP, Album, Limited Edition, Gatefold',
+                    { exact: true },
+                )
                 .waitFor();
             await newestCard
-                .getByText('Album group classification: Album', { exact: true })
+                .getByText('Packaging: Gatefold', { exact: true })
                 .waitFor();
+            await newestCard
+                .getByText(
+                    'Edition suggestions: Limited Edition (not assigned)',
+                    { exact: true },
+                )
+                .waitFor();
+            assert.equal(
+                await newestCard.getByLabel('Edition').inputValue(),
+                'unclassified',
+            );
+            assert.equal(
+                await newestCard
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
+            const notesDisclosure = newestCard.locator('details.release-notes');
+            assert.equal(
+                await notesDisclosure.evaluate(
+                    (element) => (element as HTMLDetailsElement).open,
+                ),
+                false,
+            );
+            const notesSummary = notesDisclosure.locator('summary');
+            await notesSummary.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(
+                await notesDisclosure.evaluate(
+                    (element) => (element as HTMLDetailsElement).open,
+                ),
+                true,
+            );
+            await notesDisclosure
+                .getByText(discogsNotes, { exact: true })
+                .waitFor();
+            await page.keyboard.press('Space');
+            assert.equal(
+                await notesDisclosure.evaluate(
+                    (element) => (element as HTMLDetailsElement).open,
+                ),
+                false,
+            );
+            await newestCard.getByLabel('Release actions for Newest').click();
+            const newestMenu = page.getByRole('menu');
+            assert.equal(
+                await newestMenu
+                    .getByRole('menuitem', {
+                        name: 'View Release in MusicBrainz',
+                    })
+                    .count(),
+                0,
+            );
+            await newestMenu
+                .getByRole('menuitem', { name: 'View Release in Discogs' })
+                .waitFor();
+            await newestMenu
+                .getByRole('menuitem', { name: 'View metadata' })
+                .click();
+            const newestMetadata = page.getByRole('dialog', {
+                name: 'Release metadata',
+            });
+            const formatDescriptionRow = newestMetadata
+                .getByRole('row')
+                .filter({
+                    hasText: 'Vinyl, LP, Album, Limited Edition, Gatefold',
+                });
+            await formatDescriptionRow
+                .getByText('Discogs', { exact: true })
+                .waitFor();
+            await newestMetadata
+                .getByRole('row')
+                .filter({ hasText: discogsNotes })
+                .getByText('Discogs', { exact: true })
+                .waitFor();
+            await page.keyboard.press('Escape');
+            await newestMetadata.waitFor({ state: 'hidden' });
             await newestCard.getByText('No exact cover').waitFor();
             exactArtworkMode = 'failed';
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
@@ -526,6 +644,13 @@ test(
             const releaseFilter = section.getByRole('searchbox', {
                 name: 'Filter Releases',
             });
+            await releaseFilter.fill('Europe');
+            await section
+                .getByText('A tied', { exact: true })
+                .waitFor({ state: 'detached' });
+            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await releaseFilter.fill('XE');
+            assert.deepEqual(await cachedTitles(), ['Newest']);
             await releaseFilter.fill('GB');
             await section
                 .getByText('Newest', { exact: true })

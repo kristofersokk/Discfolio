@@ -33,6 +33,10 @@ and Wishlist entries. Existing rows remain undated; the migration does not
 infer dates from Album or Release metadata.
 Migration `014-release-detail-metadata` adds Release media details and
 classifications from the catalog.
+Migration `015-cache-catalog-search-pages` persists completed Artist and Album
+search pages independently, with timestamps for freshness and expiration.
+Expired pages are removed during search-cache access; clearing search history
+does not modify collection tables.
 
 ## Creating and applying migrations
 

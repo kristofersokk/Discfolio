@@ -6,7 +6,12 @@
 
 **Blocked by:** 01: Show metadata provenance and conflicts.
 
-**Status:** ready-for-agent
+**Status:** resolved
+
+## Answer
+
+- Implemented in commit `851e9ff`.
+- Verified with the targeted Artist image and browser test suite.
 
 - [ ] Select an Artist image only through a verified relationship to the correct Artist and image rights; never by Artist name alone.
 - [ ] Display required image credit near the image and cache permitted images for offline use.

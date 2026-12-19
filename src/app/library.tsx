@@ -9,14 +9,17 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '../library/schemas';
-import { albumAttributionFields } from '../library/metadata';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
+import {
+    discogsAlbumUrl,
+    DisplayedDiscogsAttribution,
+    visibleAlbumFields,
+} from './discogs-attribution';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
-import { MetadataAttribution } from './metadata-attribution';
 import {
     readLibrary,
     readLibraryResponse,
@@ -28,6 +31,11 @@ import {
     serializeCollectionBrowseState,
     type CollectionBrowseState,
 } from '../library/collection-browsing';
+
+const collectionCache = new Map<
+    'library' | 'wishlist',
+    Array<SavedAlbum | WishedAlbum>
+>();
 
 export function Library({
     wishlist = false,
@@ -41,7 +49,9 @@ export function Library({
     const browse = initialBrowse;
     const [albums, setAlbums] = useState<Array<
         SavedAlbum | WishedAlbum
-    > | null>(null);
+    > | null>(
+        () => collectionCache.get(wishlist ? 'wishlist' : 'library') ?? null,
+    );
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const listRef = useListAnimation<HTMLUListElement>();
@@ -62,7 +72,13 @@ export function Library({
                 const result = wishlist
                     ? readWishlist(data)
                     : readLibrary(data);
-                if (!controller.signal.aborted) setAlbums(result);
+                if (!controller.signal.aborted) {
+                    collectionCache.set(
+                        wishlist ? 'wishlist' : 'library',
+                        result,
+                    );
+                    setAlbums(result);
+                }
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setError(
@@ -297,10 +313,13 @@ export function Library({
                                                 ? ` · ${album.year}`
                                                 : ''}
                                         </span>
-                                        <MetadataAttribution
+                                        <DisplayedDiscogsAttribution
                                             sources={album.metadataSources}
-                                            fields={albumAttributionFields(
+                                            fields={visibleAlbumFields(
                                                 Boolean(album.credits?.length),
+                                            )}
+                                            url={discogsAlbumUrl(
+                                                album.sourceIds?.discogs,
                                             )}
                                         />
                                         <div

@@ -24,6 +24,7 @@ import { Migration011PersistArtworkIndependently } from '../migrations/011-persi
 import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
 import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
 import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
+import { Migration015CacheCatalogSearchPages } from '../migrations/015-cache-catalog-search-pages.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -440,6 +441,10 @@ test(
                             name: '014-release-detail-metadata',
                             class: Migration014ReleaseDetailMetadata,
                         },
+                        {
+                            name: '015-cache-catalog-search-pages',
+                            class: Migration015CacheCatalogSearchPages,
+                        },
                     ],
                 },
             });
@@ -477,6 +482,20 @@ test(
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();
+                await page.route('**/api/artists/*/image', (route) =>
+                    route.fulfill({
+                        json: {
+                            contentType: 'image/png',
+                            data: pixel.toString('base64'),
+                            credit: 'Portrait photographer',
+                            license: 'CC BY 4.0',
+                            licenseUrl:
+                                'https://creativecommons.org/licenses/by/4.0/',
+                            sourceUrl:
+                                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                        },
+                    }),
+                );
                 for (const [list, body] of [
                     ['library', { mode: 'add', formats: ['cd'] }],
                     ['wishlist', { action: 'save', formats: [] }],
@@ -814,6 +833,10 @@ test(
                 await page
                     .getByRole('heading', { name: 'Thom Yorke' })
                     .waitFor({ timeout: 15_000 });
+                await page
+                    .getByRole('img', { name: 'Thom Yorke' })
+                    .waitFor({ timeout: 15_000 });
+                await page.getByText('Portrait photographer').waitFor();
                 await page
                     .getByText('Later', { exact: true })
                     .waitFor({ timeout: 15_000 });
@@ -1267,6 +1290,35 @@ test(
                     await artistSource.getAttribute('target'),
                     '_blank',
                 );
+                await artistMenu
+                    .getByRole('menuitem', { name: 'View metadata' })
+                    .click();
+                const artistMetadata = page.getByRole('dialog', {
+                    name: 'Artist metadata',
+                });
+                await artistMetadata.getByText('Thom Yorke').waitFor();
+                assert.equal(
+                    await artistMetadata.getByText('MusicBrainz').count(),
+                    1,
+                );
+                await page.keyboard.press('Escape');
+                await artistMetadata.waitFor({ state: 'hidden' });
+                assert.equal(
+                    await page
+                        .getByRole('button', {
+                            name: 'Artist actions for Thom Yorke',
+                        })
+                        .evaluate(
+                            (element) => element === document.activeElement,
+                        ),
+                    true,
+                );
+                await page
+                    .getByRole('button', {
+                        name: 'Artist actions for Thom Yorke',
+                    })
+                    .click();
+                await artistMenu.waitFor({ state: 'visible' });
                 await page.keyboard.press('Escape');
                 await artistMenu.waitFor({ state: 'hidden' });
                 await page
@@ -1431,6 +1483,22 @@ test(
                     await offline
                         .getByRole('heading', { name: 'Thom Yorke' })
                         .waitFor();
+                    await offline
+                        .getByRole('button', {
+                            name: 'Artist actions for Thom Yorke',
+                        })
+                        .click();
+                    await offline
+                        .getByRole('menuitem', { name: 'View metadata' })
+                        .click();
+                    const offlineMetadata = offline.getByRole('dialog', {
+                        name: 'Artist metadata',
+                    });
+                    await offlineMetadata
+                        .getByText('Unknown', { exact: true })
+                        .waitFor();
+                    await offline.keyboard.press('Escape');
+                    await offlineMetadata.waitFor({ state: 'hidden' });
                     await offline
                         .getByRole('alert')
                         .getByText(/HTTP 500/u)

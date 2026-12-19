@@ -12,6 +12,8 @@ import {
     releaseMetadataFields,
     mergeMetadataValues,
     type MetadataProvenance,
+    type MetadataValues,
+    type SourceIdentifiers,
 } from '../library/metadata.ts';
 import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
 
@@ -34,6 +36,8 @@ export type Album = {
     year: string | null;
     credits?: z.infer<typeof artistCreditSchema>[];
     metadataSources?: MetadataProvenance | undefined;
+    metadataValues?: MetadataValues | undefined;
+    sourceIds?: SourceIdentifiers | undefined;
 };
 
 export type AlbumDetail = Album & {
@@ -43,6 +47,8 @@ export type AlbumDetail = Album & {
 export type AlbumSearchPage = {
     albums: Album[];
     nextOffset: number | null;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 export type Artist = {
@@ -56,6 +62,8 @@ export type Artist = {
 export type ArtistSearchPage = {
     artists: Artist[];
     nextOffset: number | null;
+    cacheState?: 'live' | 'fresh' | 'stale';
+    cachedAt?: string;
 };
 
 export type DiscographyPage = {
@@ -82,8 +90,11 @@ export type CatalogRelease = {
         name: 'Album' | 'EP' | 'Single';
         appliesTo: 'release' | 'album-group';
     }[];
+    formatDescriptions: string[];
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
+    metadataValues?: MetadataValues | undefined;
+    sourceIds?: SourceIdentifiers | undefined;
 };
 
 export type CatalogReleasePage = {
@@ -433,6 +444,15 @@ function isVinylFormat(format: string): boolean {
     );
 }
 
+function lpCountInFormat(format: string): number | null {
+    const count = /\b(\d+)\s*[x×]?\s*lp\b/iu.exec(format)?.[1];
+    if (count !== undefined) {
+        const parsed = Number(count);
+        return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    }
+    return /\blp\b/iu.test(format) ? 1 : null;
+}
+
 function vinylSize(format: string): '7-inch' | '10-inch' | '12-inch' | null {
     const match =
         /\b(7|10|12)\s*(?:"|″|”|in(?:ch(?:es)?)?)(?=$|[\s,;/])/iu.exec(format);
@@ -454,23 +474,27 @@ function mediumDetails(release: Record<string, unknown>): {
     vinylSizes: CatalogRelease['vinylSizes'];
     vinylCount: number | null;
     lpCount: number | null;
+    formatDescriptions: string[];
 } {
     const media = Array.isArray(release.media) ? release.media : [];
     const formats = new Set<OwnedFormat>();
     const sizes = new Set<CatalogRelease['vinylSizes'][number]>();
+    const formatDescriptions: string[] = [];
     let vinylCount = 0;
     let lpCount = 0;
     for (const medium of media) {
         if (!record(medium) || typeof medium.format !== 'string') continue;
         const sourceFormat = medium.format.trim();
+        if (sourceFormat) formatDescriptions.push(medium.format);
         const normalized = sourceFormat.toLowerCase();
         const format = releaseFormat(sourceFormat);
         if (format) formats.add(format);
         if (!isVinylFormat(normalized)) continue;
-        vinylCount += 1;
+        const lpCountForMedium = lpCountInFormat(normalized);
+        vinylCount += lpCountForMedium ?? 1;
         const size = vinylSize(normalized);
         if (size) sizes.add(size);
-        if (/\blps?\b/iu.test(normalized) && size !== '7-inch') lpCount += 1;
+        if (lpCountForMedium !== null) lpCount += lpCountForMedium;
     }
     const mediaKnown =
         media.length > 0 &&
@@ -489,6 +513,7 @@ function mediumDetails(release: Record<string, unknown>): {
         ),
         vinylCount: mediaKnown && vinylCount > 0 ? vinylCount : null,
         lpCount: mediaKnown && lpCount > 0 ? lpCount : null,
+        formatDescriptions,
     };
 }
 
@@ -563,6 +588,10 @@ export async function searchReleases(
                 date: release.date ?? undefined,
                 country: release.country ?? undefined,
                 formats: release.formatsKnown ? release.formats : undefined,
+                formatDescriptions:
+                    release.formatDescriptions.length > 0
+                        ? release.formatDescriptions
+                        : undefined,
             },
             'musicbrainz',
         );
@@ -706,6 +735,34 @@ export async function getArtist(id: string): Promise<Artist> {
         type: typeof value.type === 'string' ? value.type : null,
         country: typeof value.country === 'string' ? value.country : null,
     };
+}
+
+export async function artistImageRelationships(
+    id: string,
+): Promise<{ type: 'image' | 'wikidata'; resource: string }[]> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
+    const value = await request(
+        `artist/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json', inc: 'url-rels' }),
+    );
+    if (
+        !record(value) ||
+        value.id !== parsed.data ||
+        !Array.isArray(value.relations)
+    )
+        throw new CatalogError('Invalid artist relationships.', 502);
+    return value.relations.flatMap((relation: unknown) => {
+        if (
+            !record(relation) ||
+            (relation.type !== 'image' && relation.type !== 'wikidata') ||
+            relation['target-type'] !== 'url' ||
+            !record(relation.url) ||
+            typeof relation.url.resource !== 'string'
+        )
+            return [];
+        return [{ type: relation.type, resource: relation.url.resource }];
+    });
 }
 
 export async function browseReleaseEligibilityPage(
