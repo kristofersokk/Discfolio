@@ -10,6 +10,13 @@ The application has Library and Wishlist placeholders, MusicBrainz album
 search and detail pages, a health endpoint, and a SQLite connectivity check.
 Collection tracking, artist browsing, and price search are not implemented.
 
+Discogs API integration has resolved its initial terms and endpoint documentation gate.
+Review the current Discogs API Terms and developer documentation again on
+2027-06-20. The review must cover freshness, storage, attribution, image
+restrictions, and commercial-distribution clauses before relying on new terms
+or provider behavior. Discfolio is intended to remain a non-commercial,
+self-hosted Docker application distributed under the MIT license.
+
 ## Planned collection prototype
 
 These are agreed outcomes for a single-user, self-hosted prototype; album

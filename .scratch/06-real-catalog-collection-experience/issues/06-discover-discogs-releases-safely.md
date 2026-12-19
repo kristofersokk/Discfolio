@@ -4,7 +4,7 @@
 
 **What to build:** Add optional Discogs Release discovery beside MusicBrainz without disrupting browsing or collection workflows when credentials, requests, or provider limits fail.
 
-**Blocked by:** 01: Show metadata provenance and conflicts; 10: Verify Discogs API terms and access.
+**Blocked by:** None.
 
 **Status:** ready-for-agent
 

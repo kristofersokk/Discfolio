@@ -174,6 +174,11 @@ states “Last Updated: May 27th, 2025” and was marked reviewed May 28, 2025.
 Check the [current online terms](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use)
 before relying on this snapshot.
 
+The live terms were rechecked on 2026-12-20 and retain the 2025-05-27
+revision date. The next scheduled recheck is 2027-06-20. It will cover the
+API Terms, developer docs, Release search/detail access, freshness, storage,
+attribution, images, and commercial-distribution clauses.
+
 ### Data categories and restrictions
 
 The terms identify Release titles, notes, dates, formats, track listings,
@@ -257,7 +262,7 @@ does render the required adjacent attribution with a Discogs link when a
 valid source URL is available, and does not add `nofollow`. If Discogs data is
 displayed without a valid source URL, it renders a “Source page unavailable”
 message instead of the required link; that state cannot satisfy the stated
-attribution condition. The API integration itself remains gated by
+attribution condition. The API integration is ready for implementation in
 [ticket 06](../../../.scratch/06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md).
 
 ### Commercial, operational, and legal terms
@@ -282,6 +287,15 @@ provider-failure handling and prohibit treating API results as verified facts.
 
 Source: [API Terms of Use](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use)
 and the supplied [saved terms snapshot](./API%20Terms%20of%20Use%20%E2%80%93%20Discogs.html).
+
+### Release endpoint smoke check
+
+On 2026-12-20, an authorized read-only smoke check was attempted for
+`GET /database/search?type=release` and `GET /releases/{release_id}`. The
+runtime had no configured consumer credentials, so neither endpoint was called.
+No credential values were read or recorded. The Release-access result remains
+unverified until credentials are supplied through server-side runtime
+configuration.
 
 ## How future agents should reference this API
 

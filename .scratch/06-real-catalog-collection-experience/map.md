@@ -10,11 +10,11 @@
 - Epic 05 tickets 09–11 have been reconciled with the superseding decisions
   here and resolved as superseded; no gated Discogs implementation was carried
   over.
-- Ticket 06 gates provider discovery and remains blocked by ticket 10's
-  unresolved terms and Release-access verification.
-- [Ticket 10](./issues/10-verify-discogs-api-terms-and-access.md) is the
-  separate research gate for unresolved Discogs terms and Release endpoint
-  access. It must resolve before ticket 06 can begin.
+- Ticket 10 resolved with GO; ticket 06 can begin provider discovery. Live
+  Release credential verification remains an implementation smoke check.
+- [Ticket 10](./issues/10-verify-discogs-api-terms-and-access.md) is resolved
+  GO using the current terms and first-party endpoint documentation. Live
+  credential verification remains a Ticket 06 smoke check.
 - The spec now applies source-specific maximum staleness without a Discogs
   database schema change: current MusicBrainz behavior, six hours since fetch
   for Discogs API metadata, and no expiry for user-entered values. Discogs
@@ -51,8 +51,8 @@
 | [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None               | resolved        |
 | [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                 | resolved        |
 | [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                 | resolved        |
-| [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | needs-info      |
-| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | 01, 10             | ready-for-agent |
+| [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | resolved        |
+| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | ready-for-agent |
 | [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | ready-for-agent |
 | [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | ready-for-agent |
 | [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08 | ready-for-agent |
