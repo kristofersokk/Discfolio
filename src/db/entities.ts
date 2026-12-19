@@ -149,6 +149,20 @@ export const CachedArtworkEntity = defineEntity({
     },
 });
 
+export const CachedArtistImageEntity = defineEntity({
+    name: 'CachedArtistImage',
+    tableName: 'cached_artist_images',
+    properties: {
+        artistId: p.string().primary(),
+        contentType: p.string(),
+        data: p.text(),
+        credit: p.text(),
+        license: p.string(),
+        licenseUrl: p.string(),
+        sourceUrl: p.string(),
+    },
+});
+
 export const SavedAlbumEligibilityEntity = defineEntity({
     name: 'SavedAlbumEligibility',
     tableName: 'saved_album_eligibility',

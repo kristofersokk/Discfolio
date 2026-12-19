@@ -482,6 +482,20 @@ test(
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();
+                await page.route('**/api/artists/*/image', (route) =>
+                    route.fulfill({
+                        json: {
+                            contentType: 'image/png',
+                            data: pixel.toString('base64'),
+                            credit: 'Portrait photographer',
+                            license: 'CC BY 4.0',
+                            licenseUrl:
+                                'https://creativecommons.org/licenses/by/4.0/',
+                            sourceUrl:
+                                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                        },
+                    }),
+                );
                 for (const [list, body] of [
                     ['library', { mode: 'add', formats: ['cd'] }],
                     ['wishlist', { action: 'save', formats: [] }],
@@ -819,6 +833,10 @@ test(
                 await page
                     .getByRole('heading', { name: 'Thom Yorke' })
                     .waitFor({ timeout: 15_000 });
+                await page
+                    .getByRole('img', { name: 'Thom Yorke' })
+                    .waitFor({ timeout: 15_000 });
+                await page.getByText('Portrait photographer').waitFor();
                 await page
                     .getByText('Later', { exact: true })
                     .waitFor({ timeout: 15_000 });

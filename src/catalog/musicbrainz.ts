@@ -718,6 +718,34 @@ export async function getArtist(id: string): Promise<Artist> {
     };
 }
 
+export async function artistImageRelationships(
+    id: string,
+): Promise<{ type: 'image' | 'wikidata'; resource: string }[]> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
+    const value = await request(
+        `artist/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json', inc: 'url-rels' }),
+    );
+    if (
+        !record(value) ||
+        value.id !== parsed.data ||
+        !Array.isArray(value.relations)
+    )
+        throw new CatalogError('Invalid artist relationships.', 502);
+    return value.relations.flatMap((relation: unknown) => {
+        if (
+            !record(relation) ||
+            (relation.type !== 'image' && relation.type !== 'wikidata') ||
+            relation['target-type'] !== 'url' ||
+            !record(relation.url) ||
+            typeof relation.url.resource !== 'string'
+        )
+            return [];
+        return [{ type: relation.type, resource: relation.url.resource }];
+    });
+}
+
 export async function browseReleaseEligibilityPage(
     id: string,
     offset: number,
