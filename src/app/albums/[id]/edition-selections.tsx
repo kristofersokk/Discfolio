@@ -1014,177 +1014,191 @@ export function EditionSelections({
                                         revision={releaseRevision}
                                     />
                                     <h3>{item.name ?? 'Standard'}</h3>
-                                    {(['library', 'wishlist'] as const).map(
-                                        (next) => {
-                                            const selected = editions.find(
-                                                (entry) =>
-                                                    entry.name === item.name,
-                                            );
-                                            const active =
-                                                next === 'library'
-                                                    ? (selected?.libraryCount ??
-                                                          0) > 0
-                                                    : (selected?.wishlistCount ??
-                                                          0) > 0;
-                                            return (
-                                                <span key={next}>
-                                                    {action(
-                                                        next,
-                                                        active,
-                                                        item.name,
-                                                    )}
-                                                </span>
-                                            );
-                                        },
-                                    )}
-                                    <ActionMenu
-                                        triggerRef={(
-                                            element: HTMLButtonElement | null,
-                                        ) => {
-                                            const key = item.name ?? 'standard';
-                                            if (element)
-                                                editionMenuTriggers.current.set(
-                                                    key,
-                                                    element,
-                                                );
-                                            else
-                                                editionMenuTriggers.current.delete(
-                                                    key,
-                                                );
-                                        }}
-                                        label={`${item.name ?? 'Standard'} Edition actions`}
-                                        disabled={false}
-                                        finalFocus={() =>
-                                            editionMenuTriggers.current.get(
-                                                item.name ?? 'standard',
-                                            ) ?? null
-                                        }
-                                    >
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            aria-haspopup='dialog'
-                                            onClick={() => {
+                                    <div className='edition-actions'>
+                                        {(['library', 'wishlist'] as const).map(
+                                            (next) => {
                                                 const selected = editions.find(
                                                     (entry) =>
                                                         entry.name ===
                                                         item.name,
                                                 );
-                                                setEditionMetadata({
-                                                    key:
-                                                        item.name ?? 'standard',
-                                                    values: {
-                                                        Name:
-                                                            item.name ===
-                                                                null ||
-                                                            (!catalogEdition &&
-                                                                !selected)
-                                                                ? {
-                                                                      'locally-inferred':
-                                                                          item.name ??
-                                                                          'Standard',
-                                                                  }
-                                                                : {
-                                                                      unknown:
-                                                                          item.name,
-                                                                  },
-                                                        ...(catalogEdition
-                                                            ?.catalogFormats
-                                                            .length
-                                                            ? {
-                                                                  'Associated Release formats':
-                                                                      {
-                                                                          'locally-inferred':
-                                                                              catalogEdition.catalogFormats,
-                                                                      },
-                                                              }
-                                                            : {}),
-                                                        ...(selected
-                                                            ?.libraryFormats
-                                                            ?.length
-                                                            ? {
-                                                                  'Library formats':
-                                                                      {
-                                                                          user: selected.libraryFormats,
-                                                                      },
-                                                              }
-                                                            : {}),
-                                                        ...(selected
-                                                            ?.wishlistFormats
-                                                            ?.length
-                                                            ? {
-                                                                  'Wishlist formats':
-                                                                      {
-                                                                          user: selected.wishlistFormats,
-                                                                      },
-                                                              }
-                                                            : {}),
-                                                    },
-                                                });
-                                                setShowEditionMetadata(true);
-                                            }}
-                                        >
-                                            View metadata
-                                        </Menu.Item>
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            disabled={
-                                                loading || busy || !!error
-                                            }
-                                            aria-haspopup='dialog'
-                                            onClick={() =>
-                                                open(
-                                                    'library',
-                                                    item.name,
-                                                    editionMenuTriggers.current.get(
-                                                        item.name ?? 'standard',
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            Edit {item.name ?? 'Standard'}{' '}
-                                            Library selections and exact
-                                            Releases
-                                        </Menu.Item>
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            disabled={
-                                                loading || busy || !!error
-                                            }
-                                            aria-haspopup='dialog'
-                                            onClick={() =>
-                                                open(
-                                                    'wishlist',
-                                                    item.name,
-                                                    editionMenuTriggers.current.get(
-                                                        item.name ?? 'standard',
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            Edit {item.name ?? 'Standard'}{' '}
-                                            Wishlist selections and exact
-                                            Releases
-                                        </Menu.Item>
-                                        {associatedReleases.map(
-                                            (associatedRelease) => (
-                                                <Menu.LinkItem
-                                                    key={associatedRelease.id}
-                                                    className='collection-menu-item'
-                                                    href={musicBrainzUrl(
-                                                        'release',
-                                                        associatedRelease.id,
-                                                    )}
-                                                    target='_blank'
-                                                    rel='noopener noreferrer'
-                                                    closeOnClick
-                                                >
-                                                    View{' '}
-                                                    {associatedRelease.title} in
-                                                    MusicBrainz
-                                                </Menu.LinkItem>
-                                            ),
+                                                const active =
+                                                    next === 'library'
+                                                        ? (selected?.libraryCount ??
+                                                              0) > 0
+                                                        : (selected?.wishlistCount ??
+                                                              0) > 0;
+                                                return (
+                                                    <span key={next}>
+                                                        {action(
+                                                            next,
+                                                            active,
+                                                            item.name,
+                                                        )}
+                                                    </span>
+                                                );
+                                            },
                                         )}
-                                    </ActionMenu>
+                                        <ActionMenu
+                                            triggerRef={(
+                                                element: HTMLButtonElement | null,
+                                            ) => {
+                                                const key =
+                                                    item.name ?? 'standard';
+                                                if (element)
+                                                    editionMenuTriggers.current.set(
+                                                        key,
+                                                        element,
+                                                    );
+                                                else
+                                                    editionMenuTriggers.current.delete(
+                                                        key,
+                                                    );
+                                            }}
+                                            label={`${item.name ?? 'Standard'} Edition actions`}
+                                            disabled={false}
+                                            finalFocus={() =>
+                                                editionMenuTriggers.current.get(
+                                                    item.name ?? 'standard',
+                                                ) ?? null
+                                            }
+                                        >
+                                            <Menu.Item
+                                                className='collection-menu-item'
+                                                aria-haspopup='dialog'
+                                                onClick={() => {
+                                                    const selected =
+                                                        editions.find(
+                                                            (entry) =>
+                                                                entry.name ===
+                                                                item.name,
+                                                        );
+                                                    setEditionMetadata({
+                                                        key:
+                                                            item.name ??
+                                                            'standard',
+                                                        values: {
+                                                            Name:
+                                                                item.name ===
+                                                                    null ||
+                                                                (!catalogEdition &&
+                                                                    !selected)
+                                                                    ? {
+                                                                          'locally-inferred':
+                                                                              item.name ??
+                                                                              'Standard',
+                                                                      }
+                                                                    : {
+                                                                          unknown:
+                                                                              item.name,
+                                                                      },
+                                                            ...(catalogEdition
+                                                                ?.catalogFormats
+                                                                .length
+                                                                ? {
+                                                                      'Associated Release formats':
+                                                                          {
+                                                                              'locally-inferred':
+                                                                                  catalogEdition.catalogFormats,
+                                                                          },
+                                                                  }
+                                                                : {}),
+                                                            ...(selected
+                                                                ?.libraryFormats
+                                                                ?.length
+                                                                ? {
+                                                                      'Library formats':
+                                                                          {
+                                                                              user: selected.libraryFormats,
+                                                                          },
+                                                                  }
+                                                                : {}),
+                                                            ...(selected
+                                                                ?.wishlistFormats
+                                                                ?.length
+                                                                ? {
+                                                                      'Wishlist formats':
+                                                                          {
+                                                                              user: selected.wishlistFormats,
+                                                                          },
+                                                                  }
+                                                                : {}),
+                                                        },
+                                                    });
+                                                    setShowEditionMetadata(
+                                                        true,
+                                                    );
+                                                }}
+                                            >
+                                                View metadata
+                                            </Menu.Item>
+                                            <Menu.Item
+                                                className='collection-menu-item'
+                                                disabled={
+                                                    loading || busy || !!error
+                                                }
+                                                aria-haspopup='dialog'
+                                                onClick={() =>
+                                                    open(
+                                                        'library',
+                                                        item.name,
+                                                        editionMenuTriggers.current.get(
+                                                            item.name ??
+                                                                'standard',
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                Edit {item.name ?? 'Standard'}{' '}
+                                                Library selections and exact
+                                                Releases
+                                            </Menu.Item>
+                                            <Menu.Item
+                                                className='collection-menu-item'
+                                                disabled={
+                                                    loading || busy || !!error
+                                                }
+                                                aria-haspopup='dialog'
+                                                onClick={() =>
+                                                    open(
+                                                        'wishlist',
+                                                        item.name,
+                                                        editionMenuTriggers.current.get(
+                                                            item.name ??
+                                                                'standard',
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                Edit {item.name ?? 'Standard'}{' '}
+                                                Wishlist selections and exact
+                                                Releases
+                                            </Menu.Item>
+                                            {associatedReleases.map(
+                                                (associatedRelease) => (
+                                                    <Menu.LinkItem
+                                                        key={
+                                                            associatedRelease.id
+                                                        }
+                                                        className='collection-menu-item'
+                                                        href={musicBrainzUrl(
+                                                            'release',
+                                                            associatedRelease.id,
+                                                        )}
+                                                        target='_blank'
+                                                        rel='noopener noreferrer'
+                                                        closeOnClick
+                                                    >
+                                                        View{' '}
+                                                        {
+                                                            associatedRelease.title
+                                                        }{' '}
+                                                        in MusicBrainz
+                                                    </Menu.LinkItem>
+                                                ),
+                                            )}
+                                        </ActionMenu>
+                                    </div>
                                 </article>
                             );
                         },
