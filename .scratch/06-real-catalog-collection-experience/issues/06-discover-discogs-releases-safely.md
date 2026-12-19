@@ -6,7 +6,7 @@
 
 **Blocked by:** None.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Authenticate server-side with the configured consumer credentials and a unique Discfolio User-Agent; keep secrets out of URLs, logs, source control, and client code.
 - [ ] Search candidate pressings through `GET /database/search?type=release`, then fetch full source data with `GET /releases/{release_id}`; do not treat masters as individual pressings.
