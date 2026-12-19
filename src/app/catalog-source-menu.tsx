@@ -222,6 +222,8 @@ const fieldLabels: Record<string, string> = {
     date: 'Date',
     country: 'Country',
     formats: 'Formats',
+    formatDescriptions: 'Original format descriptions',
+    notes: 'Release notes',
     vinylSizes: 'Vinyl sizes',
     vinylCount: 'Vinyl count',
     lpCount: 'LP count',

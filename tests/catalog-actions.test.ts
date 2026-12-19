@@ -23,6 +23,7 @@ const release = (
     lpCount: null,
     mediaKnown: false,
     classifications: [],
+    formatDescriptions: [],
     uncertain,
     editionId,
     standard,

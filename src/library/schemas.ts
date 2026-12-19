@@ -283,6 +283,7 @@ export const catalogReleaseSchema = z.object({
             }),
         )
         .default([]),
+    formatDescriptions: z.array(z.string()).default([]),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
