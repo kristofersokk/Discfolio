@@ -21,8 +21,4 @@ to confirm every merge of two saved records.
 
 ## Answer
 
-Resolved by supersession, not by implementing cross-source reconciliation in
-Epic 05. Epic 06 ticket 08 owns this scope and depends on
-[Epic 06 tickets 06 and 07](../../06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md),
-which remain gated by provider access and terms verification. No reconciliation
-behavior is enabled by this ticket.
+Epic 06 ticket 08 supersedes this Epic 05 implementation and depends on [Epic 06 tickets 06 and 07](../../06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md), which remain gated by provider access and terms verification. This ticket enables no reconciliation behavior.

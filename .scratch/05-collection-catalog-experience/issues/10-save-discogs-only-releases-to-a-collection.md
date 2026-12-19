@@ -20,8 +20,4 @@ display of Discogs API metadata are subject to verified provider conditions.
 
 ## Answer
 
-Resolved by supersession, not by implementing Discogs-only collection
-persistence in Epic 05. Epic 06 ticket 07 owns this scope and depends on
-Release discovery in [Epic 06 ticket 06](../../06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md).
-The newer scope retains only source IDs and does not promise offline Discogs
-metadata while provider terms remain unresolved.
+Epic 06 ticket 07 supersedes this Epic 05 implementation and depends on Release discovery in [Epic 06 ticket 06](../../06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md). It retains source IDs only; offline Discogs metadata is not promised while provider terms remain unresolved.

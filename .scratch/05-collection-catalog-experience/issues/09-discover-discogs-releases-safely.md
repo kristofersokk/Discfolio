@@ -24,7 +24,4 @@ offline retention.
 
 ## Answer
 
-Resolved by supersession, not by implementing Discogs Release discovery in
-Epic 05. Epic 06 ticket 06 now owns that scope and remains blocked by its
-terms and Release-access verification ticket, [Epic 06 ticket 10](../../06-real-catalog-collection-experience/issues/10-verify-discogs-api-terms-and-access.md).
-No Release-discovery integration is enabled while that gate is unresolved.
+Epic 06 ticket 06 supersedes this Epic 05 implementation. Release discovery remains blocked pending provider-terms and access verification in [Epic 06 ticket 10](../../06-real-catalog-collection-experience/issues/10-verify-discogs-api-terms-and-access.md); no discovery integration is enabled until that gate clears.
