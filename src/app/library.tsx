@@ -32,6 +32,11 @@ import {
     type CollectionBrowseState,
 } from '../library/collection-browsing';
 
+const collectionCache = new Map<
+    'library' | 'wishlist',
+    Array<SavedAlbum | WishedAlbum>
+>();
+
 export function Library({
     wishlist = false,
     initialBrowse,
@@ -44,7 +49,9 @@ export function Library({
     const browse = initialBrowse;
     const [albums, setAlbums] = useState<Array<
         SavedAlbum | WishedAlbum
-    > | null>(null);
+    > | null>(
+        () => collectionCache.get(wishlist ? 'wishlist' : 'library') ?? null,
+    );
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const listRef = useListAnimation<HTMLUListElement>();
@@ -65,7 +72,13 @@ export function Library({
                 const result = wishlist
                     ? readWishlist(data)
                     : readLibrary(data);
-                if (!controller.signal.aborted) setAlbums(result);
+                if (!controller.signal.aborted) {
+                    collectionCache.set(
+                        wishlist ? 'wishlist' : 'library',
+                        result,
+                    );
+                    setAlbums(result);
+                }
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setError(

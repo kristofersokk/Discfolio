@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Show metadata provenance and conflicts; existing `.scratch/05-collection-catalog-experience` tickets 09–11 must be reconciled with the superseding real-catalog decisions.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Use server-side credentials and independent Discogs pagination, freshness, retry, rate-limit, and failure states.
 - [ ] Preserve and display MusicBrainz, Discogs, and user-corrected source values separately.
