@@ -29,6 +29,9 @@
   and the [artwork implementation](../../src/app/album-artwork.tsx).
 - Ticket 04 is resolved in commit `113085f`; the Release list is bounded at
   approximately 24rem for desktop and mobile layouts.
+- Epic 06 tickets 06–08 supersede the corresponding Discogs discovery,
+  Discogs-only collection, and reconciliation scope in tickets 09–11.
+  Their claim and resolution statuses remain unchanged.
 
 ## Issue order
 
