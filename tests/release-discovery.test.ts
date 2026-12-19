@@ -24,6 +24,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
     const context = { params: Promise.resolve({ id }) };
     let offline = false;
     let incomplete = false;
+    let doubleLp = false;
     let omitted = false;
     let paged = false;
     let title = 'Album';
@@ -69,7 +70,9 @@ test('discovering Releases for an unsaved Album caches results without collectio
                                                   media: [
                                                       { format: 'CD' },
                                                       {
-                                                          format: '12" Vinyl',
+                                                          format: doubleLp
+                                                              ? '12" Vinyl (2xLP)'
+                                                              : '12" Vinyl',
                                                       },
                                                   ],
                                               }),
@@ -108,14 +111,40 @@ test('discovering Releases for an unsaved Album caches results without collectio
             title: 'musicbrainz',
             status: 'musicbrainz',
             formats: 'musicbrainz',
+            formatDescriptions: 'musicbrainz',
         });
+        assert.deepEqual(
+            discoveredPage.releases[0].metadataValues.formatDescriptions
+                .musicbrainz,
+            ['CD', '12" Vinyl'],
+        );
         const cached = await GET(new Request(url), context);
         const cachedPage = await cached.json();
         assert.equal(cachedPage.releases[0].id, releaseId);
         assert.deepEqual(cachedPage.releases[0].vinylSizes, ['12-inch']);
+        assert.deepEqual(
+            cachedPage.releases[0].metadataValues.formatDescriptions
+                .musicbrainz,
+            ['CD', '12" Vinyl'],
+        );
         assert.equal(cachedPage.releases[0].vinylCount, 1);
         assert.equal(cachedPage.releases[0].lpCount, null);
         assert.equal(cachedPage.releases[0].mediaKnown, true);
+        doubleLp = true;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            200,
+        );
+        const doubleLpRelease = (
+            await (await GET(new Request(url), context)).json()
+        ).releases[0];
+        assert.equal(doubleLpRelease.vinylCount, 2);
+        assert.equal(doubleLpRelease.lpCount, 2);
+        doubleLp = false;
+        assert.equal(
+            (await PUT(new Request(url, { method: 'PUT' }), context)).status,
+            200,
+        );
         assert.deepEqual(cachedPage.releases[0].classifications, [
             { name: 'Album', appliesTo: 'album-group' },
             { name: 'EP', appliesTo: 'album-group' },

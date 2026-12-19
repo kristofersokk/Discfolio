@@ -38,6 +38,8 @@ export const releaseMetadataFields = [
     'date',
     'country',
     'formats',
+    'formatDescriptions',
+    'notes',
 ] as const;
 
 const sourcePriority: MetadataSource[] = [
@@ -178,13 +180,24 @@ export function releaseDisplayedProvenance(release: {
     country: string | null | undefined;
     formats: MetadataOwnedFormat[] | undefined;
 }): MetadataProvenance {
-    return metadataProvenance(release.metadataValues, releaseMetadataFields, {
+    const displayed = {
         title: release.title,
         status: release.status,
         date: release.date,
         country: release.country,
         formats: release.formats,
-    });
+        formatDescriptions: getDisplayedMetadataEntry(
+            release.metadataValues,
+            'formatDescriptions',
+        )?.value,
+        notes: getDisplayedMetadataEntry(release.metadataValues, 'notes')
+            ?.value,
+    };
+    return metadataProvenance(
+        release.metadataValues,
+        releaseMetadataFields,
+        displayed,
+    );
 }
 
 export function metadataValuesForAlbum(
@@ -297,6 +310,8 @@ export function updateReleaseMetadataRecord(
         date?: string | undefined;
         country?: string | undefined;
         formats?: MetadataOwnedFormat[] | undefined;
+        formatDescriptions?: string[] | undefined;
+        notes?: string | undefined;
     }>,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);

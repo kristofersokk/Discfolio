@@ -24,12 +24,25 @@ import {
 import type { AlbumDetail } from '../catalog/musicbrainz.ts';
 import {
     albumDisplayedProvenance,
+    getDisplayedMetadataEntry,
     mergeMetadataValues,
     newSavedAlbumData,
     releaseDisplayedProvenance,
     updateReleaseMetadataRecord,
+    type MetadataValues,
 } from './metadata.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
+
+function releaseFormatDescriptions(metadataValues: MetadataValues): string[] {
+    const value = getDisplayedMetadataEntry(
+        metadataValues,
+        'formatDescriptions',
+    )?.value;
+    if (typeof value === 'string') return [value];
+    return Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === 'string')
+        : [];
+}
 
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
@@ -245,6 +258,10 @@ export async function listCatalogReleases(
                                 release.formatsKnown
                                     ? release.formats
                                     : undefined,
+                            formatDescriptions:
+                                release.formatDescriptions.length > 0
+                                    ? release.formatDescriptions
+                                    : undefined,
                         },
                         'musicbrainz',
                     );
@@ -306,6 +323,11 @@ export async function listCatalogReleases(
                                 release.formats.length > 0
                                     ? updatedFormats
                                     : undefined,
+                            formatDescriptions:
+                                release.formatsKnown &&
+                                release.formatDescriptions.length > 0
+                                    ? release.formatDescriptions
+                                    : undefined,
                         },
                     );
                     if (release.mediaKnown) {
@@ -331,6 +353,9 @@ export async function listCatalogReleases(
                     lpCount: stored.lpCount ?? null,
                     mediaKnown: stored.mediaKnown ?? false,
                     classifications: stored.classifications ?? [],
+                    formatDescriptions: releaseFormatDescriptions(
+                        stored.metadataValues,
+                    ),
                     uncertain: stored.uncertain ?? true,
                     editionId: stored.editionId ?? null,
                     standard: stored.standard ?? false,
@@ -398,6 +423,9 @@ export async function listCachedCatalogReleases(
                 lpCount: release.lpCount ?? null,
                 mediaKnown: release.mediaKnown ?? false,
                 classifications: release.classifications ?? [],
+                formatDescriptions: releaseFormatDescriptions(
+                    release.metadataValues,
+                ),
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,
@@ -477,6 +505,9 @@ export async function assignCatalogRelease(
                 lpCount: release.lpCount ?? null,
                 mediaKnown: release.mediaKnown ?? false,
                 classifications: release.classifications ?? [],
+                formatDescriptions: releaseFormatDescriptions(
+                    release.metadataValues,
+                ),
                 uncertain: release.uncertain ?? true,
                 editionId: release.editionId ?? null,
                 standard: release.standard ?? false,

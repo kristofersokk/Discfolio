@@ -16,11 +16,17 @@ import { readLibraryResponse } from '../../library-response';
 import { useListAnimation } from '../../list-animation';
 import { filterAndSortReleases } from '../../../library/release-order';
 import { releaseRegionName } from '../../../library/release-region';
-import { releaseFormatSummary } from '../../../library/release-presentation';
+import {
+    releaseFormatSummary,
+    releaseFormatTextDetails,
+} from '../../../library/release-presentation';
 import { notifyError, useToasts } from '../../toasts';
 import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
-import { metadataValuesWithFallback } from '../../../library/metadata';
+import {
+    getDisplayedMetadataEntry,
+    metadataValuesWithFallback,
+} from '../../../library/metadata';
 import {
     discogsReleaseUrl,
     DisplayedDiscogsAttribution,
@@ -32,6 +38,31 @@ const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     ...ownedFormats,
     'unknown',
 ];
+
+const releaseNotesPreviewLength = 220;
+
+function releaseCardDetails(release: CatalogRelease) {
+    const values = release.metadataValues ?? {};
+    const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
+    return {
+        ...releaseFormatTextDetails(release.formatDescriptions),
+        notes: typeof notesValue === 'string' ? notesValue : null,
+    };
+}
+
+function ReleaseNotes({ notes }: { notes: string }) {
+    if (notes.length <= releaseNotesPreviewLength)
+        return <p className='muted'>{notes}</p>;
+    return (
+        <details className='release-notes'>
+            <summary>
+                <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
+                <span className='muted'>Show full notes</span>
+            </summary>
+            <p>{notes}</p>
+        </details>
+    );
+}
 
 export function CatalogReleases({
     albumId,
@@ -82,6 +113,11 @@ export function CatalogReleases({
         query: filter,
         sort,
     });
+    const releaseCards = visibleReleases.map((release) => ({
+        release,
+        details: releaseCardDetails(release),
+        discogsUrl: discogsReleaseUrl(release.sourceIds?.discogs),
+    }));
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
     useEffect(() => onReleasesChanged(releases), [onReleasesChanged, releases]);
@@ -332,27 +368,56 @@ export function CatalogReleases({
                         role='list'
                         aria-label='Release results'
                     >
-                        {visibleReleases.map((release) => (
-                            <article
-                                className='edition-editor release-card'
-                                key={release.id}
-                                role='listitem'
-                            >
-                                <ReleaseArtwork
-                                    releaseId={release.id}
-                                    title={release.title}
-                                />
-                                <div className='release-card-content'>
-                                    <div className='release-card-heading'>
-                                        <h3>{release.title}</h3>
-                                        <CatalogSourceMenu
-                                            label={`Release actions for ${release.title}`}
-                                            metadata={{
-                                                title: 'Release metadata',
-                                                values: metadataValuesWithFallback(
-                                                    release.metadataValues,
-                                                    release.metadataSources,
-                                                    {
+                        {releaseCards.map(
+                            ({ release, details, discogsUrl }) => (
+                                <article
+                                    className='edition-editor release-card'
+                                    key={release.id}
+                                    role='listitem'
+                                >
+                                    <ReleaseArtwork
+                                        releaseId={release.id}
+                                        title={release.title}
+                                    />
+                                    <div className='release-card-content'>
+                                        <div className='release-card-heading'>
+                                            <h3>{release.title}</h3>
+                                            <CatalogSourceMenu
+                                                label={`Release actions for ${release.title}`}
+                                                metadata={{
+                                                    title: 'Release metadata',
+                                                    values: metadataValuesWithFallback(
+                                                        release.metadataValues,
+                                                        release.metadataSources,
+                                                        {
+                                                            title: release.title,
+                                                            status: release.status,
+                                                            date: release.date,
+                                                            country:
+                                                                release.country,
+                                                            formats:
+                                                                release.formats,
+                                                            vinylSizes:
+                                                                release.vinylSizes,
+                                                            vinylCount:
+                                                                release.vinylCount,
+                                                            lpCount:
+                                                                release.lpCount,
+                                                            classifications:
+                                                                release.classifications.map(
+                                                                    ({
+                                                                        name,
+                                                                        appliesTo,
+                                                                    }) =>
+                                                                        `${name} (${appliesTo})`,
+                                                                ),
+                                                            formatDescriptions:
+                                                                details.descriptions,
+                                                            notes: details.notes,
+                                                        },
+                                                    ),
+                                                    discogsUrl,
+                                                    displayed: {
                                                         title: release.title,
                                                         status: release.status,
                                                         date: release.date,
@@ -363,9 +428,15 @@ export function CatalogReleases({
                                                         vinylSizes:
                                                             release.vinylSizes,
                                                         vinylCount:
-                                                            release.vinylCount,
+                                                            release.mediaKnown &&
+                                                            release.lpCount ===
+                                                                null
+                                                                ? release.vinylCount
+                                                                : undefined,
                                                         lpCount:
-                                                            release.lpCount,
+                                                            release.mediaKnown
+                                                                ? release.lpCount
+                                                                : undefined,
                                                         classifications:
                                                             release.classifications.map(
                                                                 ({
@@ -374,119 +445,145 @@ export function CatalogReleases({
                                                                 }) =>
                                                                     `${name} (${appliesTo})`,
                                                             ),
+                                                        formatDescriptions:
+                                                            details.descriptions,
+                                                        notes: details.notes,
                                                     },
-                                                ),
-                                                discogsUrl: discogsReleaseUrl(
-                                                    release.sourceIds?.discogs,
-                                                ),
-                                                displayed: {
-                                                    title: release.title,
-                                                    status: release.status,
-                                                    date: release.date,
-                                                    country: release.country,
-                                                    formats: release.formats,
-                                                    vinylSizes:
-                                                        release.vinylSizes,
-                                                    vinylCount:
-                                                        release.mediaKnown &&
-                                                        release.lpCount === null
-                                                            ? release.vinylCount
-                                                            : undefined,
-                                                    lpCount: release.mediaKnown
-                                                        ? release.lpCount
-                                                        : undefined,
-                                                    classifications:
-                                                        release.classifications.map(
-                                                            ({
-                                                                name,
-                                                                appliesTo,
-                                                            }) =>
-                                                                `${name} (${appliesTo})`,
-                                                        ),
-                                                },
-                                            }}
-                                            actions={[
-                                                {
-                                                    label: 'View Release in MusicBrainz',
-                                                    href: musicBrainzUrl(
-                                                        'release',
-                                                        release.id,
-                                                    ),
-                                                },
-                                            ]}
-                                        />
-                                    </div>
-                                    <p className='muted'>
-                                        {[
-                                            release.status,
-                                            releaseRegionName(release.country),
-                                            release.date,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ') || 'Catalog release'}
-                                    </p>
-                                    <DisplayedDiscogsAttribution
-                                        sources={release.metadataSources}
-                                        fields={[
-                                            'title',
-                                            'status',
-                                            'date',
-                                            'country',
-                                            'formats',
-                                        ]}
-                                        url={discogsReleaseUrl(
-                                            release.sourceIds?.discogs,
-                                        )}
-                                    />
-                                    <p>{releaseFormatSummary(release)}</p>
-                                    {release.uncertain && (
+                                                }}
+                                                actions={[
+                                                    ...(release.sourceIds
+                                                        ?.musicbrainz
+                                                        ? [
+                                                              {
+                                                                  label: 'View Release in MusicBrainz',
+                                                                  href: musicBrainzUrl(
+                                                                      'release',
+                                                                      release
+                                                                          .sourceIds
+                                                                          .musicbrainz,
+                                                                  ),
+                                                              },
+                                                          ]
+                                                        : []),
+                                                    ...(discogsUrl
+                                                        ? [
+                                                              {
+                                                                  label: 'View Release in Discogs',
+                                                                  href: discogsUrl,
+                                                              },
+                                                          ]
+                                                        : []),
+                                                ]}
+                                            />
+                                        </div>
                                         <p className='muted'>
-                                            Ambiguous match: confirm or correct
-                                            the edition.
+                                            {[
+                                                release.status,
+                                                releaseRegionName(
+                                                    release.country,
+                                                ),
+                                                release.date,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ') ||
+                                                'Catalog release'}
                                         </p>
-                                    )}
-                                    <label>
-                                        Edition
-                                        <select
-                                            disabled={assigning}
-                                            value={
-                                                release.standard
-                                                    ? 'standard'
-                                                    : (release.editionId ??
-                                                      'unclassified')
-                                            }
-                                            onChange={(event) => {
-                                                const value =
-                                                    event.target.value;
-                                                void assign(
-                                                    release.id,
-                                                    value === 'standard' ||
-                                                        value === 'unclassified'
-                                                        ? null
-                                                        : value,
-                                                    value === 'standard',
-                                                );
-                                            }}
-                                        >
-                                            <option value='unclassified'>
-                                                Unclassified
-                                            </option>
-                                            <option value='standard'>
-                                                Standard edition
-                                            </option>
-                                            {editions.map((edition) => (
-                                                <option
-                                                    key={edition.id}
-                                                    value={edition.id}
+                                        <DisplayedDiscogsAttribution
+                                            sources={release.metadataSources}
+                                            fields={[
+                                                'title',
+                                                'status',
+                                                'date',
+                                                'country',
+                                                'formats',
+                                                'formatDescriptions',
+                                                'notes',
+                                            ]}
+                                            url={discogsUrl}
+                                        />
+                                        <p>{releaseFormatSummary(release)}</p>
+                                        {details.descriptions.map(
+                                            (description, index) => (
+                                                <p
+                                                    className='muted'
+                                                    key={`${index}-${description}`}
                                                 >
-                                                    {edition.name}
+                                                    Original source format:{' '}
+                                                    {description}
+                                                </p>
+                                            ),
+                                        )}
+                                        {details.packaging.length > 0 && (
+                                            <p>
+                                                Packaging:{' '}
+                                                {details.packaging.join(', ')}
+                                            </p>
+                                        )}
+                                        {details.editionSuggestions.length >
+                                            0 && (
+                                            <p>
+                                                Edition suggestions:{' '}
+                                                {details.editionSuggestions.join(
+                                                    ', ',
+                                                )}{' '}
+                                                (not assigned)
+                                            </p>
+                                        )}
+                                        {details.notes && (
+                                            <ReleaseNotes
+                                                notes={details.notes}
+                                            />
+                                        )}
+                                        {release.uncertain && (
+                                            <p className='muted'>
+                                                Ambiguous match: confirm or
+                                                correct the edition.
+                                            </p>
+                                        )}
+                                        <label>
+                                            Edition
+                                            <select
+                                                disabled={assigning}
+                                                value={
+                                                    release.standard
+                                                        ? 'standard'
+                                                        : (release.editionId ??
+                                                          'unclassified')
+                                                }
+                                                onChange={(event) => {
+                                                    const value =
+                                                        event.target.value;
+                                                    void assign(
+                                                        release.id,
+                                                        value === 'standard' ||
+                                                            value ===
+                                                                'unclassified'
+                                                            ? null
+                                                            : value,
+                                                        value === 'standard',
+                                                    );
+                                                }}
+                                            >
+                                                <option value='unclassified'>
+                                                    Unclassified
                                                 </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                </div>
-                            </article>
-                        ))}
+                                                <option value='standard'>
+                                                    Standard edition
+                                                </option>
+                                                {editions.map((edition) => (
+                                                    <option
+                                                        key={edition.id}
+                                                        value={edition.id}
+                                                    >
+                                                        {edition.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    </div>
+                                </article>
+                            ),
+                        )}
                     </div>
                 </Tabs.Panel>
             </Tabs.Root>
