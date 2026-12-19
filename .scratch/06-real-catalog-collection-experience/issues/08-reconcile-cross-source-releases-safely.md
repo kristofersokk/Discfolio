@@ -16,4 +16,3 @@
 - [ ] Preserve and flag incompatible Edition assignments rather than silently replacing or choosing one.
 - [ ] If accepted evidence later becomes conflicting or ambiguous, flag it and stop presenting the association as confirmed.
 - [ ] Add controlled integration coverage for explicit links, heuristics, missing/conflicting/partial/multiple evidence, ambiguity, saved data, Edition conflicts, and atomic failure.
-

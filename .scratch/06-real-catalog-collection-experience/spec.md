@@ -81,7 +81,7 @@ offline and when individual catalog providers fail.
 50. As a collector, I want MusicBrainz, Discogs, and my corrections kept distinct, so that refreshes cannot silently erase my changes.
 51. As a demo user, I want a large collection of real Albums with real catalog identities, so that I can evaluate realistic visuals.
 52. As a demo user, I want varied genres, decades, Formats, and Edition characteristics, so that the demo represents diverse collections.
-53. As a demo user, I want RAYE's *This Music May Contain Hope* and Tom Misch's *Full Circle* represented, so that the requested examples can be inspected.
+53. As a demo user, I want RAYE's _This Music May Contain Hope_ and Tom Misch's _Full Circle_ represented, so that the requested examples can be inspected.
 54. As a demo user, I want real artwork and metadata loaded when available, so that cards resemble a real collection.
 55. As a demo user, I want the seeded collection browsable without waiting for live catalog responses, so that slow or offline services do not block exploration.
 56. As a demo user, I want demo data isolated from my real collection, so that experimenting cannot alter saved data.
@@ -136,6 +136,56 @@ offline and when individual catalog providers fail.
   retries, freshness and failure states. Missing credentials or provider
   failures must not block MusicBrainz browsing or saved collection workflows.
   Retain Discogs-only Releases without fabricating MusicBrainz identities.
+- Apply maximum staleness by each metadata field's source without changing the
+  database schema or adding migrations for Discogs freshness: preserve the
+  current MusicBrainz freshness behavior, allow Discogs API metadata to be at
+  most six hours old, and never expire user-entered or user-corrected values.
+  Keep Discogs response caching and freshness enforcement in the server-side
+  Discogs API layer; an in-memory cache may retain a response for no more than
+  six hours from fetch. Refresh expired entries on demand, never serve them or
+  fall back to stale Discogs values when refresh fails, and never persist API
+  response fields in the database. The six-hour application limit is a maximum
+  age since fetch, not proof that the data is within six hours of Discogs'
+  current properties.
+- Use Discogs `GET /database/search` with `type=release` to discover candidate
+  pressings, narrowing queries with available Album artist/title evidence.
+  Treat search fields as incomplete hints and validate all provider responses.
+  Fetch `GET /releases/{release_id}` for full Release detail before displaying
+  or matching a candidate. The Release detail response is authoritative only
+  as Discogs source data, not proof of a MusicBrainz match. Do not request
+  marketplace currency or data. Search results are paginated (50 by default,
+  at most 100 per page); follow the response's `Link`/pagination URLs. Search
+  can retrieve only the first 10,000 matches, so narrow queries and report
+  capped or failed searches as incomplete, never as exhaustive. Search for
+  type `release`; do not treat a master or its representative Release as a
+  particular pressing. `/masters/{master_id}/versions` is not required for
+  the initial Release-discovery path.
+- Resolve explicit MusicBrainz-to-Discogs Release links through the
+  MusicBrainz Release URL relationships (`url-rels`), not a Discogs endpoint.
+  Parse only recognized Discogs Release URLs, then use the Discogs Release
+  detail endpoint to retrieve the linked source record. A successful lookup
+  verifies that the Discogs ID exists, not that the cross-catalog relationship
+  is correct; multiple links remain ambiguous.
+- Authenticate every Discogs request server-side using the configured
+  consumer credentials in the `Authorization: Discogs key=..., secret=...`
+  header and a unique Discfolio `User-Agent`. Keep credentials out of URLs,
+  logs, source control, and client bundles; use server runtime configuration
+  and fail clearly when credentials are missing. Consumer credentials have
+  succeeded for one public Artist search; verify Release search and detail
+  access before enabling those paths. Request JSON and render notes as plain
+  text; never trust provider text as HTML.
+- Enforce one shared Discogs request limiter across the application, not one
+  independent allowance per page or worker. The current docs state a general
+  moving-window allowance of 60 requests per 60 seconds, with exceptions and
+  possible future changes. Respect `X-Discogs-Ratelimit`,
+  `X-Discogs-Ratelimit-Used`, and `X-Discogs-Ratelimit-Remaining`; throttle
+  conservatively, adapt to returned limits, and never create extra credentials
+  to bypass them. On 429, wait for the local moving-window budget to recover;
+  use bounded retries for safe GETs only and do not immediately retry. Do not
+  retry permanent authentication, permission, semantic-request, or missing
+  entity errors. Interpret 404 in endpoint context, including the search
+  result cap. Expose failed and incomplete provider states without marking
+  them fresh or complete.
 - Prefer an unambiguous explicit MusicBrainz-to-Discogs Release relationship;
   an explicit link is stronger evidence than differing descriptions. Preserve
   and display source disagreements in the metadata table. Multiple or
@@ -172,10 +222,28 @@ offline and when individual catalog providers fail.
   indefinite offline storage of Discogs metadata is permitted. Preserve
   existing MusicBrainz and user-maintained offline workflows regardless of
   Discogs availability. Discogs artwork is outside this integration.
+- The saved Discogs API terms state a six-hour comparison against current
+  Discogs data and storage only as long as necessary; they do not establish an
+  offline cache TTL or say whether a six-hour cache age measured from fetch is
+  sufficient. Keep the application-side Discogs response cache in memory only
+  and cap its lifetime at six hours from fetch, but do not claim this alone
+  proves compliance with the terms' comparison to current Discogs data. To let
+  users save a Discogs-only Release without changing the database schema, use
+  the project assumption that public Discogs catalog entity IDs are stable and
+  may be persisted in existing source-identity fields. This covers the catalog
+  entity types Discfolio uses, including Artists, Labels, Masters, and
+  Releases; re-fetch their metadata on demand. This is not a provider-confirmed
+  guarantee and does not cover user-specific or marketplace identifiers. Never
+  persist API response fields or promise offline Discogs metadata. Ticket 10
+  must check for any explicit contradiction in the current terms and document
+  the assumption and remaining risk. Preserve MusicBrainz and user-entered
+  data if Discogs is unavailable.
 - Subject to verification of current terms, show “Data provided by Discogs.”
-  directly beside displayed Discogs API data, linked to the corresponding
-  Discogs page without `nofollow`, and provide the required application
-  trademark disclaimer. If applicable conditions cannot be verified or met,
+  directly beside every displayed Discogs API value, linked to its specific
+  Discogs page without `nofollow`. Also show the required prominent
+  application notice: “This application uses Discogs’ API but is not
+  affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark
+  of Zink Media, LLC.” If applicable conditions cannot be verified or met,
   report the limitation explicitly rather than claiming compliance.
 - Replace synthetic demo Albums with approximately 100 Library Albums and 50
   distinct Wishlist Albums with verified real catalog identities and varied
@@ -213,6 +281,14 @@ offline and when individual catalog providers fail.
   label and catalog-number matches with corroboration; missing, conflicting,
   partial-date and multiple-value evidence; unique and ambiguous
   candidates; independent pagination, provider failures and retries.
+- Cover Discogs API requests at a controlled HTTP seam: server-only consumer
+  authentication and User-Agent, no credentials in URL/log/client output,
+  missing credentials, query encoding, response validation, first-page
+  pagination metadata, Release-detail enrichment, 10,000-result truncation,
+  401/403/404/422/429/5xx handling, moving-window rate limiting, and bounded
+  retry behavior. The default automated suite must not require live Discogs
+  credentials or network access; keep any explicitly authorized live smoke
+  check separate and never print credentials.
 - Verify reconciliation with saved data on one or both sides, conflicting
   Edition assignments, later conflicting evidence and atomic failure. Check
   that Copies, Wishlist details, dates, source values and user corrections
@@ -253,6 +329,9 @@ their claim and resolution statuses are unchanged.
 Matching shared metadata does not prove that two catalog entries represent the
 same pressing; the agreed unique-candidate heuristic is a deliberate usability
 trade-off. See [Discogs catalog research](../../docs/research/discogs-catalog.md)
-for source relationships and unresolved API terms. Do not assume that
-offline Discogs retention is permitted until its current conditions are
-verified.
+for source relationships and
+[Discogs API integration research](../../docs/research/discogs-api/integration-reference.md)
+for documented endpoints, authentication, rate limits, and the saved terms
+assessment. Recheck current provider documentation and obtain clarification;
+do not assume that offline Discogs retention is permitted until its current
+conditions are verified.

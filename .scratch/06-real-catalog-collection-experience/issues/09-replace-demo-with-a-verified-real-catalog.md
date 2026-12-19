@@ -9,10 +9,9 @@
 **Status:** ready-for-agent
 
 - [ ] Seed approximately 100 Library Albums and 50 distinct Wishlist Albums with verified real catalog identities.
-- [ ] Include varied genres, decades, Formats, and Edition characteristics, plus RAYE's *This Music May Contain Hope* and Tom Misch's *Full Circle* after identity verification.
+- [ ] Include varied genres, decades, Formats, and Edition characteristics, plus RAYE's _This Music May Contain Hope_ and Tom Misch's _Full Circle_ after identity verification.
 - [ ] Do not invent Release or Edition data to reach target counts.
 - [ ] Seed enough verified text for immediate offline browsing and load permitted metadata and artwork lazily under provider limits.
 - [ ] Keep demo state isolated from real collection data.
 - [ ] Document a smaller representative subset of Albums and Releases for visual review of standard, limited, gatefold, and other relevant cases.
 - [ ] Add controlled fixture and browser coverage for counts, isolation, offline use, lazy loading, missing artwork, and representative catalog identities.
-

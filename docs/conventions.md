@@ -8,6 +8,11 @@ expect contributors to perform, not checks that are all automated today.
 - Use the Node.js version specified by `package.json` and `.nvmrc`, and npm.
   Install from the committed lockfile with `npm ci`; commit lockfile changes
   when changing dependencies.
+- Never read, open, inspect, copy, or print `.env` files or their contents.
+  Do not infer, display, log, or commit secret values. For an authenticated
+  request explicitly authorized by the user, use credentials only through
+  server-side runtime configuration and send them only to the intended service
+  using its authentication mechanism; never place them in URLs or client code.
 - Use ES modules and `node:` imports for Node.js built-ins. Keep Node-only
   modules and database access on the server, not in client components.
 - Add dependencies only when they solve a real need; prefer existing platform
@@ -40,6 +45,10 @@ expect contributors to perform, not checks that are all automated today.
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
   assertions; use types, narrowing, and runtime validation at untrusted
   boundaries instead.
+- Prefer the configured TypeScript path alias (`@/*` for `src/*`) for internal
+  imports whenever it resolves the target. Avoid parent-relative imports such
+  as `../` when an alias is available; use relative imports only when no alias
+  resolves the target or project tooling requires them.
 - Parse all user-input data with a Zod schema before using it. Validate again
   at the server boundary even when client-side validation is present, and
   report invalid input clearly.

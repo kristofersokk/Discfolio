@@ -12,6 +12,24 @@
   statuses remain unchanged.
 - Ticket 06 gates provider discovery and must reconcile existing Discogs
   discovery work before it starts implementation.
+- [Ticket 10](./issues/10-verify-discogs-api-terms-and-access.md) is the
+  separate research gate for unresolved Discogs terms and Release endpoint
+  access. It must resolve before ticket 06 can begin.
+- The spec now applies source-specific maximum staleness without a Discogs
+  database schema change: current MusicBrainz behavior, six hours since fetch
+  for Discogs API metadata, and no expiry for user-entered values. Discogs
+  response fields stay in a short-lived in-memory API cache; saved Discogs-only
+  Releases retain only their IDs in existing storage and re-fetch metadata on
+  demand under the project assumption that public catalog entity IDs used by
+  Discfolio are stable and persistable. Ticket 10 must document the assumption
+  and report any explicit conflict in the current terms; a six-hour local age
+  alone does not prove the terms' relative freshness requirement.
+- Discogs API endpoint, authentication, pagination, rate-limit, and terms
+  findings are maintained in
+  [`docs/research/discogs-api/integration-reference.md`](../../docs/research/discogs-api/integration-reference.md).
+  The initial read-only Artist search client does not resolve Release
+  discovery or the terms' unresolved freshness and retention constraints;
+  ticket 06 is specified and ready, but blocked by ticket 10.
 - Ticket 01 is resolved: metadata provenance and conflicts are inspectable
   for catalog items (`ticket/06-01`, integrated in `646880c`).
 - Ticket 03 is resolved: catalog search pages now persist and refresh
@@ -26,14 +44,15 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                | Blocked by                    | Status          |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------- |
-| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None                          | resolved        |
-| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                            | resolved        |
-| [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None                          | resolved        |
-| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                            | resolved        |
-| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                            | resolved        |
-| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md) | 01; existing 05 tickets 09–11 | needs-info      |
-| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                            | ready-for-agent |
-| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07                        | ready-for-agent |
-| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08            | ready-for-agent |
+| Ticket                                                                                                                                | Blocked by                        | Status          |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------- |
+| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None                              | resolved        |
+| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                                | resolved        |
+| [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None                              | resolved        |
+| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                                | resolved        |
+| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                                | resolved        |
+| [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None                              | needs-info      |
+| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | 01, 10; existing 05 tickets 09–11 | ready-for-agent |
+| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                                | ready-for-agent |
+| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07                            | ready-for-agent |
+| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08                | ready-for-agent |
