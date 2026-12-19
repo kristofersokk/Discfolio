@@ -19,6 +19,7 @@ import {
 } from '../../../library/schemas';
 import { AlbumArtwork } from '../../album-artwork';
 import { ArtistCredits } from '../../artist-credits';
+import { ArtistImage } from '../../artist-image';
 import {
     discogsAlbumUrl,
     DisplayedDiscogsAttribution,
@@ -487,6 +488,12 @@ export function ArtistDiscography({ id }: { id: string }) {
             <Link className='back-link' href='/search'>
                 Back to search
             </Link>
+            {(data.artist?.name || savedArtistName) && (
+                <ArtistImage
+                    id={id}
+                    name={data.artist?.name ?? savedArtistName ?? ''}
+                />
+            )}
             {data.artist && (
                 <>
                     <div className='artist-heading'>

@@ -285,6 +285,45 @@ h2 {
     display: inline-block;
     margin-bottom: 1rem;
 }
+.artist-portrait,
+.artist-portrait-placeholder {
+    margin: 1rem 0;
+    max-width: 20rem;
+}
+
+.artist-portrait img,
+.artist-portrait-placeholder {
+    aspect-ratio: 1;
+    background: var(--color-muted);
+    border-radius: 0.75rem;
+    width: 100%;
+}
+
+.artist-portrait img {
+    display: block;
+    object-fit: cover;
+}
+
+.artist-portrait-placeholder {
+    align-items: center;
+    color: var(--color-muted-foreground);
+    display: flex;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+}
+
+.artist-portrait figcaption {
+    color: var(--color-muted-foreground);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+    padding-top: 0.4rem;
+}
+
+.artist-portrait figcaption a {
+    text-decoration: underline;
+}
+
 .artist-heading,
 .edition-section-heading,
 .release-card-heading {
