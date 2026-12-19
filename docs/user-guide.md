@@ -66,6 +66,10 @@ media; other known vinyl counts are distinguished, and incomplete medium data
 does not produce a count. Explicitly named catalog Editions can be suggested
 before saving; ambiguous Releases remain unclassified.
 
+Discfolio does not currently infer vinyl colors from Medium images: reliable
+identification has not been validated. Missing color information does not
+imply black vinyl.
+
 ## Artist pages and offline use
 
 The Artist tab searches names and aliases. Open an artist or an identifiable

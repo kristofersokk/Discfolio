@@ -32,6 +32,8 @@
 - Epic 06 tickets 06–08 supersede the corresponding Discogs discovery,
   Discogs-only collection, and reconciliation scope in tickets 09–11.
   Their claim and resolution statuses remain unchanged.
+- Ticket 12 is awaiting a representative, permission-cleared Medium-image
+  corpus and reliability evidence; no inferred color labels are shipped.
 
 ## Issue order
 
@@ -48,4 +50,4 @@
 | [09: Discover Discogs Releases safely](./issues/09-discover-discogs-releases-safely.md)                             | 08         | claimed         |
 | [10: Save Discogs-only Releases to a collection](./issues/10-save-discogs-only-releases-to-a-collection.md)         | 09         | ready-for-agent |
 | [11: Resolve cross-source duplicates safely](./issues/11-resolve-cross-source-duplicates-safely.md)                 | 10         | ready-for-agent |
-| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md)     | 04         | claimed         |
+| [12: Infer vinyl color locally and conservatively](./issues/12-infer-vinyl-color-locally-and-conservatively.md)     | 04         | needs-info      |
