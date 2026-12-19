@@ -32,6 +32,8 @@ expect contributors to perform, not checks that are all automated today.
 - Use `/mattpocock-skills:to-spec` to create a new spec in a new epic
   directory unless the user explicitly requests otherwise. Do not update an
   existing spec by default.
+- `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
+  and clean up old branches and worktrees by default.
 
 ## TypeScript and Next.js
 
