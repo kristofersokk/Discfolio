@@ -8,8 +8,15 @@
 
 **Status:** claimed
 
+**Superseding scope:** Epic 06 ticket 06 owns discovery. Follow its
+[spec](../../06-real-catalog-collection-experience/spec.md): a unique,
+well-supported heuristic match is allowed by ticket 08, while ambiguous or
+conflicting explicit links must not be automatically selected. Discogs
+freshness and storage conditions must be verified; do not assume indefinite
+offline retention.
+
 - [ ] Discover paginated Discogs candidates from a valid MusicBrainz Release Group master link, and permit an explicit candidate search when that link is absent.
-- [ ] Automatically use a Discogs Release identity only for exactly one valid, non-conflicting MusicBrainz Release relationship; treat multiple, invalid, or conflicting links as ambiguous and never guess a match from names, barcodes, or catalog numbers.
+- [ ] Treat multiple, invalid, or conflicting explicit Release links as ambiguous; leave cross-source reconciliation to epic 06 ticket 08.
 - [ ] Keep Discogs pagination, retries, freshness, and failures independent of MusicBrainz; report incomplete and ambiguous results honestly without blocking MusicBrainz browsing.
 - [ ] Keep credentials server-side and out of client responses and logs; use an independent shared request queue of no more than one request per second initially, honor stricter limits, and back off on rate limiting.
 - [ ] Attribute Discogs values, show its required data notice and trademark disclaimer, distinguish source-provided Repress/Reissue tags and format text from inference, and do not use Discogs artwork.
