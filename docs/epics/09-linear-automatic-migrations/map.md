@@ -7,6 +7,12 @@
   01 and 02; it must work with whatever migrations exist.
 - The demo-data seed command (04) was added at the user's request after
   planning. It reuses 03's startup migration path, so it waits for 03.
+- [03](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md#answer):
+  `src/db/startup-migration.ts` exports `applyPendingMigrations` and the
+  launcher wrapper `migrateDatabaseOnStartup`; dev, start and Docker call the
+  wrapper. Backups use `VACUUM INTO`. `npm start` now pins
+  `DISCFOLIO_CONFIG_DIR`, because the standalone server changes directory.
+  Follow-ups 05 and 06 need triage.
 
 ## Issue order
 
@@ -14,5 +20,7 @@
 | -------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | claimed         |
 | [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | ready-for-agent |
-| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | claimed         |
+| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved        |
 | [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | ready-for-agent |
+| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | needs-triage    |
+| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | needs-triage    |

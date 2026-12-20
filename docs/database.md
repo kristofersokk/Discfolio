@@ -64,16 +64,15 @@ npm run db:migration:create -- --name add-example
 ```
 
 Generated filenames use a zero-padded index and a hyphenated description, such
-as `001-create-library.ts`. Apply migrations locally with:
+as `001-create-library.ts`. Migrations are applied automatically on startup
+(see below). To apply them explicitly, without a backup, run:
 
 ```sh
 npm run db:migration:up
 ```
 
 Both commands use `DISCFOLIO_CONFIG_DIR` and require the development
-dependencies. Docker applies pending migrations automatically before starting
-the application; local `npm start` and `npm run dev` do not. Back up existing
-data before applying migrations. The generated schema snapshot is local and
+dependencies. The generated schema snapshot is local and
 ignored by Git; ensure it and the database reflect the current migrations
 before generating another migration.
 
@@ -84,6 +83,28 @@ Discfolio has a tagged release, migrations become append-only: existing files
 are never modified or deleted, and every schema or data change, including a fix
 to an earlier migration, gets a new migration.
 
+## Applying migrations on startup
+
+`npm run dev`, `npm start` and the Docker image apply pending migrations
+before the server starts, through the same code path
+([src/db/startup-migration.ts](../src/db/startup-migration.ts)). There is no
+separate setup step:
+
+- With no database file in the configuration directory, startup creates the
+  database and applies every migration. Nothing is backed up.
+- When the database file exists and at least one migration is pending, startup
+  first writes a consistent copy beside it with SQLite's `VACUUM INTO`, named
+  with the database's name and a UTC timestamp, such as
+  `discfolio-backup-20261221T103000123Z.sqlite`, and prints its path.
+- When nothing is pending, no backup is made.
+- When a migration fails, startup prints the failing migration and the error,
+  keeps the backup, and exits with a non-zero status without starting the
+  server. Restore by stopping Discfolio and replacing `discfolio.sqlite` with
+  the backup, after removing its `-wal` and `-shm` sidecar files.
+
+Old backups are never removed automatically; delete them when they are no
+longer needed.
+
 ## Database operations
 
 To destroy the local database, stop the application and any other database
@@ -92,7 +113,7 @@ displaying the database path, the command requires typing `destroy`; it deletes
 the SQLite database and its sidecar files. It uses `DISCFOLIO_CONFIG_DIR` when
 set and does not remove a Docker named volume.
 
-Run `npm run db:migration:up` to create a fresh database. The one-time
+Start the application to create a fresh database. The one-time
 Edition-first prototype reset is separate from ordinary startup and refresh;
 its backup, destructive scope, migration, and restoration procedures are
 documented in [Edition-first collection reset](edition-first-collection-reset.md).
