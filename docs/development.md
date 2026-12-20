@@ -32,7 +32,8 @@ and artist discography. The preview uses a fresh temporary database and removes
 it when the server exits; it does not use or alter the local collection
 database. Collection browsing stays usable offline from seeded text while
 Release and artwork details are loaded lazily and may show honest placeholders
-when source data is unavailable.
+when source data is unavailable. The demo builds into `.next-demo` instead of
+`.next`, so it can run alongside `npm run dev`.
 
 ## Checks and production runs
 
@@ -57,6 +58,11 @@ fixes. Both run independently of the Next.js build.
 GitHub Actions runs formatting, linting, type checking, tests, and a production
 build on pushes and pull requests. `npm test` discovers tests automatically,
 including browser tests that start an isolated application with a temporary
-database and mocked catalog and artwork services. On Linux, Playwright may
+database and mocked catalog and artwork services. `npm test` preloads
+`tests/setup/`, which resolves the `@/*` alias and points
+`DISCFOLIO_CONFIG_DIR` at a throwaway directory, so tests never use the local
+`.data` database; browser tests build into `.next-test`, so they can run
+alongside `npm run dev`. `npm run typecheck` runs `next typegen` first because
+`next-env.d.ts` is generated and not tracked. On Linux, Playwright may
 also require system libraries; `npx playwright install --with-deps chromium`
 installs them.

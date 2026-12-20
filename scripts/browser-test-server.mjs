@@ -32,6 +32,9 @@ for (const endpoint of [
     }
 }
 
+// Build outside `.next` so this server can run alongside `npm run dev`.
+process.env.DISCFOLIO_NEXT_DIST_DIR ||= '.next-test';
+
 const port = Number(process.env.PORT);
 const hostname = '127.0.0.1';
 const app = next({
