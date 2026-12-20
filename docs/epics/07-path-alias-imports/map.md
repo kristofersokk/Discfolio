@@ -10,11 +10,17 @@
   also checks dynamic `import()`. Tests import migrations, which sit outside
   `src/`, so a second alias, `@migrations/*`, covers them. It sits outside
   the `@/` namespace so it cannot shadow a future `src/migrations/`.
+- [02](./issues/02-triage-failing-artwork-transition-browser-test.md#answer):
+  the failing browser test was a real app bug. React drops the shared
+  artwork's `view-transition-name` when it is outside the viewport, and the
+  Artist page restored its scroll too late. It now restores it in a layout
+  effect, and the Album detail's Back link to an Artist page uses
+  `scroll={false}`.
 
 ## Issue order
 
-| Ticket                                                                                                                  | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md)                                             | None       | resolved     |
-| [02: Triage the failing artwork transition browser test](./issues/02-triage-failing-artwork-transition-browser-test.md) | None       | needs-triage |
-| [03: Triage `npm ci` failing on Windows without a C++ toolchain](./issues/03-triage-npm-ci-native-build-on-windows.md)  | None       | needs-triage |
+| Ticket                                                                                                                                                | Blocked by | Status       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md)                                                                           | None       | resolved     |
+| [02: Fix the shared Album artwork transition when returning to a scrolled Artist page](./issues/02-triage-failing-artwork-transition-browser-test.md) | None       | resolved     |
+| [03: Triage `npm ci` failing on Windows without a C++ toolchain](./issues/03-triage-npm-ci-native-build-on-windows.md)                                | None       | needs-triage |

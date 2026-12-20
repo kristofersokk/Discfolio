@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
@@ -129,6 +135,13 @@ export function ArtistDiscography({ id }: { id: string }) {
             return;
         resumeOffset.current = current.offset;
         setAttempt((value) => value + 1);
+    }, [id]);
+
+    // Restore before React measures entering view transitions, which runs
+    // after layout effects: a shared Album artwork outside the viewport at
+    // that point loses its view-transition-name.
+    useLayoutEffect(() => {
+        window.scrollTo(0, cache.get(id)?.scroll ?? 0);
     }, [id]);
 
     useEffect(() => {

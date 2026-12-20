@@ -490,10 +490,20 @@ test(
                 animations ?? '',
                 /view-transition-group\(page-content\)/u,
             );
+            const viewport = page.viewportSize();
+            assert.ok(viewport);
+            await page.setViewportSize({ width: viewport.width, height: 480 });
             await page.goto(`${base}/artists/${artistId}`);
-            await page
-                .getByRole('link', { name: 'Album 2', exact: true })
-                .click();
+            const artistAlbumLink = page.getByRole('link', {
+                name: 'Album 2',
+                exact: true,
+            });
+            await artistAlbumLink.scrollIntoViewIfNeeded();
+            assert.ok(
+                (await page.evaluate(() => window.scrollY)) > 0,
+                'the Artist page must be scrolled to reach the clicked Album',
+            );
+            await artistAlbumLink.click();
             await page.getByRole('heading', { name: 'Album 2' }).waitFor();
             await page.evaluate(
                 () =>
@@ -519,7 +529,9 @@ test(
             assert.match(
                 backAnimations ?? '',
                 /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                'returning to a scrolled Artist page should share the displayed artwork',
             );
+            await page.setViewportSize(viewport);
             await page.goto(`${base}/search`);
             await page.getByLabel('Artist or album').fill('Album');
             await page.getByRole('link', { name: /Album 2 Artist/u }).waitFor();

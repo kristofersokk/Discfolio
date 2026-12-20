@@ -14,7 +14,7 @@
 - [x] Exempt the scripts directory through a configuration override.
 - [x] Verify by hand, and note in the Answer: a temporary `../` import in application code and in a test fails lint; a `./` import and a `../` import in a script do not; and whether the rule checks dynamic imports.
 - [x] Update the TypeScript section of the conventions: parent-relative imports are a lint error outside scripts. If dynamic imports are not checked, say so there.
-- [x] `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:standalone` pass. **Exception:** `npm test` passes 138 of 139; the one failure also fails on `main` and is tracked in [02](./02-triage-failing-artwork-transition-browser-test.md).
+- [x] `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:standalone` pass. **Exception:** `npm test` passed 138 of 139; the one failure also failed on `main` and is now fixed in [02](./02-triage-failing-artwork-transition-browser-test.md).
 
 ## Answer
 

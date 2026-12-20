@@ -194,7 +194,12 @@ export function AlbumDetail({
 
     return (
         <section className='album-detail'>
-            <Link className='back-link album-back-link' href={returnTo}>
+            <Link
+                className='back-link album-back-link'
+                href={returnTo}
+                // The Artist page restores its own scroll position.
+                scroll={!returnTo.startsWith('/artists/')}
+            >
                 <svg aria-hidden='true' viewBox='0 0 24 24' focusable='false'>
                     <path
                         d='m14.5 5-7 7 7 7M8 12h12'
