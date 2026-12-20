@@ -13,7 +13,7 @@ async function openAlbumMenuItem(page: Page, name: string) {
 }
 
 test(
-    'Album visits show cached and incremental Releases and allow retry without saving',
+    'Album visits show Releases, allow retries, and save Discogs selections',
     { timeout: 120_000 },
     async () => {
         const directory = mkdtempSync(
@@ -104,6 +104,8 @@ test(
                     5,
                 );
             let writes = 0;
+            const discogsSaves: string[] = [];
+            let discogsMissingCredentials = false;
             let pageAttempts = 0;
             let offline = false;
             let fresh = false;
@@ -196,6 +198,45 @@ test(
                             ),
                         });
                     } else await route.fulfill({ status: 404 });
+                } else if (url.pathname.endsWith('/discogs-selections')) {
+                    if (request.method() === 'POST') {
+                        const body = request.postDataJSON();
+                        discogsSaves.push(`${body.releaseId}:${body.list}`);
+                        await route.fulfill({
+                            json: { releaseId: release(99, '').id },
+                        });
+                    } else
+                        await route.fulfill({
+                            json: discogsSaves.length
+                                ? [
+                                      {
+                                          localId: release(99, '').id,
+                                          release:
+                                              offline ||
+                                              discogsMissingCredentials
+                                                  ? null
+                                                  : {
+                                                        id: '555',
+                                                        title: 'Saved fresh pressing',
+                                                        artists: ['Artist'],
+                                                        labels: [],
+                                                        country: null,
+                                                        date: null,
+                                                        formats: [],
+                                                        identifiers: [],
+                                                        notes: 'Fresh notes',
+                                                        resourceUrl:
+                                                            'https://www.discogs.com/release/555',
+                                                    },
+                                          status: offline
+                                              ? 'provider-failure'
+                                              : discogsMissingCredentials
+                                                ? 'missing-credentials'
+                                                : 'available',
+                                      },
+                                  ]
+                                : [],
+                        });
                 } else if (url.pathname.endsWith('/discogs-releases')) {
                     await route.fulfill({
                         json: {
@@ -1016,6 +1057,42 @@ test(
                 true,
             );
             assert.equal(writes, 0);
+            await page
+                .getByRole('dialog')
+                .getByRole('button', { name: 'Close' })
+                .click();
+            offline = false;
+            await page.reload();
+            await discogsResults
+                .getByRole('button', { name: 'Save to Library' })
+                .click();
+            await discogsResults
+                .getByRole('button', { name: 'Add to Wishlist' })
+                .click();
+            assert.deepEqual(discogsSaves, ['555:library', '555:wishlist']);
+            await section.getByText('Saved fresh pressing').waitFor();
+            await section.getByText('Fresh notes').waitFor();
+            await page.reload();
+            await section.getByText('Saved fresh pressing').waitFor();
+            offline = true;
+            await page.reload();
+            await section
+                .getByText(/Some saved Discogs details are unavailable/)
+                .waitFor();
+            assert.equal(
+                await section.getByText('Saved fresh pressing').count(),
+                0,
+            );
+            offline = false;
+            discogsMissingCredentials = true;
+            await page.reload();
+            await section
+                .getByText(/Some saved Discogs details are unavailable/)
+                .waitFor();
+            assert.equal(
+                await section.getByText('Saved fresh pressing').count(),
+                0,
+            );
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

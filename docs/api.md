@@ -19,6 +19,13 @@ clears these pages without changing Library or Wishlist data.
 Artist details and discography pages use `/api/artists/{id}` and
 `/api/artists/{id}/albums`.
 
+`POST /api/albums/{id}/discogs-selections` accepts `releaseId` (a public
+Discogs Release ID) and `list` (`library` or `wishlist`). It retains the ID
+without persisting Discogs metadata or automatically assigning an Edition.
+`GET` on the same endpoint re-fetches selected Release details, returning a
+per-Release availability status and no stale fallback. Responses are not
+stored by HTTP caches.
+
 ## Isolated integration tests
 
 `DISCFOLIO_MUSICBRAINZ_URL` can point to a controlled MusicBrainz-compatible API

@@ -2,10 +2,12 @@
 
 import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
 import {
     catalogReleaseSchema,
     catalogReleasePageSchema,
     discogsReleaseDiscoveryPageSchema,
+    discogsReleasePreviewSchema,
     musicBrainzDiscogsLinksSchema,
     formatLabels,
     namedEditionSchema,
@@ -17,6 +19,7 @@ import {
     type OwnedFormat,
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
+import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseRegionName } from '@/library/release-region';
@@ -116,10 +119,46 @@ function releaseCardDetails(release: CatalogRelease) {
 function DiscogsReleaseCard({
     release,
     explicitLinks,
+    albumId,
+    onSaved,
 }: {
     release: DiscogsReleasePreview;
     explicitLinks: ExplicitDiscogsLink[];
+    albumId: string;
+    onSaved: () => void;
 }) {
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+    const [saveStatus, setSaveStatus] = useState('');
+    async function save(list: 'library' | 'wishlist') {
+        setSaving(true);
+        setSaveError('');
+        setSaveStatus('');
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(albumId)}/discogs-selections`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ releaseId: release.id, list }),
+                },
+            );
+            await readLibraryResponse(response, 'Discogs Release');
+            requestCollectionCountRefresh();
+            onSaved();
+            setSaveStatus(
+                list === 'library' ? 'Saved to Library.' : 'Added to Wishlist.',
+            );
+        } catch (error) {
+            setSaveError(
+                error instanceof Error
+                    ? error.message
+                    : 'Save failed. Please retry.',
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
     const relatedLinks = explicitLinks.filter((link) =>
         link.discogsReleaseIds.includes(release.id),
     );
@@ -143,6 +182,9 @@ function DiscogsReleaseCard({
         ]
             .filter(Boolean)
             .join(', '),
+    );
+    const descriptors = releaseFormatTextDetails(
+        release.formats.flatMap((format) => format.descriptions),
     );
 
     return (
@@ -184,6 +226,13 @@ function DiscogsReleaseCard({
                 {formatDetails.map((format, index) => (
                     <p key={`${index}-${format}`}>{format}</p>
                 ))}
+                {descriptors.editionSuggestions.length > 0 && (
+                    <p>
+                        Edition suggestions:{' '}
+                        {descriptors.editionSuggestions.join(', ')} (not
+                        assigned)
+                    </p>
+                )}
                 {release.identifiers.length > 0 && (
                     <p className='muted'>
                         Identifiers:{' '}
@@ -197,6 +246,26 @@ function DiscogsReleaseCard({
                     </p>
                 )}
                 {release.notes && <ReleaseNotes notes={release.notes} />}
+                <div>
+                    <button
+                        className='button secondary-button'
+                        type='button'
+                        disabled={saving}
+                        onClick={() => void save('library')}
+                    >
+                        Save to Library
+                    </button>
+                    <button
+                        className='button secondary-button'
+                        type='button'
+                        disabled={saving}
+                        onClick={() => void save('wishlist')}
+                    >
+                        Add to Wishlist
+                    </button>
+                </div>
+                {saveStatus && <p role='status'>{saveStatus}</p>}
+                {saveError && <p role='alert'>{saveError}</p>}
                 {relatedLinks.some((link) => link.ambiguous) && (
                     <p className='muted' role='status'>
                         Multiple explicit MusicBrainz Release links exist; none
@@ -268,6 +337,15 @@ export function CatalogReleases({
     const [discogsLoading, setDiscogsLoading] = useState(true);
     const [discogsLoadingMore, setDiscogsLoadingMore] = useState(false);
     const [discogsAttempt, setDiscogsAttempt] = useState(0);
+    const [savedAttempt, setSavedAttempt] = useState(0);
+    const [savedDiscogs, setSavedDiscogs] = useState<
+        {
+            localId: string;
+            release: DiscogsReleasePreview | null;
+            status: string;
+        }[]
+    >([]);
+    const [savedError, setSavedError] = useState('');
     const [explicitLinks, setExplicitLinks] = useState<ExplicitDiscogsLink[]>(
         [],
     );
@@ -298,7 +376,15 @@ export function CatalogReleases({
         new Map<string, { editionId: string | null; standard: boolean }>(),
     );
     const releasesRef = useListAnimation<HTMLDivElement>();
-    const visibleReleases = filterAndSortReleases(releases, {
+    const displayedReleases = releases.map((release) => {
+        const fresh = savedDiscogs.find(
+            (item) => item.localId === release.id,
+        )?.release;
+        return fresh && release.metadataValues?.title?.user === undefined
+            ? { ...release, title: fresh.title }
+            : release;
+    });
+    const visibleReleases = filterAndSortReleases(displayedReleases, {
         format,
         query: filter,
         sort,
@@ -324,7 +410,100 @@ export function CatalogReleases({
             : null);
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
-    useEffect(() => onReleasesChanged(releases), [onReleasesChanged, releases]);
+    useEffect(() => {
+        onReleasesChanged(
+            releases.map((release) => {
+                const fresh = savedDiscogs.find(
+                    (item) => item.localId === release.id,
+                )?.release;
+                return fresh &&
+                    release.metadataValues?.title?.user === undefined
+                    ? { ...release, title: fresh.title }
+                    : release;
+            }),
+        );
+    }, [onReleasesChanged, releases, savedDiscogs]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const expiresAt = Date.now() + discogsDataMaxAgeMs;
+        let scheduled = false;
+        const refresh = () => {
+            if (scheduled || Date.now() < expiresAt) return;
+            scheduled = true;
+            setSavedDiscogs([]);
+            setSavedAttempt((value) => value + 1);
+        };
+        const offline = () => {
+            controller.abort();
+            setSavedDiscogs([]);
+            setSavedError('Discogs details are unavailable offline.');
+        };
+        const online = () => setSavedAttempt((value) => value + 1);
+        const collectionChanged = () => {
+            setSavedDiscogs([]);
+            setSavedAttempt((value) => value + 1);
+        };
+        const timer = window.setTimeout(refresh, discogsDataMaxAgeMs);
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('offline', offline);
+        window.addEventListener('online', online);
+        window.addEventListener(
+            'discfolio:collection-counts-refresh',
+            collectionChanged,
+        );
+        void (async () => {
+            setSavedDiscogs([]);
+            setSavedError('');
+            try {
+                const response = await fetch(
+                    `/api/albums/${encodeURIComponent(albumId)}/discogs-selections`,
+                    { signal: controller.signal, cache: 'no-store' },
+                );
+                const result = z
+                    .array(
+                        z.object({
+                            localId: z.uuid(),
+                            release: discogsReleasePreviewSchema.nullable(),
+                            status: z.string(),
+                        }),
+                    )
+                    .parse(
+                        await readLibraryResponse(
+                            response,
+                            'Saved Discogs Releases',
+                        ),
+                    );
+                if (!controller.signal.aborted) setSavedDiscogs(result);
+            } catch (error) {
+                if (!controller.signal.aborted)
+                    setSavedError(
+                        error instanceof Error
+                            ? error.message
+                            : 'Discogs details are unavailable.',
+                    );
+            }
+        })();
+        return () => {
+            controller.abort();
+            window.clearTimeout(timer);
+            window.removeEventListener('focus', refresh);
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('offline', offline);
+            window.removeEventListener('online', online);
+            window.removeEventListener(
+                'discfolio:collection-counts-refresh',
+                collectionChanged,
+            );
+        };
+    }, [albumId, savedAttempt]);
+
+    function saved() {
+        onChanged();
+        cursor.current = { phase: 'cache', offset: 0 };
+        setAttempt((value) => value + 1);
+    }
 
     useEffect(() => {
         const controller = new AbortController();
@@ -439,14 +618,30 @@ export function CatalogReleases({
         const refreshIfExpired = () => {
             if (refreshScheduled || Date.now() < expiresAt) return;
             refreshScheduled = true;
+            controller.abort();
+            musicBrainzLinksGeneration.current += 1;
+            setDiscogsResults([]);
+            setLinkedDiscogsReleases([]);
             setDiscogsAttempt((current) => current + 1);
         };
+        const offline = () => {
+            controller.abort();
+            musicBrainzLinksGeneration.current += 1;
+            setDiscogsResults([]);
+            setLinkedDiscogsReleases([]);
+            setDiscogsLoading(false);
+            setDiscogsStatus('provider-failure');
+            setDiscogsMessage('Discogs details are unavailable offline.');
+        };
+        const online = () => setDiscogsAttempt((current) => current + 1);
         const expirationTimer = window.setTimeout(
             refreshIfExpired,
             discogsDataMaxAgeMs,
         );
         window.addEventListener('focus', refreshIfExpired);
         document.addEventListener('visibilitychange', refreshIfExpired);
+        window.addEventListener('offline', offline);
+        window.addEventListener('online', online);
         void (async () => {
             checkedMusicBrainzLinks.current.clear();
             setDiscogsLoading(true);
@@ -490,6 +685,8 @@ export function CatalogReleases({
             window.clearTimeout(expirationTimer);
             window.removeEventListener('focus', refreshIfExpired);
             document.removeEventListener('visibilitychange', refreshIfExpired);
+            window.removeEventListener('offline', offline);
+            window.removeEventListener('online', online);
             controller.abort();
         };
     }, [albumId, discogsAttempt]);
@@ -569,12 +766,14 @@ export function CatalogReleases({
         if (!pagination?.nextPage || !pagination.nextUrl || discogsLoadingMore)
             return;
         setDiscogsLoadingMore(true);
+        const generation = musicBrainzLinksGeneration.current;
         try {
             const page = await requestDiscogsPage(
                 albumId,
                 pagination.nextPage,
                 pagination.nextUrl,
             );
+            if (generation !== musicBrainzLinksGeneration.current) return;
             setDiscogsResults((current) => {
                 const incoming = new Set(
                     page.results.map((release) => release.id),
@@ -964,6 +1163,46 @@ export function CatalogReleases({
                         aria-busy={discogsLoading || discogsLoadingMore}
                     >
                         <h3>Discogs Releases</h3>
+                        {savedError && <p role='alert'>{savedError}</p>}
+                        {savedDiscogs.some((item) => item.release === null) && (
+                            <p role='alert'>
+                                Some saved Discogs details are unavailable. Your
+                                collection is preserved.
+                            </p>
+                        )}
+                        {(savedError ||
+                            savedDiscogs.some(
+                                (item) => item.release === null,
+                            )) && (
+                            <button
+                                type='button'
+                                className='button secondary-button'
+                                onClick={() =>
+                                    setSavedAttempt((value) => value + 1)
+                                }
+                            >
+                                Retry saved Discogs details
+                            </button>
+                        )}
+                        {savedDiscogs.some((item) => item.release !== null) && (
+                            <div
+                                role='list'
+                                aria-label='Saved Discogs Releases'
+                            >
+                                {savedDiscogs.map(
+                                    (item) =>
+                                        item.release && (
+                                            <DiscogsReleaseCard
+                                                key={item.localId}
+                                                release={item.release}
+                                                explicitLinks={explicitLinks}
+                                                albumId={albumId}
+                                                onSaved={saved}
+                                            />
+                                        ),
+                                )}
+                            </div>
+                        )}
                         {discogsLoading && (
                             <p role='status'>Searching Discogs Releases...</p>
                         )}
@@ -1012,6 +1251,8 @@ export function CatalogReleases({
                                         key={`${release.musicBrainzReleaseId}-${release.id}`}
                                         release={release}
                                         explicitLinks={explicitLinks}
+                                        albumId={albumId}
+                                        onSaved={saved}
                                     />
                                 ))}
                             </div>
@@ -1027,6 +1268,8 @@ export function CatalogReleases({
                                         key={release.id}
                                         release={release}
                                         explicitLinks={explicitLinks}
+                                        albumId={albumId}
+                                        onSaved={saved}
                                     />
                                 ))}
                             </div>

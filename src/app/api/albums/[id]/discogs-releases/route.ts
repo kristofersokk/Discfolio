@@ -63,10 +63,12 @@ export async function GET(
         const album = await getAlbum(id.data);
         const url = new URL(request.url);
         const nextUrl = url.searchParams.get('next');
+        const cache = new Map();
         const searchPage = await searchDiscogsReleases(
             { artist: album.artist, title: album.title },
             {
                 page,
+                cache,
                 ...(nextUrl ? { nextUrl } : {}),
             },
         );
@@ -76,7 +78,9 @@ export async function GET(
         let message: string | null = null;
         for (const candidate of searchPage.results) {
             try {
-                const release = await getDiscogsRelease(String(candidate.id));
+                const release = await getDiscogsRelease(String(candidate.id), {
+                    cache,
+                });
                 results.push({
                     ...release,
                     id: String(release.id),
