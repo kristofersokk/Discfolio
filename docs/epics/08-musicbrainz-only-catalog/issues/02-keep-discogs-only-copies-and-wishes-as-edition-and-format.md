@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Remove Discogs Releases and cross-source reconciliation from the product.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Edit the existing migrations and seed data (migrations are not append-only yet) so that Copies and selections referencing a Discogs-only Release have the Release cleared and keep Edition and Format, then Discogs-only Releases and Discogs IDs are removed.
 - [ ] Remove the Discogs key from the provider-keyed source-ID map. Decide whether the map keeps its shape and record the decision and reason in the Answer.
