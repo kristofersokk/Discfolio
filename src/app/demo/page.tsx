@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { previewAlbums, previewArtist } from '../../demo-mode/fixtures';
+import {
+    previewAlbums,
+    previewArtist,
+    previewWishlistAlbums,
+} from '../../demo-mode/fixtures';
 
 const returnTo = encodeURIComponent('/demo');
 
@@ -9,11 +13,12 @@ export default function DemoPage() {
 
     return (
         <section className='browse-page'>
-            <p className='eyebrow'>Synthetic data · isolated demo</p>
+            <p className='eyebrow'>Real catalog · isolated demo</p>
             <h1>Demo mode</h1>
             <p>
                 This demo uses a temporary database and local mock catalog and
-                artwork services. Changes are discarded when the server stops.
+                artwork services. It contains verified release-group identities
+                and changes are discarded when the server stops.
             </p>
 
             <h2>Collection views</h2>
@@ -22,38 +27,55 @@ export default function DemoPage() {
                     <Link href='/' className='button'>
                         Library
                     </Link>{' '}
-                    Saved standard and named editions, different formats, and
-                    artwork.
+                    {previewAlbums.length} real Albums in the Library, with
+                    varied formats and locally grouped Editions.
                 </li>
                 <li>
                     <Link href='/wishlist' className='button'>
                         Wishlist
                     </Link>{' '}
-                    Format-specific and any-format wishes.
+                    {previewWishlistAlbums.length} distinct real Albums on the
+                    Wishlist.
                 </li>
                 <li>
                     <Link
-                        href={`/albums/${previewAlbums[0].id}?returnTo=${returnTo}`}
+                        href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}?returnTo=${returnTo}`}
                     >
-                        Antenna Bloom album details
+                        {previewAlbums[0]?.title ?? 'Featured'} album details
                     </Link>{' '}
-                    Open the Album actions menu to inspect Library, Wishlist,
-                    named-edition, exact-Release interactions, and a synthetic
-                    metadata conflict.
+                    Open the first Library Album and inspect its catalog,
+                    Edition, and collection actions.
                 </li>
                 <li>
                     <Link
-                        href={`/albums/${previewAlbums[1].id}?returnTo=${returnTo}`}
+                        href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
                     >
-                        Silent Geometry album details
+                        {previewAlbums[1]?.title ?? 'Second featured'} album
+                        details
                     </Link>
                 </li>
             </ul>
 
             <h2>Search and artist views</h2>
             <ul className='space-y-3'>
+                {previewAlbums
+                    .filter((album) =>
+                        [
+                            'THIS MUSIC MAY CONTAIN HOPE.',
+                            'Full Circle',
+                        ].includes(album.title),
+                    )
+                    .map((album) => (
+                        <li key={album.id}>
+                            <Link
+                                href={`/albums/${album.id}?returnTo=${returnTo}`}
+                            >
+                                {album.artistName} — {album.title}
+                            </Link>
+                        </li>
+                    ))}
                 <li>
-                    <Link href='/search?q=The%20Quiet%20Orbit'>
+                    <Link href='/search?q=RAYE'>
                         Artist and Album search results
                     </Link>
                 </li>

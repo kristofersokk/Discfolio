@@ -16,6 +16,11 @@ documentation.
   back to Album artwork when needed.
 - Zod schemas validate search input and album IDs at the server boundary;
   search input is also validated in the browser.
+- Demo mode uses a temporary SQLite database and a separate local mock catalog
+  service. It seeds a 150-Album real-catalog fixture from verified MusicBrainz
+  release-group identities, including 100 Library Albums and 50 distinct
+  Wishlist Albums; exact Release records are not invented. The fixture is
+  documented in [the real-catalog demo visual-review list](real-catalog-demo.md).
 - The health endpoint opens a local SQLite database through MikroORM, checks
   SQLite's schema counter, and closes the connection.
 - MikroORM repositories store saved album metadata, album artist credits, and
