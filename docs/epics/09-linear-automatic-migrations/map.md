@@ -13,16 +13,24 @@
 - [02](./issues/02-squash-migrations-into-one-baseline.md#answer): one
   baseline, `001-create-schema`, holds only `CREATE` statements;
   `tests/baseline-migration.test.ts` keeps it matching the entities. Change
-  it in place until the first tagged release. Follow-ups 05 and 06 await
+  it in place until the first tagged release. Follow-ups 07 and 08 await
   triage.
+- [03](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md#answer):
+  `src/db/startup-migration.ts` exports `applyPendingMigrations` and the
+  launcher wrapper `migrateDatabaseOnStartup`; dev, start and Docker call the
+  wrapper. Backups use `VACUUM INTO`. `npm start` now pins
+  `DISCFOLIO_CONFIG_DIR`, because the standalone server changes directory.
+  Follow-ups 05 and 06 need triage.
 
 ## Issue order
 
-| Ticket                                                                                                                     | Blocked by | Status          |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved        |
-| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | resolved        |
-| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | claimed         |
-| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | ready-for-agent |
-| [05: Migration generator misreads table-level CHECK constraints](./issues/05-generator-misreads-table-level-checks.md)     | None       | needs-triage    |
-| [06: Release discovery entity omits its foreign key](./issues/06-release-discovery-entity-omits-its-foreign-key.md)        | None       | needs-triage    |
+| Ticket                                                                                                                     | Blocked by | Status       |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved     |
+| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | resolved     |
+| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved     |
+| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | claimed      |
+| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | needs-triage |
+| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | needs-triage |
+| [07: Migration generator misreads table-level CHECK constraints](./issues/07-generator-misreads-table-level-checks.md)     | None       | needs-triage |
+| [08: Release discovery entity omits its foreign key](./issues/08-release-discovery-entity-omits-its-foreign-key.md)        | None       | needs-triage |

@@ -7,9 +7,11 @@ docker compose up --build -d
 ```
 
 The container applies pending database migrations before starting the
-application. Back up existing data before deploying an image that adds
-migrations. The optional `migrate` Compose service remains available for running
-migrations manually:
+application, the same way `npm start` does: it backs up an existing database
+beside it first and refuses to start if a migration fails. See
+[Applying migrations on startup](database.md#applying-migrations-on-startup).
+The optional `migrate` Compose service remains available for running
+migrations manually, without a backup:
 
 ```sh
 docker compose run --rm --build migrate

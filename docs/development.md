@@ -15,17 +15,19 @@ npm ci
 npx playwright install chromium
 ```
 
-Apply database migrations and start the development server:
+Start the development server:
 
 ```sh
-npm run db:migration:up
 npm run dev
 ```
 
 Open http://localhost:47183. The backend health endpoint is available at
 http://localhost:47183/api/health. Set `PORT` to override the local default.
 The local database defaults to `.data/discfolio.sqlite`; set
-`DISCFOLIO_CONFIG_DIR` to use another directory.
+`DISCFOLIO_CONFIG_DIR` to use another directory. The first start creates and
+migrates the database, and every start applies pending migrations before the
+server starts, backing up an existing database first; see
+[Applying migrations on startup](database.md#applying-migrations-on-startup).
 
 ## Demo mode
 
@@ -51,9 +53,8 @@ npm run test:standalone
 npm start
 ```
 
-`npm start` prepares the standalone output and starts the server; it does not
-apply migrations. Run `npm run db:migration:up` when a local database needs
-upgrading.
+`npm start` prepares the standalone output, applies pending migrations like
+`npm run dev`, and starts the server.
 
 Oxlint checks JavaScript and TypeScript, including React and Next.js rules.
 Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply

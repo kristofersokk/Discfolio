@@ -1,15 +1,10 @@
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { migrateDatabaseOnStartup } from '../src/db/startup-migration.ts';
 
-const orm = await MikroORM.init(createDatabaseConfig());
-try {
-    const applied = await orm.migrator.up();
-    console.info(`Database migrations complete (${applied.length} applied).`);
-} finally {
-    await orm.close();
-}
+// The same startup migration as `npm run dev` and `npm start`
+// (scripts/run-server.mjs).
+await migrateDatabaseOnStartup();
 
 const server = spawn(process.execPath, ['server.js'], { stdio: 'inherit' });
 let shutdownSignal;

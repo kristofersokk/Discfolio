@@ -6,7 +6,7 @@
 
 **Blocked by:** 03: Apply pending migrations on startup, with a backup.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Add a `db:seed-with-demo-data` npm script and its script. It resolves the configuration directory the same way the app does (`DISCFOLIO_CONFIG_DIR`, else `./.data`).
 - [ ] Create and migrate the database through the startup migration path from 03, so a missing database file is created and pending migrations are applied first.

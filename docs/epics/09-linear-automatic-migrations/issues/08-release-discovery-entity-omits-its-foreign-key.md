@@ -1,4 +1,4 @@
-# 06: Release discovery entity omits its foreign key
+# 08: Release discovery entity omits its foreign key
 
 **Type:** task
 

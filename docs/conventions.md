@@ -229,8 +229,9 @@ These conventions apply when the planned integration is implemented.
   `src/db/config.ts`, and use repositories on the Node.js server.
 - Generate and review migrations for schema changes, commit them with the
   related code, and test supported upgrades against representative existing data.
-  Docker applies pending migrations before startup; local `npm start` and
-  `npm run dev` do not. See the [database guide](database.md) for commands.
+  `npm run dev`, `npm start` and Docker apply pending migrations on startup,
+  after backing up an existing database. See the [database guide](database.md)
+  for commands.
 - Until the first tagged release, change the baseline migration
   (`001-create-schema`) in place for schema changes and recreate local
   databases; see [the database guide](database.md#creating-and-applying-migrations).

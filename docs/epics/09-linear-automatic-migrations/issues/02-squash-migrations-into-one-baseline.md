@@ -38,7 +38,7 @@
   foreign keys and indexes, and every `CHECK` in the generator's
   `TABLE_CHECKS` (now exported) and no others. One named exception: the
   `release_discovery` foreign key, which the entity does not map
-  ([06](./06-release-discovery-entity-omits-its-foreign-key.md)).
+  ([08](./08-release-discovery-entity-omits-its-foreign-key.md)).
 - `tests/migration-naming.test.ts` expects only `001-create-schema`, and a
   new test checks that the next generated migration is `002-…`. The
   Format-constraint tests pass unchanged. The local schema snapshot was
@@ -66,7 +66,7 @@
     Only the browser guards remain: `tests/exact-release-browser.test.ts` (3)
     and `tests/release-discovery-browser.test.ts` (5).
 
-- Follow-ups: [05](./05-generator-misreads-table-level-checks.md) and
-  [06](./06-release-discovery-entity-omits-its-foreign-key.md).
+- Follow-ups: [07](./07-generator-misreads-table-level-checks.md) and
+  [08](./08-release-discovery-entity-omits-its-foreign-key.md).
 - Checks: `npm run format:check`, `npm run lint`, `npm run typecheck`,
   `npm test`, `npm run build` and `npm run test:standalone` pass locally.

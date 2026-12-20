@@ -1,4 +1,4 @@
-# 05: Migration generator misreads table-level CHECK constraints
+# 07: Migration generator misreads table-level CHECK constraints
 
 **Type:** task
 

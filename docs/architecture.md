@@ -30,8 +30,8 @@ when the system changes; record the rationale for significant decisions as
 - MikroORM repositories store saved album metadata, album artist credits, and
   independent owned and desired formats for the standard and named editions.
   Confirmed album eligibility evidence is retained for offline artist pages;
-  unknown catalog status is not treated as proof of ineligibility. Docker
-  applies pending migrations before application startup; saved details and
+  unknown catalog status is not treated as proof of ineligibility. Every
+  launcher applies pending migrations before application startup; saved details and
   entries are usable offline.
 - Catalog Releases come from MusicBrainz only and keep their MusicBrainz ID
   in the source-identity field; see
