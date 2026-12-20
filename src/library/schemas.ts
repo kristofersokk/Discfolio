@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { albumIdSchema } from '../catalog/schemas.ts';
+import { albumIdSchema } from '@/catalog/schemas';
 
 export const ownedFormatSchema = z.enum(['vinyl', 'cd', 'digital', 'cassette']);
 export type OwnedFormat = z.infer<typeof ownedFormatSchema>;
@@ -300,6 +300,77 @@ export const catalogReleasePageSchema = z.object({
     fresh: z.boolean().default(false),
     discoveryToken: z.uuid().nullable().optional(),
 });
+
+export const discogsReleasePreviewSchema = z.object({
+    id: z.string().regex(/^\d+$/u),
+    title: z.string(),
+    artists: z.array(z.string()),
+    labels: z.array(
+        z.object({
+            name: z.string(),
+            catalogNumber: z.string().nullable(),
+        }),
+    ),
+    country: z.string().nullable(),
+    date: z.string().nullable(),
+    formats: z.array(
+        z.object({
+            name: z.string(),
+            quantity: z.string().nullable(),
+            descriptions: z.array(z.string()),
+        }),
+    ),
+    identifiers: z.array(
+        z.object({
+            type: z.string(),
+            value: z.string(),
+            description: z.string().nullable(),
+        }),
+    ),
+    notes: z.string().nullable(),
+    resourceUrl: z.url(),
+});
+
+const discogsCatalogStatusSchema = z.enum([
+    'available',
+    'missing-credentials',
+    'authentication',
+    'permission',
+    'not-found',
+    'malformed-response',
+    'rate-limit',
+    'timeout',
+    'provider-failure',
+]);
+
+export const discogsReleaseDiscoveryPageSchema = z.object({
+    results: z.array(discogsReleasePreviewSchema),
+    pagination: z.object({
+        page: z.number().int().positive(),
+        items: z.number().int().nonnegative(),
+        nextPage: z.number().int().positive().nullable(),
+        nextUrl: z.url().nullable(),
+        capped: z.boolean(),
+    }),
+    status: discogsCatalogStatusSchema,
+    message: z.string().nullable(),
+    incomplete: z.boolean(),
+});
+export type DiscogsReleaseDiscoveryPage = z.infer<
+    typeof discogsReleaseDiscoveryPageSchema
+>;
+
+export const musicBrainzDiscogsLinksSchema = z.object({
+    releaseIds: z.array(z.string().regex(/^\d+$/u)),
+    ambiguous: z.boolean(),
+    releases: z.array(discogsReleasePreviewSchema),
+    status: discogsCatalogStatusSchema,
+    message: z.string().nullable(),
+    incomplete: z.boolean(),
+});
+export type MusicBrainzDiscogsLinks = z.infer<
+    typeof musicBrainzDiscogsLinksSchema
+>;
 
 export const namedEditionsResponseSchema = z.object({
     album: albumMetadataSchema.nullable(),

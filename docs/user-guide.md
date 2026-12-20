@@ -118,5 +118,16 @@ otherwise the missing link is reported. Discogs API storage and offline-use
 conditions remain unresolved; this display does not establish compliance
 with those conditions.
 
+Discogs Release cards offer **Save to Library** and **Add to Wishlist**.
+The selection retains its Discogs Release ID as a source identity without
+inventing a MusicBrainz identity or assigning an Edition; format descriptions
+and Edition suggestions do not create one. A saved Release is not repeated in
+the discovery results when its identity is known. Discogs details are fetched
+on demand and are unavailable offline or when the provider fails. Your saved
+selection remains available, and you can retry loading its Discogs details.
+Each displayed Discogs value has its own linked attribution. Discfolio assumes
+public Discogs catalog IDs may be retained; this assumption has not been
+confirmed by the provider.
+
 Missing images do not block saving; artwork service and storage failures are
 reported separately from missing images.

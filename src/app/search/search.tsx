@@ -4,24 +4,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Album, Artist } from '../../catalog/musicbrainz';
-import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
-import { Button } from '../../components/ui/button';
-import { albumHref } from '../album-navigation';
-import { AlbumArtwork } from '../album-artwork';
-import { ArtistCredits } from '../artist-credits';
+import type { Album, Artist } from '@/catalog/musicbrainz';
+import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
+import { Button } from '@/components/ui/button';
+import { albumHref } from '@/app/album-navigation';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { ArtistCredits } from '@/app/artist-credits';
 import {
-    discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
-} from '../discogs-attribution';
-import { isCardInteractiveTarget } from '../card-navigation';
-import { useListAnimation } from '../list-animation';
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
+} from '@/app/discogs-attribution';
+import { isCardInteractiveTarget } from '@/app/card-navigation';
+import { useListAnimation } from '@/app/list-animation';
 import {
     readAlbumPage,
     readArtistPage,
     readCatalogResponse,
-} from '../catalog-response';
+} from '@/app/catalog-response';
 
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -540,23 +539,37 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
-                                        </Link>
-                                        <span className='muted block'>
-                                            <ArtistCredits
-                                                credits={item.credits}
-                                                fallback={item.artist}
-                                            />
-                                            {item.year ? ` · ${item.year}` : ''}
-                                        </span>
-                                        <DisplayedDiscogsAttribution
+                                        </Link>{' '}
+                                        <DisplayedDiscogsFieldAttribution
                                             sources={item.metadataSources}
-                                            fields={visibleAlbumFields(
-                                                Boolean(item.credits?.length),
-                                            )}
-                                            url={discogsAlbumUrl(
-                                                item.sourceIds?.discogs,
-                                            )}
+                                            field='title'
                                         />
+                                        <span className='muted block'>
+                                            <DisplayedDiscogsValue
+                                                sources={item.metadataSources}
+                                                field={
+                                                    item.credits?.length
+                                                        ? 'credits'
+                                                        : 'artist'
+                                                }
+                                            >
+                                                <ArtistCredits
+                                                    credits={item.credits}
+                                                    fallback={item.artist}
+                                                />
+                                            </DisplayedDiscogsValue>
+                                            {item.year ? ' · ' : ''}
+                                            {item.year && (
+                                                <DisplayedDiscogsValue
+                                                    sources={
+                                                        item.metadataSources
+                                                    }
+                                                    field='year'
+                                                >
+                                                    {item.year}
+                                                </DisplayedDiscogsValue>
+                                            )}
+                                        </span>
                                     </span>
                                 </div>
                             </li>

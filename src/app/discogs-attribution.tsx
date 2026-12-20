@@ -1,4 +1,5 @@
-import type { MetadataProvenance } from '../library/metadata';
+import type { ReactNode } from 'react';
+import type { MetadataProvenance } from '@/library/metadata';
 
 export function discogsAlbumUrl(id: string | undefined): string | undefined {
     return id &&
@@ -7,45 +8,48 @@ export function discogsAlbumUrl(id: string | undefined): string | undefined {
         : undefined;
 }
 
-export function visibleAlbumFields(hasCredits: boolean): string[] {
-    return hasCredits
-        ? ['title', 'credits', 'year']
-        : ['title', 'artist', 'year'];
-}
-
 export function discogsReleaseUrl(id: string | undefined): string | undefined {
     return id && /^\d+$/u.test(id)
         ? `https://www.discogs.com/release/${id}`
         : undefined;
 }
 
-export function DiscogsAttribution({ url }: { url?: string | undefined }) {
+export function DiscogsAttribution() {
+    return <span>Data provided by Discogs.</span>;
+}
+
+export function DiscogsValue({ children }: { children: ReactNode }) {
     return (
         <span>
-            {url ? (
-                <a href={url} target='_blank' rel='noopener noreferrer'>
-                    Data provided by Discogs.
-                </a>
-            ) : (
-                'Data provided by Discogs. Source page unavailable.'
-            )}
+            <span>{children}</span> <DiscogsAttribution />
         </span>
     );
 }
 
-export function DisplayedDiscogsAttribution({
+export function DisplayedDiscogsValue({
     sources,
-    fields,
-    url,
+    field,
+    children,
 }: {
     sources: MetadataProvenance | undefined;
-    fields: readonly string[];
-    url?: string | undefined;
+    field: string;
+    children: ReactNode;
 }) {
-    if (!fields.some((field) => sources?.[field] === 'discogs')) return null;
+    if (sources?.[field] !== 'discogs') return <>{children}</>;
+    return <DiscogsValue>{children}</DiscogsValue>;
+}
+
+export function DisplayedDiscogsFieldAttribution({
+    sources,
+    field,
+}: {
+    sources: MetadataProvenance | undefined;
+    field: string;
+}) {
+    if (sources?.[field] !== 'discogs') return null;
     return (
-        <span className='muted text-xs block'>
-            <DiscogsAttribution url={url} />
+        <span className='muted text-xs'>
+            <DiscogsAttribution />
         </span>
     );
 }

@@ -13,7 +13,7 @@ async function openAlbumMenuItem(page: Page, name: string) {
 }
 
 test(
-    'Album visits show cached and incremental Releases and allow retry without saving',
+    'Album visits show Releases, allow retries, and save Discogs selections',
     { timeout: 120_000 },
     async () => {
         const directory = mkdtempSync(
@@ -90,12 +90,22 @@ test(
                 uncertain: false,
                 editionId: null,
                 standard: true,
+                ...(number === 10
+                    ? {
+                          sourceIds: {
+                              musicbrainz:
+                                  '00000000-0000-4000-8000-000000000010',
+                          },
+                      }
+                    : {}),
             });
             const discogsNotes =
                 'This pressing includes a printed inner sleeve and a distinctive label variant. '.repeat(
                     5,
                 );
             let writes = 0;
+            const discogsSaves: string[] = [];
+            let discogsMissingCredentials = false;
             let pageAttempts = 0;
             let offline = false;
             let fresh = false;
@@ -132,7 +142,32 @@ test(
             await page.route('**/api/**', async (route) => {
                 const request = route.request();
                 const url = new URL(request.url());
-                if (url.pathname.includes('/api/releases/')) {
+                if (url.pathname.endsWith('/discogs-links')) {
+                    await route.fulfill({
+                        json: {
+                            releaseIds: ['777'],
+                            ambiguous: false,
+                            releases: [
+                                {
+                                    id: '777',
+                                    title: 'Explicit relation only',
+                                    artists: ['Artist'],
+                                    labels: [],
+                                    country: null,
+                                    date: null,
+                                    formats: [],
+                                    identifiers: [],
+                                    notes: null,
+                                    resourceUrl:
+                                        'https://www.discogs.com/release/777',
+                                },
+                            ],
+                            status: 'available',
+                            message: null,
+                            incomplete: false,
+                        },
+                    });
+                } else if (url.pathname.includes('/api/releases/')) {
                     if (exactArtworkMode === 'failed')
                         await route.fulfill({ status: 503 });
                     else if (exactArtworkMode === 'found')
@@ -163,6 +198,96 @@ test(
                             ),
                         });
                     } else await route.fulfill({ status: 404 });
+                } else if (url.pathname.endsWith('/discogs-selections')) {
+                    if (request.method() === 'POST') {
+                        const body = request.postDataJSON();
+                        discogsSaves.push(`${body.releaseId}:${body.list}`);
+                        await route.fulfill({
+                            json: { releaseId: release(99, '').id },
+                        });
+                    } else
+                        await route.fulfill({
+                            json: discogsSaves.length
+                                ? [
+                                      {
+                                          localId: release(99, '').id,
+                                          releaseId: '555',
+                                          release:
+                                              offline ||
+                                              discogsMissingCredentials
+                                                  ? null
+                                                  : {
+                                                        id: '555',
+                                                        title: 'Saved fresh pressing',
+                                                        artists: ['Artist'],
+                                                        labels: [],
+                                                        country: null,
+                                                        date: null,
+                                                        formats: [],
+                                                        identifiers: [],
+                                                        notes: 'Fresh notes',
+                                                        resourceUrl:
+                                                            'https://www.discogs.com/release/555',
+                                                    },
+                                          status: offline
+                                              ? 'provider-failure'
+                                              : discogsMissingCredentials
+                                                ? 'missing-credentials'
+                                                : 'available',
+                                      },
+                                  ]
+                                : [],
+                        });
+                } else if (url.pathname.endsWith('/discogs-releases')) {
+                    await route.fulfill({
+                        json: {
+                            results: [
+                                {
+                                    id: '555',
+                                    title: 'Search-only pressing',
+                                    artists: ['Artist'],
+                                    labels: [
+                                        {
+                                            name: 'Label',
+                                            catalogNumber: 'CAT-1',
+                                        },
+                                    ],
+                                    country: 'US',
+                                    date: '1998',
+                                    formats: [
+                                        {
+                                            name: 'Vinyl',
+                                            quantity: '1',
+                                            descriptions: [
+                                                '12 inch',
+                                                'Anniversary Edition',
+                                            ],
+                                        },
+                                    ],
+                                    identifiers: [
+                                        {
+                                            type: 'Barcode',
+                                            value: '123',
+                                            description: null,
+                                        },
+                                    ],
+                                    notes: 'Freshly discovered notes',
+                                    resourceUrl:
+                                        'https://www.discogs.com/release/555',
+                                },
+                            ],
+                            pagination: {
+                                page: 1,
+                                items: 1,
+                                nextPage: null,
+                                nextUrl: null,
+                                capped: false,
+                            },
+                            status: 'available',
+                            message: null,
+                            incomplete: false,
+                        },
+                    });
                 } else if (url.pathname.endsWith('/releases')) {
                     if (offline) {
                         if (request.method() === 'GET')
@@ -367,8 +492,16 @@ test(
                             id,
                             title: 'Album',
                             artist: 'Artist',
-                            year: null,
+                            year: '1998',
                             credits: [],
+                            sourceIds: {
+                                discogs: 'https://www.discogs.com/master/77777',
+                            },
+                            metadataSources: {
+                                title: 'discogs',
+                                artist: 'discogs',
+                                year: 'discogs',
+                            },
                         },
                     });
                 } else if (
@@ -387,6 +520,19 @@ test(
                 }
             });
             await page.goto(`${base}/albums/${id}`);
+            const albumDetails = page.getByRole('region', {
+                name: 'Album details',
+            });
+            await albumDetails
+                .getByText('Data provided by Discogs.', { exact: true })
+                .first()
+                .waitFor();
+            assert.equal(
+                await albumDetails
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count(),
+                3,
+            );
             const section = page.getByRole('region', { name: 'Releases' });
             const editionsSection = page.getByRole('region', {
                 name: 'Editions',
@@ -406,7 +552,40 @@ test(
             await standardCard
                 .locator('img.album-art-image:not(.album-art-preload)')
                 .waitFor({ timeout: 5000 });
-            await section.getByRole('heading', { name: 'Releases' }).waitFor();
+            await section
+                .getByRole('heading', { name: 'Releases', exact: true })
+                .waitFor();
+            const discogsResults = section.getByRole('list', {
+                name: 'Discogs Release results',
+            });
+            await discogsResults
+                .getByRole('heading', { name: 'Search-only pressing' })
+                .waitFor();
+            assert.equal(
+                await discogsResults
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .first()
+                    .count(),
+                1,
+            );
+            assert.equal(
+                await discogsResults
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count(),
+                9,
+            );
+            await discogsResults
+                .getByRole('button', {
+                    name: 'Release actions for Search-only pressing',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/555',
+            );
+            await page.keyboard.press('Escape');
             await page.setViewportSize({ width: 320, height: 844 });
             const releaseTabs = section.getByRole('tablist', {
                 name: 'Release formats',
@@ -478,6 +657,8 @@ test(
                         .allTextContents()
                 ).filter(
                     (title) =>
+                        title !== 'Explicit relation only' &&
+                        title !== 'Search-only pressing' &&
                         ![
                             'First discovered release',
                             'Album (Deluxe Edition)',
@@ -498,7 +679,7 @@ test(
                 await section
                     .locator('.release-card')
                     .filter({ hasText: 'Cached release' })
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .count(),
                 0,
             );
@@ -517,29 +698,28 @@ test(
                 )
                 .waitFor();
             await newestCard
-                .getByText(
-                    'Original source format: Vinyl, LP, Album, Limited Edition, Gatefold',
-                    { exact: true },
-                )
+                .getByText('Vinyl, LP, Album, Limited Edition, Gatefold', {
+                    exact: true,
+                })
                 .waitFor();
+            await newestCard.getByText('Gatefold', { exact: true }).waitFor();
             await newestCard
-                .getByText('Packaging: Gatefold', { exact: true })
-                .waitFor();
-            await newestCard
-                .getByText(
-                    'Edition suggestions: Limited Edition (not assigned)',
-                    { exact: true },
-                )
+                .getByText('Limited Edition', { exact: true })
                 .waitFor();
             assert.equal(
                 await newestCard.getByLabel('Edition').inputValue(),
                 'unclassified',
             );
+            assert.ok(
+                (await newestCard
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count()) > 0,
+            );
             assert.equal(
                 await newestCard
                     .getByRole('link', { name: 'Data provided by Discogs.' })
-                    .getAttribute('href'),
-                'https://www.discogs.com/release/12345',
+                    .count(),
+                0,
             );
             const notesDisclosure = newestCard.locator('details.release-notes');
             assert.equal(
@@ -560,6 +740,11 @@ test(
             await notesDisclosure
                 .getByText(discogsNotes, { exact: true })
                 .waitFor();
+            assert.ok(
+                (await newestCard
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count()) > 0,
+            );
             await page.keyboard.press('Space');
             assert.equal(
                 await notesDisclosure.evaluate(
@@ -577,9 +762,14 @@ test(
                     .count(),
                 0,
             );
-            await newestMenu
-                .getByRole('menuitem', { name: 'View Release in Discogs' })
-                .waitFor();
+            const newestDiscogsLink = newestMenu.getByRole('menuitem', {
+                name: 'View Release in Discogs',
+            });
+            await newestDiscogsLink.waitFor();
+            assert.equal(
+                await newestDiscogsLink.getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })
                 .click();
@@ -621,6 +811,7 @@ test(
 
             const list = section.getByRole('list', {
                 name: 'Release results',
+                exact: true,
             });
             assert.equal(
                 await list.evaluate(
@@ -885,6 +1076,31 @@ test(
                 .getByRole('button', { name: 'Close' })
                 .click();
             await section.getByText('Last discovered release').waitFor();
+            const explicitlyLinked = section.getByRole('list', {
+                name: 'Explicitly linked Discogs Releases',
+            });
+            await explicitlyLinked
+                .getByRole('heading', { name: 'Explicit relation only' })
+                .waitFor();
+            assert.equal(
+                await explicitlyLinked
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .first()
+                    .count(),
+                1,
+            );
+            await explicitlyLinked
+                .getByRole('button', {
+                    name: 'Release actions for Explicit relation only',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/777',
+            );
+            await page.keyboard.press('Escape');
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(
@@ -924,6 +1140,52 @@ test(
                 true,
             );
             assert.equal(writes, 0);
+            await page
+                .getByRole('dialog')
+                .getByRole('button', { name: 'Close' })
+                .click();
+            offline = false;
+            await page.reload();
+            await discogsResults
+                .getByRole('button', { name: 'Save to Library' })
+                .click();
+            await section.getByText('Saved fresh pressing').waitFor();
+            const savedDiscogsResults = section.getByRole('list', {
+                name: 'Saved Discogs Releases',
+            });
+            await savedDiscogsResults
+                .getByRole('button', { name: 'Add to Wishlist' })
+                .click();
+            assert.deepEqual(discogsSaves, ['555:library', '555:wishlist']);
+            await section.getByText('Fresh notes').waitFor();
+            assert.equal(
+                await section
+                    .getByRole('list', { name: 'Discogs Release results' })
+                    .getByRole('heading', { name: 'Search-only pressing' })
+                    .count(),
+                0,
+            );
+            await page.reload();
+            await section.getByText('Saved fresh pressing').waitFor();
+            offline = true;
+            await page.reload();
+            await section
+                .getByText(/Some saved Discogs details are unavailable/)
+                .waitFor();
+            assert.equal(
+                await section.getByText('Saved fresh pressing').count(),
+                0,
+            );
+            offline = false;
+            discogsMissingCredentials = true;
+            await page.reload();
+            await section
+                .getByText(/Some saved Discogs details are unavailable/)
+                .waitFor();
+            assert.equal(
+                await section.getByText('Saved fresh pressing').count(),
+                0,
+            );
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

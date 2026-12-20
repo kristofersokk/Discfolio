@@ -5,13 +5,15 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { GET, POST, PUT } from '../src/app/api/albums/[id]/releases/route.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import {
-    changeLibrary,
-    findSavedAlbum,
-    findWishedAlbum,
-} from '../src/library/store.ts';
+import { register } from 'tsx/esm/api';
+
+register();
+
+const { GET, POST, PUT } =
+    await import('../src/app/api/albums/[id]/releases/route.ts');
+const { createDatabaseConfig } = await import('../src/db/config.ts');
+const { changeLibrary, findSavedAlbum, findWishedAlbum } =
+    await import('../src/library/store.ts');
 
 test('discovering Releases for an unsaved Album caches results without collection membership', async () => {
     const directory = mkdtempSync(
@@ -330,6 +332,160 @@ test('discovering Releases for an unsaved Album caches results without collectio
         await new Promise<void>((resolve, reject) =>
             catalog.close((error) => (error ? reject(error) : resolve())),
         );
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('completed catalog discovery reconciles saved Releases and preserves collection entries', async () => {
+    const directory = mkdtempSync(
+        join(process.cwd(), '.scratch', 'discovery-reconciliation-'),
+    );
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const id = '00000000-0000-4000-8000-000000000001';
+    const musicBrainzReleaseId = '00000000-0000-4000-8000-000000000002';
+    const discogsReleaseId = '12345';
+    const context = { params: Promise.resolve({ id }) };
+    const catalog = createServer((_request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+            JSON.stringify({
+                count: 1,
+                releases: [
+                    {
+                        id: musicBrainzReleaseId,
+                        title: 'Album',
+                        status: 'Official',
+                        date: '1999',
+                        media: [{ format: 'Vinyl' }],
+                    },
+                ],
+            }),
+        );
+    });
+    catalog.listen(0, '127.0.0.1');
+    await once(catalog, 'listening');
+    const address = catalog.address();
+    assert.ok(address && typeof address !== 'string');
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
+
+    try {
+        const config = createDatabaseConfig(directory);
+        const orm = await MikroORM.init({
+            ...config,
+            migrations: { ...config.migrations, snapshot: false },
+        });
+        try {
+            await orm.migrator.up();
+            const db = orm.em.getConnection();
+            await db.execute(
+                'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+                [id, 'Album', 'Artist', '[]'],
+            );
+            await db.execute(
+                'insert into catalog_releases (id, album_id, title, date, formats, uncertain, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    musicBrainzReleaseId,
+                    id,
+                    'Album',
+                    '1999',
+                    '["vinyl"]',
+                    0,
+                    1,
+                    JSON.stringify({
+                        label: { musicbrainz: 'Example Records' },
+                        catalogNumber: { musicbrainz: 'EX 001' },
+                    }),
+                    JSON.stringify({ musicbrainz: musicBrainzReleaseId }),
+                ],
+            );
+            await db.execute(
+                'insert into catalog_releases (id, album_id, title, date, formats, uncertain, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    '10000000-0000-4000-8000-000000000001',
+                    id,
+                    'Discogs pressing',
+                    '1999',
+                    '["vinyl"]',
+                    1,
+                    0,
+                    JSON.stringify({
+                        label: { discogs: 'Example Records' },
+                        catalogNumber: { discogs: 'EX-001' },
+                    }),
+                    JSON.stringify({ discogs: discogsReleaseId }),
+                ],
+            );
+            await db.execute(
+                'insert into copies (id, album_id, release_id, date_added) values (?, ?, ?, ?)',
+                [
+                    '20000000-0000-4000-8000-000000000001',
+                    id,
+                    '10000000-0000-4000-8000-000000000001',
+                    '2024-01-01',
+                ],
+            );
+            await db.execute(
+                'insert into wishlist_selections (id, album_id, release_id, formats, date_added) values (?, ?, ?, ?, ?)',
+                [
+                    '30000000-0000-4000-8000-000000000001',
+                    id,
+                    '10000000-0000-4000-8000-000000000001',
+                    '[]',
+                    '2024-02-02',
+                ],
+            );
+        } finally {
+            await orm.close();
+        }
+
+        const response = await PUT(
+            new Request(`http://localhost/api/albums/${id}/releases`, {
+                method: 'PUT',
+            }),
+            context,
+        );
+        assert.equal(response.status, 200, await response.clone().text());
+        const check = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            const db = check.em.getConnection();
+            const releases = await db.execute(
+                'select id, source_ids from catalog_releases',
+            );
+            assert.equal(releases.length, 1);
+            const [reconciledRelease] = releases;
+            assert.ok(reconciledRelease);
+            assert.deepEqual(JSON.parse(reconciledRelease.source_ids), {
+                musicbrainz: musicBrainzReleaseId,
+                discogs: discogsReleaseId,
+            });
+            assert.equal(
+                (await db.execute('select release_id from copies'))[0]
+                    ?.release_id,
+                musicBrainzReleaseId,
+            );
+            assert.equal(
+                (
+                    await db.execute(
+                        'select release_id from wishlist_selections',
+                    )
+                )[0]?.release_id,
+                musicBrainzReleaseId,
+            );
+        } finally {
+            await check.close();
+        }
+    } finally {
+        await new Promise<void>((resolve, reject) =>
+            catalog.close((error) => (error ? reject(error) : resolve())),
+        );
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        if (previousCatalog === undefined)
+            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
+        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
         rmSync(directory, { recursive: true, force: true });
     }
 });

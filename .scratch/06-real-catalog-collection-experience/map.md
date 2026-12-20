@@ -39,6 +39,9 @@
   resolved: concise Release summaries, original format text, separate
   Packaging and Edition suggestions, expandable notes, and Discogs-aware
   attribution ship in `e4fb1ad`.
+- [Ticket 09](./issues/09-replace-demo-with-a-verified-real-catalog.md) remains
+  blocked pending a verified real-catalog fixture and identity evidence; no
+  synthetic 100/50 collection is being added.
 - Ticket status and blockers are authoritative; start with the first open,
   unblocked, unclaimed ticket in issue order.
 
@@ -52,7 +55,7 @@
 | [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                 | resolved        |
 | [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                 | resolved        |
 | [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | resolved        |
-| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | ready-for-agent |
-| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | ready-for-agent |
-| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | ready-for-agent |
-| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08 | ready-for-agent |
+| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | resolved        |
+| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved        |
+| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | resolved        |
+| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                       | 02, 05, 06, 07, 08 | needs-info       |

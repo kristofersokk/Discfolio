@@ -262,22 +262,35 @@ test(
                 .waitFor();
             await page.getByText('Discovery service unavailable.').waitFor();
             assert.equal(await page.getByLabel('Metadata origins').count(), 0);
-            assert.equal(
-                await page
+            assert.ok(
+                (await page
                     .getByRole('region', { name: 'Album details' })
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
-                    .getAttribute('href'),
-                'https://www.discogs.com/master/123',
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count()) > 0,
             );
             const discogsCard = page.getByRole('listitem').filter({
                 has: page.getByRole('heading', { name: 'Deluxe only' }),
             });
+            await page.getByRole('button', { name: 'Album actions' }).click();
             assert.equal(
-                await discogsCard
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                await page
+                    .getByRole('menuitem', { name: 'View Album in Discogs' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/master/123',
+            );
+            await page.keyboard.press('Escape');
+            await discogsCard
+                .getByRole('button', {
+                    name: 'Release actions for Deluxe only',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
                     .getAttribute('href'),
                 'https://www.discogs.com/release/67890',
             );
+            await page.keyboard.press('Escape');
             const albumActions = page.getByRole('button', {
                 name: 'Album actions',
             });
@@ -426,6 +439,12 @@ test(
                 'https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002',
             );
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
+            assert.equal(
+                await releaseMenu
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
             await releaseMenu
                 .getByRole('menuitem', { name: 'View metadata' })
                 .click();
@@ -441,6 +460,14 @@ test(
             await releaseMetadata
                 .getByText('Discogs release', { exact: true })
                 .waitFor();
+            assert.equal(
+                await releaseMetadata
+                    .getByRole('row')
+                    .filter({ hasText: 'Discogs release' })
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count(),
+                1,
+            );
             await releaseMetadata
                 .getByText('Local inference', { exact: true })
                 .waitFor();
@@ -471,8 +498,8 @@ test(
             assert.equal(
                 await releaseMetadata
                     .getByRole('link', { name: 'Data provided by Discogs.' })
-                    .getAttribute('href'),
-                'https://www.discogs.com/release/12345',
+                    .count(),
+                0,
             );
             await page.keyboard.press('Escape');
             await releaseMetadata.waitFor({ state: 'hidden' });

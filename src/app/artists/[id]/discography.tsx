@@ -4,37 +4,36 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
-import { albumIdSchema } from '../../../catalog/schemas';
+import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     filterDiscography,
     sortDiscography,
     type DiscographySort,
-} from '../discography-utils';
-import { albumHref } from '../../album-navigation';
+} from '@/app/artists/discography-utils';
+import { albumHref } from '@/app/album-navigation';
 import {
     albumMetadataSchema,
     type SavedAlbum,
     type WishedAlbum,
-} from '../../../library/schemas';
-import { AlbumArtwork } from '../../album-artwork';
-import { ArtistCredits } from '../../artist-credits';
-import { ArtistImage } from '../../artist-image';
+} from '@/library/schemas';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistImage } from '@/app/artist-image';
 import {
-    discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
-} from '../../discogs-attribution';
-import { isCardInteractiveTarget } from '../../card-navigation';
-import { readCatalogResponse } from '../../catalog-response';
-import { useListAnimation } from '../../list-animation';
-import { CatalogSourceMenu } from '../../catalog-source-menu';
-import { musicBrainzUrl } from '../../catalog-actions';
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
+} from '@/app/discogs-attribution';
+import { isCardInteractiveTarget } from '@/app/card-navigation';
+import { readCatalogResponse } from '@/app/catalog-response';
+import { useListAnimation } from '@/app/list-animation';
+import { CatalogSourceMenu } from '@/app/catalog-source-menu';
+import { musicBrainzUrl } from '@/app/catalog-actions';
 import {
     readLibrary,
     readLibraryResponse,
     readWishlist,
-} from '../../library-response';
+} from '@/app/library-response';
 
 const artistSchema = z.object({
     id: albumIdSchema,
@@ -711,24 +710,36 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         }}
                                     >
                                         <strong>{album.title}</strong>
-                                    </Link>
-                                    <span className='muted block'>
-                                        <ArtistCredits
-                                            credits={album.credits}
-                                            fallback={album.artist}
-                                            currentArtistId={id}
-                                        />
-                                        {album.year ? ` · ${album.year}` : ''}
-                                    </span>
-                                    <DisplayedDiscogsAttribution
+                                    </Link>{' '}
+                                    <DisplayedDiscogsFieldAttribution
                                         sources={album.metadataSources}
-                                        fields={visibleAlbumFields(
-                                            Boolean(album.credits?.length),
-                                        )}
-                                        url={discogsAlbumUrl(
-                                            album.sourceIds?.discogs,
-                                        )}
+                                        field='title'
                                     />
+                                    <span className='muted block'>
+                                        <DisplayedDiscogsValue
+                                            sources={album.metadataSources}
+                                            field={
+                                                album.credits?.length
+                                                    ? 'credits'
+                                                    : 'artist'
+                                            }
+                                        >
+                                            <ArtistCredits
+                                                credits={album.credits}
+                                                fallback={album.artist}
+                                                currentArtistId={id}
+                                            />
+                                        </DisplayedDiscogsValue>
+                                        {album.year ? ' · ' : ''}
+                                        {album.year && (
+                                            <DisplayedDiscogsValue
+                                                sources={album.metadataSources}
+                                                field='year'
+                                            >
+                                                {album.year}
+                                            </DisplayedDiscogsValue>
+                                        )}
+                                    </span>
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,
