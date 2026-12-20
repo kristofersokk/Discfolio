@@ -25,12 +25,14 @@ The local database defaults to `.data/discfolio.sqlite`; set
 
 ## Demo mode
 
-Run `npm run demo` to start the application with deterministic
-synthetic collection data and local mock catalog and artwork services. Open the
-printed `/demo` URL to navigate the Library, Wishlist, album details,
-search modes, and artist discography. The preview uses a fresh temporary
-database and removes it when the server exits; it does not use or alter the
-local collection database.
+Run `npm run demo` to start the application with deterministic real-catalog
+fixture data and local mock catalog and artwork services. Open the printed
+`/demo` URL to navigate the Library, Wishlist, album details, search modes,
+and artist discography. The preview uses a fresh temporary database and removes
+it when the server exits; it does not use or alter the local collection
+database. Collection browsing stays usable offline from seeded text while
+Release and artwork details are loaded lazily and may show honest placeholders
+when source data is unavailable.
 
 ## Checks and production runs
 

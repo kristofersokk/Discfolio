@@ -3,16 +3,19 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
 import {
-    previewAlbums,
-    previewArtist,
+    browsePreviewReleaseGroupsByArtist,
+    browsePreviewReleasesByArtist,
+    hasPreviewArtwork,
+    previewArtistById,
     previewImage,
-    previewReleaseGroups,
-    previewReleases,
-    previewWishlistAlbums,
+    previewReleaseById,
+    previewReleaseGroup,
+    searchPreviewArtists,
+    searchPreviewReleaseGroups,
+    searchPreviewReleases,
 } from '../src/demo-mode/fixtures.ts';
+import { seedDemoDatabase } from '../src/demo-mode/seed.ts';
 
 const root = process.cwd();
 const pixel = Buffer.from(previewImage, 'base64');
@@ -45,14 +48,56 @@ function json(response, status, value) {
     response.end(JSON.stringify(value));
 }
 
+function offset(url) {
+    const value = Number(url.searchParams.get('offset') ?? '0');
+    return Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function limit(url, fallback) {
+    const value = Number(url.searchParams.get('limit') ?? String(fallback));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+function releasePayload(release) {
+    const releaseGroup = previewReleaseGroup(release.albumId);
+    return {
+        id: release.id,
+        title: release.title,
+        status: release.status,
+        date: release.date,
+        country: release.country,
+        media: release.formats.map((format) => ({ format })),
+        'release-group': releaseGroup
+            ? {
+                  'primary-type': releaseGroup['primary-type'],
+                  'secondary-types': releaseGroup['secondary-types'] ?? [],
+              }
+            : undefined,
+    };
+}
+
 function catalogResponse(request, response) {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
-    const album = previewReleaseGroups.find(
-        (item) => item.id === path.slice('/ws/2/release-group/'.length),
-    );
+    const releaseGroupMatch =
+        /^\/ws\/2\/release-group\/([0-9a-f-]{36})$/iu.exec(path);
+    const artistMatch = /^\/ws\/2\/artist\/([0-9a-f-]{36})$/iu.exec(path);
+    const releaseMatch = /^\/ws\/2\/release\/([0-9a-f-]{36})$/iu.exec(path);
 
     if (path.startsWith('/artwork/')) {
+        const artworkPath = path.slice('/artwork/'.length);
+        const artworkMatch =
+            /^(release-group|release)\/([0-9a-f-]{36})\/front-250$/iu.exec(
+                artworkPath,
+            );
+        if (
+            !artworkMatch ||
+            !hasPreviewArtwork(artworkMatch[1], artworkMatch[2])
+        ) {
+            response.writeHead(404, { 'Cache-Control': 'no-store' });
+            response.end();
+            return;
+        }
         response.writeHead(200, {
             'Cache-Control': 'public, max-age=60',
             'Content-Length': pixel.length,
@@ -63,67 +108,91 @@ function catalogResponse(request, response) {
     }
 
     if (path === '/ws/2/artist') {
-        json(response, 200, { count: 1, artists: [previewArtist] });
+        const page = searchPreviewArtists(
+            url.searchParams.get('query') ?? '',
+            offset(url),
+            limit(url, 25),
+        );
+        json(response, 200, { count: page.total, artists: page.items });
         return;
     }
-    if (path === `/ws/2/artist/${previewArtist.id}`) {
-        json(response, 200, previewArtist);
+    if (artistMatch) {
+        const artist = previewArtistById(artistMatch[1]);
+        if (!artist) {
+            json(response, 404, { error: 'Preview artist not found.' });
+            return;
+        }
+        json(response, 200, { ...artist, relations: [] });
         return;
     }
     if (path === '/ws/2/release-group') {
         if (url.searchParams.has('artist')) {
-            const groups = previewReleaseGroups.filter(
-                (group) => group['primary-type'] === 'Album',
+            const page = browsePreviewReleaseGroupsByArtist(
+                url.searchParams.get('artist') ?? '',
+                offset(url),
+                limit(url, 25),
             );
-            const offset = Number(url.searchParams.get('offset') ?? '0');
             json(response, 200, {
-                'release-group-count': groups.length,
-                'release-groups': groups.slice(offset, offset + 25),
+                'release-group-count': page.total,
+                'release-groups': page.items,
             });
         } else {
+            const page = searchPreviewReleaseGroups(
+                url.searchParams.get('query') ?? '',
+                offset(url),
+                limit(url, 25),
+            );
             json(response, 200, {
-                count: previewReleaseGroups.length,
-                'release-groups': previewReleaseGroups,
+                count: page.total,
+                'release-groups': page.items,
             });
         }
         return;
     }
-    if (path.startsWith('/ws/2/release-group/')) {
-        if (!album) {
+    if (releaseGroupMatch) {
+        const group = previewReleaseGroup(releaseGroupMatch[1]);
+        if (!group) {
             json(response, 404, { error: 'Preview album not found.' });
             return;
         }
-        json(
-            response,
-            200,
-            previewReleaseGroups.find((group) => group.id === album.id),
-        );
+        json(response, 200, group);
+        return;
+    }
+    if (releaseMatch) {
+        const release = previewReleaseById(releaseMatch[1]);
+        if (!release) {
+            json(response, 404, { error: 'Preview release not found.' });
+            return;
+        }
+        json(response, 200, {
+            ...releasePayload(release),
+            relations: [],
+        });
         return;
     }
     if (path === '/ws/2/release') {
-        const releaseGroupId = url.searchParams.get('release-group');
-        if (releaseGroupId) {
-            const releases = previewReleases.filter(
-                (release) => release.albumId === releaseGroupId,
+        const rangeOffset = offset(url);
+        if (url.searchParams.has('release-group')) {
+            const page = searchPreviewReleases(
+                { releaseGroupId: url.searchParams.get('release-group') ?? '' },
+                rangeOffset,
+                limit(url, 100),
             );
             json(response, 200, {
-                'release-count': releases.length,
-                releases: releases.map(({ id, status }) => ({ id, status })),
+                'release-count': page.total,
+                releases: page.items.map(({ id, status }) => ({ id, status })),
             });
             return;
         }
-        const artistId = url.searchParams.get('artist');
-        if (artistId) {
-            const releases = previewReleases.filter((release) =>
-                previewAlbums.some(
-                    (item) =>
-                        item.id === release.albumId &&
-                        item.artistId === artistId,
-                ),
+        if (url.searchParams.has('artist')) {
+            const page = browsePreviewReleasesByArtist(
+                url.searchParams.get('artist') ?? '',
+                rangeOffset,
+                limit(url, 100),
             );
             json(response, 200, {
-                'release-count': releases.length,
-                releases: releases.map((release) => ({
+                'release-count': page.total,
+                releases: page.items.map((release) => ({
                     id: release.id,
                     status: release.status,
                     'release-group': { id: release.albumId },
@@ -131,151 +200,19 @@ function catalogResponse(request, response) {
             });
             return;
         }
-        const query = url.searchParams.get('query') ?? '';
-        const id = query.startsWith('rgid:') ? query.slice(5) : '';
-        const releases = previewReleases
-            .filter((release) => release.albumId === id)
-            .map((release) => {
-                const releaseGroup = previewReleaseGroups.find(
-                    (group) => group.id === release.albumId,
-                );
-                return {
-                    id: release.id,
-                    title: release.title,
-                    status: release.status,
-                    date: release.date,
-                    country: release.country,
-                    media: [{ format: release.format }],
-                    'release-group': releaseGroup
-                        ? {
-                              'primary-type': releaseGroup['primary-type'],
-                              'secondary-types':
-                                  releaseGroup['secondary-types'] ?? [],
-                          }
-                        : undefined,
-                };
-            });
-        json(response, 200, { count: releases.length, releases });
+        const page = searchPreviewReleases(
+            { query: url.searchParams.get('query') ?? '' },
+            rangeOffset,
+            limit(url, 25),
+        );
+        json(response, 200, {
+            count: page.total,
+            releases: page.items.map(releasePayload),
+        });
         return;
     }
 
     json(response, 404, { error: 'Unknown local preview service path.' });
-}
-
-async function seedDatabase(configDirectory) {
-    const config = createDatabaseConfig(configDirectory);
-    const orm = await MikroORM.init({
-        ...config,
-        migrations: { ...config.migrations, snapshot: false },
-    });
-    try {
-        await orm.migrator.up();
-        const db = orm.em.getConnection();
-        const editionId = (index) =>
-            `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-        const copyId = (index) =>
-            `30000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-        const wishId = (index) =>
-            `40000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-        const sourceIds = (album) => {
-            const ids = { musicbrainz: album.id };
-            if (album.artistId) ids.artist = album.artistId;
-            return JSON.stringify(ids);
-        };
-
-        for (const [index, album] of previewAlbums.entries()) {
-            const credits = JSON.stringify([
-                {
-                    id: album.artistId,
-                    name: album.artistName,
-                    joinPhrase: '',
-                },
-            ]);
-            const catalogFormats = JSON.stringify([]);
-            await db.execute(
-                `insert into saved_albums
-                    (id, title, artist, year, credits, catalog_formats, source_ids)
-                 values (?, ?, ?, ?, ?, ?, ?)`,
-                [
-                    album.id,
-                    album.title,
-                    album.artistName,
-                    album.firstReleaseDate
-                        ? album.firstReleaseDate.slice(0, 4)
-                        : null,
-                    credits,
-                    catalogFormats,
-                    sourceIds(album),
-                ],
-            );
-            await db.execute(
-                `insert into editions
-                    (id, album_id, name, normalized_name, is_standard)
-                 values (?, ?, null, '', 1)`,
-                [editionId(index), album.id],
-            );
-            await db.execute(
-                `insert into release_discovery
-                    (album_id, completed_at, token, next_offset, incomplete)
-                 values (?, ?, null, null, 0)`,
-                [album.id, new Date().toISOString()],
-            );
-            await db.execute(
-                'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
-                [`group:${album.id}`, 'image/png', previewImage],
-            );
-            await db.execute(
-                `insert into copies
-                    (id, album_id, edition_id, release_id, format)
-                 values (?, ?, ?, null, ?)`,
-                [copyId(index), album.id, editionId(index), null],
-            );
-        }
-
-        for (const [index, album] of previewWishlistAlbums.entries()) {
-            await db.execute(
-                `insert into saved_albums
-                    (id, title, artist, year, credits, catalog_formats, source_ids)
-                 values (?, ?, ?, ?, ?, ?, ?)`,
-                [
-                    album.id,
-                    album.title,
-                    album.artistName,
-                    album.firstReleaseDate
-                        ? album.firstReleaseDate.slice(0, 4)
-                        : null,
-                    JSON.stringify([
-                        {
-                            id: album.artistId,
-                            name: album.artistName,
-                            joinPhrase: '',
-                        },
-                    ]),
-                    JSON.stringify([]),
-                    sourceIds(album),
-                ],
-            );
-            await db.execute(
-                `insert into editions
-                    (id, album_id, name, normalized_name, is_standard)
-                 values (?, ?, null, '', 1)`,
-                [editionId(100 + index), album.id],
-            );
-            await db.execute(
-                `insert into wishlist_selections
-                    (id, album_id, edition_id, release_id, formats)
-                 values (?, ?, ?, null, ?)`,
-                [
-                    wishId(index),
-                    album.id,
-                    editionId(100 + index),
-                    JSON.stringify([]),
-                ],
-            );
-        }
-    } finally {
-        await orm.close();
-    }
 }
 
 async function waitForApp(url, child, childExit) {
@@ -316,7 +253,7 @@ let appExit;
 let stopRequested = false;
 
 try {
-    await seedDatabase(configDirectory);
+    await seedDemoDatabase(configDirectory);
     await writeFile(
         fontMock,
         `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: local('Arial'); font-weight: 100 900; }" });`,

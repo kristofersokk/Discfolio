@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
+    demoVisualReviewTableMarkers,
+    hasPreviewArtwork,
     previewAlbums,
+    previewArtist,
+    previewArtists,
     previewReleases,
     previewWishlistAlbums,
+    renderDemoVisualReviewTable,
+    searchPreviewArtists,
+    searchPreviewReleaseGroups,
+    searchPreviewReleases,
+    browsePreviewReleaseGroupsByArtist,
+    browsePreviewReleasesByArtist,
 } from '../src/demo-mode/fixtures.ts';
 import { realCatalogFixtures } from '../src/demo-mode/real-catalog-fixtures.ts';
 
@@ -22,8 +34,152 @@ test('demo catalog includes RAYE and Tom Misch identities', () => {
     assert.ok(titles.includes('Full Circle'));
 });
 
-test('demo catalog does not invent exact Release records', () => {
-    assert.deepEqual(previewReleases, []);
+test('demo catalog includes verified representative Release records', () => {
+    assert.ok(previewReleases.length >= 8);
+    assert.ok(
+        previewReleases.some(
+            (release) =>
+                release.albumId === 'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3' &&
+                release.id === 'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
+        ),
+    );
+    assert.ok(
+        previewReleases.some(
+            (release) =>
+                release.albumId === 'e6c09cdc-f128-4c56-a00e-a1a1872947fb' &&
+                release.id === '8a503784-648b-4638-98f6-6d3ba624d198',
+        ),
+    );
+});
+
+test('demo artist and release-group responses filter to fixture matches', () => {
+    const artists = searchPreviewArtists('artist:tom*', 0, 25);
+    assert.ok(
+        artists.items.some(
+            (artist) => artist.id === 'fc3e8983-1f51-4c80-b2b5-146bf2162dc2',
+        ),
+    );
+    assert.ok(
+        artists.items.every((artist) =>
+            artist.name.toLowerCase().includes('tom'),
+        ),
+    );
+
+    const artistGroups = browsePreviewReleaseGroupsByArtist(
+        previewArtist.id,
+        0,
+        25,
+    );
+    assert.equal(artistGroups.total, 1);
+    assert.ok(
+        artistGroups.items.every((group) =>
+            group['artist-credit'].some(
+                (credit) => credit.artist.id === previewArtist.id,
+            ),
+        ),
+    );
+
+    const search = searchPreviewReleaseGroups(
+        'primarytype:album AND (artist:raye*) AND (releasegroup:hope*)',
+        0,
+        25,
+    );
+    assert.deepEqual(
+        search.items.map((group) => group.id),
+        ['ae1ff272-3682-4e39-8f9b-2a9eb30eddc3'],
+    );
+});
+
+test('demo release responses filter by album and artist', () => {
+    const byAlbum = searchPreviewReleases(
+        {
+            releaseGroupId: '565bc302-648b-4f0e-a866-1794d6fa2211',
+        },
+        0,
+        25,
+    );
+    assert.ok(byAlbum.items.length > 0);
+    assert.ok(
+        byAlbum.items.every(
+            (release) =>
+                release.albumId === '565bc302-648b-4f0e-a866-1794d6fa2211',
+        ),
+    );
+
+    const byArtist = browsePreviewReleasesByArtist(
+        '8be564c3-dfba-440b-af8c-4ffbceeef45e',
+        0,
+        100,
+    );
+    assert.ok(byArtist.total > 0);
+    assert.ok(
+        byArtist.items.every((release) =>
+            previewAlbums.some(
+                (album) =>
+                    album.id === release.albumId &&
+                    album.artistId === '8be564c3-dfba-440b-af8c-4ffbceeef45e',
+            ),
+        ),
+    );
+});
+
+test('demo fixture models available and missing artwork honestly', () => {
+    const withArtwork = previewReleases.find((release) =>
+        hasPreviewArtwork('release', release.id),
+    );
+    const withoutArtwork = previewReleases.find(
+        (release) => !hasPreviewArtwork('release', release.id),
+    );
+    assert.ok(withArtwork);
+    assert.ok(withoutArtwork);
+    assert.equal(
+        hasPreviewArtwork(
+            'release-group',
+            '565bc302-648b-4f0e-a866-1794d6fa2211',
+        ),
+        true,
+    );
+    assert.equal(
+        hasPreviewArtwork(
+            'release-group',
+            'ead21b33-dc38-32da-95ba-99dc5247189a',
+        ),
+        false,
+    );
+});
+
+test('visual review guide table is generated from fixture data', () => {
+    const normalizeTable = (value: string) =>
+        value
+            .trim()
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => {
+                if (!line.includes('|')) return line.trim();
+                return line
+                    .split('|')
+                    .map((cell) => {
+                        const trimmed = cell.trim();
+                        return /^-+$/u.test(trimmed) ? '---' : trimmed;
+                    })
+                    .join('|');
+            })
+            .join('\n');
+    const file = readFileSync(
+        join(process.cwd(), 'docs', 'real-catalog-demo.md'),
+        'utf8',
+    );
+    const start = file.indexOf(demoVisualReviewTableMarkers.begin);
+    const end = file.indexOf(demoVisualReviewTableMarkers.end);
+    assert.ok(start >= 0);
+    assert.ok(end > start);
+    const table = file
+        .slice(start + demoVisualReviewTableMarkers.begin.length, end)
+        .trim();
+    assert.equal(
+        normalizeTable(table),
+        normalizeTable(renderDemoVisualReviewTable()),
+    );
 });
 
 test('demo catalog uses unique real source identities', () => {
@@ -43,5 +199,11 @@ test('demo catalog uses unique real source identities', () => {
                 album.title === 'Full Circle' &&
                 album.artistId === 'fc3e8983-1f51-4c80-b2b5-146bf2162dc2',
         ),
+    );
+    assert.equal(
+        previewArtists.find(
+            (artist) => artist.id === 'fc3e8983-1f51-4c80-b2b5-146bf2162dc2',
+        )?.name,
+        'Tom Misch',
     );
 });

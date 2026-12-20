@@ -9,7 +9,7 @@ as the scope and preserve the isolated, offline-first demo.
 
 **Blocked by:** 09.
 
-**Status:** claimed
+**Status:** resolved
 
 ## Broken or unfinished
 
@@ -76,3 +76,25 @@ On 2026-12-20, `npm run demo` failed during the first Copy insert with
 The four fixture tests passed, but they do not start the demo. Fixture
 inspection counted 150 unique release-group IDs, two nonempty dates, and 64
 non-null Artist IDs.
+
+## Answer
+
+- Fixed demo seeding so every Library Copy preserves an identified `format` or
+  `release_id`, satisfying migration 009 without changing existing migrations.
+- Added representative verified MusicBrainz Release fixtures (including RAYE
+  and Tom Misch), seeded those Releases into `catalog_releases`, and used them
+  for controlled real-catalog Release browsing.
+- Reworked the local demo catalog/artwork mock behavior to:
+    - filter Artist search, Artist discography, and Release queries by the
+      requested fixture data;
+    - load Release and artwork metadata lazily;
+    - return honest missing-artwork placeholders.
+- Updated demo documentation with an offline-seed explanation and a
+  source-generated human-readable visual-review table in
+  `docs/real-catalog-demo.md`.
+- Added controlled automated coverage for seeded counts, copy constraints,
+  fixture filtering behavior, startup isolation, missing artwork, and
+  doc-table generation (`tests/demo-catalog-fixtures.test.ts`,
+  `tests/demo-mode-seed.test.ts`, `tests/demo-mode-startup.test.ts`).
+- Verified `npm run demo` startup and seeded API counts with a timeout-bound
+  run (`/demo`, `/api/library`, `/api/wishlist`).

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import {
     previewAlbums,
     previewArtist,
+    previewReleases,
     previewWishlistAlbums,
 } from '../../demo-mode/fixtures';
 
@@ -17,8 +18,15 @@ export default function DemoPage() {
             <h1>Demo mode</h1>
             <p>
                 This demo uses a temporary database and local mock catalog and
-                artwork services. It contains verified release-group identities
-                and changes are discarded when the server stops.
+                artwork services. It seeds {previewAlbums.length} Library
+                Albums, {previewWishlistAlbums.length} Wishlist Albums, and{' '}
+                {previewReleases.length} verified representative Releases.
+                Changes are discarded when the server stops.
+            </p>
+            <p>
+                Collection browsing works offline from seeded text. Catalog
+                Releases and artwork are loaded lazily, so missing source data
+                appears as placeholders instead of invented details.
             </p>
 
             <h2>Collection views</h2>
@@ -82,6 +90,11 @@ export default function DemoPage() {
                 <li>
                     <Link href={`/artists/${previewArtist.id}`}>
                         {previewArtist.name} discography
+                    </Link>
+                </li>
+                <li>
+                    <Link href='/search?q=Tom%20Misch'>
+                        Tom Misch search and Release placeholders
                     </Link>
                 </li>
             </ul>

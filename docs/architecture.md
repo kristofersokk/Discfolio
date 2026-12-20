@@ -19,8 +19,12 @@ documentation.
 - Demo mode uses a temporary SQLite database and a separate local mock catalog
   service. It seeds a 150-Album real-catalog fixture from verified MusicBrainz
   release-group identities, including 100 Library Albums and 50 distinct
-  Wishlist Albums; exact Release records are not invented. The fixture is
-  documented in [the real-catalog demo visual-review list](real-catalog-demo.md).
+  Wishlist Albums, plus representative verified MusicBrainz Release records for
+  visual review. Copy and Wishlist entries keep an identified format or Release
+  so collection constraints stay valid. Artwork is fetched lazily from the
+  local mock service, and missing source artwork is surfaced as placeholders.
+  The fixture is documented in
+  [the real-catalog demo visual-review list](real-catalog-demo.md).
 - The health endpoint opens a local SQLite database through MikroORM, checks
   SQLite's schema counter, and closes the connection.
 - MikroORM repositories store saved album metadata, album artist credits, and

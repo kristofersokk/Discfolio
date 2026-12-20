@@ -43,21 +43,31 @@
   resolved prematurely. Verification found that the demo does not start and
   several requirements remain incomplete; follow-up work is tracked in
   [ticket 11](./issues/11-complete-and-verify-real-catalog-demo.md).
+- [Ticket 11](./issues/11-complete-and-verify-real-catalog-demo.md) is
+  resolved: the demo now starts with constraint-safe seeded Copies, controlled
+  real-catalog search/discography/Release filtering, lazy/offline placeholder
+  behavior, representative verified Release fixtures, and a source-generated
+  visual-review table in [docs/real-catalog-demo.md](../../docs/real-catalog-demo.md).
+- Validation-baseline follow-up for pre-existing lint/format/test command
+  failures is tracked in
+  [ticket 12](./issues/12-triage-validation-baseline-failures.md) with
+  `Status: needs-triage`.
 - Ticket status and blockers are authoritative; start with the first open,
   unblocked, unclaimed ticket in issue order.
 
 ## Issue order
 
-| Ticket                                                                                                                                | Blocked by         | Status          |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------- |
-| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None               | resolved        |
-| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                 | resolved        |
-| [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None               | resolved        |
-| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                 | resolved        |
-| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                 | resolved        |
-| [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | resolved        |
-| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | resolved        |
-| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved        |
-| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | resolved        |
-| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                       | 02, 05, 06, 07, 08 | resolved         |
-| [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)               | 09                 | claimed           |
+| Ticket                                                                                                                                | Blocked by         | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------ |
+| [01: Show metadata provenance and conflicts](./issues/01-show-metadata-provenance-and-conflicts.md)                                   | None               | resolved     |
+| [02: Show verified Artist identities and permitted images](./issues/02-show-verified-artist-identities-and-images.md)                 | 01                 | resolved     |
+| [03: Cache and refresh search results](./issues/03-cache-and-refresh-search-results.md)                                               | None               | resolved     |
+| [04: Preserve artwork and Edition controls during navigation](./issues/04-preserve-artwork-and-edition-controls-during-navigation.md) | 01                 | resolved     |
+| [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                 | resolved     |
+| [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | resolved     |
+| [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | resolved     |
+| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved     |
+| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | resolved     |
+| [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08 | resolved     |
+| [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)                                 | 09                 | resolved     |
+| [12: Triage validation baseline failures](./issues/12-triage-validation-baseline-failures.md)                                         | None               | needs-triage |

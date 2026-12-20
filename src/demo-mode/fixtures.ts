@@ -1,5 +1,17 @@
 import { realCatalogFixtures } from './real-catalog-fixtures.ts';
 
+type OwnedFormat = 'vinyl' | 'cd' | 'digital' | 'cassette';
+
+type PreviewReleaseCase =
+    | 'standard'
+    | 'deluxe'
+    | 'limited-placeholder'
+    | 'gatefold-placeholder'
+    | 'box-set'
+    | 'multiformat';
+
+type PreviewArtExpectation = 'available' | 'missing';
+
 export type PreviewAlbum = {
     id: string;
     title: string;
@@ -7,47 +19,570 @@ export type PreviewAlbum = {
     primaryType: 'Album';
     artistId: string | null;
     artistName: string;
+    ownedFormat: OwnedFormat;
+    wishlistFormats: OwnedFormat[];
+    libraryReleaseId: string | null;
+    wishlistReleaseId: string | null;
 };
 
-const realAlbums: PreviewAlbum[] = realCatalogFixtures.map((album) => ({
-    id: album.releaseGroupId,
-    title: album.title,
-    firstReleaseDate: album.firstReleaseDate,
-    primaryType: 'Album',
-    artistId: album.artistId,
-    artistName: album.artistName,
-}));
+export type PreviewArtist = {
+    id: string;
+    name: string;
+    disambiguation: string | null;
+    type: string | null;
+    country: string | null;
+};
 
-export const previewArtist = {
-    id: '8be564c3-dfba-440b-af8c-4ffbceeef45e',
+export type PreviewRelease = {
+    id: string;
+    albumId: string;
+    title: string;
+    status: string | null;
+    date: string | null;
+    country: string | null;
+    formats: string[];
+    case: PreviewReleaseCase;
+    sourceUrl: string;
+    artwork: PreviewArtExpectation;
+};
+
+const ownedFormats: OwnedFormat[] = ['vinyl', 'cd', 'digital', 'cassette'];
+const rayeId = '8be564c3-dfba-440b-af8c-4ffbceeef45e';
+
+export const previewImage =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
+
+export const previewReleases: PreviewRelease[] = [
+    {
+        id: 'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
+        albumId: 'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3',
+        title: 'THIS MUSIC MAY CONTAIN HOPE.',
+        status: 'Official',
+        date: '2026-03-27',
+        country: 'XE',
+        formats: ['12" Vinyl', '12" Vinyl'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/ef2dba2a-e41f-4ba3-bff8-8287534facf0',
+        artwork: 'available',
+    },
+    {
+        id: 'f7d8f88a-752d-4a93-b5d1-520018ba8891',
+        albumId: 'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3',
+        title: 'THIS MUSIC MAY CONTAIN HOPE.',
+        status: 'Official',
+        date: '2026-03-27',
+        country: 'XE',
+        formats: ['CD'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/f7d8f88a-752d-4a93-b5d1-520018ba8891',
+        artwork: 'available',
+    },
+    {
+        id: '8a503784-648b-4638-98f6-6d3ba624d198',
+        albumId: 'e6c09cdc-f128-4c56-a00e-a1a1872947fb',
+        title: 'Full Circle',
+        status: 'Official',
+        date: '2026-03-27',
+        country: 'XW',
+        formats: ['CD'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/8a503784-648b-4638-98f6-6d3ba624d198',
+        artwork: 'available',
+    },
+    {
+        id: '85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
+        albumId: 'e6c09cdc-f128-4c56-a00e-a1a1872947fb',
+        title: 'Full Circle (Deluxe)',
+        status: 'Official',
+        date: '2026-03-27',
+        country: 'XW',
+        formats: ['Digital Media'],
+        case: 'deluxe',
+        sourceUrl:
+            'https://musicbrainz.org/release/85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
+        artwork: 'available',
+    },
+    {
+        id: '97b09a29-2740-4af8-86b1-d6750830681a',
+        albumId: '565bc302-648b-4f0e-a866-1794d6fa2211',
+        title: 'GIMME SOME TRUTH.',
+        status: 'Official',
+        date: '2020-10-09',
+        country: 'US',
+        formats: ['CD', 'CD'],
+        case: 'multiformat',
+        sourceUrl:
+            'https://musicbrainz.org/release/97b09a29-2740-4af8-86b1-d6750830681a',
+        artwork: 'available',
+    },
+    {
+        id: '6c5a4490-af82-4ab7-840f-e65e6c922bc0',
+        albumId: '565bc302-648b-4f0e-a866-1794d6fa2211',
+        title: 'GIMME SOME TRUTH.',
+        status: 'Official',
+        date: '2020-10-09',
+        country: 'XE',
+        formats: ['CD', 'CD', 'Blu-ray'],
+        case: 'multiformat',
+        sourceUrl:
+            'https://musicbrainz.org/release/6c5a4490-af82-4ab7-840f-e65e6c922bc0',
+        artwork: 'available',
+    },
+    {
+        id: 'ad793144-8175-4b82-89d2-fafab76389c5',
+        albumId: '86b4651b-a6ea-3ac2-ba99-dcac079938d2',
+        title: 'No Jacket Required',
+        status: 'Official',
+        date: '1985',
+        country: 'AU',
+        formats: ['Vinyl'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/ad793144-8175-4b82-89d2-fafab76389c5',
+        artwork: 'available',
+    },
+    {
+        id: '1f197be5-5b40-478d-b285-710d95b466aa',
+        albumId: '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8',
+        title: 'McCartney III',
+        status: 'Official',
+        date: '2020-12-18',
+        country: 'US',
+        formats: ['12" Vinyl'],
+        case: 'limited-placeholder',
+        sourceUrl:
+            'https://musicbrainz.org/release/1f197be5-5b40-478d-b285-710d95b466aa',
+        artwork: 'available',
+    },
+    {
+        id: '93b4391e-5036-470d-8b3e-b319c11c116a',
+        albumId: '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8',
+        title: 'McCartney III',
+        status: 'Promotion',
+        date: '2020-10-01',
+        country: 'US',
+        formats: ['12" Vinyl'],
+        case: 'limited-placeholder',
+        sourceUrl:
+            'https://musicbrainz.org/release/93b4391e-5036-470d-8b3e-b319c11c116a',
+        artwork: 'available',
+    },
+    {
+        id: '3bd2012f-318d-4c83-9350-f52f1c4b1646',
+        albumId: '8e80e964-cfe8-4ccb-98df-b02b26243b57',
+        title: 'Archives, Vol. II: 1972–1976',
+        status: 'Official',
+        date: '2020-11-21',
+        country: 'CA',
+        formats: ['CD', 'CD', 'CD', 'CD', 'CD', 'CD', 'CD', 'CD', 'CD', 'CD'],
+        case: 'box-set',
+        sourceUrl:
+            'https://musicbrainz.org/release/3bd2012f-318d-4c83-9350-f52f1c4b1646',
+        artwork: 'missing',
+    },
+    {
+        id: '303383be-c7ef-46a2-b97e-75eae9a455b3',
+        albumId: 'ac1c9562-2bb6-4465-924b-edd71a16f01c',
+        title: 'Live From The Forum MMXVIII',
+        status: 'Official',
+        date: '2020-10-16',
+        country: 'XE',
+        formats: ['CD', 'CD', 'Blu-ray'],
+        case: 'gatefold-placeholder',
+        sourceUrl:
+            'https://musicbrainz.org/release/303383be-c7ef-46a2-b97e-75eae9a455b3',
+        artwork: 'available',
+    },
+    {
+        id: 'ee45da69-b883-3949-9027-4052b9da0218',
+        albumId: 'ead21b33-dc38-32da-95ba-99dc5247189a',
+        title: 'What a Wonderful World',
+        status: 'Official',
+        date: '1996',
+        country: 'DE',
+        formats: ['CD'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/ee45da69-b883-3949-9027-4052b9da0218',
+        artwork: 'missing',
+    },
+];
+
+const releasesByAlbum = previewReleases.reduce((map, release) => {
+    const values = map.get(release.albumId) ?? [];
+    values.push(release);
+    map.set(release.albumId, values);
+    return map;
+}, new Map<string, PreviewRelease[]>());
+const releaseById = new Map(
+    previewReleases.map((release) => [release.id, release]),
+);
+const libraryReleaseByAlbum = new Map<string, string>([
+    [
+        'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3',
+        'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
+    ],
+    [
+        'e6c09cdc-f128-4c56-a00e-a1a1872947fb',
+        '8a503784-648b-4638-98f6-6d3ba624d198',
+    ],
+    [
+        '565bc302-648b-4f0e-a866-1794d6fa2211',
+        '97b09a29-2740-4af8-86b1-d6750830681a',
+    ],
+    [
+        '86b4651b-a6ea-3ac2-ba99-dcac079938d2',
+        'ad793144-8175-4b82-89d2-fafab76389c5',
+    ],
+    [
+        '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8',
+        '1f197be5-5b40-478d-b285-710d95b466aa',
+    ],
+    [
+        '8e80e964-cfe8-4ccb-98df-b02b26243b57',
+        '3bd2012f-318d-4c83-9350-f52f1c4b1646',
+    ],
+    [
+        'ac1c9562-2bb6-4465-924b-edd71a16f01c',
+        '303383be-c7ef-46a2-b97e-75eae9a455b3',
+    ],
+]);
+
+const allAlbums: PreviewAlbum[] = realCatalogFixtures.map((album, index) => {
+    const format = ownedFormats[index % ownedFormats.length] ?? 'vinyl';
+    const wishlistFormat =
+        ownedFormats[(index + 1) % ownedFormats.length] ?? 'cd';
+    return {
+        id: album.releaseGroupId,
+        title: album.title,
+        firstReleaseDate: album.firstReleaseDate,
+        primaryType: 'Album',
+        artistId: album.artistId,
+        artistName: album.artistName,
+        ownedFormat: format,
+        wishlistFormats: index % 6 === 0 ? [] : [wishlistFormat],
+        libraryReleaseId:
+            libraryReleaseByAlbum.get(album.releaseGroupId) ?? null,
+        wishlistReleaseId: null,
+    };
+});
+
+export const previewAlbums = allAlbums.slice(0, 100);
+export const previewWishlistAlbums = allAlbums.slice(100, 150);
+const previewAlbumById = new Map(
+    allAlbums.map((album) => [album.id.toLowerCase(), album]),
+);
+
+const previewArtistMetadata: Record<
+    string,
+    Pick<PreviewArtist, 'disambiguation' | 'type' | 'country'>
+> = {
+    '8be564c3-dfba-440b-af8c-4ffbceeef45e': {
+        disambiguation: 'English singer Rachel Keen',
+        type: 'Person',
+        country: 'GB',
+    },
+    'fc3e8983-1f51-4c80-b2b5-146bf2162dc2': {
+        disambiguation: 'English singer-songwriter and producer',
+        type: 'Person',
+        country: 'GB',
+    },
+    '4d5447d7-c61c-4120-ba1b-d7f471d385b9': {
+        disambiguation: 'English singer-songwriter and member of The Beatles',
+        type: 'Person',
+        country: 'GB',
+    },
+};
+
+export const previewArtists: PreviewArtist[] = [
+    ...allAlbums.reduce((map, album) => {
+        if (!album.artistId || map.has(album.artistId)) return map;
+        const extra = previewArtistMetadata[album.artistId];
+        map.set(album.artistId, {
+            id: album.artistId,
+            name: album.artistName,
+            disambiguation: extra?.disambiguation ?? null,
+            type: extra?.type ?? null,
+            country: extra?.country ?? null,
+        });
+        return map;
+    }, new Map<string, PreviewArtist>()),
+]
+    .map(([, artist]) => artist)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+export const previewArtist = previewArtists.find(
+    (artist) => artist.id === rayeId,
+) ?? {
+    id: rayeId,
     name: 'RAYE',
     disambiguation: 'English singer Rachel Keen',
     type: 'Person',
     country: 'GB',
 };
 
-export const previewAlbums = realAlbums.slice(0, 100);
-export const previewWishlistAlbums = realAlbums.slice(100, 150);
-
-export const previewReleaseGroups = realAlbums.map((album) => ({
-    id: album.id,
-    title: album.title,
-    'primary-type': album.primaryType,
-    'first-release-date': album.firstReleaseDate,
-    'artist-credit': [
-        {
-            artist: {
-                id: album.artistId,
-                name: album.artistName,
+export const previewReleaseGroups = allAlbums.map((album) => {
+    const releases = releasesByAlbum.get(album.id) ?? [];
+    return {
+        id: album.id,
+        title: album.title,
+        'primary-type': album.primaryType,
+        'first-release-date': album.firstReleaseDate,
+        'artist-credit': [
+            {
+                artist: {
+                    id: album.artistId,
+                    name: album.artistName,
+                },
+                joinphrase: '',
             },
-            joinphrase: '',
-        },
-    ],
-    count: 1,
-    releases: [{ status: 'Official' }],
-}));
+        ],
+        count: Math.max(1, releases.length),
+        releases: releases.length
+            ? releases.map((release) => ({
+                  status: release.status ?? 'Official',
+              }))
+            : [{ status: 'Official' }],
+    };
+});
+const previewReleaseGroupById = new Map(
+    previewReleaseGroups.map((group) => [group.id.toLowerCase(), group]),
+);
 
-export const previewReleases: [] = [];
+type Paged<T> = {
+    items: T[];
+    total: number;
+    nextOffset: number | null;
+};
 
-export const previewImage =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
+function normalized(value: string) {
+    return value.trim().toLowerCase();
+}
+
+function matchTerms(value: string, terms: string[]) {
+    const text = normalized(value);
+    return terms.every((term) => text.includes(term));
+}
+
+function parseFieldTerms(query: string, fields: string[]) {
+    const names = new Set(fields.map((field) => field.toLowerCase()));
+    const terms = new Set<string>();
+    for (const match of query.toLowerCase().matchAll(/([a-z-]+):([^\s)]+)/gu)) {
+        const [_, field = '', rawValue = ''] = match;
+        if (!names.has(field)) continue;
+        const term = rawValue
+            .replace(/\*+$/u, '')
+            .replace(/\\(.)/gu, '$1')
+            .trim();
+        if (term) terms.add(term);
+    }
+    return [...terms];
+}
+
+function page<T>(items: readonly T[], offset: number, limit: number): Paged<T> {
+    const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+    const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : 25;
+    const chunk = items.slice(safeOffset, safeOffset + safeLimit);
+    const next = safeOffset + chunk.length;
+    return {
+        items: chunk,
+        total: items.length,
+        nextOffset: chunk.length > 0 && next < items.length ? next : null,
+    };
+}
+
+export function searchPreviewArtists(
+    query: string,
+    offset = 0,
+    limit = 25,
+): Paged<PreviewArtist> {
+    const terms = parseFieldTerms(query, ['artist', 'alias']);
+    const artists =
+        terms.length === 0
+            ? previewArtists
+            : previewArtists.filter((artist) =>
+                  matchTerms(
+                      `${artist.name} ${artist.disambiguation ?? ''}`,
+                      terms,
+                  ),
+              );
+    return page(artists, offset, limit);
+}
+
+export function previewArtistById(id: string) {
+    return previewArtists.find((artist) => artist.id === id) ?? null;
+}
+
+export function searchPreviewReleaseGroups(
+    query: string,
+    offset = 0,
+    limit = 25,
+): Paged<(typeof previewReleaseGroups)[number]> {
+    const artistTerms = parseFieldTerms(query, ['artist']);
+    const titleTerms = parseFieldTerms(query, ['releasegroup']);
+    const groups = previewReleaseGroups.filter((group) => {
+        const artistValue = group['artist-credit']
+            .map((credit) => credit.artist.name)
+            .join(' ');
+        return (
+            (artistTerms.length === 0 ||
+                matchTerms(artistValue, artistTerms)) &&
+            (titleTerms.length === 0 || matchTerms(group.title, titleTerms))
+        );
+    });
+    return page(groups, offset, limit);
+}
+
+export function browsePreviewReleaseGroupsByArtist(
+    artistId: string,
+    offset = 0,
+    limit = 25,
+): Paged<(typeof previewReleaseGroups)[number]> {
+    const groups = previewReleaseGroups.filter((group) =>
+        group['artist-credit'].some((credit) => credit.artist.id === artistId),
+    );
+    return page(groups, offset, limit);
+}
+
+export function previewReleaseGroup(id: string) {
+    return previewReleaseGroupById.get(id.toLowerCase()) ?? null;
+}
+
+type SearchReleaseInput = {
+    releaseGroupId?: string;
+    artistId?: string;
+    query?: string;
+};
+
+export function searchPreviewReleases(
+    input: SearchReleaseInput,
+    offset = 0,
+    limit = 25,
+): Paged<PreviewRelease> {
+    let releases = previewReleases.slice();
+    if (input.releaseGroupId)
+        releases = releases.filter(
+            (release) => release.albumId === input.releaseGroupId,
+        );
+    if (input.artistId) {
+        releases = releases.filter((release) => {
+            const album = previewAlbumById.get(release.albumId.toLowerCase());
+            return album?.artistId === input.artistId;
+        });
+    }
+    if (input.query) {
+        const rgid = /(?:^|\s)rgid:([0-9a-f-]{36})(?:$|\s)/iu.exec(
+            input.query,
+        )?.[1];
+        if (rgid)
+            releases = releases.filter((release) => release.albumId === rgid);
+    }
+    return page(releases, offset, limit);
+}
+
+export function browsePreviewReleasesByArtist(
+    artistId: string,
+    offset = 0,
+    limit = 100,
+) {
+    return searchPreviewReleases({ artistId }, offset, limit);
+}
+
+export function previewReleaseById(id: string) {
+    return releaseById.get(id.toLowerCase()) ?? null;
+}
+
+export function hasPreviewArtwork(
+    source: 'release-group' | 'release',
+    id: string,
+) {
+    const key = id.toLowerCase();
+    if (source === 'release-group') {
+        const album = previewAlbumById.get(key);
+        if (!album) return false;
+        return key !== 'ead21b33-dc38-32da-95ba-99dc5247189a';
+    }
+    return previewReleaseById(key)?.artwork === 'available';
+}
+
+function markdown(value: string) {
+    return value.replaceAll('|', '\\|').replaceAll('\n', ' ');
+}
+
+type DemoVisualReviewRow = {
+    releaseId: string;
+    characteristic: string;
+    sourceDetail: string;
+};
+
+export const demoVisualReviewRows: DemoVisualReviewRow[] = [
+    {
+        releaseId: 'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
+        characteristic: 'Standard',
+        sourceDetail: 'Required RAYE example with 2x12" vinyl release detail',
+    },
+    {
+        releaseId: '8a503784-648b-4638-98f6-6d3ba624d198',
+        characteristic: 'Standard',
+        sourceDetail: 'Required Tom Misch example with CD release detail',
+    },
+    {
+        releaseId: '85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
+        characteristic: 'Deluxe',
+        sourceDetail: 'Source title includes Deluxe',
+    },
+    {
+        releaseId: '1f197be5-5b40-478d-b285-710d95b466aa',
+        characteristic: 'Limited (placeholder)',
+        sourceDetail:
+            'Source confirms official vinyl; limited treatment remains a user-owned placeholder',
+    },
+    {
+        releaseId: '303383be-c7ef-46a2-b97e-75eae9a455b3',
+        characteristic: 'Gatefold (placeholder)',
+        sourceDetail:
+            'Source confirms multiformat release; gatefold packaging remains a user-owned placeholder',
+    },
+    {
+        releaseId: '3bd2012f-318d-4c83-9350-f52f1c4b1646',
+        characteristic: 'Box set',
+        sourceDetail: '10-disc CD box-set case from source media',
+    },
+    {
+        releaseId: 'ee45da69-b883-3949-9027-4052b9da0218',
+        characteristic: 'Standard',
+        sourceDetail: 'Explicit missing-artwork placeholder case',
+    },
+];
+
+export const demoVisualReviewTableMarkers = {
+    begin: '<!-- BEGIN:demo-visual-review-table -->',
+    end: '<!-- END:demo-visual-review-table -->',
+} as const;
+
+export function renderDemoVisualReviewTable() {
+    const header =
+        '| Album | Artist | MusicBrainz release | Verified source formats | Review characteristic | Artwork behavior | Verification |\n' +
+        '| --- | --- | --- | --- | --- | --- | --- |';
+    const rows = demoVisualReviewRows.map((row) => {
+        const release = previewReleaseById(row.releaseId);
+        if (!release)
+            throw new Error(
+                `Missing representative release fixture for ${row.releaseId}.`,
+            );
+        const album = previewAlbumById.get(release.albumId.toLowerCase());
+        if (!album)
+            throw new Error(
+                `Missing representative album fixture for ${release.albumId}.`,
+            );
+        const artwork = hasPreviewArtwork('release', release.id)
+            ? 'Available lazily'
+            : 'Missing placeholder';
+        const source = `[MusicBrainz](${release.sourceUrl})`;
+        return `| ${markdown(album.title)} | ${markdown(album.artistName)} | \`${release.id}\` | ${markdown(release.formats.join(' + '))} | ${markdown(row.characteristic)} | ${artwork} | ${markdown(`${row.sourceDetail}. ${source}`)} |`;
+    });
+    return [header, ...rows].join('\n');
+}
