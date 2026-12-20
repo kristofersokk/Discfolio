@@ -53,6 +53,6 @@
 | [05: Clarify Release cards and region filtering](./issues/05-clarify-release-cards-and-region-filtering.md)                           | 01                 | resolved        |
 | [10: Verify Discogs API terms and access](./issues/10-verify-discogs-api-terms-and-access.md)                                         | None               | resolved        |
 | [06: Discover Discogs Releases safely](./issues/06-discover-discogs-releases-safely.md)                                               | None               | resolved        |
-| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | claimed         |
-| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | ready-for-agent |
+| [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved        |
+| [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | claimed         |
 | [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08 | ready-for-agent |

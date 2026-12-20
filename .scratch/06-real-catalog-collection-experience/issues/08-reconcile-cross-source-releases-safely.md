@@ -6,7 +6,7 @@
 
 **Blocked by:** 06: Discover Discogs Releases safely; 07: Save Discogs-only Releases to a collection.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Prefer a unique explicit catalog link over heuristic matching.
 - [ ] Without an explicit link, require the same Album, matching label and catalog number, and corroboration from at least one optional physical or release field.
