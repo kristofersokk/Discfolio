@@ -33,6 +33,18 @@ Migration `015-cache-catalog-search-pages` persists completed Artist and Album
 search pages independently, with timestamps for freshness and expiration.
 Expired pages are removed during search-cache access; clearing search history
 does not modify collection tables.
+Migration `017-keep-musicbrainz-catalog-data` makes MusicBrainz the only
+stored catalog ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)). A
+Discogs-only Release is a catalog Release with a Discogs ID and no MusicBrainz
+ID. Copies and Wishlist selections of such Releases keep their Edition and
+Format without a specific Release: the selection's Edition, else the Release's
+Edition assignment, else the Standard edition, creating missing Edition rows. A
+Copy takes the first owned Format of the Release, its corrected formats, or its
+stored Discogs formats; a Copy with no Format evidence is removed. A wish is
+dropped when its Edition already has a wish without a Release. The migration
+then deletes Discogs-only Releases and their cached artwork, and removes every
+stored Discogs ID and metadata value from saved Albums and Releases; collector
+corrections and legacy unknown values stay. It cannot be reverted.
 
 ## Creating and applying migrations
 

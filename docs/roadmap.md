@@ -10,12 +10,8 @@ The application has Library and Wishlist placeholders, MusicBrainz album
 search and detail pages, a health endpoint, and a SQLite connectivity check.
 Collection tracking, artist browsing, and price search are not implemented.
 
-Discogs API integration has resolved its initial terms and endpoint documentation gate.
-Review the current Discogs API Terms and developer documentation again on
-2027-06-20. The review must cover freshness, storage, attribution, image
-restrictions, and commercial-distribution clauses before relying on new terms
-or provider behavior. Discfolio is intended to remain a non-commercial,
-self-hosted Docker application distributed under the MIT license.
+Discfolio is intended to remain a non-commercial, self-hosted Docker
+application distributed under the MIT license.
 
 ## Planned collection prototype
 
@@ -111,8 +107,7 @@ workflows remain. Accounts and shared libraries are out of scope.
   without MusicBrainz. Refresh source metadata only on request, preserving
   manual edition corrections, Copies, and Wishlist selections. Preserve
   metadata values and provenance independently per field: user values and
-  unknown legacy values are not overwritten by refreshes, and MusicBrainz is
-  the displayed default when both MusicBrainz and Discogs provide a field.
+  unknown legacy values are not overwritten by refreshes.
 - Cache artwork only for albums stored locally, not unsaved search results.
   Retain unlisted edition metadata while another edition of the album remains
   saved. Warn before removing the final library or wishlist entry: doing so

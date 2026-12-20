@@ -25,6 +25,12 @@
   non-Official MusicBrainz Releases, not cross-source matching. Story 7 refers
   only to reconciliation flags. See the note in
   [01's Answer](./issues/01-remove-discogs-from-the-product.md#answer).
+- [03](./issues/03-remove-discogs-configuration-and-docs.md#answer): no
+  Discogs configuration was left after 01. Discogs research and the API
+  reference are deleted; current docs describe a MusicBrainz-only product.
+  The final search allows migration 017, its test, its `docs/database.md`
+  paragraph and the browser-test guards that assert no Discogs text or
+  requests.
 
 ## Issue order
 
@@ -32,5 +38,5 @@
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
 | [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | resolved     |
 | [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | resolved     |
-| [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | claimed      |
+| [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | resolved     |
 | [04: Triage Copies of Discogs-only Releases that had no Format](./issues/04-triage-discogs-copies-without-format-evidence.md)             | None       | needs-triage |

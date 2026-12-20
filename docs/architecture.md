@@ -33,30 +33,9 @@ when the system changes; record the rationale for significant decisions as
   unknown catalog status is not treated as proof of ineligibility. Docker
   applies pending migrations before application startup; saved details and
   entries are usable offline.
-- Catalog Releases retain provider identities separately in the existing
-  source-identity field. A Discogs-only selection stores its Discogs Release ID
-  without inventing a MusicBrainz ID or assigning a local Edition; Library and
-  Wishlist entries can reference that same Release. This uses the existing
-  field without a database schema change and assumes public Discogs catalog
-  IDs are stable and persistable. Discogs API details are fetched on demand and
-  held only in the server's in-memory cache for at most six hours, not
-  persisted with the collection. Unavailable details do not remove the saved
-  selection or fall back to stale provider data. See
-  [ADR 0004](adr/0004-musicbrainz-only-catalog.md), which removes Discogs.
-- Cross-source Release reconciliation prefers unique explicit catalog links.
-  Heuristic matches require the same Album, matching label and catalog number,
-  at least one corroborating optional field, and a unique candidate on both
-  sides; conflicts and ambiguity are left separate and flagged. Accepted
-  matches move Copy and Wishlist references transactionally, retain both
-  providers' identities and metadata provenance, and combine known formats
-  and Release details without replacing existing same-source or user values.
-  Incompatible Edition or source-identity assignments are flagged rather than
-  merged. If later evidence no longer confirms an accepted match, its local
-  reconciliation state is flagged. Reconciliation runs after a complete saved
-  catalog discovery or refresh and after saving a Discogs Release. A proposed
-  explicit link is re-verified against MusicBrainz before it can be used;
-  ambiguous links and candidates with conflicting identities or Edition
-  assignments remain separate.
+- Catalog Releases come from MusicBrainz only and keep their MusicBrainz ID
+  in the source-identity field; see
+  [ADR 0004](adr/0004-musicbrainz-only-catalog.md).
 - Explicit metadata refresh proceeds in resumable batches and preserves
   collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs

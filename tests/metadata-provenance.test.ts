@@ -60,12 +60,13 @@ test('MusicBrainz is the only catalog origin; collector corrections and legacy v
         'unknown',
     ]);
     assert.equal(
-        metadataValuesSchema.safeParse({ title: { discogs: 'Blue Album' } })
-            .success,
+        metadataValuesSchema.safeParse({
+            title: { 'other-catalog': 'Blue Album' },
+        }).success,
         false,
     );
     assert.equal(
-        metadataProvenanceSchema.safeParse({ title: 'discogs' }).success,
+        metadataProvenanceSchema.safeParse({ title: 'other-catalog' }).success,
         false,
     );
     assert.deepEqual(
@@ -73,8 +74,9 @@ test('MusicBrainz is the only catalog origin; collector corrections and legacy v
         { musicbrainz: 'mb-release' },
     );
     assert.equal(
-        sourceIdentifiersSchema.safeParse({ discogs: 'discogs-release' })
-            .success,
+        sourceIdentifiersSchema.safeParse({
+            'other-catalog': 'other-release',
+        }).success,
         false,
     );
     assert.equal(
