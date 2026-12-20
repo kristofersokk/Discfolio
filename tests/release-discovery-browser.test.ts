@@ -541,7 +541,7 @@ test(
                 .waitFor();
             await newestCard
                 .getByText(
-                    'Original source format: Vinyl, LP, Album, Limited Edition, Gatefold',
+                    'MusicBrainz format: Vinyl, LP, Album, Limited Edition, Gatefold',
                     { exact: true },
                 )
                 .waitFor();

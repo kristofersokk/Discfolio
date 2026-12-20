@@ -480,7 +480,7 @@ export function CatalogReleases({
                                                 className='muted'
                                                 key={`${index}-${description}`}
                                             >
-                                                Original source format:{' '}
+                                                MusicBrainz format:{' '}
                                                 {description}
                                             </p>
                                         ),

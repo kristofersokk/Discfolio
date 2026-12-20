@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
+import { catalogSources, metadataSources } from '@/library/metadata';
 
 export const ownedFormatSchema = z.enum(['vinyl', 'cd', 'digital', 'cassette']);
 export type OwnedFormat = z.infer<typeof ownedFormatSchema>;
@@ -124,13 +125,8 @@ export const artistCreditSchema = z.object({
     joinPhrase: z.string(),
 });
 
-const catalogSourceSchema = z.enum(['musicbrainz']);
-const metadataSourceSchema = z.enum([
-    ...catalogSourceSchema.options,
-    'user',
-    'locally-inferred',
-    'unknown',
-]);
+const catalogSourceSchema = z.enum(catalogSources);
+const metadataSourceSchema = z.enum(metadataSources);
 export const metadataProvenanceSchema = z.record(
     z.string(),
     metadataSourceSchema,
