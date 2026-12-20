@@ -25,7 +25,7 @@ project docs win: [conventions](../../../docs/conventions.md) and the
    `resolved`. Visual design changes go through rounds with the user, per the
    conventions: implementer subagents build the candidates, and you show them
    to the user and pass the feedback back. Done when every epic from step 1 is
-   `resolved` with every CI check passing, or when an epic is blocked,
-   `needs-info` or `ready-for-human`.
+   `resolved` with every check that the conventions list passing locally, or
+   when an epic is blocked, `needs-info` or `ready-for-human`.
 4. **Report** the resolved epics, where work stopped and why, and any
    follow-up issues left `needs-triage`.

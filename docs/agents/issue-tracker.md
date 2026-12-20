@@ -45,8 +45,9 @@ holds only temporary local files, such as test databases.
 - To find the next spec to implement, use `docs/epics/map.md`: the first epic
   that is `ready-for-agent` with every blocker `resolved`. Claim it by setting
   `claimed` in the epic map and in the spec. Resolve it there too once it is
-  implemented and every CI check passes. When asked to implement several
-  specs, repeat until no epic is ready and unblocked.
+  implemented and every check that the [conventions](../conventions.md) list
+  passes locally. When asked to implement several specs, repeat until no epic
+  is ready and unblocked.
 
 - The map is `docs/epics/<NN>-<feature-slug>/map.md`; child tickets are separate
   numbered files under its `issues/` directory. Identify a child by its epic
