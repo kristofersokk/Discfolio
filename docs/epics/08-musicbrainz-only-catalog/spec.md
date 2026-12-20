@@ -1,6 +1,6 @@
 # 08: MusicBrainz-only catalog
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
