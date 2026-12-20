@@ -8,11 +8,10 @@ import { createDatabaseConfig } from '../src/db/config.ts';
 import {
     previewAlbums,
     previewArtist,
-    previewEditionIds,
     previewImage,
-    previewNamedEditionId,
     previewReleaseGroups,
     previewReleases,
+    previewWishlistAlbums,
 } from '../src/demo-mode/fixtures.ts';
 
 const root = process.cwd();
@@ -49,7 +48,7 @@ function json(response, status, value) {
 function catalogResponse(request, response) {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
-    const album = previewAlbums.find(
+    const album = previewReleaseGroups.find(
         (item) => item.id === path.slice('/ws/2/release-group/'.length),
     );
 
@@ -172,9 +171,20 @@ async function seedDatabase(configDirectory) {
     try {
         await orm.migrator.up();
         const db = orm.em.getConnection();
-        for (const album of previewAlbums.filter(
-            (item) => item.primaryType === 'Album',
-        )) {
+        const editionId = (index) =>
+            `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+        const copyId = (index) =>
+            `30000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+        const wishId = (index) =>
+            `40000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+        const formats = ['cd', 'vinyl', 'digital', 'cassette'];
+        const sourceIds = (album) => {
+            const ids = { musicbrainz: album.id };
+            if (album.artistId) ids.artist = album.artistId;
+            return JSON.stringify(ids);
+        };
+
+        for (const [index, album] of previewAlbums.entries()) {
             const credits = JSON.stringify([
                 {
                     id: album.artistId,
@@ -182,57 +192,28 @@ async function seedDatabase(configDirectory) {
                     joinPhrase: '',
                 },
             ]);
-            const catalogFormats = JSON.stringify(
-                previewReleases
-                    .filter(
-                        (release) =>
-                            release.albumId === album.id && release.standard,
-                    )
-                    .flatMap((release) => release.formats),
-            );
+            const catalogFormats = JSON.stringify([formats[index % 4]]);
             await db.execute(
                 `insert into saved_albums
-                    (id, title, artist, year, credits, catalog_formats)
-                 values (?, ?, ?, ?, ?, ?)`,
+                    (id, title, artist, year, credits, catalog_formats, source_ids)
+                 values (?, ?, ?, ?, ?, ?, ?)`,
                 [
                     album.id,
                     album.title,
                     album.artistName,
-                    album.firstReleaseDate.slice(0, 4),
+                    album.firstReleaseDate
+                        ? album.firstReleaseDate.slice(0, 4)
+                        : null,
                     credits,
                     catalogFormats,
+                    sourceIds(album),
                 ],
             );
-            if (album.id === previewAlbums[0].id) {
-                await db.execute(
-                    'update saved_albums set metadata_values = ? where id = ?',
-                    [
-                        JSON.stringify({
-                            title: {
-                                user: album.title,
-                                musicbrainz: `${album.title} (catalog title)`,
-                            },
-                            artist: { unknown: album.artistName },
-                            year: {
-                                unknown: album.firstReleaseDate.slice(0, 4),
-                            },
-                        }),
-                        album.id,
-                    ],
-                );
-            }
-
-            const standardEditionId =
-                album.id === previewAlbums[0].id
-                    ? previewEditionIds.antennaBloomStandard
-                    : album.id === previewAlbums[1].id
-                      ? previewEditionIds.silentGeometryStandard
-                      : previewEditionIds.weatherStandard;
             await db.execute(
                 `insert into editions
                     (id, album_id, name, normalized_name, is_standard)
                  values (?, ?, null, '', 1)`,
-                [standardEditionId, album.id],
+                [editionId(index), album.id],
             );
             await db.execute(
                 `insert into release_discovery
@@ -244,117 +225,57 @@ async function seedDatabase(configDirectory) {
                 'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
                 [`group:${album.id}`, 'image/png', previewImage],
             );
-        }
-
-        await db.execute(
-            `insert into editions
-                (id, album_id, name, normalized_name, is_standard)
-             values (?, ?, ?, ?, 0)`,
-            [
-                previewNamedEditionId,
-                previewAlbums[0].id,
-                'Anniversary Edition',
-                'anniversary edition',
-            ],
-        );
-        await db.execute(
-            `insert into named_editions
-                (id, album_id, name, normalized_name, library_formats,
-                 wishlist_formats, catalog_formats)
-             values (?, ?, ?, ?, null, null, '[]')`,
-            [
-                previewNamedEditionId,
-                previewAlbums[0].id,
-                'Anniversary Edition',
-                'anniversary edition',
-            ],
-        );
-
-        for (const release of previewReleases) {
-            await db.execute(
-                `insert into catalog_releases
-                    (id, album_id, title, status, date, country, formats,
-                     vinyl_sizes, vinyl_count, lp_count, media_known,
-                     classifications, uncertain, edition_id, standard)
-                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-                [
-                    release.id,
-                    release.albumId,
-                    release.title,
-                    release.status,
-                    release.date,
-                    release.country,
-                    JSON.stringify(release.formats),
-                    JSON.stringify(release.vinylSizes),
-                    release.vinylCount,
-                    release.lpCount,
-                    release.mediaKnown ? 1 : 0,
-                    JSON.stringify(release.classifications),
-                    release.editionId,
-                    release.standard ? 1 : 0,
-                ],
-            );
-        }
-
-        const copies = [
-            {
-                id: '00000000-0000-4000-8000-000000000301',
-                albumId: previewAlbums[0].id,
-                editionId: previewEditionIds.antennaBloomStandard,
-                format: 'cd',
-            },
-            {
-                id: '00000000-0000-4000-8000-000000000302',
-                albumId: previewAlbums[0].id,
-                editionId: previewEditionIds.antennaBloomStandard,
-                format: 'vinyl',
-            },
-            {
-                id: '00000000-0000-4000-8000-000000000303',
-                albumId: previewAlbums[0].id,
-                editionId: previewEditionIds.antennaBloomAnniversary,
-                format: 'digital',
-            },
-            {
-                id: '00000000-0000-4000-8000-000000000304',
-                albumId: previewAlbums[1].id,
-                editionId: previewEditionIds.silentGeometryStandard,
-                format: 'cassette',
-            },
-        ];
-        for (const copy of copies) {
             await db.execute(
                 `insert into copies
                     (id, album_id, edition_id, release_id, format)
                  values (?, ?, ?, null, ?)`,
-                [copy.id, copy.albumId, copy.editionId, copy.format],
+                [
+                    copyId(index),
+                    album.id,
+                    editionId(index),
+                    formats[index % 4],
+                ],
             );
         }
 
-        const wishes = [
-            {
-                id: '00000000-0000-4000-8000-000000000401',
-                albumId: previewAlbums[0].id,
-                editionId: previewEditionIds.antennaBloomStandard,
-                formats: ['cassette'],
-            },
-            {
-                id: '00000000-0000-4000-8000-000000000402',
-                albumId: previewAlbums[2].id,
-                editionId: previewEditionIds.weatherStandard,
-                formats: [],
-            },
-        ];
-        for (const wish of wishes) {
+        for (const [index, album] of previewWishlistAlbums.entries()) {
+            await db.execute(
+                `insert into saved_albums
+                    (id, title, artist, year, credits, catalog_formats, source_ids)
+                 values (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    album.id,
+                    album.title,
+                    album.artistName,
+                    album.firstReleaseDate
+                        ? album.firstReleaseDate.slice(0, 4)
+                        : null,
+                    JSON.stringify([
+                        {
+                            id: album.artistId,
+                            name: album.artistName,
+                            joinPhrase: '',
+                        },
+                    ]),
+                    JSON.stringify([formats[index % 4]]),
+                    sourceIds(album),
+                ],
+            );
+            await db.execute(
+                `insert into editions
+                    (id, album_id, name, normalized_name, is_standard)
+                 values (?, ?, null, '', 1)`,
+                [editionId(100 + index), album.id],
+            );
             await db.execute(
                 `insert into wishlist_selections
                     (id, album_id, edition_id, release_id, formats)
                  values (?, ?, ?, null, ?)`,
                 [
-                    wish.id,
-                    wish.albumId,
-                    wish.editionId,
-                    JSON.stringify(wish.formats),
+                    wishId(index),
+                    album.id,
+                    editionId(100 + index),
+                    JSON.stringify(index % 2 ? [formats[index % 4]] : []),
                 ],
             );
         }
