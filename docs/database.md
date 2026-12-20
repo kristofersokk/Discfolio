@@ -58,10 +58,12 @@ data before applying migrations. The generated schema snapshot is local and
 ignored by Git; ensure it and the database reflect the current migrations
 before generating another migration.
 
-Migrations are append-only: never modify or delete an existing migration file.
-Add a new migration for schema or data changes, including fixes to earlier
-migrations. Databases that applied the earlier timestamp-named initial
-migration are not automatically upgraded to the renamed migration.
+Migrations are not append-only yet. While Discfolio is a prototype, the
+migrations may be squashed together and the squashed migration may be changed
+again. After such a change, destroy and recreate the local database. Once
+Discfolio has a tagged release, migrations become append-only: existing files
+are never modified or deleted, and every schema or data change, including a fix
+to an earlier migration, gets a new migration.
 
 ## Database operations
 

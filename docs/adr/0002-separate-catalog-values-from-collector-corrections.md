@@ -1,6 +1,6 @@
 # Separate catalog values from collector corrections
 
-Metadata from external catalogs (MusicBrainz, Discogs) is stored apart from the
+Metadata from the external catalog (MusicBrainz) is stored apart from the
 collector's corrections, with provenance tracked per field. Legacy values whose
 provenance is unknown are preserved rather than treated as safe to overwrite.
 Missing fields, incomplete pages and unknown catalog status are never taken as

@@ -16,11 +16,17 @@ A person, group, or other entity associated with music.
 An **Artist** credited to an **Album** as a whole, alone or with other artists.
 
 **Edition**:
-A version of an **Album**, such as a standard, deluxe, or anniversary version,
-which can have been released in multiple **Formats**.
+A version of an **Album**, such as a standard, deluxe, or anniversary version:
+the **Releases** of the album that share one tracklist, whatever their
+**Formats**.
 
 **Standard edition**:
-The ordinary **Edition** of an **Album**, rather than a named variant.
+The **Edition** with the tracklist of the **Album's** earliest official
+**Release**.
+
+**Unknown edition**:
+Where an **Album's** **Releases** go when their **Edition** cannot be
+determined, until a collector assigns them to one.
 
 **Format**:
 A way an **Edition** is held or released, such as vinyl, CD, digital, or
