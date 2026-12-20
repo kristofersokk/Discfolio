@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Show verified Artist identities and permitted images; 05: Clarify Release cards and region filtering; 06: Discover Discogs Releases safely; 07: Save Discogs-only Releases to a collection; 08: Reconcile cross-source Releases safely.
 
-**Status:** claimed
+**Status:** needs-info
 
 - [ ] Seed approximately 100 Library Albums and 50 distinct Wishlist Albums with verified real catalog identities.
 - [ ] Include varied genres, decades, Formats, and Edition characteristics, plus RAYE's _This Music May Contain Hope_ and Tom Misch's _Full Circle_ after identity verification.
@@ -15,3 +15,11 @@
 - [ ] Keep demo state isolated from real collection data.
 - [ ] Document a smaller representative subset of Albums and Releases for visual review of standard, limited, gatefold, and other relevant cases.
 - [ ] Add controlled fixture and browser coverage for counts, isolation, offline use, lazy loading, missing artwork, and representative catalog identities.
+
+## Comments
+
+- Blocked pending a verified real-catalog fixture set. The existing demo uses
+  synthetic Albums and must not be replaced by invented identities or Release
+  data merely to reach the target counts.
+- MusicBrainz verification attempts are rate/availability constrained and
+  repeated live seed work was not authorized for the default suite.
