@@ -9,11 +9,16 @@
   that is about to be deleted.
 - Tickets run in order: product surfaces, then stored data, then docs and the
   final search for leftovers.
+- [01](./issues/01-remove-discogs-from-the-product.md#answer): every Discogs
+  product surface and reconciliation is deleted. Release cards keep the
+  `uncertain` flag for Edition classification but no longer show "Ambiguous
+  match". Stored Discogs values still show as a "Discogs" origin in metadata
+  tables, and old Discogs saves keep the title "Discogs Release", until 02.
 
 ## Issue order
 
 | Ticket                                                                                                                                    | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | claimed         |
+| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | resolved        |
 | [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | ready-for-agent |
 | [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | ready-for-agent |
