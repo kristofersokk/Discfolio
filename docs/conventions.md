@@ -47,7 +47,12 @@ expect contributors to perform, not checks that are all automated today.
 - Use `/mattpocock-skills:grill-with-docs` for discussion and convention
   updates only, not for writing a spec or implementing it. The user invokes
   `/mattpocock-skills:to-spec`, `/mattpocock-skills:to-tickets`, and
-  `/mattpocock-skills:implement-spec` when wanted.
+  `/mattpocock-skills:implement-spec` when wanted, or the project skills that
+  chain them: `/plan-epic` (spec, then tickets) and `/deliver-epic` (spec,
+  tickets, then implementation).
+- When any grilling session ends, such as `/mattpocock-skills:grill-with-docs`
+  or `/mattpocock-skills:grilling`, recommend `/plan-epic` and
+  `/deliver-epic` to the user as the next step.
 - Use `/mattpocock-skills:to-spec` to create a new spec in a new epic
   directory unless the user explicitly requests otherwise. Do not update an
   existing spec by default. When the agreed work covers unrelated concerns
@@ -156,6 +161,15 @@ These conventions apply when the planned integration is implemented.
   Add representative fixtures and a link from that page when introducing a
   view or a materially different view state. Start the isolated demo with
   `npm run demo`.
+- Choose every visual design change with the user in rounds. Implement two or
+  three working candidates, show each in demo mode with screenshots at
+  desktop and mobile widths, and let the user choose one and give feedback.
+  Revise the chosen candidate, or produce new candidates, from that feedback
+  and show them again. Finish only when the user likes the design and has no
+  further suggestions. Delete the rejected candidates and record the final
+  choice in the issue. The agent never picks a design on the user's behalf;
+  when the work runs in subagents, the orchestrating agent shows the
+  candidates and relays the feedback.
 - See the research on [modern UI, accessibility, and UX](research/modern-web-ui-style-trends-accessibility-and-ux-re.md),
   [decluttering](research/ui-decluttering-guidance.md), and
   [task flows, visual clarity, and action priority](research/task-flows-visual-clarity-and-action-prioritization.md).

@@ -5,7 +5,8 @@
 - The [spec](./spec.md) defines the scope.
 - The shared selector and the UI review rule land first, so the prototypes and
   every later ticket follow the rule.
-- Ticket 02 stops for the user's choice of design, as the spec requires.
+- Ticket 02 runs design rounds with the user until they have no further
+  suggestions, per the visual design rule in the conventions.
 
 ## Issue order
 
