@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Remove the Edition-first collection reset.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Replace all existing migrations with a single `001` baseline that follows the migration naming rules and creates the schema the entities describe after epic 08.
 - [ ] The baseline's `up()` contains only `CREATE TABLE` statements (columns, keys, defaults and `CHECK` constraints written in) and `CREATE [UNIQUE] INDEX` statements: no `ALTER TABLE`, no table rebuilds, and no `INSERT`, `UPDATE` or `DELETE`. Its `down()` only drops what `up()` creates.
