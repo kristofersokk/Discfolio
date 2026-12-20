@@ -28,9 +28,9 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                    | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | resolved        |
-| [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | resolved        |
-| [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | ready-for-agent |
-| [04: Triage Copies of Discogs-only Releases that had no Format](./issues/04-triage-discogs-copies-without-format-evidence.md)             | None       | needs-triage    |
+| Ticket                                                                                                                                    | Blocked by | Status       |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | resolved     |
+| [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | resolved     |
+| [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | claimed      |
+| [04: Triage Copies of Discogs-only Releases that had no Format](./issues/04-triage-discogs-copies-without-format-evidence.md)             | None       | needs-triage |

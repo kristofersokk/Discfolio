@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Keep Discogs-only Copies and wishes as Edition and Format, and drop stored Discogs data.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Remove Discogs environment variables from configuration loading, Docker files and environment documentation.
 - [ ] Delete the Discogs research documents and the Discogs API integration reference.
