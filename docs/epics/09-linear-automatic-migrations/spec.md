@@ -98,3 +98,10 @@ Depends on spec 08, so the baseline is squashed after the Discogs data paths
 are gone. Later specs, such as 10 and 11, change the baseline migration in
 place instead of adding new migrations, as long as Discfolio is still a
 prototype.
+
+Epic 08 added migration `017-keep-musicbrainz-catalog-data`, which cleans
+Discogs data out of existing databases. Dev and demo databases start from
+scratch after the squash, so the baseline carries none of it: drop migration
+017, its test, its `docs/database.md` paragraph, and every other
+Discogs-specific handling of rows or fields, including Discogs data seeded in
+tests and the leftover-Discogs exceptions recorded in epic 08's ticket 03.
