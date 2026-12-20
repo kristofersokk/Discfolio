@@ -124,9 +124,9 @@ export const artistCreditSchema = z.object({
     joinPhrase: z.string(),
 });
 
+const catalogSourceSchema = z.enum(['musicbrainz']);
 const metadataSourceSchema = z.enum([
-    'musicbrainz',
-    'discogs',
+    ...catalogSourceSchema.options,
     'user',
     'locally-inferred',
     'unknown',
@@ -140,7 +140,7 @@ export const metadataValuesSchema = z.record(
     z.partialRecord(metadataSourceSchema, z.json()),
 );
 export const sourceIdentifiersSchema = z.partialRecord(
-    metadataSourceSchema,
+    catalogSourceSchema,
     z.string(),
 );
 

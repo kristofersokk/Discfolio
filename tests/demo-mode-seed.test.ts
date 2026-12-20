@@ -72,3 +72,53 @@ test('demo seed creates constrained copies and isolated fixture counts', async (
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('demo collection names only MusicBrainz Albums and Releases', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-demo-sources-'));
+    const configDirectory = join(directory, 'config');
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    try {
+        await seedDemoDatabase(configDirectory);
+        process.env.DISCFOLIO_CONFIG_DIR = configDirectory;
+        const { GET: getEditions } =
+            await import('@/app/api/albums/[id]/editions/route');
+        const { GET: getReleases } =
+            await import('@/app/api/albums/[id]/releases/route');
+        for (const album of [...previewAlbums, ...previewWishlistAlbums]) {
+            const response = await getEditions(
+                new Request(`http://localhost/api/albums/${album.id}/editions`),
+                { params: Promise.resolve({ id: album.id }) },
+            );
+            assert.equal(response.status, 200);
+            const detail: { album: { sourceIds?: unknown } } =
+                await response.json();
+            assert.deepEqual(detail.album.sourceIds, { musicbrainz: album.id });
+        }
+        const releaseIds: string[] = [];
+        for (const album of [...previewAlbums, ...previewWishlistAlbums]) {
+            const response = await getReleases(
+                new Request(`http://localhost/api/albums/${album.id}/releases`),
+                { params: Promise.resolve({ id: album.id }) },
+            );
+            assert.equal(response.status, 200);
+            const page: {
+                releases: { id: string; sourceIds?: unknown }[];
+            } = await response.json();
+            for (const release of page.releases) {
+                assert.deepEqual(release.sourceIds, {
+                    musicbrainz: release.id,
+                });
+                releaseIds.push(release.id);
+            }
+        }
+        assert.deepEqual(
+            releaseIds.sort(),
+            previewReleases.map((release) => release.id).sort(),
+        );
+    } finally {
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});

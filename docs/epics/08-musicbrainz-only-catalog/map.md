@@ -14,6 +14,12 @@
   `uncertain` flag for Edition classification but no longer show "Ambiguous
   match". Stored Discogs values still show as a "Discogs" origin in metadata
   tables, and old Discogs saves keep the title "Discogs Release", until 02.
+- [02](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md#answer):
+  a new migration, 017, keeps Copies and wishes of Discogs-only Releases as
+  Edition and Format (Standard edition when unassigned; a Copy with no Format
+  evidence is removed, see 04), then deletes Discogs-only Releases and every
+  stored Discogs ID and value. The source-ID map keeps its `{ musicbrainz }`
+  shape. Edition suggestions from format descriptors are gone.
 - The user chose to keep the "Ambiguous match: confirm or correct the
   edition." line on Release cards: it comes from Edition classification of
   non-Official MusicBrainz Releases, not cross-source matching. Story 7 refers
@@ -25,5 +31,6 @@
 | Ticket                                                                                                                                    | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | resolved        |
-| [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | claimed         |
+| [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | resolved        |
 | [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | ready-for-agent |
+| [04: Triage Copies of Discogs-only Releases that had no Format](./issues/04-triage-discogs-copies-without-format-evidence.md)             | None       | needs-triage    |

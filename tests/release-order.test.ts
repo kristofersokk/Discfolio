@@ -155,37 +155,19 @@ test('Album-group classifications precede distinct Release classifications', () 
     assert.equal(releaseFormatSummary(item), 'CD · Album · Single');
 });
 
-test('release format details preserve source descriptions and separate packaging from Edition suggestions', () => {
+test('release format details preserve source descriptions and separate packaging', () => {
     const descriptions = [
-        'Vinyl, LP, Album, Limited Edition, Gatefold',
-        'CD, Album, Deluxe Edition',
+        'Vinyl, 2xLP, Reissue, Gatefold Sleeve',
+        'CD, Album, Digipak',
     ];
 
     assert.deepEqual(releaseFormatTextDetails(descriptions), {
         descriptions,
-        packaging: ['Gatefold'],
-        editionSuggestions: ['Limited Edition', 'Deluxe Edition'],
+        packaging: ['Gatefold Sleeve', 'Digipak'],
     });
 });
 
-test('release format details do not mistake media formats or packaging for Editions', () => {
-    assert.deepEqual(
-        releaseFormatTextDetails([
-            'Vinyl, 2xLP, Reissue, Gatefold Sleeve',
-            'CD, Album',
-        ]),
-        {
-            descriptions: [
-                'Vinyl, 2xLP, Reissue, Gatefold Sleeve',
-                'CD, Album',
-            ],
-            packaging: ['Gatefold Sleeve'],
-            editionSuggestions: [],
-        },
-    );
-});
-
-test('release format details suggest every Edition descriptor in original source text', () => {
+test('release format details suggest no Editions from format descriptors', () => {
     const descriptions = [
         'Vinyl, LP, Deluxe Edition, Limited Edition, Anniversary Edition',
     ];
@@ -193,10 +175,5 @@ test('release format details suggest every Edition descriptor in original source
     assert.deepEqual(releaseFormatTextDetails(descriptions), {
         descriptions,
         packaging: [],
-        editionSuggestions: [
-            'Deluxe Edition',
-            'Limited Edition',
-            'Anniversary Edition',
-        ],
     });
 });

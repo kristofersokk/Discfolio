@@ -43,7 +43,7 @@ test(
                         unknown: 'Legacy album',
                     },
                     artist: { unknown: 'Artist' },
-                    year: { discogs: '2001' },
+                    year: { musicbrainz: '2001' },
                     credits: {
                         musicbrainz: [
                             {
@@ -55,9 +55,7 @@ test(
                         ],
                     },
                 }),
-                JSON.stringify({
-                    discogs: 'https://www.discogs.com/master/123',
-                }),
+                JSON.stringify({ musicbrainz: id }),
                 '2001',
                 id,
             ],
@@ -104,14 +102,12 @@ test(
                     title: {
                         user: 'Multi format',
                         musicbrainz: 'Catalog release',
-                        discogs: 'Discogs release',
                     },
                     country: { 'locally-inferred': 'GB' },
                     formats: { musicbrainz: ['cassette'] },
                 }),
                 JSON.stringify({
                     musicbrainz: '00000000-0000-4000-8000-000000000002',
-                    discogs: '12345',
                 }),
                 '["12-inch"]',
                 2,
@@ -122,9 +118,9 @@ test(
             'update catalog_releases set metadata_values = ?, source_ids = ? where id = ?',
             [
                 JSON.stringify({
-                    title: { unknown: 'Older title', discogs: 'Deluxe only' },
+                    title: { unknown: 'Older title' },
                 }),
-                JSON.stringify({ discogs: '67890' }),
+                '{}',
                 '00000000-0000-4000-8000-000000000004',
             ],
         );
@@ -263,7 +259,7 @@ test(
             await page.getByText('Discovery service unavailable.').waitFor();
             assert.equal(await page.getByLabel('Metadata origins').count(), 0);
             assert.equal(await page.getByText(/Discogs/u).count(), 0);
-            const legacyDiscogsCard = page.getByRole('listitem').filter({
+            const deluxeOnlyCard = page.getByRole('listitem').filter({
                 has: page.getByRole('heading', { name: 'Deluxe only' }),
             });
             await page.getByRole('button', { name: 'Album actions' }).click();
@@ -275,7 +271,7 @@ test(
                 0,
             );
             await page.keyboard.press('Escape');
-            await legacyDiscogsCard
+            await deluxeOnlyCard
                 .getByRole('button', {
                     name: 'Release actions for Deluxe only',
                 })
@@ -451,9 +447,6 @@ test(
                 .waitFor();
             await releaseMetadata
                 .getByText('Catalog release', { exact: true })
-                .waitFor();
-            await releaseMetadata
-                .getByText('Discogs release', { exact: true })
                 .waitFor();
             assert.equal(
                 await releaseMetadata

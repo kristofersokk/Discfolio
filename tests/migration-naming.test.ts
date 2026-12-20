@@ -107,6 +107,7 @@ test('numbered migration is discovered and applied once', async () => {
                     '014-release-detail-metadata',
                     '015-cache-catalog-search-pages',
                     '016-cache-artist-images',
+                    '017-keep-musicbrainz-catalog-data',
                 ],
             );
             assert.equal((await fresh.migrator.up()).length, 0);

@@ -548,14 +548,10 @@ test(
             await newestCard
                 .getByText('Packaging: Gatefold', { exact: true })
                 .waitFor();
-            await newestCard
-                .getByText(
-                    'Edition suggestions: Limited Edition (not assigned)',
-                    {
-                        exact: true,
-                    },
-                )
-                .waitFor();
+            assert.equal(
+                await newestCard.getByText(/Edition suggestions/u).count(),
+                0,
+            );
             assert.equal(
                 await newestCard.getByText(/Ambiguous match/u).count(),
                 0,

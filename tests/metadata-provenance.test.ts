@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { namedEditionsResponseSchema } from '@/library/schemas';
+import {
+    metadataProvenanceSchema,
+    metadataValuesSchema,
+    namedEditionsResponseSchema,
+    sourceIdentifiersSchema,
+} from '@/library/schemas';
 import {
     getDisplayedMetadataEntry,
     metadataProvenance,
     mergeMetadataValues,
-    mergeSourceIdentifier,
+    metadataSources,
     updateAlbumMetadataRecord,
     updateReleaseMetadataRecord,
     type MetadataOwnedFormat,
@@ -47,26 +52,35 @@ test('Album detail response retains conflicting source values', () => {
     });
 });
 
-test('MusicBrainz is displayed before Discogs while retaining both source values', () => {
-    const musicBrainz = mergeMetadataValues(
-        {},
-        { title: 'Blue Album' },
+test('MusicBrainz is the only catalog origin; collector corrections and legacy values remain', () => {
+    assert.deepEqual(metadataSources, [
         'musicbrainz',
+        'user',
+        'locally-inferred',
+        'unknown',
+    ]);
+    assert.equal(
+        metadataValuesSchema.safeParse({ title: { discogs: 'Blue Album' } })
+            .success,
+        false,
     );
-    const bothSources = mergeMetadataValues(
-        musicBrainz,
-        { title: 'The Blue Album' },
-        'discogs',
+    assert.equal(
+        metadataProvenanceSchema.safeParse({ title: 'discogs' }).success,
+        false,
     );
-
-    assert.deepEqual(bothSources.title, {
-        musicbrainz: 'Blue Album',
-        discogs: 'The Blue Album',
-    });
-    assert.deepEqual(getDisplayedMetadataEntry(bothSources, 'title'), {
-        source: 'musicbrainz',
-        value: 'Blue Album',
-    });
+    assert.deepEqual(
+        sourceIdentifiersSchema.safeParse({ musicbrainz: 'mb-release' }).data,
+        { musicbrainz: 'mb-release' },
+    );
+    assert.equal(
+        sourceIdentifiersSchema.safeParse({ discogs: 'discogs-release' })
+            .success,
+        false,
+    );
+    assert.equal(
+        sourceIdentifiersSchema.safeParse({ user: 'mb-release' }).success,
+        false,
+    );
 });
 
 test('user corrections and unknown legacy values survive independent source refreshes', () => {
@@ -80,29 +94,33 @@ test('user corrections and unknown legacy values survive independent source refr
         { title: 'Catalog title', year: '1998', artist: 'Updated artist' },
         'musicbrainz',
     );
-    const afterDiscogsRefresh = mergeMetadataValues(
-        afterMusicBrainzRefresh,
-        { title: 'Discogs title', year: '1999' },
-        'discogs',
-    );
     const afterUserCorrection = mergeMetadataValues(
-        afterDiscogsRefresh,
+        afterMusicBrainzRefresh,
         { title: 'My title correction' },
         'user',
     );
 
-    assert.deepEqual(getDisplayedMetadataEntry(afterDiscogsRefresh, 'title'), {
-        source: 'unknown',
-        value: 'Collector corrected title',
-    });
-    assert.deepEqual(getDisplayedMetadataEntry(afterDiscogsRefresh, 'year'), {
-        source: 'unknown',
-        value: '1997',
-    });
-    assert.deepEqual(getDisplayedMetadataEntry(afterDiscogsRefresh, 'artist'), {
-        source: 'musicbrainz',
-        value: 'Updated artist',
-    });
+    assert.deepEqual(
+        getDisplayedMetadataEntry(afterMusicBrainzRefresh, 'title'),
+        {
+            source: 'unknown',
+            value: 'Collector corrected title',
+        },
+    );
+    assert.deepEqual(
+        getDisplayedMetadataEntry(afterMusicBrainzRefresh, 'year'),
+        {
+            source: 'unknown',
+            value: '1997',
+        },
+    );
+    assert.deepEqual(
+        getDisplayedMetadataEntry(afterMusicBrainzRefresh, 'artist'),
+        {
+            source: 'musicbrainz',
+            value: 'Updated artist',
+        },
+    );
     assert.deepEqual(getDisplayedMetadataEntry(afterUserCorrection, 'title'), {
         source: 'user',
         value: 'My title correction',
@@ -110,24 +128,22 @@ test('user corrections and unknown legacy values survive independent source refr
     assert.deepEqual(afterUserCorrection.title, {
         unknown: 'Collector corrected title',
         musicbrainz: 'Catalog title',
-        discogs: 'Discogs title',
         user: 'My title correction',
     });
 });
 
-test('missing fields and one-provider refreshes preserve the other source facts', () => {
-    const musicBrainzFacts = mergeMetadataValues(
-        {},
-        { title: 'Saved by MusicBrainz', year: '2001' },
-        'musicbrainz',
-    );
-    const cached = mergeMetadataValues(
-        musicBrainzFacts,
-        { year: '2002', country: 'GB' },
-        'discogs',
+test('a partial MusicBrainz refresh keeps the facts it does not return and the collector corrections', () => {
+    const saved = mergeMetadataValues(
+        mergeMetadataValues(
+            {},
+            { title: 'Saved by MusicBrainz', year: '2001', country: 'GB' },
+            'musicbrainz',
+        ),
+        { country: 'US' },
+        'user',
     );
     const partialRefresh = mergeMetadataValues(
-        cached,
+        saved,
         { title: 'Updated by MusicBrainz' },
         'musicbrainz',
     );
@@ -141,30 +157,12 @@ test('missing fields and one-provider refreshes preserve the other source facts'
         value: '2001',
     });
     assert.deepEqual(getDisplayedMetadataEntry(partialRefresh, 'country'), {
-        source: 'discogs',
-        value: 'GB',
+        source: 'user',
+        value: 'US',
     });
 });
 
-test('refreshing one catalog identity does not replace another source identity', () => {
-    const linked = mergeSourceIdentifier(
-        mergeSourceIdentifier({}, 'musicbrainz', 'mb-release'),
-        'discogs',
-        'discogs-release',
-    );
-    const refreshedMusicBrainz = mergeSourceIdentifier(
-        linked,
-        'musicbrainz',
-        'mb-release',
-    );
-
-    assert.deepEqual(refreshedMusicBrainz, {
-        musicbrainz: 'mb-release',
-        discogs: 'discogs-release',
-    });
-});
-
-test('provider updates display Discogs-only fields without replacing MusicBrainz facts', () => {
+test('MusicBrainz refreshes update the MusicBrainz identity and the displayed facts', () => {
     const album = {
         title: 'Blue Album',
         artist: 'Artist',
@@ -175,54 +173,47 @@ test('provider updates display Discogs-only fields without replacing MusicBrainz
             { title: 'Blue Album', artist: 'Artist' },
             'musicbrainz',
         ),
-        sourceIds: { musicbrainz: 'mb-release' },
+        sourceIds: { musicbrainz: 'mb-album' },
     };
-    updateAlbumMetadataRecord(album, 'discogs', 'discogs-release', {
+    updateAlbumMetadataRecord(album, 'musicbrainz', 'mb-album', {
         title: 'The Blue Album',
         year: '1998',
     });
 
-    assert.deepEqual(album.sourceIds, {
-        musicbrainz: 'mb-release',
-        discogs: 'discogs-release',
-    });
-    assert.equal(album.title, 'Blue Album');
+    assert.deepEqual(album.sourceIds, { musicbrainz: 'mb-album' });
+    assert.equal(album.title, 'The Blue Album');
     assert.equal(album.year, '1998');
-    assert.deepEqual(getDisplayedMetadataEntry(album.metadataValues, 'title'), {
-        source: 'musicbrainz',
-        value: 'Blue Album',
-    });
-    assert.deepEqual(getDisplayedMetadataEntry(album.metadataValues, 'year'), {
-        source: 'discogs',
-        value: '1998',
-    });
 
     const release = {
         title: 'Blue Album',
         status: 'Official',
         date: null,
-        country: null,
+        country: 'US',
         formats: ['cd'] as MetadataOwnedFormat[],
         metadataValues: mergeMetadataValues(
-            {},
-            { title: 'Blue Album', status: 'Official', formats: ['cd'] },
-            'musicbrainz',
+            mergeMetadataValues(
+                {},
+                { title: 'Blue Album', status: 'Official', formats: ['cd'] },
+                'musicbrainz',
+            ),
+            { country: 'US' },
+            'user',
         ),
         sourceIds: { musicbrainz: 'mb-release' },
     };
-    updateReleaseMetadataRecord(release, 'discogs', 'discogs-release', {
-        title: 'The Blue Album',
+    updateReleaseMetadataRecord(release, 'musicbrainz', 'mb-release', {
         date: '1998',
         country: 'GB',
         formats: ['vinyl'],
     });
 
+    assert.deepEqual(release.sourceIds, { musicbrainz: 'mb-release' });
     assert.equal(release.title, 'Blue Album');
     assert.equal(release.date, '1998');
-    assert.equal(release.country, 'GB');
-    assert.deepEqual(release.formats, ['cd']);
-    assert.equal(
-        getDisplayedMetadataEntry(release.metadataValues, 'country')?.source,
-        'discogs',
-    );
+    assert.equal(release.country, 'US');
+    assert.deepEqual(release.formats, ['vinyl']);
+    assert.deepEqual(release.metadataValues.country, {
+        musicbrainz: 'GB',
+        user: 'US',
+    });
 });

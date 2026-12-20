@@ -491,15 +491,6 @@ export function CatalogReleases({
                                             {details.packaging.join(', ')}
                                         </p>
                                     )}
-                                    {details.editionSuggestions.length > 0 && (
-                                        <p>
-                                            Edition suggestions:{' '}
-                                            {details.editionSuggestions.join(
-                                                ', ',
-                                            )}{' '}
-                                            (not assigned)
-                                        </p>
-                                    )}
                                     {details.notes && (
                                         <ReleaseNotes notes={details.notes} />
                                     )}

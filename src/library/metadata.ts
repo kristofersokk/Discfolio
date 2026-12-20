@@ -1,11 +1,12 @@
+export const catalogSources = ['musicbrainz'] as const;
 export const metadataSources = [
-    'musicbrainz',
-    'discogs',
+    ...catalogSources,
     'user',
     'locally-inferred',
     'unknown',
 ] as const;
 
+export type CatalogSource = (typeof catalogSources)[number];
 export type MetadataSource = (typeof metadataSources)[number];
 export type MetadataArtistCredit = {
     id: string | null;
@@ -24,7 +25,8 @@ export type MetadataValues = Partial<
     Record<string, Partial<Record<MetadataSource, MetadataValue>>>
 >;
 export type MetadataProvenance = Record<string, MetadataSource>;
-export type SourceIdentifiers = Partial<Record<MetadataSource, string>>;
+/** Catalog IDs keyed by catalog; MusicBrainz is the only catalog. */
+export type SourceIdentifiers = Partial<Record<CatalogSource, string>>;
 
 export const albumMetadataFields = [
     'title',
@@ -46,7 +48,6 @@ const sourcePriority: MetadataSource[] = [
     'user',
     'unknown',
     'musicbrainz',
-    'discogs',
     'locally-inferred',
 ];
 
@@ -222,7 +223,7 @@ export function metadataValuesForAlbum(
 }
 
 export function sourceMetadataRecord(
-    source: MetadataSource,
+    source: CatalogSource,
     sourceId: string,
     values: MetadataValues,
 ): { metadataValues: MetadataValues; sourceIds: SourceIdentifiers } {
@@ -232,9 +233,9 @@ export function sourceMetadataRecord(
     };
 }
 
-export function mergeSourceIdentifier(
+function mergeSourceIdentifier(
     current: SourceIdentifiers,
-    source: MetadataSource,
+    source: CatalogSource,
     id: string,
 ): SourceIdentifiers {
     return { ...current, [source]: id };
@@ -242,7 +243,7 @@ export function mergeSourceIdentifier(
 
 export function updateMetadataRecord(
     record: { metadataValues: MetadataValues; sourceIds: SourceIdentifiers },
-    source: MetadataSource,
+    source: CatalogSource,
     sourceId: string,
     fields: Readonly<Record<string, MetadataValue | undefined>>,
 ): void {
@@ -267,7 +268,7 @@ export function updateAlbumMetadataRecord(
         metadataValues: MetadataValues;
         sourceIds: SourceIdentifiers;
     },
-    source: MetadataSource,
+    source: CatalogSource,
     sourceId: string,
     fields: Readonly<{
         title?: string | undefined;
@@ -302,7 +303,7 @@ export function updateReleaseMetadataRecord(
         metadataValues: MetadataValues;
         sourceIds: SourceIdentifiers;
     },
-    source: MetadataSource,
+    source: CatalogSource,
     sourceId: string,
     fields: Readonly<{
         title?: string | undefined;
@@ -378,8 +379,6 @@ export function sourceLabel(source: MetadataSource | undefined): string {
     switch (source) {
         case 'musicbrainz':
             return 'MusicBrainz';
-        case 'discogs':
-            return 'Discogs';
         case 'user':
             return 'You';
         case 'locally-inferred':

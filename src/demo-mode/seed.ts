@@ -18,10 +18,8 @@ function wishId(index: number) {
     return `40000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 }
 
-function sourceIds(album: (typeof previewAlbums)[number]) {
-    const ids = { musicbrainz: album.id };
-    if (album.artistId) Object.assign(ids, { artist: album.artistId });
-    return JSON.stringify(ids);
+function sourceIds(id: string) {
+    return JSON.stringify({ musicbrainz: id });
 }
 
 function catalogFormats(formats: string[]) {
@@ -76,7 +74,7 @@ export async function seedDemoDatabase(configDirectory: string) {
                         : null,
                     credits,
                     JSON.stringify([]),
-                    sourceIds(album),
+                    sourceIds(album.id),
                 ],
             );
         }
@@ -84,8 +82,8 @@ export async function seedDemoDatabase(configDirectory: string) {
         for (const release of previewReleases) {
             await db.execute(
                 `insert into catalog_releases
-                    (id, album_id, title, status, date, country, formats, uncertain, standard)
-                 values (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids)
+                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
                 [
                     release.id,
                     release.albumId,
@@ -95,6 +93,7 @@ export async function seedDemoDatabase(configDirectory: string) {
                     release.country,
                     catalogFormats(release.formats),
                     release.status === 'Official' ? 0 : 1,
+                    sourceIds(release.id),
                 ],
             );
         }
