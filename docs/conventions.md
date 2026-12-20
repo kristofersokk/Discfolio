@@ -74,8 +74,8 @@ expect contributors to perform, not checks that are all automated today.
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
   assertions; use types, narrowing, and runtime validation at untrusted
   boundaries instead.
-- Import internal modules through the TypeScript path alias: `@/*` for
-  `src/*`, and `@/migrations/*` for `migrations/*`. Leave off the `.ts` or
+- Import internal modules through the TypeScript path aliases: `@/*` for
+  `src/*`, and `@migrations/*` for `migrations/*`. Leave off the `.ts` or
   `.tsx` extension. Parent-relative imports such as `../` are a lint error
   everywhere except `scripts/`, which Node.js runs directly and which cannot
   resolve the alias. Same-directory `./` imports stay allowed. The rule

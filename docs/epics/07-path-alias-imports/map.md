@@ -8,7 +8,8 @@
 - [01](./issues/01-enforce-path-alias-imports.md#answer): Oxlint's
   `no-restricted-imports` rule bans `../` everywhere except `scripts/` and
   also checks dynamic `import()`. Tests import migrations, which sit outside
-  `src/`, so a second alias, `@/migrations/*`, covers them.
+  `src/`, so a second alias, `@migrations/*`, covers them. It sits outside
+  the `@/` namespace so it cannot shadow a future `src/migrations/`.
 
 ## Issue order
 
