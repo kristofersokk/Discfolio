@@ -177,7 +177,6 @@ async function seedDatabase(configDirectory) {
             `30000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
         const wishId = (index) =>
             `40000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-        const formats = ['cd', 'vinyl', 'digital', 'cassette'];
         const sourceIds = (album) => {
             const ids = { musicbrainz: album.id };
             if (album.artistId) ids.artist = album.artistId;
@@ -192,7 +191,7 @@ async function seedDatabase(configDirectory) {
                     joinPhrase: '',
                 },
             ]);
-            const catalogFormats = JSON.stringify([formats[index % 4]]);
+            const catalogFormats = JSON.stringify([]);
             await db.execute(
                 `insert into saved_albums
                     (id, title, artist, year, credits, catalog_formats, source_ids)
@@ -229,12 +228,7 @@ async function seedDatabase(configDirectory) {
                 `insert into copies
                     (id, album_id, edition_id, release_id, format)
                  values (?, ?, ?, null, ?)`,
-                [
-                    copyId(index),
-                    album.id,
-                    editionId(index),
-                    formats[index % 4],
-                ],
+                [copyId(index), album.id, editionId(index), null],
             );
         }
 
@@ -257,7 +251,7 @@ async function seedDatabase(configDirectory) {
                             joinPhrase: '',
                         },
                     ]),
-                    JSON.stringify([formats[index % 4]]),
+                    JSON.stringify([]),
                     sourceIds(album),
                 ],
             );
@@ -275,7 +269,7 @@ async function seedDatabase(configDirectory) {
                     wishId(index),
                     album.id,
                     editionId(100 + index),
-                    JSON.stringify(index % 2 ? [formats[index % 4]] : []),
+                    JSON.stringify([]),
                 ],
             );
         }
