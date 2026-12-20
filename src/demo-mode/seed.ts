@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '@/db/config';
+import { createDatabaseConfig, getDatabasePath } from '@/db/config';
+import { applyPendingMigrations } from '@/db/startup-migration';
 import {
     previewAlbums,
     previewReleases,
@@ -43,110 +45,167 @@ function catalogFormats(formats: string[]) {
     return JSON.stringify([...new Set(values)]);
 }
 
-export async function seedDemoDatabase(configDirectory: string) {
-    const config = createDatabaseConfig(configDirectory);
-    const orm = await MikroORM.init({
-        ...config,
-        migrations: { ...config.migrations, snapshot: false },
-    });
+/** Tables whose rows are the user's collection: saved Albums, Copies and
+ * Wishlist selections. */
+const collectionTables = ['saved_albums', 'copies', 'wishlist_selections'];
+
+export class DatabaseHoldsCollectionDataError extends Error {
+    readonly databasePath: string;
+
+    constructor(databasePath: string) {
+        super(
+            `${databasePath} already holds collection data, so the demo collection was not added. Run npm run db:destroy to empty it first.`,
+        );
+        this.name = 'DatabaseHoldsCollectionDataError';
+        this.databasePath = databasePath;
+    }
+}
+
+async function holdsCollectionData(configDirectory: string) {
+    if (!existsSync(getDatabasePath(configDirectory))) return false;
+    const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
     try {
-        await orm.migrator.up();
         const db = orm.em.getConnection();
-        const allAlbums = previewAlbums.concat(previewWishlistAlbums);
-        for (const album of allAlbums) {
-            const credits = JSON.stringify([
-                {
-                    id: album.artistId,
-                    name: album.artistName,
-                    joinPhrase: '',
-                },
-            ]);
-            await db.execute(
-                `insert into saved_albums
+        // An older database may predate some tables; only existing ones count.
+        const tables = await db.execute<{ name: string }[]>(
+            `select name from sqlite_master where type = 'table' and name in (${collectionTables.map(() => '?').join(', ')})`,
+            collectionTables,
+        );
+        for (const { name } of tables) {
+            const rows = await db.execute<{ found: number }[]>(
+                `select exists (select 1 from \`${name}\`) as found`,
+            );
+            if (Number(rows[0]?.found)) return true;
+        }
+        return false;
+    } finally {
+        await orm.close();
+    }
+}
+
+/**
+ * Fills the database in the configuration directory with the demo
+ * collection. The database is created and migrated through the startup
+ * migration path first. A database that already holds collection data is
+ * refused with `DatabaseHoldsCollectionDataError` before anything, migrations
+ * included, touches it.
+ */
+export async function seedDemoDatabase(configDirectory: string) {
+    if (await holdsCollectionData(configDirectory))
+        throw new DatabaseHoldsCollectionDataError(
+            getDatabasePath(configDirectory),
+        );
+    await applyPendingMigrations({ configDirectory });
+    const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
+    try {
+        const connection = orm.em.getConnection();
+        // One transaction, so a failing insert leaves no partial collection.
+        await connection.transactional(async (trx) => {
+            const run = (sql: string, params: unknown[]) =>
+                connection.execute(sql, params, 'run', trx);
+            const allAlbums = previewAlbums.concat(previewWishlistAlbums);
+            for (const album of allAlbums) {
+                const credits = JSON.stringify([
+                    {
+                        id: album.artistId,
+                        name: album.artistName,
+                        joinPhrase: '',
+                    },
+                ]);
+                await run(
+                    `insert into saved_albums
                     (id, title, artist, year, credits, catalog_formats, source_ids)
                  values (?, ?, ?, ?, ?, ?, ?)`,
-                [
-                    album.id,
-                    album.title,
-                    album.artistName,
-                    album.firstReleaseDate
-                        ? album.firstReleaseDate.slice(0, 4)
-                        : null,
-                    credits,
-                    JSON.stringify([]),
-                    sourceIds(album.id),
-                ],
-            );
-        }
+                    [
+                        album.id,
+                        album.title,
+                        album.artistName,
+                        album.firstReleaseDate
+                            ? album.firstReleaseDate.slice(0, 4)
+                            : null,
+                        credits,
+                        JSON.stringify([]),
+                        sourceIds(album.id),
+                    ],
+                );
+            }
 
-        for (const release of previewReleases) {
-            await db.execute(
-                `insert into catalog_releases
+            for (const release of previewReleases) {
+                await run(
+                    `insert into catalog_releases
                     (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids)
                  values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-                [
-                    release.id,
-                    release.albumId,
-                    release.title,
-                    release.status,
-                    release.date,
-                    release.country,
-                    catalogFormats(release.formats),
-                    release.status === 'Official' ? 0 : 1,
-                    sourceIds(release.id),
-                ],
-            );
-        }
+                    [
+                        release.id,
+                        release.albumId,
+                        release.title,
+                        release.status,
+                        release.date,
+                        release.country,
+                        catalogFormats(release.formats),
+                        release.status === 'Official' ? 0 : 1,
+                        sourceIds(release.id),
+                    ],
+                );
+            }
 
-        for (const [index, album] of previewAlbums.entries()) {
-            await db.execute(
-                `insert into editions
+            for (const [index, album] of previewAlbums.entries()) {
+                await run(
+                    `insert into editions
                     (id, album_id, name, normalized_name, is_standard)
                  values (?, ?, null, '', 1)`,
-                [editionId(index), album.id],
-            );
-            await db.execute(
-                `insert into release_discovery
+                    [editionId(index), album.id],
+                );
+                await run(
+                    `insert into release_discovery
                     (album_id, completed_at, token, next_offset, incomplete)
                  values (?, ?, null, null, 0)`,
-                [album.id, new Date().toISOString()],
-            );
-            await db.execute(
-                `insert into copies
+                    [album.id, new Date().toISOString()],
+                );
+                await run(
+                    `insert into copies
                     (id, album_id, edition_id, release_id, format)
                  values (?, ?, ?, ?, ?)`,
-                [
-                    copyId(index),
-                    album.id,
-                    editionId(index),
-                    album.libraryReleaseId,
-                    album.libraryReleaseId ? null : album.ownedFormat,
-                ],
-            );
-        }
+                    [
+                        copyId(index),
+                        album.id,
+                        editionId(index),
+                        album.libraryReleaseId,
+                        album.libraryReleaseId ? null : album.ownedFormat,
+                    ],
+                );
+            }
 
-        for (const [index, album] of previewWishlistAlbums.entries()) {
-            await db.execute(
-                `insert into editions
+            for (const [index, album] of previewWishlistAlbums.entries()) {
+                await run(
+                    `insert into editions
                     (id, album_id, name, normalized_name, is_standard)
                  values (?, ?, null, '', 1)`,
-                [editionId(100 + index), album.id],
-            );
-            await db.execute(
-                `insert into wishlist_selections
+                    [editionId(100 + index), album.id],
+                );
+                await run(
+                    `insert into wishlist_selections
                     (id, album_id, edition_id, release_id, formats)
                  values (?, ?, ?, ?, ?)`,
-                [
-                    wishId(index),
-                    album.id,
-                    editionId(100 + index),
-                    album.wishlistReleaseId,
-                    JSON.stringify(
-                        album.wishlistReleaseId ? [] : album.wishlistFormats,
-                    ),
-                ],
-            );
-        }
+                    [
+                        wishId(index),
+                        album.id,
+                        editionId(100 + index),
+                        album.wishlistReleaseId,
+                        JSON.stringify(
+                            album.wishlistReleaseId
+                                ? []
+                                : album.wishlistFormats,
+                        ),
+                    ],
+                );
+            }
+        });
+        return {
+            libraryAlbums: previewAlbums.length,
+            wishlistAlbums: previewWishlistAlbums.length,
+            releases: previewReleases.length,
+        };
     } finally {
         await orm.close();
     }
