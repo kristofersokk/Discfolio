@@ -19,4 +19,3 @@
 Implemented on `ticket/06-01` and integrated at merge commit `646880c`
 (including `e9cbe362`). Metadata inspection exposes source origins and
 conflicts while preserving provider attribution and local Edition identity.
-

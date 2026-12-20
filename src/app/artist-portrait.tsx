@@ -26,9 +26,8 @@ export function ArtistPortrait({
                 onError={() => setFailed(true)}
             />
             <figcaption>
-                {image.credit} ·{' '}
-                <a href={image.sourceUrl}>Wikimedia Commons</a> ·{' '}
-                <a href={image.licenseUrl}>{image.license}</a>
+                {image.credit} · <a href={image.sourceUrl}>Wikimedia Commons</a>{' '}
+                · <a href={image.licenseUrl}>{image.license}</a>
             </figcaption>
         </figure>
     );

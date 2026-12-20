@@ -18,4 +18,3 @@
 - [ ] Show a neutral placeholder when an image is unavailable, unverified, or rights are not established.
 - [ ] Keep Artist browsing and collection workflows usable when image retrieval or provider calls fail.
 - [ ] Add controlled browser and integration tests for verified, missing, credited, cached, and failed image cases.
-

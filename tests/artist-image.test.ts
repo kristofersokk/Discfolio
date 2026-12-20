@@ -41,7 +41,9 @@ function providerResponses(author: string) {
                                     mime: 'image/png',
                                     extmetadata: {
                                         Artist: { value: author },
-                                        LicenseShortName: { value: 'CC BY 4.0' },
+                                        LicenseShortName: {
+                                            value: 'CC BY 4.0',
+                                        },
                                         LicenseUrl: {
                                             value: 'https://creativecommons.org/licenses/by/4.0/',
                                         },
@@ -124,7 +126,10 @@ test('a Wikidata identity linked to the artist can identify its Commons image', 
                                 },
                             ],
                             P18: [
-                                { rank: 'normal', mainsnak: { snaktype: 'novalue' } },
+                                {
+                                    rank: 'normal',
+                                    mainsnak: { snaktype: 'novalue' },
+                                },
                                 {
                                     rank: 'normal',
                                     mainsnak: {
@@ -174,6 +179,7 @@ test('a permitted image survives provider failure and database reopening', async
         mock.restoreAll();
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
         else process.env.DISCFOLIO_CONFIG_DIR = previous;
-        for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
+        for (const suffix of ['', '-wal', '-shm'])
+            rmSync(path + suffix, { force: true });
     }
 });

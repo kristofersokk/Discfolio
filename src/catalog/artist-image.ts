@@ -166,11 +166,10 @@ async function wikidataImages(
         )
     )
         return [];
-    return validClaims(entity.claims.P18)
-        .map(
-            (value) =>
-                `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(value.mainsnak.datavalue.value)}`,
-        );
+    return validClaims(entity.claims.P18).map(
+        (value) =>
+            `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(value.mainsnak.datavalue.value)}`,
+    );
 }
 
 export async function loadVerifiedArtistImage(

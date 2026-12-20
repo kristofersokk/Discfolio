@@ -18,4 +18,3 @@
 - [ ] Respect reduced-motion preferences and provide a clean fallback when transitions are unsupported.
 - [ ] Place Edition Library, Wishlist, and three-dot actions in one row where space permits and wrap accessibly on narrow screens.
 - [ ] Add browser coverage for both navigation directions, grouped Editions, reduced motion, unsupported transitions, keyboard use, and narrow layouts.
-

@@ -17,7 +17,8 @@ test('artist portraits display the required credit alongside the image', () => {
                 credit: 'Photographer',
                 license: 'CC BY 4.0',
                 licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-                sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                sourceUrl:
+                    'https://commons.wikimedia.org/wiki/File:Portrait.png',
             },
         }),
     );
