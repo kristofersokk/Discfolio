@@ -10,7 +10,7 @@ is acceptable or whether Copies with an unknown Format should be supported.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** wontfix
 
 ## Findings to triage
 
@@ -22,9 +22,13 @@ is acceptable or whether Copies with an unknown Format should be supported.
   `saveEditionSelections` in `src/library/selections.ts` to accept a null
   Format, and an Edition picker that keeps such a Copy when it saves.
 - Spec 09 recreates existing local databases, which may make this moot.
-- Related: migration 017 does not recompute the displayed Album and Release
-  columns (`title`, `formats` and similar) or `catalog_formats` when a removed
-  Discogs value was the displayed one. The next MusicBrainz refresh rewrites
-  them, and metadata tables already show only the remaining values.
 
 ## Comments
+
+- Decision (user): migration 017 keeps removing Copies of Discogs-only
+  Releases that have no Format evidence; Copies with an unknown Format are
+  not supported. Spec 09 squashes the migrations and recreates the dev and
+  demo databases from scratch, so migration 017 and its Discogs handling are
+  temporary. Nothing else is open: migration 017 now also recomputes the
+  displayed Album and Release columns and catalog Formats that held a
+  Discogs value (see 02's Answer). Status set to `wontfix`.

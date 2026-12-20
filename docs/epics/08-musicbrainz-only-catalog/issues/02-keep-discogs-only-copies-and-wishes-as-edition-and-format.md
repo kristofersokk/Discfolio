@@ -30,15 +30,41 @@
     - Format of a Copy: the first owned Format of the Release, else of the
       collector's corrected formats, else of the stored Discogs formats. A Copy
       without a Release must have a Format (schema check and Edition picker), so
-      a Copy with no Format evidence is removed. Recorded as
-      [04](./04-triage-discogs-copies-without-format-evidence.md).
-    - Wishes keep their formats (`[]`, any Format). If the Edition already has
-      a wish without a Release, the converted wish is dropped.
+      a Copy with no Format evidence is removed. The user accepted that loss
+      ([04](./04-triage-discogs-copies-without-format-evidence.md), `wontfix`).
+    - Wishes keep their formats (`[]`, any Format). An Edition has at most
+      one wish without a Release, so wishes that meet on one Edition merge
+      into one: if the Edition already has a wish without a Release, that
+      wish is kept; otherwise the first converted wish (lowest ID) is. The
+      kept wish takes the union of the merged wishes' formats, and `[]` if
+      any of them is `[]` (any Format covers the others). This covers both
+      cases: an Edition that already had a wish without a Release, and
+      several Discogs wishes on one Edition.
     - Then Discogs-only Releases and their cached artwork are deleted, and the
-      `discogs` key is removed from `source_ids` and from every
-      `metadata_values` field of saved Albums and Releases. Collector
-      corrections and legacy `unknown` values stay. `down()` cannot restore
-      the data.
+      `discogs` key, including a JSON `null` value, is removed from
+      `source_ids` and from every `metadata_values` field of saved Albums and
+      Releases. Reconciliation entries (`metadata_values.reconciliation`,
+      shown as a "reconciliation" row in the metadata table) are removed.
+      Collector corrections and legacy `unknown` values stay. `down()` cannot
+      restore the data.
+    - Displayed columns: where a field held a Discogs value, its column
+      (Album `title`, `artist`, `year`, `credits`; Release `title`, `status`,
+      `date`, `country`, `formats`) is recomputed from the remaining values
+      in the app's display order (user, unknown, MusicBrainz, locally
+      inferred, as `getDisplayedMetadataEntry`), else set empty (`''` for
+      titles and artist, `null`, or `[]`). Columns of fields without a
+      Discogs value are left alone, because older rows may hold correct
+      values with no metadata entry. A reconciled Release's `uncertain` is
+      recomputed from its status (non-Official is uncertain), as a
+      MusicBrainz refresh does; reconciliation could only have turned it on.
+      `catalog_formats` of the affected Albums and their named Editions is
+      recomputed from the remaining Releases, as the app does after a
+      refresh. Other columns reconciliation merged (`vinylSizes`,
+      `vinylCount`, `lpCount`, `mediaKnown`, `classifications`) are not in
+      `metadata_values`, so they cannot be recomputed; the Discogs Releases
+      the app saved had only their empty defaults, so nothing came from
+      Discogs there. An Edition assignment that reconciliation copied is the
+      collector's and stays.
 - Source-ID map: the provider-keyed shape `{ musicbrainz: id }` stays.
   `SourceIdentifiers` is now keyed by `CatalogSource` (`'musicbrainz'` only),
   and `sourceIdentifiersSchema` rejects any other key. Reason: the map is a
@@ -54,15 +80,20 @@
   from format descriptors. MusicBrainz descriptors are medium formats such as
   `12" Vinyl` that never matched the Edition patterns, so every suggestion
   came from Discogs. Packaging detection stays.
-- Demo: the seed had no Discogs-only Releases. It now stores only
-  `{ musicbrainz: id }` for Albums, dropping an `artist` key that the
-  response checks rejected, and for Releases, which had no source IDs.
+- Demo: the seed had no Discogs-only Releases. Its Albums stored an `artist`
+  source key next to `musicbrainz`, which the response checks rejected; that
+  key is dropped, so Albums store only `{ musicbrainz: id }`. Its Releases
+  had no source IDs and now store `{ musicbrainz: id }` too.
 - Also, at the user's request: the "Ambiguous match" line is restored on
   uncertain Release cards (separate commit, see 01's Answer).
-- Tests: `tests/musicbrainz-only-data.test.ts` migrates a database with a
-  Copy and a wish of Discogs-only Releases and checks the routes: they keep
-  Edition and Format, no Discogs Release, ID or value remains, and collector
-  corrections stay. `tests/metadata-provenance.test.ts` covers MusicBrainz
+- Tests: `tests/musicbrainz-only-data.test.ts` seeds pre-017 data, migrates
+  and checks the routes in focused tests: a Copy and a wish of Discogs-only
+  Releases keep Edition and Format; a Copy without Format evidence is
+  removed; selections that already had an Edition keep it and existing
+  Edition rows are reused; wishes merge with the union of their formats;
+  Discogs IDs and values (also JSON `null`) and reconciliation entries are
+  removed while collector corrections stay; and displayed columns and
+  catalog Formats are recomputed. `tests/metadata-provenance.test.ts` covers MusicBrainz
   as the only catalog origin. `tests/demo-mode-seed.test.ts` checks that the
   demo has only MusicBrainz IDs. The browser tests no longer seed Discogs
   data and assert that cards show no Edition suggestions.

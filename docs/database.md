@@ -40,11 +40,18 @@ ID. Copies and Wishlist selections of such Releases keep their Edition and
 Format without a specific Release: the selection's Edition, else the Release's
 Edition assignment, else the Standard edition, creating missing Edition rows. A
 Copy takes the first owned Format of the Release, its corrected formats, or its
-stored Discogs formats; a Copy with no Format evidence is removed. A wish is
-dropped when its Edition already has a wish without a Release. The migration
-then deletes Discogs-only Releases and their cached artwork, and removes every
-stored Discogs ID and metadata value from saved Albums and Releases; collector
-corrections and legacy unknown values stay. It cannot be reverted.
+stored Discogs formats; a Copy with no Format evidence is removed. An Edition
+keeps at most one wish without a Release: when it already has one, or when
+several converted wishes land on it, they merge into its existing wish, else
+into the first converted wish, which takes the union of their Formats (any
+Format if one of them allowed any). The migration then deletes Discogs-only
+Releases and their cached artwork, and removes every stored Discogs ID and
+metadata value and every reconciliation entry from saved Albums and Releases;
+collector corrections and legacy unknown values stay. Displayed Album and
+Release columns whose field held a Discogs value are recomputed from the
+remaining values in display order, or emptied, a reconciled Release's
+uncertain flag is recomputed from its status, and catalog Formats of the
+affected Albums and named Editions are recomputed. It cannot be reverted.
 
 ## Creating and applying migrations
 

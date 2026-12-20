@@ -41,10 +41,10 @@
     ```
 
     Remaining hits are allowed exceptions:
-    - `migrations/017-keep-musicbrainz-catalog-data.ts` (11) and
-      `tests/musicbrainz-only-data.test.ts` (6): the migration must name the
+    - `migrations/017-keep-musicbrainz-catalog-data.ts` (22) and
+      `tests/musicbrainz-only-data.test.ts` (42): the migration must name the
       `discogs` key to clean old databases, and its test seeds that data.
-    - `docs/database.md` (4): describes migration 017.
+    - `docs/database.md` (5): describes migration 017.
     - `tests/release-discovery-browser.test.ts` (5) and
       `tests/exact-release-browser.test.ts` (3): guards that the page sends
       no Discogs requests and shows no Discogs text or menu items.
