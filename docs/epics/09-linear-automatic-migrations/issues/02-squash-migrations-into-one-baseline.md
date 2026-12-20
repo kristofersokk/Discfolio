@@ -9,6 +9,7 @@
 **Status:** ready-for-agent
 
 - [ ] Replace all existing migrations with a single `001` baseline that follows the migration naming rules and creates the schema the entities describe after epic 08.
+- [ ] The baseline's `up()` contains only `CREATE TABLE` statements (columns, keys, defaults and `CHECK` constraints written in) and `CREATE [UNIQUE] INDEX` statements: no `ALTER TABLE`, no table rebuilds, and no `INSERT`, `UPDATE` or `DELETE`. Its `down()` only drops what `up()` creates.
 - [ ] Regenerate the migration generator's local schema snapshot to match.
 - [ ] Add a test that applies the baseline to a fresh database and checks it against the schema the entities describe, so the two cannot drift silently.
 - [ ] The migration naming and Format-constraint tests pass for the baseline; the generator still numbers a new migration `002`.
