@@ -26,10 +26,6 @@ import {
 import { AlbumArtwork } from '@/app/album-artwork';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
-import {
-    DisplayedDiscogsFieldAttribution,
-    DisplayedDiscogsValue,
-} from '@/app/discogs-attribution';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
 import { useListAnimation } from '@/app/list-animation';
@@ -723,35 +719,15 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         }}
                                     >
                                         <strong>{album.title}</strong>
-                                    </Link>{' '}
-                                    <DisplayedDiscogsFieldAttribution
-                                        sources={album.metadataSources}
-                                        field='title'
-                                    />
+                                    </Link>
                                     <span className='muted block'>
-                                        <DisplayedDiscogsValue
-                                            sources={album.metadataSources}
-                                            field={
-                                                album.credits?.length
-                                                    ? 'credits'
-                                                    : 'artist'
-                                            }
-                                        >
-                                            <ArtistCredits
-                                                credits={album.credits}
-                                                fallback={album.artist}
-                                                currentArtistId={id}
-                                            />
-                                        </DisplayedDiscogsValue>
+                                        <ArtistCredits
+                                            credits={album.credits}
+                                            fallback={album.artist}
+                                            currentArtistId={id}
+                                        />
                                         {album.year ? ' · ' : ''}
-                                        {album.year && (
-                                            <DisplayedDiscogsValue
-                                                sources={album.metadataSources}
-                                                field='year'
-                                            >
-                                                {album.year}
-                                            </DisplayedDiscogsValue>
-                                        )}
+                                        {album.year}
                                     </span>
                                     {!library.pending &&
                                         library.items.some(

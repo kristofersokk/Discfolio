@@ -12,10 +12,6 @@ import {
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
-import {
-    DisplayedDiscogsFieldAttribution,
-    DisplayedDiscogsValue,
-} from './discogs-attribution';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
@@ -302,36 +298,14 @@ export function Library({
                                                 {' '}
                                                 {album.artist}
                                             </span>
-                                        </Link>{' '}
-                                        <DisplayedDiscogsFieldAttribution
-                                            sources={album.metadataSources}
-                                            field='title'
-                                        />
+                                        </Link>
                                         <span className='muted block'>
-                                            <DisplayedDiscogsValue
-                                                sources={album.metadataSources}
-                                                field={
-                                                    album.credits?.length
-                                                        ? 'credits'
-                                                        : 'artist'
-                                                }
-                                            >
-                                                <ArtistCredits
-                                                    credits={album.credits}
-                                                    fallback={album.artist}
-                                                />
-                                            </DisplayedDiscogsValue>
+                                            <ArtistCredits
+                                                credits={album.credits}
+                                                fallback={album.artist}
+                                            />
                                             {album.year ? ` · ` : ''}
-                                            {album.year && (
-                                                <DisplayedDiscogsValue
-                                                    sources={
-                                                        album.metadataSources
-                                                    }
-                                                    field='year'
-                                                >
-                                                    {album.year}
-                                                </DisplayedDiscogsValue>
-                                            )}
+                                            {album.year}
                                         </span>
                                         <div
                                             className='collection-editions'

@@ -12,7 +12,6 @@ import {
     type MetadataValue,
     type MetadataValues,
 } from '@/library/metadata';
-import { DiscogsAttribution } from '@/app/discogs-attribution';
 
 export function CatalogSourceMenu({
     label,
@@ -145,13 +144,6 @@ export function MetadataDialog({
                                                                   value,
                                                               )}
                                                           </span>
-                                                          {source ===
-                                                              'discogs' && (
-                                                              <>
-                                                                  {' '}
-                                                                  <DiscogsAttribution />
-                                                              </>
-                                                          )}
                                                       </td>
                                                       <td>
                                                           <span>

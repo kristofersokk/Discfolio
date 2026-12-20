@@ -10,7 +10,6 @@ import { refreshArtwork } from '@/library/artwork';
 import { listCatalogReleases } from '@/library/editions';
 import { recordAlbumEligibility } from '@/library/eligibility';
 import { updateAlbumMetadataRecord } from '@/library/metadata';
-import { reconcileSavedCrossSourceReleases } from '@/library/reconciliation';
 import { LibraryError } from '@/library/store';
 import type { RefreshCursor } from '@/library/schemas';
 
@@ -60,15 +59,6 @@ export async function refreshSavedAlbum(
     if (cursor?.phase === 'releases') {
         const page = await listCatalogReleases(id, cursor.offset, true, token);
         const incomplete = cursor.incomplete || page.incomplete;
-        if (page.nextOffset === null && !incomplete) {
-            try {
-                await reconcileSavedCrossSourceReleases(id);
-            } catch {
-                console.error(
-                    'Cross-source Release reconciliation failed after catalog refresh.',
-                );
-            }
-        }
         return {
             incomplete,
             next:

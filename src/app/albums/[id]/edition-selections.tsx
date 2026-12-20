@@ -27,11 +27,6 @@ import {
     type MetadataValues,
 } from '@/library/metadata';
 import { CatalogSourceMenu, MetadataDialog } from '@/app/catalog-source-menu';
-import {
-    discogsAlbumUrl,
-    DisplayedDiscogsFieldAttribution,
-    DisplayedDiscogsValue,
-} from '@/app/discogs-attribution';
 import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
@@ -225,7 +220,6 @@ export function EditionSelections({
         [album.title, catalogReleases],
     );
     const visibleDraft = addSuggestions(draft, suggestions);
-    const discogsAlbumPageUrl = discogsAlbumUrl(album.sourceIds?.discogs);
     const scopedDraft = visibleDraft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.name === scope);
@@ -773,32 +767,14 @@ export function EditionSelections({
                     revision={releaseRevision}
                 />
                 <div className='album-hero-content'>
-                    <h1>
-                        {album.title}{' '}
-                        <DisplayedDiscogsFieldAttribution
-                            sources={album.metadataSources}
-                            field='title'
-                        />
-                    </h1>
+                    <h1>{album.title}</h1>
                     <p className='muted'>
-                        <DisplayedDiscogsValue
-                            sources={album.metadataSources}
-                            field={album.credits?.length ? 'credits' : 'artist'}
-                        >
-                            <ArtistCredits
-                                credits={album.credits}
-                                fallback={album.artist}
-                            />
-                        </DisplayedDiscogsValue>
+                        <ArtistCredits
+                            credits={album.credits}
+                            fallback={album.artist}
+                        />
                         {album.year ? ' · ' : ''}
-                        {album.year && (
-                            <DisplayedDiscogsValue
-                                sources={album.metadataSources}
-                                field='year'
-                            >
-                                {album.year}
-                            </DisplayedDiscogsValue>
-                        )}
+                        {album.year}
                     </p>
                     <div className='album-hero-actions'>
                         {action(
@@ -823,14 +799,6 @@ export function EditionSelections({
                                         album.id,
                                     ),
                                 },
-                                ...(discogsAlbumPageUrl
-                                    ? [
-                                          {
-                                              label: 'View Album in Discogs',
-                                              href: discogsAlbumPageUrl,
-                                          },
-                                      ]
-                                    : []),
                             ]}
                             triggerRef={albumActionsTrigger}
                         >
