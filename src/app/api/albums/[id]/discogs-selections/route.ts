@@ -50,6 +50,7 @@ export async function GET(_request: Request, { params }: Context) {
                 );
                 results.push({
                     localId: item.id,
+                    releaseId: item.sourceIds.discogs,
                     release: {
                         ...release,
                         id: String(release.id),
@@ -60,6 +61,7 @@ export async function GET(_request: Request, { params }: Context) {
             } catch (error) {
                 results.push({
                     localId: item.id,
+                    releaseId: item.sourceIds.discogs,
                     release: null,
                     status:
                         error instanceof DiscogsCatalogError

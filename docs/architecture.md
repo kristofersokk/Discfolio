@@ -24,6 +24,15 @@ documentation.
   unknown catalog status is not treated as proof of ineligibility. Docker
   applies pending migrations before application startup; saved details and
   entries are usable offline.
+- Catalog Releases retain provider identities separately in the existing
+  source-identity field. A Discogs-only selection stores its Discogs Release ID
+  without inventing a MusicBrainz ID or assigning a local Edition; Library and
+  Wishlist entries can reference that same Release. This uses the existing
+  field without a database schema change and assumes public Discogs catalog
+  IDs are stable and persistable. Discogs API details are fetched on demand and
+  held only in the server's in-memory cache for at most six hours, not
+  persisted with the collection. Unavailable details do not remove the saved
+  selection or fall back to stale provider data.
 - Explicit metadata refresh proceeds in resumable batches and preserves
   collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs

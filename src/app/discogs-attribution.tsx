@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { MetadataProvenance } from '../library/metadata';
 
 export function discogsAlbumUrl(id: string | undefined): string | undefined {
@@ -5,12 +6,6 @@ export function discogsAlbumUrl(id: string | undefined): string | undefined {
         /^https:\/\/www\.discogs\.com\/(?:master|release)\/\d+$/u.test(id)
         ? id
         : undefined;
-}
-
-export function visibleAlbumFields(hasCredits: boolean): string[] {
-    return hasCredits
-        ? ['title', 'credits', 'year']
-        : ['title', 'artist', 'year'];
 }
 
 export function discogsReleaseUrl(id: string | undefined): string | undefined {
@@ -33,18 +28,47 @@ export function DiscogsAttribution({ url }: { url?: string | undefined }) {
     );
 }
 
-export function DisplayedDiscogsAttribution({
+export function DiscogsValue({
+    url,
+    children,
+}: {
+    url?: string | undefined;
+    children: ReactNode;
+}) {
+    return (
+        <span>
+            <span>{children}</span> <DiscogsAttribution url={url} />
+        </span>
+    );
+}
+
+export function DisplayedDiscogsValue({
     sources,
-    fields,
+    field,
+    url,
+    children,
+}: {
+    sources: MetadataProvenance | undefined;
+    field: string;
+    url?: string | undefined;
+    children: ReactNode;
+}) {
+    if (sources?.[field] !== 'discogs') return <>{children}</>;
+    return <DiscogsValue url={url}>{children}</DiscogsValue>;
+}
+
+export function DisplayedDiscogsFieldAttribution({
+    sources,
+    field,
     url,
 }: {
     sources: MetadataProvenance | undefined;
-    fields: readonly string[];
+    field: string;
     url?: string | undefined;
 }) {
-    if (!fields.some((field) => sources?.[field] === 'discogs')) return null;
+    if (sources?.[field] !== 'discogs') return null;
     return (
-        <span className='muted text-xs block'>
+        <span className='muted text-xs'>
             <DiscogsAttribution url={url} />
         </span>
     );

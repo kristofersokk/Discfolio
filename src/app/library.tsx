@@ -14,8 +14,8 @@ import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import {
     discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
 } from './discogs-attribution';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
@@ -303,25 +303,47 @@ export function Library({
                                                 {' '}
                                                 {album.artist}
                                             </span>
-                                        </Link>
-                                        <span className='muted block'>
-                                            <ArtistCredits
-                                                credits={album.credits}
-                                                fallback={album.artist}
-                                            />
-                                            {album.year
-                                                ? ` · ${album.year}`
-                                                : ''}
-                                        </span>
-                                        <DisplayedDiscogsAttribution
+                                        </Link>{' '}
+                                        <DisplayedDiscogsFieldAttribution
                                             sources={album.metadataSources}
-                                            fields={visibleAlbumFields(
-                                                Boolean(album.credits?.length),
-                                            )}
+                                            field='title'
                                             url={discogsAlbumUrl(
                                                 album.sourceIds?.discogs,
                                             )}
                                         />
+                                        <span className='muted block'>
+                                            <DisplayedDiscogsValue
+                                                sources={album.metadataSources}
+                                                field={
+                                                    album.credits?.length
+                                                        ? 'credits'
+                                                        : 'artist'
+                                                }
+                                                url={discogsAlbumUrl(
+                                                    album.sourceIds?.discogs,
+                                                )}
+                                            >
+                                                <ArtistCredits
+                                                    credits={album.credits}
+                                                    fallback={album.artist}
+                                                />
+                                            </DisplayedDiscogsValue>
+                                            {album.year ? ` · ` : ''}
+                                            {album.year && (
+                                                <DisplayedDiscogsValue
+                                                    sources={
+                                                        album.metadataSources
+                                                    }
+                                                    field='year'
+                                                    url={discogsAlbumUrl(
+                                                        album.sourceIds
+                                                            ?.discogs,
+                                                    )}
+                                                >
+                                                    {album.year}
+                                                </DisplayedDiscogsValue>
+                                            )}
+                                        </span>
                                         <div
                                             className='collection-editions'
                                             id={`editions-${album.id}`}

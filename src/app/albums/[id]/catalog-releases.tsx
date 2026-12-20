@@ -18,6 +18,7 @@ import {
     type NamedEdition,
     type OwnedFormat,
 } from '@/library/schemas';
+import type { ReactNode } from 'react';
 import { readLibraryResponse } from '@/app/library-response';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { useListAnimation } from '@/app/list-animation';
@@ -38,7 +39,7 @@ import {
 import {
     discogsReleaseUrl,
     DiscogsAttribution,
-    DisplayedDiscogsAttribution,
+    DiscogsValue,
 } from '@/app/discogs-attribution';
 import { discogsDataMaxAgeMs } from '@/library/discogs-policy';
 import { ReleaseArtwork } from './release-artwork';
@@ -114,6 +115,19 @@ function releaseCardDetails(release: CatalogRelease) {
         ...releaseFormatTextDetails(release.formatDescriptions),
         notes: typeof notesValue === 'string' ? notesValue : null,
     };
+}
+
+function catalogReleaseValue(
+    release: CatalogRelease,
+    field: string,
+    value: ReactNode,
+    url: string | undefined,
+) {
+    return release.metadataSources?.[field] === 'discogs' ? (
+        <DiscogsValue url={url}>{value}</DiscogsValue>
+    ) : (
+        value
+    );
 }
 
 function DiscogsReleaseCard({
@@ -192,6 +206,7 @@ function DiscogsReleaseCard({
             <div className='release-card-content'>
                 <div className='release-card-heading'>
                     <h3>{release.title}</h3>
+                    <DiscogsAttribution url={release.resourceUrl} />
                     <CatalogSourceMenu
                         label={`Release actions for ${release.title}`}
                         metadata={{
@@ -203,49 +218,84 @@ function DiscogsReleaseCard({
                         actions={actions}
                     />
                 </div>
-                <DiscogsAttribution url={release.resourceUrl} />
                 {release.artists.length > 0 && (
-                    <p className='muted'>{release.artists.join(', ')}</p>
+                    <p className='muted'>
+                        <DiscogsValue url={release.resourceUrl}>
+                            {release.artists.join(', ')}
+                        </DiscogsValue>
+                    </p>
                 )}
                 <p className='muted'>
-                    {[
-                        release.labels
-                            .map((label) =>
-                                [label.name, label.catalogNumber]
+                    {release.labels.map((label, index) => (
+                        <span
+                            key={`${label.name}-${label.catalogNumber}-${index}`}
+                        >
+                            {index > 0 ? ', ' : ''}
+                            <DiscogsValue url={release.resourceUrl}>
+                                {[label.name, label.catalogNumber]
                                     .filter(Boolean)
-                                    .join(' · '),
-                            )
-                            .filter(Boolean)
-                            .join(', '),
-                        release.country,
-                        release.date,
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                                    .join(' · ')}
+                            </DiscogsValue>
+                        </span>
+                    ))}
+                    {release.country && (
+                        <>
+                            {release.labels.length > 0 ? ' · ' : ''}
+                            <DiscogsValue url={release.resourceUrl}>
+                                {release.country}
+                            </DiscogsValue>
+                        </>
+                    )}
+                    {release.date && (
+                        <>
+                            {release.labels.length > 0 || release.country
+                                ? ' · '
+                                : ''}
+                            <DiscogsValue url={release.resourceUrl}>
+                                {release.date}
+                            </DiscogsValue>
+                        </>
+                    )}
                 </p>
                 {formatDetails.map((format, index) => (
-                    <p key={`${index}-${format}`}>{format}</p>
+                    <p key={`${index}-${format}`}>
+                        <DiscogsValue url={release.resourceUrl}>
+                            {format}
+                        </DiscogsValue>
+                    </p>
                 ))}
                 {descriptors.editionSuggestions.length > 0 && (
                     <p>
                         Edition suggestions:{' '}
-                        {descriptors.editionSuggestions.join(', ')} (not
-                        assigned)
+                        <DiscogsValue url={release.resourceUrl}>
+                            {descriptors.editionSuggestions.join(', ')}
+                        </DiscogsValue>{' '}
+                        (not assigned)
                     </p>
                 )}
                 {release.identifiers.length > 0 && (
                     <p className='muted'>
                         Identifiers:{' '}
-                        {release.identifiers
-                            .map((identifier) =>
-                                [identifier.type, identifier.value]
-                                    .filter(Boolean)
-                                    .join(': '),
-                            )
-                            .join(', ')}
+                        {release.identifiers.map((identifier, index) => (
+                            <span
+                                key={`${identifier.type}-${identifier.value}-${index}`}
+                            >
+                                {index > 0 ? ', ' : ''}
+                                <DiscogsValue url={release.resourceUrl}>
+                                    {[identifier.type, identifier.value]
+                                        .filter(Boolean)
+                                        .join(': ')}
+                                </DiscogsValue>
+                            </span>
+                        ))}
                     </p>
                 )}
-                {release.notes && <ReleaseNotes notes={release.notes} />}
+                {release.notes && (
+                    <ReleaseNotes
+                        notes={release.notes}
+                        url={release.resourceUrl}
+                    />
+                )}
                 <div>
                     <button
                         className='button secondary-button'
@@ -282,16 +332,34 @@ function DiscogsReleaseCard({
     );
 }
 
-function ReleaseNotes({ notes }: { notes: string }) {
+function ReleaseNotes({
+    notes,
+    url,
+}: {
+    notes: string;
+    url?: string | undefined;
+}) {
     if (notes.length <= releaseNotesPreviewLength)
-        return <p className='muted'>{notes}</p>;
+        return (
+            <p className='muted'>
+                {url ? <DiscogsValue url={url}>{notes}</DiscogsValue> : notes}
+            </p>
+        );
     return (
         <details className='release-notes'>
             <summary>
-                <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
+                {url ? (
+                    <DiscogsValue url={url}>
+                        {notes.slice(0, releaseNotesPreviewLength)}…
+                    </DiscogsValue>
+                ) : (
+                    <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
+                )}
                 <span className='muted'>Show full notes</span>
             </summary>
-            <p>{notes}</p>
+            <p>
+                {url ? <DiscogsValue url={url}>{notes}</DiscogsValue> : notes}
+            </p>
         </details>
     );
 }
@@ -341,6 +409,7 @@ export function CatalogReleases({
     const [savedDiscogs, setSavedDiscogs] = useState<
         {
             localId: string;
+            releaseId: string;
             release: DiscogsReleasePreview | null;
             status: string;
         }[]
@@ -394,9 +463,16 @@ export function CatalogReleases({
         details: releaseCardDetails(release),
         discogsUrl: discogsReleaseUrl(release.sourceIds?.discogs),
     }));
-    const displayedDiscogsReleaseIds = new Set(
-        discogsResults.map((release) => release.id),
+    const savedDiscogsReleaseIds = new Set(
+        savedDiscogs.map((item) => item.releaseId),
     );
+    const visibleDiscogsResults = discogsResults.filter(
+        (release) => !savedDiscogsReleaseIds.has(release.id),
+    );
+    const displayedDiscogsReleaseIds = new Set([
+        ...savedDiscogsReleaseIds,
+        ...visibleDiscogsResults.map((release) => release.id),
+    ]);
     const explicitlyLinkedReleases = linkedDiscogsReleases.filter(
         (release) => !displayedDiscogsReleaseIds.has(release.id),
     );
@@ -465,6 +541,7 @@ export function CatalogReleases({
                     .array(
                         z.object({
                             localId: z.uuid(),
+                            releaseId: z.string().regex(/^\d+$/u),
                             release: discogsReleasePreviewSchema.nullable(),
                             status: z.string(),
                         }),
@@ -953,7 +1030,14 @@ export function CatalogReleases({
                                     />
                                     <div className='release-card-content'>
                                         <div className='release-card-heading'>
-                                            <h3>{release.title}</h3>
+                                            <h3>
+                                                {catalogReleaseValue(
+                                                    release,
+                                                    'title',
+                                                    release.title,
+                                                    discogsUrl,
+                                                )}
+                                            </h3>
                                             <CatalogSourceMenu
                                                 label={`Release actions for ${release.title}`}
                                                 metadata={{
@@ -1049,31 +1133,62 @@ export function CatalogReleases({
                                             />
                                         </div>
                                         <p className='muted'>
-                                            {[
-                                                release.status,
-                                                releaseRegionName(
-                                                    release.country,
-                                                ),
-                                                release.date,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ') ||
+                                            {release.status &&
+                                                catalogReleaseValue(
+                                                    release,
+                                                    'status',
+                                                    release.status,
+                                                    discogsUrl,
+                                                )}
+                                            {release.status &&
+                                                (release.country ||
+                                                    release.date) &&
+                                                ' · '}
+                                            {release.country &&
+                                                catalogReleaseValue(
+                                                    release,
+                                                    'country',
+                                                    releaseRegionName(
+                                                        release.country,
+                                                    ),
+                                                    discogsUrl,
+                                                )}
+                                            {release.country &&
+                                                release.date &&
+                                                ' · '}
+                                            {release.date &&
+                                                catalogReleaseValue(
+                                                    release,
+                                                    'date',
+                                                    release.date,
+                                                    discogsUrl,
+                                                )}
+                                            {!release.status &&
+                                                !release.country &&
+                                                !release.date &&
                                                 'Catalog release'}
                                         </p>
-                                        <DisplayedDiscogsAttribution
-                                            sources={release.metadataSources}
-                                            fields={[
-                                                'title',
-                                                'status',
-                                                'date',
-                                                'country',
+                                        <p>
+                                            {[
                                                 'formats',
-                                                'formatDescriptions',
-                                                'notes',
-                                            ]}
-                                            url={discogsUrl}
-                                        />
-                                        <p>{releaseFormatSummary(release)}</p>
+                                                'vinylSizes',
+                                                'vinylCount',
+                                                'lpCount',
+                                            ].some(
+                                                (field) =>
+                                                    release.metadataSources?.[
+                                                        field
+                                                    ] === 'discogs',
+                                            ) ? (
+                                                <DiscogsValue url={discogsUrl}>
+                                                    {releaseFormatSummary(
+                                                        release,
+                                                    )}
+                                                </DiscogsValue>
+                                            ) : (
+                                                releaseFormatSummary(release)
+                                            )}
+                                        </p>
                                         {details.descriptions.map(
                                             (description, index) => (
                                                 <p
@@ -1081,22 +1196,39 @@ export function CatalogReleases({
                                                     key={`${index}-${description}`}
                                                 >
                                                     Original source format:{' '}
-                                                    {description}
+                                                    {catalogReleaseValue(
+                                                        release,
+                                                        'formatDescriptions',
+                                                        description,
+                                                        discogsUrl,
+                                                    )}
                                                 </p>
                                             ),
                                         )}
                                         {details.packaging.length > 0 && (
                                             <p>
                                                 Packaging:{' '}
-                                                {details.packaging.join(', ')}
+                                                {catalogReleaseValue(
+                                                    release,
+                                                    'formatDescriptions',
+                                                    details.packaging.join(
+                                                        ', ',
+                                                    ),
+                                                    discogsUrl,
+                                                )}
                                             </p>
                                         )}
                                         {details.editionSuggestions.length >
                                             0 && (
                                             <p>
                                                 Edition suggestions:{' '}
-                                                {details.editionSuggestions.join(
-                                                    ', ',
+                                                {catalogReleaseValue(
+                                                    release,
+                                                    'formatDescriptions',
+                                                    details.editionSuggestions.join(
+                                                        ', ',
+                                                    ),
+                                                    discogsUrl,
                                                 )}{' '}
                                                 (not assigned)
                                             </p>
@@ -1104,6 +1236,12 @@ export function CatalogReleases({
                                         {details.notes && (
                                             <ReleaseNotes
                                                 notes={details.notes}
+                                                url={
+                                                    release.metadataSources
+                                                        ?.notes === 'discogs'
+                                                        ? discogsUrl
+                                                        : undefined
+                                                }
                                             />
                                         )}
                                         {release.uncertain && (
@@ -1257,13 +1395,13 @@ export function CatalogReleases({
                                 ))}
                             </div>
                         )}
-                        {discogsResults.length > 0 && (
+                        {visibleDiscogsResults.length > 0 && (
                             <div
                                 className='release-catalog-list'
                                 role='list'
                                 aria-label='Discogs Release results'
                             >
-                                {discogsResults.map((release) => (
+                                {visibleDiscogsResults.map((release) => (
                                     <DiscogsReleaseCard
                                         key={release.id}
                                         release={release}

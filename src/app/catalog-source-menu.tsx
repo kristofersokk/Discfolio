@@ -134,9 +134,22 @@ export function MetadataDialog({
                                                               field}
                                                       </th>
                                                       <td>
-                                                          {formatMetadataValue(
-                                                              field,
-                                                              value,
+                                                          <span>
+                                                              {formatMetadataValue(
+                                                                  field,
+                                                                  value,
+                                                              )}
+                                                          </span>
+                                                          {source ===
+                                                              'discogs' && (
+                                                              <>
+                                                                  {' '}
+                                                                  <DiscogsAttribution
+                                                                      url={
+                                                                          discogsUrl
+                                                                      }
+                                                                  />
+                                                              </>
                                                           )}
                                                       </td>
                                                       <td>
@@ -159,17 +172,6 @@ export function MetadataDialog({
                                                                       Displayed
                                                                   </span>
                                                               </>
-                                                          )}
-                                                          {source ===
-                                                              'discogs' && (
-                                                              <span>
-                                                                  {' '}
-                                                                  <DiscogsAttribution
-                                                                      url={
-                                                                          discogsUrl
-                                                                      }
-                                                                  />
-                                                              </span>
                                                           )}
                                                       </td>
                                                   </tr>,

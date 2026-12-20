@@ -22,8 +22,8 @@ import { ArtistCredits } from '../../artist-credits';
 import { ArtistImage } from '../../artist-image';
 import {
     discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
 } from '../../discogs-attribution';
 import { isCardInteractiveTarget } from '../../card-navigation';
 import { readCatalogResponse } from '../../catalog-response';
@@ -711,24 +711,45 @@ export function ArtistDiscography({ id }: { id: string }) {
                                         }}
                                     >
                                         <strong>{album.title}</strong>
-                                    </Link>
-                                    <span className='muted block'>
-                                        <ArtistCredits
-                                            credits={album.credits}
-                                            fallback={album.artist}
-                                            currentArtistId={id}
-                                        />
-                                        {album.year ? ` · ${album.year}` : ''}
-                                    </span>
-                                    <DisplayedDiscogsAttribution
+                                    </Link>{' '}
+                                    <DisplayedDiscogsFieldAttribution
                                         sources={album.metadataSources}
-                                        fields={visibleAlbumFields(
-                                            Boolean(album.credits?.length),
-                                        )}
+                                        field='title'
                                         url={discogsAlbumUrl(
                                             album.sourceIds?.discogs,
                                         )}
                                     />
+                                    <span className='muted block'>
+                                        <DisplayedDiscogsValue
+                                            sources={album.metadataSources}
+                                            field={
+                                                album.credits?.length
+                                                    ? 'credits'
+                                                    : 'artist'
+                                            }
+                                            url={discogsAlbumUrl(
+                                                album.sourceIds?.discogs,
+                                            )}
+                                        >
+                                            <ArtistCredits
+                                                credits={album.credits}
+                                                fallback={album.artist}
+                                                currentArtistId={id}
+                                            />
+                                        </DisplayedDiscogsValue>
+                                        {album.year ? ' · ' : ''}
+                                        {album.year && (
+                                            <DisplayedDiscogsValue
+                                                sources={album.metadataSources}
+                                                field='year'
+                                                url={discogsAlbumUrl(
+                                                    album.sourceIds?.discogs,
+                                                )}
+                                            >
+                                                {album.year}
+                                            </DisplayedDiscogsValue>
+                                        )}
+                                    </span>
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,

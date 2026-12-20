@@ -211,6 +211,7 @@ test(
                                 ? [
                                       {
                                           localId: release(99, '').id,
+                                          releaseId: '555',
                                           release:
                                               offline ||
                                               discogsMissingCredentials
@@ -245,12 +246,32 @@ test(
                                     id: '555',
                                     title: 'Search-only pressing',
                                     artists: ['Artist'],
-                                    labels: [],
-                                    country: null,
-                                    date: null,
-                                    formats: [],
-                                    identifiers: [],
-                                    notes: null,
+                                    labels: [
+                                        {
+                                            name: 'Label',
+                                            catalogNumber: 'CAT-1',
+                                        },
+                                    ],
+                                    country: 'US',
+                                    date: '1998',
+                                    formats: [
+                                        {
+                                            name: 'Vinyl',
+                                            quantity: '1',
+                                            descriptions: [
+                                                '12 inch',
+                                                'Anniversary Edition',
+                                            ],
+                                        },
+                                    ],
+                                    identifiers: [
+                                        {
+                                            type: 'Barcode',
+                                            value: '123',
+                                            description: null,
+                                        },
+                                    ],
+                                    notes: 'Freshly discovered notes',
                                     resourceUrl:
                                         'https://www.discogs.com/release/555',
                                 },
@@ -471,8 +492,16 @@ test(
                             id,
                             title: 'Album',
                             artist: 'Artist',
-                            year: null,
+                            year: '1998',
                             credits: [],
+                            sourceIds: {
+                                discogs: 'https://www.discogs.com/master/77777',
+                            },
+                            metadataSources: {
+                                title: 'discogs',
+                                artist: 'discogs',
+                                year: 'discogs',
+                            },
                         },
                     });
                 } else if (
@@ -491,6 +520,19 @@ test(
                 }
             });
             await page.goto(`${base}/albums/${id}`);
+            const albumDetails = page.getByRole('region', {
+                name: 'Album details',
+            });
+            await albumDetails
+                .getByRole('link', { name: 'Data provided by Discogs.' })
+                .first()
+                .waitFor();
+            assert.equal(
+                await albumDetails
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .count(),
+                3,
+            );
             const section = page.getByRole('region', { name: 'Releases' });
             const editionsSection = page.getByRole('region', {
                 name: 'Editions',
@@ -522,8 +564,15 @@ test(
             assert.equal(
                 await discogsResults
                     .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .first()
                     .getAttribute('href'),
                 'https://www.discogs.com/release/555',
+            );
+            assert.equal(
+                await discogsResults
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .count(),
+                9,
             );
             await page.setViewportSize({ width: 320, height: 844 });
             const releaseTabs = section.getByRole('tablist', {
@@ -637,19 +686,13 @@ test(
                 )
                 .waitFor();
             await newestCard
-                .getByText(
-                    'Original source format: Vinyl, LP, Album, Limited Edition, Gatefold',
-                    { exact: true },
-                )
+                .getByText('Vinyl, LP, Album, Limited Edition, Gatefold', {
+                    exact: true,
+                })
                 .waitFor();
+            await newestCard.getByText('Gatefold', { exact: true }).waitFor();
             await newestCard
-                .getByText('Packaging: Gatefold', { exact: true })
-                .waitFor();
-            await newestCard
-                .getByText(
-                    'Edition suggestions: Limited Edition (not assigned)',
-                    { exact: true },
-                )
+                .getByText('Limited Edition', { exact: true })
                 .waitFor();
             assert.equal(
                 await newestCard.getByLabel('Edition').inputValue(),
@@ -658,8 +701,15 @@ test(
             assert.equal(
                 await newestCard
                     .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .first()
                     .getAttribute('href'),
                 'https://www.discogs.com/release/12345',
+            );
+            assert.equal(
+                await newestCard
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .count(),
+                4,
             );
             const notesDisclosure = newestCard.locator('details.release-notes');
             assert.equal(
@@ -680,6 +730,12 @@ test(
             await notesDisclosure
                 .getByText(discogsNotes, { exact: true })
                 .waitFor();
+            assert.equal(
+                await newestCard
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .count(),
+                5,
+            );
             await page.keyboard.press('Space');
             assert.equal(
                 await notesDisclosure.evaluate(
@@ -1015,6 +1071,7 @@ test(
             assert.equal(
                 await explicitlyLinked
                     .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .first()
                     .getAttribute('href'),
                 'https://www.discogs.com/release/777',
             );
@@ -1066,12 +1123,22 @@ test(
             await discogsResults
                 .getByRole('button', { name: 'Save to Library' })
                 .click();
-            await discogsResults
+            await section.getByText('Saved fresh pressing').waitFor();
+            const savedDiscogsResults = section.getByRole('list', {
+                name: 'Saved Discogs Releases',
+            });
+            await savedDiscogsResults
                 .getByRole('button', { name: 'Add to Wishlist' })
                 .click();
             assert.deepEqual(discogsSaves, ['555:library', '555:wishlist']);
-            await section.getByText('Saved fresh pressing').waitFor();
             await section.getByText('Fresh notes').waitFor();
+            assert.equal(
+                await section
+                    .getByRole('list', { name: 'Discogs Release results' })
+                    .getByRole('heading', { name: 'Search-only pressing' })
+                    .count(),
+                0,
+            );
             await page.reload();
             await section.getByText('Saved fresh pressing').waitFor();
             offline = true;

@@ -441,6 +441,14 @@ test(
             await releaseMetadata
                 .getByText('Discogs release', { exact: true })
                 .waitFor();
+            assert.equal(
+                await releaseMetadata
+                    .getByRole('row')
+                    .filter({ hasText: 'Discogs release' })
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
             await releaseMetadata
                 .getByText('Local inference', { exact: true })
                 .waitFor();

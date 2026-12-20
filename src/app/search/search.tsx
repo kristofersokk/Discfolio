@@ -12,8 +12,8 @@ import { AlbumArtwork } from '../album-artwork';
 import { ArtistCredits } from '../artist-credits';
 import {
     discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
 } from '../discogs-attribution';
 import { isCardInteractiveTarget } from '../card-navigation';
 import { useListAnimation } from '../list-animation';
@@ -540,23 +540,46 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
-                                        </Link>
-                                        <span className='muted block'>
-                                            <ArtistCredits
-                                                credits={item.credits}
-                                                fallback={item.artist}
-                                            />
-                                            {item.year ? ` · ${item.year}` : ''}
-                                        </span>
-                                        <DisplayedDiscogsAttribution
+                                        </Link>{' '}
+                                        <DisplayedDiscogsFieldAttribution
                                             sources={item.metadataSources}
-                                            fields={visibleAlbumFields(
-                                                Boolean(item.credits?.length),
-                                            )}
+                                            field='title'
                                             url={discogsAlbumUrl(
                                                 item.sourceIds?.discogs,
                                             )}
                                         />
+                                        <span className='muted block'>
+                                            <DisplayedDiscogsValue
+                                                sources={item.metadataSources}
+                                                field={
+                                                    item.credits?.length
+                                                        ? 'credits'
+                                                        : 'artist'
+                                                }
+                                                url={discogsAlbumUrl(
+                                                    item.sourceIds?.discogs,
+                                                )}
+                                            >
+                                                <ArtistCredits
+                                                    credits={item.credits}
+                                                    fallback={item.artist}
+                                                />
+                                            </DisplayedDiscogsValue>
+                                            {item.year ? ' · ' : ''}
+                                            {item.year && (
+                                                <DisplayedDiscogsValue
+                                                    sources={
+                                                        item.metadataSources
+                                                    }
+                                                    field='year'
+                                                    url={discogsAlbumUrl(
+                                                        item.sourceIds?.discogs,
+                                                    )}
+                                                >
+                                                    {item.year}
+                                                </DisplayedDiscogsValue>
+                                            )}
+                                        </span>
                                     </span>
                                 </div>
                             </li>

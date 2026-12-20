@@ -97,6 +97,7 @@ test('a Discogs Release can be saved to both lists without retaining provider me
                 await getSaved(new Request('http://localhost'), context)
             ).json();
             assert.equal(result[0].status, 'missing-credentials');
+            assert.equal(result[0].releaseId, '12345');
             assert.equal(result[0].release, null);
             process.env.DISCOGS_CONSUMER_KEY = 'test-key';
             process.env.DISCOGS_CONSUMER_SECRET = 'test-secret';

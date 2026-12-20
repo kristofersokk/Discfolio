@@ -34,8 +34,8 @@ import {
 import { MetadataDialog } from '../../catalog-source-menu';
 import {
     discogsAlbumUrl,
-    DisplayedDiscogsAttribution,
-    visibleAlbumFields,
+    DisplayedDiscogsFieldAttribution,
+    DisplayedDiscogsValue,
 } from '../../discogs-attribution';
 import { ArtistCredits } from '../../artist-credits';
 import { notifyError, useToasts } from '../../toasts';
@@ -819,21 +819,36 @@ export function EditionSelections({
                     revision={releaseRevision}
                 />
                 <div className='album-hero-content'>
-                    <h1>{album.title}</h1>
-                    <p className='muted'>
-                        <ArtistCredits
-                            credits={album.credits}
-                            fallback={album.artist}
+                    <h1>
+                        {album.title}{' '}
+                        <DisplayedDiscogsFieldAttribution
+                            sources={album.metadataSources}
+                            field='title'
+                            url={discogsAlbumUrl(album.sourceIds?.discogs)}
                         />
-                        {album.year ? ` · ${album.year}` : ''}
-                    </p>
-                    <DisplayedDiscogsAttribution
-                        sources={album.metadataSources}
-                        fields={visibleAlbumFields(
-                            Boolean(album.credits?.length),
+                    </h1>
+                    <p className='muted'>
+                        <DisplayedDiscogsValue
+                            sources={album.metadataSources}
+                            field={album.credits?.length ? 'credits' : 'artist'}
+                            url={discogsAlbumUrl(album.sourceIds?.discogs)}
+                        >
+                            <ArtistCredits
+                                credits={album.credits}
+                                fallback={album.artist}
+                            />
+                        </DisplayedDiscogsValue>
+                        {album.year ? ' · ' : ''}
+                        {album.year && (
+                            <DisplayedDiscogsValue
+                                sources={album.metadataSources}
+                                field='year'
+                                url={discogsAlbumUrl(album.sourceIds?.discogs)}
+                            >
+                                {album.year}
+                            </DisplayedDiscogsValue>
                         )}
-                        url={discogsAlbumUrl(album.sourceIds?.discogs)}
-                    />
+                    </p>
                     <div className='album-hero-actions'>
                         {action(
                             'library',
