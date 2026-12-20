@@ -1,6 +1,6 @@
 # 02: Refine the Discfolio experience
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

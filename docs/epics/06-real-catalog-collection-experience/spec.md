@@ -1,6 +1,6 @@
 # 06: Real catalog collection experience
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

@@ -13,6 +13,9 @@ holds only temporary local files, such as test databases.
 - Put each implementation issue in a separate numbered file at
   `docs/epics/<NN>-<feature-slug>/issues/<NN>-<slug>.md`, starting at `01`
   independently within each epic.
+- `docs/epics/map.md` lists every epic in implementation order with its
+  blockers and status. Add a row when creating an epic, and keep its status in
+  step with the spec's `Status:` line.
 - Every issue list has a `docs/epics/<NN>-<feature-slug>/map.md` linking its
   issues and recording their order, blockers, and status. Keep the map current.
 - Record triage state in a `Status:` line near the top of each issue or spec,
@@ -38,6 +41,12 @@ holds only temporary local files, such as test databases.
 6. Resolve the original issue only after these steps are complete.
 
 ## Wayfinding
+
+- To find the next spec to implement, use `docs/epics/map.md`: the first epic
+  that is `ready-for-agent` with every blocker `resolved`. Claim it by setting
+  `claimed` in the epic map and in the spec. Resolve it there too once it is
+  implemented and every CI check passes. When asked to implement several
+  specs, repeat until no epic is ready and unblocked.
 
 - The map is `docs/epics/<NN>-<feature-slug>/map.md`; child tickets are separate
   numbered files under its `issues/` directory. Identify a child by its epic

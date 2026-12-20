@@ -1,6 +1,6 @@
 # 05: Improve collection browsing and catalog inspection
 
-Status: needs-info
+Status: resolved
 
 ## Problem Statement
 

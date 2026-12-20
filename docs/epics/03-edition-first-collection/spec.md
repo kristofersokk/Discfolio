@@ -1,6 +1,6 @@
 # 03: Edition-first collection management
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

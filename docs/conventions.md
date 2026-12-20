@@ -26,6 +26,14 @@ expect contributors to perform, not checks that are all automated today.
   databases. See [ADR 0003](adr/0003-epics-as-local-markdown.md).
 - Number epic directories in creation order, starting at `01`, and keep their
   numbers stable. Number issues separately within each epic.
+- The [epic map](epics/map.md) lists every epic with its blockers and status,
+  so that an agent can implement several specs one after another. Keep it up
+  to date in the same change that causes the update:
+    - add a row when an epic is created;
+    - update the status when a spec is claimed, resolved or re-triaged, keeping
+      it the same as the spec's `Status:` line;
+    - update the blockers when they change;
+    - list open follow-up issues and remove them once they are resolved.
 - Every list of issues must have a map file linking its issues and recording
   their order, blockers, and status. Keep the map current as work progresses;
   follow the [issue tracker conventions](agents/issue-tracker.md) for its

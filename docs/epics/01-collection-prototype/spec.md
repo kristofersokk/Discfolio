@@ -1,6 +1,6 @@
 # 01: Album collection and wishlist prototype
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
