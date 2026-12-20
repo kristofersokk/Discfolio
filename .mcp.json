@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"apis-io": {
+			"type": "http",
+			"url": "https://apis.io/mcp"
+		}
+	}
+}
