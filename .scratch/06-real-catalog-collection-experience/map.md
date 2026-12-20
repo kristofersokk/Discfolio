@@ -60,4 +60,4 @@
 | [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved        |
 | [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | resolved        |
 | [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                       | 02, 05, 06, 07, 08 | resolved         |
-| [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)                               | 09                 | ready-for-agent   |
+| [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)               | 09                 | claimed           |

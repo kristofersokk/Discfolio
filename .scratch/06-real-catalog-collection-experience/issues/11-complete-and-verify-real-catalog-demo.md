@@ -9,7 +9,7 @@ as the scope and preserve the isolated, offline-first demo.
 
 **Blocked by:** 09.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## Broken or unfinished
 
