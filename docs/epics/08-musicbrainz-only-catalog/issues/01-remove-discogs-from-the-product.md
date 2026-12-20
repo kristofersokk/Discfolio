@@ -47,3 +47,9 @@
 - Checks: `npm run format:check`, `npm run lint`, `npm run typecheck`,
   `npm test` (110 of 110), `npm run build` and `npm run test:standalone`
   pass.
+- Later decision (user, during 02): the "Ambiguous match: confirm or correct
+  the edition." line is restored on Release cards. It comes from Edition
+  classification (the `uncertain` flag of non-Official MusicBrainz Releases),
+  not from cross-source matching, so story 7 does not cover it. The
+  Release-discovery browser test now expects the line on an uncertain
+  Release and still asserts that no Discogs text shows.

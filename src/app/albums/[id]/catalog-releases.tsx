@@ -503,6 +503,12 @@ export function CatalogReleases({
                                     {details.notes && (
                                         <ReleaseNotes notes={details.notes} />
                                     )}
+                                    {release.uncertain && (
+                                        <p className='muted'>
+                                            Ambiguous match: confirm or correct
+                                            the edition.
+                                        </p>
+                                    )}
                                     <label>
                                         Edition
                                         <select

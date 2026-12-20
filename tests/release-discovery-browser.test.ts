@@ -557,6 +557,17 @@ test(
                 )
                 .waitFor();
             assert.equal(
+                await newestCard.getByText(/Ambiguous match/u).count(),
+                0,
+            );
+            await section
+                .locator('.release-card')
+                .filter({ hasText: 'Album (Collector Edition)' })
+                .getByText('Ambiguous match: confirm or correct the edition.', {
+                    exact: true,
+                })
+                .waitFor();
+            assert.equal(
                 await newestCard.getByLabel('Edition').inputValue(),
                 'unclassified',
             );
@@ -953,10 +964,6 @@ test(
             await page.reload();
             await section.getByText('Cached release').waitFor();
             assert.equal(await page.getByText(/Discogs/u).count(), 0);
-            assert.equal(
-                await section.getByText(/Ambiguous match/u).count(),
-                0,
-            );
             assert.deepEqual(discogsRequests, []);
         } finally {
             await browser?.close();

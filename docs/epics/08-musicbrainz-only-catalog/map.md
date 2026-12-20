@@ -14,6 +14,11 @@
   `uncertain` flag for Edition classification but no longer show "Ambiguous
   match". Stored Discogs values still show as a "Discogs" origin in metadata
   tables, and old Discogs saves keep the title "Discogs Release", until 02.
+- The user chose to keep the "Ambiguous match: confirm or correct the
+  edition." line on Release cards: it comes from Edition classification of
+  non-Official MusicBrainz Releases, not cross-source matching. Story 7 refers
+  only to reconciliation flags. See the note in
+  [01's Answer](./issues/01-remove-discogs-from-the-product.md#answer).
 
 ## Issue order
 
