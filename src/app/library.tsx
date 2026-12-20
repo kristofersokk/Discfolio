@@ -8,12 +8,11 @@ import {
     ownedFormats,
     type SavedAlbum,
     type WishedAlbum,
-} from '../library/schemas';
+} from '@/library/schemas';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
 import {
-    discogsAlbumUrl,
     DisplayedDiscogsFieldAttribution,
     DisplayedDiscogsValue,
 } from './discogs-attribution';
@@ -30,7 +29,7 @@ import {
     filterAndSortCollectionEntries,
     serializeCollectionBrowseState,
     type CollectionBrowseState,
-} from '../library/collection-browsing';
+} from '@/library/collection-browsing';
 
 const collectionCache = new Map<
     'library' | 'wishlist',
@@ -307,9 +306,6 @@ export function Library({
                                         <DisplayedDiscogsFieldAttribution
                                             sources={album.metadataSources}
                                             field='title'
-                                            url={discogsAlbumUrl(
-                                                album.sourceIds?.discogs,
-                                            )}
                                         />
                                         <span className='muted block'>
                                             <DisplayedDiscogsValue
@@ -319,9 +315,6 @@ export function Library({
                                                         ? 'credits'
                                                         : 'artist'
                                                 }
-                                                url={discogsAlbumUrl(
-                                                    album.sourceIds?.discogs,
-                                                )}
                                             >
                                                 <ArtistCredits
                                                     credits={album.credits}
@@ -335,10 +328,6 @@ export function Library({
                                                         album.metadataSources
                                                     }
                                                     field='year'
-                                                    url={discogsAlbumUrl(
-                                                        album.sourceIds
-                                                            ?.discogs,
-                                                    )}
                                                 >
                                                     {album.year}
                                                 </DisplayedDiscogsValue>

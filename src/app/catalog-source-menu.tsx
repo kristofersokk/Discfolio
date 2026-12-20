@@ -3,7 +3,7 @@
 import { Menu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import { useRef, useState } from 'react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
     metadataSources,
     getDisplayedMetadataEntry,
@@ -11,23 +11,28 @@ import {
     sourceLabel,
     type MetadataValue,
     type MetadataValues,
-} from '../library/metadata';
-import { DiscogsAttribution } from './discogs-attribution';
+} from '@/library/metadata';
+import { DiscogsAttribution } from '@/app/discogs-attribution';
 
 export function CatalogSourceMenu({
     label,
     actions,
     metadata,
+    children,
+    disabled = false,
+    triggerRef,
 }: {
     label: string;
     actions: { label: string; href: string }[];
+    children?: ReactNode;
+    disabled?: boolean;
+    triggerRef?: ComponentProps<typeof Menu.Trigger>['ref'];
     metadata?: {
         title: string;
         values: MetadataValues;
         displayed?:
             | Readonly<Record<string, MetadataValue | undefined>>
             | undefined;
-        discogsUrl?: string | undefined;
     };
 }) {
     const [open, setOpen] = useState(false);
@@ -36,9 +41,10 @@ export function CatalogSourceMenu({
         <>
             <Menu.Root>
                 <Menu.Trigger
-                    ref={trigger}
+                    ref={triggerRef ?? trigger}
                     className='collection-menu-trigger'
                     aria-label={label}
+                    disabled={disabled}
                 >
                     <span aria-hidden='true'>⋯</span>
                 </Menu.Trigger>
@@ -50,6 +56,7 @@ export function CatalogSourceMenu({
                         sideOffset={6}
                     >
                         <Menu.Popup className='collection-menu'>
+                            {children}
                             {metadata && (
                                 <Menu.Item
                                     className='collection-menu-item'
@@ -92,7 +99,6 @@ export function MetadataDialog({
     finalFocus,
     title,
     values,
-    discogsUrl,
     displayed,
 }: {
     open: boolean;
@@ -100,7 +106,6 @@ export function MetadataDialog({
     finalFocus: ComponentProps<typeof Dialog.Popup>['finalFocus'];
     title: string;
     values: MetadataValues;
-    discogsUrl?: string | undefined;
     displayed?: Readonly<Record<string, MetadataValue | undefined>> | undefined;
 }) {
     return (
@@ -144,11 +149,7 @@ export function MetadataDialog({
                                                               'discogs' && (
                                                               <>
                                                                   {' '}
-                                                                  <DiscogsAttribution
-                                                                      url={
-                                                                          discogsUrl
-                                                                      }
-                                                                  />
+                                                                  <DiscogsAttribution />
                                                               </>
                                                           )}
                                                       </td>

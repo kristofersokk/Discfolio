@@ -4,37 +4,36 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import type { AlbumDetail, Artist } from '../../../catalog/musicbrainz';
-import { albumIdSchema } from '../../../catalog/schemas';
+import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     filterDiscography,
     sortDiscography,
     type DiscographySort,
-} from '../discography-utils';
-import { albumHref } from '../../album-navigation';
+} from '@/app/artists/discography-utils';
+import { albumHref } from '@/app/album-navigation';
 import {
     albumMetadataSchema,
     type SavedAlbum,
     type WishedAlbum,
-} from '../../../library/schemas';
-import { AlbumArtwork } from '../../album-artwork';
-import { ArtistCredits } from '../../artist-credits';
-import { ArtistImage } from '../../artist-image';
+} from '@/library/schemas';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistImage } from '@/app/artist-image';
 import {
-    discogsAlbumUrl,
     DisplayedDiscogsFieldAttribution,
     DisplayedDiscogsValue,
-} from '../../discogs-attribution';
-import { isCardInteractiveTarget } from '../../card-navigation';
-import { readCatalogResponse } from '../../catalog-response';
-import { useListAnimation } from '../../list-animation';
-import { CatalogSourceMenu } from '../../catalog-source-menu';
-import { musicBrainzUrl } from '../../catalog-actions';
+} from '@/app/discogs-attribution';
+import { isCardInteractiveTarget } from '@/app/card-navigation';
+import { readCatalogResponse } from '@/app/catalog-response';
+import { useListAnimation } from '@/app/list-animation';
+import { CatalogSourceMenu } from '@/app/catalog-source-menu';
+import { musicBrainzUrl } from '@/app/catalog-actions';
 import {
     readLibrary,
     readLibraryResponse,
     readWishlist,
-} from '../../library-response';
+} from '@/app/library-response';
 
 const artistSchema = z.object({
     id: albumIdSchema,
@@ -715,9 +714,6 @@ export function ArtistDiscography({ id }: { id: string }) {
                                     <DisplayedDiscogsFieldAttribution
                                         sources={album.metadataSources}
                                         field='title'
-                                        url={discogsAlbumUrl(
-                                            album.sourceIds?.discogs,
-                                        )}
                                     />
                                     <span className='muted block'>
                                         <DisplayedDiscogsValue
@@ -727,9 +723,6 @@ export function ArtistDiscography({ id }: { id: string }) {
                                                     ? 'credits'
                                                     : 'artist'
                                             }
-                                            url={discogsAlbumUrl(
-                                                album.sourceIds?.discogs,
-                                            )}
                                         >
                                             <ArtistCredits
                                                 credits={album.credits}
@@ -742,9 +735,6 @@ export function ArtistDiscography({ id }: { id: string }) {
                                             <DisplayedDiscogsValue
                                                 sources={album.metadataSources}
                                                 field='year'
-                                                url={discogsAlbumUrl(
-                                                    album.sourceIds?.discogs,
-                                                )}
                                             >
                                                 {album.year}
                                             </DisplayedDiscogsValue>

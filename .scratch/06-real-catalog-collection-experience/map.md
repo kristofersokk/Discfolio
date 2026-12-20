@@ -39,6 +39,9 @@
   resolved: concise Release summaries, original format text, separate
   Packaging and Edition suggestions, expandable notes, and Discogs-aware
   attribution ship in `e4fb1ad`.
+- [Ticket 09](./issues/09-replace-demo-with-a-verified-real-catalog.md) remains
+  blocked pending a verified real-catalog fixture and identity evidence; no
+  synthetic 100/50 collection is being added.
 - Ticket status and blockers are authoritative; start with the first open,
   unblocked, unclaimed ticket in issue order.
 

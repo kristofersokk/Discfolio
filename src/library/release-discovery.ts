@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { getAlbum } from '../catalog/musicbrainz.ts';
-import { createDatabaseConfig } from '../db/config.ts';
-import { AlbumEntity, ReleaseDiscoveryEntity } from '../db/entities.ts';
-import { listCatalogReleases } from './editions.ts';
-import { LibraryError } from './store.ts';
-import { newSavedAlbumData } from './metadata.ts';
+import { getAlbum } from '@/catalog/musicbrainz';
+import { createDatabaseConfig } from '@/db/config';
+import { AlbumEntity, ReleaseDiscoveryEntity } from '@/db/entities';
+import { listCatalogReleases } from '@/library/editions';
+import { LibraryError } from '@/library/store';
+import { newSavedAlbumData } from '@/library/metadata';
+import { reconcileSavedCrossSourceReleases } from '@/library/reconciliation';
 
 const FRESH_FOR = 30 * 24 * 60 * 60 * 1000;
 
@@ -96,6 +97,15 @@ export async function discoverReleasePage(
                 'Release discovery progress expired. Please start again.',
                 409,
             );
+        if (page.nextOffset === null && !incomplete) {
+            try {
+                await reconcileSavedCrossSourceReleases(albumId);
+            } catch {
+                console.error(
+                    'Cross-source Release reconciliation failed after catalog discovery.',
+                );
+            }
+        }
         return {
             ...page,
             incomplete,

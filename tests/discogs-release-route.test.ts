@@ -15,6 +15,8 @@ async function withCatalogs(
         route: () => Promise<Response>;
     }) => Promise<void>,
     credentials = true,
+    title = 'This Music May Contain Hope',
+    releaseId = 987654,
 ) {
     const previousKey = process.env.DISCOGS_CONSUMER_KEY;
     const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
@@ -39,7 +41,7 @@ async function withCatalogs(
             musicBrainzRequests.push(url.toString());
             return Response.json({
                 id: albumId,
-                title: 'This Music May Contain Hope',
+                title,
                 'primary-type': 'Album',
                 'first-release-date': '2025-04-25',
                 'artist-credit': [
@@ -67,16 +69,16 @@ async function withCatalogs(
                 },
                 results: [
                     {
-                        id: 987654,
+                        id: releaseId,
                         type: 'release',
-                        title: 'This Music May Contain Hope',
+                        title,
                     },
                 ],
             });
-        if (url.pathname === '/releases/987654')
+        if (url.pathname === `/releases/${releaseId}`)
             return Response.json({
-                id: 987654,
-                title: 'This Music May Contain Hope',
+                id: releaseId,
+                title,
                 artists: [{ name: 'Raye' }],
                 labels: [{ name: 'Human Re Sources', catno: 'HRS-001' }],
                 country: 'UK',
@@ -177,6 +179,23 @@ test('Discogs Release discovery returns validated transient details with attribu
                 ),
             );
         },
+    );
+});
+
+test('Discogs Release discovery reuses provider responses across route calls', async () => {
+    await withCatalogs(
+        async ({ requests, route }) => {
+            const first = await route();
+            assert.equal(first.status, 200);
+            assert.equal(requests.length, 2);
+
+            const second = await route();
+            assert.equal(second.status, 200);
+            assert.equal(requests.length, 2);
+        },
+        true,
+        'Unique Cache Probe Album',
+        456789,
     );
 });
 

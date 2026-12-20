@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { register } from 'tsx/esm/api';
+
+register();
 
 const { reconcileCrossSourceReleaseCandidates, editionAssignmentsConflict } =
     await import('../src/library/reconciliation.ts');
@@ -81,6 +84,31 @@ test('multiple or conflicting explicit links remain ambiguous', () => {
 
     assert.deepEqual(result.matches, []);
     assert.equal(result.ambiguous.length, 2);
+});
+
+test('a unique explicit link blocks heuristic fallback when its counterpart is unavailable', () => {
+    const candidate = {
+        albumId: '00000000-0000-4000-8000-000000000001',
+        labels: ['Example Records'],
+        catalogNumbers: ['EX 001'],
+        countries: ['US'],
+        dates: ['1999'],
+        formats: ['vinyl'],
+        barcodes: [],
+    };
+    const result = reconcileCrossSourceReleaseCandidates({
+        albumId: candidate.albumId,
+        left: [{ ...candidate, id: 'mb-release' }],
+        right: [{ ...candidate, id: 'saved-discogs-release' }],
+        explicitLinks: [
+            {
+                musicBrainzReleaseId: 'mb-release',
+                discogsReleaseId: 'not-saved-discogs-release',
+            },
+        ],
+    });
+
+    assert.deepEqual(result.matches, []);
 });
 
 test('heuristic matching normalizes labels and accepts partial dates and multiple values', () => {

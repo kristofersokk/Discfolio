@@ -117,8 +117,8 @@ test('a Discogs Release can be saved to both lists without retaining provider me
             result = await (
                 await getSaved(new Request('http://localhost'), context)
             ).json();
-            assert.equal(result[0].release, null);
-            assert.equal(result[0].status, 'permission');
+            assert.equal(result[0].release.title, 'Fresh title');
+            assert.equal(result[0].status, 'available');
             const cached = await (
                 await getReleases(new Request('http://localhost'), context)
             ).json();
@@ -139,6 +139,129 @@ test('a Discogs Release can be saved to both lists without retaining provider me
         await orm.close();
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
         else process.env.DISCFOLIO_CONFIG_DIR = previous;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('saving a Discogs Release reconciles only uniquely verified MusicBrainz links', async () => {
+    const directory = mkdtempSync(
+        join(process.cwd(), '.scratch', 'discogs-reconcile-save-'),
+    );
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const previousMusicBrainzUrl = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const previousFetch = globalThis.fetch;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    process.env.DISCFOLIO_MUSICBRAINZ_URL = 'https://musicbrainz.test/ws/2/';
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: { ...config.migrations, snapshot: false },
+    });
+    const firstMusicBrainzId = '00000000-0000-4000-8000-000000000002';
+    const secondMusicBrainzId = '00000000-0000-4000-8000-000000000003';
+    const discogsIds = ['12345', '67890'];
+    const verifiedRelationships: string[] = [];
+
+    try {
+        await orm.migrator.up();
+        const db = orm.em.getConnection();
+        await db.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            [albumId, 'Album', 'Artist', '[]'],
+        );
+        for (const [index, musicBrainzId] of [
+            firstMusicBrainzId,
+            secondMusicBrainzId,
+        ].entries()) {
+            await db.execute(
+                'insert into catalog_releases (id, album_id, title, formats, uncertain, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    `10000000-0000-4000-8000-00000000000${index + 1}`,
+                    albumId,
+                    'MusicBrainz Release',
+                    '[]',
+                    0,
+                    0,
+                    '{}',
+                    JSON.stringify({ musicbrainz: musicBrainzId }),
+                ],
+            );
+        }
+        globalThis.fetch = async (input) => {
+            const url = new URL(
+                input instanceof Request ? input.url : input.toString(),
+            );
+            assert.equal(url.origin, 'https://musicbrainz.test');
+            const musicBrainzId = url.pathname.split('/').at(-1);
+            assert.ok(musicBrainzId);
+            verifiedRelationships.push(musicBrainzId);
+            const releaseIds =
+                musicBrainzId === firstMusicBrainzId
+                    ? [discogsIds[0]]
+                    : [discogsIds[1], '99999'];
+            return Response.json({
+                id: musicBrainzId,
+                relations: releaseIds.map((releaseId) => ({
+                    'target-type': 'url',
+                    url: {
+                        resource: `https://www.discogs.com/release/${releaseId}`,
+                    },
+                })),
+            });
+        };
+        for (const [index, musicBrainzReleaseId] of [
+            firstMusicBrainzId,
+            secondMusicBrainzId,
+        ].entries()) {
+            const response = await POST(
+                new Request('http://localhost', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        list: 'library',
+                        releaseId: discogsIds[index],
+                        musicBrainzReleaseIds: [musicBrainzReleaseId],
+                    }),
+                }),
+                context,
+            );
+            assert.equal(response.status, 200, await response.clone().text());
+        }
+
+        assert.deepEqual(verifiedRelationships, [
+            firstMusicBrainzId,
+            secondMusicBrainzId,
+        ]);
+        const releases = await db.execute(
+            'select source_ids from catalog_releases order by id',
+        );
+        assert.equal(releases.length, 3);
+        const identities = releases.map((release) =>
+            JSON.parse(release.source_ids),
+        );
+        assert.ok(
+            identities.some(
+                (sourceIds) =>
+                    sourceIds.musicbrainz === firstMusicBrainzId &&
+                    sourceIds.discogs === discogsIds[0],
+            ),
+        );
+        assert.ok(
+            identities.some(
+                (sourceIds) => sourceIds.musicbrainz === secondMusicBrainzId,
+            ),
+        );
+        assert.ok(
+            identities.some((sourceIds) => sourceIds.discogs === discogsIds[1]),
+        );
+    } finally {
+        await orm.close();
+        globalThis.fetch = previousFetch;
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        if (previousMusicBrainzUrl === undefined)
+            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
+        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousMusicBrainzUrl;
         rmSync(directory, { recursive: true, force: true });
     }
 });

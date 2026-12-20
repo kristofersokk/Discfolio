@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { z } from 'zod';
 import { DiscogsCatalogError, getDiscogsRelease } from '@/catalog/discogs';
-import { getAlbum } from '@/catalog/musicbrainz';
+import {
+    getAlbum,
+    getDiscogsReleaseLinksFromMusicBrainz,
+} from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import {
@@ -12,6 +15,10 @@ import {
     WishlistSelectionEntity,
 } from '@/db/entities';
 import { newSavedAlbumData } from '@/library/metadata';
+import {
+    reconcileSavedCrossSourceReleases,
+    type ExplicitReleaseLink,
+} from '@/library/reconciliation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +26,7 @@ type Context = { params: Promise<{ id: string }> };
 const changeSchema = z.object({
     list: z.enum(['library', 'wishlist']),
     releaseId: z.string().regex(/^[1-9]\d{0,14}$/u),
+    musicBrainzReleaseIds: z.array(z.uuid()).max(5).optional(),
 });
 
 export async function GET(_request: Request, { params }: Context) {
@@ -35,22 +43,21 @@ export async function GET(_request: Request, { params }: Context) {
         const wishes = await em.find(WishlistSelectionEntity, {
             album: id.data,
         });
-        const selected = releases.filter(
-            (release) =>
-                release.sourceIds.discogs &&
+        const selected = releases.flatMap((release) => {
+            const discogsReleaseId = release.sourceIds.discogs;
+            return discogsReleaseId &&
                 (copies.some((copy) => copy.release?.id === release.id) ||
-                    wishes.some((wish) => wish.release?.id === release.id)),
-        );
+                    wishes.some((wish) => wish.release?.id === release.id))
+                ? [{ release, discogsReleaseId }]
+                : [];
+        });
         const results = [];
         for (const item of selected) {
             try {
-                const release = await getDiscogsRelease(
-                    item.sourceIds.discogs!,
-                    { cache: new Map() },
-                );
+                const release = await getDiscogsRelease(item.discogsReleaseId);
                 results.push({
-                    localId: item.id,
-                    releaseId: item.sourceIds.discogs,
+                    localId: item.release.id,
+                    releaseId: item.discogsReleaseId,
                     release: {
                         ...release,
                         id: String(release.id),
@@ -60,8 +67,8 @@ export async function GET(_request: Request, { params }: Context) {
                 });
             } catch (error) {
                 results.push({
-                    localId: item.id,
-                    releaseId: item.sourceIds.discogs,
+                    localId: item.release.id,
+                    releaseId: item.discogsReleaseId,
                     release: null,
                     status:
                         error instanceof DiscogsCatalogError
@@ -144,6 +151,44 @@ export async function POST(request: Request, { params }: Context) {
             }
             return release.id;
         });
+        const explicitLinks: ExplicitReleaseLink[] = [];
+        if (change.data.musicBrainzReleaseIds?.length) {
+            const releases = await orm.em.fork().find(CatalogReleaseEntity, {
+                album: id.data,
+            });
+            const savedMusicBrainzReleaseIds = new Set(
+                releases.flatMap((release) => {
+                    const sourceId = release.sourceIds.musicbrainz;
+                    return sourceId &&
+                        change.data.musicBrainzReleaseIds?.includes(sourceId)
+                        ? [sourceId]
+                        : [];
+                }),
+            );
+            for (const musicBrainzReleaseId of savedMusicBrainzReleaseIds) {
+                try {
+                    const links =
+                        await getDiscogsReleaseLinksFromMusicBrainz(
+                            musicBrainzReleaseId,
+                        );
+                    explicitLinks.push(
+                        ...links.releaseIds.map((discogsReleaseId) => ({
+                            musicBrainzReleaseId,
+                            discogsReleaseId,
+                        })),
+                    );
+                } catch {
+                    continue;
+                }
+            }
+        }
+        try {
+            await reconcileSavedCrossSourceReleases(id.data, explicitLinks);
+        } catch {
+            console.error(
+                'Cross-source Release reconciliation failed after save.',
+            );
+        }
         return Response.json(
             { releaseId },
             { headers: { 'Cache-Control': 'no-store' } },

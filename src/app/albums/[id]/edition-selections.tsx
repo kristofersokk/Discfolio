@@ -4,13 +4,8 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type {
-    ComponentProps,
-    FormEvent,
-    ReactNode,
-    SetStateAction,
-} from 'react';
-import type { Album } from '../../../catalog/musicbrainz';
+import type { FormEvent, SetStateAction } from 'react';
+import type { Album } from '@/catalog/musicbrainz';
 import {
     editionNameSchema,
     editionSelectionsChangeSchema,
@@ -23,72 +18,30 @@ import {
     type CatalogRelease,
     type NamedEdition,
     type OwnedFormat,
-} from '../../../library/schemas';
-import { requestCollectionCountRefresh } from '../../collection-counts';
-import { readLibraryResponse } from '../../library-response';
-import { AlbumArtwork } from '../../album-artwork';
+} from '@/library/schemas';
+import { requestCollectionCountRefresh } from '@/app/collection-counts';
+import { readLibraryResponse } from '@/app/library-response';
+import { AlbumArtwork } from '@/app/album-artwork';
 import {
     metadataValuesWithFallback,
     type MetadataValues,
-} from '../../../library/metadata';
-import { MetadataDialog } from '../../catalog-source-menu';
+} from '@/library/metadata';
+import { CatalogSourceMenu, MetadataDialog } from '@/app/catalog-source-menu';
 import {
     discogsAlbumUrl,
     DisplayedDiscogsFieldAttribution,
     DisplayedDiscogsValue,
-} from '../../discogs-attribution';
-import { ArtistCredits } from '../../artist-credits';
-import { notifyError, useToasts } from '../../toasts';
-import { compareReleases } from '../../../library/release-order';
+} from '@/app/discogs-attribution';
+import { ArtistCredits } from '@/app/artist-credits';
+import { notifyError, useToasts } from '@/app/toasts';
+import { compareReleases } from '@/library/release-order';
 import {
     albumRefreshMenuActions,
     editionReleases,
     musicBrainzUrl,
-} from '../../catalog-actions';
+} from '@/app/catalog-actions';
 
 type List = 'library' | 'wishlist';
-
-function ActionMenu({
-    label,
-    disabled,
-    triggerRef,
-    finalFocus,
-    children,
-}: {
-    label: string;
-    disabled: boolean;
-    triggerRef: ComponentProps<typeof Menu.Trigger>['ref'];
-    finalFocus: ComponentProps<typeof Menu.Popup>['finalFocus'];
-    children: ReactNode;
-}) {
-    return (
-        <Menu.Root>
-            <Menu.Trigger
-                ref={triggerRef}
-                className='collection-menu-trigger'
-                aria-label={label}
-                disabled={disabled}
-            >
-                <span aria-hidden='true'>⋯</span>
-            </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Positioner
-                    className='collection-menu-positioner'
-                    side='bottom'
-                    align='end'
-                    sideOffset={6}
-                >
-                    <Menu.Popup
-                        className='collection-menu'
-                        finalFocus={finalFocus}
-                    >
-                        {children}
-                    </Menu.Popup>
-                </Menu.Positioner>
-            </Menu.Portal>
-        </Menu.Root>
-    );
-}
 
 const releaseTabs: [string, string][] = [
     ['all', 'All'],
@@ -236,9 +189,9 @@ export function EditionSelections({
     const [busy, setBusy] = useState(false);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
-    const [savedReleases, setSavedReleases] = useState({
-        library: [] as string[],
-        wishlist: [] as string[],
+    const [savedReleases, setSavedReleases] = useState<Record<List, string[]>>({
+        library: [],
+        wishlist: [],
     });
     const [releaseCopyCounts, setReleaseCopyCounts] = useState<
         { releaseId: string; count: number }[]
@@ -272,6 +225,7 @@ export function EditionSelections({
         [album.title, catalogReleases],
     );
     const visibleDraft = addSuggestions(draft, suggestions);
+    const discogsAlbumPageUrl = discogsAlbumUrl(album.sourceIds?.discogs);
     const scopedDraft = visibleDraft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.name === scope);
@@ -824,14 +778,12 @@ export function EditionSelections({
                         <DisplayedDiscogsFieldAttribution
                             sources={album.metadataSources}
                             field='title'
-                            url={discogsAlbumUrl(album.sourceIds?.discogs)}
                         />
                     </h1>
                     <p className='muted'>
                         <DisplayedDiscogsValue
                             sources={album.metadataSources}
                             field={album.credits?.length ? 'credits' : 'artist'}
-                            url={discogsAlbumUrl(album.sourceIds?.discogs)}
                         >
                             <ArtistCredits
                                 credits={album.credits}
@@ -843,7 +795,6 @@ export function EditionSelections({
                             <DisplayedDiscogsValue
                                 sources={album.metadataSources}
                                 field='year'
-                                url={discogsAlbumUrl(album.sourceIds?.discogs)}
                             >
                                 {album.year}
                             </DisplayedDiscogsValue>
@@ -862,11 +813,26 @@ export function EditionSelections({
                             undefined,
                             true,
                         )}
-                        <ActionMenu
-                            triggerRef={albumActionsTrigger}
+                        <CatalogSourceMenu
                             label='Album actions'
-                            disabled={false}
-                            finalFocus={albumActionsTrigger}
+                            actions={[
+                                {
+                                    label: 'View Album in MusicBrainz',
+                                    href: musicBrainzUrl(
+                                        'release-group',
+                                        album.id,
+                                    ),
+                                },
+                                ...(discogsAlbumPageUrl
+                                    ? [
+                                          {
+                                              label: 'View Album in Discogs',
+                                              href: discogsAlbumPageUrl,
+                                          },
+                                      ]
+                                    : []),
+                            ]}
+                            triggerRef={albumActionsTrigger}
                         >
                             <Menu.Item
                                 className='collection-menu-item'
@@ -927,16 +893,7 @@ export function EditionSelections({
                                     {action.label}
                                 </Menu.Item>
                             ))}
-                            <Menu.LinkItem
-                                className='collection-menu-item'
-                                href={musicBrainzUrl('release-group', album.id)}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                                closeOnClick
-                            >
-                                View Album in MusicBrainz
-                            </Menu.LinkItem>
-                        </ActionMenu>
+                        </CatalogSourceMenu>
                     </div>
                 </div>
             </section>
@@ -955,7 +912,6 @@ export function EditionSelections({
                 open={showAlbumMetadata}
                 onOpenChange={setShowAlbumMetadata}
                 finalFocus={albumActionsTrigger}
-                discogsUrl={discogsAlbumUrl(album.sourceIds?.discogs)}
                 displayed={{
                     title: album.title,
                     ...(album.credits?.length
@@ -1054,7 +1010,7 @@ export function EditionSelections({
                                                 );
                                             },
                                         )}
-                                        <ActionMenu
+                                        <CatalogSourceMenu
                                             triggerRef={(
                                                 element: HTMLButtonElement | null,
                                             ) => {
@@ -1072,11 +1028,15 @@ export function EditionSelections({
                                             }}
                                             label={`${item.name ?? 'Standard'} Edition actions`}
                                             disabled={false}
-                                            finalFocus={() =>
-                                                editionMenuTriggers.current.get(
-                                                    item.name ?? 'standard',
-                                                ) ?? null
-                                            }
+                                            actions={associatedReleases.map(
+                                                (associatedRelease) => ({
+                                                    label: `View ${associatedRelease.title} in MusicBrainz`,
+                                                    href: musicBrainzUrl(
+                                                        'release',
+                                                        associatedRelease.id,
+                                                    ),
+                                                }),
+                                            )}
                                         >
                                             <Menu.Item
                                                 className='collection-menu-item'
@@ -1189,30 +1149,7 @@ export function EditionSelections({
                                                 Wishlist selections and exact
                                                 Releases
                                             </Menu.Item>
-                                            {associatedReleases.map(
-                                                (associatedRelease) => (
-                                                    <Menu.LinkItem
-                                                        key={
-                                                            associatedRelease.id
-                                                        }
-                                                        className='collection-menu-item'
-                                                        href={musicBrainzUrl(
-                                                            'release',
-                                                            associatedRelease.id,
-                                                        )}
-                                                        target='_blank'
-                                                        rel='noopener noreferrer'
-                                                        closeOnClick
-                                                    >
-                                                        View{' '}
-                                                        {
-                                                            associatedRelease.title
-                                                        }{' '}
-                                                        in MusicBrainz
-                                                    </Menu.LinkItem>
-                                                ),
-                                            )}
-                                        </ActionMenu>
+                                        </CatalogSourceMenu>
                                     </div>
                                 </article>
                             );

@@ -121,10 +121,9 @@ function catalogReleaseValue(
     release: CatalogRelease,
     field: string,
     value: ReactNode,
-    url: string | undefined,
 ) {
     return release.metadataSources?.[field] === 'discogs' ? (
-        <DiscogsValue url={url}>{value}</DiscogsValue>
+        <DiscogsValue>{value}</DiscogsValue>
     ) : (
         value
     );
@@ -154,7 +153,13 @@ function DiscogsReleaseCard({
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ releaseId: release.id, list }),
+                    body: JSON.stringify({
+                        releaseId: release.id,
+                        list,
+                        ...(musicBrainzReleaseIds.length > 0
+                            ? { musicBrainzReleaseIds }
+                            : {}),
+                    }),
                 },
             );
             await readLibraryResponse(response, 'Discogs Release');
@@ -176,6 +181,9 @@ function DiscogsReleaseCard({
     const relatedLinks = explicitLinks.filter((link) =>
         link.discogsReleaseIds.includes(release.id),
     );
+    const musicBrainzReleaseIds = [
+        ...new Set(relatedLinks.map((link) => link.musicBrainzReleaseId)),
+    ];
     const unambiguousLinks = relatedLinks.filter(
         (link) => !link.ambiguous && link.discogsReleaseIds.length === 1,
     );
@@ -206,21 +214,20 @@ function DiscogsReleaseCard({
             <div className='release-card-content'>
                 <div className='release-card-heading'>
                     <h3>{release.title}</h3>
-                    <DiscogsAttribution url={release.resourceUrl} />
+                    <DiscogsAttribution />
                     <CatalogSourceMenu
                         label={`Release actions for ${release.title}`}
                         metadata={{
                             title: 'Discogs Release metadata',
                             values,
                             displayed: fields,
-                            discogsUrl: release.resourceUrl,
                         }}
                         actions={actions}
                     />
                 </div>
                 {release.artists.length > 0 && (
                     <p className='muted'>
-                        <DiscogsValue url={release.resourceUrl}>
+                        <DiscogsValue>
                             {release.artists.join(', ')}
                         </DiscogsValue>
                     </p>
@@ -231,7 +238,7 @@ function DiscogsReleaseCard({
                             key={`${label.name}-${label.catalogNumber}-${index}`}
                         >
                             {index > 0 ? ', ' : ''}
-                            <DiscogsValue url={release.resourceUrl}>
+                            <DiscogsValue>
                                 {[label.name, label.catalogNumber]
                                     .filter(Boolean)
                                     .join(' · ')}
@@ -241,9 +248,7 @@ function DiscogsReleaseCard({
                     {release.country && (
                         <>
                             {release.labels.length > 0 ? ' · ' : ''}
-                            <DiscogsValue url={release.resourceUrl}>
-                                {release.country}
-                            </DiscogsValue>
+                            <DiscogsValue>{release.country}</DiscogsValue>
                         </>
                     )}
                     {release.date && (
@@ -251,23 +256,19 @@ function DiscogsReleaseCard({
                             {release.labels.length > 0 || release.country
                                 ? ' · '
                                 : ''}
-                            <DiscogsValue url={release.resourceUrl}>
-                                {release.date}
-                            </DiscogsValue>
+                            <DiscogsValue>{release.date}</DiscogsValue>
                         </>
                     )}
                 </p>
                 {formatDetails.map((format, index) => (
                     <p key={`${index}-${format}`}>
-                        <DiscogsValue url={release.resourceUrl}>
-                            {format}
-                        </DiscogsValue>
+                        <DiscogsValue>{format}</DiscogsValue>
                     </p>
                 ))}
                 {descriptors.editionSuggestions.length > 0 && (
                     <p>
                         Edition suggestions:{' '}
-                        <DiscogsValue url={release.resourceUrl}>
+                        <DiscogsValue>
                             {descriptors.editionSuggestions.join(', ')}
                         </DiscogsValue>{' '}
                         (not assigned)
@@ -281,7 +282,7 @@ function DiscogsReleaseCard({
                                 key={`${identifier.type}-${identifier.value}-${index}`}
                             >
                                 {index > 0 ? ', ' : ''}
-                                <DiscogsValue url={release.resourceUrl}>
+                                <DiscogsValue>
                                     {[identifier.type, identifier.value]
                                         .filter(Boolean)
                                         .join(': ')}
@@ -290,12 +291,7 @@ function DiscogsReleaseCard({
                         ))}
                     </p>
                 )}
-                {release.notes && (
-                    <ReleaseNotes
-                        notes={release.notes}
-                        url={release.resourceUrl}
-                    />
-                )}
+                {release.notes && <ReleaseNotes notes={release.notes} />}
                 <div>
                     <button
                         className='button secondary-button'
@@ -332,33 +328,23 @@ function DiscogsReleaseCard({
     );
 }
 
-function ReleaseNotes({
-    notes,
-    url,
-}: {
-    notes: string;
-    url?: string | undefined;
-}) {
+function ReleaseNotes({ notes }: { notes: string }) {
     if (notes.length <= releaseNotesPreviewLength)
         return (
             <p className='muted'>
-                {url ? <DiscogsValue url={url}>{notes}</DiscogsValue> : notes}
+                <DiscogsValue>{notes}</DiscogsValue>
             </p>
         );
     return (
         <details className='release-notes'>
             <summary>
-                {url ? (
-                    <DiscogsValue url={url}>
-                        {notes.slice(0, releaseNotesPreviewLength)}…
-                    </DiscogsValue>
-                ) : (
-                    <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
-                )}
+                <DiscogsValue>
+                    {notes.slice(0, releaseNotesPreviewLength)}…
+                </DiscogsValue>
                 <span className='muted'>Show full notes</span>
             </summary>
             <p>
-                {url ? <DiscogsValue url={url}>{notes}</DiscogsValue> : notes}
+                <DiscogsValue>{notes}</DiscogsValue>
             </p>
         </details>
     );
@@ -1035,7 +1021,6 @@ export function CatalogReleases({
                                                     release,
                                                     'title',
                                                     release.title,
-                                                    discogsUrl,
                                                 )}
                                             </h3>
                                             <CatalogSourceMenu
@@ -1072,7 +1057,6 @@ export function CatalogReleases({
                                                             notes: details.notes,
                                                         },
                                                     ),
-                                                    discogsUrl,
                                                     displayed: {
                                                         title: release.title,
                                                         status: release.status,
@@ -1138,7 +1122,6 @@ export function CatalogReleases({
                                                     release,
                                                     'status',
                                                     release.status,
-                                                    discogsUrl,
                                                 )}
                                             {release.status &&
                                                 (release.country ||
@@ -1151,7 +1134,6 @@ export function CatalogReleases({
                                                     releaseRegionName(
                                                         release.country,
                                                     ),
-                                                    discogsUrl,
                                                 )}
                                             {release.country &&
                                                 release.date &&
@@ -1161,7 +1143,6 @@ export function CatalogReleases({
                                                     release,
                                                     'date',
                                                     release.date,
-                                                    discogsUrl,
                                                 )}
                                             {!release.status &&
                                                 !release.country &&
@@ -1180,7 +1161,7 @@ export function CatalogReleases({
                                                         field
                                                     ] === 'discogs',
                                             ) ? (
-                                                <DiscogsValue url={discogsUrl}>
+                                                <DiscogsValue>
                                                     {releaseFormatSummary(
                                                         release,
                                                     )}
@@ -1200,7 +1181,6 @@ export function CatalogReleases({
                                                         release,
                                                         'formatDescriptions',
                                                         description,
-                                                        discogsUrl,
                                                     )}
                                                 </p>
                                             ),
@@ -1214,7 +1194,6 @@ export function CatalogReleases({
                                                     details.packaging.join(
                                                         ', ',
                                                     ),
-                                                    discogsUrl,
                                                 )}
                                             </p>
                                         )}
@@ -1228,7 +1207,6 @@ export function CatalogReleases({
                                                     details.editionSuggestions.join(
                                                         ', ',
                                                     ),
-                                                    discogsUrl,
                                                 )}{' '}
                                                 (not assigned)
                                             </p>
@@ -1236,12 +1214,6 @@ export function CatalogReleases({
                                         {details.notes && (
                                             <ReleaseNotes
                                                 notes={details.notes}
-                                                url={
-                                                    release.metadataSources
-                                                        ?.notes === 'discogs'
-                                                        ? discogsUrl
-                                                        : undefined
-                                                }
                                             />
                                         )}
                                         {release.uncertain && (

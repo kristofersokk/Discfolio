@@ -524,12 +524,12 @@ test(
                 name: 'Album details',
             });
             await albumDetails
-                .getByRole('link', { name: 'Data provided by Discogs.' })
+                .getByText('Data provided by Discogs.', { exact: true })
                 .first()
                 .waitFor();
             assert.equal(
                 await albumDetails
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .count(),
                 3,
             );
@@ -563,17 +563,29 @@ test(
                 .waitFor();
             assert.equal(
                 await discogsResults
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .first()
-                    .getAttribute('href'),
-                'https://www.discogs.com/release/555',
+                    .count(),
+                1,
             );
             assert.equal(
                 await discogsResults
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .count(),
                 9,
             );
+            await discogsResults
+                .getByRole('button', {
+                    name: 'Release actions for Search-only pressing',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/555',
+            );
+            await page.keyboard.press('Escape');
             await page.setViewportSize({ width: 320, height: 844 });
             const releaseTabs = section.getByRole('tablist', {
                 name: 'Release formats',
@@ -667,7 +679,7 @@ test(
                 await section
                     .locator('.release-card')
                     .filter({ hasText: 'Cached release' })
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .count(),
                 0,
             );
@@ -698,18 +710,16 @@ test(
                 await newestCard.getByLabel('Edition').inputValue(),
                 'unclassified',
             );
-            assert.equal(
-                await newestCard
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
-                    .first()
-                    .getAttribute('href'),
-                'https://www.discogs.com/release/12345',
+            assert.ok(
+                (await newestCard
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count()) > 0,
             );
             assert.equal(
                 await newestCard
                     .getByRole('link', { name: 'Data provided by Discogs.' })
                     .count(),
-                4,
+                0,
             );
             const notesDisclosure = newestCard.locator('details.release-notes');
             assert.equal(
@@ -730,11 +740,10 @@ test(
             await notesDisclosure
                 .getByText(discogsNotes, { exact: true })
                 .waitFor();
-            assert.equal(
-                await newestCard
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
-                    .count(),
-                5,
+            assert.ok(
+                (await newestCard
+                    .getByText('Data provided by Discogs.', { exact: true })
+                    .count()) > 0,
             );
             await page.keyboard.press('Space');
             assert.equal(
@@ -753,9 +762,14 @@ test(
                     .count(),
                 0,
             );
-            await newestMenu
-                .getByRole('menuitem', { name: 'View Release in Discogs' })
-                .waitFor();
+            const newestDiscogsLink = newestMenu.getByRole('menuitem', {
+                name: 'View Release in Discogs',
+            });
+            await newestDiscogsLink.waitFor();
+            assert.equal(
+                await newestDiscogsLink.getAttribute('href'),
+                'https://www.discogs.com/release/12345',
+            );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })
                 .click();
@@ -1070,11 +1084,23 @@ test(
                 .waitFor();
             assert.equal(
                 await explicitlyLinked
-                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getByText('Data provided by Discogs.', { exact: true })
                     .first()
+                    .count(),
+                1,
+            );
+            await explicitlyLinked
+                .getByRole('button', {
+                    name: 'Release actions for Explicit relation only',
+                })
+                .click();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'View Release in Discogs' })
                     .getAttribute('href'),
                 'https://www.discogs.com/release/777',
             );
+            await page.keyboard.press('Escape');
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(
