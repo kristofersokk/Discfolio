@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { discogsDataMaxAgeMs } from '../library/discogs-policy.ts';
+import { discogsDataMaxAgeMs } from '@/library/discogs-policy';
 
 const DISCOGS_API_URL = 'https://api.discogs.com/';
 const USER_AGENT =
     'Discfolio/0.1.0 (+https://github.com/kristofersokk/Discfolio)';
 const PAGE_SIZE = 50;
-const RELEASE_PAGE_SIZE = 5;
+const RELEASE_PAGE_SIZE = 50;
+const MAX_RELEASE_PAGE_SIZE = 100;
 const MAX_RELEASE_SEARCH_RESULTS = 10_000;
 const MAX_CACHE_ENTRIES = 200;
 export const MAX_RELEASE_SEARCH_PAGE = Math.ceil(
@@ -38,7 +39,7 @@ const releaseSearchResponseSchema = z
             page: z.number().int().positive(),
             pages: z.number().int().nonnegative(),
             items: z.number().int().nonnegative(),
-            per_page: z.literal(RELEASE_PAGE_SIZE),
+            per_page: z.number().int().positive().max(MAX_RELEASE_PAGE_SIZE),
             urls: z
                 .object({ next: z.string().url().nullable().optional() })
                 .nullable()
@@ -241,7 +242,7 @@ export class DiscogsRequestLimiter {
                 if (response.status === 429) {
                     this.providerObservedAt = this.now();
                     const retryAfter = retryAfterMilliseconds(response);
-                    if (retryAfter !== undefined) {
+                    if (retryAfter !== undefined && retryAfter <= 2_000) {
                         this.blockedUntil = Math.max(
                             this.blockedUntil,
                             this.providerObservedAt + retryAfter,
@@ -307,6 +308,7 @@ type RequestOptions = {
     limiter?: DiscogsRequestLimiter;
     sleepImpl?: (milliseconds: number) => Promise<void>;
     page?: number;
+    perPage?: number;
     nextUrl?: string;
     cache?: DiscogsCatalogCache;
     now?: () => number;
@@ -376,9 +378,10 @@ async function requestDiscogs(
 
         if (response.status === 429) {
             const delay = retryAfterMilliseconds(response);
-            if (attempt < 2 && delay !== undefined && delay <= 2_000) {
+            if (attempt < 2) {
                 await response.body?.cancel();
-                await sleepImpl(delay);
+                if (delay !== undefined && delay <= 2_000)
+                    await sleepImpl(delay);
                 continue;
             }
             throw new DiscogsCatalogError(
@@ -560,17 +563,29 @@ export async function searchDiscogsReleases(
             400,
         );
     const page = options.page ?? 1;
+    const perPage = options.perPage ?? RELEASE_PAGE_SIZE;
+    if (
+        !Number.isSafeInteger(perPage) ||
+        perPage < 1 ||
+        perPage > MAX_RELEASE_PAGE_SIZE
+    )
+        throw new DiscogsCatalogError('Invalid Discogs page size.', 400);
     if (
         !Number.isSafeInteger(page) ||
         page < 1 ||
-        page > MAX_RELEASE_SEARCH_PAGE
+        page > Math.ceil(MAX_RELEASE_SEARCH_RESULTS / perPage)
     )
         throw new DiscogsCatalogError('Invalid Discogs page.', 400);
     const { key, secret } = readCredentials();
     const now = options.now ?? Date.now;
     const cache = options.cache ?? responseCache;
     const url = options.nextUrl
-        ? validatedSearchUrl(options.nextUrl, 'request', parsedQuery.data)
+        ? validatedSearchUrl(
+              options.nextUrl,
+              'request',
+              parsedQuery.data,
+              perPage,
+          )
         : new URL('database/search', DISCOGS_API_URL);
     if (!options.nextUrl)
         url.search = new URLSearchParams({
@@ -578,7 +593,7 @@ export async function searchDiscogsReleases(
             release_title: parsedQuery.data.title,
             type: 'release',
             page: String(page),
-            per_page: String(RELEASE_PAGE_SIZE),
+            per_page: String(perPage),
         }).toString();
     const requestedPage = Number(url.searchParams.get('page'));
     if (
@@ -587,7 +602,7 @@ export async function searchDiscogsReleases(
         requestedPage !== page
     )
         throw new DiscogsCatalogError('Invalid Discogs page.', 400);
-    const cacheKey = `search:${parsedQuery.data.artist}:${parsedQuery.data.title}:${requestedPage}`;
+    const cacheKey = `search:${parsedQuery.data.artist}:${parsedQuery.data.title}:${perPage}:${requestedPage}`;
     const cached = cachedValue(cache, cacheKey, now(), releaseCacheValueSchema);
     if (cached) return cached;
 
@@ -616,6 +631,14 @@ export async function searchDiscogsReleases(
         );
     }
 
+    if (result.data.pagination.per_page !== perPage)
+        throw new DiscogsCatalogError(
+            'Discogs returned the wrong Release search page size.',
+            502,
+            undefined,
+            'malformed-response',
+        );
+
     if (result.data.pagination.page !== requestedPage)
         throw new DiscogsCatalogError(
             'Discogs returned the wrong Release search page.',
@@ -624,9 +647,7 @@ export async function searchDiscogsReleases(
             'malformed-response',
         );
     const pagination = result.data.pagination;
-    const pageLimit = Math.ceil(
-        MAX_RELEASE_SEARCH_RESULTS / pagination.per_page,
-    );
+    const pageLimit = Math.ceil(MAX_RELEASE_SEARCH_RESULTS / perPage);
     const capped =
         pagination.items > MAX_RELEASE_SEARCH_RESULTS ||
         pagination.pages >= pageLimit;
@@ -643,6 +664,7 @@ export async function searchDiscogsReleases(
                     pagination.urls.next,
                     'response',
                     parsedQuery.data,
+                    perPage,
                 ).toString()
               : (() => {
                     const fallback = new URL(url);
@@ -673,6 +695,7 @@ function validatedSearchUrl(
     value: string,
     origin: 'request' | 'response',
     query: { artist: string; title: string },
+    expectedPerPage: number,
 ): URL {
     let url: URL;
     try {
@@ -697,8 +720,9 @@ function validatedSearchUrl(
         url.searchParams.get('release_title') !== query.title ||
         !Number.isSafeInteger(page) ||
         page < 1 ||
-        page > MAX_RELEASE_SEARCH_PAGE ||
-        perPage !== RELEASE_PAGE_SIZE ||
+        page > Math.ceil(MAX_RELEASE_SEARCH_RESULTS / expectedPerPage) ||
+        perPage !== expectedPerPage ||
+        perPage > MAX_RELEASE_PAGE_SIZE ||
         url.searchParams.has('key') ||
         url.searchParams.has('secret') ||
         url.searchParams.has('token')

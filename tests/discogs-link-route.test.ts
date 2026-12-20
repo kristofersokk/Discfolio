@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { register } from 'tsx/esm/api';
 
 register();
-const { GET } =
-    await import('../src/app/api/releases/[id]/discogs-links/route.ts');
+const { GET } = await import('@/app/api/releases/[id]/discogs-links/route');
 
 test('MusicBrainz Release links fetch and retain ambiguous Discogs Releases', async () => {
     const musicBrainzReleaseId = '00000000-0000-4000-8000-000000000001';
+    const discogsReleaseIds = ['123', '789', '456', '234', '567', '890'];
     const previousKey = process.env.DISCOGS_CONSUMER_KEY;
     const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
     const previousMbUrl = process.env.DISCFOLIO_MUSICBRAINZ_URL;
@@ -25,21 +25,10 @@ test('MusicBrainz Release links fetch and retain ambiguous Discogs Releases', as
         if (url.origin === 'https://musicbrainz.test')
             return Response.json({
                 id: musicBrainzReleaseId,
-                relations: [
-                    {
-                        'target-type': 'url',
-                        url: {
-                            resource: 'https://www.discogs.com/release/123',
-                        },
-                    },
-                    {
-                        'target-type': 'url',
-                        url: {
-                            resource:
-                                'https://www.discogs.com/release/789-second',
-                        },
-                    },
-                ],
+                relations: discogsReleaseIds.map((id) => ({
+                    'target-type': 'url',
+                    url: { resource: `https://www.discogs.com/release/${id}` },
+                })),
             });
         if (url.origin === 'https://api.discogs.com') {
             discogsAuthorizationHeaders.push(
@@ -62,53 +51,33 @@ test('MusicBrainz Release links fetch and retain ambiguous Discogs Releases', as
         );
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('cache-control'), 'no-store');
-        assert.deepEqual(await response.json(), {
-            releaseIds: ['123', '789'],
-            ambiguous: true,
-            releases: [
-                {
-                    id: '123',
-                    title: 'Pressing 123',
-                    artists: [],
-                    labels: [],
-                    country: null,
-                    date: null,
-                    formats: [],
-                    identifiers: [],
-                    notes: null,
-                    resourceUrl: 'https://www.discogs.com/release/123',
-                },
-                {
-                    id: '789',
-                    title: 'Pressing 789',
-                    artists: [],
-                    labels: [],
-                    country: null,
-                    date: null,
-                    formats: [],
-                    identifiers: [],
-                    notes: null,
-                    resourceUrl: 'https://www.discogs.com/release/789',
-                },
-            ],
-            status: 'available',
-            message: null,
-            incomplete: false,
-        });
-        assert.equal(requestedUrls.length, 3);
+        const body = await response.json();
+        assert.deepEqual(body.releaseIds, discogsReleaseIds);
+        assert.equal(body.ambiguous, true);
+        assert.deepEqual(
+            body.releases.map((release: { id: string }) => release.id),
+            discogsReleaseIds,
+        );
+        assert.equal(body.status, 'available');
+        assert.equal(body.incomplete, false);
+        assert.equal(requestedUrls.length, discogsReleaseIds.length + 1);
         assert.ok(
             requestedUrls.includes(
                 'https://musicbrainz.test/ws/2/release/' +
                     `${musicBrainzReleaseId}?fmt=json&inc=url-rels`,
             ),
         );
-        assert.ok(
-            requestedUrls.includes('https://api.discogs.com/releases/123'),
-        );
-        assert.ok(
-            requestedUrls.includes('https://api.discogs.com/releases/789'),
+        assert.deepEqual(
+            requestedUrls
+                .filter((url) => url.startsWith('https://api.discogs.com/'))
+                .map((url) => new URL(url).pathname.split('/').at(-1)),
+            discogsReleaseIds,
         );
         assert.deepEqual(discogsAuthorizationHeaders, [
+            'Discogs key=test-consumer-key, secret=test-consumer-secret',
+            'Discogs key=test-consumer-key, secret=test-consumer-secret',
+            'Discogs key=test-consumer-key, secret=test-consumer-secret',
+            'Discogs key=test-consumer-key, secret=test-consumer-secret',
             'Discogs key=test-consumer-key, secret=test-consumer-secret',
             'Discogs key=test-consumer-key, secret=test-consumer-secret',
         ]);

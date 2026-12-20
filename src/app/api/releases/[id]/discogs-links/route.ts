@@ -1,22 +1,17 @@
-import {
-    DiscogsCatalogError,
-    getDiscogsRelease,
-} from '../../../../../catalog/discogs.ts';
+import { DiscogsCatalogError, getDiscogsRelease } from '@/catalog/discogs';
 import {
     CatalogError,
     getDiscogsReleaseLinksFromMusicBrainz,
-} from '../../../../../catalog/musicbrainz.ts';
+} from '@/catalog/musicbrainz';
 import {
     musicBrainzDiscogsLinksSchema,
     type MusicBrainzDiscogsLinks,
-} from '../../../../../library/schemas.ts';
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
+} from '@/library/schemas';
+import { albumIdSchema } from '@/catalog/schemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ id: string }> };
-const MAX_EXPLICIT_RELEASES = 5;
-
 export async function GET(
     _request: Request,
     { params }: Context,
@@ -30,15 +25,10 @@ export async function GET(
     try {
         const links = await getDiscogsReleaseLinksFromMusicBrainz(id.data);
         const releases = [];
-        let incomplete = links.releaseIds.length > MAX_EXPLICIT_RELEASES;
+        let incomplete = false;
         let status: MusicBrainzDiscogsLinks['status'] = 'available';
-        let message: string | null = incomplete
-            ? `Only the first ${MAX_EXPLICIT_RELEASES} linked Discogs Releases are shown.`
-            : null;
-        for (const releaseId of links.releaseIds.slice(
-            0,
-            MAX_EXPLICIT_RELEASES,
-        )) {
+        let message: string | null = null;
+        for (const releaseId of links.releaseIds) {
             try {
                 const release = await getDiscogsRelease(releaseId);
                 releases.push({

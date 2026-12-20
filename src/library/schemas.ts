@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { albumIdSchema } from '../catalog/schemas.ts';
+import { albumIdSchema } from '@/catalog/schemas';
 
 export const ownedFormatSchema = z.enum(['vinyl', 'cd', 'digital', 'cassette']);
 export type OwnedFormat = z.infer<typeof ownedFormatSchema>;

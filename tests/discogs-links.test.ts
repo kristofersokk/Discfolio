@@ -6,7 +6,7 @@ import { register } from 'tsx/esm/api';
 
 register();
 const { getDiscogsReleaseLinksFromMusicBrainz } =
-    await import('../src/catalog/musicbrainz.ts');
+    await import('@/catalog/musicbrainz');
 
 test('MusicBrainz Release URL relationships retain multiple explicit Discogs Release links', async () => {
     const releaseId = '00000000-0000-4000-8000-000000000001';

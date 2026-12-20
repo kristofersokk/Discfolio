@@ -132,6 +132,8 @@ Sources: [Authentication](https://www.discogs.com/developers#page:authentication
   `page` and `per_page`. Responses include a `Link` header and a JSON
   `pagination` object with page counts and URLs. Follow provider-supplied
   `next` URLs and track each source's page completion independently.
+- Discfolio Release search requests 50 items per page by default and never
+  exceeds the documented 100-item maximum.
 - The docs currently state a general limit of 60 requests per minute, with
   exceptions, tracked as a moving 60-second window. They may change this limit.
   Read `X-Discogs-Ratelimit`, `X-Discogs-Ratelimit-Used`, and

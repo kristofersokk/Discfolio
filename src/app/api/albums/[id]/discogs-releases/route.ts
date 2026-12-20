@@ -4,10 +4,10 @@ import {
     getDiscogsRelease,
     MAX_RELEASE_SEARCH_PAGE,
     searchDiscogsReleases,
-} from '../../../../../catalog/discogs.ts';
-import { getAlbum } from '../../../../../catalog/musicbrainz.ts';
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { discogsReleaseDiscoveryPageSchema } from '../../../../../library/schemas.ts';
+} from '@/catalog/discogs';
+import { getAlbum } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
+import { discogsReleaseDiscoveryPageSchema } from '@/library/schemas';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';

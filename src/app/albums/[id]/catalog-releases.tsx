@@ -15,29 +15,29 @@ import {
     type MusicBrainzDiscogsLinks,
     type NamedEdition,
     type OwnedFormat,
-} from '../../../library/schemas';
-import { readLibraryResponse } from '../../library-response';
-import { useListAnimation } from '../../list-animation';
-import { filterAndSortReleases } from '../../../library/release-order';
-import { releaseRegionName } from '../../../library/release-region';
+} from '@/library/schemas';
+import { readLibraryResponse } from '@/app/library-response';
+import { useListAnimation } from '@/app/list-animation';
+import { filterAndSortReleases } from '@/library/release-order';
+import { releaseRegionName } from '@/library/release-region';
 import {
     releaseFormatSummary,
     releaseFormatTextDetails,
-} from '../../../library/release-presentation';
-import { notifyError, useToasts } from '../../toasts';
-import { musicBrainzUrl } from '../../catalog-actions';
-import { CatalogSourceMenu } from '../../catalog-source-menu';
+} from '@/library/release-presentation';
+import { notifyError, useToasts } from '@/app/toasts';
+import { musicBrainzUrl } from '@/app/catalog-actions';
+import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
     getDisplayedMetadataEntry,
     mergeMetadataValues,
     metadataValuesWithFallback,
-} from '../../../library/metadata';
+} from '@/library/metadata';
 import {
     discogsReleaseUrl,
     DiscogsAttribution,
     DisplayedDiscogsAttribution,
-} from '../../discogs-attribution';
-import { discogsDataMaxAgeMs } from '../../../library/discogs-policy';
+} from '@/app/discogs-attribution';
+import { discogsDataMaxAgeMs } from '@/library/discogs-policy';
 import { ReleaseArtwork } from './release-artwork';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [

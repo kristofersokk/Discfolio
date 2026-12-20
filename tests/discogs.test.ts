@@ -9,7 +9,7 @@ const {
     DiscogsRequestLimiter,
     searchDiscogsArtists,
     searchDiscogsReleases,
-} = await import('../src/catalog/discogs.ts');
+} = await import('@/catalog/discogs');
 
 test('Discogs artist search authenticates and returns the Raye result', async () => {
     const previousKey = process.env.DISCOGS_CONSUMER_KEY;
@@ -130,11 +130,11 @@ test('Discogs release search requests pressing candidates with encoded query fie
                             page: requestedPage,
                             pages: 2,
                             items: 6,
-                            per_page: 5,
+                            per_page: 50,
                             ...(requestedPage === 1
                                 ? {
                                       urls: {
-                                          next: 'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=2&per_page=5',
+                                          next: 'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=2&per_page=50',
                                       },
                                   }
                                 : {}),
@@ -162,7 +162,7 @@ test('Discogs release search requests pressing candidates with encoded query fie
         assert.equal(page.pagination.nextPage, 2);
         assert.equal(
             page.pagination.nextUrl,
-            'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=2&per_page=5',
+            'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=2&per_page=50',
         );
         await searchDiscogsReleases(
             { artist: 'Raye & friends', title: 'This Music May Contain Hope' },
@@ -176,7 +176,7 @@ test('Discogs release search requests pressing candidates with encoded query fie
                             page: 2,
                             pages: 2,
                             items: 6,
-                            per_page: 5,
+                            per_page: 50,
                             urls: { next: null },
                         },
                         results: [],
@@ -189,7 +189,7 @@ test('Discogs release search requests pressing candidates with encoded query fie
         assert.equal(requestUrls.length, 2);
         assert.equal(
             requestUrls[0],
-            'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=1&per_page=5',
+            'https://api.discogs.com/database/search?artist=Raye+%26+friends&release_title=This+Music+May+Contain+Hope&type=release&page=1&per_page=50',
         );
         assert.equal(requestUrls[1], page.pagination.nextUrl);
         assert.equal(
@@ -209,6 +209,64 @@ test('Discogs release search requests pressing candidates with encoded query fie
     }
 });
 
+test('Discogs Release search accepts 100 results per page and rejects a larger page', async () => {
+    const previousKey = process.env.DISCOGS_CONSUMER_KEY;
+    const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
+    process.env.DISCOGS_CONSUMER_KEY = 'test-consumer-key';
+    process.env.DISCOGS_CONSUMER_SECRET = 'test-consumer-secret';
+    let requestUrl: URL | undefined;
+    let requestStarted = false;
+
+    try {
+        const page = await searchDiscogsReleases(
+            { artist: 'Raye', title: 'This Music May Contain Hope' },
+            {
+                perPage: 100,
+                cache: new Map(),
+                fetchImpl: async (input, init) => {
+                    requestStarted = true;
+                    requestUrl = new URL(new Request(input, init).url);
+                    return Response.json({
+                        pagination: {
+                            page: 1,
+                            pages: 1,
+                            items: 1,
+                            per_page: 100,
+                        },
+                        results: [],
+                    });
+                },
+            },
+        );
+
+        assert.equal(requestUrl?.searchParams.get('per_page'), '100');
+        assert.equal(page.pagination.perPage, 100);
+        requestStarted = false;
+        await assert.rejects(
+            searchDiscogsReleases(
+                { artist: 'Raye', title: 'This Music May Contain Hope' },
+                {
+                    perPage: 101,
+                    cache: new Map(),
+                    fetchImpl: async () => {
+                        requestStarted = true;
+                        return Response.json({});
+                    },
+                },
+            ),
+            (error: unknown) =>
+                error instanceof DiscogsCatalogError && error.status === 400,
+        );
+        assert.equal(requestStarted, false);
+    } finally {
+        if (previousKey === undefined) delete process.env.DISCOGS_CONSUMER_KEY;
+        else process.env.DISCOGS_CONSUMER_KEY = previousKey;
+        if (previousSecret === undefined)
+            delete process.env.DISCOGS_CONSUMER_SECRET;
+        else process.env.DISCOGS_CONSUMER_SECRET = previousSecret;
+    }
+});
+
 test('Discogs pagination rejects unrelated and credentialed URLs before fetching', async () => {
     const previousKey = process.env.DISCOGS_CONSUMER_KEY;
     const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
@@ -216,7 +274,7 @@ test('Discogs pagination rejects unrelated and credentialed URLs before fetching
     process.env.DISCOGS_CONSUMER_SECRET = 'test-consumer-secret';
     let requestStarted = false;
     const query =
-        'artist=Artist&release_title=Album&type=release&page=2&per_page=5';
+        'artist=Artist&release_title=Album&type=release&page=2&per_page=50';
 
     try {
         for (const nextUrl of [
@@ -370,7 +428,6 @@ test('expired Discogs details refresh on demand and are never served after refre
     const limiter = new DiscogsRequestLimiter({
         sleep: async () => undefined,
     });
-
     try {
         const fresh = await getDiscogsRelease('987654', {
             cache,
@@ -478,9 +535,15 @@ test('Discogs GET retries transient server failures but surfaces rate limiting',
     const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
     process.env.DISCOGS_CONSUMER_KEY = 'test-consumer-key';
     process.env.DISCOGS_CONSUMER_SECRET = 'test-consumer-secret';
+    let now = 0;
+    const waits: number[] = [];
     let requests = 0;
     const limiter = new DiscogsRequestLimiter({
-        sleep: async () => undefined,
+        now: () => now,
+        sleep: async (milliseconds) => {
+            waits.push(milliseconds);
+            now += milliseconds;
+        },
     });
 
     try {
@@ -499,7 +562,7 @@ test('Discogs GET retries transient server failures but surfaces rate limiting',
                             page: 1,
                             pages: 1,
                             items: 0,
-                            per_page: 5,
+                            per_page: 50,
                         },
                         results: [],
                     });
@@ -532,7 +595,8 @@ test('Discogs GET retries transient server failures but surfaces rate limiting',
                 error instanceof DiscogsCatalogError &&
                 error.reason === 'rate-limit',
         );
-        assert.equal(requests, 4);
+        assert.equal(requests, 6);
+        assert.deepEqual(waits, [60_000, 60_000]);
     } finally {
         if (previousKey === undefined) delete process.env.DISCOGS_CONSUMER_KEY;
         else process.env.DISCOGS_CONSUMER_KEY = previousKey;
@@ -579,7 +643,7 @@ test('Discogs GET waits for a short Retry-After before its bounded retry', async
                             page: 1,
                             pages: 1,
                             items: 0,
-                            per_page: 5,
+                            per_page: 50,
                             urls: { next: null },
                         },
                         results: [],
@@ -599,6 +663,65 @@ test('Discogs GET waits for a short Retry-After before its bounded retry', async
     }
 });
 
+test('Discogs GET retries after the local limiter recovers from a long Retry-After', async () => {
+    const previousKey = process.env.DISCOGS_CONSUMER_KEY;
+    const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
+    process.env.DISCOGS_CONSUMER_KEY = 'test-consumer-key';
+    process.env.DISCOGS_CONSUMER_SECRET = 'test-consumer-secret';
+    let now = 0;
+    let requests = 0;
+    const waits: number[] = [];
+    const limiter = new DiscogsRequestLimiter({
+        limit: 1,
+        windowMs: 1_000,
+        now: () => now,
+        sleep: async (milliseconds) => {
+            waits.push(milliseconds);
+            now += milliseconds;
+        },
+    });
+
+    try {
+        const page = await searchDiscogsReleases(
+            { artist: 'Retry artist', title: 'Retry title' },
+            {
+                limiter,
+                cache: new Map(),
+                now: () => now,
+                sleepImpl: async () => undefined,
+                fetchImpl: async () => {
+                    requests += 1;
+                    if (requests === 1)
+                        return new Response(null, {
+                            status: 429,
+                            headers: { 'Retry-After': '3' },
+                        });
+                    return Response.json({
+                        pagination: {
+                            page: 1,
+                            pages: 1,
+                            items: 0,
+                            per_page: 50,
+                            urls: { next: null },
+                        },
+                        results: [],
+                    });
+                },
+            },
+        );
+
+        assert.deepEqual(page.results, []);
+        assert.equal(requests, 2);
+        assert.deepEqual(waits, [1_000]);
+    } finally {
+        if (previousKey === undefined) delete process.env.DISCOGS_CONSUMER_KEY;
+        else process.env.DISCOGS_CONSUMER_KEY = previousKey;
+        if (previousSecret === undefined)
+            delete process.env.DISCOGS_CONSUMER_SECRET;
+        else process.env.DISCOGS_CONSUMER_SECRET = previousSecret;
+    }
+});
+
 test('Discogs search reports the 10,000-result ceiling as incomplete', async () => {
     const previousKey = process.env.DISCOGS_CONSUMER_KEY;
     const previousSecret = process.env.DISCOGS_CONSUMER_SECRET;
@@ -608,15 +731,15 @@ test('Discogs search reports the 10,000-result ceiling as incomplete', async () 
         const page = await searchDiscogsReleases(
             { artist: 'Capped artist', title: 'Capped title' },
             {
-                page: 2_000,
+                page: 200,
                 cache: new Map(),
                 fetchImpl: async () =>
                     Response.json({
                         pagination: {
-                            page: 2_000,
-                            pages: 2_000,
+                            page: 200,
+                            pages: 200,
                             items: 12_345,
-                            per_page: 5,
+                            per_page: 50,
                         },
                         results: [],
                     }),

@@ -14,8 +14,8 @@ import {
     type MetadataProvenance,
     type MetadataValues,
     type SourceIdentifiers,
-} from '../library/metadata.ts';
-import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
+} from '@/library/metadata';
+import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
 const USER_AGENT =

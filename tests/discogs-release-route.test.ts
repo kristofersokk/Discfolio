@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import { register } from 'tsx/esm/api';
 
 register();
-const { GET } =
-    await import('../src/app/api/albums/[id]/discogs-releases/route.ts');
+const { GET } = await import('@/app/api/albums/[id]/discogs-releases/route');
 
 const albumId = '00000000-0000-4000-8000-000000000001';
 
@@ -64,7 +63,7 @@ async function withCatalogs(
                     page: 1,
                     pages: 1,
                     items: 1,
-                    per_page: 5,
+                    per_page: 50,
                 },
                 results: [
                     {
