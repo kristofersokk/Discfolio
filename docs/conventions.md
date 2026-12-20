@@ -53,6 +53,10 @@ expect contributors to perform, not checks that are all automated today.
   existing spec by default. When the agreed work covers unrelated concerns
   that do not belong in a single spec, `/mattpocock-skills:to-spec` may create
   several specs, each in its own epic directory, without asking first.
+- `/mattpocock-skills:to-tickets` decides how to split or merge tickets and
+  their blocking edges on its own judgement, and publishes them without asking
+  for approval of the breakdown first. It still asks when a spec leaves a
+  product decision open.
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
 - A spec is implemented only when every check the CI workflow runs has been run
