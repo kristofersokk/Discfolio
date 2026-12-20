@@ -6,7 +6,7 @@
 
 **Blocked by:** None.
 
-**Status:** claimed
+**Status:** resolved
 
 - [ ] Authenticate server-side with the configured consumer credentials and a unique Discfolio User-Agent; keep secrets out of URLs, logs, source control, and client code.
 - [ ] Search candidate pressings through `GET /database/search?type=release`, then fetch full source data with `GET /releases/{release_id}`; do not treat masters as individual pressings.
@@ -52,3 +52,15 @@
   provider-confirmed guarantee and excludes user-specific and marketplace
   identifiers; ticket 10 must record any explicit conflict with the current
   terms. API response fields remain transient.
+
+## Answer
+
+- Implemented server-only Discogs Release discovery and detail enrichment with
+  controlled tests for authentication, validation, pagination, rate limits,
+  retries, explicit links, provenance, and missing credentials.
+- Integration commit: `1170469`.
+- Follow-up review fixes are integrated at `5e57d9d`; targeted
+  Release-discovery tests pass (20 tests).
+- Provider Release access and terms remain subject to ticket 10's live
+  verification boundary; no live credential request was performed.
+- Context pointer: epic 06 map Decisions-so-far and ticket 10 terms findings.

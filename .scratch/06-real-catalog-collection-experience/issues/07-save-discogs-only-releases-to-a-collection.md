@@ -6,7 +6,7 @@
 
 **Blocked by:** 06: Discover Discogs Releases safely.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Add clear Release and collection actions for Discogs-only Releases.
 - [ ] Retain the selected Discogs Release ID in the existing source-identity field under the documented public-catalog-ID assumption; do not add database schema or migration changes or fabricate a MusicBrainz identity.
