@@ -70,12 +70,19 @@ function commonsTitle(resource: string): string | null {
         )
             return null;
         const title = decodeURIComponent(url.pathname.slice('/wiki/'.length));
-        return title.length <= 255 && !/[\u0000-\u001f]/u.test(title)
+        return title.length <= 255 && !hasControlCharacter(title)
             ? title
             : null;
     } catch {
         return null;
     }
+}
+
+function hasControlCharacter(value: string): boolean {
+    for (let index = 0; index < value.length; index += 1) {
+        if (value.charCodeAt(index) <= 0x1f) return true;
+    }
+    return false;
 }
 
 async function imageBytes(response: Response): Promise<Buffer | null> {

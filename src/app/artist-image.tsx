@@ -15,10 +15,15 @@ const imageSchema = z.object({
 });
 
 export function ArtistImage({ id, name }: { id: string; name: string }) {
-    const [image, setImage] = useState<VerifiedArtistImage | null>(null);
+    // Remember which Artist the image belongs to, so a previous Artist's image
+    // is never shown while the next one loads.
+    const [loaded, setLoaded] = useState<{
+        id: string;
+        image: VerifiedArtistImage | null;
+    } | null>(null);
+    const image = loaded?.id === id ? loaded.image : null;
     useEffect(() => {
         const controller = new AbortController();
-        setImage(null);
         void fetch(`/api/artists/${encodeURIComponent(id)}/image`, {
             signal: controller.signal,
         })
@@ -28,7 +33,8 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
                 return result.success ? result.data : null;
             })
             .then((result) => {
-                if (!controller.signal.aborted) setImage(result);
+                if (!controller.signal.aborted)
+                    setLoaded({ id, image: result });
             })
             .catch(() => {});
         return () => controller.abort();
