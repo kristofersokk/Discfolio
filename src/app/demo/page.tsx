@@ -5,7 +5,7 @@ import {
     previewArtist,
     previewReleases,
     previewWishlistAlbums,
-} from '../../demo-mode/fixtures';
+} from '@/demo-mode/fixtures';
 
 const returnTo = encodeURIComponent('/demo');
 

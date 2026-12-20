@@ -49,9 +49,6 @@ export type PreviewRelease = {
 const ownedFormats: OwnedFormat[] = ['vinyl', 'cd', 'digital', 'cassette'];
 const rayeId = '8be564c3-dfba-440b-af8c-4ffbceeef45e';
 
-export const previewImage =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
-
 export const previewReleases: PreviewRelease[] = [
     {
         id: 'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
@@ -382,6 +379,33 @@ function parseFieldTerms(query: string, fields: string[]) {
     return [...terms];
 }
 
+function parsePlainTerms(query: string) {
+    const terms = new Set<string>();
+    for (const token of query.toLowerCase().split(/[\s()]+/u)) {
+        if (!token || token.includes(':')) continue;
+        const cleaned = token
+            .replace(/\*+$/u, '')
+            .replace(/\\(.)/gu, '$1')
+            .replace(/^"+|"+$/gu, '')
+            .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+            .trim();
+        if (
+            !cleaned ||
+            cleaned === 'and' ||
+            cleaned === 'or' ||
+            cleaned === 'not'
+        ) {
+            continue;
+        }
+        terms.add(cleaned);
+    }
+    return [...terms];
+}
+
+function allTerms(...groups: string[][]) {
+    return [...new Set(groups.flat())];
+}
+
 function page<T>(items: readonly T[], offset: number, limit: number): Paged<T> {
     const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
     const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : 25;
@@ -399,7 +423,10 @@ export function searchPreviewArtists(
     offset = 0,
     limit = 25,
 ): Paged<PreviewArtist> {
-    const terms = parseFieldTerms(query, ['artist', 'alias']);
+    const terms = allTerms(
+        parseFieldTerms(query, ['artist', 'alias']),
+        parsePlainTerms(query),
+    );
     const artists =
         terms.length === 0
             ? previewArtists
@@ -423,14 +450,17 @@ export function searchPreviewReleaseGroups(
 ): Paged<(typeof previewReleaseGroups)[number]> {
     const artistTerms = parseFieldTerms(query, ['artist']);
     const titleTerms = parseFieldTerms(query, ['releasegroup']);
+    const plainTerms = parsePlainTerms(query);
     const groups = previewReleaseGroups.filter((group) => {
         const artistValue = group['artist-credit']
             .map((credit) => credit.artist.name)
             .join(' ');
+        const combinedValue = `${group.title} ${artistValue}`;
         return (
             (artistTerms.length === 0 ||
                 matchTerms(artistValue, artistTerms)) &&
-            (titleTerms.length === 0 || matchTerms(group.title, titleTerms))
+            (titleTerms.length === 0 || matchTerms(group.title, titleTerms)) &&
+            (plainTerms.length === 0 || matchTerms(combinedValue, plainTerms))
         );
     });
     return page(groups, offset, limit);
@@ -462,6 +492,12 @@ export function searchPreviewReleases(
     offset = 0,
     limit = 25,
 ): Paged<PreviewRelease> {
+    const query = input.query ?? '';
+    const releaseTerms = parseFieldTerms(query, ['release']);
+    const releaseGroupTerms = parseFieldTerms(query, ['releasegroup']);
+    const artistTerms = parseFieldTerms(query, ['artist']);
+    const dateTerms = parseFieldTerms(query, ['date']);
+    const plainTerms = parsePlainTerms(query);
     let releases = previewReleases.slice();
     if (input.releaseGroupId)
         releases = releases.filter(
@@ -473,12 +509,41 @@ export function searchPreviewReleases(
             return album?.artistId === input.artistId;
         });
     }
-    if (input.query) {
-        const rgid = /(?:^|\s)rgid:([0-9a-f-]{36})(?:$|\s)/iu.exec(
-            input.query,
-        )?.[1];
+    if (query) {
+        const rgid = /(?:^|\s)rgid:([0-9a-f-]{36})(?:$|\s)/iu.exec(query)?.[1];
         if (rgid)
             releases = releases.filter((release) => release.albumId === rgid);
+    }
+    if (
+        releaseTerms.length > 0 ||
+        releaseGroupTerms.length > 0 ||
+        artistTerms.length > 0 ||
+        dateTerms.length > 0 ||
+        plainTerms.length > 0
+    ) {
+        releases = releases.filter((release) => {
+            const album = previewAlbumById.get(release.albumId.toLowerCase());
+            const albumTitle = album?.title ?? '';
+            const artistName = album?.artistName ?? '';
+            const date = release.date ?? '';
+            return (
+                (releaseTerms.length === 0 ||
+                    matchTerms(
+                        `${release.title} ${albumTitle}`,
+                        releaseTerms,
+                    )) &&
+                (releaseGroupTerms.length === 0 ||
+                    matchTerms(albumTitle, releaseGroupTerms)) &&
+                (artistTerms.length === 0 ||
+                    matchTerms(artistName, artistTerms)) &&
+                (dateTerms.length === 0 || matchTerms(date, dateTerms)) &&
+                (plainTerms.length === 0 ||
+                    matchTerms(
+                        `${release.title} ${albumTitle} ${artistName} ${date}`,
+                        plainTerms,
+                    ))
+            );
+        });
     }
     return page(releases, offset, limit);
 }
@@ -579,8 +644,8 @@ export function renderDemoVisualReviewTable() {
                 `Missing representative album fixture for ${release.albumId}.`,
             );
         const artwork = hasPreviewArtwork('release', release.id)
-            ? 'Available lazily'
-            : 'Missing placeholder';
+            ? 'Unverified in offline demo (404 placeholder)'
+            : 'Missing in source fixture (404 placeholder)';
         const source = `[MusicBrainz](${release.sourceUrl})`;
         return `| ${markdown(album.title)} | ${markdown(album.artistName)} | \`${release.id}\` | ${markdown(release.formats.join(' + '))} | ${markdown(row.characteristic)} | ${artwork} | ${markdown(`${row.sourceDetail}. ${source}`)} |`;
     });

@@ -52,6 +52,10 @@
   failures is tracked in
   [ticket 12](./issues/12-triage-validation-baseline-failures.md) with
   `Status: needs-triage`.
+- Demo verification debt for unverified Artist IDs and inability to verify
+  live artwork is tracked in
+  [ticket 13](./issues/13-triage-unverified-artist-ids-and-live-artwork.md)
+  with `Status: needs-triage`.
 - Ticket status and blockers are authoritative; start with the first open,
   unblocked, unclaimed ticket in issue order.
 
@@ -71,3 +75,4 @@
 | [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                         | 02, 05, 06, 07, 08 | resolved     |
 | [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)                                 | 09                 | resolved     |
 | [12: Triage validation baseline failures](./issues/12-triage-validation-baseline-failures.md)                                         | None               | needs-triage |
+| [13: Triage unverified Artist IDs and live artwork](./issues/13-triage-unverified-artist-ids-and-live-artwork.md)                     | None               | needs-triage |

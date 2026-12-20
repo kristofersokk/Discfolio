@@ -1,10 +1,32 @@
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../db/config.ts';
-import {
-    previewAlbums,
-    previewReleases,
-    previewWishlistAlbums,
-} from './fixtures.ts';
+
+type DbConfigModule = typeof import('@/db/config');
+type DemoFixturesModule = typeof import('@/demo-mode/fixtures');
+
+async function loadDbConfigModule(): Promise<DbConfigModule> {
+    try {
+        const configModulePath = '@/db/config.ts';
+        return await import(configModulePath);
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND')
+            throw error;
+        return await import('../db/config.ts');
+    }
+}
+
+async function loadDemoFixturesModule(): Promise<DemoFixturesModule> {
+    try {
+        return await import('@/demo-mode/fixtures');
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND')
+            throw error;
+        return await import('./fixtures.ts');
+    }
+}
+
+const { createDatabaseConfig } = await loadDbConfigModule();
+const { previewAlbums, previewReleases, previewWishlistAlbums } =
+    await loadDemoFixturesModule();
 
 function editionId(index: number) {
     return `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`;

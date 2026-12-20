@@ -3,6 +3,16 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
+import { z } from 'zod';
+
+const collectionAlbumSchema = z
+    .object({
+        id: z.uuid(),
+        title: z.string(),
+        artist: z.string(),
+    })
+    .passthrough();
+const collectionResponseSchema = z.array(collectionAlbumSchema);
 
 async function availablePort() {
     const server = createServer();
@@ -55,14 +65,36 @@ test(
             }
             if (Date.now() >= deadline)
                 throw new Error(`Demo mode did not become ready: ${output}`);
-            const library = (await fetch(`${url}/api/library`).then(
-                (response) => response.json(),
-            )) as unknown[];
-            const wishlist = (await fetch(`${url}/api/wishlist`).then(
-                (response) => response.json(),
-            )) as unknown[];
+            const library = collectionResponseSchema.parse(
+                await fetch(`${url}/api/library`).then((response) =>
+                    response.json(),
+                ),
+            );
+            const wishlist = collectionResponseSchema.parse(
+                await fetch(`${url}/api/wishlist`).then((response) =>
+                    response.json(),
+                ),
+            );
             assert.equal(library.length, 100);
             assert.equal(wishlist.length, 50);
+
+            const representativeReleaseArtwork = await fetch(
+                `${url}/api/releases/8a503784-648b-4638-98f6-6d3ba624d198/artwork`,
+            );
+            assert.equal(representativeReleaseArtwork.status, 404);
+            assert.equal(
+                representativeReleaseArtwork.headers.get('cache-control'),
+                'no-store',
+            );
+
+            const missingReleaseArtwork = await fetch(
+                `${url}/api/releases/ee45da69-b883-3949-9027-4052b9da0218/artwork`,
+            );
+            assert.equal(missingReleaseArtwork.status, 404);
+            assert.equal(
+                missingReleaseArtwork.headers.get('cache-control'),
+                'no-store',
+            );
         } finally {
             if (child.exitCode === null && child.signalCode === null)
                 child.kill('SIGTERM');

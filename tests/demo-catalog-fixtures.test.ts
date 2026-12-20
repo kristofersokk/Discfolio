@@ -90,6 +90,33 @@ test('demo artist and release-group responses filter to fixture matches', () => 
     );
 });
 
+test('demo plain-text search filters artists, Albums, and Releases', () => {
+    const artists = searchPreviewArtists('tom misch', 0, 25);
+    assert.deepEqual(
+        artists.items.map((artist) => artist.id),
+        ['fc3e8983-1f51-4c80-b2b5-146bf2162dc2'],
+    );
+
+    const albums = searchPreviewReleaseGroups('raye hope', 0, 25);
+    assert.deepEqual(
+        albums.items.map((group) => group.id),
+        ['ae1ff272-3682-4e39-8f9b-2a9eb30eddc3'],
+    );
+
+    const releases = searchPreviewReleases(
+        { query: 'full circle tom misch 2026' },
+        0,
+        25,
+    );
+    assert.deepEqual(
+        releases.items.map((release) => release.id).sort(),
+        [
+            '85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
+            '8a503784-648b-4638-98f6-6d3ba624d198',
+        ].sort(),
+    );
+});
+
 test('demo release responses filter by album and artist', () => {
     const byAlbum = searchPreviewReleases(
         {

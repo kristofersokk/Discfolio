@@ -3,22 +3,23 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
+import { tsImport } from 'tsx/esm/api';
+
+const root = process.cwd();
+const {
     browsePreviewReleaseGroupsByArtist,
     browsePreviewReleasesByArtist,
-    hasPreviewArtwork,
     previewArtistById,
-    previewImage,
     previewReleaseById,
     previewReleaseGroup,
     searchPreviewArtists,
     searchPreviewReleaseGroups,
     searchPreviewReleases,
-} from '../src/demo-mode/fixtures.ts';
-import { seedDemoDatabase } from '../src/demo-mode/seed.ts';
-
-const root = process.cwd();
-const pixel = Buffer.from(previewImage, 'base64');
+} = await tsImport('../src/demo-mode/fixtures.ts', import.meta.url);
+const { seedDemoDatabase } = await tsImport(
+    '../src/demo-mode/seed.ts',
+    import.meta.url,
+);
 
 async function listen(server) {
     await new Promise((resolve, reject) => {
@@ -90,20 +91,13 @@ function catalogResponse(request, response) {
             /^(release-group|release)\/([0-9a-f-]{36})\/front-250$/iu.exec(
                 artworkPath,
             );
-        if (
-            !artworkMatch ||
-            !hasPreviewArtwork(artworkMatch[1], artworkMatch[2])
-        ) {
+        if (!artworkMatch) {
             response.writeHead(404, { 'Cache-Control': 'no-store' });
             response.end();
             return;
         }
-        response.writeHead(200, {
-            'Cache-Control': 'public, max-age=60',
-            'Content-Length': pixel.length,
-            'Content-Type': 'image/png',
-        });
-        response.end(pixel);
+        response.writeHead(404, { 'Cache-Control': 'no-store' });
+        response.end();
         return;
     }
 
