@@ -1,8 +1,8 @@
 # Architecture
 
 This page describes what exists today, not a target architecture. Update it
-when the system changes; record significant rationale in the relevant
-documentation.
+when the system changes; record the rationale for significant decisions as
+[ADRs](adr/).
 
 ## Current system
 
@@ -41,7 +41,8 @@ documentation.
   IDs are stable and persistable. Discogs API details are fetched on demand and
   held only in the server's in-memory cache for at most six hours, not
   persisted with the collection. Unavailable details do not remove the saved
-  selection or fall back to stale provider data.
+  selection or fall back to stale provider data. See
+  [ADR 0005](adr/0005-discogs-ids-persisted-details-held-in-memory.md).
 - Cross-source Release reconciliation prefers unique explicit catalog links.
   Heuristic matches require the same Album, matching label and catalog number,
   at least one corroborating optional field, and a unique candidate on both

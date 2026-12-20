@@ -23,7 +23,7 @@ expect contributors to perform, not checks that are all automated today.
 - Epics live in `docs/epics/<NN>-<feature-slug>/`, each with its spec, map,
   and issues. This is their home; do not create epics under `.scratch/`,
   which is gitignored and reserved for temporary local files such as test
-  databases.
+  databases. See [ADR 0004](adr/0004-epics-as-local-markdown.md).
 - Number epic directories in creation order, starting at `01`, and keep their
   numbers stable. Number issues separately within each epic.
 - Every list of issues must have a map file linking its issues and recording
@@ -31,9 +31,11 @@ expect contributors to perform, not checks that are all automated today.
   follow the [issue tracker conventions](agents/issue-tracker.md) for its
   location and workflow.
 - When developing a new spec, identify lasting, reusable decisions and
-  propose updates to these conventions; record agreed decisions here and use
-  the glossary or relevant documentation as appropriate. Do not turn conventions
-  into a history of one-off feature details.
+  propose updates to these conventions. Record agreed working rules here,
+  record hard-to-reverse decisions and their reasons as [ADRs](adr/), and use
+  the glossary or relevant documentation as appropriate. When a rule here
+  follows from an ADR, keep the rule and link the ADR for the reason. Do not
+  turn conventions into a history of one-off feature details.
 - Use `/mattpocock-skills:grill-with-docs` for discussion and convention
   updates only, not for writing a spec or implementing it. The user invokes
   `/mattpocock-skills:to-spec`, `/mattpocock-skills:to-tickets`, and
@@ -106,7 +108,8 @@ These conventions apply when the planned integration is implemented.
   handle missing fields and incomplete pages without treating them as proof
   that data does not exist. Keep source values and user corrections separate,
   track provenance per field, and preserve legacy values with unknown
-  provenance rather than assuming they are safe to overwrite.
+  provenance rather than assuming they are safe to overwrite. See
+  [ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md).
 - Do not poll for metadata changes. Preserve local browsing and editing when
   the service is unavailable, and report failures and incomplete results
   clearly. Test integrations with controlled responses, not the live service.
