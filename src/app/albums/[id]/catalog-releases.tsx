@@ -5,10 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
     catalogReleaseSchema,
     catalogReleasePageSchema,
+    discogsReleaseDiscoveryPageSchema,
+    musicBrainzDiscogsLinksSchema,
     formatLabels,
     namedEditionSchema,
     ownedFormats,
     type CatalogRelease,
+    type DiscogsReleaseDiscoveryPage,
+    type MusicBrainzDiscogsLinks,
     type NamedEdition,
     type OwnedFormat,
 } from '../../../library/schemas';
@@ -25,12 +29,15 @@ import { musicBrainzUrl } from '../../catalog-actions';
 import { CatalogSourceMenu } from '../../catalog-source-menu';
 import {
     getDisplayedMetadataEntry,
+    mergeMetadataValues,
     metadataValuesWithFallback,
 } from '../../../library/metadata';
 import {
     discogsReleaseUrl,
+    DiscogsAttribution,
     DisplayedDiscogsAttribution,
 } from '../../discogs-attribution';
+import { discogsDataMaxAgeMs } from '../../../library/discogs-policy';
 import { ReleaseArtwork } from './release-artwork';
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
@@ -40,6 +47,62 @@ const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
 ];
 
 const releaseNotesPreviewLength = 220;
+type DiscogsReleasePreview = DiscogsReleaseDiscoveryPage['results'][number];
+type ExplicitDiscogsLink = {
+    musicBrainzReleaseId: string;
+    discogsReleaseIds: string[];
+    ambiguous: boolean;
+};
+
+async function requestDiscogsPage(
+    albumId: string,
+    page: number,
+    nextUrl: string | null,
+    signal?: AbortSignal,
+): Promise<DiscogsReleaseDiscoveryPage> {
+    const query = new URLSearchParams({ page: String(page) });
+    if (nextUrl) query.set('next', nextUrl);
+    const requestInit: RequestInit = signal ? { signal } : {};
+    const response = await fetch(
+        `/api/albums/${encodeURIComponent(albumId)}/discogs-releases?${query}`,
+        requestInit,
+    );
+    const body = await readLibraryResponse(response, 'Discogs Releases');
+    const parsed = discogsReleaseDiscoveryPageSchema.safeParse(body);
+    if (!parsed.success)
+        throw new Error(
+            'Discogs returned invalid Release results. Please retry.',
+        );
+    return parsed.data;
+}
+
+function discogsReleaseMetadata(release: DiscogsReleasePreview) {
+    const formats = release.formats.map((format) =>
+        [
+            format.name,
+            format.quantity ? `(${format.quantity})` : '',
+            ...format.descriptions,
+        ]
+            .filter(Boolean)
+            .join(', '),
+    );
+    return {
+        title: release.title,
+        artists: release.artists,
+        labels: release.labels.map((label) =>
+            [label.name, label.catalogNumber].filter(Boolean).join(' · '),
+        ),
+        country: release.country,
+        date: release.date,
+        formats,
+        identifiers: release.identifiers.map((identifier) =>
+            [identifier.type, identifier.value, identifier.description]
+                .filter(Boolean)
+                .join(' · '),
+        ),
+        notes: release.notes,
+    };
+}
 
 function releaseCardDetails(release: CatalogRelease) {
     const values = release.metadataValues ?? {};
@@ -48,6 +111,106 @@ function releaseCardDetails(release: CatalogRelease) {
         ...releaseFormatTextDetails(release.formatDescriptions),
         notes: typeof notesValue === 'string' ? notesValue : null,
     };
+}
+
+function DiscogsReleaseCard({
+    release,
+    explicitLinks,
+}: {
+    release: DiscogsReleasePreview;
+    explicitLinks: ExplicitDiscogsLink[];
+}) {
+    const relatedLinks = explicitLinks.filter((link) =>
+        link.discogsReleaseIds.includes(release.id),
+    );
+    const unambiguousLinks = relatedLinks.filter(
+        (link) => !link.ambiguous && link.discogsReleaseIds.length === 1,
+    );
+    const fields = discogsReleaseMetadata(release);
+    const values = mergeMetadataValues({}, fields, 'discogs');
+    const actions = [
+        { label: 'View Release in Discogs', href: release.resourceUrl },
+        ...unambiguousLinks.map((link) => ({
+            label: 'View linked Release in MusicBrainz',
+            href: musicBrainzUrl('release', link.musicBrainzReleaseId),
+        })),
+    ];
+    const formatDetails = release.formats.map((format) =>
+        [
+            format.name,
+            format.quantity ? `(${format.quantity})` : '',
+            ...format.descriptions,
+        ]
+            .filter(Boolean)
+            .join(', '),
+    );
+
+    return (
+        <article className='edition-editor release-card' role='listitem'>
+            <div className='release-card-content'>
+                <div className='release-card-heading'>
+                    <h3>{release.title}</h3>
+                    <CatalogSourceMenu
+                        label={`Release actions for ${release.title}`}
+                        metadata={{
+                            title: 'Discogs Release metadata',
+                            values,
+                            displayed: fields,
+                            discogsUrl: release.resourceUrl,
+                        }}
+                        actions={actions}
+                    />
+                </div>
+                <DiscogsAttribution url={release.resourceUrl} />
+                {release.artists.length > 0 && (
+                    <p className='muted'>{release.artists.join(', ')}</p>
+                )}
+                <p className='muted'>
+                    {[
+                        release.labels
+                            .map((label) =>
+                                [label.name, label.catalogNumber]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                            )
+                            .filter(Boolean)
+                            .join(', '),
+                        release.country,
+                        release.date,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </p>
+                {formatDetails.map((format, index) => (
+                    <p key={`${index}-${format}`}>{format}</p>
+                ))}
+                {release.identifiers.length > 0 && (
+                    <p className='muted'>
+                        Identifiers:{' '}
+                        {release.identifiers
+                            .map((identifier) =>
+                                [identifier.type, identifier.value]
+                                    .filter(Boolean)
+                                    .join(': '),
+                            )
+                            .join(', ')}
+                    </p>
+                )}
+                {release.notes && <ReleaseNotes notes={release.notes} />}
+                {relatedLinks.some((link) => link.ambiguous) && (
+                    <p className='muted' role='status'>
+                        Multiple explicit MusicBrainz Release links exist; none
+                        was selected.
+                    </p>
+                )}
+                {unambiguousLinks.length > 0 && (
+                    <p className='muted' role='status'>
+                        Explicit MusicBrainz Release relationship found.
+                    </p>
+                )}
+            </div>
+        </article>
+    );
 }
 
 function ReleaseNotes({ notes }: { notes: string }) {
@@ -92,6 +255,33 @@ export function CatalogReleases({
         standard: boolean;
     } | null>(null);
     const [incomplete, setIncomplete] = useState(true);
+    const [discogsResults, setDiscogsResults] = useState<
+        DiscogsReleasePreview[]
+    >([]);
+    const [discogsPagination, setDiscogsPagination] = useState<
+        DiscogsReleaseDiscoveryPage['pagination'] | null
+    >(null);
+    const [discogsStatus, setDiscogsStatus] =
+        useState<DiscogsReleaseDiscoveryPage['status']>('available');
+    const [discogsMessage, setDiscogsMessage] = useState<string | null>(null);
+    const [discogsIncomplete, setDiscogsIncomplete] = useState(false);
+    const [discogsLoading, setDiscogsLoading] = useState(true);
+    const [discogsLoadingMore, setDiscogsLoadingMore] = useState(false);
+    const [discogsAttempt, setDiscogsAttempt] = useState(0);
+    const [explicitLinks, setExplicitLinks] = useState<ExplicitDiscogsLink[]>(
+        [],
+    );
+    const [linkedDiscogsReleases, setLinkedDiscogsReleases] = useState<
+        (MusicBrainzDiscogsLinks['releases'][number] & {
+            musicBrainzReleaseId: string;
+        })[]
+    >([]);
+    const [explicitLinksMessage, setExplicitLinksMessage] = useState<
+        string | null
+    >(null);
+    const [explicitLinksError, setExplicitLinksError] = useState(false);
+    const musicBrainzLinksGeneration = useRef(0);
+    const checkedMusicBrainzLinks = useRef(new Set<string>());
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<'date' | 'title'>('date');
     const [format, setFormat] = useState<OwnedFormat | 'all' | 'unknown'>(
@@ -118,6 +308,20 @@ export function CatalogReleases({
         details: releaseCardDetails(release),
         discogsUrl: discogsReleaseUrl(release.sourceIds?.discogs),
     }));
+    const displayedDiscogsReleaseIds = new Set(
+        discogsResults.map((release) => release.id),
+    );
+    const explicitlyLinkedReleases = linkedDiscogsReleases.filter(
+        (release) => !displayedDiscogsReleaseIds.has(release.id),
+    );
+    const musicBrainzReleaseCount = releases.filter(
+        (release) => release.sourceIds?.musicbrainz,
+    ).length;
+    const explicitLinkStatusMessage =
+        explicitLinksMessage ??
+        (musicBrainzReleaseCount > 5
+            ? 'Explicit MusicBrainz link checks are limited to the first five Releases.'
+            : null);
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
     useEffect(() => onReleasesChanged(releases), [onReleasesChanged, releases]);
@@ -227,6 +431,175 @@ export function CatalogReleases({
         })();
         return () => controller.abort();
     }, [albumId, attempt, notify, onBusyChange, onChanged, refreshRequest]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const expiresAt = Date.now() + discogsDataMaxAgeMs;
+        let refreshScheduled = false;
+        const refreshIfExpired = () => {
+            if (refreshScheduled || Date.now() < expiresAt) return;
+            refreshScheduled = true;
+            setDiscogsAttempt((current) => current + 1);
+        };
+        const expirationTimer = window.setTimeout(
+            refreshIfExpired,
+            discogsDataMaxAgeMs,
+        );
+        window.addEventListener('focus', refreshIfExpired);
+        document.addEventListener('visibilitychange', refreshIfExpired);
+        void (async () => {
+            checkedMusicBrainzLinks.current.clear();
+            setDiscogsLoading(true);
+            setDiscogsResults([]);
+            setDiscogsPagination(null);
+            setDiscogsStatus('available');
+            setDiscogsMessage(null);
+            setDiscogsIncomplete(false);
+            setExplicitLinks([]);
+            setLinkedDiscogsReleases([]);
+            setExplicitLinksMessage(null);
+            setExplicitLinksError(false);
+            musicBrainzLinksGeneration.current += 1;
+            try {
+                const page = await requestDiscogsPage(
+                    albumId,
+                    1,
+                    null,
+                    controller.signal,
+                );
+                if (controller.signal.aborted) return;
+                setDiscogsResults(page.results);
+                setDiscogsPagination(page.pagination);
+                setDiscogsStatus(page.status);
+                setDiscogsMessage(page.message);
+                setDiscogsIncomplete(page.incomplete);
+            } catch (caught) {
+                if (controller.signal.aborted) return;
+                setDiscogsStatus('provider-failure');
+                setDiscogsMessage(
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Discogs Release discovery failed. Please retry.',
+                );
+                setDiscogsIncomplete(true);
+            } finally {
+                if (!controller.signal.aborted) setDiscogsLoading(false);
+            }
+        })();
+        return () => {
+            window.clearTimeout(expirationTimer);
+            window.removeEventListener('focus', refreshIfExpired);
+            document.removeEventListener('visibilitychange', refreshIfExpired);
+            controller.abort();
+        };
+    }, [albumId, discogsAttempt]);
+
+    useEffect(() => {
+        if (busy) return;
+        const generation = musicBrainzLinksGeneration.current;
+        const musicBrainzReleases = releases.filter(
+            (release) => release.sourceIds?.musicbrainz,
+        );
+        const candidates = musicBrainzReleases.slice(0, 5);
+        for (const release of candidates) {
+            const releaseId = release.sourceIds?.musicbrainz;
+            if (!releaseId || checkedMusicBrainzLinks.current.has(releaseId))
+                continue;
+            checkedMusicBrainzLinks.current.add(releaseId);
+            void fetch(
+                `/api/releases/${encodeURIComponent(releaseId)}/discogs-links`,
+            )
+                .then((response) =>
+                    readLibraryResponse(response, 'Release relationships'),
+                )
+                .then((body) => {
+                    const parsed =
+                        musicBrainzDiscogsLinksSchema.safeParse(body);
+                    if (
+                        !parsed.success ||
+                        generation !== musicBrainzLinksGeneration.current
+                    )
+                        return;
+                    setExplicitLinks((current) => [
+                        ...current.filter(
+                            (item) => item.musicBrainzReleaseId !== releaseId,
+                        ),
+                        {
+                            musicBrainzReleaseId: releaseId,
+                            discogsReleaseIds: parsed.data.releaseIds,
+                            ambiguous: parsed.data.ambiguous,
+                        },
+                    ]);
+                    setLinkedDiscogsReleases((current) => {
+                        const incoming = new Set(
+                            parsed.data.releases.map((item) => item.id),
+                        );
+                        return [
+                            ...current.filter((item) => !incoming.has(item.id)),
+                            ...parsed.data.releases.map((item) => ({
+                                ...item,
+                                musicBrainzReleaseId: releaseId,
+                            })),
+                        ];
+                    });
+                    if (parsed.data.message)
+                        setExplicitLinksMessage(parsed.data.message);
+                    else if (parsed.data.incomplete)
+                        setExplicitLinksMessage(
+                            'Explicit MusicBrainz Release details may be incomplete.',
+                        );
+                    if (parsed.data.status !== 'available')
+                        setExplicitLinksError(true);
+                })
+                .catch((caught: unknown) => {
+                    if (generation !== musicBrainzLinksGeneration.current)
+                        return;
+                    setExplicitLinksError(true);
+                    setExplicitLinksMessage(
+                        caught instanceof Error
+                            ? caught.message
+                            : 'MusicBrainz Release relationships are unavailable.',
+                    );
+                });
+        }
+    }, [busy, discogsAttempt, releases]);
+
+    async function loadMoreDiscogs() {
+        const pagination = discogsPagination;
+        if (!pagination?.nextPage || !pagination.nextUrl || discogsLoadingMore)
+            return;
+        setDiscogsLoadingMore(true);
+        try {
+            const page = await requestDiscogsPage(
+                albumId,
+                pagination.nextPage,
+                pagination.nextUrl,
+            );
+            setDiscogsResults((current) => {
+                const incoming = new Set(
+                    page.results.map((release) => release.id),
+                );
+                return [
+                    ...current.filter((release) => !incoming.has(release.id)),
+                    ...page.results,
+                ];
+            });
+            setDiscogsPagination(page.pagination);
+            setDiscogsStatus(page.status);
+            setDiscogsMessage(page.message);
+            setDiscogsIncomplete((current) => current || page.incomplete);
+        } catch (caught) {
+            setDiscogsStatus('provider-failure');
+            setDiscogsMessage(
+                caught instanceof Error
+                    ? caught.message
+                    : 'Discogs Release discovery failed. Please retry.',
+            );
+            setDiscogsIncomplete(true);
+        } finally {
+            setDiscogsLoadingMore(false);
+        }
+    }
 
     async function assign(
         releaseId: string,
@@ -585,6 +958,107 @@ export function CatalogReleases({
                             ),
                         )}
                     </div>
+                    <section
+                        className='release-catalog-list'
+                        aria-label='Discogs Release discovery'
+                        aria-busy={discogsLoading || discogsLoadingMore}
+                    >
+                        <h3>Discogs Releases</h3>
+                        {discogsLoading && (
+                            <p role='status'>Searching Discogs Releases...</p>
+                        )}
+                        {!discogsLoading && discogsStatus !== 'available' && (
+                            <div role='alert'>
+                                <p>
+                                    {discogsMessage ??
+                                        'Discogs Release discovery is unavailable.'}
+                                </p>
+                                <p className='muted'>
+                                    MusicBrainz Releases and your saved
+                                    collection remain available.
+                                </p>
+                            </div>
+                        )}
+                        {!discogsLoading &&
+                            discogsStatus === 'available' &&
+                            discogsResults.length === 0 && (
+                                <p className='muted' role='status'>
+                                    No Discogs Releases found for this Album.
+                                </p>
+                            )}
+                        {discogsPagination?.capped && (
+                            <p className='muted' role='status'>
+                                Discogs results may be incomplete. Search
+                                results are limited to the provider&apos;s first
+                                10,000 matches.
+                            </p>
+                        )}
+                        {explicitLinkStatusMessage && (
+                            <p
+                                className='muted'
+                                role={explicitLinksError ? 'alert' : 'status'}
+                            >
+                                {explicitLinkStatusMessage}
+                            </p>
+                        )}
+                        {explicitlyLinkedReleases.length > 0 && (
+                            <div
+                                className='release-catalog-list'
+                                role='list'
+                                aria-label='Explicitly linked Discogs Releases'
+                            >
+                                {explicitlyLinkedReleases.map((release) => (
+                                    <DiscogsReleaseCard
+                                        key={`${release.musicBrainzReleaseId}-${release.id}`}
+                                        release={release}
+                                        explicitLinks={explicitLinks}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        {discogsResults.length > 0 && (
+                            <div
+                                className='release-catalog-list'
+                                role='list'
+                                aria-label='Discogs Release results'
+                            >
+                                {discogsResults.map((release) => (
+                                    <DiscogsReleaseCard
+                                        key={release.id}
+                                        release={release}
+                                        explicitLinks={explicitLinks}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        {discogsPagination?.nextPage &&
+                            discogsPagination.nextUrl && (
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    disabled={discogsLoadingMore}
+                                    onClick={() => void loadMoreDiscogs()}
+                                >
+                                    {discogsLoadingMore
+                                        ? 'Loading Discogs Releases...'
+                                        : 'Load more Discogs Releases'}
+                                </button>
+                            )}
+                        {(discogsIncomplete ||
+                            discogsStatus !== 'available' ||
+                            explicitLinksError) && (
+                            <button
+                                type='button'
+                                className='button secondary-button'
+                                disabled={discogsLoading}
+                                onClick={() =>
+                                    setDiscogsAttempt((current) => current + 1)
+                                }
+                            >
+                                Retry Discogs search
+                            </button>
+                        )}
+                    </section>
                 </Tabs.Panel>
             </Tabs.Root>
             {busy && (

@@ -651,6 +651,57 @@ export async function getAlbum(id: string): Promise<AlbumDetail> {
     return (await getAlbumForRefresh(id)).album;
 }
 
+export async function getDiscogsReleaseLinksFromMusicBrainz(
+    id: string,
+): Promise<{ releaseIds: string[]; ambiguous: boolean }> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success)
+        throw new CatalogError('Invalid MusicBrainz Release ID.', 400);
+    const value = await request(
+        `release/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json', inc: 'url-rels' }),
+    );
+    if (
+        !record(value) ||
+        typeof value.id !== 'string' ||
+        value.id.toLowerCase() !== parsed.data ||
+        !Array.isArray(value.relations)
+    )
+        throw new CatalogError(
+            'MusicBrainz returned invalid Release relationships.',
+            502,
+        );
+
+    const releaseIds = new Set<string>();
+    for (const relation of value.relations) {
+        if (
+            !record(relation) ||
+            relation['target-type'] !== 'url' ||
+            !record(relation.url) ||
+            typeof relation.url.resource !== 'string'
+        )
+            continue;
+        try {
+            const url = new URL(relation.url.resource);
+            const match = /^\/release\/(\d+)(?:-[^/]+)?\/?$/u.exec(
+                url.pathname,
+            );
+            if (
+                url.protocol === 'https:' &&
+                (url.hostname === 'discogs.com' ||
+                    url.hostname === 'www.discogs.com') &&
+                match?.[1]
+            )
+                releaseIds.add(match[1]);
+        } catch {
+            continue;
+        }
+    }
+
+    const ids = [...releaseIds];
+    return { releaseIds: ids, ambiguous: ids.length > 1 };
+}
+
 export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
     const parsed = artistSearchSchema.safeParse(input);
     if (!parsed.success)

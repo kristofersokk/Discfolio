@@ -90,6 +90,14 @@ test(
                 uncertain: false,
                 editionId: null,
                 standard: true,
+                ...(number === 10
+                    ? {
+                          sourceIds: {
+                              musicbrainz:
+                                  '00000000-0000-4000-8000-000000000010',
+                          },
+                      }
+                    : {}),
             });
             const discogsNotes =
                 'This pressing includes a printed inner sleeve and a distinctive label variant. '.repeat(
@@ -132,7 +140,32 @@ test(
             await page.route('**/api/**', async (route) => {
                 const request = route.request();
                 const url = new URL(request.url());
-                if (url.pathname.includes('/api/releases/')) {
+                if (url.pathname.endsWith('/discogs-links')) {
+                    await route.fulfill({
+                        json: {
+                            releaseIds: ['777'],
+                            ambiguous: false,
+                            releases: [
+                                {
+                                    id: '777',
+                                    title: 'Explicit relation only',
+                                    artists: ['Artist'],
+                                    labels: [],
+                                    country: null,
+                                    date: null,
+                                    formats: [],
+                                    identifiers: [],
+                                    notes: null,
+                                    resourceUrl:
+                                        'https://www.discogs.com/release/777',
+                                },
+                            ],
+                            status: 'available',
+                            message: null,
+                            incomplete: false,
+                        },
+                    });
+                } else if (url.pathname.includes('/api/releases/')) {
                     if (exactArtworkMode === 'failed')
                         await route.fulfill({ status: 503 });
                     else if (exactArtworkMode === 'found')
@@ -163,6 +196,36 @@ test(
                             ),
                         });
                     } else await route.fulfill({ status: 404 });
+                } else if (url.pathname.endsWith('/discogs-releases')) {
+                    await route.fulfill({
+                        json: {
+                            results: [
+                                {
+                                    id: '555',
+                                    title: 'Search-only pressing',
+                                    artists: ['Artist'],
+                                    labels: [],
+                                    country: null,
+                                    date: null,
+                                    formats: [],
+                                    identifiers: [],
+                                    notes: null,
+                                    resourceUrl:
+                                        'https://www.discogs.com/release/555',
+                                },
+                            ],
+                            pagination: {
+                                page: 1,
+                                items: 1,
+                                nextPage: null,
+                                nextUrl: null,
+                                capped: false,
+                            },
+                            status: 'available',
+                            message: null,
+                            incomplete: false,
+                        },
+                    });
                 } else if (url.pathname.endsWith('/releases')) {
                     if (offline) {
                         if (request.method() === 'GET')
@@ -406,7 +469,21 @@ test(
             await standardCard
                 .locator('img.album-art-image:not(.album-art-preload)')
                 .waitFor({ timeout: 5000 });
-            await section.getByRole('heading', { name: 'Releases' }).waitFor();
+            await section
+                .getByRole('heading', { name: 'Releases', exact: true })
+                .waitFor();
+            const discogsResults = section.getByRole('list', {
+                name: 'Discogs Release results',
+            });
+            await discogsResults
+                .getByRole('heading', { name: 'Search-only pressing' })
+                .waitFor();
+            assert.equal(
+                await discogsResults
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/555',
+            );
             await page.setViewportSize({ width: 320, height: 844 });
             const releaseTabs = section.getByRole('tablist', {
                 name: 'Release formats',
@@ -478,6 +555,8 @@ test(
                         .allTextContents()
                 ).filter(
                     (title) =>
+                        title !== 'Explicit relation only' &&
+                        title !== 'Search-only pressing' &&
                         ![
                             'First discovered release',
                             'Album (Deluxe Edition)',
@@ -621,6 +700,7 @@ test(
 
             const list = section.getByRole('list', {
                 name: 'Release results',
+                exact: true,
             });
             assert.equal(
                 await list.evaluate(
@@ -885,6 +965,18 @@ test(
                 .getByRole('button', { name: 'Close' })
                 .click();
             await section.getByText('Last discovered release').waitFor();
+            const explicitlyLinked = section.getByRole('list', {
+                name: 'Explicitly linked Discogs Releases',
+            });
+            await explicitlyLinked
+                .getByRole('heading', { name: 'Explicit relation only' })
+                .waitFor();
+            assert.equal(
+                await explicitlyLinked
+                    .getByRole('link', { name: 'Data provided by Discogs.' })
+                    .getAttribute('href'),
+                'https://www.discogs.com/release/777',
+            );
             assert.equal(await discoveredEdition.inputValue(), 'unclassified');
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(

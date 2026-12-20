@@ -29,10 +29,11 @@ export default function RootLayout({
                         <Navigation />
                         <main id='main-content' className='main-content'>
                             {children}
-                            <footer className='muted mt-8 text-xs'>
-                                Discogs is a trademark of its respective owner.
-                                Discfolio is not affiliated with or endorsed by
-                                Discogs.
+                            <footer className='mt-8 border-t border-border pt-4 text-sm text-muted-foreground'>
+                                This application uses Discogs’ API but is not
+                                affiliated with, sponsored or endorsed by
+                                Discogs. ‘Discogs’ is a trademark of Zink Media,
+                                LLC.
                             </footer>
                         </main>
                     </div>
