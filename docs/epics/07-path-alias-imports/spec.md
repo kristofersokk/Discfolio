@@ -1,6 +1,6 @@
 # 07: Path-alias imports
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

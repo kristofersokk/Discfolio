@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Replace every static `../` import in application code and migrations with `@/`; same-directory `./` imports stay.
 - [ ] Replace every `../` import in tests with `@/`, including dynamic `import()` paths loaded after the TypeScript loader is registered.

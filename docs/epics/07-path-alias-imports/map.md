@@ -8,6 +8,6 @@
 
 ## Issue order
 
-| Ticket                                                                      | Blocked by | Status          |
-| --------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md) | None       | ready-for-agent |
+| Ticket                                                                      | Blocked by | Status  |
+| --------------------------------------------------------------------------- | ---------- | ------- |
+| [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md) | None       | claimed |
