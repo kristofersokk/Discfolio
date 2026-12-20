@@ -368,6 +368,7 @@ test(
                 'next.config.ts',
                 'postcss.config.mjs',
                 'tsconfig.json',
+                'tsconfig.isolated.json',
             ])
                 await cp(join(root, name), join(project, name));
             await symlink(
