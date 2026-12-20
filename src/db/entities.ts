@@ -99,7 +99,11 @@ export const EditionEntity = defineEntity({
     uniques: [{ properties: ['album', 'normalizedName'] }],
     properties: {
         id: p.string().primary(),
-        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        album: () =>
+            p
+                .manyToOne(AlbumEntity)
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         name: p.string().nullable(),
         normalizedName: p.string(),
         isStandard: p.boolean().defaultRaw('0'),
@@ -111,11 +115,23 @@ export const CopyEntity = defineEntity({
     tableName: 'copies',
     properties: {
         id: p.string().primary(),
-        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        album: () =>
+            p
+                .manyToOne(AlbumEntity)
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         edition: () =>
-            p.manyToOne(EditionEntity).nullable().deleteRule('restrict'),
+            p
+                .manyToOne(EditionEntity)
+                .nullable()
+                .deleteRule('restrict')
+                .updateRule('cascade'),
         release: () =>
-            p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
+            p
+                .manyToOne(CatalogReleaseEntity)
+                .nullable()
+                .deleteRule('restrict')
+                .updateRule('cascade'),
         format: p.string().nullable(),
         dateAdded: p.string().nullable(),
     },
@@ -126,11 +142,23 @@ export const WishlistSelectionEntity = defineEntity({
     tableName: 'wishlist_selections',
     properties: {
         id: p.string().primary(),
-        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
+        album: () =>
+            p
+                .manyToOne(AlbumEntity)
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         edition: () =>
-            p.manyToOne(EditionEntity).nullable().deleteRule('restrict'),
+            p
+                .manyToOne(EditionEntity)
+                .nullable()
+                .deleteRule('restrict')
+                .updateRule('cascade'),
         release: () =>
-            p.manyToOne(CatalogReleaseEntity).nullable().deleteRule('restrict'),
+            p
+                .manyToOne(CatalogReleaseEntity)
+                .nullable()
+                .deleteRule('restrict')
+                .updateRule('cascade'),
         formats: p.json<OwnedFormat[]>(),
         dateAdded: p.string().nullable(),
     },
@@ -193,6 +221,7 @@ export const ReleaseDiscoveryEntity = defineEntity({
 export const CatalogSearchCacheEntity = defineEntity({
     name: 'CatalogSearchCache',
     tableName: 'catalog_search_cache',
+    indexes: [{ properties: ['completedAt'] }],
     properties: {
         id: p.string().primary(),
         kind: p.string(),

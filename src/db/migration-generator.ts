@@ -2,7 +2,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
-const TABLE_CHECKS: Record<string, string[]> = {
+export const TABLE_CHECKS: Record<string, string[]> = {
     standard_editions: [
         "check (json_valid(`formats`) and json_type(`formats`) = 'array' and json_array_length(`formats`) > 0)",
     ],

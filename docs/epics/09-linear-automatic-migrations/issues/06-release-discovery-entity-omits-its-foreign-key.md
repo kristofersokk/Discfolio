@@ -1,0 +1,15 @@
+# 06: Release discovery entity omits its foreign key
+
+**Type:** task
+
+**Status:** needs-triage
+
+Found while squashing the migrations (02). `release_discovery.album_id`
+references `saved_albums.id` with `on update cascade on delete cascade`, but
+`ReleaseDiscoveryEntity` maps `albumId` as a plain primary key. The schema the
+entities describe therefore has no such foreign key, and
+`tests/baseline-migration.test.ts` adds it to the expected schema as a named
+exception.
+
+- [ ] Decide whether the entity should map the Album relation, so the
+      exception can go, or whether the foreign key should leave the baseline.

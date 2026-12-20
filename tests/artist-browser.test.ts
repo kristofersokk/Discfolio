@@ -10,21 +10,7 @@ import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
-import { Migration001CreateLibrary } from '@migrations/001-create-library';
-import { Migration002CreateWishlist } from '@migrations/002-create-wishlist';
-import { Migration003CreateNamedEditions } from '@migrations/003-create-named-editions';
-import { Migration004AddFormatEvidence } from '@migrations/004-add-format-evidence';
-import { Migration005CatalogReleases } from '@migrations/005-catalog-releases';
-import { Migration006CacheArtwork } from '@migrations/006-cache-artwork';
-import { Migration007SaveAlbumEligibility } from '@migrations/007-save-album-eligibility';
-import { Migration008BindRefreshProgress } from '@migrations/008-bind-refresh-progress';
-import { Migration009CreateEditionCollectionModel } from '@migrations/009-create-edition-collection-model';
-import { Migration010ReleaseDiscoveryFreshness } from '@migrations/010-release-discovery-freshness';
-import { Migration011PersistArtworkIndependently } from '@migrations/011-persist-artwork-independently';
-import { Migration012PreserveMetadataProvenance } from '@migrations/012-preserve-metadata-provenance';
-import { Migration013CollectionEntryDates } from '@migrations/013-collection-entry-dates';
-import { Migration014ReleaseDetailMetadata } from '@migrations/014-release-detail-metadata';
-import { Migration015CacheCatalogSearchPages } from '@migrations/015-cache-catalog-search-pages';
+import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -387,64 +373,8 @@ test(
                     snapshot: false,
                     migrationsList: [
                         {
-                            name: '001-create-library',
-                            class: Migration001CreateLibrary,
-                        },
-                        {
-                            name: '002-create-wishlist',
-                            class: Migration002CreateWishlist,
-                        },
-                        {
-                            name: '003-create-named-editions',
-                            class: Migration003CreateNamedEditions,
-                        },
-                        {
-                            name: '004-add-format-evidence',
-                            class: Migration004AddFormatEvidence,
-                        },
-                        {
-                            name: '005-catalog-releases',
-                            class: Migration005CatalogReleases,
-                        },
-                        {
-                            name: '006-cache-artwork',
-                            class: Migration006CacheArtwork,
-                        },
-                        {
-                            name: '007-save-album-eligibility',
-                            class: Migration007SaveAlbumEligibility,
-                        },
-                        {
-                            name: '008-bind-refresh-progress',
-                            class: Migration008BindRefreshProgress,
-                        },
-                        {
-                            name: '009-create-edition-collection-model',
-                            class: Migration009CreateEditionCollectionModel,
-                        },
-                        {
-                            name: '010-release-discovery-freshness',
-                            class: Migration010ReleaseDiscoveryFreshness,
-                        },
-                        {
-                            name: '011-persist-artwork-independently',
-                            class: Migration011PersistArtworkIndependently,
-                        },
-                        {
-                            name: '012-preserve-metadata-provenance',
-                            class: Migration012PreserveMetadataProvenance,
-                        },
-                        {
-                            name: '013-collection-entry-dates',
-                            class: Migration013CollectionEntryDates,
-                        },
-                        {
-                            name: '014-release-detail-metadata',
-                            class: Migration014ReleaseDetailMetadata,
-                        },
-                        {
-                            name: '015-cache-catalog-search-pages',
-                            class: Migration015CacheCatalogSearchPages,
+                            name: '001-create-schema',
+                            class: Migration001CreateSchema,
                         },
                     ],
                 },

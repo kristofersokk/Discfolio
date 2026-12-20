@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { AlbumEntity, CatalogReleaseEntity } from '@/db/entities';
+import { AlbumEntity } from '@/db/entities';
 import { createDatabaseConfig } from '@/db/config';
 import { albumMetadataFields, metadataProvenance } from '@/library/metadata';
 import { refreshSavedAlbum } from '@/library/refresh';
@@ -58,11 +58,11 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
             },
         });
         try {
-            await orm.migrator.up({ to: '011-persist-artwork-independently' });
+            await orm.migrator.up();
             await orm.em
                 .getConnection()
                 .execute(
-                    'insert into saved_albums (id, title, artist, year, credits, catalog_formats) values (?, ?, ?, ?, ?, ?)',
+                    'insert into saved_albums (id, title, artist, year, credits, catalog_formats, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         id,
                         'Legacy corrected title',
@@ -70,12 +70,19 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
                         '1997',
                         '[]',
                         '[]',
+                        JSON.stringify({
+                            title: { unknown: 'Legacy corrected title' },
+                            artist: { unknown: 'Legacy corrected artist' },
+                            year: { unknown: '1997' },
+                            credits: { unknown: [] },
+                        }),
+                        JSON.stringify({ musicbrainz: id }),
                     ],
                 );
             await orm.em
                 .getConnection()
                 .execute(
-                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         releaseId,
                         id,
@@ -87,27 +94,16 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
                         1,
                         null,
                         0,
+                        JSON.stringify({
+                            title: { unknown: 'Legacy release title' },
+                            status: { unknown: null },
+                            date: { unknown: null },
+                            country: { unknown: null },
+                            formats: { unknown: [] },
+                        }),
+                        JSON.stringify({ musicbrainz: releaseId }),
                     ],
                 );
-            await orm.migrator.up();
-            const migratedAlbum = await orm.em
-                .fork()
-                .getRepository(AlbumEntity)
-                .findOne({ id });
-            assert.ok(migratedAlbum);
-            assert.deepEqual(migratedAlbum.metadataValues.title, {
-                unknown: 'Legacy corrected title',
-            });
-            assert.deepEqual(migratedAlbum.sourceIds, { musicbrainz: id });
-            const release = await orm.em
-                .fork()
-                .getRepository(CatalogReleaseEntity)
-                .findOne({ id: releaseId });
-            assert.ok(release);
-            assert.deepEqual(release.metadataValues.title, {
-                unknown: 'Legacy release title',
-            });
-            assert.deepEqual(release.sourceIds, { musicbrainz: releaseId });
         } finally {
             await orm.close();
         }

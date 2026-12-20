@@ -231,12 +231,15 @@ These conventions apply when the planned integration is implemented.
   related code, and test supported upgrades against representative existing data.
   Docker applies pending migrations before startup; local `npm start` and
   `npm run dev` do not. See the [database guide](database.md) for commands.
-- Keep migrations append-only: never modify or delete an existing migration
-  file. Add a new migration for every schema or data change, including fixes
-  to earlier migrations. Document breaking changes and their impact on
-  existing databases.
+- Until the first tagged release, change the baseline migration
+  (`001-create-schema`) in place for schema changes and recreate local
+  databases; see [the database guide](database.md#creating-and-applying-migrations).
+  After that release, keep migrations append-only: never modify or delete an
+  existing migration file. Add a new migration for every schema or data
+  change, including fixes to earlier migrations. Document breaking changes and
+  their impact on existing databases.
 - Name migrations with a three-digit, zero-padded index and a lowercase,
-  hyphen-separated description, such as `001-create-library.ts`.
+  hyphen-separated description, such as `001-create-schema.ts`.
 - Model constraints and indexes around actual domain rules and query needs.
   Use transactions for changes that must succeed or fail together, and avoid
   destructive schema changes without a data-preservation plan.

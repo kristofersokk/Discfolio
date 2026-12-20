@@ -17,41 +17,19 @@ Edition metadata remains while another Edition of the Album is saved. Removing
 an Album's final normalized selection does not delete catalog metadata or
 cached artwork.
 
-Migration `009-create-edition-collection-model` adds the Edition, Copy, and
-Wishlist selection tables and removes personal released-Format evidence.
-Catalog Release Formats remain independent of owned Copies. Migration
-`011-persist-artwork-independently` preserves cached images while decoupling
-them from saved Albums so artwork remains available after collection removal.
-Existing Library and Wishlist entries are shown in the editor and move to the
-normalized tables only when their list is explicitly saved.
-Migration `013-collection-entry-dates` adds nullable addition dates to Library
-and Wishlist entries. Existing rows remain undated; the migration does not
-infer dates from Album or Release metadata.
-Migration `014-release-detail-metadata` adds Release media details and
-classifications from the catalog.
-Migration `015-cache-catalog-search-pages` persists completed Artist and Album
-search pages independently, with timestamps for freshness and expiration.
-Expired pages are removed during search-cache access; clearing search history
-does not modify collection tables.
-Migration `017-keep-musicbrainz-catalog-data` makes MusicBrainz the only
-stored catalog ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)). A
-Discogs-only Release is a catalog Release with a Discogs ID and no MusicBrainz
-ID. Copies and Wishlist selections of such Releases keep their Edition and
-Format without a specific Release: the selection's Edition, else the Release's
-Edition assignment, else the Standard edition, creating missing Edition rows. A
-Copy takes the first owned Format of the Release, its corrected formats, or its
-stored Discogs formats; a Copy with no Format evidence is removed. An Edition
-keeps at most one wish without a Release: when it already has one, or when
-several converted wishes land on it, they merge into its existing wish, else
-into the first converted wish, which takes the union of their Formats (any
-Format if one of them allowed any). The migration then deletes Discogs-only
-Releases and their cached artwork, and removes every stored Discogs ID and
-metadata value and every reconciliation entry from saved Albums and Releases;
-collector corrections and legacy unknown values stay. Displayed Album and
-Release columns whose field held a Discogs value are recomputed from the
-remaining values in display order, or emptied, a reconciled Release's
-uncertain flag is recomputed from its status, and catalog Formats of the
-affected Albums and named Editions are recomputed. It cannot be reverted.
+Owned Copies and Wishlist selections refer to an Edition or a specific catalog
+Release. Catalog Release Formats remain independent of owned Copies. Cached
+artwork is stored independently of saved Albums, so it remains available after
+collection removal. Library and Wishlist entries in the per-Album
+tables are shown in the editor and move to the Edition, Copy and Wishlist
+selection tables only when their list is explicitly saved. Library and
+Wishlist entries have nullable addition dates; an undated entry stays undated.
+Releases keep media details and classifications from the catalog, which is
+MusicBrainz only ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)).
+Completed Artist and Album search pages are cached independently, with
+timestamps for freshness and expiration. Expired pages are removed during
+search-cache access; clearing search history does not modify collection
+tables.
 
 ## Creating and applying migrations
 
@@ -64,7 +42,7 @@ npm run db:migration:create -- --name add-example
 ```
 
 Generated filenames use a zero-padded index and a hyphenated description, such
-as `001-create-library.ts`. Apply migrations locally with:
+as `002-add-example.ts`. Apply migrations locally with:
 
 ```sh
 npm run db:migration:up
@@ -77,9 +55,17 @@ data before applying migrations. The generated schema snapshot is local and
 ignored by Git; ensure it and the database reflect the current migrations
 before generating another migration.
 
-Migrations are not append-only yet. While Discfolio is a prototype, the
-migrations may be squashed together and the squashed migration may be changed
-again. After such a change, destroy and recreate the local database. Once
+The schema is built by one baseline migration,
+`001-create-schema`. Its `up()` holds only `CREATE TABLE` and
+`CREATE [UNIQUE] INDEX` statements, and its `down()` drops those tables.
+`tests/baseline-migration.test.ts` checks that the baseline builds the schema
+the entities describe.
+
+Migrations are not append-only until Discfolio's first tagged release. Until
+then, change the baseline in place instead of adding a migration: a generated
+migration shows the schema change, which is then written into the baseline's
+`CREATE` statements before the generated file is deleted. After the baseline changes, recreate the local
+database: run `npm run db:destroy`, then `npm run db:migration:up`. Once
 Discfolio has a tagged release, migrations become append-only: existing files
 are never modified or deleted, and every schema or data change, including a fix
 to an earlier migration, gets a new migration.

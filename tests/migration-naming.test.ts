@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+    cpSync,
     mkdtempSync,
     mkdirSync,
     readFileSync,
@@ -90,31 +91,44 @@ test('numbered migration is discovered and applied once', async () => {
         try {
             assert.deepEqual(
                 (await fresh.migrator.up()).map((item) => item.name),
-                [
-                    '001-create-library',
-                    '002-create-wishlist',
-                    '003-create-named-editions',
-                    '004-add-format-evidence',
-                    '005-catalog-releases',
-                    '006-cache-artwork',
-                    '007-save-album-eligibility',
-                    '008-bind-refresh-progress',
-                    '009-create-edition-collection-model',
-                    '010-release-discovery-freshness',
-                    '011-persist-artwork-independently',
-                    '012-preserve-metadata-provenance',
-                    '013-collection-entry-dates',
-                    '014-release-detail-metadata',
-                    '015-cache-catalog-search-pages',
-                    '016-cache-artist-images',
-                    '017-keep-musicbrainz-catalog-data',
-                ],
+                ['001-create-schema'],
             );
             assert.equal((await fresh.migrator.up()).length, 0);
         } finally {
             await fresh.close();
         }
     } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('the next generated migration after the baseline is numbered 002', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-migration-next-'));
+    const migrations = join(directory, 'migrations');
+    cpSync(join(process.cwd(), 'migrations'), migrations, {
+        recursive: true,
+        filter: (source) => !source.endsWith('.json'),
+    });
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: {
+            ...config.migrations,
+            path: migrations,
+            pathTs: migrations,
+            snapshot: false,
+        },
+    });
+    try {
+        const result = await orm.migrator.create(
+            undefined,
+            true,
+            false,
+            'add-owned-formats',
+        );
+        assert.equal(result.fileName, '002-add-owned-formats.ts');
+    } finally {
+        await orm.close();
         rmSync(directory, { recursive: true, force: true });
     }
 });

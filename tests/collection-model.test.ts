@@ -177,30 +177,20 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
     });
 
     try {
-        await orm.migrator.up({ to: '008-bind-refresh-progress' });
+        await orm.migrator.up();
         const connection = orm.em.getConnection();
         await connection.execute(
-            'insert into saved_albums (id, title, artist, credits, user_formats) values (?, ?, ?, ?, ?)',
-            ['album-id', 'Album', 'Artist', '[]', '["vinyl"]'],
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            ['album-id', 'Album', 'Artist', '[]'],
         );
         await connection.execute(
             'insert into standard_editions (album_id, formats) values (?, ?)',
             ['album-id', '["cd"]'],
         );
         await connection.execute(
-            'insert into named_editions (id, album_id, name, normalized_name, library_formats, wishlist_formats, user_formats) values (?, ?, ?, ?, ?, ?, ?)',
-            [
-                'named-edition-id',
-                'album-id',
-                'Deluxe',
-                'deluxe',
-                null,
-                null,
-                '["cassette"]',
-            ],
+            'insert into named_editions (id, album_id, name, normalized_name, library_formats, wishlist_formats) values (?, ?, ?, ?, ?, ?)',
+            ['named-edition-id', 'album-id', 'Deluxe', 'deluxe', null, null],
         );
-
-        await orm.migrator.up();
 
         const editionColumns = await connection.execute(
             'pragma table_info(editions)',
@@ -234,18 +224,6 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             'formats',
             'date_added',
         ]);
-
-        const albumColumns = await connection.execute(
-            'pragma table_info(saved_albums)',
-        );
-        const namedEditionColumns = await connection.execute(
-            'pragma table_info(named_editions)',
-        );
-        assert.equal(columnNames(albumColumns).includes('user_formats'), false);
-        assert.equal(
-            columnNames(namedEditionColumns).includes('user_formats'),
-            false,
-        );
 
         await connection.execute(
             'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
