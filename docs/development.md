@@ -41,6 +41,15 @@ Release and artwork details are loaded lazily and may show honest placeholders
 when source data is unavailable. The demo builds into `.next-demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
+To try the app with the same demo collection in the local database instead,
+run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses
+the configured directory (`DISCFOLIO_CONFIG_DIR`, else `.data`), creates the
+database if needed, applies pending migrations the same way startup does, and
+prints the database path and what it added. It needs a database without
+collection data: it refuses, leaving the database unchanged, when there are
+any saved Albums, Copies or Wishlist selections. Run `npm run db:destroy`
+first to empty one.
+
 ## Checks and production runs
 
 ```sh
