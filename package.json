@@ -62,5 +62,9 @@
         "tailwindcss": "^4.3.5",
         "tsx": "^4.23.16",
         "typescript": "^7.0.2"
+    },
+    "allowScripts": {
+        "better-sqlite3@13.2.0": true,
+        "esbuild@0.28.2": true
     }
 }
