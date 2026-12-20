@@ -33,6 +33,16 @@ documentation.
   held only in the server's in-memory cache for at most six hours, not
   persisted with the collection. Unavailable details do not remove the saved
   selection or fall back to stale provider data.
+- Cross-source Release reconciliation prefers unique explicit catalog links.
+  Heuristic matches require the same Album, matching label and catalog number,
+  at least one corroborating optional field, and a unique candidate on both
+  sides; conflicts and ambiguity are left separate and flagged. Accepted
+  matches move Copy and Wishlist references transactionally, retain both
+  providers' identities and metadata provenance, and combine known formats
+  and Release details without replacing existing same-source or user values.
+  Incompatible Edition or source-identity assignments are flagged rather than
+  merged. If later evidence no longer confirms an accepted match, its local
+  reconciliation state is flagged.
 - Explicit metadata refresh proceeds in resumable batches and preserves
   collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs

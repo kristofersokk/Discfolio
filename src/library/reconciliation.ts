@@ -5,7 +5,13 @@ import {
     CopyEntity,
     WishlistSelectionEntity,
 } from '../db/entities.ts';
-import type { MetadataValues } from './metadata.ts';
+import {
+    metadataValuesEqual,
+    type MetadataValue,
+    type MetadataSource,
+    type MetadataValues,
+    type SourceIdentifiers,
+} from './metadata.ts';
 
 export type CrossSourceReleaseCandidate = {
     id: string;
@@ -39,27 +45,128 @@ export function editionAssignmentsConflict(
     left: { editionId: string | null | undefined; standard: boolean },
     right: { editionId: string | null | undefined; standard: boolean },
 ): boolean {
+    const leftHasEdition =
+        left.editionId !== null && left.editionId !== undefined;
+    const rightHasEdition =
+        right.editionId !== null && right.editionId !== undefined;
     return (
-        (left.standard && right.editionId !== null) ||
-        (right.standard && left.editionId !== null) ||
-        (left.editionId !== null &&
-            right.editionId !== null &&
+        (left.standard && rightHasEdition) ||
+        (right.standard && leftHasEdition) ||
+        (leftHasEdition &&
+            rightHasEdition &&
             left.editionId !== right.editionId)
     );
 }
 
-export function associationStillConfirmed(
-    result: ReconciliationResult,
-    leftId: string,
-    rightId: string,
-): boolean {
-    return result.matches.some(
-        (match) =>
-            match.leftId === leftId &&
-            match.rightId === rightId &&
-            result.ambiguous.every(
-                (item) => item.leftId !== leftId || item.rightId !== rightId,
+function mergeMetadataValue(
+    current: MetadataValue | undefined,
+    incoming: MetadataValue | undefined,
+): MetadataValue | undefined {
+    if (current === undefined || current === null)
+        return incoming === undefined ? current : incoming;
+    if (incoming === undefined || incoming === null) return current;
+
+    if (Array.isArray(current) && Array.isArray(incoming)) {
+        return [
+            ...current,
+            ...incoming.filter(
+                (value) =>
+                    !current.some((currentValue) =>
+                        metadataValuesEqual(currentValue, value),
+                    ),
             ),
+        ];
+    }
+
+    if (
+        typeof current === 'object' &&
+        !Array.isArray(current) &&
+        typeof incoming === 'object' &&
+        !Array.isArray(incoming)
+    ) {
+        const merged: { [key: string]: MetadataValue } = { ...current };
+        for (const [key, value] of Object.entries(incoming)) {
+            const mergedValue = mergeMetadataValue(current[key], value);
+            if (mergedValue !== undefined) merged[key] = mergedValue;
+        }
+        return merged;
+    }
+
+    return current;
+}
+
+function mergeMetadataValues(
+    current: MetadataValues,
+    incoming: MetadataValues,
+): MetadataValues {
+    const merged = { ...current };
+    for (const [field, values] of Object.entries(incoming)) {
+        const currentValues = merged[field] ?? {};
+        const mergedValues = { ...currentValues };
+        for (const source of Object.keys(values ?? {}) as MetadataSource[]) {
+            const value = values?.[source];
+            const mergedValue = mergeMetadataValue(
+                currentValues[source],
+                value,
+            );
+            if (mergedValue !== undefined) mergedValues[source] = mergedValue;
+        }
+        merged[field] = mergedValues;
+    }
+    return merged;
+}
+
+function withReconciliationEvidence(
+    metadataValues: MetadataValues,
+    evidence: Record<string, MetadataValue>,
+): MetadataValues {
+    const existing = metadataValues.reconciliation;
+    const existingSources =
+        existing && typeof existing === 'object' && !Array.isArray(existing)
+            ? existing
+            : {};
+    const existingLocal = existingSources['locally-inferred'];
+    const localEvidence =
+        existingLocal &&
+        typeof existingLocal === 'object' &&
+        !Array.isArray(existingLocal)
+            ? existingLocal
+            : {};
+
+    return {
+        ...metadataValues,
+        reconciliation: {
+            ...existingSources,
+            'locally-inferred': { ...localEvidence, ...evidence },
+        },
+    };
+}
+
+function mergeDistinctValues<T extends MetadataValue>(
+    current: readonly T[],
+    incoming: readonly T[],
+): T[] {
+    const merged = [...current];
+    for (const value of incoming) {
+        if (
+            !merged.some((currentValue) =>
+                metadataValuesEqual(currentValue, value),
+            )
+        )
+            merged.push(value);
+    }
+    return merged;
+}
+
+function sourceIdentitiesConflict(
+    left: SourceIdentifiers,
+    right: SourceIdentifiers,
+): boolean {
+    return (Object.keys(left) as (keyof SourceIdentifiers)[]).some(
+        (source) =>
+            left[source] !== undefined &&
+            right[source] !== undefined &&
+            right[source] !== left[source],
     );
 }
 
@@ -376,16 +483,14 @@ export async function reconcileSavedCrossSourceReleases(
                             match.rightId === sourceEvidence.rightId,
                     )
                 ) {
-                    release.metadataValues = {
-                        ...release.metadataValues,
-                        reconciliation: {
-                            'locally-inferred': {
-                                ...sourceEvidence,
-                                state: 'flagged',
-                                reason: 'Accepted evidence became conflicting or ambiguous',
-                            },
+                    release.metadataValues = withReconciliationEvidence(
+                        release.metadataValues,
+                        {
+                            ...sourceEvidence,
+                            state: 'flagged',
+                            reason: 'Accepted evidence became conflicting or ambiguous',
                         },
-                    };
+                    );
                 }
             }
 
@@ -407,17 +512,42 @@ export async function reconcileSavedCrossSourceReleases(
                     const reason =
                         'Incompatible Edition assignments require resolution';
                     for (const release of [leftRelease, rightRelease]) {
-                        release.metadataValues = {
-                            ...release.metadataValues,
-                            reconciliation: {
-                                'locally-inferred': {
-                                    state: 'conflict',
-                                    reason,
-                                    leftId: match.leftId,
-                                    rightId: match.rightId,
-                                },
+                        release.metadataValues = withReconciliationEvidence(
+                            release.metadataValues,
+                            {
+                                state: 'conflict',
+                                reason,
+                                leftId: match.leftId,
+                                rightId: match.rightId,
                             },
-                        };
+                        );
+                    }
+                    result.conflicts.push({
+                        leftId: match.leftId,
+                        rightId: match.rightId,
+                        reason,
+                    });
+                    continue;
+                }
+
+                if (
+                    sourceIdentitiesConflict(
+                        leftRelease.sourceIds,
+                        rightRelease.sourceIds,
+                    )
+                ) {
+                    const reason =
+                        'Conflicting source identities require resolution';
+                    for (const release of [leftRelease, rightRelease]) {
+                        release.metadataValues = withReconciliationEvidence(
+                            release.metadataValues,
+                            {
+                                state: 'conflict',
+                                reason,
+                                leftId: match.leftId,
+                                rightId: match.rightId,
+                            },
+                        );
                     }
                     result.conflicts.push({
                         leftId: match.leftId,
@@ -431,29 +561,42 @@ export async function reconcileSavedCrossSourceReleases(
                     ...leftRelease.sourceIds,
                     ...rightRelease.sourceIds,
                 };
-                for (const [field, sourceValues] of Object.entries(
-                    rightRelease.metadataValues,
-                )) {
-                    leftRelease.metadataValues = {
-                        ...leftRelease.metadataValues,
-                        [field]: {
-                            ...leftRelease.metadataValues[field],
-                            ...sourceValues,
-                        },
-                    };
-                }
-                leftRelease.metadataValues = {
-                    ...leftRelease.metadataValues,
-                    reconciliation: {
-                        'locally-inferred': {
-                            state: 'confirmed',
-                            reason: match.reason,
-                            leftId: match.leftId,
-                            rightId: match.rightId,
-                        },
+                leftRelease.metadataValues = withReconciliationEvidence(
+                    mergeMetadataValues(
+                        leftRelease.metadataValues,
+                        rightRelease.metadataValues,
+                    ),
+                    {
+                        state: 'confirmed',
+                        reason: match.reason,
+                        leftId: match.leftId,
+                        rightId: match.rightId,
                     },
-                };
-                if (leftRelease.editionId === null) {
+                );
+                leftRelease.title ||= rightRelease.title;
+                leftRelease.status ??= rightRelease.status;
+                leftRelease.date ??= rightRelease.date;
+                leftRelease.country ??= rightRelease.country;
+                leftRelease.formats = mergeDistinctValues(
+                    leftRelease.formats,
+                    rightRelease.formats,
+                );
+                leftRelease.vinylSizes = mergeDistinctValues(
+                    leftRelease.vinylSizes,
+                    rightRelease.vinylSizes,
+                );
+                leftRelease.vinylCount ??= rightRelease.vinylCount;
+                leftRelease.lpCount ??= rightRelease.lpCount;
+                leftRelease.mediaKnown ||= rightRelease.mediaKnown;
+                leftRelease.classifications = mergeDistinctValues(
+                    leftRelease.classifications,
+                    rightRelease.classifications,
+                );
+                leftRelease.uncertain ||= rightRelease.uncertain;
+                if (
+                    leftRelease.editionId === null ||
+                    leftRelease.editionId === undefined
+                ) {
                     leftRelease.editionId = rightRelease.editionId;
                     leftRelease.standard =
                         leftRelease.standard || rightRelease.standard;

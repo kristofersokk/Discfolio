@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const {
-    reconcileCrossSourceReleaseCandidates,
-    editionAssignmentsConflict,
-    associationStillConfirmed,
-} = await import('../src/library/reconciliation.ts');
+const { reconcileCrossSourceReleaseCandidates, editionAssignmentsConflict } =
+    await import('../src/library/reconciliation.ts');
 
 test('a unique explicit catalog link wins over heuristic evidence', () => {
     const result = reconcileCrossSourceReleaseCandidates({
@@ -172,37 +169,17 @@ test('Edition conflicts preserve incompatible assignments and later evidence is 
         ),
         true,
     );
-
-    const confirmed = {
-        matches: [
-            {
-                leftId: 'mb-release',
-                rightId: '123',
-                reason: 'explicit' as const,
-            },
-        ],
-        ambiguous: [],
-        conflicts: [],
-    };
     assert.equal(
-        associationStillConfirmed(confirmed, 'mb-release', '123'),
-        true,
+        editionAssignmentsConflict(
+            { editionId: undefined, standard: true },
+            { editionId: undefined, standard: false },
+        ),
+        false,
     );
     assert.equal(
-        associationStillConfirmed(
-            {
-                matches: [],
-                ambiguous: [
-                    {
-                        leftId: 'mb-release',
-                        rightId: '123',
-                        reason: 'later ambiguity',
-                    },
-                ],
-                conflicts: [],
-            },
-            'mb-release',
-            '123',
+        editionAssignmentsConflict(
+            { editionId: undefined, standard: false },
+            { editionId: 'edition-a', standard: false },
         ),
         false,
     );
@@ -221,12 +198,13 @@ test('saved data reconciles in one transaction and preserves Copies, wishes, dat
     );
     const previous = process.env.DISCFOLIO_CONFIG_DIR;
     process.env.DISCFOLIO_CONFIG_DIR = directory;
-    const config = createDatabaseConfig(directory);
-    const orm = await MikroORM.init({
-        ...config,
-        migrations: { ...config.migrations, snapshot: false },
-    });
+    let orm: Awaited<ReturnType<typeof MikroORM.init>> | undefined;
     try {
+        const config = createDatabaseConfig(directory);
+        orm = await MikroORM.init({
+            ...config,
+            migrations: { ...config.migrations, snapshot: false },
+        });
         await orm.migrator.up();
         const db = orm.em.getConnection();
         await db.execute(
@@ -234,30 +212,63 @@ test('saved data reconciles in one transaction and preserves Copies, wishes, dat
             ['00000000-0000-4000-8000-000000000001', 'Album', 'Artist', '[]'],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, date, country, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 '10000000-0000-4000-8000-000000000001',
                 '00000000-0000-4000-8000-000000000001',
-                'Album',
+                'My correction',
+                '1999',
+                'US',
                 '["vinyl"]',
                 0,
                 null,
                 1,
-                JSON.stringify({ title: { user: 'My correction' } }),
+                JSON.stringify({
+                    title: { user: 'My correction', musicbrainz: 'Album' },
+                    date: { musicbrainz: '1999' },
+                    country: { musicbrainz: 'US' },
+                    formats: { musicbrainz: ['vinyl'] },
+                    notes: {
+                        user: {
+                            condition: 'NM',
+                            tags: ['personal', 'keep'],
+                        },
+                    },
+                }),
                 JSON.stringify({ musicbrainz: 'mb-release' }),
             ],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, date, country, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 '20000000-0000-4000-8000-000000000001',
                 '00000000-0000-4000-8000-000000000001',
                 'Discogs pressing',
-                '["vinyl"]',
+                '1999-02',
+                'DE',
+                '["cd"]',
                 1,
                 null,
                 0,
-                JSON.stringify({ title: { discogs: 'Discogs pressing' } }),
+                JSON.stringify({
+                    title: {
+                        user: 'An older correction',
+                        musicbrainz: 'An alternate catalog title',
+                        discogs: 'Discogs pressing',
+                    },
+                    date: { discogs: '1999-02' },
+                    country: { discogs: 'DE' },
+                    formats: {
+                        musicbrainz: ['cd', 'vinyl'],
+                        discogs: ['cd'],
+                    },
+                    notes: {
+                        user: {
+                            condition: 'VG',
+                            tags: ['keep', 'catalog'],
+                        },
+                    },
+                }),
                 JSON.stringify({ discogs: '123' }),
             ],
         );
@@ -303,15 +314,46 @@ test('saved data reconciles in one transaction and preserves Copies, wishes, dat
         );
 
         const releases = await db.execute(
-            'select id, source_ids, metadata_values from catalog_releases',
+            'select id, title, date, country, formats, uncertain, source_ids, metadata_values from catalog_releases',
         );
         assert.equal(releases.length, 1);
         assert.ok(releases[0]);
+        assert.equal(releases[0].title, 'My correction');
+        assert.equal(releases[0].date, '1999');
+        assert.equal(releases[0].country, 'US');
+        assert.deepEqual(JSON.parse(releases[0].formats), ['vinyl', 'cd']);
+        assert.equal(releases[0].uncertain, 1);
         assert.deepEqual(JSON.parse(releases[0].source_ids), {
             musicbrainz: 'mb-release',
             discogs: '123',
         });
-        assert.ok(JSON.parse(releases[0].metadata_values).title.user);
+        assert.deepEqual(JSON.parse(releases[0].metadata_values), {
+            title: {
+                user: 'My correction',
+                musicbrainz: 'Album',
+                discogs: 'Discogs pressing',
+            },
+            date: { musicbrainz: '1999', discogs: '1999-02' },
+            country: { musicbrainz: 'US', discogs: 'DE' },
+            formats: {
+                musicbrainz: ['vinyl', 'cd'],
+                discogs: ['cd'],
+            },
+            notes: {
+                user: {
+                    condition: 'NM',
+                    tags: ['personal', 'keep', 'catalog'],
+                },
+            },
+            reconciliation: {
+                'locally-inferred': {
+                    state: 'confirmed',
+                    reason: 'explicit',
+                    leftId: 'mb-release',
+                    rightId: '123',
+                },
+            },
+        });
         assert.deepEqual(
             await db.execute(
                 'select release_id, date_added, format from copies order by date_added',
@@ -342,9 +384,12 @@ test('saved data reconciles in one transaction and preserves Copies, wishes, dat
             ],
         );
     } finally {
-        await orm.close();
-        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
-        else process.env.DISCFOLIO_CONFIG_DIR = previous;
-        rmSync(directory, { recursive: true, force: true });
+        try {
+            if (orm) await orm.close();
+        } finally {
+            if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
+            else process.env.DISCFOLIO_CONFIG_DIR = previous;
+            rmSync(directory, { recursive: true, force: true });
+        }
     }
 });
