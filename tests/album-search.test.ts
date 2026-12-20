@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { MikroORM } from '@mikro-orm/sqlite';
 import { GET } from '../src/app/api/albums/search/route.ts';
 import { GET as getAlbum } from '../src/app/api/albums/[id]/route.ts';
 import { searchReleases } from '../src/catalog/musicbrainz.ts';
+import { createDatabaseConfig } from '../src/db/config.ts';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({
     id: `00000000-0000-0000-0000-${id.padStart(12, '0')}`,
@@ -184,9 +188,20 @@ test('album search uses MusicBrainz safely and handles paging, eligibility, and 
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
     const previous = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const directory = mkdtempSync(
+        join(process.cwd(), '.scratch', 'album-search-'),
+    );
     process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/ws/2/`;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
 
     try {
+        const orm = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await orm.migrator.up();
+        } finally {
+            await orm.close();
+        }
         const invalid = await GET(
             new Request('http://localhost/api/albums/search?q=x&offset=-1'),
         );
@@ -285,13 +300,13 @@ test('album search uses MusicBrainz safely and handles paging, eligibility, and 
         busyResponses = 1;
         retryAfter = '60';
         const limited = await GET(
-            new Request('http://localhost/api/albums/search?q=radio'),
+            new Request('http://localhost/api/albums/search?q=radio&refresh=1'),
         );
         assert.equal(limited.status, 503);
         assert.match((await limited.json()).error, /retry/i);
         const requestCount = requests.length;
         const premature = await GET(
-            new Request('http://localhost/api/albums/search?q=radio'),
+            new Request('http://localhost/api/albums/search?q=radio&refresh=1'),
         );
         assert.equal(premature.status, 503);
         assert.equal(requests.length, requestCount);
@@ -299,7 +314,11 @@ test('album search uses MusicBrainz safely and handles paging, eligibility, and 
         if (previous === undefined)
             delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
         else process.env.DISCFOLIO_MUSICBRAINZ_URL = previous;
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
         server.close();
         await once(server, 'close');
+        rmSync(directory, { recursive: true, force: true });
     }
 });

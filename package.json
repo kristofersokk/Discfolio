@@ -16,7 +16,7 @@
         "format": "oxfmt",
         "format:check": "oxfmt --check",
         "typecheck": "tsc --noEmit",
-        "test": "node --test --test-concurrency=1",
+        "test": "node --import tsx --test --test-concurrency=1",
         "test:standalone": "node scripts/check-standalone.mjs",
         "db:destroy": "node scripts/destroy-database.mjs",
         "db:reset-edition-first-collection": "node scripts/reset-edition-first-collection.mjs",
