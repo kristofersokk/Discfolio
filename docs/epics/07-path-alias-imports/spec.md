@@ -1,6 +1,6 @@
 # 07: Path-alias imports
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

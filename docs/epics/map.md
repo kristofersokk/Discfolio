@@ -32,7 +32,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [04: Refine collection browsing, Album details, and artwork caching](04-ui-artwork-refinement/spec.md)                  | 03         | resolved        |
 | [05: Improve collection browsing and catalog inspection](05-collection-catalog-experience/spec.md)                      | 04         | resolved        |
 | [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                 | 05         | resolved        |
-| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                 |            | claimed         |
+| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                 |            | resolved        |
 | [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                     | 07         | ready-for-agent |
 | [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | ready-for-agent |
 | [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md) | 09         | ready-for-agent |
@@ -53,3 +53,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [02/11: Screen-reader spot-check Album editing](02-ui-refinement/issues/11-screen-reader-album-dialogs.md)                                               | needs-triage |
 | [06/12: Triage validation baseline failures](06-real-catalog-collection-experience/issues/12-triage-validation-baseline-failures.md)                     | needs-triage |
 | [06/13: Triage unverified Artist IDs and live artwork](06-real-catalog-collection-experience/issues/13-triage-unverified-artist-ids-and-live-artwork.md) | needs-triage |
+| [07/03: Triage `npm ci` failing on Windows without a C++ toolchain](07-path-alias-imports/issues/03-triage-npm-ci-native-build-on-windows.md)            | needs-triage |
