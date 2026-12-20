@@ -39,9 +39,10 @@
   resolved: concise Release summaries, original format text, separate
   Packaging and Edition suggestions, expandable notes, and Discogs-aware
   attribution ship in `e4fb1ad`.
-- [Ticket 09](./issues/09-replace-demo-with-a-verified-real-catalog.md) remains
-  blocked pending a verified real-catalog fixture and identity evidence; no
-  synthetic 100/50 collection is being added.
+- [Ticket 09](./issues/09-replace-demo-with-a-verified-real-catalog.md) was
+  resolved prematurely. Verification found that the demo does not start and
+  several requirements remain incomplete; follow-up work is tracked in
+  [ticket 11](./issues/11-complete-and-verify-real-catalog-demo.md).
 - Ticket status and blockers are authoritative; start with the first open,
   unblocked, unclaimed ticket in issue order.
 
@@ -59,3 +60,4 @@
 | [07: Save Discogs-only Releases to a collection](./issues/07-save-discogs-only-releases-to-a-collection.md)                           | 06                 | resolved        |
 | [08: Reconcile cross-source Releases safely](./issues/08-reconcile-cross-source-releases-safely.md)                                   | 06, 07             | resolved        |
 | [09: Replace the demo with a verified real catalog](./issues/09-replace-demo-with-a-verified-real-catalog.md)                       | 02, 05, 06, 07, 08 | resolved         |
+| [11: Complete and verify the real-catalog demo](./issues/11-complete-and-verify-real-catalog-demo.md)                               | 09                 | ready-for-agent   |

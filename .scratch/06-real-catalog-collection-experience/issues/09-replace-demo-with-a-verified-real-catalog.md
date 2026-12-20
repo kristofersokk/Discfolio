@@ -31,6 +31,10 @@
 
 ## Comments
 
+- This ticket was resolved prematurely. On 2026-12-20, demo startup failed
+  during database seeding and several acceptance criteria remained unmet.
+  See [ticket 11](./11-complete-and-verify-real-catalog-demo.md) for the
+  corrective work and verification evidence.
 - Blocked pending a verified real-catalog fixture set. The existing demo uses
   synthetic Albums and must not be replaced by invented identities or Release
   data merely to reach the target counts.
