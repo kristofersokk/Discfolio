@@ -7,26 +7,26 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
-import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
-import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
-import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
-import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
-import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
-import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
-import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
-import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
-import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
-import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
-import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
-import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
-import { PUT as updateLibrary } from '../src/app/api/library/[id]/route.ts';
-import { GET as listWishlist } from '../src/app/api/wishlist/route.ts';
+import { Migration001CreateLibrary } from '@/migrations/001-create-library';
+import { Migration002CreateWishlist } from '@/migrations/002-create-wishlist';
+import { Migration003CreateNamedEditions } from '@/migrations/003-create-named-editions';
+import { Migration004AddFormatEvidence } from '@/migrations/004-add-format-evidence';
+import { Migration005CatalogReleases } from '@/migrations/005-catalog-releases';
+import { Migration006CacheArtwork } from '@/migrations/006-cache-artwork';
+import { Migration007SaveAlbumEligibility } from '@/migrations/007-save-album-eligibility';
+import { Migration008BindRefreshProgress } from '@/migrations/008-bind-refresh-progress';
+import { Migration009CreateEditionCollectionModel } from '@/migrations/009-create-edition-collection-model';
+import { Migration010ReleaseDiscoveryFreshness } from '@/migrations/010-release-discovery-freshness';
+import { Migration011PersistArtworkIndependently } from '@/migrations/011-persist-artwork-independently';
+import { Migration012PreserveMetadataProvenance } from '@/migrations/012-preserve-metadata-provenance';
+import { Migration013CollectionEntryDates } from '@/migrations/013-collection-entry-dates';
+import { PUT as updateLibrary } from '@/app/api/library/[id]/route';
+import { GET as listWishlist } from '@/app/api/wishlist/route';
 import {
     GET as getWish,
     PUT as updateWishlist,
-} from '../src/app/api/wishlist/[id]/route.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
+} from '@/app/api/wishlist/[id]/route';
+import { createDatabaseConfig } from '@/db/config';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const secondId = '00000000-0000-0000-0000-000000000002';

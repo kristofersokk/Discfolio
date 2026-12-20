@@ -1,5 +1,5 @@
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { exactReleaseArtwork } from '../../../../../library/artwork.ts';
+import { albumIdSchema } from '@/catalog/schemas';
+import { exactReleaseArtwork } from '@/library/artwork';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

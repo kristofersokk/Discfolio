@@ -74,10 +74,14 @@ expect contributors to perform, not checks that are all automated today.
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
   assertions; use types, narrowing, and runtime validation at untrusted
   boundaries instead.
-- Prefer the configured TypeScript path alias (`@/*` for `src/*`) for internal
-  imports whenever it resolves the target. Avoid parent-relative imports such
-  as `../` when an alias is available; use relative imports only when no alias
-  resolves the target or project tooling requires them.
+- Import internal modules through the TypeScript path alias: `@/*` for
+  `src/*`, and `@/migrations/*` for `migrations/*`. Leave off the `.ts` or
+  `.tsx` extension. Parent-relative imports such as `../` are a lint error
+  everywhere except `scripts/`, which Node.js runs directly and which cannot
+  resolve the alias. Same-directory `./` imports stay allowed. The rule
+  covers static imports, re-exports and dynamic `import()` with a string
+  literal; it does not see paths built at runtime, such as `new URL()` or
+  `join()` arguments.
 - Parse all user-input data with a Zod schema before using it. Validate again
   at the server boundary even when client-side validation is present, and
   report invalid input clearly.

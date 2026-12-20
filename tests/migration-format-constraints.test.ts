@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { Migration } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 type GeneratedMigration = new (
     ...args: ConstructorParameters<typeof Migration>

@@ -5,17 +5,14 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { AlbumEntity, CatalogReleaseEntity } from '../src/db/entities.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import {
-    albumMetadataFields,
-    metadataProvenance,
-} from '../src/library/metadata.ts';
-import { refreshSavedAlbum } from '../src/library/refresh.ts';
+import { AlbumEntity, CatalogReleaseEntity } from '@/db/entities';
+import { createDatabaseConfig } from '@/db/config';
+import { albumMetadataFields, metadataProvenance } from '@/library/metadata';
+import { refreshSavedAlbum } from '@/library/refresh';
 import {
     listCachedCatalogReleases,
     listNamedEditions,
-} from '../src/library/editions.ts';
+} from '@/library/editions';
 
 const id = '00000000-0000-4000-8000-000000000008';
 const releaseId = '00000000-0000-4000-8000-000000000009';

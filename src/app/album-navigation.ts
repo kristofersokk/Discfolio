@@ -1,4 +1,4 @@
-import { albumIdSchema } from '../catalog/schemas';
+import { albumIdSchema } from '@/catalog/schemas';
 import { z } from 'zod';
 
 const searchParamsSchema = z.custom<Record<string, unknown>>(

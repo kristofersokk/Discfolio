@@ -1,14 +1,14 @@
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     editionSelectionsChangeSchema,
     scopedCollectionRemovalSchema,
-} from '../../../../../library/schemas.ts';
+} from '@/library/schemas';
 import {
     listEditionSelections,
     saveEditionSelections,
     removeScopedCollection,
-} from '../../../../../library/selections.ts';
-import { LibraryError } from '../../../../../library/store.ts';
+} from '@/library/selections';
+import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

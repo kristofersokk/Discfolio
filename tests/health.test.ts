@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { GET } from '../src/app/api/health/route.ts';
+import { GET } from '@/app/api/health/route';
 
 test('health check creates a usable SQLite database in the configured directory', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-test-'));

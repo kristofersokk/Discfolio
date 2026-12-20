@@ -4,7 +4,7 @@ import { register } from 'tsx/esm/api';
 
 register();
 const { albumHref, pathWithSearchParams, safeAlbumReturnPath } =
-    await import('../src/app/album-navigation.ts');
+    await import('@/app/album-navigation');
 
 test('Album links preserve validated in-app return context', () => {
     const artistId = '00000000-0000-4000-8000-000000000001';

@@ -6,7 +6,7 @@ import { defineEntity, p } from '@mikro-orm/core';
 import { Migration } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { test } from 'node:test';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 const TestRecord = defineEntity({
     name: 'TestRecord',

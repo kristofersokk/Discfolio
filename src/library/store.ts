@@ -1,12 +1,12 @@
 import { MikroORM, type EntityManager } from '@mikro-orm/sqlite';
-import { getAlbum } from '../catalog/musicbrainz.ts';
-import { createDatabaseConfig } from '../db/config.ts';
+import { getAlbum } from '@/catalog/musicbrainz';
+import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
     NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import { albumDisplayedProvenance, newSavedAlbumData } from './metadata.ts';
 import type { OwnedFormat, SavedAlbum, WishedAlbum } from './schemas.ts';
 

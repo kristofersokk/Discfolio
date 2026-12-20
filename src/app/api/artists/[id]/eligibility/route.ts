@@ -1,5 +1,5 @@
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { savedAlbumEligibility } from '../../../../../library/eligibility.ts';
+import { albumIdSchema } from '@/catalog/schemas';
+import { savedAlbumEligibility } from '@/library/eligibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

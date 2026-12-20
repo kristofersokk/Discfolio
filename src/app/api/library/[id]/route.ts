@@ -1,12 +1,8 @@
-import { CatalogError } from '../../../../catalog/musicbrainz.ts';
-import { albumIdSchema } from '../../../../catalog/schemas.ts';
-import { libraryChangeSchema } from '../../../../library/schemas.ts';
-import { listSelectedAlbums } from '../../../../library/selections.ts';
-import {
-    changeLibrary,
-    findSavedAlbum,
-    LibraryError,
-} from '../../../../library/store.ts';
+import { CatalogError } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
+import { libraryChangeSchema } from '@/library/schemas';
+import { listSelectedAlbums } from '@/library/selections';
+import { changeLibrary, findSavedAlbum, LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

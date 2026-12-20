@@ -1,11 +1,11 @@
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
     CachedArtworkEntity,
     CatalogReleaseEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import { LibraryError } from './store.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

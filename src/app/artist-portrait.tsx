@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { VerifiedArtistImage } from '../catalog/artist-image';
+import type { VerifiedArtistImage } from '@/catalog/artist-image';
 
 export function ArtistPortrait({
     name,

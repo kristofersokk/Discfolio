@@ -1,10 +1,10 @@
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
     SavedAlbumEligibilityEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import { LibraryError } from './store.ts';
 
 export async function savedAlbumEligibility(): Promise<{

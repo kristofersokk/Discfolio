@@ -3,20 +3,20 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import type { Album } from '../../../catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz';
 import {
     namedEditionsResponseSchema,
     refreshCursorSchema,
     type NamedEdition,
     type CatalogRelease,
     type RefreshCursor,
-} from '../../../library/schemas';
-import { AlbumArtwork } from '../../album-artwork';
-import { readAlbum, readCatalogResponse } from '../../catalog-response';
-import { readLibraryResponse } from '../../library-response';
+} from '@/library/schemas';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
+import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
 import { EditionSelections } from './edition-selections';
-import { useToasts } from '../../toasts';
+import { useToasts } from '@/app/toasts';
 
 export function AlbumDetail({
     id,

@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import { GET, PUT } from '../src/app/api/albums/[id]/selections/route.ts';
+import { createDatabaseConfig } from '@/db/config';
+import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const multi = '00000000-0000-4000-8000-000000000002';

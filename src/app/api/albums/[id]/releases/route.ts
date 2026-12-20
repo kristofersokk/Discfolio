@@ -1,16 +1,16 @@
-import { CatalogError } from '../../../../../catalog/musicbrainz.ts';
+import { CatalogError } from '@/catalog/musicbrainz';
 import { z } from 'zod';
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     assignCatalogRelease,
     listCachedCatalogReleases,
-} from '../../../../../library/editions.ts';
+} from '@/library/editions';
 import {
     discoverReleasePage,
     releasesAreFresh,
-} from '../../../../../library/release-discovery.ts';
-import { catalogReleasePageSchema } from '../../../../../library/schemas.ts';
-import { LibraryError } from '../../../../../library/store.ts';
+} from '@/library/release-discovery';
+import { catalogReleasePageSchema } from '@/library/schemas';
+import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

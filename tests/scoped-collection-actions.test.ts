@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import * as route from '../src/app/api/albums/[id]/selections/route.ts';
+import { createDatabaseConfig } from '@/db/config';
+import * as route from '@/app/api/albums/[id]/selections/route';
 
 test('removing an Edition from Library preserves other Editions and the Wishlist', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'scoped-'));

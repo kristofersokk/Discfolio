@@ -1,5 +1,5 @@
-import { CatalogError } from '../../../../catalog/musicbrainz.ts';
-import { searchAlbumPage } from '../../../../catalog/search-cache.ts';
+import { CatalogError } from '@/catalog/musicbrainz';
+import { searchAlbumPage } from '@/catalog/search-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

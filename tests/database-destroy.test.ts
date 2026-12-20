@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 const script = fileURLToPath(
     new URL('../scripts/destroy-database.mjs', import.meta.url),

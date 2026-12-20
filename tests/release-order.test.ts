@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filterAndSortReleases } from '../src/library/release-order.ts';
+import { filterAndSortReleases } from '@/library/release-order';
 import {
     releaseFormatSummary,
     releaseFormatTextDetails,
-} from '../src/library/release-presentation.ts';
-import { releaseRegionName } from '../src/library/release-region.ts';
-import type { CatalogRelease } from '../src/library/schemas.ts';
+} from '@/library/release-presentation';
+import { releaseRegionName } from '@/library/release-region';
+import type { CatalogRelease } from '@/library/schemas';
 
 function release(
     id: string,

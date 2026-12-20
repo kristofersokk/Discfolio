@@ -8,8 +8,8 @@ import {
     type AlbumSearchPage,
     type ArtistSearchPage,
 } from './musicbrainz.ts';
-import { createDatabaseConfig } from '../db/config.ts';
-import { CatalogSearchCacheEntity } from '../db/entities.ts';
+import { createDatabaseConfig } from '@/db/config';
+import { CatalogSearchCacheEntity } from '@/db/entities';
 
 const FRESH_FOR = 24 * 60 * 60 * 1000;
 const RETAIN_FOR = 30 * 24 * 60 * 60 * 1000;

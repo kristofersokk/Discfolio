@@ -2,10 +2,10 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import {
     loadVerifiedArtistImage,
     type VerifiedArtistImage,
-} from '../catalog/artist-image.ts';
-import { albumIdSchema } from '../catalog/schemas.ts';
-import { createDatabaseConfig } from '../db/config.ts';
-import { CachedArtistImageEntity } from '../db/entities.ts';
+} from '@/catalog/artist-image';
+import { albumIdSchema } from '@/catalog/schemas';
+import { createDatabaseConfig } from '@/db/config';
+import { CachedArtistImageEntity } from '@/db/entities';
 
 export async function getArtistImage(
     artistId: string,

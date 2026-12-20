@@ -1,5 +1,5 @@
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { getArtistImage } from '../../../../../library/artist-image.ts';
+import { albumIdSchema } from '@/catalog/schemas';
+import { getArtistImage } from '@/library/artist-image';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

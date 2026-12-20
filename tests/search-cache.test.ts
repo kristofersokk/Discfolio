@@ -5,10 +5,10 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { GET as searchAlbums } from '../src/app/api/albums/search/route.ts';
-import { GET as searchArtists } from '../src/app/api/artists/search/route.ts';
-import { DELETE as clearSearchCache } from '../src/app/api/search/cache/route.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { GET as searchAlbums } from '@/app/api/albums/search/route';
+import { GET as searchArtists } from '@/app/api/artists/search/route';
+import { DELETE as clearSearchCache } from '@/app/api/search/cache/route';
+import { createDatabaseConfig } from '@/db/config';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
 const albumId = '00000000-0000-4000-8000-000000000002';

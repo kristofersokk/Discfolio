@@ -9,11 +9,10 @@ import { register } from 'tsx/esm/api';
 
 register();
 
-const { GET, POST, PUT } =
-    await import('../src/app/api/albums/[id]/releases/route.ts');
-const { createDatabaseConfig } = await import('../src/db/config.ts');
+const { GET, POST, PUT } = await import('@/app/api/albums/[id]/releases/route');
+const { createDatabaseConfig } = await import('@/db/config');
 const { changeLibrary, findSavedAlbum, findWishedAlbum } =
-    await import('../src/library/store.ts');
+    await import('@/library/store');
 
 test('discovering Releases for an unsaved Album caches results without collection membership', async () => {
     const directory = mkdtempSync(

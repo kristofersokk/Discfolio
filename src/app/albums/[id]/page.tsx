@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
-import { albumIdSchema } from '../../../catalog/schemas';
-import { safeAlbumReturnPath } from '../../album-navigation';
+import { albumIdSchema } from '@/catalog/schemas';
+import { safeAlbumReturnPath } from '@/app/album-navigation';
 import { AlbumDetail } from './detail';
 
 export default async function AlbumPage({

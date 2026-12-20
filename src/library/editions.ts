@@ -5,8 +5,8 @@ import {
     getAlbum,
     searchReleases,
     type CatalogRelease,
-} from '../catalog/musicbrainz.ts';
-import { createDatabaseConfig } from '../db/config.ts';
+} from '@/catalog/musicbrainz';
+import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
@@ -14,14 +14,14 @@ import {
     NamedEditionEntity,
     StandardEditionEntity,
     WishlistEntryEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import {
     editionNameConflictMessage,
     normalizeEditionName,
     type NamedEdition,
     type OwnedFormat,
 } from './schemas.ts';
-import type { AlbumDetail } from '../catalog/musicbrainz.ts';
+import type { AlbumDetail } from '@/catalog/musicbrainz';
 import {
     albumDisplayedProvenance,
     getDisplayedMetadataEntry,

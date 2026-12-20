@@ -1,4 +1,4 @@
-import { CatalogError, getArtist } from '../../../../catalog/musicbrainz.ts';
+import { CatalogError, getArtist } from '@/catalog/musicbrainz';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

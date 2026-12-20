@@ -1,4 +1,4 @@
-import type { CatalogRelease } from '../library/schemas';
+import type { CatalogRelease } from '@/library/schemas';
 
 type MusicBrainzEntity = 'artist' | 'release-group' | 'release';
 

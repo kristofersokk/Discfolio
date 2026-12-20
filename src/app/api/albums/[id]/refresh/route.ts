@@ -1,8 +1,8 @@
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
-import { CatalogError } from '../../../../../catalog/musicbrainz.ts';
-import { refreshSavedAlbum } from '../../../../../library/refresh.ts';
-import { refreshCursorSchema } from '../../../../../library/schemas.ts';
-import { LibraryError } from '../../../../../library/store.ts';
+import { albumIdSchema } from '@/catalog/schemas';
+import { CatalogError } from '@/catalog/musicbrainz';
+import { refreshSavedAlbum } from '@/library/refresh';
+import { refreshCursorSchema } from '@/library/schemas';
+import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

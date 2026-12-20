@@ -13,12 +13,12 @@ import {
     ownedFormats,
     type NamedEdition,
     type OwnedFormat,
-} from '../../../library/schemas';
-import { readLibraryResponse } from '../../library-response';
-import { requestCollectionCountRefresh } from '../../collection-counts';
-import { useListAnimation } from '../../list-animation';
-import { AlbumArtwork } from '../../album-artwork';
-import { notifyError, useToasts } from '../../toasts';
+} from '@/library/schemas';
+import { readLibraryResponse } from '@/app/library-response';
+import { requestCollectionCountRefresh } from '@/app/collection-counts';
+import { useListAnimation } from '@/app/list-animation';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { notifyError, useToasts } from '@/app/toasts';
 
 type List = 'library' | 'wishlist';
 

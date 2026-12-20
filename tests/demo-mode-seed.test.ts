@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     previewAlbums,
     previewReleases,
     previewWishlistAlbums,
-} from '../src/demo-mode/fixtures.ts';
-import { seedDemoDatabase } from '../src/demo-mode/seed.ts';
+} from '@/demo-mode/fixtures';
+import { seedDemoDatabase } from '@/demo-mode/seed';
 
 test('demo seed creates constrained copies and isolated fixture counts', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-demo-seed-'));

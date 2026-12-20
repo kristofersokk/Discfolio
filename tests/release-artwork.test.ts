@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { GET } from '../src/app/api/releases/[id]/artwork/route.ts';
+import { GET } from '@/app/api/releases/[id]/artwork/route';
 
 test('exact Release artwork distinguishes missing covers from retrieval failures', async () => {
     const releaseId = '00000000-0000-4000-8000-000000000001';

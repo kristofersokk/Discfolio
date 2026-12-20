@@ -3,10 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { GET as getLibrary } from '../src/app/api/library/route.ts';
-import { PUT as saveSelections } from '../src/app/api/albums/[id]/selections/route.ts';
-import { GET as getWishlist } from '../src/app/api/wishlist/route.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { GET as getLibrary } from '@/app/api/library/route';
+import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
+import { GET as getWishlist } from '@/app/api/wishlist/route';
+import { createDatabaseConfig } from '@/db/config';
 
 const legacyId = '00000000-0000-4000-8000-000000000001';
 const albumId = '00000000-0000-4000-8000-000000000002';

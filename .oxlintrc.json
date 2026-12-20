@@ -3,6 +3,25 @@
     "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs"],
     "ignorePatterns": ["next-env.d.ts"],
     "rules": {
-        "react/rules-of-hooks": "error"
-    }
+        "react/rules-of-hooks": "error",
+        "no-restricted-imports": [
+            "error",
+            {
+                "patterns": [
+                    {
+                        "regex": "(^|/)\\.\\./",
+                        "message": "Use the `@/` path alias instead of a parent-relative `../` import."
+                    }
+                ]
+            }
+        ]
+    },
+    "overrides": [
+        {
+            "files": ["scripts/**"],
+            "rules": {
+                "no-restricted-imports": "off"
+            }
+        }
+    ]
 }

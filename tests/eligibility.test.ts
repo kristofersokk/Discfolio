@@ -7,22 +7,22 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
-import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
-import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
-import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
-import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
-import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
-import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
-import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
-import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
-import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
-import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
-import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
-import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
-import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
-import { Migration015CacheCatalogSearchPages } from '../migrations/015-cache-catalog-search-pages.ts';
+import { createDatabaseConfig } from '@/db/config';
+import { Migration001CreateLibrary } from '@/migrations/001-create-library';
+import { Migration002CreateWishlist } from '@/migrations/002-create-wishlist';
+import { Migration003CreateNamedEditions } from '@/migrations/003-create-named-editions';
+import { Migration004AddFormatEvidence } from '@/migrations/004-add-format-evidence';
+import { Migration005CatalogReleases } from '@/migrations/005-catalog-releases';
+import { Migration006CacheArtwork } from '@/migrations/006-cache-artwork';
+import { Migration007SaveAlbumEligibility } from '@/migrations/007-save-album-eligibility';
+import { Migration008BindRefreshProgress } from '@/migrations/008-bind-refresh-progress';
+import { Migration009CreateEditionCollectionModel } from '@/migrations/009-create-edition-collection-model';
+import { Migration010ReleaseDiscoveryFreshness } from '@/migrations/010-release-discovery-freshness';
+import { Migration011PersistArtworkIndependently } from '@/migrations/011-persist-artwork-independently';
+import { Migration012PreserveMetadataProvenance } from '@/migrations/012-preserve-metadata-provenance';
+import { Migration013CollectionEntryDates } from '@/migrations/013-collection-entry-dates';
+import { Migration014ReleaseDetailMetadata } from '@/migrations/014-release-detail-metadata';
+import { Migration015CacheCatalogSearchPages } from '@/migrations/015-cache-catalog-search-pages';
 
 const artist = '00000000-0000-0000-0000-000000000090';
 const album = '00000000-0000-0000-0000-000000000002';
@@ -196,10 +196,10 @@ test('upgraded saved albums retain only confirmed eligibility evidence', async (
             await orm.close();
         }
         const { GET: browse } =
-            await import('../src/app/api/artists/[id]/albums/route.ts');
+            await import('@/app/api/artists/[id]/albums/route');
         const { GET: evidence } =
-            await import('../src/app/api/artists/[id]/eligibility/route.ts');
-        const { listWishlist } = await import('../src/library/store.ts');
+            await import('@/app/api/artists/[id]/eligibility/route');
+        const { listWishlist } = await import('@/library/store');
         const context = { params: Promise.resolve({ id: artist }) };
         const check = async () =>
             (
@@ -216,7 +216,7 @@ test('upgraded saved albums retain only confirmed eligibility evidence', async (
         status = null;
         assert.equal((await discover()).status, 200);
         assert.deepEqual(await check(), [album]);
-        const { refreshSavedAlbum } = await import('../src/library/refresh.ts');
+        const { refreshSavedAlbum } = await import('@/library/refresh');
         let batch = await refreshSavedAlbum(album);
         while (batch.next) batch = await refreshSavedAlbum(album, batch.next);
         assert.equal(batch.incomplete, true);

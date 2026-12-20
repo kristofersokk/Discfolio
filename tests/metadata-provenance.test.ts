@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { namedEditionsResponseSchema } from '../src/library/schemas.ts';
+import { namedEditionsResponseSchema } from '@/library/schemas';
 import {
     getDisplayedMetadataEntry,
     metadataProvenance,
@@ -10,7 +10,7 @@ import {
     updateReleaseMetadataRecord,
     type MetadataOwnedFormat,
     type MetadataValues,
-} from '../src/library/metadata.ts';
+} from '@/library/metadata';
 
 test('displayed source survives different key order in saved artist credits', () => {
     assert.deepEqual(

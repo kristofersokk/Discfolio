@@ -7,14 +7,14 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     CatalogReleaseEntity,
     CopyEntity,
     EditionEntity,
     WishlistSelectionEntity,
-} from '../src/db/entities.ts';
-import { listCatalogReleases } from '../src/library/editions.ts';
+} from '@/db/entities';
+import { listCatalogReleases } from '@/library/editions';
 
 function columnNames(rows: unknown[]): string[] {
     return rows.map((row) => {

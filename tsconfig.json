@@ -24,6 +24,7 @@
         "allowJs": true,
         "esModuleInterop": true,
         "paths": {
+            "@/migrations/*": ["./migrations/*"],
             "@/*": ["./src/*"]
         }
     },

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { register } from 'tsx/esm/api';
 
 register();
-const { readAlbumPage } = await import('../src/app/catalog-response.ts');
+const { readAlbumPage } = await import('@/app/catalog-response');
 
 test('Album search rejects invalid source values at the response boundary', () => {
     assert.throws(() =>

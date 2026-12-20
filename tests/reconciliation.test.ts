@@ -5,7 +5,7 @@ import { register } from 'tsx/esm/api';
 register();
 
 const { reconcileCrossSourceReleaseCandidates, editionAssignmentsConflict } =
-    await import('../src/library/reconciliation.ts');
+    await import('@/library/reconciliation');
 
 test('a unique explicit catalog link wins over heuristic evidence', () => {
     const result = reconcileCrossSourceReleaseCandidates({
@@ -217,9 +217,9 @@ test('saved data reconciles in one transaction and preserves Copies, wishes, dat
     const { mkdtempSync, rmSync } = await import('node:fs');
     const { join } = await import('node:path');
     const { MikroORM } = await import('@mikro-orm/sqlite');
-    const { createDatabaseConfig } = await import('../src/db/config.ts');
+    const { createDatabaseConfig } = await import('@/db/config');
     const { reconcileSavedCrossSourceReleases } =
-        await import('../src/library/reconciliation.ts');
+        await import('@/library/reconciliation');
 
     const directory = mkdtempSync(
         join(process.cwd(), '.scratch', 'reconcile-'),

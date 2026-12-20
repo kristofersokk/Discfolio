@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 async function holdGetRequest(page: Page, url: string) {
     let releaseRequest: (() => void) | undefined;

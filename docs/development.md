@@ -59,7 +59,7 @@ GitHub Actions runs formatting, linting, type checking, tests, and a production
 build on pushes and pull requests. `npm test` discovers tests automatically,
 including browser tests that start an isolated application with a temporary
 database and mocked catalog and artwork services. `npm test` preloads
-`tests/setup/`, which resolves the `@/*` alias and points
+`tests/setup/`, which resolves the `@/*` path aliases and points
 `DISCFOLIO_CONFIG_DIR` at a throwaway directory, so tests never use the local
 `.data` database; browser tests build into `.next-test`, so they can run
 alongside `npm run dev`. `npm run typecheck` runs `next typegen` first because

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { ArtistPortrait } from './artist-portrait';
-import type { VerifiedArtistImage } from '../catalog/artist-image';
+import type { VerifiedArtistImage } from '@/catalog/artist-image';
 
 const imageSchema = z.object({
     contentType: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']),

@@ -1,11 +1,8 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
-import type {
-    AlbumSearchPage,
-    ArtistSearchPage,
-} from '../catalog/musicbrainz.ts';
-import type { MetadataValues, SourceIdentifiers } from '../library/metadata.ts';
-import type { artistCreditSchema, OwnedFormat } from '../library/schemas.ts';
+import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
+import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
+import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 export const AlbumEntity = defineEntity({
     name: 'SavedAlbum',

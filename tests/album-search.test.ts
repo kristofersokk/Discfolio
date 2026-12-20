@@ -5,10 +5,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { GET } from '../src/app/api/albums/search/route.ts';
-import { GET as getAlbum } from '../src/app/api/albums/[id]/route.ts';
-import { searchReleases } from '../src/catalog/musicbrainz.ts';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { GET } from '@/app/api/albums/search/route';
+import { GET as getAlbum } from '@/app/api/albums/[id]/route';
+import { searchReleases } from '@/catalog/musicbrainz';
+import { createDatabaseConfig } from '@/db/config';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({
     id: `00000000-0000-0000-0000-${id.padStart(12, '0')}`,

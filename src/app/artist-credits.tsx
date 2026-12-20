@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { z } from 'zod';
-import type { artistCreditSchema } from '../library/schemas';
+import type { artistCreditSchema } from '@/library/schemas';
 
 export function ArtistCredits({
     credits,

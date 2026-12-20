@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SavedAlbum, WishedAlbum } from '../src/library/schemas.ts';
+import type { SavedAlbum, WishedAlbum } from '@/library/schemas';
 import {
     countCollectionAlbums,
     filterAndSortCollectionEntries,
     parseCollectionBrowseState,
     serializeCollectionBrowseState,
     type CollectionBrowseState,
-} from '../src/library/collection-browsing.ts';
+} from '@/library/collection-browsing';
 
 const albumId = '00000000-0000-4000-8000-000000000001';
 const deluxeId = '00000000-0000-4000-8000-000000000002';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { savedAlbumSchema, wishedAlbumSchema } from '../library/schemas';
+import { savedAlbumSchema, wishedAlbumSchema } from '@/library/schemas';
 
 export async function readLibraryResponse(
     response: Response,

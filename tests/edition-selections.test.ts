@@ -3,16 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import { GET, PUT } from '../src/app/api/albums/[id]/selections/route.ts';
-import { GET as getLibrary } from '../src/app/api/library/route.ts';
-import { GET as getWishlist } from '../src/app/api/wishlist/route.ts';
+import { createDatabaseConfig } from '@/db/config';
+import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
+import { GET as getLibrary } from '@/app/api/library/route';
+import { GET as getWishlist } from '@/app/api/wishlist/route';
 import {
     GET as getSavedAlbum,
     PUT as updateLegacyLibrary,
-} from '../src/app/api/library/[id]/route.ts';
-import { GET as getWishedAlbum } from '../src/app/api/wishlist/[id]/route.ts';
-import { savedAlbumSchema } from '../src/library/schemas.ts';
+} from '@/app/api/library/[id]/route';
+import { GET as getWishedAlbum } from '@/app/api/wishlist/[id]/route';
+import { savedAlbumSchema } from '@/library/schemas';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const context = { params: Promise.resolve({ id }) };

@@ -4,7 +4,7 @@ import { register } from 'tsx/esm/api';
 
 register();
 const { albumRefreshMenuActions, editionReleases, musicBrainzUrl } =
-    await import('../src/app/catalog-actions.ts');
+    await import('@/app/catalog-actions');
 
 const release = (
     id: string,

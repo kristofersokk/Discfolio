@@ -3,8 +3,8 @@ import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
-import { loadVerifiedArtistImage } from '../src/catalog/artist-image.ts';
-import { getArtistImage } from '../src/library/artist-image.ts';
+import { loadVerifiedArtistImage } from '@/catalog/artist-image';
+import { getArtistImage } from '@/library/artist-image';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
 const pixel = Buffer.from(

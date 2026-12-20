@@ -1,5 +1,5 @@
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../../../db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
-import { albumIdSchema } from '../../../catalog/schemas';
+import { albumIdSchema } from '@/catalog/schemas';
 import { ArtistDiscography } from './discography';
 
 export default async function ArtistPage({

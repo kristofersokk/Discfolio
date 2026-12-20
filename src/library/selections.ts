@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import type { z } from 'zod';
-import { createDatabaseConfig } from '../db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
     CatalogReleaseEntity,
@@ -11,7 +11,7 @@ import {
     StandardEditionEntity,
     WishlistEntryEntity,
     WishlistSelectionEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import { newSavedAlbumData } from './metadata.ts';
 import {
     normalizeEditionName,

@@ -1,4 +1,4 @@
-import { clearSearchCache } from '../../../../catalog/search-cache.ts';
+import { clearSearchCache } from '@/catalog/search-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

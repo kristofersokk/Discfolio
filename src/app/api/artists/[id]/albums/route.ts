@@ -1,8 +1,5 @@
-import {
-    browseDiscography,
-    CatalogError,
-} from '../../../../../catalog/musicbrainz.ts';
-import { recordAlbumEligibility } from '../../../../../library/eligibility.ts';
+import { browseDiscography, CatalogError } from '@/catalog/musicbrainz';
+import { recordAlbumEligibility } from '@/library/eligibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

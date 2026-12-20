@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { register } from 'tsx/esm/api';
 
 register();
-const { ArtistPortrait } = await import('../src/app/artist-portrait.tsx');
+const { ArtistPortrait } = await import('@/app/artist-portrait');
 
 test('artist portraits display the required credit alongside the image', () => {
     const markup = renderToStaticMarkup(

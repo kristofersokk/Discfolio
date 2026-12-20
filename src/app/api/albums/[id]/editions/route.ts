@@ -1,13 +1,13 @@
-import { CatalogError } from '../../../../../catalog/musicbrainz.ts';
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
+import { CatalogError } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     assignCatalogRelease,
     createNamedEdition,
     listNamedEditions,
     updateNamedEdition,
-} from '../../../../../library/editions.ts';
-import { editionChangeSchema } from '../../../../../library/schemas.ts';
-import { LibraryError } from '../../../../../library/store.ts';
+} from '@/library/editions';
+import { editionChangeSchema } from '@/library/schemas';
+import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

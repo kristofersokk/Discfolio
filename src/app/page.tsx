@@ -1,6 +1,6 @@
 import { ViewTransition } from 'react';
 import { Library } from './library';
-import { parseCollectionBrowseState } from '../library/collection-browsing';
+import { parseCollectionBrowseState } from '@/library/collection-browsing';
 
 export default async function LibraryPage({
     searchParams,

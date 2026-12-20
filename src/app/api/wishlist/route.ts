@@ -1,5 +1,5 @@
-import { listWishlist } from '../../../library/store.ts';
-import { listSelectedAlbums } from '../../../library/selections.ts';
+import { listWishlist } from '@/library/store';
+import { listSelectedAlbums } from '@/library/selections';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

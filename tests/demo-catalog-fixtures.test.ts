@@ -17,8 +17,8 @@ import {
     searchPreviewReleases,
     browsePreviewReleaseGroupsByArtist,
     browsePreviewReleasesByArtist,
-} from '../src/demo-mode/fixtures.ts';
-import { realCatalogFixtures } from '../src/demo-mode/real-catalog-fixtures.ts';
+} from '@/demo-mode/fixtures';
+import { realCatalogFixtures } from '@/demo-mode/real-catalog-fixtures';
 
 test('demo catalog includes 100 real Library Albums and 50 Wishlist Albums', () => {
     assert.equal(previewAlbums.length, 100);

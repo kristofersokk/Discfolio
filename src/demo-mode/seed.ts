@@ -10,7 +10,7 @@ async function loadDbConfigModule(): Promise<DbConfigModule> {
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND')
             throw error;
-        return await import('../db/config.ts');
+        return await import('@/db/config');
     }
 }
 

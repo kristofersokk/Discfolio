@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { AlbumDetail } from '../src/catalog/musicbrainz.ts';
+import type { AlbumDetail } from '@/catalog/musicbrainz';
 import {
     filterDiscography,
     sortDiscography,
-} from '../src/app/artists/discography-utils.ts';
+} from '@/app/artists/discography-utils';
 
 const artistId = '00000000-0000-0000-0000-000000000001';
 let nextAlbumNumber = 0;

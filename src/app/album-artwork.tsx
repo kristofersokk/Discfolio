@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
-import { albumIdSchema } from '../catalog/schemas';
+import { albumIdSchema } from '@/catalog/schemas';
 
 type ArtworkState = {
     source: string;

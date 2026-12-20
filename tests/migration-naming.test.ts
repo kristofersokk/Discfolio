@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 
 test('generated migrations have sequential padded names and require a description', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-migration-names-'));

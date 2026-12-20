@@ -1,5 +1,5 @@
-import type { Album, AlbumSearchPage } from '../catalog/musicbrainz';
-import { albumIdSchema } from '../catalog/schemas';
+import type { Album, AlbumSearchPage } from '@/catalog/musicbrainz';
+import { albumIdSchema } from '@/catalog/schemas';
 import { z } from 'zod';
 import {
     albumMetadataSchema,
@@ -7,7 +7,7 @@ import {
     metadataProvenanceSchema,
     metadataValuesSchema,
     sourceIdentifiersSchema,
-} from '../library/schemas';
+} from '@/library/schemas';
 
 const artistPageSchema = z.object({
     artists: z.array(

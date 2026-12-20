@@ -7,22 +7,22 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../src/db/config.ts';
-import { Migration001CreateLibrary } from '../migrations/001-create-library.ts';
-import { Migration002CreateWishlist } from '../migrations/002-create-wishlist.ts';
-import { Migration003CreateNamedEditions } from '../migrations/003-create-named-editions.ts';
-import { Migration004AddFormatEvidence } from '../migrations/004-add-format-evidence.ts';
-import { Migration005CatalogReleases } from '../migrations/005-catalog-releases.ts';
-import { Migration006CacheArtwork } from '../migrations/006-cache-artwork.ts';
-import { Migration007SaveAlbumEligibility } from '../migrations/007-save-album-eligibility.ts';
-import { Migration008BindRefreshProgress } from '../migrations/008-bind-refresh-progress.ts';
-import { Migration009CreateEditionCollectionModel } from '../migrations/009-create-edition-collection-model.ts';
-import { Migration010ReleaseDiscoveryFreshness } from '../migrations/010-release-discovery-freshness.ts';
-import { Migration011PersistArtworkIndependently } from '../migrations/011-persist-artwork-independently.ts';
-import { Migration012PreserveMetadataProvenance } from '../migrations/012-preserve-metadata-provenance.ts';
-import { Migration013CollectionEntryDates } from '../migrations/013-collection-entry-dates.ts';
-import { Migration014ReleaseDetailMetadata } from '../migrations/014-release-detail-metadata.ts';
-import { Migration015CacheCatalogSearchPages } from '../migrations/015-cache-catalog-search-pages.ts';
+import { createDatabaseConfig } from '@/db/config';
+import { Migration001CreateLibrary } from '@/migrations/001-create-library';
+import { Migration002CreateWishlist } from '@/migrations/002-create-wishlist';
+import { Migration003CreateNamedEditions } from '@/migrations/003-create-named-editions';
+import { Migration004AddFormatEvidence } from '@/migrations/004-add-format-evidence';
+import { Migration005CatalogReleases } from '@/migrations/005-catalog-releases';
+import { Migration006CacheArtwork } from '@/migrations/006-cache-artwork';
+import { Migration007SaveAlbumEligibility } from '@/migrations/007-save-album-eligibility';
+import { Migration008BindRefreshProgress } from '@/migrations/008-bind-refresh-progress';
+import { Migration009CreateEditionCollectionModel } from '@/migrations/009-create-edition-collection-model';
+import { Migration010ReleaseDiscoveryFreshness } from '@/migrations/010-release-discovery-freshness';
+import { Migration011PersistArtworkIndependently } from '@/migrations/011-persist-artwork-independently';
+import { Migration012PreserveMetadataProvenance } from '@/migrations/012-preserve-metadata-provenance';
+import { Migration013CollectionEntryDates } from '@/migrations/013-collection-entry-dates';
+import { Migration014ReleaseDetailMetadata } from '@/migrations/014-release-detail-metadata';
+import { Migration015CacheCatalogSearchPages } from '@/migrations/015-cache-catalog-search-pages';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -145,9 +145,8 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
         } finally {
             await orm.close();
         }
-        const { PUT } = await import('../src/app/api/wishlist/[id]/route.ts');
-        const { GET } =
-            await import('../src/app/api/albums/[id]/artwork/route.ts');
+        const { PUT } = await import('@/app/api/wishlist/[id]/route');
+        const { GET } = await import('@/app/api/albums/[id]/artwork/route');
         const context = { params: Promise.resolve({ id }) };
         const requestArtwork = async (edition?: string) => {
             const url = new URL(`http://localhost/api/albums/${id}/artwork`);
@@ -340,8 +339,7 @@ test('saved album artwork is available after the artwork service goes offline', 
     });
 
     test('artwork requests reject invalid album, edition, and release identifiers clearly', async () => {
-        const { GET } =
-            await import('../src/app/api/albums/[id]/artwork/route.ts');
+        const { GET } = await import('@/app/api/albums/[id]/artwork/route');
         const validId = '00000000-0000-0000-0000-000000000001';
         const request = (url: string, id = validId) =>
             GET(new Request(url), { params: Promise.resolve({ id }) });
@@ -492,9 +490,8 @@ test('saved album artwork is available after the artwork service goes offline', 
         } finally {
             await orm.close();
         }
-        const { PUT } = await import('../src/app/api/library/[id]/route.ts');
-        const { GET } =
-            await import('../src/app/api/albums/[id]/artwork/route.ts');
+        const { PUT } = await import('@/app/api/library/[id]/route');
+        const { GET } = await import('@/app/api/albums/[id]/artwork/route');
         const context = { params: Promise.resolve({ id }) };
         const getArtwork = async (url: string) => {
             let response = await GET(new Request(url), context);
@@ -531,11 +528,11 @@ test('saved album artwork is available after the artwork service goes offline', 
         );
         assert.equal(saved.status, 200);
         blankTitle = true;
-        const { refreshSavedAlbum } = await import('../src/library/refresh.ts');
+        const { refreshSavedAlbum } = await import('@/library/refresh');
         const firstRefresh = await refreshSavedAlbum(id);
         assert.equal(firstRefresh.incomplete, true);
         assert.ok(firstRefresh.next);
-        const { listLibrary } = await import('../src/library/store.ts');
+        const { listLibrary } = await import('@/library/store');
         assert.equal(
             (await listLibrary()).find((album) => album.id === id)?.title,
             'Kid A',
@@ -591,8 +588,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         );
         blankTitle = false;
         blankReleaseTitle = true;
-        const { listCatalogReleases } =
-            await import('../src/library/editions.ts');
+        const { listCatalogReleases } = await import('@/library/editions');
         const blankRelease = await listCatalogReleases(id, 0, true);
         assert.equal(blankRelease.incomplete, true);
         assert.equal(blankRelease.releases[0]?.title, 'Kid A');
@@ -643,9 +639,9 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.deepEqual(Buffer.from(await cached.arrayBuffer()), pixel);
         offline = false;
         const { POST: editionChange } =
-            await import('../src/app/api/albums/[id]/editions/route.ts');
+            await import('@/app/api/albums/[id]/editions/route');
         const { PUT: releases, POST: assign } =
-            await import('../src/app/api/albums/[id]/releases/route.ts');
+            await import('@/app/api/albums/[id]/releases/route');
         const post = (body: unknown) =>
             new Request('http://localhost/', {
                 method: 'POST',

@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { albumIdSchema } from '../../../../../catalog/schemas.ts';
+import { albumIdSchema } from '@/catalog/schemas';
 import {
     albumArtwork,
     ArtworkUnavailableError,
     cachedAlbumArtwork,
-} from '../../../../../library/artwork.ts';
+} from '@/library/artwork';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
