@@ -8,7 +8,7 @@ without Visual Studio, and fix the setup or the documentation.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Findings to triage
 
@@ -24,3 +24,10 @@ without Visual Studio, and fix the setup or the documentation.
   ticket 02.
 - `docs/development.md` tells contributors to run `npm ci` and does not
   mention this.
+
+## Answer
+
+The setup was missing a supported C++ toolchain. After Visual Studio 2022
+Build Tools with the "Desktop development with C++" workload were installed,
+`npm ci` succeeds on Windows without workarounds. `docs/development.md` now
+lists the toolchain as a Windows requirement.

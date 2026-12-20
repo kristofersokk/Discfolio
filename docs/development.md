@@ -3,6 +3,10 @@
 ## Requirements
 
 - Node.js 26 and npm
+- On Windows, Visual Studio 2022 Build Tools or newer with the "Desktop
+  development with C++" workload. `npm ci` builds `better-sqlite3` from
+  source, and node-gyp does not support older toolchains such as Visual
+  Studio 2017.
 
 Install dependencies and prepare Playwright:
 

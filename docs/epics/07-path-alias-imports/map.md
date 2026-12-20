@@ -16,6 +16,9 @@
   Artist page restored its scroll too late. It now restores it in a layout
   effect, and the Album detail's Back link to an Artist page uses
   `scroll={false}`.
+- [03](./issues/03-triage-npm-ci-native-build-on-windows.md#answer): `npm ci`
+  on Windows needs Visual Studio 2022 Build Tools or newer with the C++
+  workload; `docs/development.md` lists it.
 
 ## Issue order
 
@@ -23,5 +26,5 @@
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
 | [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md)                                                                           | None       | resolved     |
 | [02: Fix the shared Album artwork transition when returning to a scrolled Artist page](./issues/02-triage-failing-artwork-transition-browser-test.md) | None       | resolved     |
-| [03: Triage `npm ci` failing on Windows without a C++ toolchain](./issues/03-triage-npm-ci-native-build-on-windows.md)                                | None       | needs-triage |
+| [03: Triage `npm ci` failing on Windows without a C++ toolchain](./issues/03-triage-npm-ci-native-build-on-windows.md)                                | None       | resolved     |
 | [04: Triage the flaky Edition picker browser test](./issues/04-triage-flaky-exact-release-browser-test.md)                                            | None       | needs-triage |
