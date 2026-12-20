@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import {
@@ -65,117 +63,6 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                     ],
                 }),
             );
-        });
-
-        test('the one-time reset backs up, requires confirmation, and runs migrations explicitly', async () => {
-            const directory = mkdtempSync(
-                join(process.cwd(), '.scratch', 'collection-model-reset-'),
-            );
-            const config = createDatabaseConfig(directory);
-            const orm = await MikroORM.init({
-                ...config,
-                migrations: { ...config.migrations, snapshot: false },
-            });
-            const script = fileURLToPath(
-                new URL(
-                    '../scripts/reset-edition-first-collection.mjs',
-                    import.meta.url,
-                ),
-            );
-            const environment = {
-                ...process.env,
-                DISCFOLIO_CONFIG_DIR: directory,
-            };
-
-            try {
-                await orm.migrator.up();
-                await orm.em
-                    .getConnection()
-                    .execute(
-                        'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
-                        ['album-id', 'Album', 'Artist', '[]'],
-                    );
-                await orm.em
-                    .getConnection()
-                    .execute(
-                        'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-                        ['edition-id', 'album-id', 'Deluxe', 'deluxe', 0],
-                    );
-                await orm.em
-                    .getConnection()
-                    .execute(
-                        'insert into copies (id, album_id, edition_id, release_id, format) values (?, ?, ?, ?, ?)',
-                        ['copy-id', 'album-id', 'edition-id', null, 'cd'],
-                    );
-            } finally {
-                await orm.close();
-            }
-
-            try {
-                const cancelled = spawnSync(process.execPath, [script], {
-                    cwd: process.cwd(),
-                    env: environment,
-                    input: 'no\n',
-                    encoding: 'utf8',
-                });
-                assert.equal(cancelled.status, 1, cancelled.stderr);
-                assert.equal(
-                    existsSync(join(directory, 'discfolio.sqlite')),
-                    true,
-                );
-
-                const confirmed = spawnSync(process.execPath, [script], {
-                    cwd: process.cwd(),
-                    env: environment,
-                    input: 'reset edition-first collection\n',
-                    encoding: 'utf8',
-                });
-                assert.equal(confirmed.status, 0, confirmed.stderr);
-                assert.match(confirmed.stdout, /backup retained/iu);
-                const backups = readdirSync(directory).filter((name) =>
-                    name.includes('.before-edition-first-reset-'),
-                );
-                assert.equal(backups.length, 1);
-                const marker = join(
-                    directory,
-                    'discfolio.sqlite.edition-first-reset-complete',
-                );
-                assert.equal(existsSync(marker), true);
-
-                const fresh = await MikroORM.init({
-                    ...config,
-                    migrations: { ...config.migrations, snapshot: false },
-                });
-                try {
-                    assert.deepEqual(
-                        await fresh.em
-                            .getConnection()
-                            .execute(
-                                'select count(*) as count from saved_albums',
-                            ),
-                        [{ count: 0 }],
-                    );
-                    assert.deepEqual(
-                        await fresh.em
-                            .getConnection()
-                            .execute('select count(*) as count from copies'),
-                        [{ count: 0 }],
-                    );
-                } finally {
-                    await fresh.close();
-                }
-
-                const repeated = spawnSync(process.execPath, [script], {
-                    cwd: process.cwd(),
-                    env: environment,
-                    input: 'reset edition-first collection\n',
-                    encoding: 'utf8',
-                });
-                assert.equal(repeated.status, 1);
-                assert.match(repeated.stderr, /already completed/iu);
-            } finally {
-                rmSync(directory, { recursive: true, force: true });
-            }
         });
         catalog.listen(0, '127.0.0.1');
         await once(catalog, 'listening');

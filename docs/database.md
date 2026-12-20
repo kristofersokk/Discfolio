@@ -92,7 +92,4 @@ displaying the database path, the command requires typing `destroy`; it deletes
 the SQLite database and its sidecar files. It uses `DISCFOLIO_CONFIG_DIR` when
 set and does not remove a Docker named volume.
 
-Run `npm run db:migration:up` to create a fresh database. The one-time
-Edition-first prototype reset is separate from ordinary startup and refresh;
-its backup, destructive scope, migration, and restoration procedures are
-documented in [Edition-first collection reset](edition-first-collection-reset.md).
+Run `npm run db:migration:up` to create a fresh database.
