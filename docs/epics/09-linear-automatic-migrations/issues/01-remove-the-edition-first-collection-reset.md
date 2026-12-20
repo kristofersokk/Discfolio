@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 08 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Delete the reset script, its npm script, the reset document and the test case that runs the script.
 - [ ] Remove every reference to the reset from the database docs and other current docs; earlier epics stay as they are.

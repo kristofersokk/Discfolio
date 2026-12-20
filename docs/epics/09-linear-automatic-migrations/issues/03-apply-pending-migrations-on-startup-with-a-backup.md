@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 08 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The server launcher used by `npm run dev` and `npm start` opens the configured database and applies pending migrations before Next.js starts; Docker uses the same path.
 - [ ] Backup only when the database file exists and at least one migration is pending, named with the database's name and a timestamp, made with SQLite's consistent backup; print its path; never prune.

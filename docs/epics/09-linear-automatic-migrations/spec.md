@@ -1,6 +1,6 @@
 # 09: Linear automatic migrations
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
