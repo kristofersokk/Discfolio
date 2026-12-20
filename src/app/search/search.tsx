@@ -4,24 +4,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Album, Artist } from '../../catalog/musicbrainz';
-import { albumSearchSchema, artistSearchSchema } from '../../catalog/schemas';
-import { Button } from '../../components/ui/button';
-import { albumHref } from '../album-navigation';
-import { AlbumArtwork } from '../album-artwork';
-import { ArtistCredits } from '../artist-credits';
+import type { Album, Artist } from '@/catalog/musicbrainz';
+import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
+import { Button } from '@/components/ui/button';
+import { albumHref } from '@/app/album-navigation';
+import { AlbumArtwork } from '@/app/album-artwork';
+import { ArtistCredits } from '@/app/artist-credits';
 import {
-    discogsAlbumUrl,
     DisplayedDiscogsFieldAttribution,
     DisplayedDiscogsValue,
-} from '../discogs-attribution';
-import { isCardInteractiveTarget } from '../card-navigation';
-import { useListAnimation } from '../list-animation';
+} from '@/app/discogs-attribution';
+import { isCardInteractiveTarget } from '@/app/card-navigation';
+import { useListAnimation } from '@/app/list-animation';
 import {
     readAlbumPage,
     readArtistPage,
     readCatalogResponse,
-} from '../catalog-response';
+} from '@/app/catalog-response';
 
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -544,9 +543,6 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         <DisplayedDiscogsFieldAttribution
                                             sources={item.metadataSources}
                                             field='title'
-                                            url={discogsAlbumUrl(
-                                                item.sourceIds?.discogs,
-                                            )}
                                         />
                                         <span className='muted block'>
                                             <DisplayedDiscogsValue
@@ -556,9 +552,6 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                                         ? 'credits'
                                                         : 'artist'
                                                 }
-                                                url={discogsAlbumUrl(
-                                                    item.sourceIds?.discogs,
-                                                )}
                                             >
                                                 <ArtistCredits
                                                     credits={item.credits}
@@ -572,9 +565,6 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                                         item.metadataSources
                                                     }
                                                     field='year'
-                                                    url={discogsAlbumUrl(
-                                                        item.sourceIds?.discogs,
-                                                    )}
                                                 >
                                                     {item.year}
                                                 </DisplayedDiscogsValue>

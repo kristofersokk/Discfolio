@@ -3,15 +3,16 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import {
     browseReleaseEligibilityPage,
     getAlbumForRefresh,
-} from '../catalog/musicbrainz.ts';
-import { createDatabaseConfig } from '../db/config.ts';
-import { AlbumEntity, AlbumRefreshProgressEntity } from '../db/entities.ts';
-import { refreshArtwork } from './artwork.ts';
-import { listCatalogReleases } from './editions.ts';
-import { recordAlbumEligibility } from './eligibility.ts';
-import { updateAlbumMetadataRecord } from './metadata.ts';
-import { LibraryError } from './store.ts';
-import type { RefreshCursor } from './schemas.ts';
+} from '@/catalog/musicbrainz';
+import { createDatabaseConfig } from '@/db/config';
+import { AlbumEntity, AlbumRefreshProgressEntity } from '@/db/entities';
+import { refreshArtwork } from '@/library/artwork';
+import { listCatalogReleases } from '@/library/editions';
+import { recordAlbumEligibility } from '@/library/eligibility';
+import { updateAlbumMetadataRecord } from '@/library/metadata';
+import { reconcileSavedCrossSourceReleases } from '@/library/reconciliation';
+import { LibraryError } from '@/library/store';
+import type { RefreshCursor } from '@/library/schemas';
 
 async function refreshToken(id: string, token?: string): Promise<string> {
     const orm = await MikroORM.init(createDatabaseConfig());
@@ -59,6 +60,15 @@ export async function refreshSavedAlbum(
     if (cursor?.phase === 'releases') {
         const page = await listCatalogReleases(id, cursor.offset, true, token);
         const incomplete = cursor.incomplete || page.incomplete;
+        if (page.nextOffset === null && !incomplete) {
+            try {
+                await reconcileSavedCrossSourceReleases(id);
+            } catch {
+                console.error(
+                    'Cross-source Release reconciliation failed after catalog refresh.',
+                );
+            }
+        }
         return {
             incomplete,
             next:

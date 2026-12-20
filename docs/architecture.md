@@ -42,7 +42,11 @@ documentation.
   and Release details without replacing existing same-source or user values.
   Incompatible Edition or source-identity assignments are flagged rather than
   merged. If later evidence no longer confirms an accepted match, its local
-  reconciliation state is flagged.
+  reconciliation state is flagged. Reconciliation runs after a complete saved
+  catalog discovery or refresh and after saving a Discogs Release. A proposed
+  explicit link is re-verified against MusicBrainz before it can be used;
+  ambiguous links and candidates with conflicting identities or Edition
+  assignments remain separate.
 - Explicit metadata refresh proceeds in resumable batches and preserves
   collector corrections. Price search is not implemented.
 - The production build uses Next.js standalone output. Docker Compose runs

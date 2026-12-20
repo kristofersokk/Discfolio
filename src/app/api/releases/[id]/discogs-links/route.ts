@@ -30,9 +30,7 @@ export async function GET(
         let message: string | null = null;
         for (const releaseId of links.releaseIds) {
             try {
-                const release = await getDiscogsRelease(releaseId, {
-                    cache: new Map(),
-                });
+                const release = await getDiscogsRelease(releaseId);
                 releases.push({
                     ...release,
                     id: String(release.id),

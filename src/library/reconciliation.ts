@@ -1,17 +1,17 @@
 import { MikroORM } from '@mikro-orm/sqlite';
-import { createDatabaseConfig } from '../db/config.ts';
+import { createDatabaseConfig } from '@/db/config';
 import {
     CatalogReleaseEntity,
     CopyEntity,
     WishlistSelectionEntity,
-} from '../db/entities.ts';
+} from '@/db/entities';
 import {
     metadataValuesEqual,
+    metadataSources,
     type MetadataValue,
-    type MetadataSource,
     type MetadataValues,
     type SourceIdentifiers,
-} from './metadata.ts';
+} from '@/library/metadata';
 
 export type CrossSourceReleaseCandidate = {
     id: string;
@@ -103,7 +103,7 @@ function mergeMetadataValues(
     for (const [field, values] of Object.entries(incoming)) {
         const currentValues = merged[field] ?? {};
         const mergedValues = { ...currentValues };
-        for (const source of Object.keys(values ?? {}) as MetadataSource[]) {
+        for (const source of metadataSources) {
             const value = values?.[source];
             const mergedValue = mergeMetadataValue(
                 currentValues[source],
@@ -162,7 +162,7 @@ function sourceIdentitiesConflict(
     left: SourceIdentifiers,
     right: SourceIdentifiers,
 ): boolean {
-    return (Object.keys(left) as (keyof SourceIdentifiers)[]).some(
+    return metadataSources.some(
         (source) =>
             left[source] !== undefined &&
             right[source] !== undefined &&
@@ -284,9 +284,16 @@ export function reconcileCrossSourceReleaseCandidates(input: {
         const rightMatches = right.filter(
             (candidate) => candidate.id === link.discogsReleaseId,
         );
-        if (leftMatches.length !== 1 || rightMatches.length !== 1) continue;
-        const leftCandidate = leftMatches[0]!;
-        const rightCandidate = rightMatches[0]!;
+        const leftCandidate = leftMatches[0];
+        const rightCandidate = rightMatches[0];
+        if (leftMatches.length !== 1 || rightMatches.length !== 1) {
+            if (leftMatches.length === 1 && leftCandidate)
+                matchedLeft.add(leftCandidate.id);
+            if (rightMatches.length === 1 && rightCandidate)
+                matchedRight.add(rightCandidate.id);
+            continue;
+        }
+        if (!leftCandidate || !rightCandidate) continue;
         if (
             matchedLeft.has(leftCandidate.id) ||
             matchedRight.has(rightCandidate.id)
@@ -447,16 +454,14 @@ export async function reconcileSavedCrossSourceReleases(
             const releases = await em
                 .getRepository(CatalogReleaseEntity)
                 .find({ album: albumId }, { populate: ['album'] });
-            const left = releases
-                .filter((release) => release.sourceIds.musicbrainz)
-                .map((release) =>
-                    candidateEvidence(release, release.sourceIds.musicbrainz!),
-                );
-            const right = releases
-                .filter((release) => release.sourceIds.discogs)
-                .map((release) =>
-                    candidateEvidence(release, release.sourceIds.discogs!),
-                );
+            const left = releases.flatMap((release) => {
+                const sourceId = release.sourceIds.musicbrainz;
+                return sourceId ? [candidateEvidence(release, sourceId)] : [];
+            });
+            const right = releases.flatMap((release) => {
+                const sourceId = release.sourceIds.discogs;
+                return sourceId ? [candidateEvidence(release, sourceId)] : [];
+            });
             const result = reconcileCrossSourceReleaseCandidates({
                 albumId,
                 left,

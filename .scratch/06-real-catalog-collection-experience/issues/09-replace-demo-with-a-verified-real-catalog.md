@@ -6,7 +6,10 @@
 
 **Blocked by:** 02: Show verified Artist identities and permitted images; 05: Clarify Release cards and region filtering; 06: Discover Discogs Releases safely; 07: Save Discogs-only Releases to a collection; 08: Reconcile cross-source Releases safely.
 
-**Status:** claimed
+**Status:** needs-info
+
+**Blocked:** No verified real-catalog fixture and supporting identity evidence
+are available. Do not generate or substitute a synthetic 100/50 collection.
 
 - [ ] Seed approximately 100 Library Albums and 50 distinct Wishlist Albums with verified real catalog identities.
 - [ ] Include varied genres, decades, Formats, and Edition characteristics, plus RAYE's _This Music May Contain Hope_ and Tom Misch's _Full Circle_ after identity verification.
