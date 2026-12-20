@@ -54,3 +54,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [06/12: Triage validation baseline failures](06-real-catalog-collection-experience/issues/12-triage-validation-baseline-failures.md)                     | needs-triage |
 | [06/13: Triage unverified Artist IDs and live artwork](06-real-catalog-collection-experience/issues/13-triage-unverified-artist-ids-and-live-artwork.md) | needs-triage |
 | [07/03: Triage `npm ci` failing on Windows without a C++ toolchain](07-path-alias-imports/issues/03-triage-npm-ci-native-build-on-windows.md)            | needs-triage |
+| [07/04: Triage the flaky Edition picker browser test](07-path-alias-imports/issues/04-triage-flaky-exact-release-browser-test.md)                        | needs-triage |

@@ -24,3 +24,4 @@
 | [01: Enforce path-alias imports](./issues/01-enforce-path-alias-imports.md)                                                                           | None       | resolved     |
 | [02: Fix the shared Album artwork transition when returning to a scrolled Artist page](./issues/02-triage-failing-artwork-transition-browser-test.md) | None       | resolved     |
 | [03: Triage `npm ci` failing on Windows without a C++ toolchain](./issues/03-triage-npm-ci-native-build-on-windows.md)                                | None       | needs-triage |
+| [04: Triage the flaky Edition picker browser test](./issues/04-triage-flaky-exact-release-browser-test.md)                                            | None       | needs-triage |
