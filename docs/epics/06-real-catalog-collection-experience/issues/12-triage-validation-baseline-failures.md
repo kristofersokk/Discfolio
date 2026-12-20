@@ -19,9 +19,9 @@ future ticket validation can rely on clean defaults.
   `src/app/artist-image.tsx` and `src/catalog/artist-image.ts`.
 - `npm run format:check` fails due existing formatting differences in unchanged
   files:
-  `.scratch/06-real-catalog-collection-experience/issues/01-show-metadata-provenance-and-conflicts.md`,
-  `.scratch/06-real-catalog-collection-experience/issues/02-show-verified-artist-identities-and-images.md`,
-  `.scratch/06-real-catalog-collection-experience/issues/04-preserve-artwork-and-edition-controls-during-navigation.md`,
+  `docs/epics/06-real-catalog-collection-experience/issues/01-show-metadata-provenance-and-conflicts.md`,
+  `docs/epics/06-real-catalog-collection-experience/issues/02-show-verified-artist-identities-and-images.md`,
+  `docs/epics/06-real-catalog-collection-experience/issues/04-preserve-artwork-and-edition-controls-during-navigation.md`,
   `src/app/artist-portrait.tsx`,
   `src/catalog/artist-image.ts`,
   `tests/artist-image-view.test.ts`,

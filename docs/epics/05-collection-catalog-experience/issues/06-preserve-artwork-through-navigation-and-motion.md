@@ -22,7 +22,7 @@ image without selecting an Edition. Replacements load off-screen, crossfade
 only when ready, and clear to a missing-art or retry state after failure.
 Dialogs and backdrops fade on entry and exit and stop animating for reduced
 motion. Updated the conflicting artwork guidance in
-[the roadmap](../../../docs/roadmap.md). Focused browser coverage is in
-[artwork-transition-browser.test.ts](../../../tests/artwork-transition-browser.test.ts);
+[the roadmap](../../../roadmap.md). Focused browser coverage is in
+[artwork-transition-browser.test.ts](../../../../tests/artwork-transition-browser.test.ts);
 the main implementation is
-[album-artwork.tsx](../../../src/app/album-artwork.tsx).
+[album-artwork.tsx](../../../../src/app/album-artwork.tsx).

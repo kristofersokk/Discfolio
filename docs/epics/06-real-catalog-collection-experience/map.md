@@ -26,7 +26,7 @@
   alone does not prove the terms' relative freshness requirement.
 - Discogs API endpoint, authentication, pagination, rate-limit, and terms
   findings are maintained in
-  [`docs/research/discogs-api/integration-reference.md`](../../docs/research/discogs-api/integration-reference.md).
+  [`docs/research/discogs-api/integration-reference.md`](../../research/discogs-api/integration-reference.md).
   The initial read-only Artist search client does not resolve Release
   discovery or the terms' unresolved freshness and retention constraints;
   ticket 06 is specified and ready, but blocked by ticket 10.
@@ -47,7 +47,7 @@
   resolved: the demo now starts with constraint-safe seeded Copies, controlled
   real-catalog search/discography/Release filtering, lazy/offline placeholder
   behavior, representative verified Release fixtures, and a source-generated
-  visual-review table in [docs/real-catalog-demo.md](../../docs/real-catalog-demo.md).
+  visual-review table in [docs/real-catalog-demo.md](../../real-catalog-demo.md).
 - Validation-baseline follow-up for pre-existing lint/format/test command
   failures is tracked in
   [ticket 12](./issues/12-triage-validation-baseline-failures.md) with

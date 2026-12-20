@@ -26,7 +26,7 @@
   restores dependable Artist browsing and incomplete-page recovery in commits
   `27506fd` and `6d14ecb`.
 - Ticket 06 is resolved; see its [answer](./issues/06-preserve-artwork-through-navigation-and-motion.md#answer)
-  and the [artwork implementation](../../src/app/album-artwork.tsx).
+  and the [artwork implementation](../../../src/app/album-artwork.tsx).
 - Ticket 04 is resolved in commit `113085f`; the Release list is bounded at
   approximately 24rem for desktop and mobile layouts.
 - Epic 06 tickets 06–08 supersede the corresponding Discogs discovery,

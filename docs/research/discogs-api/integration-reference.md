@@ -265,7 +265,7 @@ valid source URL is available, and does not add `nofollow`. If Discogs data is
 displayed without a valid source URL, it renders a “Source page unavailable”
 message instead of the required link; that state cannot satisfy the stated
 attribution condition. The API integration is ready for implementation in
-[ticket 06](../../../.scratch/06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md).
+[ticket 06](../../epics/06-real-catalog-collection-experience/issues/06-discover-discogs-releases-safely.md).
 
 ### Commercial, operational, and legal terms
 

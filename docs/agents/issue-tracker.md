@@ -1,18 +1,19 @@
 # Issue tracker: Local Markdown
 
-Issues and specs live under `.scratch/`.
+Issues and specs live under `docs/epics/`. `.scratch/` is gitignored and
+holds only temporary local files, such as test databases.
 
 ## Conventions
 
-- Use one directory per epic: `.scratch/<NN>-<feature-slug>/`. Assign the next
+- Use one directory per epic: `docs/epics/<NN>-<feature-slug>/`. Assign the next
   unused number in creation order, starting at `01`; never renumber or reuse
   an existing epic number.
-- Put the spec at `.scratch/<NN>-<feature-slug>/spec.md` and prefix its title
+- Put the spec at `docs/epics/<NN>-<feature-slug>/spec.md` and prefix its title
   and the map title, if present, with the epic number.
 - Put each implementation issue in a separate numbered file at
-  `.scratch/<NN>-<feature-slug>/issues/<NN>-<slug>.md`, starting at `01`
+  `docs/epics/<NN>-<feature-slug>/issues/<NN>-<slug>.md`, starting at `01`
   independently within each epic.
-- Every issue list has a `.scratch/<NN>-<feature-slug>/map.md` linking its
+- Every issue list has a `docs/epics/<NN>-<feature-slug>/map.md` linking its
   issues and recording their order, blockers, and status. Keep the map current.
 - Record triage state in a `Status:` line near the top of each issue or spec,
   using the strings in `triage-labels.md`.
@@ -38,7 +39,7 @@ Issues and specs live under `.scratch/`.
 
 ## Wayfinding
 
-- The map is `.scratch/<NN>-<feature-slug>/map.md`; child tickets are separate
+- The map is `docs/epics/<NN>-<feature-slug>/map.md`; child tickets are separate
   numbered files under its `issues/` directory. Identify a child by its epic
   and issue numbers when referring to it outside its epic.
 - Record a child's type in `Type:` and its claim/resolution state in `Status:`.

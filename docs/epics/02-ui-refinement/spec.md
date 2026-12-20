@@ -177,11 +177,11 @@ point, and adapt it into a more refined record-collection aesthetic.
 
 ## Further Notes
 
-- [Component library research](../../docs/research/headless-component-libraries.md)
-  and reference screenshots of [Album detail](../../docs/research/ui-album-desktop.png),
-  [Album editing](../../docs/research/ui-album-editing-desktop.png),
-  [desktop Wishlist](../../docs/research/ui-wishlist-desktop.png), and
-  [mobile Wishlist](../../docs/research/ui-wishlist-mobile.png) accompany this
+- [Component library research](../../research/headless-component-libraries.md)
+  and reference screenshots of [Album detail](../../research/ui-album-desktop.png),
+  [Album editing](../../research/ui-album-editing-desktop.png),
+  [desktop Wishlist](../../research/ui-wishlist-desktop.png), and
+  [mobile Wishlist](../../research/ui-wishlist-mobile.png) accompany this
   spec. The screenshots show a real local Wishlist and Album.
 - The prior shadcn setup remains in the stash named
   `UI research and shadcn integration before spec`, for a later ticket.

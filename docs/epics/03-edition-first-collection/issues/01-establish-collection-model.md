@@ -38,7 +38,7 @@ stores independent Format preferences.
 The old evidence controls and API fields are removed. A separate, confirmed
 one-time reset creates a SQLite backup, replaces the database, and applies
 migrations; it is documented in
-[`docs/edition-first-collection-reset.md`](../../../docs/edition-first-collection-reset.md)
+[`docs/edition-first-collection-reset.md`](../../../edition-first-collection-reset.md)
 and never runs during startup or refresh. Existing Library and Wishlist
 workflows remain in place until their dependent implementation tickets consume
 the new model.

@@ -20,6 +20,10 @@ expect contributors to perform, not checks that are all automated today.
 
 ## Issue tracking
 
+- Epics live in `docs/epics/<NN>-<feature-slug>/`, each with its spec, map,
+  and issues. This is their home; do not create epics under `.scratch/`,
+  which is gitignored and reserved for temporary local files such as test
+  databases.
 - Number epic directories in creation order, starting at `01`, and keep their
   numbers stable. Number issues separately within each epic.
 - Every list of issues must have a map file linking its issues and recording

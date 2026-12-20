@@ -15,9 +15,9 @@ artwork without losing existing collection workflows or offline access.
 
 ## Design direction
 
-Use the [Aurral Album detail](../../docs/related-software/aurral/aurral-album-detail.png),
-[Album menu](../../docs/related-software/aurral/aurral-album-menu.png), and
-[Albums grid](../../docs/related-software/aurral/aurral-albums.png) as visual
+Use the [Aurral Album detail](../../related-software/aurral/aurral-album-detail.png),
+[Album menu](../../related-software/aurral/aurral-album-menu.png), and
+[Albums grid](../../related-software/aurral/aurral-albums.png) as visual
 inspiration, not as a request to reproduce Aurral's player or navigation.
 Retain Discfolio's identity and warm, dark palette.
 

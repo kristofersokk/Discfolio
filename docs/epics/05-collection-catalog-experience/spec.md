@@ -362,7 +362,7 @@ medium: https://musicbrainz.org/doc/Release. The existing roadmap's old search,
 discography-order, artwork, and deferred-filter guidance must be reconciled
 when the feature is implemented.
 
-See [Discogs catalog research](../../docs/research/discogs-catalog.md) for
+See [Discogs catalog research](../../research/discogs-catalog.md) for
 source relationships, evidence, and API terms. This spec uses the existing
 local caching and offline approach for Discogs despite the retention and
 freshness questions described there.

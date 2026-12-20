@@ -26,8 +26,8 @@ as [ticket 11](./11-screen-reader-album-dialogs.md).
 
 ## Comments
 
-- Before: [Album detail](../../../docs/research/ui-album-desktop.png) and
-  [Album editing](../../../docs/research/ui-album-editing-desktop.png). After
+- Before: [Album detail](../../../research/ui-album-desktop.png) and
+  [Album editing](../../../research/ui-album-editing-desktop.png). After
   with isolated fixtures: [desktop](../album-after-desktop.png) and
   [mobile dialog](../album-edit-after-mobile.png).
 - Screen-reader testing is still outstanding; keyboard and browser accessibility

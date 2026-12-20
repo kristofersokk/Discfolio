@@ -272,4 +272,4 @@ The artist page therefore sorts the albums currently loaded and labels the
 discography incomplete until all pages have been fetched.
 
 The agreed prototype scope and terminology are also recorded in the
-[roadmap](../../docs/roadmap.md) and [glossary](../../docs/glossary.md).
+[roadmap](../../roadmap.md) and [glossary](../../glossary.md).
