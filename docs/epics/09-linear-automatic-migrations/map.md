@@ -16,6 +16,6 @@
 | Ticket                                                                                                                     | Blocked by | Status          |
 | -------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved        |
-| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | ready-for-agent |
+| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | claimed         |
 | [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | claimed         |
 | [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | ready-for-agent |
