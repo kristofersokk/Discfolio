@@ -40,6 +40,7 @@ timestamped backup of it.
 13. As a maintainer, I want the database docs to no longer describe individual historical migrations, so that they describe the current schema.
 14. As a maintainer, I want the migration naming rules and generator to keep working, so that future migrations stay numbered and linear.
 15. As a demo user, I want demo mode to keep starting from a fresh temporary database, so that the squash does not affect demos.
+16. As a developer, I want a command that fills an empty local database with the demo collection, so that I can try the app with realistic data without starting demo mode.
 
 ## Implementation Decisions
 
@@ -67,6 +68,10 @@ timestamped backup of it.
   `db:migration:up` remains available for explicit use.
 - Update the development and database docs: first start creates and migrates
   the database; the separate "apply migrations before dev" step is gone.
+- Add `npm run db:seed-with-demo-data`. It creates and migrates the database
+  in the configured directory through the startup migration path, then runs
+  the existing demo seed. It refuses, with a non-zero exit, when the database
+  already holds collection data. Demo mode keeps using the same seed.
 
 ## Testing Decisions
 
@@ -85,6 +90,9 @@ timestamped backup of it.
 - A test checks that the baseline migration produces the schema the entities
   describe, so that the two cannot drift silently.
 - The migration naming test keeps passing for the baseline.
+- The demo-data seed command runs against a temporary configuration
+  directory: a missing or empty database is seeded with the demo collection,
+  and a database with collection data is refused and left unchanged.
 
 ## Out of Scope
 
