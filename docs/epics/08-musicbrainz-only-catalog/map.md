@@ -14,6 +14,6 @@
 
 | Ticket                                                                                                                                    | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | ready-for-agent |
+| [01: Remove Discogs Releases and cross-source reconciliation from the product](./issues/01-remove-discogs-from-the-product.md)            | None       | claimed         |
 | [02: Keep Discogs-only Copies and wishes as Edition and Format](./issues/02-keep-discogs-only-copies-and-wishes-as-edition-and-format.md) | 01         | ready-for-agent |
 | [03: Remove Discogs configuration and documentation](./issues/03-remove-discogs-configuration-and-docs.md)                                | 02         | ready-for-agent |

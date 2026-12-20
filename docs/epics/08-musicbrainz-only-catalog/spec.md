@@ -1,6 +1,6 @@
 # 08: MusicBrainz-only catalog
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

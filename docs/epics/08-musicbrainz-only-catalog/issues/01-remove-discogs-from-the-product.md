@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 07 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Delete the Discogs client, routes, policy, attribution and reconciliation code, and every UI path that reaches them, including the MusicBrainz lookup of Discogs links.
 - [ ] Remove the Discogs part of the catalog-source menu and reconciliation flags from Release cards.
