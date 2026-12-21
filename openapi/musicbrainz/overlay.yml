@@ -1,0 +1,273 @@
+# Corrections to the MusicBrainz OpenAPI files from apis.io, applied by
+# `npm run musicbrainz:generate` before it generates the Zod schemas.
+#
+# The downloaded files are merged into one document first, so this overlay
+# patches that document. It is a JSON Merge Patch (RFC 7386) written in YAML:
+# objects merge key by key, `null` removes a key, and any other value,
+# including an array, replaces what is there. To replace a $ref, remove it
+# with `$ref: null`.
+#
+# Every correction cites its evidence. Files such as Release.pm and Utils.pm
+# are the MusicBrainz server's JSON serializers, which produce the web service
+# responses:
+# https://github.com/metabrainz/musicbrainz-server/tree/master/lib/MusicBrainz/Server/WebService/Serializer/JSON/2
+#
+# tests/musicbrainz-schemas.test.ts checks each correction against a response
+# shaped as those serializers produce it.
+paths:
+    /release-group:
+        get:
+            responses:
+                '200':
+                    # Missing: the response has no schema. Browse and search responses
+                    # follow the other entities' pattern, as the MusicBrainz API docs
+                    # describe for browse
+                    # (https://musicbrainz.org/doc/MusicBrainz_API#Browse) and search
+                    # (https://musicbrainz.org/doc/MusicBrainz_API/Search), and as
+                    # src/catalog/musicbrainz.ts reads them.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: '#/components/schemas/BrowseReleaseGroupsResponse'
+                                    - $ref: '#/components/schemas/SearchReleaseGroupsResponse'
+components:
+    schemas:
+        # Missing, as the /release-group response above.
+        BrowseReleaseGroupsResponse:
+            type: object
+            properties:
+                release-group-count:
+                    type: integer
+                release-group-offset:
+                    type: integer
+                release-groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ReleaseGroup'
+        # Missing, as the /release-group response above.
+        SearchReleaseGroupsResponse:
+            type: object
+            properties:
+                created:
+                    type: string
+                    format: date-time
+                count:
+                    type: integer
+                offset:
+                    type: integer
+                release-groups:
+                    type: array
+                    items:
+                        allOf:
+                            - $ref: '#/components/schemas/ReleaseGroup'
+                            - $ref: '#/components/schemas/SearchScored'
+        Release:
+            properties:
+                # Incomplete enum. Picard's list of MusicBrainz attributes, generated
+                # from the MusicBrainz database, has the status Expunged
+                # (DB:release_status/name:038):
+                # https://github.com/metabrainz/picard/blob/master/picard/const/attributes.py
+                status:
+                    enum:
+                        - Official
+                        - Promotion
+                        - Bootleg
+                        - Pseudo-Release
+                        - Withdrawn
+                        - Expunged
+                        - Cancelled
+                        - null
+                # Wrong: not nullable. Release.pm gives `language` and `script` null
+                # when the Release has none.
+                text-representation:
+                    properties:
+                        language:
+                            type:
+                                - string
+                                - 'null'
+                        script:
+                            type:
+                                - string
+                                - 'null'
+                label-info:
+                    items:
+                        properties:
+                            # Wrong: not nullable. Release.pm gives `label: null` to a label
+                            # info that has only a catalog number.
+                            label:
+                                $ref: null
+                                anyOf:
+                                    - $ref: '#/components/schemas/Label'
+                                    - type: 'null'
+                media:
+                    items:
+                        properties:
+                            # Wrong: not nullable. Medium.pm gives `format` and `format-id`
+                            # null to a medium of unknown format.
+                            format:
+                                type:
+                                    - string
+                                    - 'null'
+                            format-id:
+                                type:
+                                    - string
+                                    - 'null'
+                            # Missing. Medium.pm adds `track-offset` with the tracks, and
+                            # `pregap` and `data-tracks` for a medium that has them.
+                            track-offset:
+                                type: integer
+                            pregap:
+                                $ref: '#/components/schemas/Track'
+                            data-tracks:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/Track'
+                # Missing. Release.pm adds `release-events` whenever a Release has
+                # events: one per country and date, of which `date` and `country` at
+                # the top level are only the earliest.
+                release-events:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ReleaseEvent'
+                # Inline copy of ArtistCredit, below; uses it instead.
+                artist-credit:
+                    items:
+                        type: null
+                        properties: null
+                        $ref: '#/components/schemas/ArtistCredit'
+                # Missing. Utils.pm serialize_aliases adds `aliases` to a Release with
+                # `inc=aliases`, as to every entity type with aliases.
+                aliases:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Alias'
+        # Missing as a component. Utils.pm serialize_artist_credit: each credited
+        # artist has the credited `name`, the `joinphrase` to the next one and the
+        # `artist`.
+        ArtistCredit:
+            type: object
+            properties:
+                name:
+                    type: string
+                joinphrase:
+                    type: string
+                artist:
+                    $ref: '#/components/schemas/Artist'
+        # Missing. Release.pm: each event has a `date` (an empty string when
+        # unknown, from PartialDate format) and an `area`, null when the event
+        # has no country.
+        ReleaseEvent:
+            type: object
+            properties:
+                date:
+                    type: string
+                    example: '1991-09-24'
+                area:
+                    anyOf:
+                        - $ref: '#/components/schemas/Area'
+                        - type: 'null'
+        Alias:
+            properties:
+                # Missing. Utils.pm serialize_aliases calls serialize_type, which adds
+                # `type-id` (null without a type), and serialize_date_period, which
+                # adds `ended`.
+                type-id:
+                    type:
+                        - string
+                        - 'null'
+                ended:
+                    type: boolean
+        Area:
+            properties:
+                # Wrong: not nullable. Utils.pm serialize_type gives `type-id: null`
+                # to an Area without a type, as for every typed entity.
+                type-id:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/MBID'
+                        - type: 'null'
+        ReleaseGroup:
+            properties:
+                # Untyped. ReleaseGroup.pm serializes it with Utils.pm
+                # serialize_artist_credit.
+                artist-credit:
+                    items:
+                        $ref: '#/components/schemas/ArtistCredit'
+        Track:
+            properties:
+                # Untyped. Medium.pm serialize_track serializes it with Utils.pm
+                # serialize_artist_credit.
+                artist-credit:
+                    items:
+                        $ref: '#/components/schemas/ArtistCredit'
+                # Wrong: not nullable. Medium.pm serialize_track copies the track's
+                # length, which is undefined, so null, when unknown.
+                length:
+                    type:
+                        - integer
+                        - 'null'
+        Recording:
+            properties:
+                # Untyped. Recording.pm serializes it with Utils.pm
+                # serialize_artist_credit.
+                artist-credit:
+                    items:
+                        $ref: '#/components/schemas/ArtistCredit'
+                # Wrong: not nullable. Recording.pm serializes `length` with
+                # Utils.pm number, which gives null for an unknown length.
+                length:
+                    type:
+                        - integer
+                        - 'null'
+        Artist:
+            properties:
+                # Wrong: not nullable. Utils.pm serialize_type gives `type-id: null`
+                # to an Artist without a type.
+                type-id:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/MBID'
+                        - type: 'null'
+                # Wrong: not nullable. Artist.pm gives `area`, `begin-area` and
+                # `end-area` null when the Artist has none.
+                area:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/Area'
+                        - type: 'null'
+                begin-area:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/Area'
+                        - type: 'null'
+                end-area:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/Area'
+                        - type: 'null'
+        Label:
+            properties:
+                # Wrong: not nullable. Label.pm gives `area: null` to a Label without
+                # one.
+                area:
+                    $ref: null
+                    anyOf:
+                        - $ref: '#/components/schemas/Area'
+                        - type: 'null'
+        LifeSpan:
+            properties:
+                # Wrong: not nullable. Utils.pm serialize_date_period gives
+                # `begin: null` when the begin date is unknown.
+                begin:
+                    type:
+                        - string
+                        - 'null'
+        Rating:
+            properties:
+                # Wrong: not nullable. Utils.pm serialize_rating serializes `value`
+                # with number, which gives null to an entity without ratings.
+                value:
+                    type:
+                        - number
+                        - 'null'

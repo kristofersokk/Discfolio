@@ -137,6 +137,10 @@ These conventions apply when the planned integration is implemented.
   track provenance per field, and preserve legacy values with unknown
   provenance rather than assuming they are safe to overwrite. See
   [ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md).
+- Validate MusicBrainz responses with the schemas generated from the
+  committed OpenAPI files. Correct the files in the overlay rather than in the
+  generated module or the downloaded files; see
+  [MusicBrainz schemas](development.md#musicbrainz-schemas).
 - Do not poll for metadata changes. Preserve local browsing and editing when
   the service is unavailable, and report failures and incomplete results
   clearly. Test integrations with controlled responses, not the live service.

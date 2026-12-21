@@ -50,6 +50,24 @@ collection data: it refuses, leaving the database unchanged, when there are
 any saved Albums, Copies or Wishlist selections. Run `npm run db:destroy`
 first to empty one.
 
+## MusicBrainz schemas
+
+`src/catalog/musicbrainz-schemas.gen.ts` holds Zod schemas of the MusicBrainz
+responses, generated from OpenAPI files. Do not edit it by hand: a test fails
+when it differs from what the generator produces.
+
+- `npm run musicbrainz:download` downloads the MusicBrainz OpenAPI files that
+  apis.io publishes into `openapi/musicbrainz/apis-io/`, one per entity that
+  Discfolio calls. They are committed as downloaded, and are not formatted.
+  Add an entity to the script when the client starts calling it.
+- `openapi/musicbrainz/overlay.yml` corrects what the files get wrong or leave
+  out. It is a JSON Merge Patch applied to the merged files; give every
+  correction a comment with its evidence, and a case in
+  `tests/musicbrainz-schemas.test.ts`.
+- `npm run musicbrainz:generate` merges the files, applies the overlay and
+  writes the formatted schemas with `@hey-api/openapi-ts`. Run it after
+  downloading or changing the overlay, and review the diff.
+
 ## Checks and production runs
 
 ```sh

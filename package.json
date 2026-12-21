@@ -22,6 +22,8 @@
         "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",
         "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
         "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
+        "musicbrainz:download": "node scripts/download-musicbrainz-openapi.mjs",
+        "musicbrainz:generate": "node scripts/generate-musicbrainz-schemas.mjs",
         "prestart": "node scripts/prepare-standalone.mjs",
         "start": "node scripts/run-server.mjs start"
     },
@@ -50,18 +52,21 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
+        "@hey-api/openapi-ts": "0.99.0",
         "@mikro-orm/cli": "^7.2.14",
         "@tailwindcss/postcss": "^4.3.5",
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
+        "@typescript/typescript6": "6.0.2",
         "oxfmt": "^0.83.0",
         "oxlint": "^1.98.0",
         "playwright": "^1.66.0",
         "postcss": "^8.5.35",
         "tailwindcss": "^4.3.5",
         "tsx": "^4.23.16",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "yaml": "2.9.1"
     },
     "allowScripts": {
         "better-sqlite3@13.2.0": true,
