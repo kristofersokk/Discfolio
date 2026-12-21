@@ -18,7 +18,7 @@
 | Ticket                                                                                                                                       | Blocked by | Status          |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Generate Zod schemas from the MusicBrainz OpenAPI files](./issues/01-generate-zod-schemas-from-musicbrainz-openapi.md)                  | None       | resolved        |
-| [02: Validate MusicBrainz responses with the generated schemas](./issues/02-validate-musicbrainz-responses-with-generated-schemas.md)        | 01         | ready-for-agent |
+| [02: Validate MusicBrainz responses with the generated schemas](./issues/02-validate-musicbrainz-responses-with-generated-schemas.md)        | 01         | claimed         |
 | [03: Store and show discs, track counts and the tracklist fingerprint](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md) | 02         | ready-for-agent |
 | [04: Store and show Release identification details](./issues/04-store-and-show-release-identification-details.md)                            | 03         | ready-for-agent |
 | [05: Revisit the schema generator workarounds](./issues/05-revisit-the-schema-generator-workarounds.md)                                      | None       | needs-triage    |

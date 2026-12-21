@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Generate Zod schemas from the MusicBrainz OpenAPI files.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Replace the hand-written field checks with the generated schemas; client return types stay domain-shaped and callers never receive raw MusicBrainz objects.
 - [ ] Each request function defines its `inc` value and narrowed schema together.
