@@ -120,7 +120,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
                     status: 'Official',
                     date: '2000-10-02',
                     country: 42,
-                    media: [{ format: 'CD' }, { format: 12 }],
+                    media: [{ format: 'CD' }, null, { format: 12 }],
                     'release-group': {
                         'primary-type': 'Album',
                         'secondary-types': 'Live',
@@ -136,6 +136,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
             assert.equal(release.date, '2000-10-02');
             assert.equal(release.country, null);
             assert.deepEqual(release.formats, ['cd']);
+            assert.deepEqual(release.formatDescriptions, ['CD']);
             assert.equal(release.mediaKnown, false);
             assert.deepEqual(release.classifications, [
                 { name: 'Album', appliesTo: 'album-group' },
@@ -145,7 +146,8 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
     const messages = logged();
     for (const field of [
         'releases.0.country',
-        'releases.0.media.1.format',
+        'releases.0.media.1',
+        'releases.0.media.2.format',
         'releases.0.release-group.secondary-types',
     ])
         assert.ok(

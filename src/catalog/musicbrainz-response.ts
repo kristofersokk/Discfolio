@@ -24,14 +24,22 @@ function describe(path: Path): string {
 }
 
 /**
- * The object property to drop for an issue: the invalid value's own
- * property or, when the value is missing, the property holding the object
- * that lacks it. Array items are never dropped on their own, only the whole
- * array. `null` means the issue is at the top level and cannot be dropped.
+ * What to drop for an issue: an invalid value itself, whether an object
+ * property or an array item, or, when the value is missing, the property
+ * holding the object that lacks it. An array item that lacks a required
+ * value is not dropped on its own, so the whole array goes. `null` means the
+ * issue is at the top level and cannot be dropped.
  */
-function droppableProperty(data: unknown, path: Path): Path | null {
-    let end = valueAt(data, path) === undefined ? path.length - 1 : path.length;
-    for (; end > 0; end -= 1) {
+function droppable(data: unknown, path: Path): Path | null {
+    const missing = valueAt(data, path) === undefined;
+    const last = path.at(-1);
+    if (
+        !missing &&
+        typeof last === 'number' &&
+        Array.isArray(valueAt(data, path.slice(0, -1)))
+    )
+        return path;
+    for (let end = missing ? path.length - 1 : path.length; end > 0; end -= 1) {
         const key = path[end - 1];
         const parent = valueAt(data, path.slice(0, end - 1));
         if (typeof key === 'string' && isRecord(parent) && key in parent)
@@ -40,11 +48,27 @@ function droppableProperty(data: unknown, path: Path): Path | null {
     return null;
 }
 
+function drop(data: unknown, paths: Path[]): void {
+    const items = new Map<unknown[], Set<number>>();
+    for (const path of paths) {
+        const parent = valueAt(data, path.slice(0, -1));
+        const key = path.at(-1);
+        if (Array.isArray(parent) && typeof key === 'number')
+            items.set(parent, (items.get(parent) ?? new Set()).add(key));
+        else if (isRecord(parent) && typeof key === 'string')
+            delete parent[key];
+    }
+    for (const [array, indexes] of items)
+        for (const index of [...indexes].sort((a, b) => b - a))
+            array.splice(index, 1);
+}
+
 /**
  * Parses a MusicBrainz response leniently. Unknown keys are stripped by the
- * schema. An invalid or incomplete value is dropped and logged, so that an
- * optional field becomes unknown; once a dropped value leaves a required
- * field missing at the top level, the response is invalid.
+ * schema. An invalid value or list item, or an incomplete object, is dropped
+ * and logged, so that an optional field becomes unknown; once a dropped
+ * value leaves a required field missing at the top level, the response is
+ * invalid.
  */
 export function parseMusicBrainzResponse<S extends z.ZodType>(
     schema: S,
@@ -57,21 +81,17 @@ export function parseMusicBrainzResponse<S extends z.ZodType>(
         if (result.success) return { success: true, data: result.data };
         const dropped: Path[] = [];
         for (const issue of result.error.issues) {
-            const property = droppableProperty(data, issue.path);
+            const path = droppable(data, issue.path);
             const problem = `${describe(issue.path)}: ${issue.message}`;
-            if (property === null) {
+            if (path === null) {
                 console.error(`Invalid MusicBrainz ${label}: ${problem}`);
                 return { success: false, problem };
             }
             console.warn(
-                `Ignored ${describe(property)} in MusicBrainz ${label}: ${problem}`,
+                `Ignored ${describe(path)} in MusicBrainz ${label}: ${problem}`,
             );
-            dropped.push(property);
+            dropped.push(path);
         }
-        for (const property of dropped) {
-            const parent = valueAt(data, property.slice(0, -1));
-            const key = property.at(-1);
-            if (isRecord(parent) && typeof key === 'string') delete parent[key];
-        }
+        drop(data, dropped);
     }
 }

@@ -34,12 +34,13 @@
   per-group `count` is search-only and declared in the narrowed schema.
 - **Lenient parsing.** `src/catalog/musicbrainz-response.ts` parses with the
   schema, which strips unknown keys. For each issue it drops the invalid
-  value's property, or for a missing value the property of the object that
-  lacks it (array items go with their whole array), logs it with
+  value, whether a property or a list item such as a `null` medium, or for
+  a missing value the property of the object that lacks it, logs it with
   `console.warn`, and parses again. An optional field so becomes unknown,
-  and an incomplete optional object is dropped whole. Once a required
-  top-level field is missing, it logs with `console.error` and the request
-  throws its 502 `CatalogError`.
+  and an incomplete optional object is dropped whole. A list item that
+  lacks a required field takes its whole list with it, so a Release without
+  an ID still fails its page. Once a required top-level field is missing, it
+  logs with `console.error` and the request throws its 502 `CatalogError`.
 - **Return types** are unchanged and domain-shaped; the hand-written
   `record` checks are gone.
 - **Kept leniencies**, recorded as follow-up
@@ -54,7 +55,7 @@
   server answered the artist Release browse without the `release-group` it
   was asked for; its fixture now returns it. No assertions changed.
 - **Tests:** `tests/musicbrainz-validation.test.ts` covers unknown fields
-  ignored without logs, invalid optional fields (a country, a medium's
-  format, secondary types) becoming unknown and logged by path, and a
+  ignored without logs, invalid optional fields (a country, a `null`
+  medium, a medium's format, secondary types) becoming unknown and logged by path, and a
   Release Group lookup without `artist-credit` and an Artist lookup
   without `relations` failing with 502 and an error log.
