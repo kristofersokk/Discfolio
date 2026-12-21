@@ -1,8 +1,6 @@
 # 07: Migration generator misreads table-level CHECK constraints
 
-**Type:** task
-
-**Status:** needs-triage
+**Type:** follow-up
 
 Found while squashing the migrations (02). MikroORM's SQLite introspection
 glues unnamed table-level `CHECK` clauses onto the last column. For `copies`
@@ -14,6 +12,10 @@ reading, so this is not new.
 
 Today a snapshot regenerated from the entities avoids it, and the
 generator's `TABLE_CHECKS` keeps checks through table rebuilds.
+
+**Blocked by:** None.
+
+**Status:** needs-triage
 
 - [ ] Decide whether to name the checks (`constraint … check (…)`) in the
       baseline and declare them on the entities, which MikroORM reads

@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -108,6 +114,27 @@ test(
 );
 
 test(
+    'startup treats a zero-byte database file as a new database and makes no backup',
+    withConfigDirectory(async (directory) => {
+        writeFileSync(join(directory, 'discfolio.sqlite'), '');
+
+        const result = await applyPendingMigrations({
+            configDirectory: directory,
+            migrations: migrationsList(createRecords),
+        });
+
+        assert.deepEqual(result, {
+            applied: ['001-create-records'],
+            backupPath: undefined,
+        });
+        assert.deepEqual(backups(directory), []);
+        assert.deepEqual(await tables(join(directory, 'discfolio.sqlite')), [
+            'records',
+        ]);
+    }),
+);
+
+test(
     'startup makes no backup when no migration is pending',
     withConfigDirectory(async (directory) => {
         await applyPendingMigrations({
@@ -125,6 +152,22 @@ test(
     }),
 );
 
+// What every launcher does with the startup migration's outcome.
+const startServerUnlessFailed = `
+    if (migrated) console.log('server would start');
+    else process.exitCode = 1;
+`;
+
+function runStartup(script: string) {
+    return spawnSync(
+        process.execPath,
+        ['--input-type=module', '--eval', script],
+        { encoding: 'utf8' },
+    );
+}
+
+const startupMigrationUrl = pathToFileURL('src/db/startup-migration.ts').href;
+
 test(
     'a failing migration stops startup with a non-zero exit, names the migration and keeps the backup',
     withConfigDirectory(async (directory) => {
@@ -135,12 +178,12 @@ test(
         const startup = `
             import { Migration } from '@mikro-orm/migrations';
             import { migrateDatabaseOnStartup } from ${JSON.stringify(
-                pathToFileURL('src/db/startup-migration.ts').href,
+                startupMigrationUrl,
             )};
             class Broken extends Migration {
                 up() { this.addSql('create table records (value text);'); }
             }
-            await migrateDatabaseOnStartup({
+            const migrated = await migrateDatabaseOnStartup({
                 configDirectory: ${JSON.stringify(directory)},
                 migrations: {
                     snapshot: false,
@@ -150,14 +193,10 @@ test(
                     ],
                 },
             });
-            console.log('server would start');
+            ${startServerUnlessFailed}
         `;
 
-        const result = spawnSync(
-            process.execPath,
-            ['--input-type=module', '--eval', startup],
-            { encoding: 'utf8' },
-        );
+        const result = runStartup(startup);
 
         assert.notEqual(result.status, 0);
         assert.doesNotMatch(result.stdout, /server would start/u);
@@ -167,6 +206,58 @@ test(
         assert.ok(backup);
         assert.equal(backups(directory).length, 1);
         assert.ok(result.stderr.includes(join(directory, backup)));
+        assert.deepEqual(await tables(join(directory, 'discfolio.sqlite')), [
+            'records',
+        ]);
+    }),
+);
+
+test(
+    'a failing backup stops startup with a non-zero exit before any migration runs',
+    withConfigDirectory(async (directory) => {
+        await applyPendingMigrations({
+            configDirectory: directory,
+            migrations: migrationsList(createRecords),
+        });
+        const now = '2026-12-21T10:30:00.123Z';
+        // Something already occupies the backup's name, so VACUUM INTO fails.
+        const occupied = join(
+            directory,
+            'discfolio-backup-20261221T103000123Z.sqlite',
+        );
+        writeFileSync(occupied, 'not a backup');
+        const startup = `
+            import { Migration } from '@mikro-orm/migrations';
+            import { migrateDatabaseOnStartup } from ${JSON.stringify(
+                startupMigrationUrl,
+            )};
+            class CreateNotes extends Migration {
+                up() { this.addSql('create table notes (value text);'); }
+            }
+            const migrated = await migrateDatabaseOnStartup({
+                configDirectory: ${JSON.stringify(directory)},
+                now: new Date(${JSON.stringify(now)}),
+                migrations: {
+                    snapshot: false,
+                    migrationsList: [
+                        { name: '001-create-records', class: Migration },
+                        { name: '002-create-notes', class: CreateNotes },
+                    ],
+                },
+            });
+            ${startServerUnlessFailed}
+        `;
+
+        const result = runStartup(startup);
+
+        assert.notEqual(result.status, 0);
+        assert.doesNotMatch(result.stdout, /server would start/u);
+        assert.match(result.stderr, /could not back up/iu);
+        assert.ok(result.stderr.includes(occupied), result.stderr);
+        assert.match(result.stderr, /no migration was applied/iu);
+        assert.doesNotMatch(result.stderr, /backup made before migrating/u);
+        assert.doesNotMatch(result.stderr, /Migration .* failed/u);
+        assert.match(result.stderr, /did not start/u);
         assert.deepEqual(await tables(join(directory, 'discfolio.sqlite')), [
             'records',
         ]);

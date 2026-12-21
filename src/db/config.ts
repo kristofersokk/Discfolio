@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig, type Options } from '@mikro-orm/sqlite';
 import {
@@ -20,8 +20,12 @@ import {
 } from './entities.ts';
 import { NumberedMigrationGenerator } from './migration-generator.ts';
 
-function getConfigDirectory(): string {
-    return process.env.DISCFOLIO_CONFIG_DIR ?? join(process.cwd(), '.data');
+/**
+ * The configuration directory: `DISCFOLIO_CONFIG_DIR`, or `.data` in the
+ * working directory, as an absolute path. Launcher scripts pin it with this.
+ */
+export function getConfigDirectory(): string {
+    return resolve(process.env.DISCFOLIO_CONFIG_DIR ?? '.data');
 }
 
 export function getDatabasePath(

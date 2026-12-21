@@ -77,13 +77,16 @@ before the server starts, through the same code path
 ([src/db/startup-migration.ts](../src/db/startup-migration.ts)). There is no
 separate setup step:
 
-- With no database file in the configuration directory, startup creates the
-  database and applies every migration. Nothing is backed up.
-- When the database file exists and at least one migration is pending, startup
+- With no database file in the configuration directory, or an empty
+  (zero-byte) one, startup creates the database and applies every migration.
+  Nothing is backed up.
+- When the database file holds data and at least one migration is pending, startup
   first writes a consistent copy beside it with SQLite's `VACUUM INTO`, named
   with the database's name and a UTC timestamp, such as
   `discfolio-backup-20261221T103000123Z.sqlite`, and prints its path.
 - When nothing is pending, no backup is made.
+- When the backup fails, startup prints the error and exits with a non-zero
+  status before applying any migration, without starting the server.
 - When a migration fails, startup prints the failing migration and the error,
   keeps the backup, and exits with a non-zero status without starting the
   server. Restore by stopping Discfolio and replacing `discfolio.sqlite` with
