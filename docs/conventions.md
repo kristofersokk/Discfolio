@@ -228,7 +228,8 @@ These conventions apply when the planned integration is implemented.
   use decorator-free `defineEntity` schemas, register entities in
   `src/db/config.ts`, and use repositories on the Node.js server.
 - Generate and review migrations for schema changes, commit them with the
-  related code, and test supported upgrades against representative existing data.
+  related code. From the first tagged release on, test supported upgrades
+  against representative existing data.
   `npm run dev`, `npm start` and Docker apply pending migrations on startup,
   after backing up an existing database. See the [database guide](database.md)
   for commands.

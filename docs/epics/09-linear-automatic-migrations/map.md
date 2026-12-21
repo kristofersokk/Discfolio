@@ -22,11 +22,15 @@
   `DISCFOLIO_CONFIG_DIR`, because the standalone server changes directory.
   Follow-ups 05 and 06 need triage.
 - [04](./issues/04-seed-a-database-with-demo-data.md#answer):
-  `npm run db:seed-with-demo-data` calls `seedDemoDatabase` from
-  `src/demo-mode/seed.ts`, which demo mode also uses. It refuses before
+  `npm run db:seed-with-demo-data` calls `runSeedCommand` from
+  `src/demo-mode/seed.ts`, which wraps `seedDemoDatabase`, the seed demo mode
+  also uses. It refuses before
   migrating when saved Albums, Copies or Wishlist selections exist, then
   migrates through `applyPendingMigrations` and inserts the demo collection.
-- [05](./issues/05-update-the-claude-local-dev-note.md#answer) and [06](./issues/06-decide-on-the-compose-migrate-service.md#answer): the user approved the `CLAUDE.md` local-dev update and removing the Compose `migrate` service, now that every start migrates with a backup.
+- [05](./issues/05-update-the-claude-local-dev-note.md#answer) and
+  [06](./issues/06-decide-on-the-compose-migrate-service.md#answer): the user
+  approved the `CLAUDE.md` local-dev update and removing the Compose `migrate`
+  service, now that every start migrates with a backup.
 
 ## Issue order
 
