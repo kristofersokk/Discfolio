@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 09 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A download script fetches the apis.io OpenAPI files for releases, release groups, artists and URLs into a committed directory; no key is needed.
 - [ ] A generate script produces a committed TypeScript module of Zod 4 schemas with an existing generator that supports Zod 4 (start with `@hey-api/openapi-ts` and its Zod plugin); record the choice in the Answer.

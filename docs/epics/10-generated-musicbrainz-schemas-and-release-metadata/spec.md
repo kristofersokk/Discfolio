@@ -1,6 +1,6 @@
 # 10: Generated MusicBrainz schemas and Release metadata
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
