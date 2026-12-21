@@ -190,29 +190,23 @@ export function ArtistDiscography({ id }: { id: string }) {
         return () => window.removeEventListener('popstate', handlePopState);
     }, [id, resumeIncompleteDiscovery]);
 
+    // Keep the remembered position while the page settles: the Artist image,
+    // saved album status, eligibility and list animations all change the
+    // page height at unpredictable times after the return. Reapplying after
+    // every resize, until the person scrolls, clicks or types, leaves the
+    // page where it was left once it has settled.
+    const sectionRef = useRef<HTMLElement>(null);
     useEffect(() => {
-        if (
-            library.pending ||
-            wishlist.pending ||
-            scrollToRestore.current === null
-        )
-            return;
-        const timer = window.setTimeout(() => {
-            if (scrollToRestore.current === null) return;
-            window.scrollTo(0, scrollToRestore.current);
-            scrollToRestore.current = null;
-        }, 50);
-        return () => window.clearTimeout(timer);
-    }, [library.pending, wishlist.pending]);
-
-    useEffect(() => {
-        if (!data.complete || scrollToRestore.current === null) return;
-        const timer = window.setTimeout(() => {
-            if (scrollToRestore.current !== null)
-                window.scrollTo(0, scrollToRestore.current);
-        }, 50);
-        return () => window.clearTimeout(timer);
-    }, [data.complete]);
+        const section = sectionRef.current;
+        if (!section) return;
+        const observer = new ResizeObserver(() => {
+            const scroll = scrollToRestore.current;
+            if (scroll !== null && window.scrollY !== scroll)
+                window.scrollTo(0, scroll);
+        });
+        observer.observe(section);
+        return () => observer.disconnect();
+    }, [id]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -492,7 +486,7 @@ export function ArtistDiscography({ id }: { id: string }) {
     }
 
     return (
-        <section className='browse-page artist-discography'>
+        <section ref={sectionRef} className='browse-page artist-discography'>
             <Link className='back-link' href='/search'>
                 Back to search
             </Link>

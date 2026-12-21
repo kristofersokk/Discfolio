@@ -413,8 +413,10 @@ test(
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();
-                await page.route('**/api/artists/*/image', (route) =>
-                    route.fulfill({
+                let artistImageGate = Promise.resolve();
+                await page.route('**/api/artists/*/image', async (route) => {
+                    await artistImageGate;
+                    await route.fulfill({
                         json: {
                             contentType: 'image/png',
                             data: pixel.toString('base64'),
@@ -425,8 +427,8 @@ test(
                             sourceUrl:
                                 'https://commons.wikimedia.org/wiki/File:Portrait.png',
                         },
-                    }),
-                );
+                    });
+                });
                 for (const [list, body] of [
                     ['library', { mode: 'add', formats: ['cd'] }],
                     ['wishlist', { action: 'save', formats: [] }],
@@ -1055,6 +1057,12 @@ test(
                         await route.continue();
                     },
                 );
+                // The Artist image arrives last, after saved album status, so
+                // the restored position must survive a late layout shift.
+                let releaseArtistImage = () => {};
+                artistImageGate = new Promise<void>((resolve) => {
+                    releaseArtistImage = resolve;
+                });
                 await page.getByRole('link', { name: 'Back' }).click();
                 await page.getByText('Discography complete').waitFor();
                 await page
@@ -1064,6 +1072,10 @@ test(
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor({ state: 'hidden' });
+                // Let any restore that follows saved album status run first.
+                await page.waitForTimeout(200);
+                releaseArtistImage();
+                await page.locator('.artist-portrait').waitFor();
                 await page.waitForFunction((top) => {
                     const link = [...document.querySelectorAll('a')].find(
                         (element) =>
