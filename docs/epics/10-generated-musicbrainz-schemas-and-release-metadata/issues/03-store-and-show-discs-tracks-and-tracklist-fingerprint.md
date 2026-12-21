@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Validate MusicBrainz responses with the generated schemas.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Release discovery fetches Releases by release group, paged by 100, with recordings, media, labels and artist credits included, reusing the release-discovery freshness cache and the client's rate limiting.
 - [ ] Store disc count, each disc's position, format and title, per-disc and total track counts, and the tracklist fingerprint (sorted set of recording MBIDs across all discs) as catalog values (ADR 0002). A Release without tracks in MusicBrainz has no fingerprint, distinct from an empty one, and unknown track counts.
