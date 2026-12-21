@@ -13,8 +13,8 @@
 - [02](./issues/02-squash-migrations-into-one-baseline.md#answer): one
   baseline, `001-create-schema`, holds only `CREATE` statements;
   `tests/baseline-migration.test.ts` keeps it matching the entities. Change
-  it in place until the first tagged release. Follow-ups 07, 08 and 09 await
-  triage.
+  it in place until the first tagged release. Follow-ups 07 and 08 await
+  triage; 09 is resolved.
 - [03](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md#answer):
   `src/db/startup-migration.ts` exports `applyPendingMigrations` and the
   launcher wrapper `migrateDatabaseOnStartup`; dev, start and Docker call the
@@ -31,6 +31,11 @@
   [06](./issues/06-decide-on-the-compose-migrate-service.md#answer): the user
   approved the `CLAUDE.md` local-dev update and removing the Compose `migrate`
   service, now that every start migrates with a backup.
+- [09](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md#answer):
+  the Artist page reapplies its remembered scroll position on every resize,
+  through a `ResizeObserver`, until the person scrolls, clicks, touches or
+  types. Timed restores missed late layout changes such as the Artist image.
+  The flake predates 07/02's fix; 07/04 has a separate cause.
 
 ## Issue order
 
@@ -44,4 +49,4 @@
 | [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | resolved     |
 | [07: Migration generator misreads table-level CHECK constraints](./issues/07-generator-misreads-table-level-checks.md)     | None       | needs-triage |
 | [08: Release discovery entity omits its foreign key](./issues/08-release-discovery-entity-omits-its-foreign-key.md)        | None       | needs-triage |
-| [09: Artist browser scroll-restoration test is flaky](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md)      | None       | needs-triage |
+| [09: Fix the flaky Artist scroll restoration](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md)              | None       | resolved     |

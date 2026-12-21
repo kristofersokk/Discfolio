@@ -26,3 +26,4 @@ it fails under the load of the full suite, and make it reliable.
 ## Comments
 
 - 2026-12-21, epic 08: a second browser test flaked the same way during ticket 08/02. "unified search finds Artists and preserves browser search behavior" in `tests/artist-browser.test.ts` timed out in `waitForFunction` in one full `npm test` run, then passed on its own and in the next full run. The Edition picker test also flaked again once during ticket 08/03. This points to browser tests in general being timing-sensitive under full-suite load, not to one test.
+- 2026-12-21, epic 09: the Artist browser test flake in the comment above had its own cause, a race in Artist scroll restoration, fixed in [09/09](../../09-linear-automatic-migrations/issues/09-artist-browser-scroll-restoration-test-is-flaky.md#answer). It does not explain this Edition picker timeout, which happens after `page.reload()` on an Album detail page, so this issue stays open.
