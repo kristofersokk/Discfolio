@@ -79,8 +79,9 @@
   `browser`, `collection-model`, `eligibility`, `musicbrainz-validation`
   and `release-discovery` now answer the browse shape with the included
   fields; one fixture without media sends `media: []`, as MusicBrainz does.
-  The only changed assertions add the new `discs` provenance and the new
-  `inc` value.
+  `artist-browser`'s fake answers discovery browses (with recordings)
+  apart from eligibility browses, which it counts. The only changed
+  assertions add the new `discs` provenance and the new `inc` value.
 - **Docs.** `docs/database.md` and `docs/user-guide.md` describe the new
   values.
 - **Follow-ups:** [07](./07-measure-the-release-browse-against-musicbrainz.md)

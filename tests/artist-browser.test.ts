@@ -255,6 +255,14 @@ test(
                 );
             } else if (
                 url.pathname.endsWith('/release') &&
+                url.searchParams.get('inc')?.includes('recordings')
+            ) {
+                // Release discovery on an Album page, not an eligibility check.
+                response.end(
+                    JSON.stringify({ 'release-count': 0, releases: [] }),
+                );
+            } else if (
+                url.pathname.endsWith('/release') &&
                 url.searchParams.has('release-group')
             ) {
                 const album = url.searchParams.get('release-group');
