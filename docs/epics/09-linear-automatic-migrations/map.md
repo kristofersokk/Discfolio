@@ -13,7 +13,7 @@
 - [02](./issues/02-squash-migrations-into-one-baseline.md#answer): one
   baseline, `001-create-schema`, holds only `CREATE` statements;
   `tests/baseline-migration.test.ts` keeps it matching the entities. Change
-  it in place until the first tagged release. Follow-ups 07 and 08 await
+  it in place until the first tagged release. Follow-ups 07, 08 and 09 await
   triage.
 - [03](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md#answer):
   `src/db/startup-migration.ts` exports `applyPendingMigrations` and the
@@ -39,3 +39,4 @@
 | [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | needs-triage |
 | [07: Migration generator misreads table-level CHECK constraints](./issues/07-generator-misreads-table-level-checks.md)     | None       | needs-triage |
 | [08: Release discovery entity omits its foreign key](./issues/08-release-discovery-entity-omits-its-foreign-key.md)        | None       | needs-triage |
+| [09: Artist browser scroll-restoration test is flaky](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md)      | None       | needs-triage |

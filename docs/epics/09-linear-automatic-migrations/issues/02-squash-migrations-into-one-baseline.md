@@ -66,7 +66,10 @@
     Only the browser guards remain: `tests/exact-release-browser.test.ts` (3)
     and `tests/release-discovery-browser.test.ts` (5).
 
-- Follow-ups: [07](./07-generator-misreads-table-level-checks.md) and
-  [08](./08-release-discovery-entity-omits-its-foreign-key.md).
+- Follow-ups: [07](./07-generator-misreads-table-level-checks.md),
+  [08](./08-release-discovery-entity-omits-its-foreign-key.md) and
+  [09](./09-artist-browser-scroll-restoration-test-is-flaky.md).
 - Checks: `npm run format:check`, `npm run lint`, `npm run typecheck`,
-  `npm test`, `npm run build` and `npm run test:standalone` pass locally.
+  `npm test`, `npm run build` and `npm run test:standalone` pass locally,
+  after merging 03 and 04. The artist-browser test is flaky on the
+  integration branch too and passes on rerun ([09](./09-artist-browser-scroll-restoration-test-is-flaky.md)).
