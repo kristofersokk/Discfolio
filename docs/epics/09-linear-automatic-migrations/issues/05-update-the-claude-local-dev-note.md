@@ -10,9 +10,13 @@ instruction files need the user's approval.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Findings to triage
 
 - Suggested wording: "Local dev: `npm run dev` (http://localhost:47183)
   creates and migrates the database on first start."
+
+## Answer
+
+The user approved the change. `CLAUDE.md` now says `npm run dev` creates and migrates the database on first start, with no separate `db:migration:up` step.

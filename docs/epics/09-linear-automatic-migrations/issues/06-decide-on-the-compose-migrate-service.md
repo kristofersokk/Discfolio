@@ -11,10 +11,14 @@ the startup migration path (`src/db/startup-migration.ts`).
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Findings to triage
 
 - `docs/deployment.md` now says the service migrates without a backup.
 - Keeping `db:migration:up` itself is required by the spec; only the Compose
   service is in question.
+
+## Answer
+
+The user chose to remove the service. The app container applies pending migrations on startup with a backup, so the optional `migrate` service was redundant and skipped the backup. It is removed from `docker-compose.yml`, along with its paragraph in `docs/deployment.md`. `npm run db:migration:up` itself stays, as the spec requires.

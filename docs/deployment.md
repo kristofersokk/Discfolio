@@ -10,12 +10,6 @@ The container applies pending database migrations before starting the
 application, the same way `npm start` does: it backs up an existing database
 beside it first and refuses to start if a migration fails. See
 [Applying migrations on startup](database.md#applying-migrations-on-startup).
-The optional `migrate` Compose service remains available for running
-migrations manually, without a backup:
-
-```sh
-docker compose run --rm --build migrate
-```
 
 Open http://localhost:47183. Compose mounts the named `discfolio-config` volume
 at `/config` in the container. SQLite uses `/config/discfolio.sqlite`, created
