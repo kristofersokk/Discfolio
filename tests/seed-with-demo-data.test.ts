@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GET as getLibrary } from '@/app/api/library/route';
 import { GET as getWishlist } from '@/app/api/wishlist/route';
@@ -11,6 +11,9 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig, getDatabasePath } from '@/db/config';
 import { applyPendingMigrations } from '@/db/startup-migration';
 import { previewAlbums, previewWishlistAlbums } from '@/demo-mode/fixtures';
+import { runSeedCommand as runSeedCommandInProcess } from '@/demo-mode/seed';
+import { Migration } from '@mikro-orm/migrations';
+import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = join(root, 'scripts', 'seed-with-demo-data.mjs');
@@ -45,11 +48,13 @@ const demoCollection = {
     wishlist: previewWishlistAlbums.map(({ id }) => id).sort(),
 };
 
-function withConfigDirectory(run: (directory: string) => Promise<void>) {
-    return async () => {
+function withConfigDirectory(
+    run: (directory: string, t: TestContext) => Promise<void>,
+) {
+    return async (t: TestContext) => {
         const directory = mkdtempSync(join(tmpdir(), 'discfolio-seed-'));
         try {
-            await run(join(directory, 'config'));
+            await run(join(directory, 'config'), t);
         } finally {
             rmSync(directory, { recursive: true, force: true });
         }
@@ -78,6 +83,44 @@ test(
         const result = runSeedCommand(configDirectory);
 
         assert.equal(result.status, 0, result.stderr);
+        assert.deepEqual(await collectionIds(configDirectory), demoCollection);
+    }),
+);
+
+class CreateNotes extends Migration {
+    override up(): void {
+        this.addSql('create table `notes` (`value` text not null);');
+    }
+}
+
+test(
+    'seed command prints the backup path when migrating an existing database made a backup',
+    withConfigDirectory(async (configDirectory, t) => {
+        await applyPendingMigrations({ configDirectory });
+        const info = t.mock.method(console, 'info', () => {});
+        const log = t.mock.method(console, 'log', () => {});
+
+        const succeeded = await runSeedCommandInProcess(configDirectory, {
+            migrations: {
+                snapshot: false,
+                migrationsList: [
+                    {
+                        name: '001-create-schema',
+                        class: Migration001CreateSchema,
+                    },
+                    { name: '002-create-notes', class: CreateNotes },
+                ],
+            },
+        });
+
+        assert.equal(succeeded, true);
+        const output = [...info.mock.calls, ...log.mock.calls]
+            .map(({ arguments: args }) => args.join(' '))
+            .join('\n');
+        const backupPath = /Database backed up to (\S+)/u.exec(output)?.[1];
+        assert.ok(backupPath, output);
+        assert.ok(existsSync(backupPath), backupPath);
+        assert.ok(output.includes(getDatabasePath(configDirectory)), output);
         assert.deepEqual(await collectionIds(configDirectory), demoCollection);
     }),
 );

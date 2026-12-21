@@ -1,7 +1,11 @@
-import { existsSync } from 'node:fs';
-import { MikroORM } from '@mikro-orm/sqlite';
+import { MikroORM, type Options } from '@mikro-orm/sqlite';
 import { createDatabaseConfig, getDatabasePath } from '@/db/config';
-import { applyPendingMigrations } from '@/db/startup-migration';
+import {
+    applyPendingMigrations,
+    backupMadeMessage,
+    isNewDatabase,
+    reportMigrationFailure,
+} from '@/db/startup-migration';
 import {
     previewAlbums,
     previewReleases,
@@ -62,40 +66,45 @@ export class DatabaseHoldsCollectionDataError extends Error {
 }
 
 async function holdsCollectionData(configDirectory: string) {
-    if (!existsSync(getDatabasePath(configDirectory))) return false;
+    if (isNewDatabase(getDatabasePath(configDirectory))) return false;
     const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
     try {
-        const db = orm.em.getConnection();
-        // An older database may predate some tables; only existing ones count.
-        const tables = await db.execute<{ name: string }[]>(
-            `select name from sqlite_master where type = 'table' and name in (${collectionTables.map(() => '?').join(', ')})`,
-            collectionTables,
-        );
-        for (const { name } of tables) {
-            const rows = await db.execute<{ found: number }[]>(
-                `select exists (select 1 from \`${name}\`) as found`,
+        const rows = await orm.em
+            .getConnection()
+            .execute<{ found: number }[]>(
+                `select ${collectionTables.map((name) => `exists (select 1 from \`${name}\`)`).join(' or ')} as found`,
             );
-            if (Number(rows[0]?.found)) return true;
-        }
-        return false;
+        return Boolean(Number(rows[0]?.found));
     } finally {
         await orm.close();
     }
 }
+
+export type SeedDemoDatabaseOptions = {
+    /** Overrides merged into the configured migration options, for tests. */
+    migrations?: Options['migrations'];
+};
 
 /**
  * Fills the database in the configuration directory with the demo
  * collection. The database is created and migrated through the startup
  * migration path first. A database that already holds collection data is
  * refused with `DatabaseHoldsCollectionDataError` before anything, migrations
- * included, touches it.
+ * included, touches it. The summary carries the path of any backup the
+ * migration made.
  */
-export async function seedDemoDatabase(configDirectory: string) {
+export async function seedDemoDatabase(
+    configDirectory: string,
+    { migrations }: SeedDemoDatabaseOptions = {},
+) {
     if (await holdsCollectionData(configDirectory))
         throw new DatabaseHoldsCollectionDataError(
             getDatabasePath(configDirectory),
         );
-    await applyPendingMigrations({ configDirectory });
+    const { backupPath } = await applyPendingMigrations({
+        configDirectory,
+        migrations,
+    });
     const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
     try {
         const connection = orm.em.getConnection();
@@ -205,8 +214,36 @@ export async function seedDemoDatabase(configDirectory: string) {
             libraryAlbums: previewAlbums.length,
             wishlistAlbums: previewWishlistAlbums.length,
             releases: previewReleases.length,
+            backupPath,
         };
     } finally {
         await orm.close();
+    }
+}
+
+/**
+ * `npm run db:seed-with-demo-data`: seeds the database and prints what
+ * happened, including any backup made before migrating. Returns false after
+ * printing a refusal, failed backup or failed migration.
+ */
+export async function runSeedCommand(
+    configDirectory: string,
+    options: SeedDemoDatabaseOptions = {},
+): Promise<boolean> {
+    try {
+        const summary = await seedDemoDatabase(configDirectory, options);
+        if (summary.backupPath)
+            console.info(backupMadeMessage(summary.backupPath));
+        console.log(
+            `Seeded ${getDatabasePath(configDirectory)} with the demo collection: ${summary.libraryAlbums} Library Albums, ${summary.wishlistAlbums} Wishlist Albums and ${summary.releases} Releases.`,
+        );
+        return true;
+    } catch (error) {
+        if (error instanceof DatabaseHoldsCollectionDataError) {
+            console.error(error.message);
+            return false;
+        }
+        if (reportMigrationFailure(error)) return false;
+        throw error;
     }
 }

@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { getConfigDirectory } from '../src/db/config.ts';
 import { migrateDatabaseOnStartup } from '../src/db/startup-migration.ts';
 
 process.env.PORT ||= '47183';
@@ -10,14 +10,12 @@ if (mode !== 'dev' && mode !== 'start')
 // The standalone server changes its working directory to .next/standalone, so
 // pin the configuration directory first: the migrator and the server must open
 // the same database.
-process.env.DISCFOLIO_CONFIG_DIR = resolve(
-    process.env.DISCFOLIO_CONFIG_DIR ?? '.data',
-);
+process.env.DISCFOLIO_CONFIG_DIR = getConfigDirectory();
 
 // The same startup migration as the Docker image (scripts/start-standalone.mjs).
-await migrateDatabaseOnStartup();
-
-if (mode === 'dev') {
+if (!(await migrateDatabaseOnStartup())) {
+    process.exitCode = 1;
+} else if (mode === 'dev') {
     await import('next/dist/bin/next');
 } else {
     await import('../.next/standalone/server.js');
