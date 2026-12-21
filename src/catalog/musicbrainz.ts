@@ -569,11 +569,14 @@ function mediumDetails(
     };
 }
 
+// `inc=recordings` lists every track with its recording.
+const releaseTrackSchema = zTrack.extend({
+    recording: zRecording.extend({ id: mbid }),
+});
 const releaseMediumSchema = zRelease.shape.media.unwrap().element.extend({
-    // `inc=recordings` lists every track with its recording.
-    tracks: z.array(
-        zTrack.extend({ recording: zRecording.extend({ id: mbid }) }),
-    ),
+    tracks: z.array(releaseTrackSchema),
+    pregap: releaseTrackSchema.optional(),
+    'data-tracks': z.array(releaseTrackSchema).optional(),
 });
 type ReleaseMedium = z.output<typeof releaseMediumSchema>;
 
@@ -607,7 +610,10 @@ const releaseBrowse = {
  * the Release has no total and no fingerprint.
  */
 export function tracklistDetails(
-    media: Pick<ReleaseMedium, 'position' | 'format' | 'title' | 'tracks'>[],
+    media: Pick<
+        ReleaseMedium,
+        'position' | 'format' | 'title' | 'tracks' | 'pregap' | 'data-tracks'
+    >[],
 ): {
     discs: ReleaseDisc[] | null;
     trackCount: number | null;
@@ -615,23 +621,32 @@ export function tracklistDetails(
 } {
     if (media.length === 0)
         return { discs: null, trackCount: null, tracklistFingerprint: null };
-    const discs = media.map((medium) => ({
-        position: medium.position ?? null,
-        format: medium.format?.trim() || null,
-        title: medium.title?.trim() || null,
-        trackCount: medium.tracks.length > 0 ? medium.tracks.length : null,
-    }));
-    const complete = media.every((medium) => medium.tracks.length > 0);
+    // A hidden pregap track and data tracks are listed apart from the others.
+    const tracklists = media.map((medium) => [
+        ...(medium.pregap ? [medium.pregap] : []),
+        ...medium.tracks,
+        ...(medium['data-tracks'] ?? []),
+    ]);
+    const discs = media.map((medium, index) => {
+        const tracks = tracklists[index]?.length ?? 0;
+        return {
+            position: medium.position ?? null,
+            format: medium.format?.trim() || null,
+            title: medium.title?.trim() || null,
+            trackCount: tracks > 0 ? tracks : null,
+        };
+    });
+    const complete = tracklists.every((tracks) => tracks.length > 0);
     return {
         discs,
         trackCount: complete
-            ? media.reduce((total, medium) => total + medium.tracks.length, 0)
+            ? tracklists.reduce((total, tracks) => total + tracks.length, 0)
             : null,
         tracklistFingerprint: complete
             ? [
                   ...new Set(
-                      media.flatMap((medium) =>
-                          medium.tracks.map((track) => track.recording.id),
+                      tracklists.flatMap((tracks) =>
+                          tracks.map((track) => track.recording.id),
                       ),
                   ),
               ].toSorted()

@@ -28,7 +28,8 @@ Releases keep media details and classifications from the catalog, which is
 MusicBrainz only ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)). Each
 Release also keeps its discs (position, format, title and track count), its
 total track count and its tracklist fingerprint: the sorted set of recording
-MBIDs on all its discs, stored as a JSON array. The disc and track values have
+MBIDs on all its discs, pregap and data tracks included, stored as a JSON
+array. The disc and track values have
 per-source provenance in `metadata_values`, and their columns hold the
 displayed values. Unknown values are null: a Release without media has no
 discs, and a Release with a disc that lists no tracks has no total and no

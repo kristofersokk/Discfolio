@@ -427,3 +427,60 @@ test('collector corrections to discs and track counts survive a refresh', async 
     assert.equal(values.trackCount?.musicbrainz, 17);
     assert.equal(values.trackCount?.user, 18);
 });
+
+test('a refresh that lists a disc without tracks keeps the stored discs, total and fingerprint together', async (t) => {
+    let releases: Json[] = [hopeRelease(marigoldVinyl)];
+    const catalog = await withCatalog(t, () => browse(releases));
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    const before = byId(await cachedReleases(catalog), marigoldVinyl);
+    const fingerprintBefore = (await catalog.fingerprints()).get(marigoldVinyl);
+
+    const withBonusDisc = hopeRelease(marigoldVinyl);
+    withBonusDisc.media = [
+        ...(withBonusDisc.media as Json[]),
+        { position: 3, format: '7" Vinyl', title: '', tracks: [] },
+    ];
+    releases = [withBonusDisc];
+    await refreshReleases(catalog.albumId);
+    const after = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.deepEqual(after.discs, before.discs);
+    assert.equal(after.trackCount, 17);
+    assert.deepEqual(
+        (await catalog.fingerprints()).get(marigoldVinyl),
+        fingerprintBefore,
+    );
+});
+
+test('pregap and data tracks count towards the track count and the fingerprint', async (t) => {
+    const hidden = '00000000-0000-4000-8000-00000000a001';
+    const data = '00000000-0000-4000-8000-00000000a002';
+    const cd = hopeRelease(hopeCd);
+    const [medium] = cd.media as Json[];
+    assert.ok(medium);
+    medium.pregap = { position: 0, recording: { id: hidden } };
+    medium['data-tracks'] = [{ position: 18, recording: { id: data } }];
+    const catalog = await withCatalog(t, () =>
+        browse([cd, hopeRelease(marigoldVinyl)]),
+    );
+    assert.equal(
+        (
+            await PUT(
+                new Request(catalog.url, { method: 'PUT' }),
+                catalog.context,
+            )
+        ).status,
+        200,
+    );
+    const stored = byId(await cachedReleases(catalog), hopeCd);
+    assert.equal(stored.trackCount, 19);
+    assert.deepEqual(stored.discs, [
+        { position: 1, format: 'CD', title: null, trackCount: 19 },
+    ]);
+    const fingerprints = await catalog.fingerprints();
+    const fingerprint = fingerprints.get(hopeCd);
+    assert.ok(fingerprint);
+    assert.equal(fingerprint.length, 19);
+    assert.ok(fingerprint.includes(hidden) && fingerprint.includes(data));
+    assert.notDeepEqual(fingerprint, fingerprints.get(marigoldVinyl));
+});

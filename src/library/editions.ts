@@ -363,7 +363,14 @@ export async function listCatalogReleases(
                                 release.formatDescriptions.length > 0
                                     ? release.formatDescriptions
                                     : undefined,
-                            discs: release.discs ?? undefined,
+                            // Discs that list no tracks would not match the
+                            // stored total and fingerprint, so a complete
+                            // tracklist is kept until another replaces it.
+                            discs:
+                                release.tracklistFingerprint !== null ||
+                                stored.tracklistFingerprint == null
+                                    ? (release.discs ?? undefined)
+                                    : undefined,
                             trackCount: release.trackCount ?? undefined,
                         },
                     );

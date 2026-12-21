@@ -58,3 +58,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [09/08: Release discovery entity omits its foreign key](09-linear-automatic-migrations/issues/08-release-discovery-entity-omits-its-foreign-key.md)                                    | needs-triage |
 | [10/05: Revisit the schema generator workarounds](10-generated-musicbrainz-schemas-and-release-metadata/issues/05-revisit-the-schema-generator-workarounds.md)                         | needs-triage |
 | [10/06: Drop the pre-schema leniencies from the narrowed schemas](10-generated-musicbrainz-schemas-and-release-metadata/issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md) | needs-triage |
+| [10/07: Measure the Release browse against MusicBrainz](10-generated-musicbrainz-schemas-and-release-metadata/issues/07-measure-the-release-browse-against-musicbrainz.md)             | needs-triage |
+| [10/08: Count dropped list items in lenient parsing](10-generated-musicbrainz-schemas-and-release-metadata/issues/08-count-dropped-list-items-in-lenient-parsing.md)                   | needs-triage |
+| [10/09: Choose the Release card disc summary design](10-generated-musicbrainz-schemas-and-release-metadata/issues/09-choose-the-release-card-disc-summary-design.md)                   | needs-triage |

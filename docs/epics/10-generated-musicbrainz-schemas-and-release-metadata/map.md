@@ -18,6 +18,12 @@
   that sends it. `src/catalog/musicbrainz-response.ts` parses leniently: an
   invalid value is dropped and logged, and the response fails only when a
   required top-level field is missing. Follow-up 06 awaits triage.
+- [03](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md#answer):
+  discovery browses Releases by Release Group, 100 at a time, with
+  recordings. `catalog_releases` gains `discs`, `track_count` (both also
+  catalog values with provenance) and `tracklist_fingerprint`, a sorted
+  JSON array of recording MBIDs, null when a disc lists no tracks. Follow-ups
+  07–09 await triage.
 
 ## Issue order
 
@@ -25,7 +31,10 @@
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Generate Zod schemas from the MusicBrainz OpenAPI files](./issues/01-generate-zod-schemas-from-musicbrainz-openapi.md)                  | None       | resolved        |
 | [02: Validate MusicBrainz responses with the generated schemas](./issues/02-validate-musicbrainz-responses-with-generated-schemas.md)        | 01         | resolved        |
-| [03: Store and show discs, track counts and the tracklist fingerprint](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md) | 02         | claimed         |
+| [03: Store and show discs, track counts and the tracklist fingerprint](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md) | 02         | resolved        |
 | [04: Store and show Release identification details](./issues/04-store-and-show-release-identification-details.md)                            | 03         | ready-for-agent |
 | [05: Revisit the schema generator workarounds](./issues/05-revisit-the-schema-generator-workarounds.md)                                      | None       | needs-triage    |
 | [06: Drop the pre-schema leniencies from the narrowed schemas](./issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md)              | None       | needs-triage    |
+| [07: Measure the Release browse against MusicBrainz](./issues/07-measure-the-release-browse-against-musicbrainz.md)                          | None       | needs-triage    |
+| [08: Count dropped list items in lenient parsing](./issues/08-count-dropped-list-items-in-lenient-parsing.md)                                | None       | needs-triage    |
+| [09: Choose the Release card disc summary design](./issues/09-choose-the-release-card-disc-summary-design.md)                                | None       | needs-triage    |
