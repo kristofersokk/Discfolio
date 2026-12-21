@@ -135,15 +135,25 @@ async function visible(
 }
 
 // A visible image may still be loading; wait until it has loaded or failed.
-async function settleImage(image: Locator): Promise<void> {
-    await image.evaluate(
-        (element: HTMLImageElement) =>
-            element.complete ||
-            new Promise((settled) => {
-                element.addEventListener('load', settled, { once: true });
-                element.addEventListener('error', settled, { once: true });
-            }),
-    );
+/**
+ * Whether the image shows a loaded picture within the timeout. The locator is
+ * resolved again on every check, because the artwork transition can replace
+ * the element or its source after it first appears.
+ */
+async function imageLoads(image: Locator, timeout = 10_000): Promise<boolean> {
+    const deadline = Date.now() + timeout;
+    for (;;) {
+        const loaded = await image
+            .evaluate(
+                (element: HTMLImageElement) =>
+                    element.complete && element.naturalWidth > 0,
+                undefined,
+                { timeout: 1_000 },
+            )
+            .catch(() => false);
+        if (loaded || Date.now() >= deadline) return loaded;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
 }
 
 async function openAlbumActions(page: Page) {
@@ -3461,25 +3471,11 @@ test(
                     );
                     await page.reload();
                     await heroArtwork.waitFor();
-                    await settleImage(heroArtwork);
-                    assert.equal(
-                        await heroArtwork.evaluate(
-                            (image: HTMLImageElement) =>
-                                image.complete && image.naturalWidth > 0,
-                        ),
-                        true,
-                    );
+                    assert.equal(await imageLoads(heroArtwork), true);
                     await page.goto(base + '/wishlist');
                     await page.goto(base + '/albums/' + albumId);
                     await heroArtwork.waitFor();
-                    await settleImage(heroArtwork);
-                    assert.equal(
-                        await heroArtwork.evaluate(
-                            (image: HTMLImageElement) =>
-                                image.complete && image.naturalWidth > 0,
-                        ),
-                        true,
-                    );
+                    assert.equal(await imageLoads(heroArtwork), true);
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(
                         await dialog
