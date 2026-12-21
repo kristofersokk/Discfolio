@@ -46,14 +46,15 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                                          | Status       |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [01/19: Spot-check collection workflows with a screen reader](01-collection-prototype/issues/19-spot-check-screen-reader-workflows.md)                         | needs-triage |
-| [01/20: Screen-reader check for optional wishlist removal](01-collection-prototype/issues/20-screen-reader-check-wishlist-removal.md)                          | needs-triage |
-| [02/11: Screen-reader spot-check Album editing](02-ui-refinement/issues/11-screen-reader-album-dialogs.md)                                                     | needs-triage |
-| [06/12: Triage validation baseline failures](06-real-catalog-collection-experience/issues/12-triage-validation-baseline-failures.md)                           | needs-triage |
-| [06/13: Triage unverified Artist IDs and live artwork](06-real-catalog-collection-experience/issues/13-triage-unverified-artist-ids-and-live-artwork.md)       | needs-triage |
-| [07/04: Triage the flaky Edition picker browser test](07-path-alias-imports/issues/04-triage-flaky-exact-release-browser-test.md)                              | needs-triage |
-| [09/07: Migration generator misreads table-level CHECK constraints](09-linear-automatic-migrations/issues/07-generator-misreads-table-level-checks.md)         | needs-triage |
-| [09/08: Release discovery entity omits its foreign key](09-linear-automatic-migrations/issues/08-release-discovery-entity-omits-its-foreign-key.md)            | needs-triage |
-| [10/05: Revisit the schema generator workarounds](10-generated-musicbrainz-schemas-and-release-metadata/issues/05-revisit-the-schema-generator-workarounds.md) | needs-triage |
+| Issue                                                                                                                                                                                  | Status       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [01/19: Spot-check collection workflows with a screen reader](01-collection-prototype/issues/19-spot-check-screen-reader-workflows.md)                                                 | needs-triage |
+| [01/20: Screen-reader check for optional wishlist removal](01-collection-prototype/issues/20-screen-reader-check-wishlist-removal.md)                                                  | needs-triage |
+| [02/11: Screen-reader spot-check Album editing](02-ui-refinement/issues/11-screen-reader-album-dialogs.md)                                                                             | needs-triage |
+| [06/12: Triage validation baseline failures](06-real-catalog-collection-experience/issues/12-triage-validation-baseline-failures.md)                                                   | needs-triage |
+| [06/13: Triage unverified Artist IDs and live artwork](06-real-catalog-collection-experience/issues/13-triage-unverified-artist-ids-and-live-artwork.md)                               | needs-triage |
+| [07/04: Triage the flaky Edition picker browser test](07-path-alias-imports/issues/04-triage-flaky-exact-release-browser-test.md)                                                      | needs-triage |
+| [09/07: Migration generator misreads table-level CHECK constraints](09-linear-automatic-migrations/issues/07-generator-misreads-table-level-checks.md)                                 | needs-triage |
+| [09/08: Release discovery entity omits its foreign key](09-linear-automatic-migrations/issues/08-release-discovery-entity-omits-its-foreign-key.md)                                    | needs-triage |
+| [10/05: Revisit the schema generator workarounds](10-generated-musicbrainz-schemas-and-release-metadata/issues/05-revisit-the-schema-generator-workarounds.md)                         | needs-triage |
+| [10/06: Drop the pre-schema leniencies from the narrowed schemas](10-generated-musicbrainz-schemas-and-release-metadata/issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md) | needs-triage |

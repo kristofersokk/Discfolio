@@ -4,7 +4,20 @@ import {
     artistSearchSchema,
     offsetSchema,
 } from './schemas.ts';
-import type { z } from 'zod';
+import { z } from 'zod';
+import {
+    zArtist,
+    zArtistCredit,
+    zBrowseReleaseGroupsResponse,
+    zBrowseReleasesResponse,
+    zRelation,
+    zRelease,
+    zReleaseGroup,
+    zSearchArtistsResponse,
+    zSearchReleaseGroupsResponse,
+    zSearchReleasesResponse,
+} from './musicbrainz-schemas.gen.ts';
+import { parseMusicBrainzResponse } from './musicbrainz-response.ts';
 import {
     albumMetadataFields,
     metadataProvenance,
@@ -267,9 +280,66 @@ async function request(
     }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+type MusicBrainzRequest<S extends z.ZodType> = {
+    /**
+     * The `inc` parameter. The schema requires the fields it adds, so that a
+     * forgotten include fails loudly.
+     */
+    inc?: string;
+    schema: S;
+    /** What the response holds, for logs. */
+    label: string;
+    /** The error reported when the response is invalid. */
+    invalid: string;
+};
+
+async function requestValidated<S extends z.ZodType>(
+    path: string,
+    parameters: URLSearchParams,
+    definition: MusicBrainzRequest<S>,
+    budget?: number,
+): Promise<z.output<S>> {
+    if (definition.inc !== undefined) parameters.set('inc', definition.inc);
+    const parsed = parseMusicBrainzResponse(
+        definition.schema,
+        await request(path, parameters, budget),
+        definition.label,
+    );
+    if (!parsed.success) throw new CatalogError(definition.invalid, 502);
+    return parsed.data;
 }
+
+// The generated MBID schema accepts only lowercase version 4 UUIDs. The
+// client has always accepted any UUID-shaped ID in either case, and
+// lowercases it.
+const mbid = albumIdSchema;
+const count = z.int().nonnegative();
+
+const musicBrainzCreditSchema = zArtistCredit.extend({
+    artist: zArtist.extend({ id: mbid.optional() }).optional(),
+});
+type ArtistCredits = z.output<typeof musicBrainzCreditSchema>[] | undefined;
+
+// A Release of a Release Group, as Release Group searches and `inc=releases`
+// list them.
+const groupReleaseSchema = zRelease.pick({ status: true });
+type GroupReleases = z.output<typeof groupReleaseSchema>[] | undefined;
+
+const albumSchema = zReleaseGroup.extend({
+    id: mbid,
+    title: z.string(),
+    'primary-type': z.string(),
+    'artist-credit': z.array(musicBrainzCreditSchema).optional(),
+    releases: z.array(groupReleaseSchema).optional(),
+});
+type AlbumGroup = z.output<typeof albumSchema>;
+
+const albumWithCreditsSchema = albumSchema.extend({
+    'artist-credit': z.array(musicBrainzCreditSchema),
+});
+
+const artistSchema = zArtist.extend({ id: mbid, name: z.string() });
+type ArtistValue = z.output<typeof artistSchema>;
 
 function terms(value: string, fields: string[]): string[] {
     return value
@@ -282,86 +352,53 @@ function terms(value: string, fields: string[]): string[] {
         });
 }
 
-function artistCredit(value: unknown): string {
-    if (!Array.isArray(value)) return 'Unknown artist';
-    const names = value.map((credit: unknown) => {
-        if (!record(credit)) return '';
-        const artist = record(credit.artist) ? credit.artist : null;
-        const name =
-            typeof credit.name === 'string'
-                ? credit.name
-                : typeof artist?.name === 'string'
-                  ? artist.name
-                  : '';
-        return (
-            name +
-            (typeof credit.joinphrase === 'string' ? credit.joinphrase : '')
-        );
-    });
+function artistCredit(credits: ArtistCredits): string {
+    const names = (credits ?? []).map(
+        (credit) =>
+            (credit.name ?? credit.artist?.name ?? '') +
+            (credit.joinphrase ?? ''),
+    );
     return names.join('') || 'Unknown artist';
 }
 
-function artistCredits(value: unknown): AlbumDetail['credits'] {
-    if (!Array.isArray(value)) return [];
-    return value.flatMap((credit: unknown) => {
-        if (!record(credit)) return [];
-        const artist = record(credit.artist) ? credit.artist : null;
-        const name =
-            typeof credit.name === 'string'
-                ? credit.name
-                : typeof artist?.name === 'string'
-                  ? artist.name
-                  : '';
+function artistCredits(credits: ArtistCredits): AlbumDetail['credits'] {
+    return (credits ?? []).flatMap((credit) => {
+        const name = credit.name ?? credit.artist?.name ?? '';
         if (!name) return [];
-        const id = albumIdSchema.safeParse(artist?.id);
         return [
             {
-                id: id.success ? id.data : null,
+                id: credit.artist?.id ?? null,
                 name,
-                joinPhrase:
-                    typeof credit.joinphrase === 'string'
-                        ? credit.joinphrase
-                        : '',
+                joinPhrase: credit.joinphrase ?? '',
             },
         ];
     });
 }
 
-function isPseudoOnly(group: Record<string, unknown>): boolean {
+function isPseudoOnly(group: {
+    count?: number | undefined;
+    releases?: GroupReleases;
+}): boolean {
     const releases = group.releases;
     return (
-        Array.isArray(releases) &&
+        releases !== undefined &&
         releases.length > 0 &&
-        Number.isInteger(group.count) &&
         group.count === releases.length &&
-        releases.every(
-            (release: unknown) =>
-                record(release) && release.status === 'Pseudo-Release',
-        )
+        releases.every((release) => release.status === 'Pseudo-Release')
     );
 }
 
-function parseAlbum(group: unknown): Album {
-    if (
-        !record(group) ||
-        typeof group.id !== 'string' ||
-        !albumIdSchema.safeParse(group.id).success ||
-        typeof group.title !== 'string' ||
-        typeof group['primary-type'] !== 'string'
-    ) {
-        throw new CatalogError(
-            'MusicBrainz returned an invalid album. Please retry.',
-            502,
-        );
-    }
+function parseAlbum(
+    group: AlbumGroup & { 'artist-credit'?: ArtistCredits },
+): Album {
     const date = group['first-release-date'];
     const credits = artistCredits(group['artist-credit']);
     const album = {
-        id: group.id.toLowerCase(),
+        id: group.id,
         title: group.title,
         artist: artistCredit(group['artist-credit']),
         year:
-            typeof date === 'string' && /^\d{4}/u.test(date)
+            date !== undefined && /^\d{4}/u.test(date)
                 ? date.slice(0, 4)
                 : null,
         ...(credits.some((credit) => credit.id !== null) ? { credits } : {}),
@@ -396,27 +433,26 @@ function releaseFormat(value: unknown): OwnedFormat | null {
 
 type ReleaseClassification = CatalogRelease['classifications'][number];
 
+type Classified = {
+    'primary-type'?: string | null | undefined;
+    'secondary-types'?: string[] | undefined;
+};
+
 function releaseClassifications(
-    release: Record<string, unknown>,
+    release: Classified & { 'release-group'?: Classified | undefined },
 ): ReleaseClassification[] {
     const classifications: ReleaseClassification[] = [];
     const add = (
-        source: Record<string, unknown>,
+        source: Classified,
         appliesTo: ReleaseClassification['appliesTo'],
     ) => {
-        const values = [
+        for (const value of [
             source['primary-type'],
-            ...(Array.isArray(source['secondary-types'])
-                ? source['secondary-types']
-                : []),
-        ];
-        for (const value of values) {
-            const name =
-                typeof value === 'string'
-                    ? (['Album', 'EP', 'Single'] as const).find(
-                          (candidate) => candidate === value,
-                      )
-                    : undefined;
+            ...(source['secondary-types'] ?? []),
+        ]) {
+            const name = (['Album', 'EP', 'Single'] as const).find(
+                (candidate) => candidate === value,
+            );
             if (
                 name &&
                 !classifications.some(
@@ -424,18 +460,13 @@ function releaseClassifications(
                         item.name === name && item.appliesTo === appliesTo,
                 )
             )
-                classifications.push({
-                    name,
-                    appliesTo,
-                });
+                classifications.push({ name, appliesTo });
         }
     };
     add(release, 'release');
-    if (record(release['release-group']))
-        add(release['release-group'], 'album-group');
+    if (release['release-group']) add(release['release-group'], 'album-group');
     return classifications;
 }
-
 function isVinylFormat(format: string): boolean {
     return (
         format.includes('vinyl') ||
@@ -467,7 +498,9 @@ function vinylSize(format: string): '7-inch' | '10-inch' | '12-inch' | null {
             : null;
 }
 
-function mediumDetails(release: Record<string, unknown>): {
+function mediumDetails(
+    media: { format?: string | null | undefined }[] | undefined = [],
+): {
     formats: OwnedFormat[];
     formatsKnown: boolean;
     mediaKnown: boolean;
@@ -476,14 +509,13 @@ function mediumDetails(release: Record<string, unknown>): {
     lpCount: number | null;
     formatDescriptions: string[];
 } {
-    const media = Array.isArray(release.media) ? release.media : [];
     const formats = new Set<OwnedFormat>();
     const sizes = new Set<CatalogRelease['vinylSizes'][number]>();
     const formatDescriptions: string[] = [];
     let vinylCount = 0;
     let lpCount = 0;
     for (const medium of media) {
-        if (!record(medium) || typeof medium.format !== 'string') continue;
+        if (typeof medium.format !== 'string') continue;
         const sourceFormat = medium.format.trim();
         if (sourceFormat) formatDescriptions.push(medium.format);
         const normalized = sourceFormat.toLowerCase();
@@ -500,7 +532,6 @@ function mediumDetails(release: Record<string, unknown>): {
         media.length > 0 &&
         media.every(
             (medium) =>
-                record(medium) &&
                 typeof medium.format === 'string' &&
                 medium.format.trim().length > 0,
         );
@@ -517,6 +548,27 @@ function mediumDetails(release: Record<string, unknown>): {
     };
 }
 
+// MusicBrainz searches ignore `inc` and always return media and the Release
+// Group, so neither is required: a Release without media has unknown formats.
+const releaseSearch = {
+    inc: 'media+release-groups',
+    schema: zSearchReleasesResponse.pick({ count: true }).extend({
+        count,
+        releases: z.array(
+            zRelease.extend({
+                id: mbid,
+                title: z.string(),
+                // Not Release fields in MusicBrainz, which has them on the
+                // Release Group, but read as Release classifications.
+                'primary-type': zReleaseGroup.shape['primary-type'],
+                'secondary-types': zReleaseGroup.shape['secondary-types'],
+            }),
+        ),
+    }),
+    label: 'Release search',
+    invalid: 'MusicBrainz returned an invalid release page. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function searchReleases(
     albumId: string,
     offset: number,
@@ -527,29 +579,17 @@ export async function searchReleases(
     if (!Number.isSafeInteger(offset) || offset < 0)
         throw new CatalogError('Invalid release offset.', 400);
 
-    const parameters = new URLSearchParams({
-        query: `rgid:${parsed.data}`,
-        fmt: 'json',
-        limit: String(PAGE_SIZE),
-        offset: String(offset),
-        inc: 'media+release-groups',
-    });
-    const data = await request(
+    const data = await requestValidated(
         'release',
-        parameters,
+        new URLSearchParams({
+            query: `rgid:${parsed.data}`,
+            fmt: 'json',
+            limit: String(PAGE_SIZE),
+            offset: String(offset),
+        }),
+        releaseSearch,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
-    if (
-        !record(data) ||
-        !Number.isSafeInteger(data.count) ||
-        typeof data.count !== 'number' ||
-        data.count < 0 ||
-        !Array.isArray(data.releases)
-    )
-        throw new CatalogError(
-            'MusicBrainz returned an invalid release page. Please retry.',
-            502,
-        );
     if (data.releases.length === 0 && offset < data.count)
         throw new CatalogError(
             'MusicBrainz returned an incomplete release page. Please retry.',
@@ -558,24 +598,14 @@ export async function searchReleases(
 
     const releases: CatalogReleasePage['releases'] = [];
     for (const value of data.releases) {
-        if (
-            !record(value) ||
-            typeof value.id !== 'string' ||
-            !albumIdSchema.safeParse(value.id).success ||
-            typeof value.title !== 'string'
-        )
-            throw new CatalogError(
-                'MusicBrainz returned an invalid release. Please retry.',
-                502,
-            );
-        const details = mediumDetails(value);
-        const status = typeof value.status === 'string' ? value.status : null;
+        const details = mediumDetails(value.media);
+        const status = value.status ?? null;
         const release = {
-            id: value.id.toLowerCase(),
+            id: value.id,
             title: value.title,
             status,
-            date: typeof value.date === 'string' ? value.date : null,
-            country: typeof value.country === 'string' ? value.country : null,
+            date: value.date ?? null,
+            country: value.country ?? null,
             ...details,
             classifications: releaseClassifications(value),
             uncertain: status !== 'Official',
@@ -610,6 +640,13 @@ export async function searchReleases(
     };
 }
 
+const albumLookup = {
+    inc: 'artist-credits',
+    schema: albumWithCreditsSchema,
+    label: 'Release Group',
+    invalid: 'MusicBrainz returned an invalid album. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function getAlbumForRefresh(
     id: string,
     bounded = false,
@@ -620,17 +657,14 @@ export async function getAlbumForRefresh(
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) throw new CatalogError('Invalid album ID.', 400);
     id = parsed.data;
-    const data = await request(
+    const data = await requestValidated(
         `release-group/${id}`,
-        new URLSearchParams({ fmt: 'json', inc: 'artist-credits' }),
+        new URLSearchParams({ fmt: 'json' }),
+        albumLookup,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
     const album = parseAlbum(data);
-    if (
-        !record(data) ||
-        data['primary-type'] !== 'Album' ||
-        album.id.toLowerCase() !== id.toLowerCase()
-    ) {
+    if (data['primary-type'] !== 'Album' || album.id !== id) {
         throw new CatalogError('Album not found in MusicBrainz.', 404);
     }
     const rawCredits = data['artist-credit'];
@@ -638,7 +672,6 @@ export async function getAlbumForRefresh(
     return {
         album: { ...album, credits },
         creditsComplete:
-            Array.isArray(rawCredits) &&
             rawCredits.length > 0 &&
             rawCredits.length === credits.length &&
             credits.every(
@@ -651,6 +684,26 @@ export async function getAlbum(id: string): Promise<AlbumDetail> {
     return (await getAlbumForRefresh(id)).album;
 }
 
+function artist(value: ArtistValue): Artist {
+    return {
+        id: value.id,
+        name: value.name,
+        disambiguation: value.disambiguation ?? null,
+        type: value.type ?? null,
+        country: value.country ?? null,
+    };
+}
+
+const artistSearch = {
+    schema: zSearchArtistsResponse.pick({ count: true }).extend({
+        count,
+        artists: z.array(artistSchema),
+    }),
+    label: 'Artist search',
+    invalid:
+        'MusicBrainz returned an invalid artist search response. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
     const parsed = artistSearchSchema.safeParse(input);
     if (!parsed.success)
@@ -659,7 +712,7 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
             400,
         );
     const { query, offset } = parsed.data;
-    const data = await request(
+    const data = await requestValidated(
         'artist',
         new URLSearchParams({
             query: terms(query, ['artist', 'alias']).join(' AND '),
@@ -667,103 +720,76 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
             limit: String(PAGE_SIZE),
             offset: String(offset),
         }),
+        artistSearch,
     );
-    if (
-        !record(data) ||
-        typeof data.count !== 'number' ||
-        !Number.isSafeInteger(data.count) ||
-        data.count < 0 ||
-        !Array.isArray(data.artists) ||
-        (data.artists.length === 0 && offset < data.count)
-    )
-        throw new CatalogError(
-            'MusicBrainz returned an invalid artist search response. Please retry.',
-            502,
-        );
-    const artists = data.artists.map((value: unknown): Artist => {
-        if (
-            !record(value) ||
-            typeof value.name !== 'string' ||
-            typeof value.id !== 'string' ||
-            !albumIdSchema.safeParse(value.id).success
-        )
-            throw new CatalogError(
-                'MusicBrainz returned an invalid artist. Please retry.',
-                502,
-            );
-        return {
-            id: value.id.toLowerCase(),
-            name: value.name,
-            disambiguation:
-                typeof value.disambiguation === 'string'
-                    ? value.disambiguation
-                    : null,
-            type: typeof value.type === 'string' ? value.type : null,
-            country: typeof value.country === 'string' ? value.country : null,
-        };
-    });
+    if (data.artists.length === 0 && offset < data.count)
+        throw new CatalogError(artistSearch.invalid, 502);
     const next = offset + data.artists.length;
     return {
-        artists,
+        artists: data.artists.map(artist),
         nextOffset: next < data.count && data.artists.length > 0 ? next : null,
     };
 }
 
+const artistLookup = {
+    schema: artistSchema,
+    label: 'Artist',
+    invalid: 'MusicBrainz returned an invalid artist. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function getArtist(id: string): Promise<Artist> {
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
-    const value = await request(
+    const value = await requestValidated(
         `artist/${parsed.data}`,
         new URLSearchParams({ fmt: 'json' }),
+        artistLookup,
     );
-    if (
-        !record(value) ||
-        typeof value.name !== 'string' ||
-        value.id !== parsed.data
-    )
-        throw new CatalogError(
-            'MusicBrainz returned an invalid artist. Please retry.',
-            502,
-        );
-    return {
-        id: parsed.data,
-        name: value.name,
-        disambiguation:
-            typeof value.disambiguation === 'string'
-                ? value.disambiguation
-                : null,
-        type: typeof value.type === 'string' ? value.type : null,
-        country: typeof value.country === 'string' ? value.country : null,
-    };
+    if (value.id !== parsed.data)
+        throw new CatalogError(artistLookup.invalid, 502);
+    return artist(value);
 }
+
+const artistRelationshipsLookup = {
+    inc: 'url-rels',
+    schema: zArtist.extend({ id: mbid, relations: z.array(zRelation) }),
+    label: 'Artist with URL relationships',
+    invalid: 'Invalid artist relationships.',
+} satisfies MusicBrainzRequest<z.ZodType>;
 
 export async function artistImageRelationships(
     id: string,
 ): Promise<{ type: 'image' | 'wikidata'; resource: string }[]> {
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
-    const value = await request(
+    const value = await requestValidated(
         `artist/${parsed.data}`,
-        new URLSearchParams({ fmt: 'json', inc: 'url-rels' }),
+        new URLSearchParams({ fmt: 'json' }),
+        artistRelationshipsLookup,
     );
-    if (
-        !record(value) ||
-        value.id !== parsed.data ||
-        !Array.isArray(value.relations)
-    )
-        throw new CatalogError('Invalid artist relationships.', 502);
-    return value.relations.flatMap((relation: unknown) => {
+    if (value.id !== parsed.data)
+        throw new CatalogError(artistRelationshipsLookup.invalid, 502);
+    return value.relations.flatMap((relation) => {
+        const type = relation.type;
+        const resource = relation.url?.resource;
         if (
-            !record(relation) ||
-            (relation.type !== 'image' && relation.type !== 'wikidata') ||
+            (type !== 'image' && type !== 'wikidata') ||
             relation['target-type'] !== 'url' ||
-            !record(relation.url) ||
-            typeof relation.url.resource !== 'string'
+            resource === undefined
         )
             return [];
-        return [{ type: relation.type, resource: relation.url.resource }];
+        return [{ type, resource }];
     });
 }
+
+const releaseEligibilityBrowse = {
+    schema: zBrowseReleasesResponse.pick({ 'release-count': true }).extend({
+        'release-count': count,
+        releases: z.array(groupReleaseSchema),
+    }),
+    label: 'Release browse',
+    invalid: 'MusicBrainz returned an incomplete release page. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
 
 export async function browseReleaseEligibilityPage(
     id: string,
@@ -775,7 +801,7 @@ export async function browseReleaseEligibilityPage(
     unknown: boolean;
     nextOffset: number | null;
 }> {
-    const data = await request(
+    const data = await requestValidated(
         'release',
         new URLSearchParams({
             'release-group': id,
@@ -783,29 +809,16 @@ export async function browseReleaseEligibilityPage(
             limit: '100',
             offset: String(offset),
         }),
+        releaseEligibilityBrowse,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
-    if (
-        !record(data) ||
-        typeof data['release-count'] !== 'number' ||
-        !Number.isSafeInteger(data['release-count']) ||
-        data['release-count'] < 0 ||
-        !Array.isArray(data.releases) ||
-        (data.releases.length === 0 && offset < data['release-count'])
-    )
-        throw new CatalogError(
-            'MusicBrainz returned an incomplete release page. Please retry.',
-            502,
-        );
+    if (data.releases.length === 0 && offset < data['release-count'])
+        throw new CatalogError(releaseEligibilityBrowse.invalid, 502);
     let eligible = false;
     let sawPseudo = false;
     let unknown = data.releases.length === 0;
     for (const release of data.releases) {
-        if (
-            !record(release) ||
-            typeof release.status !== 'string' ||
-            !release.status.trim()
-        ) {
+        if (!release.status?.trim()) {
             unknown = true;
             continue;
         }
@@ -872,6 +885,21 @@ function getArtistReleaseEvidence(
     return evidence;
 }
 
+const artistReleaseBrowse = {
+    inc: 'release-groups',
+    schema: zBrowseReleasesResponse.pick({ 'release-count': true }).extend({
+        'release-count': count,
+        releases: z.array(
+            groupReleaseSchema.extend({
+                'release-group': zReleaseGroup.extend({ id: mbid.optional() }),
+            }),
+        ),
+    }),
+    label: 'Release browse',
+    invalid:
+        'MusicBrainz returned an incomplete artist release page. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 async function browseArtistReleaseEvidence(
     id: string,
     discographyOffset: number,
@@ -888,45 +916,27 @@ async function browseArtistReleaseEvidence(
 
     const requestOffset = evidence.nextOffset;
     const pending = (async () => {
-        const data = await request(
+        const data = await requestValidated(
             'release',
             new URLSearchParams({
                 artist: id,
                 fmt: 'json',
-                inc: 'release-groups',
                 limit: String(ARTIST_RELEASE_PAGE_SIZE),
                 offset: String(requestOffset),
             }),
+            artistReleaseBrowse,
         );
-        if (
-            !record(data) ||
-            typeof data['release-count'] !== 'number' ||
-            !Number.isSafeInteger(data['release-count']) ||
-            data['release-count'] < 0 ||
-            !Array.isArray(data.releases) ||
-            (data.releases.length === 0 &&
-                requestOffset < data['release-count'])
-        )
-            throw new CatalogError(
-                'MusicBrainz returned an incomplete artist release page. Please retry.',
-                502,
-            );
+        if (data.releases.length === 0 && requestOffset < data['release-count'])
+            throw new CatalogError(artistReleaseBrowse.invalid, 502);
 
         for (const release of data.releases) {
+            const groupId = release['release-group'].id;
             if (
-                !record(release) ||
-                typeof release.status !== 'string' ||
-                !release.status.trim() ||
-                release.status === 'Pseudo-Release' ||
-                !record(release['release-group']) ||
-                typeof release['release-group'].id !== 'string'
+                release.status?.trim() &&
+                release.status !== 'Pseudo-Release' &&
+                groupId !== undefined
             )
-                continue;
-            const groupId = albumIdSchema.safeParse(
-                release['release-group'].id,
-            );
-            if (groupId.success)
-                evidence.eligibleIds.add(groupId.data.toLowerCase());
+                evidence.eligibleIds.add(groupId);
         }
 
         evidence.nextOffset = requestOffset + data.releases.length;
@@ -942,6 +952,19 @@ async function browseArtistReleaseEvidence(
     return evidence.eligibleIds;
 }
 
+const discographyBrowse = {
+    inc: 'artist-credits',
+    schema: zBrowseReleaseGroupsResponse
+        .pick({ 'release-group-count': true })
+        .extend({
+            'release-group-count': count,
+            'release-groups': z.array(albumWithCreditsSchema),
+        }),
+    label: 'Release Group browse',
+    invalid:
+        'MusicBrainz returned an incomplete discography page. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function browseDiscography(
     id: string,
     value: unknown,
@@ -951,7 +974,7 @@ export async function browseDiscography(
     if (!parsedId.success || !parsedOffset.success)
         throw new CatalogError('Invalid artist ID or offset.', 400);
     const offset = parsedOffset.data;
-    const data = await request(
+    const data = await requestValidated(
         'release-group',
         new URLSearchParams({
             artist: parsedId.data,
@@ -959,26 +982,15 @@ export async function browseDiscography(
             limit: String(PAGE_SIZE),
             offset: String(offset),
             type: 'album',
-            inc: 'artist-credits',
             'release-group-status': 'all',
         }),
+        discographyBrowse,
     );
-    if (
-        !record(data) ||
-        typeof data['release-group-count'] !== 'number' ||
-        !Number.isSafeInteger(data['release-group-count']) ||
-        data['release-group-count'] < 0 ||
-        !Array.isArray(data['release-groups']) ||
-        (data['release-groups'].length === 0 &&
-            offset < data['release-group-count'])
-    )
-        throw new CatalogError(
-            'MusicBrainz returned an incomplete discography page. Please retry.',
-            502,
-        );
-    const groups: unknown[] = data['release-groups'];
+    const groups = data['release-groups'];
+    if (groups.length === 0 && offset < data['release-group-count'])
+        throw new CatalogError(discographyBrowse.invalid, 502);
     const hasAlbumGroups = groups.some(
-        (group) => record(group) && group['primary-type'] === 'Album',
+        (group) => group['primary-type'] === 'Album',
     );
     const batchEligibleIds = hasAlbumGroups
         ? await browseArtistReleaseEvidence(parsedId.data, offset)
@@ -988,11 +1000,6 @@ export async function browseDiscography(
     const pseudoOnlyIds: string[] = [];
     const eligibleIds: string[] = [];
     for (const group of groups) {
-        if (!record(group))
-            throw new CatalogError(
-                'MusicBrainz returned an invalid album. Please retry.',
-                502,
-            );
         const album = parseAlbum(group);
         const credits = artistCredits(group['artist-credit']);
         if (group['primary-type'] !== 'Album') {
@@ -1004,8 +1011,7 @@ export async function browseDiscography(
         );
         if (
             !hasArtistCredit &&
-            (!Array.isArray(group['artist-credit']) ||
-                group['artist-credit'].length === 0 ||
+            (group['artist-credit'].length === 0 ||
                 credits.length !== group['artist-credit'].length ||
                 credits.some((credit) => credit.id === null))
         )
@@ -1017,13 +1023,11 @@ export async function browseDiscography(
             ? 'eligible'
             : isPseudoOnly(group)
               ? 'ineligible'
-              : !Array.isArray(group.releases)
+              : group.releases === undefined
                 ? await releaseEligibility(album.id)
                 : group.releases.some(
-                        (release: unknown) =>
-                            record(release) &&
-                            typeof release.status === 'string' &&
-                            release.status.trim() !== '' &&
+                        (release) =>
+                            release.status?.trim() &&
                             release.status !== 'Pseudo-Release',
                     )
                   ? 'eligible'
@@ -1051,6 +1055,20 @@ export async function browseDiscography(
     };
 }
 
+const albumSearch = {
+    schema: zSearchReleaseGroupsResponse.pick({ count: true }).extend({
+        count,
+        'release-groups': z.array(
+            albumSchema.extend({
+                // Search results only: how many Releases the Release Group has.
+                count: z.int().optional(),
+            }),
+        ),
+    }),
+    label: 'Release Group search',
+    invalid: 'MusicBrainz returned an invalid search response. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
 export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     const parsed = albumSearchSchema.safeParse(input);
     if (!parsed.success) {
@@ -1065,27 +1083,17 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
         ...terms(search.artist, ['artist']),
         ...terms(search.album, ['releasegroup']),
     ];
-    const parameters = new URLSearchParams({
-        query: `primarytype:album AND ${clauses.join(' AND ')}`,
-        fmt: 'json',
-        limit: String(PAGE_SIZE),
-        offset: String(search.offset),
-    });
-    const data = await request('release-group', parameters);
-    if (
-        !record(data) ||
-        !Number.isSafeInteger(data.count) ||
-        typeof data.count !== 'number' ||
-        data.count < 0 ||
-        !Array.isArray(data['release-groups'])
-    ) {
-        throw new CatalogError(
-            'MusicBrainz returned an invalid search response. Please retry.',
-            502,
-        );
-    }
-
-    const groups: unknown[] = data['release-groups'];
+    const data = await requestValidated(
+        'release-group',
+        new URLSearchParams({
+            query: `primarytype:album AND ${clauses.join(' AND ')}`,
+            fmt: 'json',
+            limit: String(PAGE_SIZE),
+            offset: String(search.offset),
+        }),
+        albumSearch,
+    );
+    const groups = data['release-groups'];
     if (groups.length === 0 && search.offset < data.count) {
         throw new CatalogError(
             'MusicBrainz returned an incomplete search page. Please retry.',
@@ -1094,12 +1102,6 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     }
     const albums: Album[] = [];
     for (const group of groups) {
-        if (!record(group)) {
-            throw new CatalogError(
-                'MusicBrainz returned an invalid album. Please retry.',
-                502,
-            );
-        }
         const album = parseAlbum(group);
         if (group['primary-type'] !== 'Album' || isPseudoOnly(group)) continue;
         albums.push(album);

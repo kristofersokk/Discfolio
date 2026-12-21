@@ -75,7 +75,11 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
             response.end(
                 JSON.stringify({
                     'release-count': incomplete ? 2 : 1,
-                    releases: [{ status }],
+                    releases: [
+                        url.searchParams.has('artist')
+                            ? { status, 'release-group': { id: album } }
+                            : { status },
+                    ],
                 }),
             );
         }
