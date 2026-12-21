@@ -57,3 +57,27 @@ export function releaseFormatSummary(release: CatalogRelease): string {
         ...classifications,
     ].join(' · ');
 }
+
+/** Disc count, per-disc formats and total tracks, such as 2 discs: 2× 12" Vinyl · 17 tracks. */
+export function releaseDiscSummary(
+    release: Pick<CatalogRelease, 'discs' | 'trackCount'>,
+): string {
+    if (!release.discs || release.discs.length === 0)
+        return 'Discs and tracks unknown';
+    const formats = new Map<string, number>();
+    for (const { format } of release.discs) {
+        const label = format ?? 'Unknown format';
+        formats.set(label, (formats.get(label) ?? 0) + 1);
+    }
+    const count = release.discs.length;
+    return [
+        `${count} ${count === 1 ? 'disc' : 'discs'}: ${[...formats]
+            .map(([format, discs]) =>
+                discs === 1 ? format : `${discs}× ${format}`,
+            )
+            .join(' + ')}`,
+        release.trackCount === null
+            ? 'Track count unknown'
+            : `${release.trackCount} ${release.trackCount === 1 ? 'track' : 'tracks'}`,
+    ].join(' · ');
+}

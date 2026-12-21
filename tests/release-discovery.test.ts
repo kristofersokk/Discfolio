@@ -50,7 +50,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
                           'artist-credit': [{ artist: { name: 'Artist' } }],
                       }
                     : {
-                          count: omitted ? 0 : paged ? 2 : 1,
+                          'release-count': omitted ? 0 : paged ? 2 : 1,
                           releases: omitted
                               ? []
                               : [
@@ -61,22 +61,23 @@ test('discovering Releases for an unsaved Album caches results without collectio
                                                 : releaseId,
                                         title,
                                         status: 'Official',
+                                        'label-info': [],
+                                        'artist-credit': [],
                                         'release-group': {
                                             'primary-type': 'Album',
                                             'secondary-types': ['EP'],
                                         },
-                                        ...(incomplete
-                                            ? {}
-                                            : {
-                                                  media: [
-                                                      { format: 'CD' },
-                                                      {
-                                                          format: doubleLp
-                                                              ? '12" Vinyl (2xLP)'
-                                                              : '12" Vinyl',
-                                                      },
-                                                  ],
-                                              }),
+                                        media: incomplete
+                                            ? []
+                                            : [
+                                                  { format: 'CD', tracks: [] },
+                                                  {
+                                                      format: doubleLp
+                                                          ? '12" Vinyl (2xLP)'
+                                                          : '12" Vinyl',
+                                                      tracks: [],
+                                                  },
+                                              ],
                                     },
                                 ],
                       },
@@ -113,6 +114,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
             status: 'musicbrainz',
             formats: 'musicbrainz',
             formatDescriptions: 'musicbrainz',
+            discs: 'musicbrainz',
         });
         assert.deepEqual(
             discoveredPage.releases[0].metadataValues.formatDescriptions

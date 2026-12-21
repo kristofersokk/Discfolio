@@ -17,6 +17,7 @@ import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseRegionName } from '@/library/release-region';
 import {
+    releaseDiscSummary,
     releaseFormatSummary,
     releaseFormatTextDetails,
 } from '@/library/release-presentation';
@@ -409,6 +410,9 @@ export function CatalogReleases({
                                                         formatDescriptions:
                                                             details.descriptions,
                                                         notes: details.notes,
+                                                        discs: release.discs,
+                                                        trackCount:
+                                                            release.trackCount,
                                                     },
                                                 ),
                                                 displayed: {
@@ -438,6 +442,9 @@ export function CatalogReleases({
                                                     formatDescriptions:
                                                         details.descriptions,
                                                     notes: details.notes,
+                                                    discs: release.discs,
+                                                    trackCount:
+                                                        release.trackCount,
                                                 },
                                             }}
                                             actions={
@@ -474,6 +481,7 @@ export function CatalogReleases({
                                             'Catalog release'}
                                     </p>
                                     <p>{releaseFormatSummary(release)}</p>
+                                    <p>{releaseDiscSummary(release)}</p>
                                     {details.descriptions.map(
                                         (description, index) => (
                                             <p

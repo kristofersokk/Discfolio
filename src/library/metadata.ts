@@ -14,6 +14,12 @@ export type MetadataArtistCredit = {
     joinPhrase: string;
 };
 export type MetadataOwnedFormat = 'vinyl' | 'cd' | 'digital' | 'cassette';
+export type MetadataReleaseDisc = {
+    position: number | null;
+    format: string | null;
+    title: string | null;
+    trackCount: number | null;
+};
 export type MetadataValue =
     | string
     | number
@@ -42,6 +48,8 @@ export const releaseMetadataFields = [
     'formats',
     'formatDescriptions',
     'notes',
+    'discs',
+    'trackCount',
 ] as const;
 
 const sourcePriority: MetadataSource[] = [
@@ -180,6 +188,8 @@ export function releaseDisplayedProvenance(release: {
     date: string | null | undefined;
     country: string | null | undefined;
     formats: MetadataOwnedFormat[] | undefined;
+    discs?: MetadataReleaseDisc[] | null | undefined;
+    trackCount?: number | null | undefined;
 }): MetadataProvenance {
     const displayed = {
         title: release.title,
@@ -193,6 +203,8 @@ export function releaseDisplayedProvenance(release: {
         )?.value,
         notes: getDisplayedMetadataEntry(release.metadataValues, 'notes')
             ?.value,
+        discs: release.discs,
+        trackCount: release.trackCount,
     };
     return metadataProvenance(
         release.metadataValues,
@@ -300,6 +312,8 @@ export function updateReleaseMetadataRecord(
         date: string | null | undefined;
         country: string | null | undefined;
         formats: MetadataOwnedFormat[] | undefined;
+        discs?: MetadataReleaseDisc[] | null | undefined;
+        trackCount?: number | null | undefined;
         metadataValues: MetadataValues;
         sourceIds: SourceIdentifiers;
     },
@@ -313,6 +327,8 @@ export function updateReleaseMetadataRecord(
         formats?: MetadataOwnedFormat[] | undefined;
         formatDescriptions?: string[] | undefined;
         notes?: string | undefined;
+        discs?: MetadataReleaseDisc[] | undefined;
+        trackCount?: number | undefined;
     }>,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);
@@ -327,6 +343,44 @@ export function updateReleaseMetadataRecord(
         formats.value.every(isMetadataOwnedFormat)
     )
         record.formats = formats.value;
+    const discs = getDisplayedMetadataEntry(record.metadataValues, 'discs');
+    if (
+        discs &&
+        Array.isArray(discs.value) &&
+        discs.value.every(isMetadataReleaseDisc)
+    )
+        record.discs = discs.value;
+    const trackCount = getDisplayedMetadataEntry(
+        record.metadataValues,
+        'trackCount',
+    );
+    if (
+        typeof trackCount?.value === 'number' &&
+        Number.isSafeInteger(trackCount.value) &&
+        trackCount.value > 0
+    )
+        record.trackCount = trackCount.value;
+}
+
+function isCount(value: MetadataValue | undefined): boolean {
+    return (
+        value === null ||
+        (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+    );
+}
+
+function isMetadataReleaseDisc(
+    value: MetadataValue,
+): value is MetadataReleaseDisc {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        isCount(value.position) &&
+        (value.format === null || typeof value.format === 'string') &&
+        (value.title === null || typeof value.title === 'string') &&
+        isCount(value.trackCount)
+    );
 }
 
 export function newSavedAlbumData(album: {

@@ -1253,7 +1253,12 @@ test(
                 return;
             }
             if (url.pathname.endsWith('/release')) {
-                if (url.searchParams.has('release-group')) {
+                // The eligibility check browses Releases without includes;
+                // Release discovery asks for their recordings.
+                if (
+                    url.searchParams.has('release-group') &&
+                    !url.searchParams.get('inc')?.includes('recordings')
+                ) {
                     response.end(
                         JSON.stringify({
                             'release-count': 1,
@@ -1275,17 +1280,15 @@ test(
                     response.writeHead(500).end('{}');
                     return;
                 }
-                const albumId = (url.searchParams.get('query') ?? '').replace(
-                    'rgid:',
-                    '',
-                );
+                const albumId = url.searchParams.get('release-group') ?? '';
                 const secondPage =
                     twoReleasePages &&
                     Number(url.searchParams.get('offset')) > 0;
                 const releaseId = `00000000-${secondPage ? '0001' : '0000'}-4000-8000-${albumId.slice(-12)}`;
                 response.end(
                     JSON.stringify({
-                        count: failLaterReleasePage || twoReleasePages ? 2 : 1,
+                        'release-count':
+                            failLaterReleasePage || twoReleasePages ? 2 : 1,
                         releases: [
                             {
                                 id: releaseId,
@@ -1297,11 +1300,15 @@ test(
                                 status: 'Official',
                                 date: '2000-10-02',
                                 country: 'GB',
+                                'label-info': [],
+                                'artist-credit': [],
+                                'release-group': {},
                                 ...(mediaMode === 'missing' && !secondPage
-                                    ? {}
+                                    ? { media: [] }
                                     : {
                                           media: [
                                               {
+                                                  tracks: [],
                                                   format:
                                                       mediaMode === 'blank'
                                                           ? ' '

@@ -99,6 +99,20 @@ test(
                       }
                     : {}),
             });
+            const newestDiscs = [
+                {
+                    position: 1,
+                    format: '12" Vinyl',
+                    title: 'Act I (Autumn) / Act II (Winter)',
+                    trackCount: 8,
+                },
+                {
+                    position: 2,
+                    format: '12" Vinyl',
+                    title: 'Act III (Spring) / Act IV (Summer)',
+                    trackCount: 9,
+                },
+            ];
             const releaseNotes =
                 'This pressing includes a printed inner sleeve and a distinctive label variant. '.repeat(
                     5,
@@ -241,11 +255,19 @@ test(
                                         formatDescriptions: [
                                             'Vinyl, LP, Album, Limited Edition, Gatefold',
                                         ],
+                                        discs: newestDiscs,
+                                        trackCount: 17,
                                         metadataSources: {
                                             formatDescriptions: 'musicbrainz',
                                             notes: 'musicbrainz',
+                                            discs: 'musicbrainz',
+                                            trackCount: 'musicbrainz',
                                         },
                                         metadataValues: {
+                                            discs: {
+                                                musicbrainz: newestDiscs,
+                                            },
+                                            trackCount: { musicbrainz: 17 },
                                             formatDescriptions: {
                                                 musicbrainz: [
                                                     'Vinyl, LP, Album, Limited Edition, Gatefold',
@@ -548,6 +570,11 @@ test(
             await newestCard
                 .getByText('Packaging: Gatefold', { exact: true })
                 .waitFor();
+            await newestCard
+                .getByText('2 discs: 2× 12" Vinyl · 17 tracks', {
+                    exact: true,
+                })
+                .waitFor();
             assert.equal(
                 await newestCard.getByText(/Edition suggestions/u).count(),
                 0,
@@ -625,6 +652,17 @@ test(
                 .getByRole('row')
                 .filter({ hasText: releaseNotes })
                 .getByText('MusicBrainz', { exact: true })
+                .waitFor();
+            await newestMetadata
+                .getByRole('row')
+                .filter({
+                    hasText:
+                        'Disc 1: 12" Vinyl, Act I (Autumn) / Act II (Winter), 8 tracks; Disc 2: 12" Vinyl, Act III (Spring) / Act IV (Summer), 9 tracks',
+                })
+                .getByText('MusicBrainz', { exact: true })
+                .waitFor();
+            await newestMetadata
+                .getByRole('row', { name: /^Track count 17 MusicBrainz/u })
                 .waitFor();
             await page.keyboard.press('Escape');
             await newestMetadata.waitFor({ state: 'hidden' });

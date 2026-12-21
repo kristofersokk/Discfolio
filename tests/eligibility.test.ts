@@ -51,16 +51,20 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
                     ],
                 }),
             );
-        } else if (url.searchParams.has('query')) {
+        } else if (url.searchParams.get('inc')?.includes('recordings')) {
+            // Release discovery, which browses with recordings.
             response.end(
                 JSON.stringify({
-                    count: 1,
+                    'release-count': 1,
                     releases: [
                         {
                             id: '00000000-0000-4000-8000-000000000003',
                             title: 'Saved album',
                             status: 'Official',
-                            media: [{ format: 'CD' }],
+                            media: [{ format: 'CD', tracks: [] }],
+                            'label-info': [],
+                            'artist-credit': [],
+                            'release-group': {},
                         },
                     ],
                 }),

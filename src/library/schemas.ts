@@ -280,6 +280,18 @@ export const catalogReleaseSchema = z.object({
         )
         .default([]),
     formatDescriptions: z.array(z.string()).default([]),
+    discs: z
+        .array(
+            z.object({
+                position: z.number().int().nonnegative().nullable(),
+                format: z.string().nullable(),
+                title: z.string().nullable(),
+                trackCount: z.number().int().positive().nullable(),
+            }),
+        )
+        .nullable()
+        .default(null),
+    trackCount: z.number().int().positive().nullable().default(null),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),

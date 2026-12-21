@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterAndSortReleases } from '@/library/release-order';
 import {
+    releaseDiscSummary,
     releaseFormatSummary,
     releaseFormatTextDetails,
 } from '@/library/release-presentation';
@@ -31,6 +32,8 @@ function release(
         mediaKnown: false,
         classifications: [],
         formatDescriptions: [],
+        discs: null,
+        trackCount: null,
     };
 }
 
@@ -176,4 +179,38 @@ test('release format details suggest no Editions from format descriptors', () =>
         descriptions,
         packaging: [],
     });
+});
+
+test('Release cards summarize discs, their formats and the total track count', () => {
+    const disc = (format: string | null, trackCount: number | null = 9) => ({
+        position: null,
+        format,
+        title: null,
+        trackCount,
+    });
+    const summary = (
+        discs: CatalogRelease['discs'],
+        trackCount: number | null = null,
+    ) =>
+        releaseDiscSummary({
+            ...release('9', 'Hope', null, null),
+            discs,
+            trackCount,
+        });
+
+    assert.equal(
+        summary([disc('12" Vinyl', 8), disc('12" Vinyl')], 17),
+        '2 discs: 2× 12" Vinyl · 17 tracks',
+    );
+    assert.equal(summary([disc('CD', 17)], 17), '1 disc: CD · 17 tracks');
+    assert.equal(
+        summary([disc('CD'), disc('DVD', null)]),
+        '2 discs: CD + DVD · Track count unknown',
+    );
+    assert.equal(
+        summary([disc('CD'), disc('CD'), disc('Blu-ray'), disc(null)], 30),
+        '4 discs: 2× CD + Blu-ray + Unknown format · 30 tracks',
+    );
+    assert.equal(summary([disc('CD', 1)], 1), '1 disc: CD · 1 track');
+    assert.equal(summary(null), 'Discs and tracks unknown');
 });

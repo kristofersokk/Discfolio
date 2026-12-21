@@ -1,7 +1,11 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
 import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
-import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
+import type {
+    MetadataReleaseDisc,
+    MetadataValues,
+    SourceIdentifiers,
+} from '@/library/metadata';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 export const AlbumEntity = defineEntity({
@@ -90,6 +94,15 @@ export const CatalogReleaseEntity = defineEntity({
         standard: p.boolean().defaultRaw('0'),
         metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
         sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
+        /** The displayed discs; null while MusicBrainz lists no media. */
+        discs: p.json<MetadataReleaseDisc[]>().nullable(),
+        /** The displayed total track count; null while unknown. */
+        trackCount: p.integer().nullable(),
+        /**
+         * The sorted set of recording MBIDs on all discs, from MusicBrainz;
+         * null while a disc lists no tracks, which an empty list is not.
+         */
+        tracklistFingerprint: p.json<string[]>().nullable(),
     },
 });
 

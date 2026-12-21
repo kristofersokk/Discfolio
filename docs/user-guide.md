@@ -63,7 +63,10 @@ placeholder, and retrieval failures can be retried. Supported vinyl sizes are
 shown separately from source classifications and labeled with their scope
 (Release or Album group). LP counts appear only when the source identifies LP
 media; other known vinyl counts are distinguished, and incomplete medium data
-does not produce a count. Explicitly named catalog Editions can be suggested
+does not produce a count. Each Release card also shows its number of discs,
+the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
+count; its metadata table lists each disc's position, format, title and track
+count. Details MusicBrainz does not list are shown as unknown. Explicitly named catalog Editions can be suggested
 before saving; ambiguous Releases remain unclassified.
 
 Discfolio does not analyze images to infer vinyl color. When a catalog source

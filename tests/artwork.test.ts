@@ -222,24 +222,20 @@ test('saved album artwork is available after the artwork service goes offline', 
                 return;
             }
             response.setHeader('Content-Type', 'application/json');
-            if (request.url.includes('release-group=')) {
-                response.end(
-                    JSON.stringify({
-                        'release-count': 1,
-                        releases: [{ status: 'Official' }],
-                    }),
-                );
-                return;
-            }
+            // Release discovery and the eligibility check both browse the
+            // Release Group's Releases.
             response.end(
                 JSON.stringify({
-                    count: 1,
+                    'release-count': 1,
                     releases: [
                         {
                             id: releaseId,
                             title: blankReleaseTitle ? '  ' : 'Kid A',
                             status: 'Official',
-                            media: [{ format: 'CD' }],
+                            media: [{ format: 'CD', tracks: [] }],
+                            'label-info': [],
+                            'artist-credit': [],
+                            'release-group': {},
                         },
                     ],
                 }),

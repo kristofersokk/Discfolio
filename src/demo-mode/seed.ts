@@ -6,8 +6,10 @@ import {
     isNewDatabase,
     reportMigrationFailure,
 } from '@/db/startup-migration';
+import { tracklistDetails } from '@/catalog/musicbrainz';
 import {
     previewAlbums,
+    previewReleaseMedia,
     previewReleases,
     previewWishlistAlbums,
 } from '@/demo-mode/fixtures';
@@ -140,10 +142,13 @@ export async function seedDemoDatabase(
             }
 
             for (const release of previewReleases) {
+                const tracklist = tracklistDetails(
+                    previewReleaseMedia(release),
+                );
                 await run(
                     `insert into catalog_releases
-                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids)
-                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids, discs, track_count, tracklist_fingerprint)
+                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
                     [
                         release.id,
                         release.albumId,
@@ -154,6 +159,10 @@ export async function seedDemoDatabase(
                         catalogFormats(release.formats),
                         release.status === 'Official' ? 0 : 1,
                         sourceIds(release.id),
+                        tracklist.discs && JSON.stringify(tracklist.discs),
+                        tracklist.trackCount,
+                        tracklist.tracklistFingerprint &&
+                            JSON.stringify(tracklist.tracklistFingerprint),
                     ],
                 );
             }

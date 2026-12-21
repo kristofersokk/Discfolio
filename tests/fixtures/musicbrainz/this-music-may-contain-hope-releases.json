@@ -1,0 +1,1361 @@
+{
+    "release-count": 5,
+    "release-offset": 0,
+    "releases": [
+        {
+            "id": "06348de9-a1be-4996-88fd-9bbceb6d779a",
+            "title": "THIS MUSIC MAY CONTAIN HOPE.",
+            "status": "Official",
+            "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+            "quality": "normal",
+            "packaging": "None",
+            "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+            "date": "2026-03-27",
+            "country": "XW",
+            "barcode": "820200038890",
+            "disambiguation": "",
+            "artist-credit": [
+                {
+                    "name": "RAYE",
+                    "joinphrase": "",
+                    "artist": {
+                        "id": "8be564c3-dfba-440b-af8c-4ffbceeef45e",
+                        "name": "RAYE",
+                        "sort-name": "RAYE",
+                        "disambiguation": "English singer Rachel Keen"
+                    }
+                }
+            ],
+            "release-group": {
+                "id": "ae1ff272-3682-4e39-8f9b-2a9eb30eddc3",
+                "title": "THIS MUSIC MAY CONTAIN HOPE.",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-03-27"
+            },
+            "label-info": [
+                {
+                    "catalog-number": null,
+                    "label": {
+                        "id": "c4f89a2b-8b94-4557-947a-75dc25b0a655",
+                        "name": "Human Re Sources"
+                    }
+                }
+            ],
+            "release-events": [
+                {
+                    "date": "2026-03-27",
+                    "area": {
+                        "id": "525d4e18-3d00-31b9-a58b-a146a916de8f",
+                        "name": "[Worldwide]",
+                        "iso-3166-1-codes": ["XW"]
+                    }
+                }
+            ],
+            "media": [
+                {
+                    "position": 1,
+                    "format": "Digital Media",
+                    "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+                    "title": "",
+                    "track-count": 17,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "c5e770da-8578-47b1-81e4-202b6e52c98d",
+                            "position": 1,
+                            "number": "1",
+                            "title": "Intro: Girl Under the Grey Cloud.",
+                            "length": 73000,
+                            "recording": {
+                                "id": "87f2c4a5-38f0-4696-a209-9859c834b60e",
+                                "title": "Intro: Girl Under the Grey Cloud.",
+                                "length": 73000
+                            }
+                        },
+                        {
+                            "id": "4998efc4-b895-408a-bfb9-8f6a74325a8f",
+                            "position": 2,
+                            "number": "2",
+                            "title": "I Will Overcome.",
+                            "length": 294000,
+                            "recording": {
+                                "id": "704af354-e3f0-45e2-92e9-7c84b5c66b04",
+                                "title": "I Will Overcome.",
+                                "length": 294645
+                            }
+                        },
+                        {
+                            "id": "1280eb02-4581-43e7-9ab7-e234701cf6c6",
+                            "position": 3,
+                            "number": "3",
+                            "title": "Beware.. The South London Lover Boy.",
+                            "length": 206000,
+                            "recording": {
+                                "id": "72ac3944-dcbe-4fd2-a486-934eef5ba9ae",
+                                "title": "Beware.. The South London Lover Boy.",
+                                "length": 206000
+                            }
+                        },
+                        {
+                            "id": "262443d2-2918-4ea8-861b-16c586c996d4",
+                            "position": 4,
+                            "number": "4",
+                            "title": "The WhatsApp Shakespeare.",
+                            "length": 235000,
+                            "recording": {
+                                "id": "16c59191-53ab-42c7-9840-cb22b750e1f5",
+                                "title": "The WhatsApp Shakespeare.",
+                                "length": 235511
+                            }
+                        },
+                        {
+                            "id": "4d1dc87f-5d35-484e-a627-a7dae1275f08",
+                            "position": 5,
+                            "number": "5",
+                            "title": "Winter Woman.",
+                            "length": 260000,
+                            "recording": {
+                                "id": "8e5dd210-743f-4fd8-94c7-b2f23a7d8da6",
+                                "title": "Winter Woman.",
+                                "length": 260000
+                            }
+                        },
+                        {
+                            "id": "72dcbfd0-7910-41d9-bfe4-f1bf43bd571a",
+                            "position": 6,
+                            "number": "6",
+                            "title": "Click Clack Symphony.",
+                            "length": 301000,
+                            "recording": {
+                                "id": "9359a321-0ab5-4d5b-b2c0-d315833db7a1",
+                                "title": "Click Clack Symphony.",
+                                "length": 301674
+                            }
+                        },
+                        {
+                            "id": "1f30d2d9-844c-41c1-93c0-65643ac7120f",
+                            "position": 7,
+                            "number": "7",
+                            "title": "I Know You’re Hurting.",
+                            "length": 377000,
+                            "recording": {
+                                "id": "4b71a192-ece1-4faf-8003-8b04643cac3a",
+                                "title": "I Know You’re Hurting.",
+                                "length": 377000
+                            }
+                        },
+                        {
+                            "id": "07402b52-952d-457f-b111-8e19d3c636ba",
+                            "position": 8,
+                            "number": "8",
+                            "title": "Life Boat.",
+                            "length": 255000,
+                            "recording": {
+                                "id": "65593cc9-f3d4-4845-9e2b-aae16c4a21bd",
+                                "title": "Life Boat.",
+                                "length": 255639
+                            }
+                        },
+                        {
+                            "id": "62ea47b1-7d8c-4e3e-b9ae-a38bb3037f0b",
+                            "position": 9,
+                            "number": "9",
+                            "title": "I Hate the Way I Look Today.",
+                            "length": 208000,
+                            "recording": {
+                                "id": "1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d",
+                                "title": "I Hate the Way I Look Today.",
+                                "length": 208543
+                            }
+                        },
+                        {
+                            "id": "3a5018e2-e3a2-41ff-9a0e-c4068882bd64",
+                            "position": 10,
+                            "number": "10",
+                            "title": "Goodbye Henry.",
+                            "length": 320000,
+                            "recording": {
+                                "id": "e7716dc1-66a2-4870-ac39-1553b76467fb",
+                                "title": "Goodbye Henry.",
+                                "length": 320000
+                            }
+                        },
+                        {
+                            "id": "0fe08f68-7235-4758-9d2a-db3bb1bb190c",
+                            "position": 11,
+                            "number": "11",
+                            "title": "Nightingale Lane.",
+                            "length": 302000,
+                            "recording": {
+                                "id": "78149772-074c-4bef-92ec-5fd8739f8d27",
+                                "title": "Nightingale Lane.",
+                                "length": 302623
+                            }
+                        },
+                        {
+                            "id": "46477915-e49f-4a64-be93-80d911568dac",
+                            "position": 12,
+                            "number": "12",
+                            "title": "Skin & Bones.",
+                            "length": 194000,
+                            "recording": {
+                                "id": "ded96e06-6cb4-40f1-8fb4-1e86f62359f8",
+                                "title": "Skin & Bones.",
+                                "length": 194666
+                            }
+                        },
+                        {
+                            "id": "6233befe-745d-411e-b65f-13e0e911219b",
+                            "position": 13,
+                            "number": "13",
+                            "title": "WHERE IS MY HUSBAND!",
+                            "length": 197000,
+                            "recording": {
+                                "id": "8493b88b-faf1-4735-b329-2366ad52b955",
+                                "title": "WHERE IS MY HUSBAND!",
+                                "length": 196907
+                            }
+                        },
+                        {
+                            "id": "4e687195-a188-4d64-81c2-ada65e2659eb",
+                            "position": 14,
+                            "number": "14",
+                            "title": "Fields.",
+                            "length": 250000,
+                            "recording": {
+                                "id": "421ccc2b-98d8-426a-9bca-aa4902dd664b",
+                                "title": "Fields.",
+                                "length": 250954
+                            }
+                        },
+                        {
+                            "id": "d48559df-f28e-475b-ba8e-22f143d2cffe",
+                            "position": 15,
+                            "number": "15",
+                            "title": "Joy.",
+                            "length": 263000,
+                            "recording": {
+                                "id": "b08cf70d-03ab-410b-973b-731985502135",
+                                "title": "Joy.",
+                                "length": 263934
+                            }
+                        },
+                        {
+                            "id": "d1c52cfa-6101-464d-a8ce-aa7ca6d4ac95",
+                            "position": 16,
+                            "number": "16",
+                            "title": "Happier Times Ahead.",
+                            "length": 270000,
+                            "recording": {
+                                "id": "10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36",
+                                "title": "Happier Times Ahead.",
+                                "length": 270000
+                            }
+                        },
+                        {
+                            "id": "70229ded-5ca6-4bf6-94ed-3eca05f7f9a5",
+                            "position": 17,
+                            "number": "17",
+                            "title": "Fin.",
+                            "length": 387000,
+                            "recording": {
+                                "id": "138ac86c-bad9-40b2-8064-27d1728bca0c",
+                                "title": "Fin.",
+                                "length": 387000
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "c2414068-184f-4ef5-b88b-591a43d1eae8",
+            "title": "THIS MUSIC MAY CONTAIN HOPE.",
+            "status": "Official",
+            "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+            "quality": "normal",
+            "packaging": "Gatefold Cover",
+            "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+            "date": "2026-03-27",
+            "country": "US",
+            "barcode": "199806975534",
+            "disambiguation": "clear mint vinyl",
+            "artist-credit": [
+                {
+                    "name": "RAYE",
+                    "joinphrase": "",
+                    "artist": {
+                        "id": "8be564c3-dfba-440b-af8c-4ffbceeef45e",
+                        "name": "RAYE",
+                        "sort-name": "RAYE",
+                        "disambiguation": "English singer Rachel Keen"
+                    }
+                }
+            ],
+            "release-group": {
+                "id": "ae1ff272-3682-4e39-8f9b-2a9eb30eddc3",
+                "title": "THIS MUSIC MAY CONTAIN HOPE.",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-03-27"
+            },
+            "label-info": [
+                {
+                    "catalog-number": "TMMCHLP1",
+                    "label": {
+                        "id": "c4f89a2b-8b94-4557-947a-75dc25b0a655",
+                        "name": "Human Re Sources"
+                    }
+                }
+            ],
+            "release-events": [
+                {
+                    "date": "2026-03-27",
+                    "area": {
+                        "id": "489ce91b-6658-3307-9877-795b68554c98",
+                        "name": "United States",
+                        "iso-3166-1-codes": ["US"]
+                    }
+                }
+            ],
+            "media": [
+                {
+                    "position": 1,
+                    "format": "12\" Vinyl",
+                    "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+                    "title": "Act I (Autumn) / Act II (Winter)",
+                    "track-count": 8,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "99cd6278-4d28-4b26-bb48-f577b4e63fe4",
+                            "position": 1,
+                            "number": "A1",
+                            "title": "Intro: Girl Under the Grey Cloud.",
+                            "length": null,
+                            "recording": {
+                                "id": "87f2c4a5-38f0-4696-a209-9859c834b60e",
+                                "title": "Intro: Girl Under the Grey Cloud.",
+                                "length": 73000
+                            }
+                        },
+                        {
+                            "id": "6f5bee67-64e3-43a2-b2c4-d7b04395cec1",
+                            "position": 2,
+                            "number": "A2",
+                            "title": "I Will Overcome.",
+                            "length": null,
+                            "recording": {
+                                "id": "704af354-e3f0-45e2-92e9-7c84b5c66b04",
+                                "title": "I Will Overcome.",
+                                "length": 294645
+                            }
+                        },
+                        {
+                            "id": "27daeaeb-877e-446d-812e-deb358b509e0",
+                            "position": 3,
+                            "number": "A3",
+                            "title": "Beware.. The South London Lover Boy.",
+                            "length": null,
+                            "recording": {
+                                "id": "72ac3944-dcbe-4fd2-a486-934eef5ba9ae",
+                                "title": "Beware.. The South London Lover Boy.",
+                                "length": 206000
+                            }
+                        },
+                        {
+                            "id": "32291d14-3170-49df-b8b6-1c5b71053d99",
+                            "position": 4,
+                            "number": "A4",
+                            "title": "The WhatsApp Shakespeare.",
+                            "length": null,
+                            "recording": {
+                                "id": "16c59191-53ab-42c7-9840-cb22b750e1f5",
+                                "title": "The WhatsApp Shakespeare.",
+                                "length": 235511
+                            }
+                        },
+                        {
+                            "id": "00a121d1-4165-489d-8a85-d3be2c9f9849",
+                            "position": 5,
+                            "number": "B1",
+                            "title": "Winter Woman.",
+                            "length": null,
+                            "recording": {
+                                "id": "8e5dd210-743f-4fd8-94c7-b2f23a7d8da6",
+                                "title": "Winter Woman.",
+                                "length": 260000
+                            }
+                        },
+                        {
+                            "id": "d70f1a74-3bac-4d22-990d-a0d2df096587",
+                            "position": 6,
+                            "number": "B2",
+                            "title": "Click Clack Symphony.",
+                            "length": null,
+                            "recording": {
+                                "id": "9359a321-0ab5-4d5b-b2c0-d315833db7a1",
+                                "title": "Click Clack Symphony.",
+                                "length": 301674
+                            }
+                        },
+                        {
+                            "id": "f274f088-1e77-4dd1-a5c1-ad80fb5b0648",
+                            "position": 7,
+                            "number": "B3",
+                            "title": "I Know You’re Hurting.",
+                            "length": null,
+                            "recording": {
+                                "id": "4b71a192-ece1-4faf-8003-8b04643cac3a",
+                                "title": "I Know You’re Hurting.",
+                                "length": 377000
+                            }
+                        },
+                        {
+                            "id": "186fdf53-7da0-47ff-a6df-c435b8a54d1e",
+                            "position": 8,
+                            "number": "B4",
+                            "title": "Life Boat.",
+                            "length": null,
+                            "recording": {
+                                "id": "65593cc9-f3d4-4845-9e2b-aae16c4a21bd",
+                                "title": "Life Boat.",
+                                "length": 255639
+                            }
+                        }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "format": "12\" Vinyl",
+                    "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+                    "title": "Act III (Spring) / Act IV (Summer)",
+                    "track-count": 9,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "ce2bd716-40a9-4e70-9d18-0cefafde2708",
+                            "position": 1,
+                            "number": "C1",
+                            "title": "I Hate the Way I Look Today.",
+                            "length": null,
+                            "recording": {
+                                "id": "1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d",
+                                "title": "I Hate the Way I Look Today.",
+                                "length": 208543
+                            }
+                        },
+                        {
+                            "id": "6f61506c-fea3-40d9-9dbf-35f2ef9472b3",
+                            "position": 2,
+                            "number": "C2",
+                            "title": "Goodbye Henry.",
+                            "length": null,
+                            "recording": {
+                                "id": "e7716dc1-66a2-4870-ac39-1553b76467fb",
+                                "title": "Goodbye Henry.",
+                                "length": 320000
+                            }
+                        },
+                        {
+                            "id": "19ef896c-b243-4a02-819b-8e20b9e35e0c",
+                            "position": 3,
+                            "number": "C3",
+                            "title": "Nightingale Lane.",
+                            "length": null,
+                            "recording": {
+                                "id": "78149772-074c-4bef-92ec-5fd8739f8d27",
+                                "title": "Nightingale Lane.",
+                                "length": 302623
+                            }
+                        },
+                        {
+                            "id": "5ee1395c-9504-4b5e-a00c-88d430b688df",
+                            "position": 4,
+                            "number": "C4",
+                            "title": "Skin & Bones.",
+                            "length": null,
+                            "recording": {
+                                "id": "ded96e06-6cb4-40f1-8fb4-1e86f62359f8",
+                                "title": "Skin & Bones.",
+                                "length": 194666
+                            }
+                        },
+                        {
+                            "id": "c4cf8968-ace4-4b7c-88ec-33895e2cec0b",
+                            "position": 5,
+                            "number": "D1",
+                            "title": "WHERE IS MY HUSBAND!",
+                            "length": null,
+                            "recording": {
+                                "id": "8493b88b-faf1-4735-b329-2366ad52b955",
+                                "title": "WHERE IS MY HUSBAND!",
+                                "length": 196907
+                            }
+                        },
+                        {
+                            "id": "9ca2dd79-6320-4503-aad5-b9832f864c32",
+                            "position": 6,
+                            "number": "D2",
+                            "title": "Fields.",
+                            "length": null,
+                            "recording": {
+                                "id": "421ccc2b-98d8-426a-9bca-aa4902dd664b",
+                                "title": "Fields.",
+                                "length": 250954
+                            }
+                        },
+                        {
+                            "id": "390be16e-970a-4a46-a168-6710196ffab1",
+                            "position": 7,
+                            "number": "D3",
+                            "title": "Joy.",
+                            "length": null,
+                            "recording": {
+                                "id": "b08cf70d-03ab-410b-973b-731985502135",
+                                "title": "Joy.",
+                                "length": 263934
+                            }
+                        },
+                        {
+                            "id": "e70faf57-6380-4498-a124-fbde1de3ead3",
+                            "position": 8,
+                            "number": "D4",
+                            "title": "Happier Times Ahead.",
+                            "length": null,
+                            "recording": {
+                                "id": "10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36",
+                                "title": "Happier Times Ahead.",
+                                "length": 270000
+                            }
+                        },
+                        {
+                            "id": "3e6051e2-518e-4a90-9273-5cba11e43e2f",
+                            "position": 9,
+                            "number": "D5",
+                            "title": "Fin.",
+                            "length": null,
+                            "recording": {
+                                "id": "138ac86c-bad9-40b2-8064-27d1728bca0c",
+                                "title": "Fin.",
+                                "length": 387000
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "d174af14-93f2-475a-a649-76fbfda4798b",
+            "title": "THIS MUSIC MAY CONTAIN HOPE.",
+            "status": "Official",
+            "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+            "quality": "normal",
+            "packaging": "None",
+            "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+            "date": "2026-03-27",
+            "country": "XW",
+            "barcode": "198846789729",
+            "disambiguation": "",
+            "artist-credit": [
+                {
+                    "name": "RAYE",
+                    "joinphrase": "",
+                    "artist": {
+                        "id": "8be564c3-dfba-440b-af8c-4ffbceeef45e",
+                        "name": "RAYE",
+                        "sort-name": "RAYE",
+                        "disambiguation": "English singer Rachel Keen"
+                    }
+                }
+            ],
+            "release-group": {
+                "id": "ae1ff272-3682-4e39-8f9b-2a9eb30eddc3",
+                "title": "THIS MUSIC MAY CONTAIN HOPE.",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-03-27"
+            },
+            "label-info": [
+                {
+                    "catalog-number": null,
+                    "label": {
+                        "id": "c4f89a2b-8b94-4557-947a-75dc25b0a655",
+                        "name": "Human Re Sources"
+                    }
+                }
+            ],
+            "release-events": [
+                {
+                    "date": "2026-03-27",
+                    "area": {
+                        "id": "525d4e18-3d00-31b9-a58b-a146a916de8f",
+                        "name": "[Worldwide]",
+                        "iso-3166-1-codes": ["XW"]
+                    }
+                }
+            ],
+            "media": [
+                {
+                    "position": 1,
+                    "format": "Digital Media",
+                    "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+                    "title": "",
+                    "track-count": 17,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "7d2b562f-ae4b-4d62-b674-087bcf03bc9c",
+                            "position": 1,
+                            "number": "1",
+                            "title": "Intro: Girl Under the Grey Cloud.",
+                            "length": 73249,
+                            "recording": {
+                                "id": "87f2c4a5-38f0-4696-a209-9859c834b60e",
+                                "title": "Intro: Girl Under the Grey Cloud.",
+                                "length": 73000
+                            }
+                        },
+                        {
+                            "id": "df352433-8975-455b-96b7-38e937e501ae",
+                            "position": 2,
+                            "number": "2",
+                            "title": "I Will Overcome.",
+                            "length": 294645,
+                            "recording": {
+                                "id": "704af354-e3f0-45e2-92e9-7c84b5c66b04",
+                                "title": "I Will Overcome.",
+                                "length": 294645
+                            }
+                        },
+                        {
+                            "id": "e72e34a9-491f-4a42-b5bb-7f34244d5155",
+                            "position": 3,
+                            "number": "3",
+                            "title": "Beware.. The South London Lover Boy.",
+                            "length": 206122,
+                            "recording": {
+                                "id": "72ac3944-dcbe-4fd2-a486-934eef5ba9ae",
+                                "title": "Beware.. The South London Lover Boy.",
+                                "length": 206000
+                            }
+                        },
+                        {
+                            "id": "b34eafb4-cf7f-434b-9805-a03e22d8658f",
+                            "position": 4,
+                            "number": "4",
+                            "title": "The WhatsApp Shakespeare.",
+                            "length": 235511,
+                            "recording": {
+                                "id": "16c59191-53ab-42c7-9840-cb22b750e1f5",
+                                "title": "The WhatsApp Shakespeare.",
+                                "length": 235511
+                            }
+                        },
+                        {
+                            "id": "72f4f346-55cf-44eb-ac9a-a7aeb3c1ffe1",
+                            "position": 5,
+                            "number": "5",
+                            "title": "Winter Woman.",
+                            "length": 260070,
+                            "recording": {
+                                "id": "8e5dd210-743f-4fd8-94c7-b2f23a7d8da6",
+                                "title": "Winter Woman.",
+                                "length": 260000
+                            }
+                        },
+                        {
+                            "id": "cdd17a12-2db6-483c-a267-bcf6576c2893",
+                            "position": 6,
+                            "number": "6",
+                            "title": "Click Clack Symphony.",
+                            "length": 301674,
+                            "recording": {
+                                "id": "9359a321-0ab5-4d5b-b2c0-d315833db7a1",
+                                "title": "Click Clack Symphony.",
+                                "length": 301674
+                            }
+                        },
+                        {
+                            "id": "c54e7ef8-d09d-4204-8786-52521c80d34c",
+                            "position": 7,
+                            "number": "7",
+                            "title": "I Know You’re Hurting.",
+                            "length": 377003,
+                            "recording": {
+                                "id": "4b71a192-ece1-4faf-8003-8b04643cac3a",
+                                "title": "I Know You’re Hurting.",
+                                "length": 377000
+                            }
+                        },
+                        {
+                            "id": "8b834313-f8d2-48f8-80dd-48fa7331b707",
+                            "position": 8,
+                            "number": "8",
+                            "title": "Life Boat.",
+                            "length": 255639,
+                            "recording": {
+                                "id": "65593cc9-f3d4-4845-9e2b-aae16c4a21bd",
+                                "title": "Life Boat.",
+                                "length": 255639
+                            }
+                        },
+                        {
+                            "id": "b33d18f7-1753-41c8-8b76-1e0cb7829d47",
+                            "position": 9,
+                            "number": "9",
+                            "title": "I Hate the Way I Look Today.",
+                            "length": 208543,
+                            "recording": {
+                                "id": "1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d",
+                                "title": "I Hate the Way I Look Today.",
+                                "length": 208543
+                            }
+                        },
+                        {
+                            "id": "b0425bc5-88c6-4b77-9ac2-24449946c6f9",
+                            "position": 10,
+                            "number": "10",
+                            "title": "Goodbye Henry.",
+                            "length": 320434,
+                            "recording": {
+                                "id": "e7716dc1-66a2-4870-ac39-1553b76467fb",
+                                "title": "Goodbye Henry.",
+                                "length": 320000
+                            }
+                        },
+                        {
+                            "id": "b903d5e9-ad95-4942-baf9-6a30cb8cb0fc",
+                            "position": 11,
+                            "number": "11",
+                            "title": "Nightingale Lane.",
+                            "length": 302623,
+                            "recording": {
+                                "id": "78149772-074c-4bef-92ec-5fd8739f8d27",
+                                "title": "Nightingale Lane.",
+                                "length": 302623
+                            }
+                        },
+                        {
+                            "id": "115d8387-bccd-4a09-8a26-238430482ba5",
+                            "position": 12,
+                            "number": "12",
+                            "title": "Skin & Bones.",
+                            "length": 194669,
+                            "recording": {
+                                "id": "ded96e06-6cb4-40f1-8fb4-1e86f62359f8",
+                                "title": "Skin & Bones.",
+                                "length": 194666
+                            }
+                        },
+                        {
+                            "id": "624e716a-618c-4539-a1e6-c2d35391e698",
+                            "position": 13,
+                            "number": "13",
+                            "title": "WHERE IS MY HUSBAND!",
+                            "length": 197142,
+                            "recording": {
+                                "id": "8493b88b-faf1-4735-b329-2366ad52b955",
+                                "title": "WHERE IS MY HUSBAND!",
+                                "length": 196907
+                            }
+                        },
+                        {
+                            "id": "aac97f5b-e93d-4794-b08f-8288508a172e",
+                            "position": 14,
+                            "number": "14",
+                            "title": "Fields.",
+                            "length": 250954,
+                            "recording": {
+                                "id": "421ccc2b-98d8-426a-9bca-aa4902dd664b",
+                                "title": "Fields.",
+                                "length": 250954
+                            }
+                        },
+                        {
+                            "id": "9f5ffde2-d289-4c68-9bec-52aea8bd9a98",
+                            "position": 15,
+                            "number": "15",
+                            "title": "Joy.",
+                            "length": 263933,
+                            "recording": {
+                                "id": "b08cf70d-03ab-410b-973b-731985502135",
+                                "title": "Joy.",
+                                "length": 263934
+                            }
+                        },
+                        {
+                            "id": "82da3534-c433-42e4-9f2c-1c7d4a9cb1e4",
+                            "position": 16,
+                            "number": "16",
+                            "title": "Happier Times Ahead.",
+                            "length": 270152,
+                            "recording": {
+                                "id": "10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36",
+                                "title": "Happier Times Ahead.",
+                                "length": 270000
+                            }
+                        },
+                        {
+                            "id": "80061efb-ec1f-4504-8026-f0c51b88c763",
+                            "position": 17,
+                            "number": "17",
+                            "title": "Fin.",
+                            "length": 387412,
+                            "recording": {
+                                "id": "138ac86c-bad9-40b2-8064-27d1728bca0c",
+                                "title": "Fin.",
+                                "length": 387000
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "ef2dba2a-e41f-4ba3-bff8-8287534facf0",
+            "title": "THIS MUSIC MAY CONTAIN HOPE.",
+            "status": "Official",
+            "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+            "quality": "normal",
+            "packaging": "Gatefold Cover",
+            "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+            "date": "2026-03-27",
+            "country": "XE",
+            "barcode": "199806983331",
+            "disambiguation": "marigold yellow vinyl",
+            "artist-credit": [
+                {
+                    "name": "RAYE",
+                    "joinphrase": "",
+                    "artist": {
+                        "id": "8be564c3-dfba-440b-af8c-4ffbceeef45e",
+                        "name": "RAYE",
+                        "sort-name": "RAYE",
+                        "disambiguation": "English singer Rachel Keen"
+                    }
+                }
+            ],
+            "release-group": {
+                "id": "ae1ff272-3682-4e39-8f9b-2a9eb30eddc3",
+                "title": "THIS MUSIC MAY CONTAIN HOPE.",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-03-27"
+            },
+            "label-info": [
+                {
+                    "catalog-number": "TMMCHLP01",
+                    "label": {
+                        "id": "c4f89a2b-8b94-4557-947a-75dc25b0a655",
+                        "name": "Human Re Sources"
+                    }
+                }
+            ],
+            "release-events": [
+                {
+                    "date": "2026-03-27",
+                    "area": {
+                        "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+                        "name": "Europe",
+                        "iso-3166-1-codes": ["XE"]
+                    }
+                }
+            ],
+            "media": [
+                {
+                    "position": 1,
+                    "format": "12\" Vinyl",
+                    "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+                    "title": "Act I (Autumn) / Act II (Winter)",
+                    "track-count": 8,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "64810d42-2702-4c09-a738-601427a2a689",
+                            "position": 1,
+                            "number": "A1",
+                            "title": "Intro: Girl Under the Grey Cloud.",
+                            "length": 73000,
+                            "recording": {
+                                "id": "87f2c4a5-38f0-4696-a209-9859c834b60e",
+                                "title": "Intro: Girl Under the Grey Cloud.",
+                                "length": 73000
+                            }
+                        },
+                        {
+                            "id": "1686a0ea-765a-4150-8361-9477c6faadc3",
+                            "position": 2,
+                            "number": "A2",
+                            "title": "I Will Overcome.",
+                            "length": 295000,
+                            "recording": {
+                                "id": "704af354-e3f0-45e2-92e9-7c84b5c66b04",
+                                "title": "I Will Overcome.",
+                                "length": 294645
+                            }
+                        },
+                        {
+                            "id": "0b07e82c-01c0-46d9-b518-dcf8937beb4e",
+                            "position": 3,
+                            "number": "A3",
+                            "title": "Beware.. The South London Lover Boy.",
+                            "length": 206000,
+                            "recording": {
+                                "id": "72ac3944-dcbe-4fd2-a486-934eef5ba9ae",
+                                "title": "Beware.. The South London Lover Boy.",
+                                "length": 206000
+                            }
+                        },
+                        {
+                            "id": "1a322fc4-93d8-4849-95c7-d8d87e11d230",
+                            "position": 4,
+                            "number": "A4",
+                            "title": "The WhatsApp Shakespeare.",
+                            "length": 236000,
+                            "recording": {
+                                "id": "16c59191-53ab-42c7-9840-cb22b750e1f5",
+                                "title": "The WhatsApp Shakespeare.",
+                                "length": 235511
+                            }
+                        },
+                        {
+                            "id": "152151a3-4422-4272-9401-c4cd0519db69",
+                            "position": 5,
+                            "number": "B1",
+                            "title": "Winter Woman.",
+                            "length": 260000,
+                            "recording": {
+                                "id": "8e5dd210-743f-4fd8-94c7-b2f23a7d8da6",
+                                "title": "Winter Woman.",
+                                "length": 260000
+                            }
+                        },
+                        {
+                            "id": "c56d9f85-1009-4dd5-a875-79a431007f1e",
+                            "position": 6,
+                            "number": "B2",
+                            "title": "Click Clack Symphony.",
+                            "length": 302000,
+                            "recording": {
+                                "id": "9359a321-0ab5-4d5b-b2c0-d315833db7a1",
+                                "title": "Click Clack Symphony.",
+                                "length": 301674
+                            }
+                        },
+                        {
+                            "id": "316aeddc-2d54-4bf2-a795-27516a8275bd",
+                            "position": 7,
+                            "number": "B3",
+                            "title": "I Know You’re Hurting.",
+                            "length": 377000,
+                            "recording": {
+                                "id": "4b71a192-ece1-4faf-8003-8b04643cac3a",
+                                "title": "I Know You’re Hurting.",
+                                "length": 377000
+                            }
+                        },
+                        {
+                            "id": "d5318d19-9104-4491-9487-45b386182534",
+                            "position": 8,
+                            "number": "B4",
+                            "title": "Life Boat.",
+                            "length": 256000,
+                            "recording": {
+                                "id": "65593cc9-f3d4-4845-9e2b-aae16c4a21bd",
+                                "title": "Life Boat.",
+                                "length": 255639
+                            }
+                        }
+                    ]
+                },
+                {
+                    "position": 2,
+                    "format": "12\" Vinyl",
+                    "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+                    "title": "Act III (Spring) / Act IV (Summer)",
+                    "track-count": 9,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "f92985ea-49c7-4c65-a947-4be7bc627817",
+                            "position": 1,
+                            "number": "C1",
+                            "title": "I Hate the Way I Look Today.",
+                            "length": 209000,
+                            "recording": {
+                                "id": "1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d",
+                                "title": "I Hate the Way I Look Today.",
+                                "length": 208543
+                            }
+                        },
+                        {
+                            "id": "a1b2db8a-2701-447c-82b6-b872431b68b4",
+                            "position": 2,
+                            "number": "C2",
+                            "title": "Goodbye Henry.",
+                            "length": 320000,
+                            "recording": {
+                                "id": "e7716dc1-66a2-4870-ac39-1553b76467fb",
+                                "title": "Goodbye Henry.",
+                                "length": 320000
+                            }
+                        },
+                        {
+                            "id": "bcaad29f-37d9-4c04-863c-df8510643bd6",
+                            "position": 3,
+                            "number": "C3",
+                            "title": "Nightingale Lane.",
+                            "length": 303000,
+                            "recording": {
+                                "id": "78149772-074c-4bef-92ec-5fd8739f8d27",
+                                "title": "Nightingale Lane.",
+                                "length": 302623
+                            }
+                        },
+                        {
+                            "id": "e753bafb-cbea-45ad-b1b4-d3b7758606c3",
+                            "position": 4,
+                            "number": "C4",
+                            "title": "Skin & Bones.",
+                            "length": 195000,
+                            "recording": {
+                                "id": "ded96e06-6cb4-40f1-8fb4-1e86f62359f8",
+                                "title": "Skin & Bones.",
+                                "length": 194666
+                            }
+                        },
+                        {
+                            "id": "2d579bb5-d9cb-404e-acce-2c71d6a38be7",
+                            "position": 5,
+                            "number": "D1",
+                            "title": "WHERE IS MY HUSBAND!",
+                            "length": 197000,
+                            "recording": {
+                                "id": "8493b88b-faf1-4735-b329-2366ad52b955",
+                                "title": "WHERE IS MY HUSBAND!",
+                                "length": 196907
+                            }
+                        },
+                        {
+                            "id": "69bed2fc-6dc0-4562-972f-bce481c9814a",
+                            "position": 6,
+                            "number": "D2",
+                            "title": "Fields.",
+                            "length": 251000,
+                            "recording": {
+                                "id": "421ccc2b-98d8-426a-9bca-aa4902dd664b",
+                                "title": "Fields.",
+                                "length": 250954
+                            }
+                        },
+                        {
+                            "id": "fe243c97-0893-43d9-9b09-bb46967b949d",
+                            "position": 7,
+                            "number": "D3",
+                            "title": "Joy.",
+                            "length": 264000,
+                            "recording": {
+                                "id": "b08cf70d-03ab-410b-973b-731985502135",
+                                "title": "Joy.",
+                                "length": 263934
+                            }
+                        },
+                        {
+                            "id": "80fdc9c9-ca85-4cdc-ad9e-71f92b2ad1e0",
+                            "position": 8,
+                            "number": "D4",
+                            "title": "Happier Times Ahead.",
+                            "length": 270000,
+                            "recording": {
+                                "id": "10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36",
+                                "title": "Happier Times Ahead.",
+                                "length": 270000
+                            }
+                        },
+                        {
+                            "id": "6f39ab52-ee05-4074-afec-3a028877e869",
+                            "position": 9,
+                            "number": "D5",
+                            "title": "Fin.",
+                            "length": 387000,
+                            "recording": {
+                                "id": "138ac86c-bad9-40b2-8064-27d1728bca0c",
+                                "title": "Fin.",
+                                "length": 387000
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "f7d8f88a-752d-4a93-b5d1-520018ba8891",
+            "title": "THIS MUSIC MAY CONTAIN HOPE.",
+            "status": "Official",
+            "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+            "quality": "normal",
+            "packaging": "Jewel Case",
+            "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+            "date": "2026-03-27",
+            "country": "XE",
+            "barcode": "199806975411",
+            "disambiguation": "",
+            "artist-credit": [
+                {
+                    "name": "RAYE",
+                    "joinphrase": "",
+                    "artist": {
+                        "id": "8be564c3-dfba-440b-af8c-4ffbceeef45e",
+                        "name": "RAYE",
+                        "sort-name": "RAYE",
+                        "disambiguation": "English singer Rachel Keen"
+                    }
+                }
+            ],
+            "release-group": {
+                "id": "ae1ff272-3682-4e39-8f9b-2a9eb30eddc3",
+                "title": "THIS MUSIC MAY CONTAIN HOPE.",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-03-27"
+            },
+            "label-info": [
+                {
+                    "catalog-number": "[none]",
+                    "label": {
+                        "id": "c4f89a2b-8b94-4557-947a-75dc25b0a655",
+                        "name": "Human Re Sources"
+                    }
+                }
+            ],
+            "release-events": [
+                {
+                    "date": "2026-03-27",
+                    "area": {
+                        "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+                        "name": "Europe",
+                        "iso-3166-1-codes": ["XE"]
+                    }
+                }
+            ],
+            "media": [
+                {
+                    "position": 1,
+                    "format": "CD",
+                    "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+                    "title": "",
+                    "track-count": 17,
+                    "track-offset": 0,
+                    "tracks": [
+                        {
+                            "id": "d215c875-36e5-4dbb-9767-b389b122390c",
+                            "position": 1,
+                            "number": "1",
+                            "title": "Intro: Girl Under the Grey Cloud.",
+                            "length": 73346,
+                            "recording": {
+                                "id": "87f2c4a5-38f0-4696-a209-9859c834b60e",
+                                "title": "Intro: Girl Under the Grey Cloud.",
+                                "length": 73000
+                            }
+                        },
+                        {
+                            "id": "9c3b05a2-12f8-4d23-bc55-4aadd0a1bc1f",
+                            "position": 2,
+                            "number": "2",
+                            "title": "I Will Overcome.",
+                            "length": 295586,
+                            "recording": {
+                                "id": "704af354-e3f0-45e2-92e9-7c84b5c66b04",
+                                "title": "I Will Overcome.",
+                                "length": 294645
+                            }
+                        },
+                        {
+                            "id": "87602066-4042-4a77-b420-908e132bddeb",
+                            "position": 3,
+                            "number": "3",
+                            "title": "Beware.. The South London Lover Boy.",
+                            "length": 206133,
+                            "recording": {
+                                "id": "72ac3944-dcbe-4fd2-a486-934eef5ba9ae",
+                                "title": "Beware.. The South London Lover Boy.",
+                                "length": 206000
+                            }
+                        },
+                        {
+                            "id": "1776f587-4f2a-4bce-a064-f3706477277d",
+                            "position": 4,
+                            "number": "4",
+                            "title": "The WhatsApp Shakespeare.",
+                            "length": 236693,
+                            "recording": {
+                                "id": "16c59191-53ab-42c7-9840-cb22b750e1f5",
+                                "title": "The WhatsApp Shakespeare.",
+                                "length": 235511
+                            }
+                        },
+                        {
+                            "id": "ca2fffcb-79d3-43ab-addb-2761c5e2ec47",
+                            "position": 5,
+                            "number": "5",
+                            "title": "Winter Woman.",
+                            "length": 263066,
+                            "recording": {
+                                "id": "8e5dd210-743f-4fd8-94c7-b2f23a7d8da6",
+                                "title": "Winter Woman.",
+                                "length": 260000
+                            }
+                        },
+                        {
+                            "id": "91c484eb-0397-4a2b-a5c3-9d699763f8fe",
+                            "position": 6,
+                            "number": "6",
+                            "title": "Click Clack Symphony.",
+                            "length": 303293,
+                            "recording": {
+                                "id": "9359a321-0ab5-4d5b-b2c0-d315833db7a1",
+                                "title": "Click Clack Symphony.",
+                                "length": 301674
+                            }
+                        },
+                        {
+                            "id": "c581da61-7f63-4867-9292-bc54b1682359",
+                            "position": 7,
+                            "number": "7",
+                            "title": "I Know You’re Hurting.",
+                            "length": 378066,
+                            "recording": {
+                                "id": "4b71a192-ece1-4faf-8003-8b04643cac3a",
+                                "title": "I Know You’re Hurting.",
+                                "length": 377000
+                            }
+                        },
+                        {
+                            "id": "2a6b9031-7b33-4009-9cf6-8cfee973c7ca",
+                            "position": 8,
+                            "number": "8",
+                            "title": "Life Boat.",
+                            "length": 258293,
+                            "recording": {
+                                "id": "65593cc9-f3d4-4845-9e2b-aae16c4a21bd",
+                                "title": "Life Boat.",
+                                "length": 255639
+                            }
+                        },
+                        {
+                            "id": "c50ec69f-f223-4fe2-ae1c-91822356628d",
+                            "position": 9,
+                            "number": "9",
+                            "title": "I Hate the Way I Look Today.",
+                            "length": 210733,
+                            "recording": {
+                                "id": "1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d",
+                                "title": "I Hate the Way I Look Today.",
+                                "length": 208543
+                            }
+                        },
+                        {
+                            "id": "3691ed16-54c7-4267-a6ee-a77cb672b25b",
+                            "position": 10,
+                            "number": "10",
+                            "title": "Goodbye Henry.",
+                            "length": 322653,
+                            "recording": {
+                                "id": "e7716dc1-66a2-4870-ac39-1553b76467fb",
+                                "title": "Goodbye Henry.",
+                                "length": 320000
+                            }
+                        },
+                        {
+                            "id": "5e409f2a-1252-486a-9016-947d14f8dab9",
+                            "position": 11,
+                            "number": "11",
+                            "title": "Nightingale Lane.",
+                            "length": 304120,
+                            "recording": {
+                                "id": "78149772-074c-4bef-92ec-5fd8739f8d27",
+                                "title": "Nightingale Lane.",
+                                "length": 302623
+                            }
+                        },
+                        {
+                            "id": "c063d04b-55ac-4a58-a451-718333f53c69",
+                            "position": 12,
+                            "number": "12",
+                            "title": "Skin & Bones.",
+                            "length": 194666,
+                            "recording": {
+                                "id": "ded96e06-6cb4-40f1-8fb4-1e86f62359f8",
+                                "title": "Skin & Bones.",
+                                "length": 194666
+                            }
+                        },
+                        {
+                            "id": "6f2fcc7f-5551-4e1d-b4ff-7c202c99b24f",
+                            "position": 13,
+                            "number": "13",
+                            "title": "WHERE IS MY HUSBAND!",
+                            "length": 197146,
+                            "recording": {
+                                "id": "8493b88b-faf1-4735-b329-2366ad52b955",
+                                "title": "WHERE IS MY HUSBAND!",
+                                "length": 196907
+                            }
+                        },
+                        {
+                            "id": "2675f5df-e57f-4e88-8ea9-e1f12c660b2c",
+                            "position": 14,
+                            "number": "14",
+                            "title": "Fields.",
+                            "length": 252200,
+                            "recording": {
+                                "id": "421ccc2b-98d8-426a-9bca-aa4902dd664b",
+                                "title": "Fields.",
+                                "length": 250954
+                            }
+                        },
+                        {
+                            "id": "84945510-40f6-4953-af6b-2101b4931897",
+                            "position": 15,
+                            "number": "15",
+                            "title": "Joy.",
+                            "length": 265053,
+                            "recording": {
+                                "id": "b08cf70d-03ab-410b-973b-731985502135",
+                                "title": "Joy.",
+                                "length": 263934
+                            }
+                        },
+                        {
+                            "id": "2609715e-909b-4fc1-9347-88e51a10e430",
+                            "position": 16,
+                            "number": "16",
+                            "title": "Happier Times Ahead.",
+                            "length": 271720,
+                            "recording": {
+                                "id": "10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36",
+                                "title": "Happier Times Ahead.",
+                                "length": 270000
+                            }
+                        },
+                        {
+                            "id": "3568539e-7219-41d8-9e48-73fd6a56183a",
+                            "position": 17,
+                            "number": "17",
+                            "title": "Fin.",
+                            "length": 389466,
+                            "recording": {
+                                "id": "138ac86c-bad9-40b2-8064-27d1728bca0c",
+                                "title": "Fin.",
+                                "length": 387000
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

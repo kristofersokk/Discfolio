@@ -223,6 +223,8 @@ const fieldLabels: Record<string, string> = {
     vinylCount: 'Vinyl count',
     lpCount: 'LP count',
     classifications: 'Classifications',
+    discs: 'Discs',
+    trackCount: 'Track count',
 };
 
 function displayedSource(
@@ -242,7 +244,24 @@ function displayedSource(
     );
 }
 
+function formatDisc(disc: MetadataValue, index: number): string | null {
+    if (!disc || typeof disc !== 'object' || Array.isArray(disc)) return null;
+    const { position, format, title, trackCount } = disc;
+    const parts = [
+        typeof format === 'string' ? format : 'Unknown format',
+        ...(typeof title === 'string' ? [title] : []),
+        typeof trackCount === 'number'
+            ? `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`
+            : 'track count unknown',
+    ];
+    return `Disc ${typeof position === 'number' ? position : index + 1}: ${parts.join(', ')}`;
+}
+
 function formatMetadataValue(field: string, value: MetadataValue): string {
+    if (field === 'discs' && Array.isArray(value)) {
+        const discs = value.map(formatDisc);
+        if (discs.every((disc) => disc !== null)) return discs.join('; ');
+    }
     if (field === 'credits' && Array.isArray(value)) {
         const credits = value.flatMap((credit) =>
             credit &&

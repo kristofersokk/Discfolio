@@ -41,6 +41,11 @@ export type PreviewRelease = {
     date: string | null;
     country: string | null;
     formats: string[];
+    /**
+     * Per disc, in the order of `formats`: its title and the MusicBrainz
+     * recordings on its tracks. Discs are listed without tracks when absent.
+     */
+    tracklist?: { title: string | null; recordings: string[] }[];
     case: PreviewReleaseCase;
     sourceUrl: string;
     artwork: PreviewArtExpectation;
@@ -48,6 +53,29 @@ export type PreviewRelease = {
 
 const ownedFormats: OwnedFormat[] = ['vinyl', 'cd', 'digital', 'cassette'];
 const rayeId = '8be564c3-dfba-440b-af8c-4ffbceeef45e';
+// Recordings of THIS MUSIC MAY CONTAIN HOPE., as MusicBrainz lists them on
+// its vinyl sides; every Release of the Album has the same 17.
+const hopeActsOneAndTwo = [
+    '87f2c4a5-38f0-4696-a209-9859c834b60e',
+    '704af354-e3f0-45e2-92e9-7c84b5c66b04',
+    '72ac3944-dcbe-4fd2-a486-934eef5ba9ae',
+    '16c59191-53ab-42c7-9840-cb22b750e1f5',
+    '8e5dd210-743f-4fd8-94c7-b2f23a7d8da6',
+    '9359a321-0ab5-4d5b-b2c0-d315833db7a1',
+    '4b71a192-ece1-4faf-8003-8b04643cac3a',
+    '65593cc9-f3d4-4845-9e2b-aae16c4a21bd',
+];
+const hopeActsThreeAndFour = [
+    '1bf257a3-ff32-4cde-a9a5-d37dd0c0b99d',
+    'e7716dc1-66a2-4870-ac39-1553b76467fb',
+    '78149772-074c-4bef-92ec-5fd8739f8d27',
+    'ded96e06-6cb4-40f1-8fb4-1e86f62359f8',
+    '8493b88b-faf1-4735-b329-2366ad52b955',
+    '421ccc2b-98d8-426a-9bca-aa4902dd664b',
+    'b08cf70d-03ab-410b-973b-731985502135',
+    '10a0dfe7-ccf1-4921-a75e-c8cc6ab6fc36',
+    '138ac86c-bad9-40b2-8064-27d1728bca0c',
+];
 
 export const previewReleases: PreviewRelease[] = [
     {
@@ -58,6 +86,16 @@ export const previewReleases: PreviewRelease[] = [
         date: '2026-03-27',
         country: 'XE',
         formats: ['12" Vinyl', '12" Vinyl'],
+        tracklist: [
+            {
+                title: 'Act I (Autumn) / Act II (Winter)',
+                recordings: hopeActsOneAndTwo,
+            },
+            {
+                title: 'Act III (Spring) / Act IV (Summer)',
+                recordings: hopeActsThreeAndFour,
+            },
+        ],
         case: 'standard',
         sourceUrl:
             'https://musicbrainz.org/release/ef2dba2a-e41f-4ba3-bff8-8287534facf0',
@@ -71,6 +109,12 @@ export const previewReleases: PreviewRelease[] = [
         date: '2026-03-27',
         country: 'XE',
         formats: ['CD'],
+        tracklist: [
+            {
+                title: null,
+                recordings: [...hopeActsOneAndTwo, ...hopeActsThreeAndFour],
+            },
+        ],
         case: 'standard',
         sourceUrl:
             'https://musicbrainz.org/release/f7d8f88a-752d-4a93-b5d1-520018ba8891',
@@ -207,6 +251,25 @@ export const previewReleases: PreviewRelease[] = [
         artwork: 'missing',
     },
 ];
+
+/** A preview Release's media as MusicBrainz lists them with recordings. */
+export function previewReleaseMedia(release: PreviewRelease) {
+    return release.formats.map((format, index) => {
+        const disc = release.tracklist?.[index];
+        const recordings = disc?.recordings ?? [];
+        return {
+            position: index + 1,
+            format,
+            title: disc?.title ?? '',
+            'track-count': recordings.length,
+            tracks: recordings.map((id, track) => ({
+                position: track + 1,
+                number: String(track + 1),
+                recording: { id },
+            })),
+        };
+    });
+}
 
 const releasesByAlbum = previewReleases.reduce((map, release) => {
     const values = map.get(release.albumId) ?? [];

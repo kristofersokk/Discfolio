@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import {
+    UniqueConstraintViolationException,
+    type InferEntity,
+} from '@mikro-orm/core';
 import { MikroORM } from '@mikro-orm/sqlite';
 import {
+    browseReleases,
     getAlbum,
-    searchReleases,
     type CatalogRelease,
 } from '@/catalog/musicbrainz';
 import { createDatabaseConfig } from '@/db/config';
@@ -42,6 +45,33 @@ function releaseFormatDescriptions(metadataValues: MetadataValues): string[] {
     return Array.isArray(value)
         ? value.filter((item): item is string => typeof item === 'string')
         : [];
+}
+
+function catalogReleaseResult(
+    release: InferEntity<typeof CatalogReleaseEntity>,
+): CatalogReleaseWithAssociation {
+    return {
+        id: release.id,
+        title: release.title,
+        status: release.status ?? null,
+        date: release.date ?? null,
+        country: release.country ?? null,
+        formats: release.formats,
+        vinylSizes: release.vinylSizes ?? [],
+        vinylCount: release.vinylCount ?? null,
+        lpCount: release.lpCount ?? null,
+        mediaKnown: release.mediaKnown ?? false,
+        classifications: release.classifications ?? [],
+        formatDescriptions: releaseFormatDescriptions(release.metadataValues),
+        discs: release.discs ?? null,
+        trackCount: release.trackCount ?? null,
+        uncertain: release.uncertain ?? true,
+        editionId: release.editionId ?? null,
+        standard: release.standard ?? false,
+        metadataValues: release.metadataValues,
+        sourceIds: release.sourceIds,
+        metadataSources: releaseDisplayedProvenance(release),
+    };
 }
 
 async function withDatabase<T>(
@@ -184,7 +214,7 @@ export async function listCatalogReleases(
     nextOffset: number | null;
     incomplete: boolean;
 }> {
-    const page = await searchReleases(albumId, offset, refresh);
+    const page = await browseReleases(albumId, offset, refresh);
     const exists = await withDatabase(async (orm) =>
         Boolean(
             await orm.em
@@ -262,6 +292,8 @@ export async function listCatalogReleases(
                                 release.formatDescriptions.length > 0
                                     ? release.formatDescriptions
                                     : undefined,
+                            discs: release.discs ?? undefined,
+                            trackCount: release.trackCount ?? undefined,
                         },
                         'musicbrainz',
                     );
@@ -277,6 +309,9 @@ export async function listCatalogReleases(
                         lpCount: release.lpCount,
                         mediaKnown: release.mediaKnown,
                         classifications: release.classifications,
+                        discs: release.discs,
+                        trackCount: release.trackCount,
+                        tracklistFingerprint: release.tracklistFingerprint,
                         uncertain: release.uncertain,
                         album,
                         editionId,
@@ -328,8 +363,13 @@ export async function listCatalogReleases(
                                 release.formatDescriptions.length > 0
                                     ? release.formatDescriptions
                                     : undefined,
+                            discs: release.discs ?? undefined,
+                            trackCount: release.trackCount ?? undefined,
                         },
                     );
+                    if (release.tracklistFingerprint)
+                        stored.tracklistFingerprint =
+                            release.tracklistFingerprint;
                     if (release.mediaKnown) {
                         stored.vinylSizes = release.vinylSizes;
                         stored.vinylCount = release.vinylCount;
@@ -341,28 +381,7 @@ export async function listCatalogReleases(
                     if (release.status !== null)
                         stored.uncertain = release.uncertain;
                 }
-                result.push({
-                    id: stored.id,
-                    title: stored.title,
-                    status: stored.status ?? null,
-                    date: stored.date ?? null,
-                    country: stored.country ?? null,
-                    formats: stored.formats,
-                    vinylSizes: stored.vinylSizes ?? [],
-                    vinylCount: stored.vinylCount ?? null,
-                    lpCount: stored.lpCount ?? null,
-                    mediaKnown: stored.mediaKnown ?? false,
-                    classifications: stored.classifications ?? [],
-                    formatDescriptions: releaseFormatDescriptions(
-                        stored.metadataValues,
-                    ),
-                    uncertain: stored.uncertain ?? true,
-                    editionId: stored.editionId ?? null,
-                    standard: stored.standard ?? false,
-                    metadataValues: stored.metadataValues,
-                    sourceIds: stored.sourceIds,
-                    metadataSources: releaseDisplayedProvenance(stored),
-                });
+                result.push(catalogReleaseResult(stored));
             }
             await em.flush();
             const cached = await releases.find({ album: albumId });
@@ -411,28 +430,7 @@ export async function listCachedCatalogReleases(
                 { orderBy: { title: 'asc' }, limit: 25, offset },
             );
         return {
-            releases: stored.map((release) => ({
-                id: release.id,
-                title: release.title,
-                status: release.status ?? null,
-                date: release.date ?? null,
-                country: release.country ?? null,
-                formats: release.formats,
-                vinylSizes: release.vinylSizes ?? [],
-                vinylCount: release.vinylCount ?? null,
-                lpCount: release.lpCount ?? null,
-                mediaKnown: release.mediaKnown ?? false,
-                classifications: release.classifications ?? [],
-                formatDescriptions: releaseFormatDescriptions(
-                    release.metadataValues,
-                ),
-                uncertain: release.uncertain ?? true,
-                editionId: release.editionId ?? null,
-                standard: release.standard ?? false,
-                metadataValues: release.metadataValues,
-                sourceIds: release.sourceIds,
-                metadataSources: releaseDisplayedProvenance(release),
-            })),
+            releases: stored.map(catalogReleaseResult),
             nextOffset: stored.length === 25 ? offset + 25 : null,
             incomplete: true,
         };
@@ -493,28 +491,7 @@ export async function assignCatalogRelease(
                 ];
             }
             await em.flush();
-            return {
-                id: release.id,
-                title: release.title,
-                status: release.status ?? null,
-                date: release.date ?? null,
-                country: release.country ?? null,
-                formats: release.formats,
-                vinylSizes: release.vinylSizes ?? [],
-                vinylCount: release.vinylCount ?? null,
-                lpCount: release.lpCount ?? null,
-                mediaKnown: release.mediaKnown ?? false,
-                classifications: release.classifications ?? [],
-                formatDescriptions: releaseFormatDescriptions(
-                    release.metadataValues,
-                ),
-                uncertain: release.uncertain ?? true,
-                editionId: release.editionId ?? null,
-                standard: release.standard ?? false,
-                metadataValues: release.metadataValues,
-                sourceIds: release.sourceIds,
-                metadataSources: releaseDisplayedProvenance(release),
-            };
+            return catalogReleaseResult(release);
         }),
     );
 }

@@ -12,6 +12,7 @@ const {
     previewArtistById,
     previewReleaseById,
     previewReleaseGroup,
+    previewReleaseMedia,
     searchPreviewArtists,
     searchPreviewReleaseGroups,
     searchPreviewReleases,
@@ -67,13 +68,15 @@ function releasePayload(release) {
         status: release.status,
         date: release.date,
         country: release.country,
-        media: release.formats.map((format) => ({ format })),
+        media: previewReleaseMedia(release),
+        'label-info': [],
+        'artist-credit': releaseGroup?.['artist-credit'] ?? [],
         'release-group': releaseGroup
             ? {
                   'primary-type': releaseGroup['primary-type'],
                   'secondary-types': releaseGroup['secondary-types'] ?? [],
               }
-            : undefined,
+            : {},
     };
 }
 
@@ -174,7 +177,7 @@ function catalogResponse(request, response) {
             );
             json(response, 200, {
                 'release-count': page.total,
-                releases: page.items.map(({ id, status }) => ({ id, status })),
+                releases: page.items.map(releasePayload),
             });
             return;
         }

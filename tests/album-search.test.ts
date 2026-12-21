@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { GET } from '@/app/api/albums/search/route';
 import { GET as getAlbum } from '@/app/api/albums/[id]/route';
-import { searchReleases } from '@/catalog/musicbrainz';
+import { browseReleases } from '@/catalog/musicbrainz';
 import { createDatabaseConfig } from '@/db/config';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({
@@ -17,6 +17,19 @@ const group = (id: string, changes: Record<string, unknown> = {}) => ({
     'first-release-date': '2000-10-02',
     'artist-credit': [{ artist: { name: 'Radiohead' } }],
     ...changes,
+});
+
+// A Release as the discovery browse returns it, with the fields its includes
+// always add.
+const browsed = (release: {
+    media?: Record<string, unknown>[];
+    [field: string]: unknown;
+}) => ({
+    'label-info': [],
+    'artist-credit': [],
+    'release-group': {},
+    ...release,
+    media: (release.media ?? []).map((medium) => ({ tracks: [], ...medium })),
 });
 
 test('catalog release discovery maps supported formats and paginates', async () => {
@@ -34,54 +47,51 @@ test('catalog release discovery maps supported formats and paginates', async () 
         const offset = Number(url.searchParams.get('offset') ?? '0');
         response.end(
             JSON.stringify({
-                count: 26,
-                releases:
-                    offset === 0
-                        ? [
-                              {
-                                  id: group('1').id,
-                                  title: 'Kid A',
-                                  status: 'Official',
-                                  date: '2000-10-02',
-                                  country: 'GB',
-                                  media: [
-                                      { format: 'CD', 'track-count': 12 },
-                                      { format: 'Digital Media' },
-                                      {
-                                          format: '12" Vinyl',
-                                          'track-count': 12,
-                                      },
-                                      { format: '7" Vinyl', 'track-count': 2 },
-                                      { format: 'LP', 'track-count': 12 },
-                                  ],
-                                  'release-group': {
-                                      'primary-type': 'Album',
-                                      'secondary-types': [
-                                          'EP',
-                                          'Single',
-                                          'Compilation',
-                                      ],
+                'release-count': 26,
+                releases: (offset === 0
+                    ? [
+                          {
+                              id: group('1').id,
+                              title: 'Kid A',
+                              status: 'Official',
+                              date: '2000-10-02',
+                              country: 'GB',
+                              media: [
+                                  { format: 'CD', 'track-count': 12 },
+                                  { format: 'Digital Media' },
+                                  {
+                                      format: '12" Vinyl',
+                                      'track-count': 12,
                                   },
-                              },
-                              {
-                                  id: group('2').id,
-                                  title: 'Kid A',
-                                  status: 'Promotion',
-                                  'primary-type': 'Single',
-                                  media: [{ format: 'Cassette' }],
-                              },
-                          ]
-                        : [
-                              {
-                                  id: group('3').id,
-                                  title: 'Kid A',
-                                  status: 'Official',
-                                  media: [
-                                      { format: '12" Vinyl' },
-                                      { format: '' },
+                                  { format: '7" Vinyl', 'track-count': 2 },
+                                  { format: 'LP', 'track-count': 12 },
+                              ],
+                              'release-group': {
+                                  'primary-type': 'Album',
+                                  'secondary-types': [
+                                      'EP',
+                                      'Single',
+                                      'Compilation',
                                   ],
                               },
-                          ],
+                          },
+                          {
+                              id: group('2').id,
+                              title: 'Kid A',
+                              status: 'Promotion',
+                              'primary-type': 'Single',
+                              media: [{ format: 'Cassette' }],
+                          },
+                      ]
+                    : [
+                          {
+                              id: group('3').id,
+                              title: 'Kid A',
+                              status: 'Official',
+                              media: [{ format: '12" Vinyl' }, { format: '' }],
+                          },
+                      ]
+                ).map(browsed),
             }),
         );
     });
@@ -93,12 +103,12 @@ test('catalog release discovery maps supported formats and paginates', async () 
     process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/ws/2/`;
     try {
         await assert.rejects(
-            searchReleases(group('1').id, 0),
+            browseReleases(group('1').id, 0),
             (error: unknown) =>
                 error instanceof Error &&
                 error.message.includes('rate-limiting'),
         );
-        const first = await searchReleases(group('1').id, 0);
+        const first = await browseReleases(group('1').id, 0);
         assert.equal(first.nextOffset, 2);
         assert.deepEqual(first.releases[0]?.formats, [
             'cd',
@@ -118,7 +128,7 @@ test('catalog release discovery maps supported formats and paginates', async () 
         assert.deepEqual(first.releases[1]?.classifications, [
             { name: 'Single', appliesTo: 'release' },
         ]);
-        const next = await searchReleases(group('1').id, 25);
+        const next = await browseReleases(group('1').id, 25);
         assert.equal(next.nextOffset, null);
         assert.deepEqual(next.releases[0]?.formats, ['vinyl']);
         assert.deepEqual(next.releases[0]?.vinylSizes, ['12-inch']);
@@ -126,7 +136,11 @@ test('catalog release discovery maps supported formats and paginates', async () 
         assert.equal(next.releases[0]?.vinylCount, null);
         assert.equal(next.releases[0]?.mediaKnown, false);
         assert.ok(
-            includes.every((include) => include === 'media+release-groups'),
+            includes.every(
+                (include) =>
+                    include ===
+                    'recordings media labels artist-credits release-groups',
+            ),
         );
     } finally {
         if (previous === undefined)

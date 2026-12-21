@@ -7,7 +7,7 @@ import {
     CatalogError,
     getAlbumForRefresh,
     searchAlbums,
-    searchReleases,
+    browseReleases,
 } from '@/catalog/musicbrainz';
 
 const albumId = '00000000-0000-4000-8000-000000000001';
@@ -112,7 +112,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
     const logged = warnings(t);
     await withCatalog(
         () => ({
-            count: 1,
+            'release-count': 1,
             releases: [
                 {
                     id: releaseId,
@@ -120,7 +120,13 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
                     status: 'Official',
                     date: '2000-10-02',
                     country: 42,
-                    media: [{ format: 'CD' }, null, { format: 12 }],
+                    'label-info': [],
+                    'artist-credit': [],
+                    media: [
+                        { format: 'CD', tracks: [] },
+                        null,
+                        { format: 12, tracks: [] },
+                    ],
                     'release-group': {
                         'primary-type': 'Album',
                         'secondary-types': 'Live',
@@ -129,7 +135,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
             ],
         }),
         async () => {
-            const page = await searchReleases(albumId, 0);
+            const page = await browseReleases(albumId, 0);
             const [release] = page.releases;
             assert.ok(release);
             assert.equal(release.id, releaseId);

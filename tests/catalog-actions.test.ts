@@ -24,6 +24,8 @@ const release = (
     mediaKnown: false,
     classifications: [],
     formatDescriptions: [],
+    discs: null,
+    trackCount: null,
     uncertain,
     editionId,
     standard,

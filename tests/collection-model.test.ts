@@ -50,7 +50,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             response.setHeader('Content-Type', 'application/json');
             response.end(
                 JSON.stringify({
-                    count: 1,
+                    'release-count': 1,
                     releases: [
                         {
                             id: releaseId,
@@ -58,7 +58,10 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                             status: 'Official',
                             date: '2002',
                             country: 'US',
-                            media: [{ format: 'Vinyl' }],
+                            media: [{ format: 'Vinyl', tracks: [] }],
+                            'label-info': [],
+                            'artist-credit': [],
+                            'release-group': {},
                         },
                     ],
                 }),

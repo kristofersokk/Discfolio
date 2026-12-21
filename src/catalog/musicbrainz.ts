@@ -10,12 +10,13 @@ import {
     zArtistCredit,
     zBrowseReleaseGroupsResponse,
     zBrowseReleasesResponse,
+    zRecording,
     zRelation,
     zRelease,
     zReleaseGroup,
     zSearchArtistsResponse,
     zSearchReleaseGroupsResponse,
-    zSearchReleasesResponse,
+    zTrack,
 } from './musicbrainz-schemas.gen.ts';
 import { parseMusicBrainzResponse } from './musicbrainz-response.ts';
 import {
@@ -35,6 +36,7 @@ const USER_AGENT =
     'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
 const PAGE_SIZE = 25;
 const ARTIST_RELEASE_PAGE_SIZE = 100;
+const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
@@ -88,6 +90,14 @@ export type DiscographyPage = {
     total: number;
 };
 
+/** A disc (MusicBrainz medium) of a Release. Unknown values are null. */
+export type ReleaseDisc = {
+    position: number | null;
+    format: string | null;
+    title: string | null;
+    trackCount: number | null;
+};
+
 export type CatalogRelease = {
     id: string;
     title: string;
@@ -104,6 +114,10 @@ export type CatalogRelease = {
         appliesTo: 'release' | 'album-group';
     }[];
     formatDescriptions: string[];
+    /** Null when MusicBrainz lists no media for the Release. */
+    discs: ReleaseDisc[] | null;
+    /** Null unless every disc lists its tracks. */
+    trackCount: number | null;
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
     metadataValues?: MetadataValues | undefined;
@@ -111,7 +125,14 @@ export type CatalogRelease = {
 };
 
 export type CatalogReleasePage = {
-    releases: (CatalogRelease & { formatsKnown: boolean })[];
+    releases: (CatalogRelease & {
+        formatsKnown: boolean;
+        /**
+         * The sorted set of recording MBIDs on all discs; null when a disc
+         * lists no tracks.
+         */
+        tracklistFingerprint: string[] | null;
+    })[];
     nextOffset: number | null;
 };
 
@@ -548,16 +569,27 @@ function mediumDetails(
     };
 }
 
-// MusicBrainz searches ignore `inc` and always return media and the Release
-// Group, so neither is required: a Release without media has unknown formats.
-const releaseSearch = {
-    inc: 'media+release-groups',
-    schema: zSearchReleasesResponse.pick({ count: true }).extend({
-        count,
+const releaseMediumSchema = zRelease.shape.media.unwrap().element.extend({
+    // `inc=recordings` lists every track with its recording.
+    tracks: z.array(
+        zTrack.extend({ recording: zRecording.extend({ id: mbid }) }),
+    ),
+});
+type ReleaseMedium = z.output<typeof releaseMediumSchema>;
+
+// Every Release of a Release Group with what Release discovery stores.
+const releaseBrowse = {
+    inc: 'recordings media labels artist-credits release-groups',
+    schema: zBrowseReleasesResponse.pick({ 'release-count': true }).extend({
+        'release-count': count,
         releases: z.array(
             zRelease.extend({
                 id: mbid,
                 title: z.string(),
+                media: z.array(releaseMediumSchema),
+                'label-info': zRelease.shape['label-info'].unwrap(),
+                'artist-credit': z.array(musicBrainzCreditSchema),
+                'release-group': zReleaseGroup,
                 // Not Release fields in MusicBrainz, which has them on the
                 // Release Group, but read as Release classifications.
                 'primary-type': zReleaseGroup.shape['primary-type'],
@@ -565,11 +597,49 @@ const releaseSearch = {
             }),
         ),
     }),
-    label: 'Release search',
+    label: 'Release browse',
     invalid: 'MusicBrainz returned an invalid release page. Please retry.',
 } satisfies MusicBrainzRequest<z.ZodType>;
 
-export async function searchReleases(
+/**
+ * Discs and tracks as MusicBrainz lists them. A Release without media has
+ * unknown discs; a disc without tracks has an unknown track count, and then
+ * the Release has no total and no fingerprint.
+ */
+export function tracklistDetails(
+    media: Pick<ReleaseMedium, 'position' | 'format' | 'title' | 'tracks'>[],
+): {
+    discs: ReleaseDisc[] | null;
+    trackCount: number | null;
+    tracklistFingerprint: string[] | null;
+} {
+    if (media.length === 0)
+        return { discs: null, trackCount: null, tracklistFingerprint: null };
+    const discs = media.map((medium) => ({
+        position: medium.position ?? null,
+        format: medium.format?.trim() || null,
+        title: medium.title?.trim() || null,
+        trackCount: medium.tracks.length > 0 ? medium.tracks.length : null,
+    }));
+    const complete = media.every((medium) => medium.tracks.length > 0);
+    return {
+        discs,
+        trackCount: complete
+            ? media.reduce((total, medium) => total + medium.tracks.length, 0)
+            : null,
+        tracklistFingerprint: complete
+            ? [
+                  ...new Set(
+                      media.flatMap((medium) =>
+                          medium.tracks.map((track) => track.recording.id),
+                      ),
+                  ),
+              ].toSorted()
+            : null,
+    };
+}
+
+export async function browseReleases(
     albumId: string,
     offset: number,
     bounded = false,
@@ -582,15 +652,15 @@ export async function searchReleases(
     const data = await requestValidated(
         'release',
         new URLSearchParams({
-            query: `rgid:${parsed.data}`,
+            'release-group': parsed.data,
             fmt: 'json',
-            limit: String(PAGE_SIZE),
+            limit: String(RELEASE_BROWSE_PAGE_SIZE),
             offset: String(offset),
         }),
-        releaseSearch,
+        releaseBrowse,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
-    if (data.releases.length === 0 && offset < data.count)
+    if (data.releases.length === 0 && offset < data['release-count'])
         throw new CatalogError(
             'MusicBrainz returned an incomplete release page. Please retry.',
             502,
@@ -599,6 +669,7 @@ export async function searchReleases(
     const releases: CatalogReleasePage['releases'] = [];
     for (const value of data.releases) {
         const details = mediumDetails(value.media);
+        const tracklist = tracklistDetails(value.media);
         const status = value.status ?? null;
         const release = {
             id: value.id,
@@ -607,6 +678,8 @@ export async function searchReleases(
             date: value.date ?? null,
             country: value.country ?? null,
             ...details,
+            discs: tracklist.discs,
+            trackCount: tracklist.trackCount,
             classifications: releaseClassifications(value),
             uncertain: status !== 'Official',
         };
@@ -622,11 +695,14 @@ export async function searchReleases(
                     release.formatDescriptions.length > 0
                         ? release.formatDescriptions
                         : undefined,
+                discs: release.discs ?? undefined,
+                trackCount: release.trackCount ?? undefined,
             },
             'musicbrainz',
         );
         releases.push({
             ...release,
+            tracklistFingerprint: tracklist.tracklistFingerprint,
             metadataSources: metadataProvenance(
                 metadataValues,
                 releaseMetadataFields,
@@ -636,7 +712,10 @@ export async function searchReleases(
     const next = offset + data.releases.length;
     return {
         releases,
-        nextOffset: data.releases.length > 0 && next < data.count ? next : null,
+        nextOffset:
+            data.releases.length > 0 && next < data['release-count']
+                ? next
+                : null,
     };
 }
 
