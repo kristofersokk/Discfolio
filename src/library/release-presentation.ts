@@ -58,26 +58,55 @@ export function releaseFormatSummary(release: CatalogRelease): string {
     ].join(' · ');
 }
 
+/** Per-disc formats, such as 2× 12" Vinyl or CD + DVD; null while discs are unknown. */
+export function releaseDiscFormats(
+    discs: CatalogRelease['discs'],
+): string | null {
+    if (!discs || discs.length === 0) return null;
+    const formats = new Map<string, number>();
+    for (const { format } of discs) {
+        const label = format ?? 'Unknown format';
+        formats.set(label, (formats.get(label) ?? 0) + 1);
+    }
+    return [...formats]
+        .map(([format, count]) =>
+            count === 1 ? format : `${count}× ${format}`,
+        )
+        .join(' + ');
+}
+
+/** A track count such as 17 tracks; null while unknown. */
+export function releaseTrackCount(
+    trackCount: CatalogRelease['trackCount'],
+): string | null {
+    return trackCount === null
+        ? null
+        : `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`;
+}
+
 /** Disc count, per-disc formats and total tracks, such as 2 discs: 2× 12" Vinyl · 17 tracks. */
 export function releaseDiscSummary(
     release: Pick<CatalogRelease, 'discs' | 'trackCount'>,
 ): string {
-    if (!release.discs || release.discs.length === 0)
-        return 'Discs and tracks unknown';
-    const formats = new Map<string, number>();
-    for (const { format } of release.discs) {
-        const label = format ?? 'Unknown format';
-        formats.set(label, (formats.get(label) ?? 0) + 1);
-    }
+    const formats = releaseDiscFormats(release.discs);
+    if (!release.discs || !formats) return 'Discs and tracks unknown';
     const count = release.discs.length;
     return [
-        `${count} ${count === 1 ? 'disc' : 'discs'}: ${[...formats]
-            .map(([format, discs]) =>
-                discs === 1 ? format : `${discs}× ${format}`,
-            )
-            .join(' + ')}`,
-        release.trackCount === null
-            ? 'Track count unknown'
-            : `${release.trackCount} ${release.trackCount === 1 ? 'track' : 'tracks'}`,
+        `${count} ${count === 1 ? 'disc' : 'discs'}: ${formats}`,
+        releaseTrackCount(release.trackCount) ?? 'Track count unknown',
     ].join(' · ');
+}
+
+/**
+ * The Release's Packaging, or the packaging named in its format descriptions
+ * while MusicBrainz has none; null while unknown.
+ */
+export function releasePackaging(
+    release: Pick<CatalogRelease, 'packaging' | 'formatDescriptions'>,
+): string | null {
+    if (release.packaging) return release.packaging;
+    const inferred = releaseFormatTextDetails(
+        release.formatDescriptions,
+    ).packaging;
+    return inferred.length > 0 ? inferred.join(', ') : null;
 }

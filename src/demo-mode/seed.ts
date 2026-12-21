@@ -6,9 +6,10 @@ import {
     isNewDatabase,
     reportMigrationFailure,
 } from '@/db/startup-migration';
-import { tracklistDetails } from '@/catalog/musicbrainz';
+import { releaseIdentification, tracklistDetails } from '@/catalog/musicbrainz';
 import {
     previewAlbums,
+    previewReleaseIdentification,
     previewReleaseMedia,
     previewReleases,
     previewWishlistAlbums,
@@ -145,10 +146,13 @@ export async function seedDemoDatabase(
                 const tracklist = tracklistDetails(
                     previewReleaseMedia(release),
                 );
+                const identification = releaseIdentification(
+                    previewReleaseIdentification(release),
+                );
                 await run(
                     `insert into catalog_releases
-                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids, discs, track_count, tracklist_fingerprint)
-                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids, discs, track_count, tracklist_fingerprint, packaging, disambiguation, barcode, labels, release_events, quality)
+                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     [
                         release.id,
                         release.albumId,
@@ -163,6 +167,14 @@ export async function seedDemoDatabase(
                         tracklist.trackCount,
                         tracklist.tracklistFingerprint &&
                             JSON.stringify(tracklist.tracklistFingerprint),
+                        identification.packaging,
+                        identification.disambiguation,
+                        identification.barcode,
+                        identification.labels &&
+                            JSON.stringify(identification.labels),
+                        identification.releaseEvents &&
+                            JSON.stringify(identification.releaseEvents),
+                        identification.quality,
                     ],
                 );
             }

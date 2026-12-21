@@ -20,6 +20,35 @@ export type MetadataReleaseDisc = {
     title: string | null;
     trackCount: number | null;
 };
+/** A label of a Release with its catalog number. Unknown values are null. */
+export type MetadataReleaseLabel = {
+    id: string | null;
+    name: string | null;
+    catalogNumber: string | null;
+};
+/** Where and when a Release came out. Unknown values are null. */
+export type MetadataReleaseEvent = {
+    /** An ISO 3166-1 code, or a MusicBrainz code such as XW (Worldwide). */
+    country: string | null;
+    date: string | null;
+};
+/** What tells a Release apart from others of its Album; null is unknown. */
+export type ReleaseIdentification = {
+    packaging: string | null;
+    disambiguation: string | null;
+    barcode: string | null;
+    labels: MetadataReleaseLabel[] | null;
+    releaseEvents: MetadataReleaseEvent[] | null;
+    quality: string | null;
+};
+export const releaseIdentificationFields = [
+    'packaging',
+    'disambiguation',
+    'barcode',
+    'labels',
+    'releaseEvents',
+    'quality',
+] as const satisfies readonly (keyof ReleaseIdentification)[];
 export type MetadataValue =
     | string
     | number
@@ -50,6 +79,7 @@ export const releaseMetadataFields = [
     'notes',
     'discs',
     'trackCount',
+    ...releaseIdentificationFields,
 ] as const;
 
 const sourcePriority: MetadataSource[] = [
@@ -181,16 +211,18 @@ export function albumDisplayedProvenance(album: {
     });
 }
 
-export function releaseDisplayedProvenance(release: {
-    metadataValues: MetadataValues;
-    title: string;
-    status: string | null | undefined;
-    date: string | null | undefined;
-    country: string | null | undefined;
-    formats: MetadataOwnedFormat[] | undefined;
-    discs?: MetadataReleaseDisc[] | null | undefined;
-    trackCount?: number | null | undefined;
-}): MetadataProvenance {
+export function releaseDisplayedProvenance(
+    release: {
+        metadataValues: MetadataValues;
+        title: string;
+        status: string | null | undefined;
+        date: string | null | undefined;
+        country: string | null | undefined;
+        formats: MetadataOwnedFormat[] | undefined;
+        discs?: MetadataReleaseDisc[] | null | undefined;
+        trackCount?: number | null | undefined;
+    } & Partial<Nullish<ReleaseIdentification>>,
+): MetadataProvenance {
     const displayed = {
         title: release.title,
         status: release.status,
@@ -205,6 +237,7 @@ export function releaseDisplayedProvenance(release: {
             ?.value,
         discs: release.discs,
         trackCount: release.trackCount,
+        ...releaseIdentificationValues(release),
     };
     return metadataProvenance(
         release.metadataValues,
@@ -316,7 +349,7 @@ export function updateReleaseMetadataRecord(
         trackCount?: number | null | undefined;
         metadataValues: MetadataValues;
         sourceIds: SourceIdentifiers;
-    },
+    } & Partial<Nullish<ReleaseIdentification>>,
     source: CatalogSource,
     sourceId: string,
     fields: Readonly<{
@@ -329,7 +362,14 @@ export function updateReleaseMetadataRecord(
         notes?: string | undefined;
         discs?: MetadataReleaseDisc[] | undefined;
         trackCount?: number | undefined;
-    }>,
+    }> &
+        Readonly<
+            Partial<{
+                [field in keyof ReleaseIdentification]:
+                    | NonNullable<ReleaseIdentification[field]>
+                    | undefined;
+            }>
+        >,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);
     for (const field of ['title', 'status', 'date', 'country'] as const) {
@@ -360,6 +400,77 @@ export function updateReleaseMetadataRecord(
         trackCount.value > 0
     )
         record.trackCount = trackCount.value;
+    for (const field of [
+        'packaging',
+        'disambiguation',
+        'barcode',
+        'quality',
+    ] as const) {
+        const entry = getDisplayedMetadataEntry(record.metadataValues, field);
+        if (typeof entry?.value === 'string') record[field] = entry.value;
+    }
+    const labels = getDisplayedMetadataEntry(record.metadataValues, 'labels');
+    if (
+        labels &&
+        Array.isArray(labels.value) &&
+        labels.value.every(isMetadataReleaseLabel)
+    )
+        record.labels = labels.value;
+    const releaseEvents = getDisplayedMetadataEntry(
+        record.metadataValues,
+        'releaseEvents',
+    );
+    if (
+        releaseEvents &&
+        Array.isArray(releaseEvents.value) &&
+        releaseEvents.value.every(isMetadataReleaseEvent)
+    )
+        record.releaseEvents = releaseEvents.value;
+}
+
+type Nullish<T> = { [key in keyof T]: T[key] | null | undefined };
+
+/** The known identification values of a Release, to merge as catalog values. */
+export function releaseIdentificationValues(
+    release: Partial<Nullish<ReleaseIdentification>>,
+): { [field in keyof ReleaseIdentification]: MetadataValue | undefined } {
+    return {
+        packaging: release.packaging ?? undefined,
+        disambiguation: release.disambiguation ?? undefined,
+        barcode: release.barcode ?? undefined,
+        labels: release.labels ?? undefined,
+        releaseEvents: release.releaseEvents ?? undefined,
+        quality: release.quality ?? undefined,
+    };
+}
+
+function isNullableString(value: MetadataValue | undefined): boolean {
+    return value === null || typeof value === 'string';
+}
+
+function isMetadataReleaseLabel(
+    value: MetadataValue,
+): value is MetadataReleaseLabel {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        isNullableString(value.id) &&
+        isNullableString(value.name) &&
+        isNullableString(value.catalogNumber)
+    );
+}
+
+function isMetadataReleaseEvent(
+    value: MetadataValue,
+): value is MetadataReleaseEvent {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        isNullableString(value.country) &&
+        isNullableString(value.date)
+    );
 }
 
 function isCount(value: MetadataValue | undefined): boolean {

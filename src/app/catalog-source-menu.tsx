@@ -12,6 +12,7 @@ import {
     type MetadataValue,
     type MetadataValues,
 } from '@/library/metadata';
+import { releaseRegionName } from '@/library/release-region';
 
 export function CatalogSourceMenu({
     label,
@@ -32,6 +33,8 @@ export function CatalogSourceMenu({
         displayed?:
             | Readonly<Record<string, MetadataValue | undefined>>
             | undefined;
+        /** Fields listed as unknown while no source has a value for them. */
+        expected?: readonly string[] | undefined;
     };
 }) {
     const [open, setOpen] = useState(false);
@@ -99,6 +102,7 @@ export function MetadataDialog({
     title,
     values,
     displayed,
+    expected = [],
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -106,6 +110,7 @@ export function MetadataDialog({
     title: string;
     values: MetadataValues;
     displayed?: Readonly<Record<string, MetadataValue | undefined>> | undefined;
+    expected?: readonly string[] | undefined;
 }) {
     return (
         <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -197,6 +202,20 @@ export function MetadataDialog({
                                               </tr>,
                                           ],
                             )}
+                            {expected.flatMap((field) =>
+                                getDisplayedMetadataEntry(values, field) ||
+                                displayed?.[field] != null
+                                    ? []
+                                    : [
+                                          <tr key={`${field}-unknown`}>
+                                              <th scope='row'>
+                                                  {fieldLabels[field] ?? field}
+                                              </th>
+                                              <td>Unknown</td>
+                                              <td>None</td>
+                                          </tr>,
+                                      ],
+                            )}
                         </tbody>
                     </table>
                     <Dialog.Close className='button secondary-button'>
@@ -225,6 +244,12 @@ const fieldLabels: Record<string, string> = {
     classifications: 'Classifications',
     discs: 'Discs',
     trackCount: 'Track count',
+    packaging: 'Packaging',
+    disambiguation: 'Disambiguation',
+    barcode: 'Barcode',
+    labels: 'Labels',
+    releaseEvents: 'Release events',
+    quality: 'Data quality',
 };
 
 function displayedSource(
@@ -257,7 +282,55 @@ function formatDisc(disc: MetadataValue, index: number): string | null {
     return `Disc ${typeof position === 'number' ? position : index + 1}: ${parts.join(', ')}`;
 }
 
+function metadataRecord(
+    value: MetadataValue,
+): Record<string, MetadataValue> | null {
+    return value && typeof value === 'object' && !Array.isArray(value)
+        ? value
+        : null;
+}
+
+function formatLabel(value: MetadataValue): string | null {
+    const label = metadataRecord(value);
+    if (!label) return null;
+    const { name, catalogNumber } = label;
+    const number =
+        catalogNumber === '[none]'
+            ? 'no catalog number'
+            : typeof catalogNumber === 'string'
+              ? catalogNumber
+              : 'catalog number unknown';
+    return `${typeof name === 'string' ? name : 'Unknown label'}, ${number}`;
+}
+
+function formatReleaseEvent(value: MetadataValue): string | null {
+    const event = metadataRecord(value);
+    if (!event) return null;
+    const { country, date } = event;
+    return `${
+        typeof country === 'string'
+            ? (releaseRegionName(country) ?? country)
+            : 'Unknown country'
+    }, ${typeof date === 'string' ? date : 'date unknown'}`;
+}
+
+const qualityLabels: Record<string, string> = {
+    low: 'Low',
+    normal: 'Normal',
+    high: 'High',
+};
+
 function formatMetadataValue(field: string, value: MetadataValue): string {
+    if (field === 'quality' && typeof value === 'string')
+        return qualityLabels[value] ?? value;
+    for (const [listField, format] of [
+        ['labels', formatLabel],
+        ['releaseEvents', formatReleaseEvent],
+    ] as const) {
+        if (field !== listField || !Array.isArray(value)) continue;
+        const items = value.map(format);
+        if (items.every((item) => item !== null)) return items.join('; ');
+    }
     if (field === 'discs' && Array.isArray(value)) {
         const discs = value.map(formatDisc);
         if (discs.every((disc) => disc !== null)) return discs.join('; ');

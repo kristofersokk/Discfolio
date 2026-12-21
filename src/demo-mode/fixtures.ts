@@ -46,6 +46,14 @@ export type PreviewRelease = {
      * recordings on its tracks. Discs are listed without tracks when absent.
      */
     tracklist?: { title: string | null; recordings: string[] }[];
+    /** What tells the Release apart, as MusicBrainz lists it; unknown when absent. */
+    identification?: {
+        packaging: string;
+        disambiguation: string;
+        barcode: string;
+        labels: { name: string; catalogNumber: string | null }[];
+        quality: 'low' | 'normal' | 'high';
+    };
     case: PreviewReleaseCase;
     sourceUrl: string;
     artwork: PreviewArtExpectation;
@@ -96,6 +104,13 @@ export const previewReleases: PreviewRelease[] = [
                 recordings: hopeActsThreeAndFour,
             },
         ],
+        identification: {
+            packaging: 'Gatefold Cover',
+            disambiguation: 'marigold yellow vinyl',
+            barcode: '199806983331',
+            labels: [{ name: 'Human Re Sources', catalogNumber: 'TMMCHLP01' }],
+            quality: 'normal',
+        },
         case: 'standard',
         sourceUrl:
             'https://musicbrainz.org/release/ef2dba2a-e41f-4ba3-bff8-8287534facf0',
@@ -115,6 +130,13 @@ export const previewReleases: PreviewRelease[] = [
                 recordings: [...hopeActsOneAndTwo, ...hopeActsThreeAndFour],
             },
         ],
+        identification: {
+            packaging: 'Jewel Case',
+            disambiguation: '',
+            barcode: '199806975411',
+            labels: [{ name: 'Human Re Sources', catalogNumber: '[none]' }],
+            quality: 'normal',
+        },
         case: 'standard',
         sourceUrl:
             'https://musicbrainz.org/release/f7d8f88a-752d-4a93-b5d1-520018ba8891',
@@ -269,6 +291,38 @@ export function previewReleaseMedia(release: PreviewRelease) {
             })),
         };
     });
+}
+
+const humanReSourcesId = 'c4f89a2b-8b94-4557-947a-75dc25b0a655';
+
+/**
+ * A preview Release's Packaging, disambiguation, barcode, labels, release
+ * events and data quality as MusicBrainz lists them. A Release without
+ * `identification` has them unknown, apart from its one release event.
+ */
+export function previewReleaseIdentification(release: PreviewRelease) {
+    const details = release.identification;
+    return {
+        packaging: details?.packaging ?? null,
+        disambiguation: details?.disambiguation ?? '',
+        barcode: details?.barcode ?? null,
+        'label-info': (details?.labels ?? []).map((label) => ({
+            'catalog-number': label.catalogNumber,
+            label: { id: humanReSourcesId, name: label.name },
+        })),
+        'release-events':
+            release.country || release.date
+                ? [
+                      {
+                          ...(release.date ? { date: release.date } : {}),
+                          area: release.country
+                              ? { 'iso-3166-1-codes': [release.country] }
+                              : null,
+                      },
+                  ]
+                : [],
+        ...(details ? { quality: details.quality } : {}),
+    };
 }
 
 const releasesByAlbum = previewReleases.reduce((map, release) => {

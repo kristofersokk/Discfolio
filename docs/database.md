@@ -33,7 +33,12 @@ array. The disc and track values have
 per-source provenance in `metadata_values`, and their columns hold the
 displayed values. Unknown values are null: a Release without media has no
 discs, and a Release with a disc that lists no tracks has no total and no
-fingerprint, which an empty list is not.
+fingerprint, which an empty list is not. Releases also keep their
+Packaging, disambiguation, barcode, labels with catalog numbers (JSON), every
+release event as a country code and date (JSON), and MusicBrainz's data
+quality, with provenance in `metadata_values` in the same way. Empty values and
+empty lists from MusicBrainz are stored as unknown (null). A refresh writes
+only known values, so a missing detail keeps the stored one.
 Completed Artist and Album search pages are cached independently, with
 timestamps for freshness and expiration. Expired pages are removed during
 search-cache access; clearing search history does not modify collection

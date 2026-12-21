@@ -12,6 +12,7 @@ const {
     previewArtistById,
     previewReleaseById,
     previewReleaseGroup,
+    previewReleaseIdentification,
     previewReleaseMedia,
     searchPreviewArtists,
     searchPreviewReleaseGroups,
@@ -69,7 +70,7 @@ function releasePayload(release) {
         date: release.date,
         country: release.country,
         media: previewReleaseMedia(release),
-        'label-info': [],
+        ...previewReleaseIdentification(release),
         'artist-credit': releaseGroup?.['artist-credit'] ?? [],
         'release-group': releaseGroup
             ? {

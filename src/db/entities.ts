@@ -3,6 +3,8 @@ import type { z } from 'zod';
 import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
 import type {
     MetadataReleaseDisc,
+    MetadataReleaseEvent,
+    MetadataReleaseLabel,
     MetadataValues,
     SourceIdentifiers,
 } from '@/library/metadata';
@@ -103,6 +105,18 @@ export const CatalogReleaseEntity = defineEntity({
          * null while a disc lists no tracks, which an empty list is not.
          */
         tracklistFingerprint: p.json<string[]>().nullable(),
+        /** The displayed Packaging, such as Gatefold Cover; null while unknown. */
+        packaging: p.string().nullable(),
+        /** The displayed disambiguation; null while the Release has none. */
+        disambiguation: p.string().nullable(),
+        /** The displayed barcode; null while unknown. */
+        barcode: p.string().nullable(),
+        /** The displayed labels with catalog numbers; null while unknown. */
+        labels: p.json<MetadataReleaseLabel[]>().nullable(),
+        /** Every displayed release country and date; null while unknown. */
+        releaseEvents: p.json<MetadataReleaseEvent[]>().nullable(),
+        /** MusicBrainz's data quality: low, normal or high; null while unknown. */
+        quality: p.string().nullable(),
     },
 });
 

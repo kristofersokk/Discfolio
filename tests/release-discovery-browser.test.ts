@@ -113,6 +113,23 @@ test(
                     trackCount: 9,
                 },
             ];
+            const newestIdentification = {
+                disambiguation: 'marigold yellow vinyl',
+                barcode: '199806983331',
+                labels: [
+                    {
+                        id: 'c4f89a2b-8b94-4557-947a-75dc25b0a655',
+                        name: 'Human Re Sources',
+                        catalogNumber: 'TMMCHLP01',
+                    },
+                    { id: null, name: null, catalogNumber: '[none]' },
+                ],
+                releaseEvents: [
+                    { country: 'XE', date: '2021-06-02' },
+                    { country: 'GB', date: null },
+                ],
+                quality: 'high',
+            };
             const releaseNotes =
                 'This pressing includes a printed inner sleeve and a distinctive label variant. '.repeat(
                     5,
@@ -257,13 +274,30 @@ test(
                                         ],
                                         discs: newestDiscs,
                                         trackCount: 17,
+                                        ...newestIdentification,
                                         metadataSources: {
                                             formatDescriptions: 'musicbrainz',
                                             notes: 'musicbrainz',
                                             discs: 'musicbrainz',
                                             trackCount: 'musicbrainz',
+                                            ...Object.fromEntries(
+                                                Object.keys(
+                                                    newestIdentification,
+                                                ).map((field) => [
+                                                    field,
+                                                    'musicbrainz',
+                                                ]),
+                                            ),
                                         },
                                         metadataValues: {
+                                            ...Object.fromEntries(
+                                                Object.entries(
+                                                    newestIdentification,
+                                                ).map(([field, value]) => [
+                                                    field,
+                                                    { musicbrainz: value },
+                                                ]),
+                                            ),
                                             discs: {
                                                 musicbrainz: newestDiscs,
                                             },
@@ -664,6 +698,20 @@ test(
             await newestMetadata
                 .getByRole('row', { name: /^Track count 17 MusicBrainz/u })
                 .waitFor();
+            for (const row of [
+                'Disambiguation marigold yellow vinyl MusicBrainz · Displayed',
+                'Barcode 199806983331 MusicBrainz · Displayed',
+                'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',
+                'Release events Europe, 2021-06-02; GB, date unknown MusicBrainz · Displayed',
+                'Data quality High MusicBrainz · Displayed',
+                // Status is displayed without a stored source value.
+                'Status Official Unknown · Displayed',
+                // Packaging is the one identification detail nobody knows.
+                'Packaging Unknown None',
+            ])
+                await newestMetadata
+                    .getByRole('row', { name: row, exact: true })
+                    .waitFor();
             await page.keyboard.press('Escape');
             await newestMetadata.waitFor({ state: 'hidden' });
             await newestCard.getByText('No exact cover').waitFor();

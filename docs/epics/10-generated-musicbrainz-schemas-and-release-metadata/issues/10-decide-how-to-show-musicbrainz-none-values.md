@@ -1,0 +1,29 @@
+# 10: Decide how to show MusicBrainz "none" values
+
+**Type:** follow-up
+
+Found while building [04](./04-store-and-show-release-identification-details.md).
+MusicBrainz tells "nobody entered this" apart from "this Release has none" in
+a few identification details, and 04 stores them as they come or as unknown:
+
+- an empty `barcode` means the Release has no barcode, but 04 stores it as
+  unknown (null), like a missing one;
+- a catalog number of `[none]` means the label printed none; 04 stores it as
+  is, and the metadata table shows "no catalog number";
+- Packaging `None` (common for Digital Media) is stored and shown as
+  "Packaging: None".
+
+Release cards also still infer packaging from format descriptions (such as
+"Gatefold") when MusicBrainz has no Packaging, so a card can show a packaging
+that the metadata table lists as unknown. MusicBrainz format descriptions are
+medium formats such as `12" Vinyl`, so the inference rarely applies to real
+data.
+
+**Blocked by:** None.
+
+**Status:** needs-triage
+
+- [ ] Decide whether "no barcode" should be kept apart from an unknown barcode,
+      and how cards and metadata tables word Packaging `None` and `[none]`.
+- [ ] Decide whether to drop the packaging inference now that MusicBrainz
+      Packaging is stored.

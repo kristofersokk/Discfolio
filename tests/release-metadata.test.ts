@@ -484,3 +484,191 @@ test('pregap and data tracks count towards the track count and the fingerprint',
     assert.ok(fingerprint.includes(hidden) && fingerprint.includes(data));
     assert.notDeepEqual(fingerprint, fingerprints.get(marigoldVinyl));
 });
+
+test('a multi-disc vinyl Release is stored with its Packaging, disambiguation, barcode, labels, release events, status and data quality', async (t) => {
+    const vinyl = hopeRelease(marigoldVinyl);
+    vinyl['release-events'] = [
+        ...(vinyl['release-events'] as Json[]),
+        {
+            date: '2026-04-03',
+            area: {
+                id: '8a754a16-0027-3a29-b6d7-2b40ea0481ed',
+                name: 'United Kingdom',
+                'iso-3166-1-codes': ['GB'],
+            },
+        },
+        { date: '2026', area: null },
+    ];
+    vinyl['label-info'] = [
+        ...(vinyl['label-info'] as Json[]),
+        { 'catalog-number': '5021732', label: null },
+    ];
+    const catalog = await withCatalog(t, () =>
+        browse([vinyl, hopeRelease(hopeCd)]),
+    );
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const stored = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.equal(stored.packaging, 'Gatefold Cover');
+    assert.equal(stored.disambiguation, 'marigold yellow vinyl');
+    assert.equal(stored.barcode, '199806983331');
+    assert.deepEqual(stored.labels, [
+        {
+            id: 'c4f89a2b-8b94-4557-947a-75dc25b0a655',
+            name: 'Human Re Sources',
+            catalogNumber: 'TMMCHLP01',
+        },
+        { id: null, name: null, catalogNumber: '5021732' },
+    ]);
+    assert.deepEqual(stored.releaseEvents, [
+        { country: 'XE', date: '2026-03-27' },
+        { country: 'GB', date: '2026-04-03' },
+        { country: null, date: '2026' },
+    ]);
+    assert.equal(stored.status, 'Official');
+    assert.equal(stored.quality, 'normal');
+    const sources = stored.metadataSources as Json;
+    for (const field of [
+        'packaging',
+        'disambiguation',
+        'barcode',
+        'labels',
+        'releaseEvents',
+        'status',
+        'quality',
+    ])
+        assert.equal(sources[field], 'musicbrainz', field);
+
+    // MusicBrainz sends an empty disambiguation for a Release without one.
+    const cd = byId(await cachedReleases(catalog), hopeCd);
+    assert.equal(cd.disambiguation, null);
+    assert.equal(cd.packaging, 'Jewel Case');
+});
+
+const identificationFields = [
+    'packaging',
+    'disambiguation',
+    'barcode',
+    'labels',
+    'releaseEvents',
+    'status',
+    'quality',
+] as const;
+
+test('a failed refresh keeps the stored identification details', async (t) => {
+    let offline = false;
+    const catalog = await withCatalog(t, () =>
+        offline ? null : browse([hopeRelease(marigoldVinyl)]),
+    );
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    const before = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.equal(before.packaging, 'Gatefold Cover');
+
+    offline = true;
+    t.mock.method(console, 'error', () => undefined);
+    await assert.rejects(refreshReleases(catalog.albumId));
+    const after = byId(await cachedReleases(catalog), marigoldVinyl);
+    for (const field of identificationFields)
+        assert.deepEqual(after[field], before[field], field);
+});
+
+test('a refresh without identification details keeps the stored ones and takes changed ones', async (t) => {
+    let release = hopeRelease(marigoldVinyl);
+    const catalog = await withCatalog(t, () => browse([release]));
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    const before = byId(await cachedReleases(catalog), marigoldVinyl);
+
+    release = {
+        ...hopeRelease(marigoldVinyl),
+        packaging: null,
+        disambiguation: '',
+        barcode: null,
+        'label-info': [],
+        'release-events': [],
+        quality: undefined,
+    };
+    await refreshReleases(catalog.albumId);
+    const after = byId(await cachedReleases(catalog), marigoldVinyl);
+    for (const field of identificationFields)
+        assert.deepEqual(after[field], before[field], field);
+
+    release = {
+        ...hopeRelease(marigoldVinyl),
+        packaging: 'Box',
+        quality: 'high',
+    };
+    await refreshReleases(catalog.albumId);
+    const changed = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.equal(changed.packaging, 'Box');
+    assert.equal(changed.quality, 'high');
+});
+
+test('collector corrections to identification details survive a refresh', async (t) => {
+    const catalog = await withCatalog(t, () =>
+        browse([hopeRelease(marigoldVinyl)]),
+    );
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    const corrections = {
+        packaging: 'Gatefold Cover with obi',
+        disambiguation: 'marigold yellow vinyl, signed',
+        barcode: '199806983348',
+        labels: [
+            {
+                id: null,
+                name: 'Human Re Sources',
+                catalogNumber: 'TMMCHLP01X',
+            },
+        ],
+        releaseEvents: [{ country: 'GB', date: '2026-03-27' }],
+        status: 'Promotion',
+        quality: 'high',
+    };
+    await catalog.correct(marigoldVinyl, corrections);
+
+    await refreshReleases(catalog.albumId);
+    const vinyl = byId(await cachedReleases(catalog), marigoldVinyl);
+    const sources = vinyl.metadataSources as Json;
+    const values = vinyl.metadataValues as Record<string, Json>;
+    for (const field of identificationFields) {
+        assert.deepEqual(vinyl[field], corrections[field], field);
+        assert.equal(sources[field], 'user', field);
+    }
+    assert.equal(values.packaging?.musicbrainz, 'Gatefold Cover');
+    assert.equal(values.barcode?.musicbrainz, '199806983331');
+});
+
+test('a Release without identification details has them unknown', async (t) => {
+    const {
+        packaging: _packaging,
+        barcode: _barcode,
+        quality: _quality,
+        'release-events': _events,
+        ...release
+    } = hopeRelease(hopeCd);
+    const catalog = await withCatalog(t, () =>
+        browse([{ ...release, disambiguation: '', 'label-info': [] }]),
+    );
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const cd = byId(await cachedReleases(catalog), hopeCd);
+    for (const field of [
+        'packaging',
+        'disambiguation',
+        'barcode',
+        'labels',
+        'releaseEvents',
+        'quality',
+    ]) {
+        assert.equal(cd[field], null, field);
+        assert.equal((cd.metadataSources as Json)[field], undefined, field);
+    }
+});

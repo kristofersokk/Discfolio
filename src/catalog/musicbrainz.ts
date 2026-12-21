@@ -25,8 +25,10 @@ import {
     metadataValuesForAlbum,
     releaseMetadataFields,
     mergeMetadataValues,
+    releaseIdentificationValues,
     type MetadataProvenance,
     type MetadataValues,
+    type ReleaseIdentification,
     type SourceIdentifiers,
 } from '@/library/metadata';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
@@ -122,7 +124,7 @@ export type CatalogRelease = {
     metadataSources?: MetadataProvenance | undefined;
     metadataValues?: MetadataValues | undefined;
     sourceIds?: SourceIdentifiers | undefined;
-};
+} & ReleaseIdentification;
 
 export type CatalogReleasePage = {
     releases: (CatalogRelease & {
@@ -654,6 +656,47 @@ export function tracklistDetails(
     };
 }
 
+type ReleaseIdentificationSource = Pick<
+    z.output<typeof zRelease>,
+    | 'packaging'
+    | 'disambiguation'
+    | 'barcode'
+    | 'label-info'
+    | 'release-events'
+    | 'quality'
+>;
+
+function knownText(value: string | null | undefined): string | null {
+    return value?.trim() || null;
+}
+
+/**
+ * Packaging, disambiguation, barcode, labels, release events and data
+ * quality as MusicBrainz lists them. Empty values and empty lists are
+ * unknown, because MusicBrainz sends them for details nobody entered.
+ */
+export function releaseIdentification(
+    release: ReleaseIdentificationSource,
+): ReleaseIdentification {
+    const labels = (release['label-info'] ?? []).map((info) => ({
+        id: info.label?.id ?? null,
+        name: knownText(info.label?.name),
+        catalogNumber: knownText(info['catalog-number']),
+    }));
+    const releaseEvents = (release['release-events'] ?? []).map((event) => ({
+        country: knownText(event.area?.['iso-3166-1-codes']?.[0]),
+        date: knownText(event.date),
+    }));
+    return {
+        packaging: knownText(release.packaging),
+        disambiguation: knownText(release.disambiguation),
+        barcode: knownText(release.barcode),
+        labels: labels.length > 0 ? labels : null,
+        releaseEvents: releaseEvents.length > 0 ? releaseEvents : null,
+        quality: release.quality ?? null,
+    };
+}
+
 export async function browseReleases(
     albumId: string,
     offset: number,
@@ -695,6 +738,7 @@ export async function browseReleases(
             ...details,
             discs: tracklist.discs,
             trackCount: tracklist.trackCount,
+            ...releaseIdentification(value),
             classifications: releaseClassifications(value),
             uncertain: status !== 'Official',
         };
@@ -712,6 +756,7 @@ export async function browseReleases(
                         : undefined,
                 discs: release.discs ?? undefined,
                 trackCount: release.trackCount ?? undefined,
+                ...releaseIdentificationValues(release),
             },
             'musicbrainz',
         );

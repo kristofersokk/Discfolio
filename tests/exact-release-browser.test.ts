@@ -500,6 +500,8 @@ test(
                 .getByText('Unknown format', { exact: true })
                 .waitFor();
             await unknownMetadata
+                .getByRole('row')
+                .filter({ hasText: 'Unknown format' })
                 .getByText('Unknown', { exact: true })
                 .waitFor();
             assert.equal(

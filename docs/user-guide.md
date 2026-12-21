@@ -66,7 +66,11 @@ media; other known vinyl counts are distinguished, and incomplete medium data
 does not produce a count. Each Release card also shows its number of discs,
 the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
 count; its metadata table lists each disc's position, format, title and track
-count. Details MusicBrainz does not list are shown as unknown. Explicitly named catalog Editions can be suggested
+count. Cards also show the Release's Packaging, such as Gatefold Cover, and
+its disambiguation, such as marigold yellow vinyl. The metadata table lists the
+barcode, labels with catalog numbers, every release country and date, the
+status and MusicBrainz's data quality, each with its origin. Details
+MusicBrainz does not list are shown as unknown. Explicitly named catalog Editions can be suggested
 before saving; ambiguous Releases remain unclassified.
 
 Discfolio does not analyze images to infer vinyl color. When a catalog source

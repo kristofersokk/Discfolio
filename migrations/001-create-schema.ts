@@ -77,6 +77,12 @@ export class Migration001CreateSchema extends Migration {
                 \`discs\` json null,
                 \`track_count\` integer null,
                 \`tracklist_fingerprint\` json null,
+                \`packaging\` text null,
+                \`disambiguation\` text null,
+                \`barcode\` text null,
+                \`labels\` json null,
+                \`release_events\` json null,
+                \`quality\` text null,
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade
             );`,
         );

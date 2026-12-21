@@ -34,6 +34,12 @@ function release(
         formatDescriptions: [],
         discs: null,
         trackCount: null,
+        packaging: null,
+        disambiguation: null,
+        barcode: null,
+        labels: null,
+        releaseEvents: null,
+        quality: null,
     };
 }
 

@@ -292,6 +292,29 @@ export const catalogReleaseSchema = z.object({
         .nullable()
         .default(null),
     trackCount: z.number().int().positive().nullable().default(null),
+    packaging: z.string().nullable().default(null),
+    disambiguation: z.string().nullable().default(null),
+    barcode: z.string().nullable().default(null),
+    labels: z
+        .array(
+            z.object({
+                id: z.string().nullable(),
+                name: z.string().nullable(),
+                catalogNumber: z.string().nullable(),
+            }),
+        )
+        .nullable()
+        .default(null),
+    releaseEvents: z
+        .array(
+            z.object({
+                country: z.string().nullable(),
+                date: z.string().nullable(),
+            }),
+        )
+        .nullable()
+        .default(null),
+    quality: z.string().nullable().default(null),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),

@@ -17,7 +17,6 @@ import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseRegionName } from '@/library/release-region';
 import {
-    releaseDiscSummary,
     releaseFormatSummary,
     releaseFormatTextDetails,
 } from '@/library/release-presentation';
@@ -27,8 +26,25 @@ import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
     getDisplayedMetadataEntry,
     metadataValuesWithFallback,
+    releaseIdentificationValues,
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
+import {
+    ReleaseCardDetails,
+    ReleaseCardTitleNote,
+    useReleaseCardCandidate,
+} from './release-card-candidates';
+
+// Shown as unknown in the metadata table while no source has them. A Release
+// without a disambiguation has none, so it is left out.
+const expectedReleaseFields = [
+    'status',
+    'packaging',
+    'barcode',
+    'labels',
+    'releaseEvents',
+    'quality',
+] as const;
 
 const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
     'all',
@@ -76,6 +92,7 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
+    const cardCandidate = useReleaseCardCandidate();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
@@ -413,6 +430,9 @@ export function CatalogReleases({
                                                         discs: release.discs,
                                                         trackCount:
                                                             release.trackCount,
+                                                        ...releaseIdentificationValues(
+                                                            release,
+                                                        ),
                                                     },
                                                 ),
                                                 displayed: {
@@ -445,7 +465,11 @@ export function CatalogReleases({
                                                     discs: release.discs,
                                                     trackCount:
                                                         release.trackCount,
+                                                    ...releaseIdentificationValues(
+                                                        release,
+                                                    ),
                                                 },
+                                                expected: expectedReleaseFields,
                                             }}
                                             actions={
                                                 release.sourceIds?.musicbrainz
@@ -464,6 +488,10 @@ export function CatalogReleases({
                                             }
                                         />
                                     </div>
+                                    <ReleaseCardTitleNote
+                                        candidate={cardCandidate}
+                                        release={release}
+                                    />
                                     <p className='muted'>
                                         {release.status}
                                         {release.status &&
@@ -481,7 +509,11 @@ export function CatalogReleases({
                                             'Catalog release'}
                                     </p>
                                     <p>{releaseFormatSummary(release)}</p>
-                                    <p>{releaseDiscSummary(release)}</p>
+                                    {/* TEMPORARY (10/04): design candidates. */}
+                                    <ReleaseCardDetails
+                                        candidate={cardCandidate}
+                                        release={release}
+                                    />
                                     {details.descriptions.map(
                                         (description, index) => (
                                             <p
@@ -492,12 +524,6 @@ export function CatalogReleases({
                                                 {description}
                                             </p>
                                         ),
-                                    )}
-                                    {details.packaging.length > 0 && (
-                                        <p>
-                                            Packaging:{' '}
-                                            {details.packaging.join(', ')}
-                                        </p>
                                     )}
                                     {details.notes && (
                                         <ReleaseNotes notes={details.notes} />

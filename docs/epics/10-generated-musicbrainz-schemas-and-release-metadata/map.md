@@ -27,14 +27,16 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                       | Blocked by | Status          |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Generate Zod schemas from the MusicBrainz OpenAPI files](./issues/01-generate-zod-schemas-from-musicbrainz-openapi.md)                  | None       | resolved        |
-| [02: Validate MusicBrainz responses with the generated schemas](./issues/02-validate-musicbrainz-responses-with-generated-schemas.md)        | 01         | resolved        |
-| [03: Store and show discs, track counts and the tracklist fingerprint](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md) | 02         | resolved        |
-| [04: Store and show Release identification details](./issues/04-store-and-show-release-identification-details.md)                            | 03         | claimed         |
-| [05: Revisit the schema generator workarounds](./issues/05-revisit-the-schema-generator-workarounds.md)                                      | None       | needs-triage    |
-| [06: Drop the pre-schema leniencies from the narrowed schemas](./issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md)              | None       | needs-triage    |
-| [07: Measure the Release browse against MusicBrainz](./issues/07-measure-the-release-browse-against-musicbrainz.md)                          | None       | needs-triage    |
-| [08: Count dropped list items in lenient parsing](./issues/08-count-dropped-list-items-in-lenient-parsing.md)                                | None       | needs-triage    |
-| [09: Choose the Release card disc summary design](./issues/09-choose-the-release-card-disc-summary-design.md)                                | None       | needs-triage    |
+| Ticket                                                                                                                                       | Blocked by | Status       |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Generate Zod schemas from the MusicBrainz OpenAPI files](./issues/01-generate-zod-schemas-from-musicbrainz-openapi.md)                  | None       | resolved     |
+| [02: Validate MusicBrainz responses with the generated schemas](./issues/02-validate-musicbrainz-responses-with-generated-schemas.md)        | 01         | resolved     |
+| [03: Store and show discs, track counts and the tracklist fingerprint](./issues/03-store-and-show-discs-tracks-and-tracklist-fingerprint.md) | 02         | resolved     |
+| [04: Store and show Release identification details](./issues/04-store-and-show-release-identification-details.md)                            | 03         | claimed      |
+| [05: Revisit the schema generator workarounds](./issues/05-revisit-the-schema-generator-workarounds.md)                                      | None       | needs-triage |
+| [06: Drop the pre-schema leniencies from the narrowed schemas](./issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md)              | None       | needs-triage |
+| [07: Measure the Release browse against MusicBrainz](./issues/07-measure-the-release-browse-against-musicbrainz.md)                          | None       | needs-triage |
+| [08: Count dropped list items in lenient parsing](./issues/08-count-dropped-list-items-in-lenient-parsing.md)                                | None       | needs-triage |
+| [09: Choose the Release card disc summary design](./issues/09-choose-the-release-card-disc-summary-design.md)                                | None       | needs-triage |
+| [10: Decide how to show MusicBrainz "none" values](./issues/10-decide-how-to-show-musicbrainz-none-values.md)                                | None       | needs-triage |
+| [11: Keep the Release actions menu beside long titles on phones](./issues/11-keep-the-release-actions-menu-beside-long-titles.md)            | None       | needs-triage |
