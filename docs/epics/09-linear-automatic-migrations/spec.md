@@ -1,6 +1,6 @@
 # 09: Linear automatic migrations
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

@@ -20,7 +20,7 @@
   launcher wrapper `migrateDatabaseOnStartup`; dev, start and Docker call the
   wrapper. Backups use `VACUUM INTO`. `npm start` now pins
   `DISCFOLIO_CONFIG_DIR`, because the standalone server changes directory.
-  Follow-ups 05 and 06 need triage.
+  Follow-ups 05 and 06 are resolved.
 - [04](./issues/04-seed-a-database-with-demo-data.md#answer):
   `npm run db:seed-with-demo-data` calls `runSeedCommand` from
   `src/demo-mode/seed.ts`, which wraps `seedDemoDatabase`, the seed demo mode

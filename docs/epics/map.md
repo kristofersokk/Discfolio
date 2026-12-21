@@ -34,7 +34,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                 | 05         | resolved        |
 | [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                 |            | resolved        |
 | [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                     | 07         | resolved        |
-| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | claimed         |
+| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | resolved        |
 | [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md) | 09         | ready-for-agent |
 | [11: Derived Editions](11-derived-editions/spec.md)                                                                     | 10         | ready-for-agent |
 | [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                     | 11         | ready-for-agent |
@@ -54,3 +54,5 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [06/12: Triage validation baseline failures](06-real-catalog-collection-experience/issues/12-triage-validation-baseline-failures.md)                     | needs-triage |
 | [06/13: Triage unverified Artist IDs and live artwork](06-real-catalog-collection-experience/issues/13-triage-unverified-artist-ids-and-live-artwork.md) | needs-triage |
 | [07/04: Triage the flaky Edition picker browser test](07-path-alias-imports/issues/04-triage-flaky-exact-release-browser-test.md)                        | needs-triage |
+| [09/07: Migration generator misreads table-level CHECK constraints](09-linear-automatic-migrations/issues/07-generator-misreads-table-level-checks.md)   | needs-triage |
+| [09/08: Release discovery entity omits its foreign key](09-linear-automatic-migrations/issues/08-release-discovery-entity-omits-its-foreign-key.md)      | needs-triage |
