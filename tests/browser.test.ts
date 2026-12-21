@@ -3455,9 +3455,11 @@ test(
                     await releases
                         .getByRole('heading', { name: 'Updated release' })
                         .waitFor();
+                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByText('Cassette', { exact: true })
+                        .getByRole('paragraph')
+                        .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     assert.equal(
                         await releases
@@ -3490,18 +3492,22 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
+                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByText('Cassette', { exact: true })
+                        .getByRole('paragraph')
+                        .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     mediaMode = 'blank';
                     await openAlbumMenuItem(page, 'Refresh album metadata');
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
+                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByText('Cassette', { exact: true })
+                        .getByRole('paragraph')
+                        .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     mediaMode = 'unsupported';
                     await openAlbumMenuItem(page, 'Refresh album metadata');

@@ -32,6 +32,7 @@ import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseCardDetails,
     ReleaseCardTitleNote,
+    showsFormatLine,
     useReleaseCardCandidate,
 } from './release-card-candidates';
 
@@ -92,6 +93,7 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
+    // TEMPORARY (10/04): the Release card design candidate on view.
     const cardCandidate = useReleaseCardCandidate();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
@@ -490,7 +492,7 @@ export function CatalogReleases({
                                     </div>
                                     <ReleaseCardTitleNote
                                         candidate={cardCandidate}
-                                        release={release}
+                                        disambiguation={release.disambiguation}
                                     />
                                     <p className='muted'>
                                         {release.status}
@@ -508,11 +510,15 @@ export function CatalogReleases({
                                             !release.date &&
                                             'Catalog release'}
                                     </p>
-                                    <p>{releaseFormatSummary(release)}</p>
-                                    {/* TEMPORARY (10/04): design candidates. */}
+                                    {showsFormatLine(cardCandidate) && (
+                                        <p>{releaseFormatSummary(release)}</p>
+                                    )}
                                     <ReleaseCardDetails
                                         candidate={cardCandidate}
                                         release={release}
+                                        formatSummary={releaseFormatSummary(
+                                            release,
+                                        )}
                                     />
                                     {details.descriptions.map(
                                         (description, index) => (

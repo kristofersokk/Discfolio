@@ -1,27 +1,28 @@
 'use client';
 
-// TEMPORARY (ticket 10/04): design candidates for how a Release card shows
-// its discs, tracks, Packaging and disambiguation. Add `?releaseCard=a`, `b`
-// or `c` to an Album page in demo mode to view one; A is the default. Once
-// the user chooses (docs/conventions.md, "User flows and visual clarity"),
-// keep the chosen candidate, delete the others and this switch.
+// TEMPORARY (ticket 10/04): three versions of the chosen design C (the
+// disambiguation as a subtitle, details as chips) for how a Release card
+// shows its discs, tracks, Packaging and disambiguation. Add
+// `?releaseCard=c1`, `c2` or `c3` to an Album page in demo mode to view one;
+// C1 is the default. Once the user chooses (docs/conventions.md, "User flows
+// and visual clarity"), keep that version, delete the others and this switch.
 
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import {
+    releaseDetailChips,
     releaseDiscFormats,
-    releaseDiscSummary,
     releasePackaging,
     releaseTrackCount,
 } from '@/library/release-presentation';
 import type { CatalogRelease } from '@/library/schemas';
 
-export type ReleaseCardCandidate = 'a' | 'b' | 'c';
+export type ReleaseCardCandidate = 'c1' | 'c2' | 'c3';
 
 function candidateFromLocation(): ReleaseCardCandidate {
     const value = new URLSearchParams(window.location.search).get(
         'releaseCard',
     );
-    return value === 'b' || value === 'c' ? value : 'a';
+    return value === 'c2' || value === 'c3' ? value : 'c1';
 }
 
 export function useReleaseCardCandidate(): ReleaseCardCandidate {
@@ -31,8 +32,13 @@ export function useReleaseCardCandidate(): ReleaseCardCandidate {
             return () => window.removeEventListener('popstate', onChange);
         },
         candidateFromLocation,
-        () => 'a',
+        () => 'c1',
     );
+}
+
+/** C3 merges the format line into its tags. */
+export function showsFormatLine(candidate: ReleaseCardCandidate): boolean {
+    return candidate !== 'c3';
 }
 
 type Release = Pick<
@@ -44,102 +50,50 @@ type Release = Pick<
     | 'disambiguation'
 >;
 
-/** Shown right under the Release title: candidate C only. */
+/** The disambiguation under the Release title: C1 and C2. */
 export function ReleaseCardTitleNote({
     candidate,
-    release,
+    disambiguation,
 }: {
     candidate: ReleaseCardCandidate;
-    release: Release;
+    disambiguation: string | null;
 }) {
-    if (candidate !== 'c' || !release.disambiguation) return null;
+    if (!disambiguation || candidate === 'c3') return null;
+    if (candidate === 'c2')
+        return (
+            <p>
+                <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand'>
+                    {disambiguation}
+                </span>
+            </p>
+        );
     return (
-        <p className='text-sm text-muted-foreground italic'>
-            {release.disambiguation}
-        </p>
+        <p className='text-sm text-muted-foreground italic'>{disambiguation}</p>
     );
 }
 
 export function ReleaseCardDetails({
     candidate,
     release,
+    formatSummary,
 }: {
     candidate: ReleaseCardCandidate;
     release: Release;
+    formatSummary: string;
 }) {
-    const packaging = releasePackaging(release);
-    if (candidate === 'b') return <LabelledList release={release} />;
-    if (candidate === 'c') return <Chips release={release} />;
-    // A: separate lines in the card's existing text style.
-    return (
-        <>
-            <p>{releaseDiscSummary(release)}</p>
-            <p>{packaging ? `Packaging: ${packaging}` : 'Packaging unknown'}</p>
-            {release.disambiguation && (
-                <p className='muted'>
-                    Disambiguation: {release.disambiguation}
-                </p>
-            )}
-        </>
-    );
+    if (candidate === 'c2') return <IconChips release={release} />;
+    if (candidate === 'c3')
+        return <MergedTags release={release} formatSummary={formatSummary} />;
+    return <FilledChips release={release} />;
 }
 
-// B: a small labelled list, one detail per row.
-function LabelledList({ release }: { release: Release }) {
-    const formats = releaseDiscFormats(release.discs);
-    const rows: [string, string | null][] = [
-        [
-            'Discs',
-            release.discs && formats
-                ? `${release.discs.length} (${formats})`
-                : null,
-        ],
-        [
-            'Tracks',
-            release.trackCount === null ? null : `${release.trackCount}`,
-        ],
-        ['Packaging', releasePackaging(release)],
-        ...(release.disambiguation
-            ? [['Disambiguation', release.disambiguation] as [string, string]]
-            : []),
-    ];
-    return (
-        <dl className='my-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm'>
-            {rows.map(([label, value]) => (
-                <div className='contents' key={label}>
-                    <dt className='text-muted-foreground'>{label}</dt>
-                    <dd className={value ? '' : 'text-muted-foreground'}>
-                        {value ?? 'Unknown'}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    );
-}
+const chipList = 'my-2 flex list-none flex-wrap gap-1.5 p-0';
 
-// C: chips, with unknown details as dashed chips; the disambiguation sits
-// under the title (ReleaseCardTitleNote).
-function Chips({ release }: { release: Release }) {
-    const formats = releaseDiscFormats(release.discs);
-    const tracks = releaseTrackCount(release.trackCount);
-    const packaging = releasePackaging(release);
-    const chips: { label: string; known: boolean }[] = [
-        formats
-            ? { label: formats, known: true }
-            : { label: 'Discs unknown', known: false },
-        tracks
-            ? { label: tracks, known: true }
-            : { label: 'Tracks unknown', known: false },
-        packaging
-            ? { label: packaging, known: true }
-            : { label: 'Packaging unknown', known: false },
-    ];
+// C1: filled chips; unknown details are dashed chips.
+function FilledChips({ release }: { release: Release }) {
     return (
-        <ul
-            className='my-2 flex list-none flex-wrap gap-1.5 p-0'
-            aria-label='Release details'
-        >
-            {chips.map(({ label, known }) => (
+        <ul className={chipList} aria-label='Release details'>
+            {releaseDetailChips(release).map(({ label, known }) => (
                 <li
                     key={label}
                     className={
@@ -152,5 +106,144 @@ function Chips({ release }: { release: Release }) {
                 </li>
             ))}
         </ul>
+    );
+}
+
+function Icon({ children }: { children: ReactNode }) {
+    return (
+        <svg
+            aria-hidden='true'
+            className='size-3.5 shrink-0'
+            fill='none'
+            stroke='currentColor'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+            strokeWidth='2'
+            viewBox='0 0 24 24'
+        >
+            {children}
+        </svg>
+    );
+}
+
+const discIcon = (
+    <Icon>
+        <circle cx='12' cy='12' r='9' />
+        <circle cx='12' cy='12' r='2' />
+    </Icon>
+);
+const formatIcon = (
+    <Icon>
+        <path d='M12 3 3 8l9 5 9-5-9-5Z' />
+        <path d='m3 13 9 5 9-5' />
+    </Icon>
+);
+const tracksIcon = (
+    <Icon>
+        <path d='M9 18V5l11-2v13' />
+        <circle cx='6' cy='18' r='3' />
+        <circle cx='17' cy='16' r='3' />
+    </Icon>
+);
+const packagingIcon = (
+    <Icon>
+        <path d='M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z' />
+        <path d='m3 7.5 9 4.5 9-4.5M12 12v9' />
+    </Icon>
+);
+
+// C2: outlined chips with small icons and their own disc count chip; unknown
+// details are borderless muted chips.
+function IconChips({ release }: { release: Release }) {
+    const count = release.discs?.length ?? 0;
+    const formats = releaseDiscFormats(release.discs);
+    const tracks = releaseTrackCount(release.trackCount);
+    const packaging = releasePackaging(release);
+    const chips: { icon: ReactNode; label: string; known: boolean }[] = [
+        count > 0
+            ? {
+                  icon: discIcon,
+                  label: `${count} ${count === 1 ? 'disc' : 'discs'}`,
+                  known: true,
+              }
+            : { icon: discIcon, label: 'Discs unknown', known: false },
+        ...(formats ? [{ icon: formatIcon, label: formats, known: true }] : []),
+        tracks
+            ? { icon: tracksIcon, label: tracks, known: true }
+            : { icon: tracksIcon, label: 'Tracks unknown', known: false },
+        packaging
+            ? { icon: packagingIcon, label: packaging, known: true }
+            : {
+                  icon: packagingIcon,
+                  label: 'Packaging unknown',
+                  known: false,
+              },
+    ];
+    return (
+        <ul className={chipList} aria-label='Release details'>
+            {chips.map(({ icon, label, known }) => (
+                <li
+                    key={label}
+                    className={
+                        known
+                            ? 'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm text-foreground'
+                            : 'inline-flex items-center gap-1.5 px-1 py-0.5 text-sm text-muted-foreground italic'
+                    }
+                >
+                    {icon}
+                    {label}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+// C3: one row of square tags that takes in the format line and the
+// disambiguation; unknown details are named together on one muted line.
+function MergedTags({
+    release,
+    formatSummary,
+}: {
+    release: Release;
+    formatSummary: string;
+}) {
+    const count = release.discs?.length ?? 0;
+    const formats = releaseDiscFormats(release.discs);
+    const tracks = releaseTrackCount(release.trackCount);
+    const packaging = releasePackaging(release);
+    const tags = [
+        formatSummary,
+        ...(formats
+            ? [`${count} ${count === 1 ? 'disc' : 'discs'} · ${formats}`]
+            : []),
+        ...(tracks ? [tracks] : []),
+        ...(packaging ? [packaging] : []),
+    ];
+    const unknown = [
+        ...(formats ? [] : ['discs']),
+        ...(tracks ? [] : ['tracks']),
+        ...(packaging ? [] : ['packaging']),
+    ];
+    return (
+        <>
+            <ul className={chipList} aria-label='Release details'>
+                {release.disambiguation && (
+                    <li className='rounded-sm border border-brand px-2 py-0.5 text-sm text-brand'>
+                        {release.disambiguation}
+                    </li>
+                )}
+                {tags.map((tag) => (
+                    <li
+                        key={tag}
+                        className='rounded-sm bg-accent px-2 py-0.5 text-sm text-accent-foreground'
+                    >
+                        {tag}
+                    </li>
+                ))}
+            </ul>
+            {unknown.length > 0 && (
+                <p className='muted text-sm'>Unknown: {unknown.join(', ')}</p>
+            )}
+        </>
     );
 }

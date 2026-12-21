@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterAndSortReleases } from '@/library/release-order';
 import {
-    releaseDiscSummary,
+    releaseDetailChips,
     releaseFormatSummary,
     releaseFormatTextDetails,
 } from '@/library/release-presentation';
@@ -187,36 +187,49 @@ test('release format details suggest no Editions from format descriptors', () =>
     });
 });
 
-test('Release cards summarize discs, their formats and the total track count', () => {
+test('Release cards list disc formats, the total track count and Packaging, or name them unknown', () => {
     const disc = (format: string | null, trackCount: number | null = 9) => ({
         position: null,
         format,
         title: null,
         trackCount,
     });
-    const summary = (
+    const chips = (
         discs: CatalogRelease['discs'],
         trackCount: number | null = null,
+        details: Partial<CatalogRelease> = {},
     ) =>
-        releaseDiscSummary({
+        releaseDetailChips({
             ...release('9', 'Hope', null, null),
             discs,
             trackCount,
+            ...details,
         });
+    const known = (label: string) => ({ label, known: true });
+    const unknown = (label: string) => ({ label, known: false });
 
-    assert.equal(
-        summary([disc('12" Vinyl', 8), disc('12" Vinyl')], 17),
-        '2 discs: 2× 12" Vinyl · 17 tracks',
+    assert.deepEqual(
+        chips([disc('12" Vinyl', 8), disc('12" Vinyl')], 17, {
+            packaging: 'Gatefold Cover',
+        }),
+        [known('2× 12" Vinyl'), known('17 tracks'), known('Gatefold Cover')],
     );
-    assert.equal(summary([disc('CD', 17)], 17), '1 disc: CD · 17 tracks');
-    assert.equal(
-        summary([disc('CD'), disc('DVD', null)]),
-        '2 discs: CD + DVD · Track count unknown',
+    assert.deepEqual(chips([disc('CD', 1)], 1)[1], known('1 track'));
+    assert.deepEqual(chips([disc('CD'), disc('DVD', null)]), [
+        known('CD + DVD'),
+        unknown('Tracks unknown'),
+        unknown('Packaging unknown'),
+    ]);
+    assert.deepEqual(
+        chips([disc('CD'), disc('CD'), disc('Blu-ray'), disc(null)], 30)[0],
+        known('2× CD + Blu-ray + Unknown format'),
     );
-    assert.equal(
-        summary([disc('CD'), disc('CD'), disc('Blu-ray'), disc(null)], 30),
-        '4 discs: 2× CD + Blu-ray + Unknown format · 30 tracks',
+    assert.deepEqual(chips(null)[0], unknown('Discs unknown'));
+    // Packaging named in a format description stands in for a missing one.
+    assert.deepEqual(
+        chips(null, null, {
+            formatDescriptions: ['Vinyl, LP, Album, Gatefold'],
+        })[2],
+        known('Gatefold'),
     );
-    assert.equal(summary([disc('CD', 1)], 1), '1 disc: CD · 1 track');
-    assert.equal(summary(null), 'Discs and tracks unknown');
 });

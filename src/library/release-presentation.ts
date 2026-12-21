@@ -84,19 +84,6 @@ export function releaseTrackCount(
         : `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`;
 }
 
-/** Disc count, per-disc formats and total tracks, such as 2 discs: 2× 12" Vinyl · 17 tracks. */
-export function releaseDiscSummary(
-    release: Pick<CatalogRelease, 'discs' | 'trackCount'>,
-): string {
-    const formats = releaseDiscFormats(release.discs);
-    if (!release.discs || !formats) return 'Discs and tracks unknown';
-    const count = release.discs.length;
-    return [
-        `${count} ${count === 1 ? 'disc' : 'discs'}: ${formats}`,
-        releaseTrackCount(release.trackCount) ?? 'Track count unknown',
-    ].join(' · ');
-}
-
 /**
  * The Release's Packaging, or the packaging named in its format descriptions
  * while MusicBrainz has none; null while unknown.
@@ -109,4 +96,30 @@ export function releasePackaging(
         release.formatDescriptions,
     ).packaging;
     return inferred.length > 0 ? inferred.join(', ') : null;
+}
+
+/**
+ * A Release card's details: its disc formats, total tracks and Packaging,
+ * each known or named as unknown.
+ */
+export function releaseDetailChips(
+    release: Pick<
+        CatalogRelease,
+        'discs' | 'trackCount' | 'packaging' | 'formatDescriptions'
+    >,
+): { label: string; known: boolean }[] {
+    const formats = releaseDiscFormats(release.discs);
+    const tracks = releaseTrackCount(release.trackCount);
+    const packaging = releasePackaging(release);
+    return [
+        formats
+            ? { label: formats, known: true }
+            : { label: 'Discs unknown', known: false },
+        tracks
+            ? { label: tracks, known: true }
+            : { label: 'Tracks unknown', known: false },
+        packaging
+            ? { label: packaging, known: true }
+            : { label: 'Packaging unknown', known: false },
+    ];
 }

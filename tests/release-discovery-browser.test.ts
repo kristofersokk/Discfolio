@@ -601,14 +601,33 @@ test(
                     { exact: true },
                 )
                 .waitFor();
+            // The disambiguation is a subtitle; discs, tracks and Packaging
+            // (here named in the format description) are chips.
             await newestCard
-                .getByText('Packaging: Gatefold', { exact: true })
+                .getByText('marigold yellow vinyl', { exact: true })
                 .waitFor();
-            await newestCard
-                .getByText('2 discs: 2× 12" Vinyl · 17 tracks', {
-                    exact: true,
-                })
-                .waitFor();
+            const newestDetails = newestCard.getByRole('list', {
+                name: 'Release details',
+            });
+            await newestDetails.waitFor();
+            assert.deepEqual(
+                await newestDetails.getByRole('listitem').allTextContents(),
+                ['2× 12" Vinyl', '17 tracks', 'Gatefold'],
+            );
+            // Unknown details are dashed chips.
+            const unknownChip = section
+                .locator('.release-card')
+                .filter({ hasText: 'Year only' })
+                .getByRole('list', { name: 'Release details' })
+                .getByRole('listitem')
+                .filter({ hasText: 'Tracks unknown' });
+            await unknownChip.waitFor();
+            assert.equal(
+                await unknownChip.evaluate(
+                    (element) => getComputedStyle(element).borderStyle,
+                ),
+                'dashed',
+            );
             assert.equal(
                 await newestCard.getByText(/Edition suggestions/u).count(),
                 0,
