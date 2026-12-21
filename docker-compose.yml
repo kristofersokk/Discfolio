@@ -5,17 +5,6 @@ services:
             - '47183:47183'
         volumes:
             - discfolio-config:/config
-    migrate:
-        profiles: ['tools']
-        build:
-            context: .
-            target: build
-        user: '1000:1000'
-        environment:
-            DISCFOLIO_CONFIG_DIR: /config
-        volumes:
-            - discfolio-config:/config
-        command: npm run db:migration:up
 
 volumes:
     discfolio-config:

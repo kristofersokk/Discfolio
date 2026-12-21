@@ -21,14 +21,15 @@
   `src/demo-mode/seed.ts`, which demo mode also uses. It refuses before
   migrating when saved Albums, Copies or Wishlist selections exist, then
   migrates through `applyPendingMigrations` and inserts the demo collection.
+- [05](./issues/05-update-the-claude-local-dev-note.md#answer) and [06](./issues/06-decide-on-the-compose-migrate-service.md#answer): the user approved the `CLAUDE.md` local-dev update and removing the Compose `migrate` service, now that every start migrates with a backup.
 
 ## Issue order
 
-| Ticket                                                                                                                     | Blocked by | Status       |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved     |
-| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | claimed      |
-| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved     |
-| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | resolved     |
-| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | needs-triage |
-| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | needs-triage |
+| Ticket                                                                                                                     | Blocked by | Status   |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved |
+| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | claimed  |
+| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved |
+| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | resolved |
+| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | resolved |
+| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | resolved |
