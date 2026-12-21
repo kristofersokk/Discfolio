@@ -12,8 +12,18 @@ style; spec 12 redesigns the Releases list.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
-- [ ] Show the current line and one or two alternatives in demo mode (the
+- [x] Show the current line and one or two alternatives in demo mode (the
       RAYE Album has disc and track data) at desktop and mobile widths, and
       keep the design the user chooses, or fold this into spec 12.
+
+## Answer
+
+Settled in [04](./04-store-and-show-release-identification-details.md#answer),
+which showed the disc and track line together with Packaging and the
+disambiguation in two rounds of candidates. The user chose C2: the
+disambiguation as a tinted badge under the title, and outlined chips with
+icons for the disc count, formats, tracks, Packaging and classifications,
+with unknown details as muted dashed chips. The chips replace the disc
+summary line and the format line.

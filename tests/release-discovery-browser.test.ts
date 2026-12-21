@@ -589,20 +589,13 @@ test(
                 .waitFor();
             await newestCard
                 .getByText(
-                    '12-inch vinyl (1LP, 1 other vinyl record) · Album · Single',
-                    {
-                        exact: true,
-                    },
-                )
-                .waitFor();
-            await newestCard
-                .getByText(
                     'MusicBrainz format: Vinyl, LP, Album, Limited Edition, Gatefold',
                     { exact: true },
                 )
                 .waitFor();
-            // The disambiguation is a subtitle; discs, tracks and Packaging
-            // (here named in the format description) are chips.
+            // The disambiguation is a badge under the title. The disc count,
+            // disc formats, vinyl counts, tracks, Packaging (here named in the
+            // format description) and classifications are chips.
             await newestCard
                 .getByText('marigold yellow vinyl', { exact: true })
                 .waitFor();
@@ -612,9 +605,22 @@ test(
             await newestDetails.waitFor();
             assert.deepEqual(
                 await newestDetails.getByRole('listitem').allTextContents(),
-                ['2× 12" Vinyl', '17 tracks', 'Gatefold'],
+                [
+                    '2 discs',
+                    '2× 12" Vinyl',
+                    '1LP, 1 other vinyl record',
+                    '17 tracks',
+                    'Gatefold',
+                    'Album',
+                    'Single',
+                ],
             );
-            // Unknown details are dashed chips.
+            assert.equal(
+                await newestDetails.locator('svg').count(),
+                7,
+                'every chip has its icon',
+            );
+            // Unknown details are muted dashed chips in the same row.
             const unknownChip = section
                 .locator('.release-card')
                 .filter({ hasText: 'Year only' })

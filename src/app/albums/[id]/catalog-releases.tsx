@@ -16,10 +16,7 @@ import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseRegionName } from '@/library/release-region';
-import {
-    releaseFormatSummary,
-    releaseFormatTextDetails,
-} from '@/library/release-presentation';
+import { releaseFormatTextDetails } from '@/library/release-presentation';
 import { notifyError, useToasts } from '@/app/toasts';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';
@@ -30,11 +27,9 @@ import {
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import {
-    ReleaseCardDetails,
-    ReleaseCardTitleNote,
-    showsFormatLine,
-    useReleaseCardCandidate,
-} from './release-card-candidates';
+    ReleaseDetailChips,
+    ReleaseDisambiguation,
+} from './release-detail-chips';
 
 // Shown as unknown in the metadata table while no source has them. A Release
 // without a disambiguation has none, so it is left out.
@@ -93,8 +88,6 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
-    // TEMPORARY (10/04): the Release card design candidate on view.
-    const cardCandidate = useReleaseCardCandidate();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
@@ -490,8 +483,7 @@ export function CatalogReleases({
                                             }
                                         />
                                     </div>
-                                    <ReleaseCardTitleNote
-                                        candidate={cardCandidate}
+                                    <ReleaseDisambiguation
                                         disambiguation={release.disambiguation}
                                     />
                                     <p className='muted'>
@@ -510,16 +502,7 @@ export function CatalogReleases({
                                             !release.date &&
                                             'Catalog release'}
                                     </p>
-                                    {showsFormatLine(cardCandidate) && (
-                                        <p>{releaseFormatSummary(release)}</p>
-                                    )}
-                                    <ReleaseCardDetails
-                                        candidate={cardCandidate}
-                                        release={release}
-                                        formatSummary={releaseFormatSummary(
-                                            release,
-                                        )}
-                                    />
+                                    <ReleaseDetailChips release={release} />
                                     {details.descriptions.map(
                                         (description, index) => (
                                             <p

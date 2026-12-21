@@ -1,0 +1,100 @@
+import type { ReactNode } from 'react';
+import {
+    releaseDetailChips,
+    type ReleaseDetailChip,
+} from '@/library/release-presentation';
+import type { CatalogRelease } from '@/library/schemas';
+
+/** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title. */
+export function ReleaseDisambiguation({
+    disambiguation,
+}: {
+    disambiguation: string | null;
+}) {
+    if (!disambiguation) return null;
+    return (
+        <p>
+            <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand'>
+                {disambiguation}
+            </span>
+        </p>
+    );
+}
+
+function Icon({ children }: { children: ReactNode }) {
+    return (
+        <svg
+            aria-hidden='true'
+            className='size-3.5 shrink-0'
+            fill='none'
+            stroke='currentColor'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+            strokeWidth='2'
+            viewBox='0 0 24 24'
+        >
+            {children}
+        </svg>
+    );
+}
+
+const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
+    discs: (
+        <Icon>
+            <circle cx='12' cy='12' r='9' />
+            <circle cx='12' cy='12' r='2' />
+        </Icon>
+    ),
+    format: (
+        <Icon>
+            <path d='M12 3 3 8l9 5 9-5-9-5Z' />
+            <path d='m3 13 9 5 9-5' />
+        </Icon>
+    ),
+    tracks: (
+        <Icon>
+            <path d='M9 18V5l11-2v13' />
+            <circle cx='6' cy='18' r='3' />
+            <circle cx='17' cy='16' r='3' />
+        </Icon>
+    ),
+    packaging: (
+        <Icon>
+            <path d='M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z' />
+            <path d='m3 7.5 9 4.5 9-4.5M12 12v9' />
+        </Icon>
+    ),
+    classification: (
+        <Icon>
+            <path d='M3 12V3h9l9 9-9 9-9-9Z' />
+            <circle cx='7.5' cy='7.5' r='1' />
+        </Icon>
+    ),
+};
+
+/**
+ * A Release's disc count, formats, tracks, Packaging and classifications as
+ * outlined chips with icons; unknown details are muted dashed chips.
+ */
+export function ReleaseDetailChips({ release }: { release: CatalogRelease }) {
+    return (
+        <ul
+            className='my-2 flex list-none flex-wrap gap-1.5 p-0'
+            aria-label='Release details'
+        >
+            {releaseDetailChips(release).map(({ kind, label, known }) => (
+                <li
+                    key={`${kind}-${label}`}
+                    className={
+                        known
+                            ? 'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm text-foreground'
+                            : 'inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-0.5 text-sm text-muted-foreground italic'
+                    }
+                >
+                    {icons[kind]}
+                    {label}
+                </li>
+            ))}
+        </ul>
+    );
+}

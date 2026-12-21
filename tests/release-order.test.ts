@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { filterAndSortReleases } from '@/library/release-order';
 import {
     releaseDetailChips,
-    releaseFormatSummary,
     releaseFormatTextDetails,
 } from '@/library/release-presentation';
 import { releaseRegionName } from '@/library/release-region';
@@ -130,7 +129,14 @@ test('known regions are named while unknown region codes remain visible', () => 
     assert.equal(releaseRegionName(null), null);
 });
 
-test('release format summaries distinguish sourced LP counts and deduplicate classifications', () => {
+/** A Release card's chips as their labels, unknown ones marked with `?`. */
+function chipLabels(release: CatalogRelease): string[] {
+    return releaseDetailChips(release).map(({ label, known }) =>
+        known ? label : `? ${label}`,
+    );
+}
+
+test('Release card chips distinguish sourced LP counts and deduplicate classifications', () => {
     const item = release('4', 'Pressing', null, 'XE');
     item.vinylSizes = ['12-inch'];
     item.vinylCount = 2;
@@ -141,17 +147,28 @@ test('release format summaries distinguish sourced LP counts and deduplicate cla
         { name: 'Album', appliesTo: 'album-group' },
         { name: 'EP', appliesTo: 'album-group' },
     ];
-    assert.equal(
-        releaseFormatSummary(item),
-        '12-inch vinyl (2LP) · Album · EP',
-    );
+    const unknownDetails = [
+        '? Discs unknown',
+        '? Tracks unknown',
+        '? Packaging unknown',
+    ];
+    const withFormat = (format: string) => [
+        unknownDetails[0],
+        format,
+        ...unknownDetails.slice(1),
+        'Album',
+        'EP',
+    ];
+    assert.deepEqual(chipLabels(item), withFormat('12-inch vinyl (2LP)'));
     item.lpCount = null;
-    assert.equal(
-        releaseFormatSummary(item),
-        '12-inch vinyl (2 records) · Album · EP',
-    );
+    assert.deepEqual(chipLabels(item), withFormat('12-inch vinyl (2 records)'));
     item.mediaKnown = false;
-    assert.equal(releaseFormatSummary(item), '12-inch vinyl · Album · EP');
+    assert.deepEqual(chipLabels(item), withFormat('12-inch vinyl'));
+    item.formats = [];
+    assert.deepEqual(
+        chipLabels(item),
+        withFormat('? Released formats unknown'),
+    );
 });
 
 test('Album-group classifications precede distinct Release classifications', () => {
@@ -161,7 +178,7 @@ test('Album-group classifications precede distinct Release classifications', () 
         { name: 'Album', appliesTo: 'album-group' },
         { name: 'Single', appliesTo: 'album-group' },
     ];
-    assert.equal(releaseFormatSummary(item), 'CD · Album · Single');
+    assert.deepEqual(chipLabels(item).slice(-2), ['Album', 'Single']);
 });
 
 test('release format details preserve source descriptions and separate packaging', () => {
@@ -187,7 +204,7 @@ test('release format details suggest no Editions from format descriptors', () =>
     });
 });
 
-test('Release cards list disc formats, the total track count and Packaging, or name them unknown', () => {
+test('Release card chips show the disc count, disc formats, tracks and Packaging, or name them unknown', () => {
     const disc = (format: string | null, trackCount: number | null = 9) => ({
         position: null,
         format,
@@ -199,37 +216,66 @@ test('Release cards list disc formats, the total track count and Packaging, or n
         trackCount: number | null = null,
         details: Partial<CatalogRelease> = {},
     ) =>
-        releaseDetailChips({
+        chipLabels({
             ...release('9', 'Hope', null, null),
             discs,
             trackCount,
             ...details,
         });
-    const known = (label: string) => ({ label, known: true });
-    const unknown = (label: string) => ({ label, known: false });
 
+    // The disc formats stand for the released formats, and vinyl counts
+    // they do not show keep their own chip.
     assert.deepEqual(
         chips([disc('12" Vinyl', 8), disc('12" Vinyl')], 17, {
             packaging: 'Gatefold Cover',
+            vinylSizes: ['12-inch'],
+            vinylCount: 2,
+            lpCount: 1,
+            mediaKnown: true,
         }),
-        [known('2× 12" Vinyl'), known('17 tracks'), known('Gatefold Cover')],
+        [
+            '2 discs',
+            '2× 12" Vinyl',
+            '1LP, 1 other vinyl record',
+            '17 tracks',
+            'Gatefold Cover',
+        ],
     );
-    assert.deepEqual(chips([disc('CD', 1)], 1)[1], known('1 track'));
-    assert.deepEqual(chips([disc('CD'), disc('DVD', null)]), [
-        known('CD + DVD'),
-        unknown('Tracks unknown'),
-        unknown('Packaging unknown'),
+    assert.deepEqual(chips([disc('CD', 1)], 1, { formats: ['cd'] }), [
+        '1 disc',
+        'CD',
+        '1 track',
+        '? Packaging unknown',
     ]);
-    assert.deepEqual(
-        chips([disc('CD'), disc('CD'), disc('Blu-ray'), disc(null)], 30)[0],
-        known('2× CD + Blu-ray + Unknown format'),
+    assert.deepEqual(chips([disc('CD'), disc('DVD', null)]).slice(0, 3), [
+        '2 discs',
+        'CD + DVD',
+        '? Tracks unknown',
+    ]);
+    assert.equal(
+        chips([disc('CD'), disc('CD'), disc('Blu-ray'), disc(null)], 30, {
+            formats: [],
+        })[1],
+        '2× CD + Blu-ray + Unknown format',
     );
-    assert.deepEqual(chips(null)[0], unknown('Discs unknown'));
+    // Formats Discfolio does not collect still show per disc.
+    assert.deepEqual(chips([disc('SACD')], 9, { formats: [] }).slice(0, 3), [
+        '1 disc',
+        'SACD',
+        '? Released formats unknown',
+    ]);
+    // A disc of unknown format gives way to the known released formats.
+    assert.equal(
+        chips([disc(null)], null, { formats: ['cassette'] })[1],
+        'Cassette',
+    );
+    // Without discs, the released formats show.
+    assert.deepEqual(chips(null).slice(0, 2), ['? Discs unknown', 'Vinyl']);
     // Packaging named in a format description stands in for a missing one.
-    assert.deepEqual(
+    assert.equal(
         chips(null, null, {
             formatDescriptions: ['Vinyl, LP, Album, Gatefold'],
-        })[2],
-        known('Gatefold'),
+        })[3],
+        'Gatefold',
     );
 });

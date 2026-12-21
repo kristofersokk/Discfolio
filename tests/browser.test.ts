@@ -3455,10 +3455,10 @@ test(
                     await releases
                         .getByRole('heading', { name: 'Updated release' })
                         .waitFor();
-                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByRole('paragraph')
+                        .getByRole('list', { name: 'Release details' })
+                        .getByRole('listitem')
                         .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     assert.equal(
@@ -3492,10 +3492,10 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
-                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByRole('paragraph')
+                        .getByRole('list', { name: 'Release details' })
+                        .getByRole('listitem')
                         .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     mediaMode = 'blank';
@@ -3503,10 +3503,10 @@ test(
                     await page
                         .getByText(/Catalog refresh is incomplete/u)
                         .waitFor({ timeout: 30_000 });
-                    // The format line, not the disc format chip.
                     await releases
                         .getByRole('tabpanel')
-                        .getByRole('paragraph')
+                        .getByRole('list', { name: 'Release details' })
+                        .getByRole('listitem')
                         .filter({ hasText: /^Cassette$/u })
                         .waitFor();
                     mediaMode = 'unsupported';

@@ -24,26 +24,35 @@ export function releaseFormatTextDetails(descriptions: readonly string[]): {
     return { descriptions: [...descriptions], packaging };
 }
 
-export function releaseFormatSummary(release: CatalogRelease): string {
-    const formats = release.formats.map((format) => {
+/** Known LP and other vinyl record counts, such as 1LP, 1 other vinyl record. */
+function releaseVinylCounts(release: CatalogRelease): string | null {
+    if (!release.mediaKnown || !release.formats.includes('vinyl')) return null;
+    const counts: string[] = [];
+    if (release.lpCount !== null) counts.push(`${release.lpCount}LP`);
+    if (release.vinylCount !== null) {
+        const other = release.vinylCount - (release.lpCount ?? 0);
+        if (other > 0)
+            counts.push(
+                `${other} ${release.lpCount === null ? '' : 'other vinyl '}record${other === 1 ? '' : 's'}`,
+            );
+    }
+    return counts.length ? counts.join(', ') : null;
+}
+
+/** The released formats, such as 12-inch vinyl (2LP) or CD. */
+function releaseFormatLabels(release: CatalogRelease): string[] {
+    return release.formats.map((format) => {
         if (format !== 'vinyl') return formatLabels[format];
         const sizes = release.vinylSizes.join(', ');
-        let label = sizes ? `${sizes} vinyl` : 'Vinyl';
-        if (release.mediaKnown) {
-            const counts: string[] = [];
-            if (release.lpCount !== null) counts.push(`${release.lpCount}LP`);
-            if (release.vinylCount !== null) {
-                const other = release.vinylCount - (release.lpCount ?? 0);
-                if (other > 0)
-                    counts.push(
-                        `${other} ${release.lpCount === null ? '' : 'other vinyl '}record${other === 1 ? '' : 's'}`,
-                    );
-            }
-            if (counts.length) label += ` (${counts.join(', ')})`;
-        }
-        return label;
+        const label = sizes ? `${sizes} vinyl` : 'Vinyl';
+        const counts = releaseVinylCounts(release);
+        return counts ? `${label} (${counts})` : label;
     });
-    const classifications = [
+}
+
+/** Album-group classifications, then distinct Release classifications. */
+function releaseClassificationNames(release: CatalogRelease): string[] {
+    return [
         ...new Set(
             (['album-group', 'release'] as const).flatMap((scope) =>
                 release.classifications
@@ -52,10 +61,6 @@ export function releaseFormatSummary(release: CatalogRelease): string {
             ),
         ),
     ];
-    return [
-        formats.length ? formats.join(', ') : 'Released formats unknown',
-        ...classifications,
-    ].join(' · ');
 }
 
 /** Per-disc formats, such as 2× 12" Vinyl or CD + DVD; null while discs are unknown. */
@@ -98,28 +103,63 @@ export function releasePackaging(
     return inferred.length > 0 ? inferred.join(', ') : null;
 }
 
+export type ReleaseDetailChip = {
+    kind: 'discs' | 'format' | 'tracks' | 'packaging' | 'classification';
+    label: string;
+    known: boolean;
+};
+
 /**
- * A Release card's details: its disc formats, total tracks and Packaging,
- * each known or named as unknown.
+ * A Release card's details as chips: its disc count, formats, vinyl counts,
+ * total tracks, Packaging and classifications. Unknown ones are named. The
+ * per-disc formats stand for the released formats while every disc's format
+ * is known.
  */
 export function releaseDetailChips(
-    release: Pick<
-        CatalogRelease,
-        'discs' | 'trackCount' | 'packaging' | 'formatDescriptions'
-    >,
-): { label: string; known: boolean }[] {
-    const formats = releaseDiscFormats(release.discs);
+    release: CatalogRelease,
+): ReleaseDetailChip[] {
+    const count = release.discs?.length ?? 0;
+    const formats = releaseFormatLabels(release);
+    // Per-disc formats with a gap give way to the released formats, so no
+    // known format is hidden behind "Unknown format".
+    const discFormats =
+        formats.length > 0 && release.discs?.some(({ format }) => !format)
+            ? null
+            : releaseDiscFormats(release.discs);
+    const vinylCounts = discFormats ? releaseVinylCounts(release) : null;
     const tracks = releaseTrackCount(release.trackCount);
     const packaging = releasePackaging(release);
+    const chip = (
+        kind: ReleaseDetailChip['kind'],
+        known: string | null,
+        unknown: string,
+    ): ReleaseDetailChip =>
+        known
+            ? { kind, label: known, known: true }
+            : { kind, label: unknown, known: false };
     return [
-        formats
-            ? { label: formats, known: true }
-            : { label: 'Discs unknown', known: false },
-        tracks
-            ? { label: tracks, known: true }
-            : { label: 'Tracks unknown', known: false },
-        packaging
-            ? { label: packaging, known: true }
-            : { label: 'Packaging unknown', known: false },
+        chip(
+            'discs',
+            count > 0 ? `${count} ${count === 1 ? 'disc' : 'discs'}` : null,
+            'Discs unknown',
+        ),
+        // Formats Discfolio does not collect, such as SACD, show per disc
+        // beside the unknown released formats.
+        ...(discFormats ? [chip('format', discFormats, '')] : []),
+        ...(formats.length > 0 && discFormats
+            ? []
+            : [
+                  chip(
+                      'format',
+                      formats.length ? formats.join(', ') : null,
+                      'Released formats unknown',
+                  ),
+              ]),
+        ...(vinylCounts ? [chip('format', vinylCounts, '')] : []),
+        chip('tracks', tracks, 'Tracks unknown'),
+        chip('packaging', packaging, 'Packaging unknown'),
+        ...releaseClassificationNames(release).map((name) =>
+            chip('classification', name, ''),
+        ),
     ];
 }
