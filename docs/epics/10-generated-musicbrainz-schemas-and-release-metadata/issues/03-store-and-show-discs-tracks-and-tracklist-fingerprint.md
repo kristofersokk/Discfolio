@@ -89,5 +89,14 @@
   [08](./08-count-dropped-list-items-in-lenient-parsing.md) (dropped list
   items and paging, from 02's parser) and
   [09](./09-choose-the-release-card-disc-summary-design.md).
+- `tests/browser.test.ts` "refresh is explicit and preserves collector
+  corrections" failed once in a full run (it passed three runs alone): the
+  hero artwork check after a revisit read an image that was still loading,
+  as in 02. It now polls the re-resolved image for up to 10 seconds until it
+  shows a loaded picture; the assertion is unchanged.
+- Checks, after merging the integration tip (no new commits):
+  `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`
+  (147 passed, 0 failed), `npm run build` and `npm run test:standalone`
+  pass.
 - The schema snapshot is local and ignored by Git, so there was nothing to
   commit for it.
