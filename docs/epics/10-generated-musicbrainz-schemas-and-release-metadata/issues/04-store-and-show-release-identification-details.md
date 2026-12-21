@@ -6,7 +6,7 @@
 
 **Blocked by:** 03: Store and show discs, track counts and the tracklist fingerprint.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Store Packaging, disambiguation, barcode, labels with catalog numbers, release events, status and data quality as catalog values; do not store ASIN, language, script, aliases, disc IDs or cover-art flags.
 - [ ] Add the columns to the baseline migration in place and update the generated schema snapshot.
