@@ -106,6 +106,49 @@ function mergePatch(target, patch) {
     return result;
 }
 
+// Properties that point back up the entity graph: an entity's `relations`, or
+// a Release Group's `releases`. They make the schemas reference each other in
+// cycles, so the generated module breaks the cycles there.
+const BACK_REFERENCES = new Set(['relations', 'releases']);
+
+function references(schema, found = new Set()) {
+    if (Array.isArray(schema)) {
+        for (const item of schema) references(item, found);
+    } else if (isObject(schema)) {
+        for (const [key, value] of Object.entries(schema)) {
+            if (key === '$ref' && typeof value === 'string')
+                found.add(value.replace('#/components/schemas/', ''));
+            else if (key === 'properties' && isObject(value)) {
+                for (const [name, property] of Object.entries(value))
+                    if (!BACK_REFERENCES.has(name)) references(property, found);
+            } else references(value, found);
+        }
+    }
+    return found;
+}
+
+// Orders the schemas so that each comes after the schemas it uses, apart from
+// back references. The generator declares a schema that is used before its
+// definition lazily, typed `any`; in this order only back references are.
+function orderSchemas(document) {
+    const schemas = document.components?.schemas ?? {};
+    const ordered = {};
+    const visiting = new Set();
+    const visit = (name) => {
+        if (name in ordered || visiting.has(name) || !(name in schemas)) return;
+        visiting.add(name);
+        for (const dependency of [...references(schemas[name])].toSorted())
+            visit(dependency);
+        visiting.delete(name);
+        ordered[name] = schemas[name];
+    };
+    for (const name of Object.keys(schemas).toSorted()) visit(name);
+    return {
+        ...document,
+        components: { ...document.components, schemas: ordered },
+    };
+}
+
 // @hey-api/openapi-ts generates code with the TypeScript compiler API, which
 // TypeScript 7 no longer ships. Give it the TypeScript 6 API package instead;
 // the project itself keeps using TypeScript 7.
@@ -155,9 +198,8 @@ try {
         .map((name) => [name, readYaml(join(options.input, name))]);
     if (files.length === 0)
         throw new Error(`No OpenAPI files found in ${options.input}.`);
-    const document = mergePatch(
-        mergeDocuments(files),
-        readYaml(options.overlay) ?? {},
+    const document = orderSchemas(
+        mergePatch(mergeDocuments(files), readYaml(options.overlay) ?? {}),
     );
     const code = (await generate(document))
         .replace(/\r\n/g, '\n')

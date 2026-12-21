@@ -4,9 +4,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    zArea,
     zArtist,
+    zBrowseOrSearchArtistsResponse,
+    zBrowseOrSearchReleasesResponse,
     zBrowseOrSearchReleaseGroupsResponse,
     zLabel,
+    zLookupUrlsByResourceResponse,
     zRecording,
     zRelease,
     zReleaseGroup,
@@ -100,13 +104,6 @@ test('a Release accepts the null values MusicBrainz gives unknown media, labels 
         language: null,
         script: null,
     });
-});
-
-test('a Release can be Expunged', () => {
-    assert.equal(
-        zRelease.parse({ title: 'Gone', status: 'Expunged' }).status,
-        'Expunged',
-    );
 });
 
 const artistCredit = [
@@ -214,5 +211,61 @@ test('an unrated release group has a null rating value', () => {
             rating: { value: null, 'votes-count': 0 },
         }).rating,
         { value: null, 'votes-count': 0 },
+    );
+});
+
+test('browse-or-search responses keep what a search response has', () => {
+    const search = (key: string, item: object) => ({
+        created: '2026-12-21T10:00:00.000Z',
+        count: 1,
+        offset: 0,
+        [key]: [{ ...item, score: 100 }],
+    });
+    const group = {
+        id: '0b5e4bd4-7f3c-4b0f-9d6e-2a7a1c3b5d6e',
+        title: 'Album',
+    };
+    const artist = { id: '1f8ac8ea-5a68-4bb8-a7ba-1e1c2a3f4b5c', name: 'RAYE' };
+    const release = {
+        id: 'c6f3d4b4-8a64-4bdc-9a11-6a1a2bcbf1f0',
+        title: 'Album',
+    };
+
+    for (const [schema, body] of [
+        [zBrowseOrSearchReleaseGroupsResponse, search('release-groups', group)],
+        [zBrowseOrSearchArtistsResponse, search('artists', artist)],
+        [zBrowseOrSearchReleasesResponse, search('releases', release)],
+    ] as const) {
+        assert.deepEqual(schema.parse(body), body);
+    }
+});
+
+test('a URL lookup by resource keeps a list of URLs', () => {
+    const list = {
+        'url-count': 1,
+        urls: [
+            {
+                id: '7f3c0b5e-4bd4-4b0f-9d6e-2a7a1c3b5d6e',
+                resource: 'https://example.com/',
+            },
+        ],
+    };
+    assert.deepEqual(zLookupUrlsByResourceResponse.parse(list), list);
+    assert.deepEqual(
+        zLookupUrlsByResourceResponse.parse(list.urls[0]),
+        list.urls[0],
+    );
+});
+
+test('types that MusicBrainz can add to accept values the files do not list', () => {
+    const added = 'A value added later';
+    assert.equal(zArtist.parse({ type: added }).type, added);
+    assert.equal(zArtist.parse({ gender: added }).gender, added);
+    assert.equal(zArea.parse({ type: added }).type, added);
+    assert.equal(zLabel.parse({ type: added }).type, added);
+    assert.equal(zRelease.parse({ status: added }).status, added);
+    assert.equal(
+        zReleaseGroup.parse({ 'primary-type': added })['primary-type'],
+        added,
     );
 });

@@ -31,11 +31,53 @@ paths:
                                 oneOf:
                                     - $ref: '#/components/schemas/BrowseReleaseGroupsResponse'
                                     - $ref: '#/components/schemas/SearchReleaseGroupsResponse'
+    /url:
+        get:
+            responses:
+                '200':
+                    # Ambiguous: a url-list matched the Url schema, which has
+                    # only optional properties, and lost its URLs. The list,
+                    # which always has `url-count` and `urls` when
+                    # `resource` is repeated (see the description of the
+                    # `resource` parameter), now comes first and requires them.
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required: [url-count, urls]
+                                      properties:
+                                          url-count:
+                                              type: integer
+                                          urls:
+                                              type: array
+                                              items:
+                                                  $ref: '#/components/schemas/Url'
+                                    - $ref: '#/components/schemas/Url'
 components:
     schemas:
+        # The browse and search responses below require their counts and lists.
+        # Without that, every property is optional, so a response of either
+        # kind matches the browse schema that a browse-or-search union tries
+        # first, which drops what the search response has. The MusicBrainz API
+        # docs show that browse responses always have `<entity>-count`,
+        # `<entity>-offset` and the list
+        # (https://musicbrainz.org/doc/MusicBrainz_API#Browse), and search
+        # responses `created`, `count`, `offset` and the list
+        # (https://musicbrainz.org/doc/MusicBrainz_API/Search).
+        BrowseArtistsResponse:
+            required: [artist-count, artist-offset, artists]
+        SearchArtistsResponse:
+            required: [created, count, offset, artists]
+        BrowseReleasesResponse:
+            required: [release-count, release-offset, releases]
+        SearchReleasesResponse:
+            required: [created, count, offset, releases]
         # Missing, as the /release-group response above.
         BrowseReleaseGroupsResponse:
             type: object
+            required:
+                [release-group-count, release-group-offset, release-groups]
             properties:
                 release-group-count:
                     type: integer
@@ -48,6 +90,7 @@ components:
         # Missing, as the /release-group response above.
         SearchReleaseGroupsResponse:
             type: object
+            required: [created, count, offset, release-groups]
             properties:
                 created:
                     type: string
@@ -64,20 +107,18 @@ components:
                             - $ref: '#/components/schemas/SearchScored'
         Release:
             properties:
-                # Incomplete enum. Picard's list of MusicBrainz attributes, generated
-                # from the MusicBrainz database, has the status Expunged
-                # (DB:release_status/name:038):
+                # Closed enum of an open list. The statuses, like the other
+                # types whose enums this overlay removes, are rows of a
+                # MusicBrainz database table that grows over time, so a closed
+                # list goes stale and rejects whole responses. This one already
+                # has: Picard's list of MusicBrainz attributes, generated from
+                # the database, has the status Expunged
+                # (DB:release_status/name:038), which the enum lacks:
                 # https://github.com/metabrainz/picard/blob/master/picard/const/attributes.py
+                # The server's own test data disagrees with both lists, too:
+                # https://github.com/metabrainz/musicbrainz-server/blob/master/t/sql/initial.sql
                 status:
-                    enum:
-                        - Official
-                        - Promotion
-                        - Bootleg
-                        - Pseudo-Release
-                        - Withdrawn
-                        - Expunged
-                        - Cancelled
-                        - null
+                    enum: null
                 # Wrong: not nullable. Release.pm gives `language` and `script` null
                 # when the Release has none.
                 text-representation:
@@ -180,6 +221,9 @@ components:
                     type: boolean
         Area:
             properties:
+                # Closed enum of an open list, as Release `status`.
+                type:
+                    enum: null
                 # Wrong: not nullable. Utils.pm serialize_type gives `type-id: null`
                 # to an Area without a type, as for every typed entity.
                 type-id:
@@ -189,6 +233,9 @@ components:
                         - type: 'null'
         ReleaseGroup:
             properties:
+                # Closed enum of an open list, as Release `status`.
+                primary-type:
+                    enum: null
                 # Untyped. ReleaseGroup.pm serializes it with Utils.pm
                 # serialize_artist_credit.
                 artist-credit:
@@ -222,6 +269,12 @@ components:
                         - 'null'
         Artist:
             properties:
+                # Closed enum of an open list, as Release `status`.
+                type:
+                    enum: null
+                # Closed enum of an open list, as Release `status`.
+                gender:
+                    enum: null
                 # Wrong: not nullable. Utils.pm serialize_type gives `type-id: null`
                 # to an Artist without a type.
                 type-id:
@@ -248,6 +301,9 @@ components:
                         - type: 'null'
         Label:
             properties:
+                # Closed enum of an open list, as Release `status`.
+                type:
+                    enum: null
                 # Wrong: not nullable. Label.pm gives `area: null` to a Label without
                 # one.
                 area:

@@ -19,13 +19,6 @@ export const zAlias = z.object({
 });
 
 /**
- * MusicBrainz Identifier (UUID v4) - the canonical primary key for every entity.
- */
-export const zMbid = z
-    .uuid()
-    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-
-/**
  * Begin/end dates and whether the entity has ended.
  */
 export const zLifeSpan = z.object({
@@ -34,10 +27,12 @@ export const zLifeSpan = z.object({
     ended: z.boolean().optional(),
 });
 
-export const zRating = z.object({
-    value: z.number().gte(0).lte(5).nullish(),
-    'votes-count': z.int().optional(),
-});
+/**
+ * MusicBrainz Identifier (UUID v4) - the canonical primary key for every entity.
+ */
+export const zMbid = z
+    .uuid()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
 /**
  * A geographic area (country, subdivision, city, etc.).
@@ -46,17 +41,7 @@ export const zArea = z.object({
     id: zMbid.optional(),
     name: z.string().optional(),
     'sort-name': z.string().optional(),
-    type: z
-        .enum([
-            'Country',
-            'Subdivision',
-            'County',
-            'Municipality',
-            'City',
-            'District',
-            'Island',
-        ])
-        .nullish(),
+    type: z.string().nullish(),
     'type-id': zMbid.nullish(),
     'iso-3166-1-codes': z.array(z.string()).optional(),
     'iso-3166-2-codes': z.array(z.string()).optional(),
@@ -65,16 +50,19 @@ export const zArea = z.object({
     'life-span': zLifeSpan.optional(),
 });
 
-/**
- * A scored search result wraps an entity with a relevance score.
- */
-export const zSearchScored = z.object({
-    score: z.int().gte(0).lte(100).optional(),
+export const zRating = z.object({
+    value: z.number().gte(0).lte(5).nullish(),
+    'votes-count': z.int().optional(),
 });
 
 export const zTag = z.object({
     name: z.string().optional(),
     count: z.int().optional(),
+});
+
+export const zError = z.object({
+    error: z.string().optional(),
+    help: z.string().optional(),
 });
 
 /**
@@ -84,19 +72,7 @@ export const zLabel = z.object({
     id: zMbid.optional(),
     name: z.string().optional(),
     'sort-name': z.string().optional(),
-    type: z
-        .enum([
-            'Imprint',
-            'Production',
-            'Original Production',
-            'Bootleg Production',
-            'Reissue Production',
-            'Distributor',
-            'Holding',
-            'Rights Society',
-            'Publisher',
-        ])
-        .nullish(),
+    type: z.string().nullish(),
     'type-id': z.string().nullish(),
     'label-code': z.int().nullish(),
     country: z.string().nullish(),
@@ -109,21 +85,16 @@ export const zLabel = z.object({
     rating: zRating.optional(),
 });
 
-export const zError = z.object({
-    error: z.string().optional(),
-    help: z.string().optional(),
-});
-
 export const zReleaseEvent = z.object({
     date: z.string().optional(),
     area: zArea.nullish(),
 });
 
-export const zSearchArtistsResponse = z.object({
-    created: z.iso.datetime().optional(),
-    count: z.int().optional(),
-    offset: z.int().optional(),
-    artists: z.array(z.lazy((): any => zArtist).and(zSearchScored)).optional(),
+/**
+ * A scored search result wraps an entity with a relevance score.
+ */
+export const zSearchScored = z.object({
+    score: z.int().gte(0).lte(100).optional(),
 });
 
 /**
@@ -133,11 +104,9 @@ export const zArtist = z.object({
     id: zMbid.optional(),
     name: z.string().optional(),
     'sort-name': z.string().optional(),
-    type: z
-        .enum(['Person', 'Group', 'Orchestra', 'Choir', 'Character', 'Other'])
-        .nullish(),
+    type: z.string().nullish(),
     'type-id': zMbid.nullish(),
-    gender: z.enum(['Male', 'Female', 'Other', 'Not applicable']).nullish(),
+    gender: z.string().nullish(),
     'gender-id': z.string().nullish(),
     country: z.string().nullish(),
     area: zArea.nullish(),
@@ -153,97 +122,16 @@ export const zArtist = z.object({
     relations: z.array(z.lazy((): any => zRelation)).optional(),
 });
 
-/**
- * A specific issue of a release-group, with packaging, label, country, and barcode.
- */
-export const zRelease = z.object({
-    id: zMbid.optional(),
-    title: z.string().optional(),
-    status: z
-        .enum([
-            'Official',
-            'Promotion',
-            'Bootleg',
-            'Pseudo-Release',
-            'Withdrawn',
-            'Expunged',
-            'Cancelled',
-        ])
-        .nullish(),
-    'status-id': z.string().nullish(),
-    quality: z.enum(['low', 'normal', 'high']).optional(),
-    packaging: z.string().nullish(),
-    'packaging-id': z.string().nullish(),
-    language: z.string().nullish(),
-    script: z.string().nullish(),
-    date: z.string().nullish(),
-    country: z.string().nullish(),
-    barcode: z.string().nullish(),
-    asin: z.string().nullish(),
-    disambiguation: z.string().optional(),
-    'artist-credit': z.array(z.lazy((): any => zArtistCredit)).optional(),
-    'release-group': z.lazy((): any => zReleaseGroup).optional(),
-    'label-info': z
-        .array(
-            z.object({
-                'catalog-number': z.string().nullish(),
-                label: zLabel.nullish(),
-            }),
-        )
-        .optional(),
-    media: z
-        .array(
-            z.object({
-                position: z.int().optional(),
-                format: z.string().nullish(),
-                'format-id': z.string().nullish(),
-                title: z.string().optional(),
-                'track-count': z.int().optional(),
-                tracks: z.array(z.lazy((): any => zTrack)).optional(),
-                discs: z
-                    .array(
-                        z.object({
-                            id: z.string().optional(),
-                            sectors: z.int().optional(),
-                            offsets: z.array(z.int()).optional(),
-                        }),
-                    )
-                    .optional(),
-                'track-offset': z.int().optional(),
-                pregap: z.lazy((): any => zTrack).optional(),
-                'data-tracks': z.array(z.lazy((): any => zTrack)).optional(),
-            }),
-        )
-        .optional(),
-    'cover-art-archive': z
-        .object({
-            artwork: z.boolean().optional(),
-            count: z.int().optional(),
-            front: z.boolean().optional(),
-            back: z.boolean().optional(),
-            darkened: z.boolean().optional(),
-        })
-        .optional(),
-    'text-representation': z
-        .object({
-            language: z.string().nullish(),
-            script: z.string().nullish(),
-        })
-        .optional(),
-    tags: z.array(zTag).optional(),
-    rating: zRating.optional(),
-    relations: z.array(z.lazy((): any => zRelation)).optional(),
-    'release-events': z.array(zReleaseEvent).optional(),
-    aliases: z.array(zAlias).optional(),
+export const zArtistCredit = z.object({
+    name: z.string().optional(),
+    joinphrase: z.string().optional(),
+    artist: zArtist.optional(),
 });
 
-/**
- * A URL linked to other MusicBrainz entities.
- */
-export const zUrl = z.object({
-    id: zMbid.optional(),
-    resource: z.url().optional(),
-    relations: z.array(z.lazy((): any => zRelation)).optional(),
+export const zBrowseArtistsResponse = z.object({
+    'artist-count': z.int(),
+    'artist-offset': z.int(),
+    artists: z.array(zArtist),
 });
 
 /**
@@ -252,18 +140,28 @@ export const zUrl = z.object({
 export const zReleaseGroup = z.object({
     id: zMbid.optional(),
     title: z.string().optional(),
-    'primary-type': z
-        .enum(['Album', 'Single', 'EP', 'Broadcast', 'Other'])
-        .nullish(),
+    'primary-type': z.string().nullish(),
     'primary-type-id': z.string().nullish(),
     'secondary-types': z.array(z.string()).optional(),
     'secondary-type-ids': z.array(z.string()).optional(),
     'first-release-date': z.string().optional(),
     disambiguation: z.string().optional(),
-    'artist-credit': z.array(z.lazy((): any => zArtistCredit)).optional(),
-    releases: z.array(zRelease).optional(),
+    'artist-credit': z.array(zArtistCredit).optional(),
+    releases: z.array(z.lazy((): any => zRelease)).optional(),
     tags: z.array(zTag).optional(),
     rating: zRating.optional(),
+});
+
+export const zBrowseReleaseGroupsResponse = z.object({
+    'release-group-count': z.int(),
+    'release-group-offset': z.int(),
+    'release-groups': z.array(zReleaseGroup),
+});
+
+export const zBrowseReleasesResponse = z.object({
+    'release-count': z.int(),
+    'release-offset': z.int(),
+    releases: z.array(z.lazy((): any => zRelease)),
 });
 
 /**
@@ -277,46 +175,20 @@ export const zRecording = z.object({
     disambiguation: z.string().optional(),
     'first-release-date': z.string().optional(),
     isrcs: z.array(z.string()).optional(),
-    'artist-credit': z.array(z.lazy((): any => zArtistCredit)).optional(),
-    releases: z.array(zRelease).optional(),
+    'artist-credit': z.array(zArtistCredit).optional(),
+    releases: z.array(z.lazy((): any => zRelease)).optional(),
     tags: z.array(zTag).optional(),
     rating: zRating.optional(),
     relations: z.array(z.lazy((): any => zRelation)).optional(),
 });
 
 /**
- * Typed relationship between two MusicBrainz entities.
+ * A URL linked to other MusicBrainz entities.
  */
-export const zRelation = z.object({
-    type: z.string().optional(),
-    'type-id': zMbid.optional(),
-    direction: z.enum(['forward', 'backward']).optional(),
-    'target-type': z.string().optional(),
-    'target-credit': z.string().nullish(),
-    attributes: z.array(z.string()).optional(),
-    artist: zArtist.optional(),
-    url: zUrl.optional(),
-    work: z.lazy((): any => zWork).optional(),
-    recording: zRecording.optional(),
-    begin: z.string().nullish(),
-    end: z.string().nullish(),
-    ended: z.boolean().optional(),
-});
-
-export const zTrack = z.object({
+export const zUrl = z.object({
     id: zMbid.optional(),
-    position: z.int().optional(),
-    number: z.string().optional(),
-    title: z.string().optional(),
-    length: z.int().nullish(),
-    'artist-credit': z.array(z.lazy((): any => zArtistCredit)).optional(),
-    recording: zRecording.optional(),
-});
-
-export const zBrowseArtistsResponse = z.object({
-    'artist-count': z.int().optional(),
-    'artist-offset': z.int().optional(),
-    artists: z.array(zArtist).optional(),
+    resource: z.url().optional(),
+    relations: z.array(z.lazy((): any => zRelation)).optional(),
 });
 
 /**
@@ -343,39 +215,131 @@ export const zWork = z.object({
     disambiguation: z.string().optional(),
     tags: z.array(zTag).optional(),
     rating: zRating.optional(),
+    relations: z.array(z.lazy((): any => zRelation)).optional(),
+});
+
+/**
+ * Typed relationship between two MusicBrainz entities.
+ */
+export const zRelation = z.object({
+    type: z.string().optional(),
+    'type-id': zMbid.optional(),
+    direction: z.enum(['forward', 'backward']).optional(),
+    'target-type': z.string().optional(),
+    'target-credit': z.string().nullish(),
+    attributes: z.array(z.string()).optional(),
+    artist: zArtist.optional(),
+    url: zUrl.optional(),
+    work: zWork.optional(),
+    recording: zRecording.optional(),
+    begin: z.string().nullish(),
+    end: z.string().nullish(),
+    ended: z.boolean().optional(),
+});
+
+export const zTrack = z.object({
+    id: zMbid.optional(),
+    position: z.int().optional(),
+    number: z.string().optional(),
+    title: z.string().optional(),
+    length: z.int().nullish(),
+    'artist-credit': z.array(zArtistCredit).optional(),
+    recording: zRecording.optional(),
+});
+
+/**
+ * A specific issue of a release-group, with packaging, label, country, and barcode.
+ */
+export const zRelease = z.object({
+    id: zMbid.optional(),
+    title: z.string().optional(),
+    status: z.string().nullish(),
+    'status-id': z.string().nullish(),
+    quality: z.enum(['low', 'normal', 'high']).optional(),
+    packaging: z.string().nullish(),
+    'packaging-id': z.string().nullish(),
+    language: z.string().nullish(),
+    script: z.string().nullish(),
+    date: z.string().nullish(),
+    country: z.string().nullish(),
+    barcode: z.string().nullish(),
+    asin: z.string().nullish(),
+    disambiguation: z.string().optional(),
+    'artist-credit': z.array(zArtistCredit).optional(),
+    'release-group': zReleaseGroup.optional(),
+    'label-info': z
+        .array(
+            z.object({
+                'catalog-number': z.string().nullish(),
+                label: zLabel.nullish(),
+            }),
+        )
+        .optional(),
+    media: z
+        .array(
+            z.object({
+                position: z.int().optional(),
+                format: z.string().nullish(),
+                'format-id': z.string().nullish(),
+                title: z.string().optional(),
+                'track-count': z.int().optional(),
+                tracks: z.array(zTrack).optional(),
+                discs: z
+                    .array(
+                        z.object({
+                            id: z.string().optional(),
+                            sectors: z.int().optional(),
+                            offsets: z.array(z.int()).optional(),
+                        }),
+                    )
+                    .optional(),
+                'track-offset': z.int().optional(),
+                pregap: zTrack.optional(),
+                'data-tracks': z.array(zTrack).optional(),
+            }),
+        )
+        .optional(),
+    'cover-art-archive': z
+        .object({
+            artwork: z.boolean().optional(),
+            count: z.int().optional(),
+            front: z.boolean().optional(),
+            back: z.boolean().optional(),
+            darkened: z.boolean().optional(),
+        })
+        .optional(),
+    'text-representation': z
+        .object({
+            language: z.string().nullish(),
+            script: z.string().nullish(),
+        })
+        .optional(),
+    tags: z.array(zTag).optional(),
+    rating: zRating.optional(),
     relations: z.array(zRelation).optional(),
+    'release-events': z.array(zReleaseEvent).optional(),
+    aliases: z.array(zAlias).optional(),
 });
 
-export const zSearchReleasesResponse = z.object({
-    created: z.iso.datetime().optional(),
-    count: z.int().optional(),
-    offset: z.int().optional(),
-    releases: z.array(zRelease.and(zSearchScored)).optional(),
-});
-
-export const zBrowseReleasesResponse = z.object({
-    'release-count': z.int().optional(),
-    'release-offset': z.int().optional(),
-    releases: z.array(zRelease).optional(),
-});
-
-export const zBrowseReleaseGroupsResponse = z.object({
-    'release-group-count': z.int().optional(),
-    'release-group-offset': z.int().optional(),
-    'release-groups': z.array(zReleaseGroup).optional(),
+export const zSearchArtistsResponse = z.object({
+    created: z.iso.datetime(),
+    count: z.int(),
+    offset: z.int(),
+    artists: z.array(zArtist.and(zSearchScored)),
 });
 
 export const zSearchReleaseGroupsResponse = z.object({
-    created: z.iso.datetime().optional(),
-    count: z.int().optional(),
-    offset: z.int().optional(),
-    'release-groups': z.array(zReleaseGroup.and(zSearchScored)).optional(),
+    created: z.iso.datetime(),
+    count: z.int(),
+    offset: z.int(),
+    'release-groups': z.array(zReleaseGroup.and(zSearchScored)),
 });
 
-export const zArtistCredit = z.object({
-    name: z.string().optional(),
-    joinphrase: z.string().optional(),
-    artist: zArtist.optional(),
+export const zSearchReleasesResponse = z.object({
+    created: z.iso.datetime(),
+    count: z.int(),
+    offset: z.int(),
+    releases: z.array(zRelease.and(zSearchScored)),
 });
 
 /**
@@ -582,9 +546,9 @@ export const zLookupUrlsByResourceQuery = z.object({
  * URL or url-list found
  */
 export const zLookupUrlsByResourceResponse = z.union([
-    zUrl,
     z.object({
-        'url-count': z.int().optional(),
-        urls: z.array(zUrl).optional(),
+        'url-count': z.int(),
+        urls: z.array(zUrl),
     }),
+    zUrl,
 ]);
