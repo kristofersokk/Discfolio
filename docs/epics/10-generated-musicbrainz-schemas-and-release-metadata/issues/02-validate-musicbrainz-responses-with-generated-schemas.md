@@ -59,3 +59,8 @@
   medium, a medium's format, secondary types) becoming unknown and logged by path, and a
   Release Group lookup without `artist-credit` and an Artist lookup
   without `relations` failing with 502 and an error log.
+- `tests/browser.test.ts` "refresh is explicit and preserves collector
+  corrections" failed once here, unrelated to this ticket: after a reload it
+  checked that the hero artwork had loaded as soon as the image was visible.
+  It now waits for the image to load or fail before the same assertion; the
+  unchanged test passed two runs in a row alone.

@@ -134,6 +134,18 @@ async function visible(
     return locator;
 }
 
+// A visible image may still be loading; wait until it has loaded or failed.
+async function settleImage(image: Locator): Promise<void> {
+    await image.evaluate(
+        (element: HTMLImageElement) =>
+            element.complete ||
+            new Promise((settled) => {
+                element.addEventListener('load', settled, { once: true });
+                element.addEventListener('error', settled, { once: true });
+            }),
+    );
+}
+
 async function openAlbumActions(page: Page) {
     await page.getByLabel('Album actions').click();
 }
@@ -3442,6 +3454,7 @@ test(
                     );
                     await page.reload();
                     await heroArtwork.waitFor();
+                    await settleImage(heroArtwork);
                     assert.equal(
                         await heroArtwork.evaluate(
                             (image: HTMLImageElement) =>
@@ -3452,6 +3465,7 @@ test(
                     await page.goto(base + '/wishlist');
                     await page.goto(base + '/albums/' + albumId);
                     await heroArtwork.waitFor();
+                    await settleImage(heroArtwork);
                     assert.equal(
                         await heroArtwork.evaluate(
                             (image: HTMLImageElement) =>
