@@ -1039,9 +1039,14 @@ test(
                     artistDiscographyOffsets.length,
                     completedPageRequestCount,
                 );
-                await page
-                    .getByRole('list', { name: 'Discography' })
-                    .getByRole('link', { name: /Earlier collaboration/u })
+                // Click the artwork, which is in view at the restored position.
+                // Clicking the card's link scrolls its centre, below the
+                // viewport, into view first, so the page would remember a
+                // different position.
+                await albums
+                    .getByRole('listitem')
+                    .filter({ hasText: 'Earlier collaboration' })
+                    .locator('.album-art')
                     .click();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })

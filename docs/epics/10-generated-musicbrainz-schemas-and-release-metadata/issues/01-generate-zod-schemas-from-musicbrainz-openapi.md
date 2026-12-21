@@ -87,3 +87,8 @@
   `docs/development.md` has a "MusicBrainz schemas" section, and
   `docs/conventions.md` asks for corrections in the overlay.
 - The MusicBrainz client is unchanged.
+- `tests/artist-browser.test.ts` failed in two of three runs here, unrelated
+  to this ticket: its second visit clicked the card's link, whose centre was
+  below the 300-pixel viewport, so Playwright scrolled 181 pixels before the
+  click and the page remembered that position. It now clicks the artwork, as
+  the first visit does, and passed four runs in a row.
