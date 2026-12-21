@@ -71,5 +71,12 @@
     "allowScripts": {
         "better-sqlite3@13.2.0": true,
         "esbuild@0.28.2": true
+    },
+    "overrides": {
+        "@hey-api/openapi-ts": {
+            "cross-spawn": "^7.1.2",
+            "js-yaml": "^4.3.3",
+            "semver": "^7.8.6"
+        }
     }
 }
