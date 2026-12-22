@@ -158,11 +158,10 @@ test(
             const cdp = await cachePage.context().newCDPSession(cachePage);
             await cdp.send('Network.enable');
             const cacheHits: boolean[] = [];
+            // Only the Album artwork: the Edition cards' artwork can load for
+            // the first time after the reload, so it cannot be cached yet.
             cdp.on('Network.responseReceived', ({ response }) => {
-                if (
-                    response.url.includes('/artwork?') &&
-                    response.url.includes('v=')
-                )
+                if (response.url.includes(`/api/albums/${id}/artwork?v=`))
                     cacheHits.push(Boolean(response.fromDiskCache));
             });
             await cachePage.goto(`${base}/albums/${id}`);
