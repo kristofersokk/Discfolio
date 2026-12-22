@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 10 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Edition is a stored entity belonging to an Album; derivation runs on Release discovery and catalog refresh, never on page render alone.
 - [ ] Standard edition: the group with the earliest Official Release by date; on a tie, or with no dated Official Release, the group with the most Releases. If no Release has a fingerprint, there is only an Unknown edition.

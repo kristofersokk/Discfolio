@@ -1,6 +1,6 @@
 # 11: Derived Editions
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
