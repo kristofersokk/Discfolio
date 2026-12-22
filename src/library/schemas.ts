@@ -38,6 +38,7 @@ export const unknownEditionName = 'Unknown edition';
 type OrderedEdition = {
     kind: EditionKind;
     name: string;
+    correctedName?: string | null | undefined;
     trackCount?: number | null | undefined;
 };
 
@@ -50,7 +51,8 @@ const kindOrder: Record<EditionKind, number> = {
 
 /**
  * Orders Editions as Standard, named Editions alphabetically, Expanded
- * editions by track count, then Unknown.
+ * editions by track count, then Unknown. A renamed Edition keeps its
+ * derived kind and sorts by its new name.
  */
 export function compareEditions(a: OrderedEdition, b: OrderedEdition): number {
     return (
@@ -58,17 +60,32 @@ export function compareEditions(a: OrderedEdition, b: OrderedEdition): number {
         (a.kind === 'expanded'
             ? (a.trackCount ?? 0) - (b.trackCount ?? 0)
             : 0) ||
-        a.name.localeCompare(b.name, 'en', { numeric: true })
+        editionDisplayName(a).localeCompare(editionDisplayName(b), 'en', {
+            numeric: true,
+        })
     );
+}
+
+/** The name an Edition shows: the collector's, else the derived one. */
+export function editionDisplayName(edition: {
+    name: string;
+    correctedName?: string | null | undefined;
+}): string {
+    return edition.correctedName ?? edition.name;
 }
 
 export const editionSchema = z.object({
     id: z.uuid(),
     kind: editionKindSchema,
+    /** The shown name: the collector's rename, else the derived name. */
     name: z.string(),
+    /** The derived name; differs from `name` when the Edition was renamed. */
+    derivedName: z.string(),
     /** The Formats the Edition's Releases come in. */
     formats: z.array(ownedFormatSchema),
     releaseIds: z.array(z.uuid()),
+    /** The Releases a collector moved into this Edition. */
+    movedReleaseIds: z.array(z.uuid()),
 });
 export type Edition = z.infer<typeof editionSchema>;
 
@@ -240,6 +257,8 @@ export const editionSelectionsResponseSchema = z.object({
             id: z.uuid(),
             kind: editionKindSchema,
             name: z.string(),
+            /** The derived name; differs from `name` after a rename. */
+            derivedName: z.string(),
             /** The Formats the Edition's Releases come in. */
             formats: z.array(ownedFormatSchema),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
@@ -285,6 +304,8 @@ export const catalogReleaseSchema = z.object({
     quality: releaseQualitySchema.nullable().catch(null),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
+    /** Whether a collector moved the Release to its Edition. */
+    editionMoved: z.boolean().default(false),
     metadataSources: metadataProvenanceSchema.optional(),
     metadataValues: metadataValuesSchema.optional(),
     sourceIds: sourceIdentifiersSchema.optional(),
@@ -297,6 +318,18 @@ export const catalogReleasePageSchema = z.object({
     incomplete: z.boolean().default(false),
     fresh: z.boolean().default(false),
     discoveryToken: z.uuid().nullable().optional(),
+});
+
+/** A Release move: the Edition a collector puts a Release in. */
+export const releaseMoveSchema = z.object({ editionId: z.uuid() });
+
+/** An Edition rename: the collector's name for it. */
+export const editionRenameSchema = z.object({
+    name: z
+        .string()
+        .trim()
+        .min(1, 'Enter a name for the Edition.')
+        .max(100, 'Use at most 100 characters for the Edition name.'),
 });
 
 export const editionsResponseSchema = z.object({

@@ -11,10 +11,17 @@ import {
     AlbumRefreshProgressEntity,
     CatalogReleaseEntity,
     EditionEntity,
+    ReleaseMoveEntity,
 } from '@/db/entities';
+import type { EntityManager } from '@mikro-orm/sqlite';
 import { deriveEditions } from './edition-derivation.ts';
 import { editionFormats } from './selections.ts';
-import { compareEditions, type Edition, type OwnedFormat } from './schemas.ts';
+import {
+    compareEditions,
+    editionDisplayName,
+    type Edition,
+    type OwnedFormat,
+} from './schemas.ts';
 import type { AlbumDetail } from '@/catalog/musicbrainz';
 import {
     albumDisplayedProvenance,
@@ -41,8 +48,20 @@ function releaseFormatDescriptions(metadataValues: MetadataValues): string[] {
         : [];
 }
 
+/** The IDs of the Album's Releases that a collector moved. */
+async function movedReleaseIds(
+    em: EntityManager,
+    albumId: string,
+): Promise<Set<string>> {
+    const moves = await em
+        .getRepository(ReleaseMoveEntity)
+        .find({ edition: { album: albumId } });
+    return new Set(moves.map((move) => move.release.id));
+}
+
 function catalogReleaseResult(
     release: InferEntity<typeof CatalogReleaseEntity>,
+    moved: ReadonlySet<string>,
 ): CatalogReleaseWithAssociation {
     return {
         id: release.id,
@@ -67,6 +86,7 @@ function catalogReleaseResult(
         quality: releaseQuality(release.quality),
         uncertain: release.uncertain ?? true,
         editionId: release.edition?.id ?? null,
+        editionMoved: moved.has(release.id),
         metadataValues: release.metadataValues,
         sourceIds: release.sourceIds,
         metadataSources: releaseDisplayedProvenance(release),
@@ -98,6 +118,7 @@ export async function listEditions(id: string): Promise<{
         const releases = await em
             .getRepository(CatalogReleaseEntity)
             .find({ album: id }, { orderBy: { id: 'asc' } });
+        const moved = await movedReleaseIds(em, id);
         return {
             album: album
                 ? {
@@ -115,10 +136,18 @@ export async function listEditions(id: string): Promise<{
             editions: editions.toSorted(compareEditions).map((edition) => ({
                 id: edition.id,
                 kind: edition.kind,
-                name: edition.name,
+                name: editionDisplayName(edition),
+                derivedName: edition.name,
                 formats: editionFormats(releases, edition.id),
                 releaseIds: releases
                     .filter((release) => release.edition?.id === edition.id)
+                    .map((release) => release.id),
+                movedReleaseIds: releases
+                    .filter(
+                        (release) =>
+                            release.edition?.id === edition.id &&
+                            moved.has(release.id),
+                    )
                     .map((release) => release.id),
             })),
         };
@@ -127,6 +156,7 @@ export async function listEditions(id: string): Promise<{
 
 export type CatalogReleaseWithAssociation = CatalogRelease & {
     editionId: string | null;
+    editionMoved: boolean;
 };
 
 export async function listCatalogReleases(
@@ -302,8 +332,11 @@ export async function listCatalogReleases(
             }
             await em.flush();
             await deriveEditions(em, album);
+            const moved = await movedReleaseIds(em, albumId);
             return {
-                releases: pageReleases.map(catalogReleaseResult),
+                releases: pageReleases.map((release) =>
+                    catalogReleaseResult(release, moved),
+                ),
                 nextOffset: page.nextOffset,
                 incomplete: page.releases.some(
                     (release) => !release.formatsKnown || !release.title.trim(),
@@ -329,10 +362,105 @@ export async function listCachedCatalogReleases(
                 { album: albumId },
                 { orderBy: { title: 'asc' }, limit: 25, offset },
             );
+        const moved = await movedReleaseIds(em, albumId);
         return {
-            releases: stored.map(catalogReleaseResult),
+            releases: stored.map((release) =>
+                catalogReleaseResult(release, moved),
+            ),
             nextOffset: stored.length === 25 ? offset + 25 : null,
             incomplete: true,
         };
     });
+}
+
+/** The Album and Edition a correction names, or a 404 or 409 LibraryError. */
+async function correctionTarget(
+    em: EntityManager,
+    albumId: string,
+    editionId: string,
+) {
+    const album = await em.getRepository(AlbumEntity).findOne({ id: albumId });
+    if (!album) throw new LibraryError('Album not found.', 404);
+    const edition = await em
+        .getRepository(EditionEntity)
+        .findOne({ id: editionId, album: albumId });
+    if (!edition)
+        throw new LibraryError(
+            'This Edition changed. Please reload and try again.',
+            409,
+        );
+    return { album, edition };
+}
+
+/**
+ * Moves a Release to another Edition of its Album, or with `editionId`
+ * null undoes the move, and derives the Editions again (ADR 0002).
+ */
+export async function moveRelease(
+    albumId: string,
+    releaseId: string,
+    editionId: string | null,
+): Promise<Awaited<ReturnType<typeof listEditions>>> {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const release = await em
+                .getRepository(CatalogReleaseEntity)
+                .findOne({ id: releaseId, album: albumId });
+            if (!release) throw new LibraryError('Release not found.', 404);
+            const moves = em.getRepository(ReleaseMoveEntity);
+            const existing = await moves.findOne({ release: releaseId });
+            let album = release.album;
+            if (editionId === null) {
+                if (existing) em.remove(existing);
+            } else {
+                const target = await correctionTarget(em, albumId, editionId);
+                album = target.album;
+                if (existing) existing.edition = target.edition;
+                else
+                    em.persist(
+                        moves.create({ release, edition: target.edition }),
+                    );
+            }
+            await em.flush();
+            await deriveEditions(em, album);
+        }),
+    );
+    return listEditions(albumId);
+}
+
+/**
+ * Renames an Edition, or with `name` null undoes the rename. The derived
+ * name stays stored apart, so derivation and identity keep using it. A
+ * name equal to the derived one removes the rename; one another Edition
+ * of the Album already shows is refused.
+ */
+export async function renameEdition(
+    albumId: string,
+    editionId: string,
+    name: string | null,
+): Promise<Awaited<ReturnType<typeof listEditions>>> {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const { edition } = await correctionTarget(em, albumId, editionId);
+            if (name !== null) {
+                const others = await em
+                    .getRepository(EditionEntity)
+                    .find({ album: albumId, id: { $ne: editionId } });
+                const taken = others.find(
+                    (other) =>
+                        editionDisplayName(other).toLocaleLowerCase('en') ===
+                        name.toLocaleLowerCase('en'),
+                );
+                if (taken)
+                    throw new LibraryError(
+                        `Another Edition is already called ${editionDisplayName(taken)}. Choose a different name.`,
+                        400,
+                    );
+            }
+            edition.correctedName =
+                name === null || name === edition.name ? null : name;
+            await em.flush();
+        }),
+    );
+    return listEditions(albumId);
 }

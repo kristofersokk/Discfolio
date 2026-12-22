@@ -23,7 +23,13 @@ most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
 Releases, such as the Unknown edition a selection created before discovery. An Edition that no
-Release, Copy or wish uses is removed. Removing an Album's
+Release, Copy or wish uses is removed. Collector corrections are stored apart
+from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
+an Edition's nullable `corrected_name` wins over its derived `name`, and a
+`release_moves` row puts a Release in another Edition of its Album. Moves
+are applied after every derivation and do not count when matching groups to
+stored Editions; a move to the Edition the Release is derived into is
+removed. Deleting the correction restores the derived result. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 
 Owned Copies and Wishlist selections always refer to an Edition and may also

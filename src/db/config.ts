@@ -12,6 +12,7 @@ import {
     CopyEntity,
     EditionEntity,
     ReleaseDiscoveryEntity,
+    ReleaseMoveEntity,
     SavedAlbumEligibilityEntity,
     WishlistSelectionEntity,
 } from './entities.ts';
@@ -44,6 +45,7 @@ export function createDatabaseConfig(
             ReleaseDiscoveryEntity,
             CatalogReleaseEntity,
             EditionEntity,
+            ReleaseMoveEntity,
             CopyEntity,
             WishlistSelectionEntity,
             CachedArtworkEntity,

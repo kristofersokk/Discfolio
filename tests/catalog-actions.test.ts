@@ -29,6 +29,7 @@ const release = (id: string, editionId: string | null, uncertain = false) => ({
     quality: null,
     uncertain,
     editionId,
+    editionMoved: false,
 });
 
 test('Album refresh actions remain separately named and membership-aware', () => {

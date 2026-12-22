@@ -366,7 +366,8 @@ test(
                 .waitFor();
             assert.deepEqual(
                 await page.getByRole('menuitem').allTextContents(),
-                ['View metadata'],
+                // TEMPORARY (ticket 11/03): candidate A adds the move item.
+                ['Move to another Edition…', 'View metadata'],
             );
             await page.keyboard.press('Escape');
             const albumActions = page.getByRole('button', {

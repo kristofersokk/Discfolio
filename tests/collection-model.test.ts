@@ -195,6 +195,14 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             'kind',
             'name',
             'track_count',
+            'corrected_name',
+        ]);
+        const moveColumns = await connection.execute(
+            'pragma table_info(release_moves)',
+        );
+        assert.deepEqual(columnNames(moveColumns), [
+            'release_id',
+            'edition_id',
         ]);
         const copyColumns = await connection.execute(
             'pragma table_info(copies)',

@@ -18,12 +18,15 @@ export function EditionFormatLine({ formats }: { formats: OwnedFormat[] }) {
 
 /**
  * The Edition of a Release as the first chip of its details, in the brand
- * color; dashed for the Unknown edition.
+ * color; dashed for the Unknown edition. `moved` (TEMPORARY candidate A of
+ * ticket 11/03) says the collector moved the Release there.
  */
 export function ReleaseEditionChip({
     edition,
+    moved = false,
 }: {
     edition: Pick<Edition, 'kind' | 'name'> | undefined;
+    moved?: boolean;
 }) {
     if (!edition) return null;
     return (
@@ -50,6 +53,11 @@ export function ReleaseEditionChip({
             </svg>
             <span className='sr-only'>Edition: </span>
             {edition.name}
+            {moved && (
+                <span className='text-xs opacity-80'>
+                    · moved<span className='sr-only'> by you</span>
+                </span>
+            )}
         </li>
     );
 }

@@ -5,6 +5,7 @@ import {
     CatalogReleaseEntity,
     CopyEntity,
     EditionEntity,
+    ReleaseMoveEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
 import { countryName } from './release-region.ts';
@@ -289,7 +290,8 @@ function groupReleases(releases: Release[]): Group[] {
 
 /**
  * Matches each group to the stored Edition it shares the most member
- * Releases with, so the Edition keeps its identity. A group that shares
+ * Releases with, so the Edition keeps its identity. Moved Releases are not
+ * counted: their stored Edition is the collector's, not a derived one. A group that shares
  * none takes a stored Edition of its kind and name; a Standard or Unknown
  * group takes one of its kind, so an Album never has two of those; any
  * group otherwise takes a stored Unknown edition without Releases, such as
@@ -301,11 +303,14 @@ function matchStoredEditions(
     groups: Group[],
     stored: Edition[],
     releases: Release[],
+    moved: ReadonlySet<string>,
 ): Map<Group, Edition> {
     const pairs = groups.flatMap((group) =>
         stored.flatMap((edition) => {
             const shared = group.releases.filter(
-                (release) => release.edition?.id === edition.id,
+                (release) =>
+                    !moved.has(release.id) &&
+                    release.edition?.id === edition.id,
             ).length;
             return shared ? [{ group, edition, shared }] : [];
         }),
@@ -348,10 +353,14 @@ function matchStoredEditions(
 /**
  * Derives the Album's Editions from its stored Releases (ADR 0005). Each
  * group keeps the identity of the stored Edition it shares the most
- * Releases with; a group without one creates an Edition. Copies and wishes
- * naming a Release follow it to its Edition. A stored Edition left without
- * Releases is kept while a Copy or wish references it, and removed
- * otherwise. Runs on Release discovery and catalog refresh only.
+ * Releases with; a group without one creates an Edition. The collector's
+ * Release moves are applied after that and win (ADR 0002); a move to the
+ * Edition the Release is derived into is removed, as it corrects nothing.
+ * Renames are kept on the Edition apart from its derived name, so they
+ * play no part here. Copies and wishes naming a Release follow it to its
+ * Edition. A stored Edition left without Releases is kept while a Copy or
+ * wish references it, and removed otherwise. Runs on Release discovery,
+ * catalog refresh and correction changes, never on render.
  */
 export async function deriveEditions(
     em: EntityManager,
@@ -359,11 +368,28 @@ export async function deriveEditions(
 ): Promise<void> {
     const releases = await em.find(CatalogReleaseEntity, { album });
     const stored = await em.find(EditionEntity, { album });
+    const moves = new Map(
+        (await em.find(ReleaseMoveEntity, { edition: { album } })).map(
+            (move) => [move.release.id, move],
+        ),
+    );
     const groups = groupReleases(releases);
-    const matched = matchStoredEditions(groups, stored, releases);
-    const current = new Set<string>();
+    const matched = matchStoredEditions(
+        groups,
+        stored,
+        releases,
+        new Set(moves.keys()),
+    );
     for (const group of groups) {
         let edition = matched.get(group);
+        const kept = group.releases.filter(
+            (release) =>
+                !moves.has(release.id) ||
+                (edition !== undefined &&
+                    moves.get(release.id)!.edition.id === edition.id),
+        );
+        // Every Release of this group was moved elsewhere.
+        if (!edition && kept.length === 0) continue;
         if (!edition) {
             edition = em.create(EditionEntity, {
                 id: randomUUID(),
@@ -376,16 +402,30 @@ export async function deriveEditions(
         edition.kind = group.kind;
         edition.name = group.name;
         edition.trackCount = group.trackCount;
-        current.add(edition.id);
-        for (const release of group.releases) release.edition = edition;
+        for (const release of kept) {
+            release.edition = edition;
+            const move = moves.get(release.id);
+            if (move) {
+                em.remove(move);
+                moves.delete(release.id);
+            }
+        }
     }
+    const byId = new Map(releases.map((release) => [release.id, release]));
+    for (const move of moves.values()) {
+        const release = byId.get(move.release.id);
+        if (release) release.edition = move.edition;
+    }
+    const current = new Set(
+        releases.flatMap((release) =>
+            release.edition ? [release.edition.id] : [],
+        ),
+    );
     album.catalogFormats = [
         ...new Set(
-            groups
-                .filter((group) => group.kind === 'standard')
-                .flatMap((group) =>
-                    group.releases.flatMap((release) => release.formats),
-                ),
+            releases
+                .filter((release) => release.edition?.kind === 'standard')
+                .flatMap((release) => release.formats),
         ),
     ];
 

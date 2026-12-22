@@ -17,13 +17,18 @@ import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
 import { EditionSelections } from './edition-selections';
 import { useToasts } from '@/app/toasts';
+import type { CorrectionView } from './correction-view';
+import { EditionCorrections } from './edition-corrections';
 
 export function AlbumDetail({
     id,
     returnTo,
+    correctionView = 'a',
 }: {
     id: string;
     returnTo: string;
+    /** TEMPORARY (ticket 11/03): which correction candidate to show. */
+    correctionView?: CorrectionView;
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
@@ -44,6 +49,11 @@ export function AlbumDetail({
         () => setArtworkRevision((value) => value + 1),
         [],
     );
+    // A correction returns the Editions it produced.
+    const corrected = useCallback((updated: Edition[]) => {
+        setEditions(updated);
+        setEditionRevision((value) => value + 1);
+    }, []);
     // Release discovery derives the Album's Editions again.
     const releasesDiscovered = useCallback(() => {
         artworkChanged();
@@ -235,7 +245,12 @@ export function AlbumDetail({
                 <span>Back</span>
             </Link>
             {album ? (
-                <>
+                <EditionCorrections
+                    albumId={id}
+                    view={correctionView}
+                    editions={editions}
+                    onEditions={corrected}
+                >
                     <EditionSelections
                         album={album}
                         catalogReleases={releases}
@@ -265,7 +280,7 @@ export function AlbumDetail({
                         refreshRequest={releaseRefreshRequest}
                         onBusyChange={setReleasesRefreshing}
                     />
-                </>
+                </EditionCorrections>
             ) : error ? (
                 <div className='search-status' role='alert'>
                     <p>{error}</p>

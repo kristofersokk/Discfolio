@@ -13,6 +13,7 @@ import {
 import { newSavedAlbumData } from './metadata.ts';
 import {
     compareEditions,
+    editionDisplayName,
     ownedFormatSchema,
     ownedFormats,
     unknownEditionName,
@@ -98,7 +99,8 @@ export async function listEditionSelections(albumId: string) {
                 return {
                     id: edition.id,
                     kind: edition.kind,
-                    name: edition.name,
+                    name: editionDisplayName(edition),
+                    derivedName: edition.name,
                     formats: editionFormats(releases, edition.id),
                     libraryFormats: owned.length
                         ? [
@@ -213,11 +215,12 @@ export async function listSelectedAlbums(
                     formats: [],
                     dateAdded: row.dateAdded ?? null,
                     ...(list === 'library' ? { hasUnknownFormat: false } : {}),
-                    ...(row.edition.kind === 'standard'
+                    ...(row.edition.kind === 'standard' &&
+                    !row.edition.correctedName
                         ? {}
                         : {
                               editionId: row.edition.id,
-                              editionName: row.edition.name,
+                              editionName: editionDisplayName(row.edition),
                           }),
                 };
                 grouped.set(key, entry);

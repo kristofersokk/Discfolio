@@ -109,8 +109,32 @@ export const EditionEntity = defineEntity({
         kind: p.string().$type<EditionKind>(),
         /** The derived name, such as "Deluxe edition (18 tracks)". */
         name: p.string(),
+        /** The collector's name for the Edition, which wins over `name`. */
+        correctedName: p.string().nullable(),
         /** The number of recordings on its tracklist; null for Unknown. */
         trackCount: p.integer().nullable(),
+    },
+});
+
+/**
+ * A collector's correction that moves a Release to another Edition than
+ * the derived one (ADR 0002). Applied after every derivation.
+ */
+export const ReleaseMoveEntity = defineEntity({
+    name: 'ReleaseMove',
+    tableName: 'release_moves',
+    properties: {
+        release: () =>
+            p
+                .oneToOne(CatalogReleaseEntity)
+                .primary()
+                .deleteRule('cascade')
+                .updateRule('cascade'),
+        edition: () =>
+            p
+                .manyToOne(EditionEntity)
+                .deleteRule('cascade')
+                .updateRule('cascade'),
     },
 });
 

@@ -22,6 +22,16 @@ import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { EditionFormatLine } from './edition-labels';
 import {
+    CorrectedBadge,
+    EditEditionsNotice,
+    EditEditionsToggle,
+    EditionNameField,
+    EditionRenameMenuItems,
+    InlineEditionName,
+    RenameEditionDialog,
+    useCorrections,
+} from './edition-corrections';
+import {
     metadataValuesWithFallback,
     type MetadataValues,
 } from '@/library/metadata';
@@ -150,6 +160,11 @@ export function EditionSelections({
     const dialogTrigger = useRef<HTMLElement | null>(null);
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
+    const corrections = useCorrections();
+    const [renaming, setRenaming] = useState<string | null>(null);
+    const renamingEdition = corrections.editions.find(
+        (edition) => edition.id === renaming,
+    );
     const scopedDraft = draft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
@@ -750,7 +765,27 @@ export function EditionSelections({
             >
                 <div className='edition-section-heading'>
                     <h2>Editions</h2>
+                    {/* TEMPORARY (ticket 11/03): candidate C's mode. */}
+                    {corrections.view === 'c' &&
+                        corrections.editions.length > 0 && (
+                            <EditEditionsToggle />
+                        )}
                 </div>
+                {corrections.view === 'c' && <EditEditionsNotice />}
+                {renamingEdition && (
+                    <RenameEditionDialog
+                        edition={renamingEdition}
+                        open
+                        onOpenChange={(next) => {
+                            if (!next) setRenaming(null);
+                        }}
+                        finalFocus={() =>
+                            editionMenuTriggers.current.get(
+                                renamingEdition.id,
+                            ) ?? null
+                        }
+                    />
+                )}
                 <div className='edition-cards'>
                     {makeDraft('library', editions).map((item) => {
                         const key = item.editionId ?? 'unknown';
@@ -770,6 +805,12 @@ export function EditionSelections({
                         const selected = editions.find(
                             (entry) => entry.id === item.editionId,
                         );
+                        const correctable = corrections.editions.find(
+                            (entry) => entry.id === item.editionId,
+                        );
+                        const renamed =
+                            !!selected &&
+                            selected.name !== selected.derivedName;
                         return (
                             <article
                                 key={key}
@@ -781,7 +822,35 @@ export function EditionSelections({
                                     revision={releaseRevision}
                                 />
                                 <div className='edition-card-text flex flex-col gap-1'>
-                                    <h3>{item.name}</h3>
+                                    {correctable && corrections.view === 'b' ? (
+                                        <InlineEditionName
+                                            edition={correctable}
+                                        />
+                                    ) : correctable &&
+                                      corrections.view === 'c' &&
+                                      corrections.editing ? (
+                                        <EditionNameField
+                                            edition={correctable}
+                                        />
+                                    ) : (
+                                        <h3>{item.name}</h3>
+                                    )}
+                                    {renamed && corrections.view === 'a' && (
+                                        <p className='m-0 text-sm text-muted-foreground'>
+                                            Renamed by you · derived name:{' '}
+                                            {selected.derivedName}
+                                        </p>
+                                    )}
+                                    {renamed &&
+                                        corrections.view === 'c' &&
+                                        !corrections.editing && (
+                                            <span
+                                                className='self-start'
+                                                title={`Derived name: ${selected.derivedName}`}
+                                            >
+                                                <CorrectedBadge label='Renamed' />
+                                            </span>
+                                        )}
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
@@ -875,6 +944,17 @@ export function EditionSelections({
                                         >
                                             View metadata
                                         </Menu.Item>
+                                        {correctable &&
+                                            corrections.view === 'a' && (
+                                                <EditionRenameMenuItems
+                                                    edition={correctable}
+                                                    onOpenDialog={() =>
+                                                        setRenaming(
+                                                            correctable.id,
+                                                        )
+                                                    }
+                                                />
+                                            )}
                                         <Menu.Item
                                             className='collection-menu-item'
                                             disabled={

@@ -84,12 +84,24 @@ export class Migration001CreateSchema extends Migration {
                 \`kind\` text not null,
                 \`name\` text not null,
                 \`track_count\` integer null,
+                \`corrected_name\` text null,
                 check (\`kind\` in ('standard', 'named', 'expanded', 'unknown')),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade
             );`,
         );
         this.addSql(
             `create index \`editions_album_id_index\` on \`editions\` (\`album_id\`);`,
+        );
+        this.addSql(
+            `create table \`release_moves\` (
+                \`release_id\` text not null primary key,
+                \`edition_id\` text not null,
+                foreign key (\`release_id\`) references \`catalog_releases\` (\`id\`) on update cascade on delete cascade,
+                foreign key (\`edition_id\`) references \`editions\` (\`id\`) on update cascade on delete cascade
+            );`,
+        );
+        this.addSql(
+            `create index \`release_moves_edition_id_index\` on \`release_moves\` (\`edition_id\`);`,
         );
         this.addSql(
             `create table \`copies\` (
@@ -181,6 +193,7 @@ export class Migration001CreateSchema extends Migration {
         this.addSql('drop table `release_discovery`;');
         this.addSql('drop table `wishlist_selections`;');
         this.addSql('drop table `copies`;');
+        this.addSql('drop table `release_moves`;');
         this.addSql('drop table `editions`;');
         this.addSql('drop table `album_refresh_progress`;');
         this.addSql('drop table `saved_album_eligibility`;');

@@ -1,7 +1,7 @@
 'use client';
 
 import { Tabs } from '@base-ui/react/tabs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     catalogReleasePageSchema,
     formatLabels,
@@ -25,6 +25,15 @@ import {
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import { ReleaseEditionChip } from './edition-labels';
+import {
+    CorrectedBadge,
+    EditEditionsToggle,
+    InlineReleaseEditionChip,
+    MoveReleaseDialog,
+    ReleaseEditionField,
+    ReleaseMoveMenuItems,
+    useCorrections,
+} from './edition-corrections';
 import {
     ReleaseDetailChips,
     ReleaseDisambiguation,
@@ -107,7 +116,30 @@ export function CatalogReleases({
     const discoveryPartial = useRef(false);
     const discoveryToken = useRef<string | null>(null);
     const releasesRef = useListAnimation<HTMLDivElement>();
-    const visibleReleases = filterAndSortReleases(releases, {
+    const corrections = useCorrections();
+    const [moving, setMoving] = useState<CatalogRelease | null>(null);
+    const menuTriggers = useRef(new Map<string, HTMLButtonElement>());
+    // A correction changes the Editions without reloading the Releases, so
+    // each Release takes its Edition from them.
+    const placed = useMemo(
+        () =>
+            releases.map((release) => {
+                const edition = editions.find((item) =>
+                    item.releaseIds.includes(release.id),
+                );
+                return edition
+                    ? {
+                          ...release,
+                          editionId: edition.id,
+                          editionMoved: edition.movedReleaseIds.includes(
+                              release.id,
+                          ),
+                      }
+                    : release;
+            }),
+        [editions, releases],
+    );
+    const visibleReleases = filterAndSortReleases(placed, {
         format,
         query: filter,
         sort,
@@ -120,8 +152,8 @@ export function CatalogReleases({
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
     useEffect(() => {
-        onReleasesChanged(releases);
-    }, [onReleasesChanged, releases]);
+        onReleasesChanged(placed);
+    }, [onReleasesChanged, placed]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -228,7 +260,24 @@ export function CatalogReleases({
 
     return (
         <section className='collection-form' aria-label='Releases'>
-            <h2>Releases</h2>
+            {/* TEMPORARY (ticket 11/03): candidate C's Done button. */}
+            <div className='edition-section-heading'>
+                <h2>Releases</h2>
+                {corrections.view === 'c' && <EditEditionsToggle done />}
+            </div>
+            {moving && (
+                <MoveReleaseDialog
+                    releaseId={moving.id}
+                    title={moving.title}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setMoving(null);
+                    }}
+                    finalFocus={() =>
+                        menuTriggers.current.get(moving.id) ?? null
+                    }
+                />
+            )}
             {incomplete && (
                 <p className='muted' role='status'>
                     Catalog results may be incomplete; filtered results may omit
@@ -326,6 +375,19 @@ export function CatalogReleases({
                                     <div className='release-card-heading'>
                                         <h3>{release.title}</h3>
                                         <CatalogSourceMenu
+                                            triggerRef={(
+                                                element: HTMLButtonElement | null,
+                                            ) => {
+                                                if (element)
+                                                    menuTriggers.current.set(
+                                                        release.id,
+                                                        element,
+                                                    );
+                                                else
+                                                    menuTriggers.current.delete(
+                                                        release.id,
+                                                    );
+                                            }}
                                             label={`Release actions for ${release.title}`}
                                             metadata={{
                                                 title: 'Release metadata',
@@ -410,7 +472,17 @@ export function CatalogReleases({
                                                       ]
                                                     : []
                                             }
-                                        />
+                                        >
+                                            {corrections.view === 'a' && (
+                                                <ReleaseMoveMenuItems
+                                                    releaseId={release.id}
+                                                    title={release.title}
+                                                    onOpenDialog={() =>
+                                                        setMoving(release)
+                                                    }
+                                                />
+                                            )}
+                                        </CatalogSourceMenu>
                                     </div>
                                     <ReleaseDisambiguation
                                         disambiguation={release.disambiguation}
@@ -434,11 +506,38 @@ export function CatalogReleases({
                                     <ReleaseDetailChips
                                         release={release}
                                         leading={
-                                            <ReleaseEditionChip
-                                                edition={edition}
-                                            />
+                                            corrections.view === 'b' ? (
+                                                <InlineReleaseEditionChip
+                                                    releaseId={release.id}
+                                                    title={release.title}
+                                                />
+                                            ) : (
+                                                <>
+                                                    <ReleaseEditionChip
+                                                        edition={edition}
+                                                        moved={
+                                                            corrections.view ===
+                                                                'a' &&
+                                                            release.editionMoved
+                                                        }
+                                                    />
+                                                    {corrections.view === 'c' &&
+                                                        release.editionMoved && (
+                                                            <li className='inline-flex'>
+                                                                <CorrectedBadge label='Moved' />
+                                                            </li>
+                                                        )}
+                                                </>
+                                            )
                                         }
                                     />
+                                    {corrections.view === 'c' &&
+                                        corrections.editing && (
+                                            <ReleaseEditionField
+                                                releaseId={release.id}
+                                                title={release.title}
+                                            />
+                                        )}
                                     {details.descriptions.map(
                                         (description, index) => (
                                             <p
