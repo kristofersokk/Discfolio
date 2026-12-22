@@ -1,5 +1,6 @@
 import type { Album, AlbumSearchPage } from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
+import { isRecord } from '@/lib/records';
 import { z } from 'zod';
 import {
     albumMetadataSchema,
@@ -31,10 +32,6 @@ export function readArtistPage(value: unknown) {
             'The catalog returned invalid artist results. Please retry.',
         );
     return result.data;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isAlbum(value: unknown): value is Album {

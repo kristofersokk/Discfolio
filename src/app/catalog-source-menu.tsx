@@ -12,6 +12,9 @@ import {
     type MetadataValue,
     type MetadataValues,
 } from '@/library/metadata';
+import { isRecord } from '@/lib/records';
+import { releaseQuality, type ReleaseQuality } from '@/library/release-details';
+import { countLabel } from '@/library/release-presentation';
 import { releaseRegionName } from '@/library/release-region';
 
 export function CatalogSourceMenu({
@@ -269,31 +272,22 @@ function displayedSource(
     );
 }
 
-function formatDisc(disc: MetadataValue, index: number): string | null {
-    if (!disc || typeof disc !== 'object' || Array.isArray(disc)) return null;
-    const { position, format, title, trackCount } = disc;
+function formatDisc(value: MetadataValue, index: number): string | null {
+    if (!isRecord(value)) return null;
+    const { position, format, title, trackCount } = value;
     const parts = [
         typeof format === 'string' ? format : 'Unknown format',
         ...(typeof title === 'string' ? [title] : []),
         typeof trackCount === 'number'
-            ? `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`
+            ? countLabel(trackCount, 'track')
             : 'track count unknown',
     ];
     return `Disc ${typeof position === 'number' ? position : index + 1}: ${parts.join(', ')}`;
 }
 
-function metadataRecord(
-    value: MetadataValue,
-): Record<string, MetadataValue> | null {
-    return value && typeof value === 'object' && !Array.isArray(value)
-        ? value
-        : null;
-}
-
 function formatLabel(value: MetadataValue): string | null {
-    const label = metadataRecord(value);
-    if (!label) return null;
-    const { name, catalogNumber } = label;
+    if (!isRecord(value)) return null;
+    const { name, catalogNumber } = value;
     const number =
         catalogNumber === '[none]'
             ? 'no catalog number'
@@ -304,9 +298,8 @@ function formatLabel(value: MetadataValue): string | null {
 }
 
 function formatReleaseEvent(value: MetadataValue): string | null {
-    const event = metadataRecord(value);
-    if (!event) return null;
-    const { country, date } = event;
+    if (!isRecord(value)) return null;
+    const { country, date } = value;
     return `${
         typeof country === 'string'
             ? (releaseRegionName(country) ?? country)
@@ -314,15 +307,15 @@ function formatReleaseEvent(value: MetadataValue): string | null {
     }, ${typeof date === 'string' ? date : 'date unknown'}`;
 }
 
-const qualityLabels: Record<string, string> = {
+const qualityLabels: Record<ReleaseQuality, string> = {
     low: 'Low',
     normal: 'Normal',
     high: 'High',
 };
 
 function formatMetadataValue(field: string, value: MetadataValue): string {
-    if (field === 'quality' && typeof value === 'string')
-        return qualityLabels[value] ?? value;
+    const quality = field === 'quality' ? releaseQuality(value) : null;
+    if (quality) return qualityLabels[quality];
     for (const [listField, format] of [
         ['labels', formatLabel],
         ['releaseEvents', formatReleaseEvent],
@@ -337,9 +330,7 @@ function formatMetadataValue(field: string, value: MetadataValue): string {
     }
     if (field === 'credits' && Array.isArray(value)) {
         const credits = value.flatMap((credit) =>
-            credit &&
-            typeof credit === 'object' &&
-            !Array.isArray(credit) &&
+            isRecord(credit) &&
             typeof credit.name === 'string' &&
             typeof credit.joinPhrase === 'string'
                 ? [`${credit.name}${credit.joinPhrase}`]

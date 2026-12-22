@@ -1,14 +1,11 @@
 import type { z } from 'zod';
+import { isRecord } from '@/lib/records';
 
 export type MusicBrainzParseResult<T> =
     | { success: true; data: T }
     | { success: false; problem: string };
 
 type Path = readonly PropertyKey[];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function valueAt(value: unknown, path: Path): unknown {
     let current = value;

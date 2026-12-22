@@ -42,6 +42,26 @@ one **Edition**.
 The physical presentation of a **Release**, such as a gatefold sleeve, distinct
 from its **Edition** and **Format**.
 
+**Disc**:
+One medium of a **Release**, such as a vinyl record, a CD or a digital
+medium, with its position, format, optional title and tracks. MusicBrainz
+calls it a medium. A Release's Discs can differ in format, such as CD + DVD.
+
+**Tracklist fingerprint**:
+The sorted set of MusicBrainz recording IDs on all **Discs** of a **Release**,
+pregap and data tracks included. Releases with one fingerprint share a
+tracklist, whatever their **Formats**. A Release with a Disc that lists no
+tracks has no fingerprint, which an empty one is not.
+
+**Disambiguation**:
+A short catalog comment that tells otherwise identical **Releases** apart,
+such as "marigold yellow vinyl". It is neither an **Edition** name nor a
+**Packaging**.
+
+**Release event**:
+Where and when a **Release** came out: a country or region and a date. A
+Release can have several.
+
 **Copy**:
 An owned physical or digital instance of an **Edition**, optionally identified
 as a specific **Release**.

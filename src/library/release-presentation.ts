@@ -80,13 +80,9 @@ export function releaseDiscFormats(
         .join(' + ');
 }
 
-/** A track count such as 17 tracks; null while unknown. */
-export function releaseTrackCount(
-    trackCount: CatalogRelease['trackCount'],
-): string | null {
-    return trackCount === null
-        ? null
-        : `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`;
+/** A count of Discs or tracks, such as 1 disc or 17 tracks. */
+export function countLabel(count: number, unit: 'disc' | 'track'): string {
+    return `${count} ${count === 1 ? unit : `${unit}s`}`;
 }
 
 /**
@@ -127,39 +123,47 @@ export function releaseDetailChips(
             ? null
             : releaseDiscFormats(release.discs);
     const vinylCounts = discFormats ? releaseVinylCounts(release) : null;
-    const tracks = releaseTrackCount(release.trackCount);
     const packaging = releasePackaging(release);
-    const chip = (
+    const known = (
         kind: ReleaseDetailChip['kind'],
-        known: string | null,
+        label: string,
+    ): ReleaseDetailChip => ({ kind, label, known: true });
+    /** A chip for a detail that may be unknown, named by `unknown` then. */
+    const detail = (
+        kind: ReleaseDetailChip['kind'],
+        label: string | null,
         unknown: string,
     ): ReleaseDetailChip =>
-        known
-            ? { kind, label: known, known: true }
-            : { kind, label: unknown, known: false };
+        label ? known(kind, label) : { kind, label: unknown, known: false };
     return [
-        chip(
+        detail(
             'discs',
-            count > 0 ? `${count} ${count === 1 ? 'disc' : 'discs'}` : null,
+            count > 0 ? countLabel(count, 'disc') : null,
             'Discs unknown',
         ),
         // Formats Discfolio does not collect, such as SACD, show per disc
         // beside the unknown released formats.
-        ...(discFormats ? [chip('format', discFormats, '')] : []),
+        ...(discFormats ? [known('format', discFormats)] : []),
         ...(formats.length > 0 && discFormats
             ? []
             : [
-                  chip(
+                  detail(
                       'format',
                       formats.length ? formats.join(', ') : null,
                       'Released formats unknown',
                   ),
               ]),
-        ...(vinylCounts ? [chip('format', vinylCounts, '')] : []),
-        chip('tracks', tracks, 'Tracks unknown'),
-        chip('packaging', packaging, 'Packaging unknown'),
+        ...(vinylCounts ? [known('format', vinylCounts)] : []),
+        detail(
+            'tracks',
+            release.trackCount === null
+                ? null
+                : countLabel(release.trackCount, 'track'),
+            'Tracks unknown',
+        ),
+        detail('packaging', packaging, 'Packaging unknown'),
         ...releaseClassificationNames(release).map((name) =>
-            chip('classification', name, ''),
+            known('classification', name),
         ),
     ];
 }

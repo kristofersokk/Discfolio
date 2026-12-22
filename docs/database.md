@@ -26,17 +26,21 @@ selection tables only when their list is explicitly saved. Library and
 Wishlist entries have nullable addition dates; an undated entry stays undated.
 Releases keep media details and classifications from the catalog, which is
 MusicBrainz only ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)). Each
-Release also keeps its discs (position, format, title and track count), its
+Release also keeps its Discs (position, format, title and track count), its
 total track count and its tracklist fingerprint: the sorted set of recording
 MBIDs on all its discs, pregap and data tracks included, stored as a JSON
 array. The disc and track values have
 per-source provenance in `metadata_values`, and their columns hold the
 displayed values. Unknown values are null: a Release without media has no
 discs, and a Release with a disc that lists no tracks has no total and no
-fingerprint, which an empty list is not. Releases also keep their
+fingerprint, which an empty list is not. The fingerprint alone has no
+provenance in `metadata_values`: it is derived from the MusicBrainz
+tracklist, not a catalog value a collector corrects, so a refresh with a
+complete tracklist replaces it and one without keeps it. Releases also keep their
 Packaging, disambiguation, barcode, labels with catalog numbers (JSON), every
 release event as a country code and date (JSON), and MusicBrainz's data
-quality, with provenance in `metadata_values` in the same way. Empty values and
+quality (low, normal or high; another stored value reads as unknown), with
+provenance in `metadata_values` in the same way. Empty values and
 empty lists from MusicBrainz are stored as unknown (null). A refresh writes
 only known values, so a missing detail keeps the stored one.
 Completed Artist and Album search pages are cached independently, with
