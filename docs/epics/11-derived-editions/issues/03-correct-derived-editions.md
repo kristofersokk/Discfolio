@@ -6,15 +6,20 @@
 
 **Blocked by:** 02: Name and order derived Editions.
 
-**Status:** resolved
+**Status:** claimed
 
 - [x] Store a Release-move correction per Release MBID and a rename correction per Edition (ADR 0002).
 - [x] Apply corrections after derivation on every refresh; removing a correction restores the derived result.
 - [x] Album page controls to move a Release, rename an Edition and undo each correction.
 - [x] Route tests: a moved Release and a renamed Edition survive a refresh, and undoing them restores the derived result; a Copy naming a moved Release follows it.
 - [x] A browser test covers moving a Release and renaming an Edition.
+- [ ] Move a Release to a new, collector-made Edition, named by the collector.
 
 ## Answer
+
+- **Reopened.** The user added: move a Release to a new, collector-made
+  Edition, named by the collector. Its design is being prototyped; the
+  rest of this Answer describes the work done before.
 
 - **Model (ADR 0002).** A rename is the Edition's nullable
   `corrected_name`; the derived `name` stays stored beside it, and an

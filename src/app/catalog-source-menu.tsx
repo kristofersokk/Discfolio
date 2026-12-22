@@ -24,9 +24,13 @@ export function CatalogSourceMenu({
     children,
     disabled = false,
     triggerRef,
+    compact = false,
 }: {
     label: string;
-    actions: { label: string; href: string }[];
+    /** `accessibleLabel` names a short `label` in full for screen readers. */
+    actions: { label: string; href: string; accessibleLabel?: string }[];
+    /** PROTOTYPE (ticket 11/03): smaller menu text. */
+    compact?: boolean;
     children?: ReactNode;
     disabled?: boolean;
     triggerRef?: ComponentProps<typeof Menu.Trigger>['ref'];
@@ -60,7 +64,9 @@ export function CatalogSourceMenu({
                         align='end'
                         sideOffset={6}
                     >
-                        <Menu.Popup className='collection-menu'>
+                        <Menu.Popup
+                            className={`collection-menu${compact ? ' compact-menu' : ''}`}
+                        >
                             {children}
                             {metadata && (
                                 <Menu.Item
@@ -78,6 +84,7 @@ export function CatalogSourceMenu({
                                     target='_blank'
                                     rel='noopener noreferrer'
                                     closeOnClick
+                                    aria-label={action.accessibleLabel}
                                 >
                                     {action.label}
                                 </Menu.LinkItem>

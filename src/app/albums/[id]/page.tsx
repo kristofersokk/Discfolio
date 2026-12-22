@@ -12,6 +12,8 @@ export default async function AlbumPage({
     searchParams: Promise<{
         fromArtist?: string;
         returnTo?: string;
+        /** PROTOTYPE (ticket 11/03): the "New Edition…" variant. */
+        newEditionView?: string;
     }>;
 }) {
     const { id } = await params;
@@ -37,6 +39,11 @@ export default async function AlbumPage({
                 key={parsed.data}
                 id={parsed.data}
                 returnTo={returnTo}
+                newEditionView={
+                    query.newEditionView === '2' || query.newEditionView === '3'
+                        ? query.newEditionView
+                        : '1'
+                }
             />
         </ViewTransition>
     );

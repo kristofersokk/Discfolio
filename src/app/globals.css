@@ -1213,3 +1213,44 @@ h2 {
         transition: none;
     }
 }
+/* PROTOTYPE (ticket 11/03): smaller text in the Release and Edition menus
+   and the Edition correction dialogs. */
+.compact-menu .collection-menu-item {
+    font-size: 0.875rem;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.65rem;
+}
+.compact-dialog {
+    font-size: 0.875rem;
+}
+.compact-dialog h2 {
+    font-size: 1.125rem;
+}
+.compact-dialog .dialog-text-input,
+.compact-dialog .button {
+    font-size: 0.875rem;
+}
+/* PROTOTYPE (ticket 11/03): a dialog's subsection, such as a choice or a
+   field with its hint: a heading, then its parts close together on a
+   faint tint, with more space around the group than inside it. */
+.dialog-group {
+    border: 0;
+    margin: 1.25rem 0 0;
+    min-width: 0;
+    padding: 0;
+}
+.dialog-group-heading {
+    color: var(--color-foreground);
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+    padding: 0;
+}
+.dialog-group-body {
+    background: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+    border-radius: 0.6rem;
+    padding: 0.5rem;
+}
+.compact-dialog .dialog-actions {
+    margin-top: 1.5rem;
+}

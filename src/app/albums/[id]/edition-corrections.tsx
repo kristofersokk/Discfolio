@@ -21,8 +21,62 @@ import {
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
 
+/**
+ * PROTOTYPE (ticket 11/03, collector-made Editions): which place the
+ * "New Edition…" choice takes in the move dialog, from `?newEditionView=`.
+ * Collector-made Editions live only in this page's state until a design
+ * is chosen; nothing is stored.
+ */
+export type NewEditionView = '1' | '2' | '3';
+
+/** PROTOTYPE: a collector-made Edition, kept in page state only. */
+type MadeEdition = {
+    id: string;
+    name: string;
+    releaseIds: string[];
+    formats: Edition['formats'];
+};
+
+/**
+ * PROTOTYPE: the stored Editions with the collector-made ones laid over
+ * them, after the named Editions and before Expanded and Unknown.
+ */
+function withMadeEditions(editions: Edition[], made: MadeEdition[]): Edition[] {
+    const taken = new Set(made.flatMap((edition) => edition.releaseIds));
+    const stored = editions.map((edition) => ({
+        ...edition,
+        releaseIds: edition.releaseIds.filter((id) => !taken.has(id)),
+        movedReleaseIds: edition.movedReleaseIds.filter((id) => !taken.has(id)),
+    }));
+    const madeShown = made
+        .map((edition) => ({
+            id: edition.id,
+            kind: 'named' as const,
+            name: edition.name,
+            derivedName: edition.name,
+            formats: edition.releaseIds.length ? edition.formats : [],
+            releaseIds: edition.releaseIds,
+            movedReleaseIds: edition.releaseIds,
+        }))
+        .toSorted((a, b) => a.name.localeCompare(b.name));
+    const at = stored.findIndex(
+        (edition) => edition.kind === 'expanded' || edition.kind === 'unknown',
+    );
+    const index = at === -1 ? stored.length : at;
+    return [...stored.slice(0, index), ...madeShown, ...stored.slice(index)];
+}
+
 type Corrections = {
     editions: Edition[];
+    /** PROTOTYPE: the IDs of collector-made Editions. */
+    madeIds: ReadonlySet<string>;
+    /** PROTOTYPE: the Editions the stored ones were before the overlay. */
+    storedEditions: Edition[];
+    newEditionView: NewEditionView;
+    /** PROTOTYPE: makes an Edition with the name and moves the Release in. */
+    moveToNew: (releaseId: string, name: string) => Promise<void>;
+    /** PROTOTYPE: deletes an empty collector-made Edition. */
+    deleteEdition: (editionId: string) => void;
     /** Moves a Release to an Edition, or undoes its move with null. */
     move: (releaseId: string, editionId: string | null) => Promise<void>;
     /** Renames an Edition, or undoes its rename with null. */
@@ -45,16 +99,27 @@ export function useCorrections(): Corrections {
  */
 export function EditionCorrections({
     albumId,
-    editions,
+    editions: storedEditions,
     onEditions,
+    newEditionView = '1',
     children,
 }: {
     albumId: string;
     editions: Edition[];
     onEditions: (editions: Edition[]) => void;
+    newEditionView?: NewEditionView | undefined;
     children: ReactNode;
 }) {
     const notify = useToasts();
+    const [made, setMade] = useState<MadeEdition[]>([]);
+    const editions = useMemo(
+        () => withMadeEditions(storedEditions, made),
+        [storedEditions, made],
+    );
+    const madeIds = useMemo(
+        () => new Set(made.map((edition) => edition.id)),
+        [made],
+    );
     const send = useCallback(
         async (url: string, body: object | null, what: string) => {
             const response = await fetch(url, {
@@ -77,6 +142,35 @@ export function EditionCorrections({
     const album = `/api/albums/${encodeURIComponent(albumId)}`;
     const move = useCallback(
         async (releaseId: string, editionId: string | null) => {
+            const inMade = made.find((edition) =>
+                edition.releaseIds.includes(releaseId),
+            );
+            const target = made.find((edition) => edition.id === editionId);
+            if (inMade || target) {
+                // PROTOTYPE: moves into or out of a collector-made Edition
+                // stay in page state.
+                setMade((current) =>
+                    current.map((edition) => ({
+                        ...edition,
+                        releaseIds:
+                            edition.id === editionId
+                                ? [...edition.releaseIds, releaseId]
+                                : edition.releaseIds.filter(
+                                      (id) => id !== releaseId,
+                                  ),
+                    })),
+                );
+                if (target) {
+                    notify(`Release moved to ${target.name}.`);
+                    return;
+                }
+                if (editionId === null) {
+                    notify(
+                        'Move undone; the Release is back in its derived Edition.',
+                    );
+                    return;
+                }
+            }
             const updated = await send(
                 `${album}/releases/${encodeURIComponent(releaseId)}/edition`,
                 editionId ? { editionId } : null,
@@ -91,7 +185,56 @@ export function EditionCorrections({
                     : `Move undone; the Release is back in ${edition?.name ?? 'its derived Edition'}.`,
             );
         },
-        [album, notify, send],
+        [album, made, notify, send],
+    );
+    const moveToNew = useCallback(
+        async (releaseId: string, name: string) => {
+            const trimmed = name.trim();
+            if (!trimmed) throw new Error('Enter a name for the new Edition.');
+            if (trimmed.length > 100)
+                throw new Error(
+                    'Use at most 100 characters for the Edition name.',
+                );
+            const taken = editions.find(
+                (edition) =>
+                    edition.name.toLocaleLowerCase('en') ===
+                    trimmed.toLocaleLowerCase('en'),
+            );
+            if (taken)
+                throw new Error(
+                    `Another Edition is already called ${taken.name}. Choose a different name.`,
+                );
+            const source = editions.find((edition) =>
+                edition.releaseIds.includes(releaseId),
+            );
+            setMade((current) => [
+                ...current.map((edition) => ({
+                    ...edition,
+                    releaseIds: edition.releaseIds.filter(
+                        (id) => id !== releaseId,
+                    ),
+                })),
+                {
+                    id: crypto.randomUUID(),
+                    name: trimmed,
+                    releaseIds: [releaseId],
+                    formats: source?.formats ?? [],
+                },
+            ]);
+            notify(`${trimmed} made; the Release is in it.`);
+        },
+        [editions, notify],
+    );
+    const deleteEdition = useCallback(
+        (editionId: string) => {
+            const edition = made.find((item) => item.id === editionId);
+            if (!edition || edition.releaseIds.length) return;
+            setMade((current) =>
+                current.filter((item) => item.id !== editionId),
+            );
+            notify(`${edition.name} deleted.`);
+        },
+        [made, notify],
     );
     const rename = useCallback(
         async (editionId: string, name: string | null) => {
@@ -110,8 +253,26 @@ export function EditionCorrections({
         [album, notify, send],
     );
     const value = useMemo(
-        () => ({ editions, move, rename }),
-        [editions, move, rename],
+        () => ({
+            editions,
+            madeIds,
+            storedEditions,
+            newEditionView,
+            moveToNew,
+            deleteEdition,
+            move,
+            rename,
+        }),
+        [
+            editions,
+            madeIds,
+            storedEditions,
+            newEditionView,
+            moveToNew,
+            deleteEdition,
+            move,
+            rename,
+        ],
     );
     return (
         <CorrectionsContext.Provider value={value}>
@@ -158,15 +319,15 @@ export function ReleaseMoveMenuItems({
 }) {
     const { editions, move } = useCorrections();
     const { current, moved } = releaseEditions(editions, releaseId);
-    if (editions.length < 2 && !moved) return null;
     return (
         <>
             <Menu.Item
                 className='collection-menu-item'
                 aria-haspopup='dialog'
+                aria-label={`Move ${title} to another Edition`}
                 onClick={onOpenDialog}
             >
-                Move to another Edition…
+                Move to Edition…
             </Menu.Item>
             {moved && (
                 <Menu.Item
@@ -182,8 +343,9 @@ export function ReleaseMoveMenuItems({
                             ),
                         );
                     }}
+                    aria-label={`Undo move of ${title} to ${current?.name ?? 'this Edition'}`}
                 >
-                    Undo move to {current?.name}
+                    Undo move
                 </Menu.Item>
             )}
         </>
@@ -204,23 +366,31 @@ export function MoveReleaseDialog({
     onOpenChange: (open: boolean) => void;
     finalFocus: () => HTMLElement | null;
 }) {
-    const { editions, move } = useCorrections();
+    const { editions, move, moveToNew, newEditionView } = useCorrections();
     const { current } = releaseEditions(editions, releaseId);
     const [target, setTarget] = useState<string>(current?.id ?? '');
+    const [newName, setNewName] = useState('');
+    const [step, setStep] = useState<'choose' | 'name'>('choose');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const errorId = useId();
     const labelId = useId();
+    const nameId = useId();
+    const creating =
+        (newEditionView === '1' && target === newOption) ||
+        (newEditionView === '2' && step === 'name') ||
+        (newEditionView === '3' && newName.trim() !== '');
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (!target || target === current?.id) {
+        if (!creating && (!target || target === current?.id)) {
             setError('Choose another Edition.');
             return;
         }
         setBusy(true);
         setError('');
         try {
-            await move(releaseId, target);
+            if (creating) await moveToNew(releaseId, newName);
+            else await move(releaseId, target);
             onOpenChange(false);
         } catch (caught) {
             setError(errorMessage(caught, 'The Release could not be moved.'));
@@ -228,6 +398,104 @@ export function MoveReleaseDialog({
             setBusy(false);
         }
     }
+    const nameInput = (
+        <input
+            id={nameId}
+            className='dialog-text-input'
+            value={newName}
+            maxLength={100}
+            placeholder='Such as Japanese pressing'
+            aria-invalid={error && creating ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            onChange={(event) => {
+                setNewName(event.target.value);
+                if (newEditionView === '3') setTarget('');
+            }}
+        />
+    );
+    // Inside the "New Edition…" row, the field is part of that option.
+    const inlineNameField = (
+        <div className='flex flex-col gap-1'>
+            <label htmlFor={nameId} className='text-muted-foreground'>
+                Name
+            </label>
+            {nameInput}
+        </div>
+    );
+    // On its own, the field is a subsection with a heading.
+    const nameGroup = (heading: string) => (
+        <div className='dialog-group'>
+            <label htmlFor={nameId} className='dialog-group-heading'>
+                {heading}
+            </label>
+            <div className='dialog-group-body'>{nameInput}</div>
+        </div>
+    );
+    const options = (
+        <fieldset className='dialog-group'>
+            <legend id={labelId} className='dialog-group-heading'>
+                Edition
+            </legend>
+            <RadioGroup
+                aria-labelledby={labelId}
+                aria-describedby={error ? errorId : undefined}
+                className='dialog-group-body flex flex-col gap-0.5'
+                value={target}
+                onValueChange={(value) => {
+                    setTarget(typeof value === 'string' ? value : '');
+                    if (newEditionView === '3') setNewName('');
+                }}
+            >
+                {editions.map((edition) => (
+                    <label
+                        key={edition.id}
+                        className='flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5 has-[[data-checked]]:bg-brand/15'
+                    >
+                        <Radio.Root
+                            value={edition.id}
+                            className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-brand'
+                        >
+                            <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                        </Radio.Root>
+                        <span className='flex flex-col'>
+                            <span>
+                                {edition.name}
+                                {edition.id === current?.id && (
+                                    <span className='muted'> (current)</span>
+                                )}
+                            </span>
+                            <span className='muted text-sm'>
+                                {formatsText(edition)}
+                            </span>
+                        </span>
+                    </label>
+                ))}
+                {newEditionView === '1' && (
+                    <div className='flex flex-col gap-2 rounded-md has-[[data-checked]]:bg-brand/15'>
+                        <label className='flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5'>
+                            <Radio.Root
+                                value={newOption}
+                                className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-brand'
+                            >
+                                <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                            </Radio.Root>
+                            <span className='flex flex-col'>
+                                <span>New Edition…</span>
+                                <span className='muted text-sm'>
+                                    Make an Edition with your own name
+                                </span>
+                            </span>
+                        </label>
+                        {target === newOption && (
+                            <div className='px-3 pb-3 pl-11'>
+                                {inlineNameField}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </RadioGroup>
+        </fieldset>
+    );
     return (
         <Dialog.Root
             open={open}
@@ -241,56 +509,38 @@ export function MoveReleaseDialog({
         >
             <Dialog.Portal>
                 <Dialog.Backdrop className='format-dialog-backdrop' />
-                <Dialog.Popup className='format-dialog' finalFocus={finalFocus}>
-                    <Dialog.Title>Move {title}</Dialog.Title>
+                <Dialog.Popup
+                    className='format-dialog compact-dialog'
+                    finalFocus={finalFocus}
+                >
+                    <Dialog.Title>
+                        {step === 'name'
+                            ? `New Edition for ${title}`
+                            : `Move ${title}`}
+                    </Dialog.Title>
                     <Dialog.Description className='muted'>
-                        Choose the Edition this Release belongs to. The move is
-                        kept when the catalog is refreshed, and you can undo it
-                        from the Release&apos;s menu.
+                        {step === 'name'
+                            ? 'Name the Edition. It is made with this Release in it, and kept when the catalog is refreshed.'
+                            : "Choose the Edition this Release belongs to. The move is kept when the catalog is refreshed, and you can undo it from the Release's menu."}
                     </Dialog.Description>
                     <form onSubmit={(event) => void submit(event)}>
-                        <p id={labelId} className='mt-4 mb-2 font-semibold'>
-                            Edition
-                        </p>
-                        <RadioGroup
-                            aria-labelledby={labelId}
-                            aria-describedby={error ? errorId : undefined}
-                            className='flex flex-col gap-1'
-                            value={target}
-                            onValueChange={(value) =>
-                                setTarget(
-                                    typeof value === 'string' ? value : '',
-                                )
-                            }
-                        >
-                            {editions.map((edition) => (
-                                <label
-                                    key={edition.id}
-                                    className='flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5 has-[[data-checked]]:bg-brand/15'
-                                >
-                                    <Radio.Root
-                                        value={edition.id}
-                                        className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-brand'
-                                    >
-                                        <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
-                                    </Radio.Root>
-                                    <span className='flex flex-col'>
-                                        <span>
-                                            {edition.name}
-                                            {edition.id === current?.id && (
-                                                <span className='muted'>
-                                                    {' '}
-                                                    (current)
-                                                </span>
-                                            )}
-                                        </span>
-                                        <span className='muted text-sm'>
-                                            {formatsText(edition)}
-                                        </span>
-                                    </span>
-                                </label>
-                            ))}
-                        </RadioGroup>
+                        {step === 'name'
+                            ? nameGroup('New Edition name')
+                            : options}
+                        {newEditionView === '2' && step === 'choose' && (
+                            <button
+                                type='button'
+                                className='mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-brand hover:bg-foreground/5'
+                                onClick={() => {
+                                    setError('');
+                                    setStep('name');
+                                }}
+                            >
+                                <span aria-hidden='true'>+</span> New Edition…
+                            </button>
+                        )}
+                        {newEditionView === '3' &&
+                            nameGroup('Or put it in a new Edition')}
                         {error && (
                             <p id={errorId} className='mt-2' role='alert'>
                                 {error}
@@ -302,19 +552,59 @@ export function MoveReleaseDialog({
                                 className='button'
                                 disabled={busy}
                             >
-                                {busy ? 'Moving...' : 'Move Release'}
+                                {busy
+                                    ? 'Moving...'
+                                    : creating
+                                      ? 'Make Edition and move'
+                                      : 'Move Release'}
                             </button>
-                            <Dialog.Close
-                                className='button secondary-button'
-                                disabled={busy}
-                            >
-                                Cancel
-                            </Dialog.Close>
+                            {step === 'name' ? (
+                                <button
+                                    type='button'
+                                    className='button secondary-button'
+                                    disabled={busy}
+                                    onClick={() => {
+                                        setError('');
+                                        setStep('choose');
+                                    }}
+                                >
+                                    Back
+                                </button>
+                            ) : (
+                                <Dialog.Close
+                                    className='button secondary-button'
+                                    disabled={busy}
+                                >
+                                    Cancel
+                                </Dialog.Close>
+                            )}
                         </div>
                     </form>
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>
+    );
+}
+
+/** PROTOTYPE: the radio value of the "New Edition…" row. */
+const newOption = 'new-edition';
+
+/**
+ * PROTOTYPE: the Edition menu's item to delete a collector-made Edition,
+ * enabled only while nothing uses it.
+ */
+export function DeleteEditionMenuItem({ edition }: { edition: Edition }) {
+    const { deleteEdition } = useCorrections();
+    const empty = edition.releaseIds.length === 0;
+    return (
+        <Menu.Item
+            className='collection-menu-item'
+            disabled={!empty}
+            aria-label={`Delete ${edition.name}`}
+            onClick={() => deleteEdition(edition.id)}
+        >
+            {empty ? 'Delete' : 'Delete (move its Releases out first)'}
+        </Menu.Item>
     );
 }
 
@@ -338,9 +628,10 @@ export function EditionRenameMenuItems({
             <Menu.Item
                 className='collection-menu-item'
                 aria-haspopup='dialog'
+                aria-label={`Rename ${edition.name}`}
                 onClick={onOpenDialog}
             >
-                Rename Edition…
+                Rename…
             </Menu.Item>
             {renamed && (
                 <Menu.Item
@@ -356,8 +647,9 @@ export function EditionRenameMenuItems({
                             ),
                         );
                     }}
+                    aria-label={`Restore the derived name of ${edition.name}, ${edition.derivedName}`}
                 >
-                    Restore derived name ({edition.derivedName})
+                    Restore name
                 </Menu.Item>
             )}
         </>
@@ -416,28 +708,37 @@ export function RenameEditionDialog({
         >
             <Dialog.Portal>
                 <Dialog.Backdrop className='format-dialog-backdrop' />
-                <Dialog.Popup className='format-dialog' finalFocus={finalFocus}>
+                <Dialog.Popup
+                    className='format-dialog compact-dialog'
+                    finalFocus={finalFocus}
+                >
                     <Dialog.Title>Rename {edition.name}</Dialog.Title>
                     <form onSubmit={(event) => void submit(event)}>
-                        <label
-                            htmlFor={inputId}
-                            className='mt-4 block font-semibold'
-                        >
-                            Edition name
-                        </label>
-                        <input
-                            id={inputId}
-                            className='dialog-text-input mt-1'
-                            value={name}
-                            maxLength={100}
-                            aria-invalid={error ? true : undefined}
-                            aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
-                            onChange={(event) => setName(event.target.value)}
-                        />
-                        <p id={hintId} className='muted mt-1 text-sm'>
-                            Derived name: {edition.derivedName}. Your name is
-                            kept when the catalog is refreshed.
-                        </p>
+                        <div className='dialog-group'>
+                            <label
+                                htmlFor={inputId}
+                                className='dialog-group-heading'
+                            >
+                                Edition name
+                            </label>
+                            <div className='dialog-group-body flex flex-col gap-1'>
+                                <input
+                                    id={inputId}
+                                    className='dialog-text-input'
+                                    value={name}
+                                    maxLength={100}
+                                    aria-invalid={error ? true : undefined}
+                                    aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
+                                    onChange={(event) =>
+                                        setName(event.target.value)
+                                    }
+                                />
+                                <p id={hintId} className='muted m-0'>
+                                    Derived name: {edition.derivedName}. Your
+                                    name is kept when the catalog is refreshed.
+                                </p>
+                            </div>
+                        </div>
                         {error && (
                             <p id={errorId} className='mt-2' role='alert'>
                                 {error}

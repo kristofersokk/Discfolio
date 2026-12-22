@@ -22,6 +22,7 @@ import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { EditionFormatLine } from './edition-labels';
 import {
+    DeleteEditionMenuItem,
     EditionRenameMenuItems,
     RenameEditionDialog,
     useCorrections,
@@ -163,6 +164,40 @@ export function EditionSelections({
     const renamingEdition = corrections.editions.find(
         (edition) => edition.id === renaming,
     );
+    // PROTOTYPE (collector-made Editions): the cards follow the Editions
+    // with the page-state ones laid over them; a stored Edition emptied by
+    // a move into one is left out, as the server would remove it.
+    const cardEditions: EditionSelection[] = corrections.editions.length
+        ? corrections.editions.flatMap((shown): EditionSelection[] => {
+              const stored = editions.find((item) => item.id === shown.id);
+              if (stored) {
+                  const before = corrections.storedEditions.find(
+                      (item) => item.id === shown.id,
+                  );
+                  return before?.releaseIds.length &&
+                      !shown.releaseIds.length &&
+                      !stored.libraryCount &&
+                      !stored.wishlistCount
+                      ? []
+                      : [{ ...stored, formats: shown.formats }];
+              }
+              if (!corrections.madeIds.has(shown.id)) return [];
+              return [
+                  {
+                      id: shown.id,
+                      kind: shown.kind,
+                      name: shown.name,
+                      derivedName: shown.name,
+                      formats: shown.formats,
+                      libraryFormats: null,
+                      wishlistFormats: null,
+                      libraryCopyCount: 0,
+                      libraryCount: 0,
+                      wishlistCount: 0,
+                  },
+              ];
+          })
+        : editions;
     const scopedDraft = draft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
@@ -779,7 +814,7 @@ export function EditionSelections({
                     />
                 )}
                 <div className='edition-cards'>
-                    {makeDraft('library', editions).map((item) => {
+                    {makeDraft('library', cardEditions).map((item) => {
                         const key = item.editionId ?? 'unknown';
                         const associatedReleases = item.editionId
                             ? editionReleases(catalogReleases, item.editionId)
@@ -794,9 +829,12 @@ export function EditionSelections({
                                     .flatMap((entry) => entry.formats),
                             ),
                         ];
-                        const selected = editions.find(
+                        const selected = cardEditions.find(
                             (entry) => entry.id === item.editionId,
                         );
+                        const made =
+                            !!item.editionId &&
+                            corrections.madeIds.has(item.editionId);
                         const correctable = corrections.editions.find(
                             (entry) => entry.id === item.editionId,
                         );
@@ -815,6 +853,11 @@ export function EditionSelections({
                                 />
                                 <div className='edition-card-text flex flex-col gap-1'>
                                     <h3>{item.name}</h3>
+                                    {made && (
+                                        <p className='m-0 text-sm text-muted-foreground'>
+                                            Made by you
+                                        </p>
+                                    )}
                                     {renamed && (
                                         <p className='m-0 text-sm text-muted-foreground'>
                                             <span aria-hidden='true'>
@@ -869,6 +912,7 @@ export function EditionSelections({
                                                 );
                                         }}
                                         label={`${item.name} actions`}
+                                        compact
                                         disabled={false}
                                         actions={associatedReleases.map(
                                             (associatedRelease) => ({
@@ -933,7 +977,12 @@ export function EditionSelections({
                                         >
                                             View metadata
                                         </Menu.Item>
-                                        {correctable && (
+                                        {correctable && made && (
+                                            <DeleteEditionMenuItem
+                                                edition={correctable}
+                                            />
+                                        )}
+                                        {correctable && !made && (
                                             <EditionRenameMenuItems
                                                 edition={correctable}
                                                 onOpenDialog={() =>
@@ -956,6 +1005,7 @@ export function EditionSelections({
                                                 loading || busy || !!error
                                             }
                                             aria-haspopup='dialog'
+                                            aria-label={`Edit ${item.name} Library selections and exact Releases`}
                                             onClick={() =>
                                                 open(
                                                     'library',
@@ -966,8 +1016,7 @@ export function EditionSelections({
                                                 )
                                             }
                                         >
-                                            Edit {item.name} Library selections
-                                            and exact Releases
+                                            Edit Library selections
                                         </Menu.Item>
                                         <Menu.Item
                                             className='collection-menu-item'
@@ -975,6 +1024,7 @@ export function EditionSelections({
                                                 loading || busy || !!error
                                             }
                                             aria-haspopup='dialog'
+                                            aria-label={`Edit ${item.name} Wishlist selections and exact Releases`}
                                             onClick={() =>
                                                 open(
                                                     'wishlist',
@@ -985,8 +1035,7 @@ export function EditionSelections({
                                                 )
                                             }
                                         >
-                                            Edit {item.name} Wishlist selections
-                                            and exact Releases
+                                            Edit Wishlist selections
                                         </Menu.Item>
                                     </CatalogSourceMenu>
                                 </div>
