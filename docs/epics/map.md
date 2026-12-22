@@ -65,4 +65,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [11/05: Tell apart an emptied Edition that a Copy or wish keeps](11-derived-editions/issues/05-tell-apart-a-kept-emptied-edition.md)                                                     | needs-triage |
 | [11/09: Keep a rename when its Edition is removed](11-derived-editions/issues/09-keep-a-rename-when-its-edition-is-removed.md)                                                           | needs-triage |
 | [11/10: Tell apart a derived name that matches a rename](11-derived-editions/issues/10-tell-apart-a-derived-name-that-matches-a-rename.md)                                               | needs-triage |
+| [11/11: Count tracks, not recordings, in Edition names](11-derived-editions/issues/11-count-tracks-not-recordings-in-edition-names.md)                                                   | needs-triage |
+| [11/12: Keep derivation from removing an Edition being saved to](11-derived-editions/issues/12-keep-derivation-from-removing-an-edition-being-saved.md)                                  | needs-triage |
 | [12/05: Remove nested thin borders elsewhere in the app](12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md)                                  | needs-triage |

@@ -315,7 +315,11 @@ function matchStoredEditions(
             return shared ? [{ group, edition, shared }] : [];
         }),
     );
-    pairs.sort((a, b) => b.shared - a.shared);
+    // On a tie the group of the stored Edition's own kind wins, so a Copy
+    // or wish on it keeps its kind.
+    const ownKind = ({ group, edition }: (typeof pairs)[number]) =>
+        Number(group.kind === edition.kind);
+    pairs.sort((a, b) => b.shared - a.shared || ownKind(b) - ownKind(a));
     const matched = new Map<Group, Edition>();
     const taken = new Set<Edition>();
     for (const { group, edition } of pairs) {

@@ -45,14 +45,19 @@ export function AlbumDetail({
         () => setArtworkRevision((value) => value + 1),
         [],
     );
+    // Each Editions update takes a number, and a response is shown only if
+    // no later update started, so a slow fetch cannot undo a newer one.
+    const editionsUpdate = useRef(0);
     // A correction returns the Editions it produced.
     const corrected = useCallback((updated: Edition[]) => {
+        editionsUpdate.current += 1;
         setEditions(updated);
         setEditionRevision((value) => value + 1);
     }, []);
     // Release discovery derives the Album's Editions again.
     const releasesDiscovered = useCallback(() => {
         artworkChanged();
+        const update = ++editionsUpdate.current;
         void (async () => {
             try {
                 const updated = editionsResponseSchema.parse(
@@ -63,6 +68,7 @@ export function AlbumDetail({
                         'Editions',
                     ),
                 );
+                if (update !== editionsUpdate.current) return;
                 setEditions(updated.editions);
                 setEditionRevision((value) => value + 1);
             } catch {
@@ -72,6 +78,7 @@ export function AlbumDetail({
     }, [artworkChanged, id]);
     useEffect(() => {
         const controller = new AbortController();
+        const update = ++editionsUpdate.current;
         void (async () => {
             setError('');
             try {
@@ -96,7 +103,8 @@ export function AlbumDetail({
                     );
                 if (!controller.signal.aborted) {
                     setAlbum(current);
-                    setEditions(result.editions);
+                    if (update === editionsUpdate.current)
+                        setEditions(result.editions);
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
@@ -178,6 +186,7 @@ export function AlbumDetail({
                     else sessionStorage.removeItem(key);
                 } catch {}
             } while (cursor);
+            const update = ++editionsUpdate.current;
             const updated = editionsResponseSchema.parse(
                 await readLibraryResponse(
                     await fetch(
@@ -187,8 +196,10 @@ export function AlbumDetail({
                 ),
             );
             if (updated.album) setAlbum(updated.album);
-            setEditions(updated.editions);
-            setEditionRevision((value) => value + 1);
+            if (update === editionsUpdate.current) {
+                setEditions(updated.editions);
+                setEditionRevision((value) => value + 1);
+            }
             setCatalogRevision((value) => value + 1);
             artworkChanged();
             if (result.incomplete) {

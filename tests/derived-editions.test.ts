@@ -1338,3 +1338,50 @@ test('a Release cannot be moved to an Edition of another Album or that no longer
     );
     assert.equal(unknownRelease.status, 404);
 });
+
+test('a tie for a stored Edition goes to the group of its own kind', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000000f1';
+    const third = '00000000-0000-4000-8000-0000000000f2';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        otherRelease(other, {
+            date: '2026-05-01',
+            recordings: recordingIds(3, 'b000'),
+        }),
+        otherRelease(third, {
+            date: '2026-05-01',
+            recordings: recordingIds(4, 'c000'),
+        }),
+    ]);
+    await catalog.discover();
+    const unknown = editionOf(await catalog.editions(), other);
+    assert.equal(unknown.kind, 'unknown');
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: unknown.id, formats: ['vinyl'] }],
+    });
+
+    // The first Release gains every Standard recording, so it becomes an
+    // Expanded edition; each group shares one Release with the Unknown one.
+    catalog.state.releases = [
+        hopeRelease(cd),
+        otherRelease(other, {
+            date: '2026-05-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, 'b000')],
+        }),
+        otherRelease(third, {
+            date: '2026-05-01',
+            recordings: recordingIds(4, 'c000'),
+        }),
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.equal(editionOf(editions, third).id, unknown.id);
+    assert.equal(editionOf(editions, other).kind, 'expanded');
+    assert.deepEqual(
+        (await catalog.selections()).editions
+            .filter((edition: Json) => edition.libraryCount)
+            .map((edition: Json) => [edition.id, edition.kind]),
+        [[unknown.id, 'unknown']],
+    );
+});

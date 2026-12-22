@@ -38,3 +38,5 @@
 | [08: Show the Packaging "None" as no packaging](./issues/08-show-packaging-none-as-no-packaging.md)                                 | None       | needs-triage |
 | [09: Keep a rename when its Edition is removed](./issues/09-keep-a-rename-when-its-edition-is-removed.md)                           | None       | needs-triage |
 | [10: Tell apart a derived name that matches a rename](./issues/10-tell-apart-a-derived-name-that-matches-a-rename.md)               | None       | needs-triage |
+| [11: Count tracks, not recordings, in Edition names](./issues/11-count-tracks-not-recordings-in-edition-names.md)                   | None       | needs-triage |
+| [12: Keep derivation from removing an Edition being saved to](./issues/12-keep-derivation-from-removing-an-edition-being-saved.md)  | None       | needs-triage |
