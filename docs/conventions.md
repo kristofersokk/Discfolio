@@ -204,6 +204,13 @@ These conventions apply when the planned integration is implemented.
   lives in `src/components/ui` and is maintained in this repository; review
   generated source and theme changes before accepting them.
 - Use the shared class-merging helper in `src/lib/utils.ts`.
+- Never nest thin borders: a bordered item must not sit inside a bordered
+  container, such as an outlined card inside an outlined panel. Separate each
+  level by one means only, for example dividers between plain rows in one
+  container, borderless surfaces, or outlined cards with no outer box. New UI
+  must follow this, and existing UI that still has the pattern loses it when
+  that UI is next changed. Known places are tracked in
+  [12/05](epics/12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md).
 - The `font-sans` utility uses Inter, downloaded at build time and self-hosted
   through Next.js. Building requires access to Google Fonts.
 
