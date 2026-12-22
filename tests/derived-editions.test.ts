@@ -994,6 +994,108 @@ test('a new named group does not take an emptied Edition of another name that a 
     );
 });
 
+test('a new named group does not take an emptied Unknown edition that a Copy keeps', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const unknown = editionOf(await catalog.editions(), marigoldVinyl);
+    assert.equal(unknown.kind, 'unknown');
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: unknown.id, formats: ['vinyl'] }],
+    });
+
+    // The vinyl's tracks are listed now, so the Unknown edition is empty
+    // and kept for the Copy. Later a Deluxe Release appears that shares no
+    // Edition.
+    catalog.state.releases = [hopeRelease(cd), hopeRelease(marigoldVinyl)];
+    await catalog.refresh();
+    const deluxe = '00000000-0000-4000-8000-0000000003c0';
+    catalog.state.releases = [
+        ...catalog.state.releases,
+        {
+            ...otherRelease(deluxe, {
+                date: '2026-06-01',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(2, 'f600'),
+                ],
+            }),
+            disambiguation: 'Deluxe',
+        },
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.notEqual(editionOf(editions, deluxe).id, unknown.id);
+    assert.deepEqual(
+        editions.map(({ id, kind, name, releaseIds }) => [
+            id === unknown.id,
+            kind,
+            name,
+            releaseIds.length,
+        ]),
+        [
+            [false, 'standard', 'Standard edition', 2],
+            [false, 'named', 'Deluxe edition', 1],
+            [true, 'unknown', 'Unknown edition', 0],
+        ],
+    );
+    const selections = await catalog.selections();
+    assert.deepEqual(
+        selections.editions.map((edition: Json) => [
+            edition.kind,
+            edition.libraryFormats,
+        ]),
+        [
+            ['standard', null],
+            ['named', null],
+            ['unknown', ['vinyl']],
+        ],
+    );
+});
+
+test('a keyword Expanded edition sorts among the named Editions, apart from Expanded editions named by track count', async (t) => {
+    const release = (id: string, prefix: string, disambiguation: string) => ({
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, prefix)],
+        }),
+        disambiguation,
+    });
+    const ids = Array.from(
+        { length: 4 },
+        (_, index) => `00000000-0000-4000-8000-0000000004${index}0`,
+    );
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        release(ids[0]!, 'f700', 'Remastered'),
+        release(ids[1]!, 'f800', 'Expanded'),
+        release(ids[2]!, 'f900', 'Anniversary'),
+        {
+            ...otherRelease(ids[3]!, {
+                date: '2026-06-01',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(1, 'fa00'),
+                ],
+            }),
+        },
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ kind, name }) => [kind, name]),
+        [
+            ['standard', 'Standard edition'],
+            ['named', 'Anniversary edition'],
+            ['named', 'Expanded edition'],
+            ['named', 'Remastered edition'],
+            ['expanded', 'Expanded edition (+1 track)'],
+        ],
+    );
+});
+
 /** An Expanded Release: the Standard recordings and one bonus track. */
 function bonusRelease(
     id: string,
@@ -1361,6 +1463,49 @@ test('a Release cannot be moved to an Edition of another Album or that no longer
         editionOf(await catalog.editions(), cd).id,
     );
     assert.equal(unknownRelease.status, 404);
+});
+
+test('corrections with an invalid body or ID are refused with the reason', async (t) => {
+    const catalog = await withCatalog(t, [hopeRelease(cd)]);
+    await catalog.discover();
+    const edition = editionOf(await catalog.editions(), cd);
+    assert.deepEqual(await catalog.move('not-a-release', edition.id), {
+        status: 400,
+        body: { error: 'Invalid Release ID.' },
+    });
+    assert.deepEqual(await catalog.move(cd, 'not-an-edition'), {
+        status: 400,
+        body: { error: 'Choose an Edition.' },
+    });
+    assert.deepEqual(await catalog.rename('not-an-edition', 'Mine'), {
+        status: 400,
+        body: { error: 'Invalid Edition ID.' },
+    });
+    assert.deepEqual(await catalog.rename(edition.id, '  '), {
+        status: 400,
+        body: { error: 'Enter a name for the Edition.' },
+    });
+    const response = await releaseEditionRoute.PUT(
+        new Request(`http://localhost/api/albums/x/releases/${cd}/edition`, {
+            method: 'PUT',
+            body: '{',
+        }),
+        { params: Promise.resolve({ id: 'x', releaseId: cd }) },
+    );
+    assert.deepEqual(
+        [response.status, await response.json()],
+        [400, { error: 'Invalid JSON.' }],
+    );
+    const album = await releaseEditionRoute.DELETE(
+        new Request(`http://localhost/api/albums/x/releases/${cd}/edition`, {
+            method: 'DELETE',
+        }),
+        { params: Promise.resolve({ id: 'x', releaseId: cd }) },
+    );
+    assert.deepEqual(
+        [album.status, await album.json()],
+        [400, { error: 'Invalid Album ID.' }],
+    );
 });
 
 test('a tie for a stored Edition goes to the group of its own kind', async (t) => {

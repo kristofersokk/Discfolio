@@ -293,11 +293,11 @@ function groupReleases(releases: Release[]): Group[] {
  * Releases with, so the Edition keeps its identity. Moved Releases are not
  * counted: their stored Edition is the collector's, not a derived one. A group that shares
  * none takes a stored Edition of its kind and name; a Standard or Unknown
- * group takes one of its kind, so an Album never has two of those; any
- * group otherwise takes a stored Unknown edition without Releases, such as
- * one a selection created before any Release was discovered. An emptied
- * named or Expanded edition is never renamed this way, so a Copy or wish
- * keeping it does not move to another Edition.
+ * group takes one of its kind, so an Album never has two of those. Before
+ * any Release has an Edition, any group otherwise takes the Unknown
+ * edition a selection made before discovery. An emptied Edition is never
+ * renamed by a group of another kind afterwards, so a Copy or wish keeping
+ * it does not move to another Edition.
  */
 function matchStoredEditions(
     groups: Group[],
@@ -327,11 +327,9 @@ function matchStoredEditions(
         matched.set(group, edition);
         taken.add(edition);
     }
-    const withReleases = new Set(
-        releases.flatMap((release) =>
-            release.edition ? [release.edition.id] : [],
-        ),
-    );
+    // Until a Release has an Edition, the only stored derived Edition is
+    // the Unknown one a selection made before discovery.
+    const beforeDiscovery = releases.every((release) => !release.edition);
     for (const fits of [
         (group: Group, edition: Edition) =>
             edition.kind === group.kind && edition.name === group.name,
@@ -339,7 +337,7 @@ function matchStoredEditions(
             (group.kind === 'standard' || group.kind === 'unknown') &&
             edition.kind === group.kind,
         (_group: Group, edition: Edition) =>
-            edition.kind === 'unknown' && !withReleases.has(edition.id),
+            beforeDiscovery && edition.kind === 'unknown',
     ])
         for (const group of groups) {
             if (matched.has(group)) continue;
@@ -365,8 +363,12 @@ function matchStoredEditions(
  * or removed here; it holds only the Releases moved into it. Copies and
  * wishes naming a Release follow it to its Edition. A derived Edition left
  * without Releases is kept while a Copy or wish references it, and removed
- * otherwise. Runs on Release discovery,
- * catalog refresh and correction changes, never on render.
+ * otherwise. A derived Edition that keeps only Releases moved into it has
+ * no group of its own, so its derived name, kind and track count stay
+ * those of the group it last held; deriving them from the moved Releases
+ * would let corrections drive derivation. A later group takes it again by
+ * the identity rules. Runs on Release discovery, catalog refresh and
+ * correction changes, never on render.
  */
 export async function deriveEditions(
     em: EntityManager,

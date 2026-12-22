@@ -42,7 +42,10 @@
   else a stored Edition without Releases, before a new Edition is created.
   That keeps one Edition per kind when the Standard tracklist changes, and
   moves a selection saved before discovery (which goes to an Unknown
-  edition with no Releases) into the derived Edition. A Copy or wish naming
+  edition with no Releases) into the derived Edition. Narrowed in the
+  epic review: a group of another kind takes such an Unknown edition only
+  before any Release has an Edition, so an emptied Unknown edition a Copy
+  or wish keeps is never renamed into another Edition. A Copy or wish naming
   a Release follows it; an emptied Edition is kept while referenced and
   removed otherwise.
 - **Saving.** `editionId: null` saves to the Album's Unknown edition,

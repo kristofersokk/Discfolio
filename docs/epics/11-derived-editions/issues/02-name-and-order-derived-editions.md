@@ -58,10 +58,17 @@
   Unknown edition without Releases, such as one a selection made before
   discovery; found in review, an emptied named or Expanded edition is no
   longer taken and renamed this way, so its Copies and wishes stay put.
+  Found in the epic review: only before any Release has an Edition, so an
+  emptied Unknown edition a Copy or wish keeps is not taken and renamed by
+  a new named or Expanded group either.
 - **Order.** `compareEditions` orders the Editions route, the selections
   route and the editors: Standard, named Editions alphabetically, Expanded
   editions by track count, then Unknown. The selections route also returns
-  each Edition's Formats.
+  each Edition's Formats. Found in the epic review and kept: a group named
+  by the keyword "Expanded" is a named Edition, as the glossary defines an
+  Expanded edition as one with no keyword, so "Expanded edition" sorts
+  alphabetically among the named Editions, before any "Expanded edition
+  (+N tracks)"; a route test covers it.
 - **Design (chosen by the user: candidate A of three).** Edition cards on
   the album page show their Formats in a muted line under the name, such
   as "CD · Digital" ("Formats:" for screen readers; "No Releases" for an
