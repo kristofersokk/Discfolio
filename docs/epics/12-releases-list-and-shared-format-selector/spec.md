@@ -4,9 +4,11 @@ Status: ready-for-agent
 
 ## Problem Statement
 
-The Releases list on the album page is a long column of heavy cards. Each card
-repeats metadata lines, source notes, an Edition select and expandable notes.
-That makes the list slow to scan and hard to compare pressings in. Derived
+The Releases list on the album page is a long column of heavy cards. Their
+contents were reworked in specs 10 and 11 (detail chips, the Edition chip, the
+disambiguation badge and the Release menu), but the list and its items still
+look the same: every card is a full bordered box with the same weight, so the
+list is slow to scan and hard to compare pressings in. Derived
 Editions (spec 11) give the list a natural structure that it does not use yet.
 The format selector above the list is the one collectors like, but the Library
 and Wishlist filter does the same job with a separately built control that
@@ -15,8 +17,10 @@ without anyone looking at them in realistic data.
 
 ## Solution
 
-Redesign the Releases list so that it is grouped by Edition and easy to scan
-and compare. Choose the design from two or three throwaway variants
+Restyle the Releases list so that it is grouped by Edition and easy to scan
+and compare. The restyling covers the list itself and each Release item (its
+surface, spacing, density, borders or dividers, artwork size, states and phone
+layout), not the item contents, which stay as specs 10 and 11 built them. Choose the design from two or three throwaway variants
 prototyped in demo mode, not in Figma. Extract the segmented format selector
 above the Releases list into a shared component, and use it for the Library
 and Wishlist format filter too, styled to fit each page. Add a convention that
@@ -26,11 +30,11 @@ screenshots.
 ## User Stories
 
 1. As a collector, I want Releases grouped under their Editions, so that I can see which pressings belong to the deluxe and which to the standard version.
-2. As a collector, I want each Release row to show the details that tell pressings apart at a glance (Format and disc count, country or region, year, label and catalog number, disambiguation), so that I can find my copy quickly.
-3. As a collector, I want the less important details behind the source menu or an expandable area, so that rows stay compact.
+2. As a collector, I want the list and each Release item styled so that items are compact and easy to tell apart and scan, so that I can find my copy quickly.
+3. As a collector, I want the Release item contents I already know (detail chips, Edition chip, disambiguation badge and Release menu) kept as they are, so that the restyling doesn't move things I rely on.
 4. As a collector, I want to see which Releases I own or want straight from the list, so that I don't have to cross-check my Library.
 5. As a collector, I want to add a Release to my Library or Wishlist from its row, so that saving the exact pressing is one step.
-6. As a collector, I want to move a Release to another Edition from its row, so that correcting a grouping is easy.
+6. As a collector, I want to keep moving a Release to another Edition from its row's menu, as spec 11 built it, so that correcting a grouping stays easy.
 7. As a collector, I want Edition groups collapsible, so that I can hide Editions I don't care about.
 8. As a collector, I want the format selector, search and sort to keep working over the grouped list, so that I can narrow down long lists.
 9. As a collector, I want an empty-result message that says which filter hid everything, so that I know how to get Releases back.
@@ -39,7 +43,7 @@ screenshots.
 12. As a collector, I want the Library and Wishlist format filter to look and behave like the selector above the Releases list, so that the app feels consistent.
 13. As a collector, I want the format filter to keep its value in the URL, so that a filtered Library can be bookmarked and shared.
 14. As a collector, I want the Unknown option in the format filter only when something has an unknown Format, so that the filter offers only useful options.
-15. As the user, I want to pick the Releases list design from a few working variants with real data, so that the final design is chosen by looking, not by guessing.
+15. As the user, I want to pick the Releases list and item styling from a few prototyped variants with real data, so that the final design is chosen by looking, not by guessing.
 16. As a maintainer, I want one format selector component with a small set of looks, so that format filtering is built once.
 17. As a maintainer, I want the conventions to require reviewing every UI change in demo mode at desktop and mobile widths, with screenshots, so that visual problems are caught before merging.
 
@@ -53,12 +57,16 @@ screenshots.
 - The list is grouped by derived Edition in the Edition order from spec 11.
   Each group header shows the Edition name, its track count and the Formats it
   exists in.
-- Rows show the distinguishing details from the Release metadata of spec 10.
-  Status, data quality, barcode, per-disc track counts and notes move to the
-  source menu's metadata table or an expandable area.
+- Styling only for the items: the prototypes vary the list and each Release
+  item (cards versus rows with dividers, surface and border weight, spacing
+  and density, artwork size, hover, focus and selected states, how the Edition
+  groups frame their items, and the phone layout). The item contents stay as
+  specs 10 and 11 built them: the disambiguation badge, the detail chips with
+  the Edition chip first, the metadata lines and the Release "⋯" menu with its
+  move and undo actions. Nothing moves into or out of the metadata table.
 - Each row shows whether the Release is owned or wanted, and offers actions to
-  add it to the Library or Wishlist and to move it to another Edition. The
-  move is the Edition correction from spec 11.
+  add it to the Library or Wishlist. Moving a Release to another Edition stays
+  in the Release menu, where spec 11 put it.
 - The shared format selector is extracted from the segmented control above
   the Releases list (built on base-ui tabs). It is a single-choice filter with
   All, the known Formats, and an optional Unknown. It accepts the options, the
@@ -101,6 +109,8 @@ screenshots.
 - Changing the format checkboxes in the Copy and wish editors.
 - Loading skeletons and spinners (spec 13).
 - Changes to Edition derivation rules.
+- Changing the contents of Release items, beyond the owned or wanted marker
+  and the Library and Wishlist actions.
 
 ## Further Notes
 
