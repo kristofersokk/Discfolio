@@ -413,6 +413,7 @@ test(
                                     id: standardId,
                                     kind: 'standard',
                                     name: 'Standard edition',
+                                    derivedName: 'Standard edition',
                                     formats: [],
                                     libraryFormats: null,
                                     wishlistFormats: null,
@@ -422,6 +423,7 @@ test(
                                     id: unknownId,
                                     kind: 'unknown',
                                     name: 'Unknown edition',
+                                    derivedName: 'Unknown edition',
                                     formats: [],
                                     libraryFormats: null,
                                     wishlistFormats: null,
@@ -442,6 +444,8 @@ test(
                                     id: standardId,
                                     kind: 'standard',
                                     name: 'Standard edition',
+                                    derivedName: 'Standard edition',
+                                    movedReleaseIds: [],
                                     formats: ['cd'],
                                     releaseIds: [],
                                 },
@@ -449,6 +453,8 @@ test(
                                     id: unknownId,
                                     kind: 'unknown',
                                     name: 'Unknown edition',
+                                    derivedName: 'Unknown edition',
+                                    movedReleaseIds: [],
                                     formats: ['vinyl', 'cd'],
                                     releaseIds: [],
                                 },
@@ -734,7 +740,12 @@ test(
             );
             assert.deepEqual(
                 await newestMenu.getByRole('menuitem').allTextContents(),
-                ['View metadata', 'View Release in MusicBrainz'],
+                // TEMPORARY (ticket 11/03): candidate A adds the move item.
+                [
+                    'Move to another Edition…',
+                    'View metadata',
+                    'View Release in MusicBrainz',
+                ],
             );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })

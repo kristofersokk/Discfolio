@@ -199,6 +199,7 @@ test(
                                 id: firstEdition,
                                 kind: 'standard',
                                 name: 'Standard edition',
+                                derivedName: 'Standard edition',
                                 formats: [],
                                 libraryFormats: ['cd'],
                                 wishlistFormats: null,

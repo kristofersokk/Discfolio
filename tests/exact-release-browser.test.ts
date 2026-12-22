@@ -524,7 +524,12 @@ test(
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
             assert.deepEqual(
                 await releaseMenu.getByRole('menuitem').allTextContents(),
-                ['View metadata', 'View Release in MusicBrainz'],
+                // TEMPORARY (ticket 11/03): candidate A adds the move item.
+                [
+                    'Move to another Edition…',
+                    'View metadata',
+                    'View Release in MusicBrainz',
+                ],
             );
             await releaseMenu
                 .getByRole('menuitem', { name: 'View metadata' })
