@@ -205,7 +205,8 @@ These conventions apply when the planned integration is implemented.
   generated source and theme changes before accepting them.
 - Use the shared class-merging helper in `src/lib/utils.ts`.
 - Never nest thin borders: a bordered item must not sit inside a bordered
-  container, such as an outlined card inside an outlined panel. Separate each
+  container, such as an outlined card inside an outlined panel. Chips, badges
+  and form fields are small inline elements and are exempt. Separate each
   level by one means only, for example dividers between plain rows in one
   container, borderless surfaces, or outlined cards with no outer box. New UI
   must follow this, and existing UI that still has the pattern loses it when
