@@ -182,9 +182,14 @@ These conventions apply when the planned integration is implemented.
     3. Then build the chosen design properly: with the real data, accessible,
        covered by tests, passing every check and reviewed. Delete the
        prototypes.
-    4. Show one last cropped screenshot of the built design, so that changes
+    4. Review the built design as the next rule describes, so that changes
        from real data or accessibility work are confirmed, and record the
        final choice in the issue.
+- Review every UI change in demo mode before its issue is resolved, whether
+  or not it went through a design round: start `npm run demo`, check the
+  change at desktop (1280 px wide) and mobile (390 px wide) widths, and attach
+  Playwright screenshots at both widths to the issue's Answer, cropped to the
+  changed part with the changes outlined, as in step 2.
 - The agent never picks a design on the user's behalf; when the work runs in
   subagents, the orchestrating agent shows the candidates and relays the
   feedback.

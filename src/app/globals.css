@@ -410,53 +410,49 @@ h2 {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
 .collection-browse-controls {
+    background: var(--color-surface);
+    border-radius: 0.75rem;
     display: grid;
-    gap: 1rem;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
     margin: 1.5rem 0 0;
+    padding: 1rem;
 }
-.library-format-filter {
-    border: 0;
-    margin: 0;
-    min-width: 0;
-    padding: 0;
-}
-.library-format-filter legend,
+.format-pills-label,
 .collection-browse-fields label {
     font-weight: 600;
 }
-.format-segments {
+.format-pills-group {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.format-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.5rem;
+    gap: 0.4rem;
 }
-.format-segment {
-    position: relative;
-}
-.format-segment input {
-    height: 1px;
-    opacity: 0;
-    position: absolute;
-    width: 1px;
-}
-.format-segment span {
-    background: var(--color-surface);
-    border: 1px solid var(--color-input);
+.format-pill {
+    background: var(--color-background);
+    border: 0;
     border-radius: 999px;
     color: var(--color-foreground);
     cursor: pointer;
-    display: inline-block;
+    font: inherit;
     font-size: 0.9rem;
-    padding: 0.45rem 0.75rem;
+    padding: 0.4rem 0.85rem;
 }
-.format-segment input:checked + span {
+.format-pill:hover {
+    background: var(--color-accent);
+}
+.format-pill[aria-selected='true'] {
     background: var(--color-brand);
-    border-color: var(--color-brand);
     color: var(--color-background);
+    font-weight: 700;
 }
-.format-segment input:focus-visible + span {
+.format-pill:focus-visible {
     outline: 3px solid var(--color-brand);
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 .collection-browse-fields {
     display: grid;
@@ -1182,6 +1178,10 @@ h2 {
     gap: 0.5rem;
 }
 @media (min-width: 48rem) {
+    .collection-browse-controls {
+        align-items: end;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
     .collection-grid {
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
     }

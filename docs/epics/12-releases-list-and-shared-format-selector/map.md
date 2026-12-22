@@ -9,6 +9,11 @@
   contents stay as epics 10 and 11 built them (user decision, 2026-12-22).
 - No nested thin borders: no bordered item inside a bordered container (user
   decision, 2026-12-22).
+- The shared Format selector has a segmented look (Releases list) and a pills
+  look in a shaded borderless panel (Library and Wishlist), chosen by the user
+  from three prototypes; see [01's Answer](./issues/01-share-the-format-selector-with-library-and-wishlist.md#answer).
+- Every UI change is reviewed in demo mode at desktop and mobile widths with
+  screenshots, per the conventions' UI review rule (from 01).
 - Ticket 02 runs design rounds with the user until they have no further
   suggestions, per the visual design rule in the conventions.
 
@@ -16,7 +21,7 @@
 
 | Ticket                                                                                                                                                   | Blocked by | Status          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | claimed         |
+| [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | resolved        |
 | [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | ready-for-agent |
 | [03: Build the Releases list grouped by Edition](./issues/03-build-the-grouped-releases-list.md)                                                         | 02         | ready-for-agent |
 | [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | ready-for-agent |

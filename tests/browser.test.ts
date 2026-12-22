@@ -818,31 +818,23 @@ test(
             state = 'data';
             await page.setViewportSize({ width: 1280, height: 900 });
             await page.goto(base);
-            const formatSegments = page.getByRole('group', {
-                name: 'Format',
-            });
-            await formatSegments.waitFor();
+            const formatTabs = page.getByRole('tablist', { name: 'Format' });
+            const formatTab = (name: string) =>
+                formatTabs.getByRole('tab', { name, exact: true });
+            const isSelected = async (name: string) =>
+                (await formatTab(name).getAttribute('aria-selected')) ===
+                'true';
+            await formatTabs.waitFor();
             assert.deepEqual(
-                await formatSegments
-                    .getByRole('radio')
-                    .evaluateAll((radios) =>
-                        radios.map(
-                            (radio) =>
-                                radio.parentElement?.textContent?.trim() ?? '',
-                        ),
-                    ),
+                await formatTabs.getByRole('tab').allInnerTexts(),
                 ['All', 'Vinyl/LP', 'CD', 'Digital', 'Cassette', 'Unknown'],
             );
-            await page.getByText('CD', { exact: true }).click();
+            assert.equal(await isSelected('All'), true);
+            await formatTab('CD').click();
             await page.waitForURL(
                 (url) => url.searchParams.get('format') === 'cd',
             );
-            assert.equal(
-                await formatSegments
-                    .getByRole('radio', { name: 'CD' })
-                    .isChecked(),
-                true,
-            );
+            assert.equal(await isSelected('CD'), true);
             const libraryCards = page
                 .getByRole('list', { name: 'Library albums' })
                 .getByRole('listitem');
@@ -862,7 +854,7 @@ test(
                     description: '3 albums',
                 })
                 .waitFor();
-            await page.getByText('Unknown', { exact: true }).click();
+            await formatTab('Unknown').click();
             await page.waitForURL(
                 (url) => url.searchParams.get('format') === 'unknown',
             );
@@ -875,6 +867,10 @@ test(
             assert.equal(await libraryCards.count(), 1);
             assert.equal(await libraryCards.getByText('Kid A').count(), 1);
             assert.equal(await libraryCards.getByText('Deluxe').count(), 0);
+            await page.reload();
+            await formatTabs.waitFor();
+            assert.equal(await isSelected('Unknown'), true);
+            assert.equal(await libraryCards.count(), 1);
             await page.goBack();
             await page.waitForURL(
                 (url) => url.searchParams.get('format') === 'cd',
@@ -885,12 +881,7 @@ test(
                         '[aria-label="Library albums"] li',
                     ).length === 2,
             );
-            assert.equal(
-                await formatSegments
-                    .getByRole('radio', { name: 'CD' })
-                    .isChecked(),
-                true,
-            );
+            assert.equal(await isSelected('CD'), true);
             await page.goBack();
             await page.waitForURL((url) => !url.searchParams.has('format'));
             await page.waitForFunction(
@@ -899,36 +890,72 @@ test(
                         '[aria-label="Library albums"] li',
                     ).length === 3,
             );
-            assert.equal(
-                await formatSegments
-                    .getByRole('radio', { name: 'All' })
-                    .isChecked(),
-                true,
-            );
+            assert.equal(await isSelected('All'), true);
             assert.equal(await libraryCards.count(), 3);
+            await formatTab('All').focus();
+            await page.keyboard.press('ArrowRight');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'vinyl',
+            );
+            assert.equal(await isSelected('Vinyl/LP'), true);
+            await page.keyboard.press('End');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'unknown',
+            );
+            assert.equal(await isSelected('Unknown'), true);
+            await page.keyboard.press('Home');
+            await page.waitForURL((url) => !url.searchParams.has('format'));
+            assert.equal(await isSelected('All'), true);
             await page.goto(`${base}/?format=cassette`);
             await page
                 .getByRole('heading', {
                     name: 'No albums match these filters',
                 })
                 .waitFor();
-            assert.equal(
-                await formatSegments
-                    .getByRole('radio', { name: 'Cassette' })
-                    .isChecked(),
-                true,
-            );
+            assert.equal(await isSelected('Cassette'), true);
             await page.getByRole('button', { name: 'Clear filters' }).click();
             await page.waitForURL(base);
             assert.equal(await libraryCards.count(), 3);
             await page.goto(`${base}/wishlist`);
-            await page.getByRole('group', { name: 'Format' }).waitFor();
+            await formatTabs.waitFor();
+            assert.deepEqual(
+                await formatTabs.getByRole('tab').allInnerTexts(),
+                ['All', 'Vinyl/LP', 'CD', 'Digital', 'Cassette'],
+            );
             assert.match(
                 await page
                     .getByRole('list', { name: 'Wishlist albums' })
                     .innerText(),
                 /Standard · Any format.*Deluxe · Digital/su,
             );
+            await formatTab('Cassette').click();
+            await page.waitForURL(
+                (url) =>
+                    url.pathname === '/wishlist' &&
+                    url.searchParams.get('format') === 'cassette',
+            );
+            await page.reload();
+            await formatTabs.waitFor();
+            assert.equal(await isSelected('Cassette'), true);
+            assert.match(
+                await page
+                    .getByRole('list', { name: 'Wishlist albums' })
+                    .innerText(),
+                /Standard · Any format/su,
+            );
+            assert.doesNotMatch(
+                await page
+                    .getByRole('list', { name: 'Wishlist albums' })
+                    .innerText(),
+                /Deluxe · Digital/su,
+            );
+            await formatTab('All').focus();
+            await page.keyboard.press('ArrowRight');
+            await page.waitForURL(
+                (url) => url.searchParams.get('format') === 'vinyl',
+            );
+            await formatTab('Vinyl/LP').press('Home');
+            await page.waitForURL(`${base}/wishlist`);
             await page.route('**/api/albums/*/artwork?*', (route) =>
                 route.fulfill({ status: 503 }),
             );
