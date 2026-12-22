@@ -325,7 +325,10 @@ export const catalogReleasePageSchema = z.object({
 });
 
 /** A Release move: the Edition a collector puts a Release in. */
-export const releaseMoveSchema = z.object({ editionId: z.uuid() });
+export const releaseMoveSchema = z.object(
+    { editionId: z.uuid({ error: 'Choose an Edition.' }) },
+    { error: 'Choose an Edition.' },
+);
 
 /** A collector's Edition name: trimmed, 1 to 100 characters. */
 const editionNameSchema = z

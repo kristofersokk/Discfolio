@@ -1,7 +1,10 @@
-import { albumIdSchema } from '@/catalog/schemas';
+import {
+    correctionResponse,
+    parseAlbumId,
+    parseJsonBody,
+} from '@/app/api/albums/[id]/edition-correction-route';
 import { listEditions, makeEdition } from '@/library/editions';
 import { editionCreateSchema } from '@/library/schemas';
-import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,9 +14,8 @@ export async function GET(
     _request: Request,
     { params }: Context,
 ): Promise<Response> {
-    const id = albumIdSchema.safeParse((await params).id);
-    if (!id.success)
-        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
+    const id = parseAlbumId((await params).id);
+    if ('response' in id) return id.response;
     try {
         return Response.json(await listEditions(id.data), {
             headers: { 'Cache-Control': 'no-store' },
@@ -35,39 +37,20 @@ export async function POST(
     request: Request,
     { params }: Context,
 ): Promise<Response> {
-    const id = albumIdSchema.safeParse((await params).id);
-    if (!id.success)
-        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
-    let body: unknown;
-    try {
-        body = await request.json();
-    } catch {
-        return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
-    }
-    const parsed = editionCreateSchema.safeParse(body);
-    if (!parsed.success)
-        return Response.json(
-            {
-                error:
-                    parsed.error.issues[0]?.message ?? 'Invalid new Edition.',
-            },
-            { status: 400 },
-        );
-    try {
-        return Response.json(
-            await makeEdition(id.data, parsed.data.releaseId, parsed.data.name),
-            { status: 201 },
-        );
-    } catch (error) {
-        if (error instanceof LibraryError)
-            return Response.json(
-                { error: error.message },
-                { status: error.status },
-            );
-        console.error('Edition create failed:', error);
-        return Response.json(
-            { error: 'The Edition could not be made. Please retry.' },
-            { status: 500 },
-        );
-    }
+    const body = await parseJsonBody(
+        request,
+        editionCreateSchema,
+        'Invalid new Edition.',
+    );
+    if ('response' in body) return body.response;
+    const id = parseAlbumId((await params).id);
+    if ('response' in id) return id.response;
+    return correctionResponse(
+        () => makeEdition(id.data, body.data.releaseId, body.data.name),
+        {
+            log: 'Edition create failed:',
+            message: 'The Edition could not be made. Please retry.',
+        },
+        { status: 201 },
+    );
 }

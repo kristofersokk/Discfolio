@@ -1,8 +1,10 @@
-import { z } from 'zod';
-import { albumIdSchema } from '@/catalog/schemas';
+import {
+    correctionResponse,
+    parseJsonBody,
+    parsePathIds,
+} from '@/app/api/albums/[id]/edition-correction-route';
 import { renameEdition } from '@/library/editions';
 import { editionRenameSchema } from '@/library/schemas';
-import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,33 +12,18 @@ type Context = { params: Promise<{ id: string; editionId: string }> };
 
 async function rename(
     { params }: Context,
-    name: () => Promise<string | null | Response>,
+    name: string | null,
 ): Promise<Response> {
     const { id, editionId } = await params;
-    const album = albumIdSchema.safeParse(id);
-    if (!album.success)
-        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
-    const edition = z.uuid().safeParse(editionId);
-    if (!edition.success)
-        return Response.json({ error: 'Invalid Edition ID.' }, { status: 400 });
-    const corrected = await name();
-    if (corrected instanceof Response) return corrected;
-    try {
-        return Response.json(
-            await renameEdition(album.data, edition.data, corrected),
-        );
-    } catch (error) {
-        if (error instanceof LibraryError)
-            return Response.json(
-                { error: error.message },
-                { status: error.status },
-            );
-        console.error('Edition rename failed:', error);
-        return Response.json(
-            { error: 'The Edition could not be renamed. Please retry.' },
-            { status: 500 },
-        );
-    }
+    const ids = parsePathIds(id, editionId, 'Edition ID');
+    if ('response' in ids) return ids.response;
+    return correctionResponse(
+        () => renameEdition(ids.data.albumId, ids.data.id, name),
+        {
+            log: 'Edition rename failed:',
+            message: 'The Edition could not be renamed. Please retry.',
+        },
+    );
 }
 
 /** Renames the Edition to the name in the body (ADR 0002). */
@@ -44,25 +31,13 @@ export async function PUT(
     request: Request,
     context: Context,
 ): Promise<Response> {
-    return rename(context, async () => {
-        let body: unknown;
-        try {
-            body = await request.json();
-        } catch {
-            return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
-        }
-        const parsed = editionRenameSchema.safeParse(body);
-        return parsed.success
-            ? parsed.data.name
-            : Response.json(
-                  {
-                      error:
-                          parsed.error.issues[0]?.message ??
-                          'Invalid Edition name.',
-                  },
-                  { status: 400 },
-              );
-    });
+    const body = await parseJsonBody(
+        request,
+        editionRenameSchema,
+        'Invalid Edition name.',
+    );
+    if ('response' in body) return body.response;
+    return rename(context, body.data.name);
 }
 
 /** Undoes the Edition's rename, back to its derived name. */
@@ -70,5 +45,5 @@ export async function DELETE(
     _request: Request,
     context: Context,
 ): Promise<Response> {
-    return rename(context, async () => null);
+    return rename(context, null);
 }

@@ -1,7 +1,8 @@
-import { z } from 'zod';
-import { albumIdSchema } from '@/catalog/schemas';
+import {
+    correctionResponse,
+    parsePathIds,
+} from '@/app/api/albums/[id]/edition-correction-route';
 import { deleteEdition } from '@/library/editions';
-import { LibraryError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,24 +14,13 @@ export async function DELETE(
     { params }: Context,
 ): Promise<Response> {
     const { id, editionId } = await params;
-    const album = albumIdSchema.safeParse(id);
-    if (!album.success)
-        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
-    const edition = z.uuid().safeParse(editionId);
-    if (!edition.success)
-        return Response.json({ error: 'Invalid Edition ID.' }, { status: 400 });
-    try {
-        return Response.json(await deleteEdition(album.data, edition.data));
-    } catch (error) {
-        if (error instanceof LibraryError)
-            return Response.json(
-                { error: error.message },
-                { status: error.status },
-            );
-        console.error('Edition delete failed:', error);
-        return Response.json(
-            { error: 'The Edition could not be deleted. Please retry.' },
-            { status: 500 },
-        );
-    }
+    const ids = parsePathIds(id, editionId, 'Edition ID');
+    if ('response' in ids) return ids.response;
+    return correctionResponse(
+        () => deleteEdition(ids.data.albumId, ids.data.id),
+        {
+            log: 'Edition delete failed:',
+            message: 'The Edition could not be deleted. Please retry.',
+        },
+    );
 }
