@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Share the format selector with the Library and Wishlist, and require UI review.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Build two or three distinct variants as throwaway prototypes, per the visual design rule in the conventions. They differ meaningfully in the styling of the list and of each Release item (cards versus rows, surface and border weight, spacing and density, artwork size, states, phone layout) and in how Edition groups frame their items. Item contents stay as they are: badge, detail chips with the Edition chip, metadata lines and the Release menu. No variant puts a thin-bordered item inside a thin-bordered container (see the spec).
 - [ ] Capture desktop and mobile screenshots of each in demo mode, cropped to the list and outlined where it changed, and save them in the epic directory.
