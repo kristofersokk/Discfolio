@@ -9,10 +9,33 @@ import { register } from 'tsx/esm/api';
 
 register();
 
-const { GET, POST, PUT } = await import('@/app/api/albums/[id]/releases/route');
+const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
-const { changeLibrary, findSavedAlbum, findWishedAlbum } =
-    await import('@/library/store');
+const { listSelectedAlbums, saveEditionSelections } =
+    await import('@/library/selections');
+
+/** Saves a CD Copy of the Album's Unknown edition in the Library. */
+function saveToLibrary(id: string) {
+    return saveEditionSelections(id, {
+        list: 'library',
+        removeReleaseIds: [],
+        album: {
+            id,
+            title: 'Album',
+            artist: 'Artist',
+            year: null,
+            credits: [],
+        },
+        selections: [
+            {
+                editionId: null,
+                formats: ['cd'],
+                releaseIds: [],
+                removeWishReleaseIds: [],
+            },
+        ],
+    });
+}
 
 test('discovering Releases for an unsaved Album caches results without collection membership', async () => {
     const directory = mkdtempSync(
@@ -164,30 +187,20 @@ test('discovering Releases for an unsaved Album caches results without collectio
         } finally {
             Date.now = now;
         }
-        assert.equal(await findSavedAlbum(id), null);
-        assert.equal(await findWishedAlbum(id), null);
-        const corrected = await POST(
-            new Request(url, {
-                method: 'POST',
-                body: JSON.stringify({
-                    releaseId,
-                    editionId: null,
-                    standard: false,
-                }),
-            }),
-            context,
-        );
-        assert.equal(corrected.status, 200);
+        assert.deepEqual(await listSelectedAlbums('library', id), []);
+        assert.deepEqual(await listSelectedAlbums('wishlist', id), []);
+        const editionId: string = cachedPage.releases[0].editionId;
+        assert.ok(editionId);
         const fixture = await MikroORM.init(createDatabaseConfig(directory));
         try {
             const db = fixture.em.getConnection();
             await db.execute(
-                'insert into copies (id, album_id, release_id) values (?, ?, ?)',
-                ['copy-1', id, releaseId],
+                'insert into copies (id, album_id, edition_id, release_id) values (?, ?, ?, ?)',
+                ['copy-1', id, editionId, releaseId],
             );
             await db.execute(
-                "insert into wishlist_selections (id, album_id, release_id, formats) values (?, ?, ?, '[]')",
-                ['wish-1', id, releaseId],
+                "insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, '[]')",
+                ['wish-1', id, editionId, releaseId],
             );
         } finally {
             await fixture.close();
@@ -199,7 +212,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
         );
         let current = await (await GET(new Request(url), context)).json();
         assert.equal(current.releases[0].title, 'Updated pressing');
-        assert.equal(current.releases[0].standard, false);
+        assert.equal(current.releases[0].editionId, editionId);
         omitted = true;
         assert.equal(
             (await PUT(new Request(url, { method: 'PUT' }), context)).status,
@@ -207,7 +220,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
         );
         current = await (await GET(new Request(url), context)).json();
         assert.equal(current.releases[0].title, 'Updated pressing');
-        assert.equal(current.releases[0].standard, false);
+        assert.equal(current.releases[0].editionId, editionId);
         const check = await MikroORM.init(createDatabaseConfig(directory));
         try {
             assert.equal(
@@ -295,9 +308,19 @@ test('discovering Releases for an unsaved Album caches results without collectio
         current = await (await GET(new Request(url), context)).json();
         assert.equal(current.fresh, false);
         assert.equal(current.releases[0].title, 'Updated pressing');
-        const saved = await changeLibrary(id, { mode: 'add', formats: ['cd'] });
-        assert.deepEqual(saved?.formats, ['cd']);
-        assert.equal(await findWishedAlbum(id), null);
+        await saveToLibrary(id);
+        assert.deepEqual(
+            (await listSelectedAlbums('library', id)).map(
+                (entry) => entry.formats,
+            ),
+            [['cd']],
+        );
+        assert.deepEqual(
+            (await listSelectedAlbums('wishlist', id)).map(
+                (entry) => entry.formats,
+            ),
+            [[]],
+        );
         offline = false;
         paged = false;
         assert.equal(
@@ -310,15 +333,15 @@ test('discovering Releases for an unsaved Album caches results without collectio
             await cleanup.em
                 .getConnection()
                 .execute('delete from wishlist_selections');
+            // An Album removed with its local metadata and saved again is
+            // not fresh.
+            await cleanup.em
+                .getConnection()
+                .execute('delete from saved_albums where id = ?', [id]);
         } finally {
             await cleanup.close();
         }
-        await changeLibrary(id, {
-            mode: 'replace',
-            formats: [],
-            confirmRemoval: true,
-        });
-        await changeLibrary(id, { mode: 'add', formats: ['cd'] });
+        await saveToLibrary(id);
         assert.equal(
             (await (await GET(new Request(url), context)).json()).fresh,
             false,

@@ -24,7 +24,6 @@ function release(
         formats,
         uncertain: false,
         editionId: null,
-        standard: true,
         vinylSizes: [],
         vinylCount: null,
         lpCount: null,

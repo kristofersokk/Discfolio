@@ -3,20 +3,18 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, SetStateAction } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    editionNameSchema,
+    editionNames,
     editionSelectionsChangeSchema,
     editionSelectionsResponseSchema,
     catalogReleasePageSchema,
     formatLabels,
-    normalizeEditionName,
     ownedFormats,
     type EditionSelection,
     type CatalogRelease,
-    type NamedEdition,
     type OwnedFormat,
 } from '@/library/schemas';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
@@ -44,7 +42,9 @@ const releaseTabs: [string, string][] = [
     ['unknown', 'Unknown'],
 ];
 type Draft = {
-    name: string | null;
+    /** Null is the Unknown edition that saving creates for an Album without Editions. */
+    editionId: string | null;
+    name: string;
     selected: boolean;
     formats: OwnedFormat[];
     removeWish: boolean;
@@ -69,34 +69,18 @@ function readSelections(value: unknown) {
     return result.data;
 }
 
-function makeDraft(
-    list: List,
-    editions: EditionSelection[],
-    catalog: NamedEdition[],
-    suggestions: string[],
-): Draft[] {
-    const named = new Map<string, string>();
-    for (const name of [
-        ...editions.flatMap((edition) =>
-            edition.name === null ? [] : [edition.name],
-        ),
-        ...catalog.map((edition) => edition.name),
-        ...suggestions,
-    ]) {
-        const key = normalizeEditionName(name);
-        if (!named.has(key)) named.set(key, name);
-    }
-    const names: (string | null)[] = [
-        null,
-        ...[...named.values()].sort((a, b) => a.localeCompare(b)),
-    ];
-    return names.map((name) => {
-        const edition = editions.find((item) => item.name === name);
+function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
+    const rows: { id: string | null; name: string }[] = editions.length
+        ? editions
+        : [{ id: null, name: editionNames.unknown }];
+    return rows.map(({ id, name }) => {
+        const edition = editions.find((item) => item.id === id);
         const formats =
             list === 'library'
                 ? edition?.libraryFormats
                 : edition?.wishlistFormats;
         return {
+            editionId: id,
             name,
             selected: formats != null,
             formats: formats ?? [],
@@ -109,42 +93,10 @@ function makeDraft(
     });
 }
 
-function addSuggestions(rows: Draft[], suggestions: string[]): Draft[] {
-    const names = new Set(
-        rows.flatMap((row) =>
-            row.name ? [normalizeEditionName(row.name)] : [],
-        ),
-    );
-    const added: Draft[] = [];
-    for (const name of suggestions) {
-        const key = normalizeEditionName(name);
-        if (names.has(key)) continue;
-        names.add(key);
-        added.push({
-            name,
-            selected: false,
-            formats: [],
-            removeWish: false,
-            removeWishReleaseIds: [],
-            releaseIds: [],
-            includeUnspecified: false,
-            releaseFilter: 'all',
-        });
-    }
-    if (!added.length) return rows;
-    return [...rows, ...added].sort((a, b) =>
-        a.name === null
-            ? -1
-            : b.name === null
-              ? 1
-              : a.name.localeCompare(b.name),
-    );
-}
-
 export function EditionSelections({
     album,
-    catalog,
     catalogReleases,
+    editionRevision,
     releaseRevision,
     onRefreshAlbumMetadata,
     refreshingAlbumMetadata,
@@ -152,8 +104,9 @@ export function EditionSelections({
     refreshingReleases,
 }: {
     album: Album;
-    catalog: NamedEdition[];
     catalogReleases: CatalogRelease[];
+    /** Changes when Release discovery or a refresh derived the Editions again. */
+    editionRevision: number;
     releaseRevision: number;
     onRefreshAlbumMetadata: () => void;
     refreshingAlbumMetadata: boolean;
@@ -172,15 +125,13 @@ export function EditionSelections({
     const [editionMetadata, setEditionMetadata] = useState<{
         key: string;
         values: MetadataValues;
-    }>({ key: 'standard', values: {} });
+    }>({ key: '', values: {} });
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
     const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
-    const [name, setName] = useState('');
-    const [errorField, setErrorField] = useState<'name' | null>(null);
     const [busy, setBusy] = useState(false);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
@@ -195,41 +146,13 @@ export function EditionSelections({
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
-    const nameInput = useRef<HTMLInputElement>(null);
     const dialogTrigger = useRef<HTMLElement | null>(null);
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
-    const addEditionTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
-    const suggestions = useMemo(
-        () =>
-            catalogReleases.flatMap((release) => {
-                if (release.uncertain || release.standard || release.editionId)
-                    return [];
-                const prefix = `${album.title} (`;
-                if (
-                    !release.title.startsWith(prefix) ||
-                    !release.title.endsWith(')')
-                )
-                    return [];
-                const name = release.title.slice(prefix.length, -1).trim();
-                return /^(?!standard\b).+\bedition$/iu.test(name) &&
-                    editionNameSchema.safeParse(name).success
-                    ? [name]
-                    : [];
-            }),
-        [album.title, catalogReleases],
-    );
-    const visibleDraft = addSuggestions(draft, suggestions);
-    const scopedDraft = visibleDraft
+    const scopedDraft = draft
         .map((item, index) => ({ item, index }))
-        .filter(({ item }) => scope === undefined || item.name === scope);
-    function setDraft(update: SetStateAction<Draft[]>) {
-        setDraftState((current) =>
-            typeof update === 'function'
-                ? update(addSuggestions(current, suggestions))
-                : update,
-        );
-    }
+        .filter(({ item }) => scope === undefined || item.editionId === scope);
+    const setDraft = setDraftState;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -268,7 +191,7 @@ export function EditionSelections({
             }
         })();
         return () => controller.abort();
-    }, [album.id, attempt, notify]);
+    }, [album.id, attempt, editionRevision, notify]);
 
     useEffect(() => {
         if (!list) return;
@@ -323,22 +246,17 @@ export function EditionSelections({
                 ? document.activeElement
                 : null);
         setScope(edition);
-        const rows = makeDraft(next, editions, catalog, suggestions);
+        const rows = makeDraft(next, editions);
         setDraft(rows);
         setRemovedReleaseIds([]);
         setInitial(rows);
-        setName('');
         setError('');
-        setErrorField(null);
         setList(next);
     }
 
-    async function remove(next: List, edition?: string | null) {
+    async function remove(next: List, edition?: Draft) {
         const label = next === 'library' ? 'Library' : 'Wishlist';
-        const target =
-            edition === undefined
-                ? 'this Album'
-                : `${edition ?? 'Standard'} Edition`;
+        const target = edition === undefined ? 'this Album' : edition.name;
         if (
             !window.confirm(
                 `Remove ${target} from ${label}? This removes all entries and Copies in this scope. Removing the last collection entry may delete local collection metadata. Cached artwork will remain.`,
@@ -355,7 +273,7 @@ export function EditionSelections({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         list: next,
-                        edition,
+                        editionId: edition?.editionId ?? undefined,
                         confirmRemoval: true,
                     }),
                 },
@@ -374,7 +292,9 @@ export function EditionSelections({
                 hasWishlist: data.hasWishlist,
             });
             requestCollectionCountRefresh();
-            notify(`${target} removed from ${label}.`);
+            notify(
+                `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from ${label}.`,
+            );
         } catch (caught) {
             const message = notifyError(
                 notify,
@@ -390,14 +310,11 @@ export function EditionSelections({
     function action(
         next: List,
         active: boolean,
-        edition?: string | null,
+        edition?: Draft,
         hero = false,
     ) {
         const label = next === 'library' ? 'Library' : 'Wishlist';
-        const target =
-            edition === undefined
-                ? 'Album'
-                : `${edition ?? 'Standard'} Edition`;
+        const target = edition === undefined ? 'Album' : edition.name;
         return (
             <button
                 type='button'
@@ -411,7 +328,9 @@ export function EditionSelections({
                 }
                 disabled={loading || busy || !!error}
                 onClick={() =>
-                    active ? void remove(next, edition) : open(next, edition)
+                    active
+                        ? void remove(next, edition)
+                        : open(next, edition?.editionId)
                 }
             >
                 <svg
@@ -463,77 +382,18 @@ export function EditionSelections({
     function close() {
         if (busy) return;
         if (
-            (selectionSnapshot(visibleDraft) !==
-                selectionSnapshot(addSuggestions(initial, suggestions)) ||
-                name.trim() ||
+            (selectionSnapshot(draft) !== selectionSnapshot(initial) ||
                 removedReleaseIds.length > 0) &&
             !window.confirm('Discard unsaved Edition changes?')
         )
             return;
         closeDialogAndRestoreFocus();
-        if (!statusUnknown) {
-            setError('');
-            setErrorField(null);
-        }
-    }
-
-    function addEdition() {
-        const parsed = editionNameSchema.safeParse(name);
-        if (!parsed.success) {
-            setErrorField('name');
-            setError(
-                parsed.error.issues[0]?.message ?? 'Enter an Edition name.',
-            );
-            nameInput.current?.focus();
-            return;
-        }
-        if (
-            visibleDraft.some(
-                (item) =>
-                    item.name &&
-                    normalizeEditionName(item.name) ===
-                        normalizeEditionName(parsed.data),
-            )
-        ) {
-            setErrorField('name');
-            setError('An Edition with this name already exists.');
-            nameInput.current?.focus();
-            return;
-        }
-        setDraft((current) =>
-            [
-                ...current,
-                {
-                    name: parsed.data,
-                    selected: true,
-                    formats: [],
-                    removeWish: false,
-                    removeWishReleaseIds: [],
-                    releaseIds: [],
-                    includeUnspecified: false,
-                    releaseFilter: 'all',
-                },
-            ].sort((a, b) =>
-                a.name === null
-                    ? -1
-                    : b.name === null
-                      ? 1
-                      : a.name.localeCompare(b.name),
-            ),
-        );
-        setName('');
-        setError('');
-        setErrorField(null);
+        if (!statusUnknown) setError('');
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!list) return;
-        if (name.trim()) {
-            setErrorField('name');
-            setError('Add the named Edition before saving your selections.');
-            return;
-        }
         const value = {
             list,
             album: { ...album, credits: album.credits ?? [] },
@@ -544,20 +404,7 @@ export function EditionSelections({
                     const hasSavedRelease = releases.some(
                         (release) =>
                             savedReleases[list].includes(release.id) &&
-                            ((!release.standard && !release.editionId) ||
-                                (item.name === null
-                                    ? release.standard
-                                    : catalog.some(
-                                          (edition) =>
-                                              edition.id ===
-                                                  release.editionId &&
-                                              normalizeEditionName(
-                                                  edition.name,
-                                              ) ===
-                                                  normalizeEditionName(
-                                                      item.name ?? '',
-                                                  ),
-                                      ))),
+                            release.editionId === item.editionId,
                     );
                     return !(
                         (list === 'library' ||
@@ -571,14 +418,14 @@ export function EditionSelections({
                 })
                 .map(
                     ({
-                        name: editionName,
+                        editionId,
                         formats,
                         removeWish,
                         releaseIds,
                         removeWishReleaseIds,
                         includeUnspecified,
                     }) => ({
-                        name: editionName,
+                        editionId,
                         formats:
                             (releaseIds.length ||
                                 removeWishReleaseIds.length) &&
@@ -599,12 +446,10 @@ export function EditionSelections({
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
         if (!parsed.success) {
-            setErrorField(name.trim() ? 'name' : null);
             setError(
                 parsed.error.issues[0]?.message ??
                     'Invalid Edition selections.',
             );
-            if (name.trim()) nameInput.current?.focus();
             return;
         }
         const removing = editions.some((edition) => {
@@ -612,7 +457,9 @@ export function EditionSelections({
                 list === 'library'
                     ? edition.libraryFormats
                     : edition.wishlistFormats;
-            const selected = draft.find((item) => item.name === edition.name);
+            const selected = draft.find(
+                (item) => item.editionId === edition.id,
+            );
             return (
                 existing !== null &&
                 (!selected?.selected ||
@@ -717,11 +564,9 @@ export function EditionSelections({
                                 return false;
                             if (selection.formats === null) return true;
                             const edition = actual.find((item) =>
-                                selection.name === null
-                                    ? item.name === null
-                                    : item.name !== null &&
-                                      normalizeEditionName(item.name) ===
-                                          normalizeEditionName(selection.name),
+                                selection.editionId === null
+                                    ? item.kind === 'unknown'
+                                    : item.id === selection.editionId,
                             );
                             return (
                                 edition?.libraryFormats?.length ===
@@ -904,225 +749,169 @@ export function EditionSelections({
             >
                 <div className='edition-section-heading'>
                     <h2>Editions</h2>
-                    <button
-                        ref={addEditionTrigger}
-                        type='button'
-                        className='button secondary-button'
-                        disabled={loading || !!error || statusUnknown}
-                        onClick={() =>
-                            open(
-                                'library',
-                                undefined,
-                                addEditionTrigger.current,
-                            )
-                        }
-                    >
-                        Add edition
-                    </button>
                 </div>
                 <div className='edition-cards'>
-                    {makeDraft('library', editions, catalog, suggestions).map(
-                        (item) => {
-                            const catalogEdition = catalog.find(
-                                (entry) => entry.name === item.name,
-                            );
-                            const associatedReleases = editionReleases(
-                                catalogReleases,
-                                {
-                                    editionId: catalogEdition?.id ?? null,
-                                    standard: item.name === null,
-                                },
-                            );
-                            const release = catalogReleases.find((entry) =>
-                                item.name === null
-                                    ? entry.standard
-                                    : !entry.uncertain &&
-                                      !entry.editionId &&
-                                      entry.title ===
-                                          `${album.title} (${item.name})`,
-                            );
-                            return (
-                                <article
-                                    key={item.name ?? 'standard'}
-                                    className='edition-editor edition-card'
-                                >
-                                    <AlbumArtwork
-                                        id={album.id}
-                                        edition={catalogEdition?.id}
-                                        release={release?.id}
-                                        revision={releaseRevision}
-                                    />
-                                    <h3>{item.name ?? 'Standard'}</h3>
-                                    <div className='edition-actions'>
-                                        {(['library', 'wishlist'] as const).map(
-                                            (next) => {
-                                                const selected = editions.find(
-                                                    (entry) =>
-                                                        entry.name ===
-                                                        item.name,
+                    {makeDraft('library', editions).map((item) => {
+                        const key = item.editionId ?? 'unknown';
+                        const associatedReleases = item.editionId
+                            ? editionReleases(catalogReleases, item.editionId)
+                            : [];
+                        const releaseFormats = [
+                            ...new Set(
+                                catalogReleases
+                                    .filter(
+                                        (entry) =>
+                                            entry.editionId === item.editionId,
+                                    )
+                                    .flatMap((entry) => entry.formats),
+                            ),
+                        ];
+                        const selected = editions.find(
+                            (entry) => entry.id === item.editionId,
+                        );
+                        return (
+                            <article
+                                key={key}
+                                className='edition-editor edition-card'
+                            >
+                                <AlbumArtwork
+                                    id={album.id}
+                                    edition={item.editionId ?? undefined}
+                                    revision={releaseRevision}
+                                />
+                                <h3>{item.name}</h3>
+                                <div className='edition-actions'>
+                                    {(['library', 'wishlist'] as const).map(
+                                        (next) => {
+                                            const active =
+                                                next === 'library'
+                                                    ? (selected?.libraryCount ??
+                                                          0) > 0
+                                                    : (selected?.wishlistCount ??
+                                                          0) > 0;
+                                            return (
+                                                <span key={next}>
+                                                    {action(next, active, item)}
+                                                </span>
+                                            );
+                                        },
+                                    )}
+                                    <CatalogSourceMenu
+                                        triggerRef={(
+                                            element: HTMLButtonElement | null,
+                                        ) => {
+                                            if (element)
+                                                editionMenuTriggers.current.set(
+                                                    key,
+                                                    element,
                                                 );
-                                                const active =
-                                                    next === 'library'
-                                                        ? (selected?.libraryCount ??
-                                                              0) > 0
-                                                        : (selected?.wishlistCount ??
-                                                              0) > 0;
-                                                return (
-                                                    <span key={next}>
-                                                        {action(
-                                                            next,
-                                                            active,
-                                                            item.name,
-                                                        )}
-                                                    </span>
+                                            else
+                                                editionMenuTriggers.current.delete(
+                                                    key,
                                                 );
-                                            },
+                                        }}
+                                        label={`${item.name} actions`}
+                                        disabled={false}
+                                        actions={associatedReleases.map(
+                                            (associatedRelease) => ({
+                                                label: `View ${associatedRelease.title} in MusicBrainz`,
+                                                href: musicBrainzUrl(
+                                                    'release',
+                                                    associatedRelease.id,
+                                                ),
+                                            }),
                                         )}
-                                        <CatalogSourceMenu
-                                            triggerRef={(
-                                                element: HTMLButtonElement | null,
-                                            ) => {
-                                                const key =
-                                                    item.name ?? 'standard';
-                                                if (element)
-                                                    editionMenuTriggers.current.set(
-                                                        key,
-                                                        element,
-                                                    );
-                                                else
-                                                    editionMenuTriggers.current.delete(
-                                                        key,
-                                                    );
-                                            }}
-                                            label={`${item.name ?? 'Standard'} Edition actions`}
-                                            disabled={false}
-                                            actions={associatedReleases.map(
-                                                (associatedRelease) => ({
-                                                    label: `View ${associatedRelease.title} in MusicBrainz`,
-                                                    href: musicBrainzUrl(
-                                                        'release',
-                                                        associatedRelease.id,
-                                                    ),
-                                                }),
-                                            )}
-                                        >
-                                            <Menu.Item
-                                                className='collection-menu-item'
-                                                aria-haspopup='dialog'
-                                                onClick={() => {
-                                                    const selected =
-                                                        editions.find(
-                                                            (entry) =>
-                                                                entry.name ===
+                                    >
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            aria-haspopup='dialog'
+                                            onClick={() => {
+                                                setEditionMetadata({
+                                                    key,
+                                                    values: {
+                                                        Name: {
+                                                            'locally-inferred':
                                                                 item.name,
-                                                        );
-                                                    setEditionMetadata({
-                                                        key:
-                                                            item.name ??
-                                                            'standard',
-                                                        values: {
-                                                            Name:
-                                                                item.name ===
-                                                                    null ||
-                                                                (!catalogEdition &&
-                                                                    !selected)
-                                                                    ? {
-                                                                          'locally-inferred':
-                                                                              item.name ??
-                                                                              'Standard',
-                                                                      }
-                                                                    : {
-                                                                          unknown:
-                                                                              item.name,
-                                                                      },
-                                                            ...(catalogEdition
-                                                                ?.catalogFormats
-                                                                .length
-                                                                ? {
-                                                                      'Associated Release formats':
-                                                                          {
-                                                                              'locally-inferred':
-                                                                                  catalogEdition.catalogFormats,
-                                                                          },
-                                                                  }
-                                                                : {}),
-                                                            ...(selected
-                                                                ?.libraryFormats
-                                                                ?.length
-                                                                ? {
-                                                                      'Library formats':
-                                                                          {
-                                                                              user: selected.libraryFormats,
-                                                                          },
-                                                                  }
-                                                                : {}),
-                                                            ...(selected
-                                                                ?.wishlistFormats
-                                                                ?.length
-                                                                ? {
-                                                                      'Wishlist formats':
-                                                                          {
-                                                                              user: selected.wishlistFormats,
-                                                                          },
-                                                                  }
-                                                                : {}),
                                                         },
-                                                    });
-                                                    setShowEditionMetadata(
-                                                        true,
-                                                    );
-                                                }}
-                                            >
-                                                View metadata
-                                            </Menu.Item>
-                                            <Menu.Item
-                                                className='collection-menu-item'
-                                                disabled={
-                                                    loading || busy || !!error
-                                                }
-                                                aria-haspopup='dialog'
-                                                onClick={() =>
-                                                    open(
-                                                        'library',
-                                                        item.name,
-                                                        editionMenuTriggers.current.get(
-                                                            item.name ??
-                                                                'standard',
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                Edit {item.name ?? 'Standard'}{' '}
-                                                Library selections and exact
-                                                Releases
-                                            </Menu.Item>
-                                            <Menu.Item
-                                                className='collection-menu-item'
-                                                disabled={
-                                                    loading || busy || !!error
-                                                }
-                                                aria-haspopup='dialog'
-                                                onClick={() =>
-                                                    open(
-                                                        'wishlist',
-                                                        item.name,
-                                                        editionMenuTriggers.current.get(
-                                                            item.name ??
-                                                                'standard',
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                Edit {item.name ?? 'Standard'}{' '}
-                                                Wishlist selections and exact
-                                                Releases
-                                            </Menu.Item>
-                                        </CatalogSourceMenu>
-                                    </div>
-                                </article>
-                            );
-                        },
-                    )}
+                                                        ...(releaseFormats.length
+                                                            ? {
+                                                                  'Associated Release formats':
+                                                                      {
+                                                                          'locally-inferred':
+                                                                              releaseFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                        ...(selected
+                                                            ?.libraryFormats
+                                                            ?.length
+                                                            ? {
+                                                                  'Library formats':
+                                                                      {
+                                                                          user: selected.libraryFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                        ...(selected
+                                                            ?.wishlistFormats
+                                                            ?.length
+                                                            ? {
+                                                                  'Wishlist formats':
+                                                                      {
+                                                                          user: selected.wishlistFormats,
+                                                                      },
+                                                              }
+                                                            : {}),
+                                                    },
+                                                });
+                                                setShowEditionMetadata(true);
+                                            }}
+                                        >
+                                            View metadata
+                                        </Menu.Item>
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            aria-haspopup='dialog'
+                                            onClick={() =>
+                                                open(
+                                                    'library',
+                                                    item.editionId,
+                                                    editionMenuTriggers.current.get(
+                                                        key,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            Edit {item.name} Library selections
+                                            and exact Releases
+                                        </Menu.Item>
+                                        <Menu.Item
+                                            className='collection-menu-item'
+                                            disabled={
+                                                loading || busy || !!error
+                                            }
+                                            aria-haspopup='dialog'
+                                            onClick={() =>
+                                                open(
+                                                    'wishlist',
+                                                    item.editionId,
+                                                    editionMenuTriggers.current.get(
+                                                        key,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            Edit {item.name} Wishlist selections
+                                            and exact Releases
+                                        </Menu.Item>
+                                    </CatalogSourceMenu>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             </section>
             <div className='sr-only' aria-live='polite'>
@@ -1151,7 +940,6 @@ export function EditionSelections({
                             }
                             setLoading(true);
                             setError('');
-                            setErrorField(null);
                             setAttempt((value) => value + 1);
                         }}
                     >
@@ -1203,7 +991,7 @@ export function EditionSelections({
                                 )}
                             {scopedDraft.map(({ item, index }) => (
                                 <fieldset
-                                    key={item.name ?? 'standard'}
+                                    key={item.editionId ?? 'unknown'}
                                     disabled={busy || statusUnknown}
                                     aria-describedby={
                                         error
@@ -1232,13 +1020,13 @@ export function EditionSelections({
                                                     )
                                                 }
                                             />{' '}
-                                            {item.name ?? 'Standard'}
+                                            {item.name}
                                         </label>
                                     </legend>
                                     {list === 'library' &&
                                         (editions.find(
                                             (edition) =>
-                                                edition.name === item.name,
+                                                edition.id === item.editionId,
                                         )?.libraryCopyCount ?? 0) > 1 && (
                                             <p>
                                                 Multiple unspecified-release
@@ -1252,8 +1040,8 @@ export function EditionSelections({
                                                 item.formats.length > 0 &&
                                                 editions.find(
                                                     (edition) =>
-                                                        edition.name ===
-                                                        item.name,
+                                                        edition.id ===
+                                                        item.editionId,
                                                 )?.wishlistFormats != null && (
                                                     <label>
                                                         <input
@@ -1283,10 +1071,8 @@ export function EditionSelections({
                                                                 )
                                                             }
                                                         />{' '}
-                                                        Remove{' '}
-                                                        {item.name ??
-                                                            'Standard'}{' '}
-                                                        from Wishlist
+                                                        Remove {item.name} from
+                                                        Wishlist
                                                     </label>
                                                 )}
                                             <p>
@@ -1422,33 +1208,9 @@ export function EditionSelections({
                                                     >
                                                         {releases
                                                             .filter(
-                                                                (release) => {
-                                                                    const named =
-                                                                        catalog.find(
-                                                                            (
-                                                                                edition,
-                                                                            ) =>
-                                                                                item.name !==
-                                                                                    null &&
-                                                                                normalizeEditionName(
-                                                                                    edition.name,
-                                                                                ) ===
-                                                                                    normalizeEditionName(
-                                                                                        item.name,
-                                                                                    ),
-                                                                        );
-                                                                    return (
-                                                                        (scope ===
-                                                                            undefined &&
-                                                                            !release.standard &&
-                                                                            !release.editionId) ||
-                                                                        (item.name ===
-                                                                        null
-                                                                            ? release.standard
-                                                                            : release.editionId ===
-                                                                              named?.id)
-                                                                    );
-                                                                },
+                                                                (release) =>
+                                                                    release.editionId ===
+                                                                    item.editionId,
                                                             )
                                                             .filter(
                                                                 (release) =>
@@ -1618,10 +1380,6 @@ export function EditionSelections({
                                                                                       ', ',
                                                                                   )
                                                                             : 'Unknown format'}
-                                                                        {!release.standard &&
-                                                                        !release.editionId
-                                                                            ? ' — Unclassified'
-                                                                            : ''}
                                                                         {savedReleases[
                                                                             list ??
                                                                                 'library'
@@ -1753,49 +1511,6 @@ export function EditionSelections({
                                     )}
                                 </fieldset>
                             ))}
-                            {scope === undefined && (
-                                <>
-                                    <div className='search-field'>
-                                        <label htmlFor='edition-selection-name'>
-                                            New Edition name
-                                        </label>
-                                        <input
-                                            ref={nameInput}
-                                            id='edition-selection-name'
-                                            className='dialog-text-input'
-                                            value={name}
-                                            maxLength={200}
-                                            disabled={busy || statusUnknown}
-                                            aria-invalid={
-                                                errorField === 'name' ||
-                                                undefined
-                                            }
-                                            aria-describedby={
-                                                errorField === 'name'
-                                                    ? 'edition-selection-error'
-                                                    : undefined
-                                            }
-                                            onChange={(event) => {
-                                                setName(event.target.value);
-                                                if (errorField === 'name') {
-                                                    setError('');
-                                                    setErrorField(null);
-                                                }
-                                            }}
-                                        />
-                                    </div>
-                                    <div className='dialog-actions'>
-                                        <button
-                                            type='button'
-                                            className='button secondary-button'
-                                            disabled={busy || statusUnknown}
-                                            onClick={addEdition}
-                                        >
-                                            Add named Edition
-                                        </button>
-                                    </div>
-                                </>
-                            )}
                             {error && (
                                 <p id='edition-selection-error' role='alert'>
                                     {error}

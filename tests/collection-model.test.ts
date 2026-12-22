@@ -92,11 +92,11 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                     [albumId, 'Album', 'Artist', '[]'],
                 );
                 await connection.execute(
-                    'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-                    [editionId, albumId, 'Deluxe', 'deluxe', 0],
+                    "insert into editions (id, album_id, kind) values (?, ?, 'standard')",
+                    [editionId, albumId],
                 );
                 await connection.execute(
-                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         releaseId,
                         albumId,
@@ -107,7 +107,6 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                         '["cd"]',
                         0,
                         editionId,
-                        0,
                     ],
                 );
                 await connection.execute(
@@ -116,7 +115,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 );
                 await connection.execute(
                     'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
-                    ['wish-id', albumId, null, releaseId, '[]'],
+                    ['wish-id', albumId, editionId, releaseId, '[]'],
                 );
             } finally {
                 await initialized.close();
@@ -186,14 +185,6 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
             ['album-id', 'Album', 'Artist', '[]'],
         );
-        await connection.execute(
-            'insert into standard_editions (album_id, formats) values (?, ?)',
-            ['album-id', '["cd"]'],
-        );
-        await connection.execute(
-            'insert into named_editions (id, album_id, name, normalized_name, library_formats, wishlist_formats) values (?, ?, ?, ?, ?, ?)',
-            ['named-edition-id', 'album-id', 'Deluxe', 'deluxe', null, null],
-        );
 
         const editionColumns = await connection.execute(
             'pragma table_info(editions)',
@@ -201,9 +192,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         assert.deepEqual(columnNames(editionColumns), [
             'id',
             'album_id',
-            'name',
-            'normalized_name',
-            'is_standard',
+            'kind',
         ]);
         const copyColumns = await connection.execute(
             'pragma table_info(copies)',
@@ -229,22 +218,22 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         ]);
 
         await connection.execute(
-            'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-            ['edition-id', 'album-id', 'Deluxe', 'deluxe', 0],
+            "insert into editions (id, album_id, kind) values (?, ?, 'standard')",
+            ['edition-id', 'album-id'],
         );
         await connection.execute(
-            'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-            ['standard-edition-id', 'album-id', null, '', 1],
+            "insert into editions (id, album_id, kind) values (?, ?, 'unknown')",
+            ['unknown-edition-id', 'album-id'],
         );
         await assert.rejects(
             connection.execute(
-                'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-                ['duplicate-standard', 'album-id', null, '', 1],
+                "insert into editions (id, album_id, kind) values (?, ?, 'deluxe')",
+                ['invalid-kind', 'album-id'],
             ),
-            /unique constraint failed/iu,
+            /check constraint failed/iu,
         );
         await connection.execute(
-            'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 'release-id',
                 'album-id',
@@ -255,7 +244,6 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 '["cd","vinyl"]',
                 0,
                 'edition-id',
-                0,
             ],
         );
         await connection.execute(
@@ -272,7 +260,14 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         );
         await connection.execute(
             'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
-            ['wish-release', 'album-id', null, 'release-id', '[]'],
+            ['wish-release', 'album-id', 'edition-id', 'release-id', '[]'],
+        );
+        await assert.rejects(
+            connection.execute(
+                'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
+                ['wish-no-edition', 'album-id', null, 'release-id', '[]'],
+            ),
+            /not null constraint failed/iu,
         );
 
         const release = await connection.execute(
@@ -314,7 +309,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         const wishEntity = await manager
             .getRepository(WishlistSelectionEntity)
             .findOneOrFail({ id: 'wish-any-format' });
-        assert.equal(editionEntity.name, 'Deluxe');
+        assert.equal(editionEntity.kind, 'standard');
         assert.deepEqual(releaseEntity.formats, ['cd', 'vinyl']);
         assert.equal(copyEntity.format, null);
         assert.deepEqual(wishEntity.formats, []);
@@ -345,8 +340,8 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             ['temporary-album', 'Temporary', 'Artist', '[]'],
         );
         await connection.execute(
-            'insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, ?, ?, ?)',
-            ['temporary-edition', 'temporary-album', 'Bonus', 'bonus', 0],
+            "insert into editions (id, album_id, kind) values (?, ?, 'unknown')",
+            ['temporary-edition', 'temporary-album'],
         );
         await connection.execute(
             'insert into copies (id, album_id, edition_id, release_id, format) values (?, ?, ?, ?, ?)',

@@ -124,8 +124,8 @@ async function getArtworkSources(
             .getRepository(CatalogReleaseEntity)
             .find(
                 edition === 'standard'
-                    ? { album: albumId, standard: true }
-                    : { album: albumId, editionId: edition },
+                    ? { album: albumId, edition: { kind: 'standard' } }
+                    : { album: albumId, edition: edition },
                 { orderBy: { id: 'asc' } },
             );
         sources.push(
@@ -233,7 +233,8 @@ export async function refreshArtwork(
         const releases = await em.getRepository(CatalogReleaseEntity).find(
             {
                 album: id,
-                $or: [{ standard: true }, { editionId: { $ne: null } }],
+                // Releases of the Unknown edition are not refreshed.
+                edition: { kind: { $ne: 'unknown' } },
                 ...(after && after !== 'group' ? { id: { $gt: after } } : {}),
             },
             { orderBy: { id: 'asc' }, limit: 2 },

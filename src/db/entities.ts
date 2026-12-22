@@ -8,7 +8,11 @@ import type {
     ReleaseLabel,
     ReleaseQuality,
 } from '@/library/release-details';
-import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
+import type {
+    artistCreditSchema,
+    EditionKind,
+    OwnedFormat,
+} from '@/library/schemas';
 
 export const AlbumEntity = defineEntity({
     name: 'SavedAlbum',
@@ -22,43 +26,6 @@ export const AlbumEntity = defineEntity({
         catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
         metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
         sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
-    },
-});
-
-export const StandardEditionEntity = defineEntity({
-    name: 'StandardEdition',
-    tableName: 'standard_editions',
-    properties: {
-        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
-        formats: p.json<OwnedFormat[]>(),
-        dateAdded: p.string().nullable(),
-    },
-});
-
-export const WishlistEntryEntity = defineEntity({
-    name: 'WishlistEntry',
-    tableName: 'wishlist_entries',
-    properties: {
-        album: () => p.oneToOne(AlbumEntity).primary().deleteRule('cascade'),
-        formats: p.json<OwnedFormat[]>(),
-        dateAdded: p.string().nullable(),
-    },
-});
-
-export const NamedEditionEntity = defineEntity({
-    name: 'NamedEdition',
-    tableName: 'named_editions',
-    uniques: [{ properties: ['album', 'normalizedName'] }],
-    properties: {
-        id: p.string().primary(),
-        album: () => p.manyToOne(AlbumEntity).deleteRule('cascade'),
-        name: p.string(),
-        normalizedName: p.string(),
-        libraryFormats: p.json<OwnedFormat[]>().nullable(),
-        wishlistFormats: p.json<OwnedFormat[]>().nullable(),
-        libraryDateAdded: p.string().nullable(),
-        wishlistDateAdded: p.string().nullable(),
-        catalogFormats: p.json<OwnedFormat[]>().defaultRaw("'[]'"),
     },
 });
 
@@ -92,8 +59,13 @@ export const CatalogReleaseEntity = defineEntity({
             >()
             .defaultRaw("'[]'"),
         uncertain: p.boolean().defaultRaw('1'),
-        editionId: p.string().nullable(),
-        standard: p.boolean().defaultRaw('0'),
+        /** The derived Edition the Release belongs to; null until derived. */
+        edition: () =>
+            p
+                .manyToOne(EditionEntity)
+                .nullable()
+                .deleteRule('set null')
+                .updateRule('cascade'),
         metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
         sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
         /** The displayed discs; null while MusicBrainz lists no media. */
@@ -126,7 +98,6 @@ export const CatalogReleaseEntity = defineEntity({
 export const EditionEntity = defineEntity({
     name: 'Edition',
     tableName: 'editions',
-    uniques: [{ properties: ['album', 'normalizedName'] }],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -134,9 +105,8 @@ export const EditionEntity = defineEntity({
                 .manyToOne(AlbumEntity)
                 .deleteRule('cascade')
                 .updateRule('cascade'),
-        name: p.string().nullable(),
-        normalizedName: p.string(),
-        isStandard: p.boolean().defaultRaw('0'),
+        /** Which derived group the Edition holds; see `edition-derivation`. */
+        kind: p.string().$type<EditionKind>(),
     },
 });
 
@@ -153,7 +123,6 @@ export const CopyEntity = defineEntity({
         edition: () =>
             p
                 .manyToOne(EditionEntity)
-                .nullable()
                 .deleteRule('restrict')
                 .updateRule('cascade'),
         release: () =>
@@ -180,7 +149,6 @@ export const WishlistSelectionEntity = defineEntity({
         edition: () =>
             p
                 .manyToOne(EditionEntity)
-                .nullable()
                 .deleteRule('restrict')
                 .updateRule('cascade'),
         release: () =>

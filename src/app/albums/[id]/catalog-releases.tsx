@@ -3,13 +3,11 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useRef, useState } from 'react';
 import {
-    catalogReleaseSchema,
     catalogReleasePageSchema,
     formatLabels,
-    namedEditionSchema,
     ownedFormats,
     type CatalogRelease,
-    type NamedEdition,
+    type Edition,
     type OwnedFormat,
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
@@ -83,7 +81,7 @@ export function CatalogReleases({
     onBusyChange,
 }: {
     albumId: string;
-    editions: NamedEdition[];
+    editions: Edition[];
     onChanged: () => void;
     onReleasesChanged: (releases: CatalogRelease[]) => void;
     refreshRequest: number;
@@ -93,14 +91,7 @@ export function CatalogReleases({
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
-    const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
-    const [assignmentError, setAssignmentError] = useState('');
-    const [assignmentRetry, setAssignmentRetry] = useState<{
-        releaseId: string;
-        editionId: string | null;
-        standard: boolean;
-    } | null>(null);
     const [incomplete, setIncomplete] = useState(true);
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<'date' | 'title'>('date');
@@ -114,9 +105,6 @@ export function CatalogReleases({
     const previousRefreshRequest = useRef(refreshRequest);
     const discoveryPartial = useRef(false);
     const discoveryToken = useRef<string | null>(null);
-    const corrections = useRef(
-        new Map<string, { editionId: string | null; standard: boolean }>(),
-    );
     const releasesRef = useListAnimation<HTMLDivElement>();
     const visibleReleases = filterAndSortReleases(releases, {
         format,
@@ -188,10 +176,7 @@ export function CatalogReleases({
                             ...current.filter(
                                 (release) => !incoming.has(release.id),
                             ),
-                            ...parsed.data.releases.map((release) => ({
-                                ...release,
-                                ...corrections.current.get(release.id),
-                            })),
+                            ...parsed.data.releases,
                         ];
                     });
                     if (phase === 'discovery') {
@@ -239,60 +224,6 @@ export function CatalogReleases({
         return () => controller.abort();
     }, [albumId, attempt, notify, onBusyChange, onChanged, refreshRequest]);
 
-    async function assign(
-        releaseId: string,
-        editionId: string | null,
-        standard: boolean,
-    ) {
-        setAssigning(true);
-        setAssignmentError('');
-        try {
-            const response = await fetch(
-                `/api/albums/${encodeURIComponent(albumId)}/editions`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'assign-release',
-                        releaseId,
-                        editionId,
-                        standard,
-                    }),
-                },
-            );
-            const parsed = namedEditionSchema
-                .nullable()
-                .or(catalogReleaseSchema)
-                .safeParse(await readLibraryResponse(response, 'Releases'));
-            if (!parsed.success)
-                throw new Error(
-                    'Release association returned an invalid response. Please retry.',
-                );
-            corrections.current.set(releaseId, { editionId, standard });
-            setAssignmentRetry(null);
-            setAssignmentError('');
-            setReleases((current) =>
-                current.map((release) =>
-                    release.id === releaseId
-                        ? { ...release, editionId, standard }
-                        : release,
-                ),
-            );
-            onChanged();
-            notify('Release assignment updated.');
-        } catch (caught) {
-            const message = notifyError(
-                notify,
-                caught,
-                'Release reassignment failed.',
-            );
-            setAssignmentError(message);
-            setAssignmentRetry({ releaseId, editionId, standard });
-        } finally {
-            setAssigning(false);
-        }
-    }
-
     return (
         <section className='collection-form' aria-label='Releases'>
             <h2>Releases</h2>
@@ -335,7 +266,7 @@ export function CatalogReleases({
                 <Tabs.Panel
                     className='segmented-tabs-panel release-panel'
                     value={format}
-                    aria-busy={busy || assigning}
+                    aria-busy={busy}
                 >
                     <div className='release-list-controls'>
                         <label className='search-field'>
@@ -513,51 +444,19 @@ export function CatalogReleases({
                                     {details.notes && (
                                         <ReleaseNotes notes={details.notes} />
                                     )}
-                                    {release.uncertain && (
-                                        <p className='muted'>
-                                            Ambiguous match: confirm or correct
-                                            the edition.
-                                        </p>
-                                    )}
-                                    <label>
-                                        Edition
-                                        <select
-                                            disabled={assigning}
-                                            value={
-                                                release.standard
-                                                    ? 'standard'
-                                                    : (release.editionId ??
-                                                      'unclassified')
-                                            }
-                                            onChange={(event) => {
-                                                const value =
-                                                    event.target.value;
-                                                void assign(
-                                                    release.id,
-                                                    value === 'standard' ||
-                                                        value === 'unclassified'
-                                                        ? null
-                                                        : value,
-                                                    value === 'standard',
-                                                );
-                                            }}
-                                        >
-                                            <option value='unclassified'>
-                                                Unclassified
-                                            </option>
-                                            <option value='standard'>
-                                                Standard edition
-                                            </option>
-                                            {editions.map((edition) => (
-                                                <option
-                                                    key={edition.id}
-                                                    value={edition.id}
-                                                >
-                                                    {edition.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
+                                    {(() => {
+                                        const edition = editions.find(
+                                            (item) =>
+                                                item.id === release.editionId,
+                                        );
+                                        return (
+                                            edition && (
+                                                <p className='muted'>
+                                                    Edition: {edition.name}
+                                                </p>
+                                            )
+                                        );
+                                    })()}
                                 </div>
                             </article>
                         ))}
@@ -573,32 +472,6 @@ export function CatalogReleases({
                 <div className='search-status' role='alert'>
                     <p>{error}</p>
                 </div>
-            )}
-            {assignmentError && (
-                <div className='search-status' role='alert'>
-                    <p>{assignmentError}</p>
-                    {assignmentRetry && (
-                        <button
-                            type='button'
-                            className='button secondary-button'
-                            disabled={assigning}
-                            onClick={() =>
-                                void assign(
-                                    assignmentRetry.releaseId,
-                                    assignmentRetry.editionId,
-                                    assignmentRetry.standard,
-                                )
-                            }
-                        >
-                            Retry assignment
-                        </button>
-                    )}
-                </div>
-            )}
-            {assigning && (
-                <p role='status' aria-live='polite'>
-                    Updating Release assignment...
-                </p>
             )}
             {!busy && !error && releases.length === 0 && (
                 <p role='status' aria-live='polite'>

@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    namedEditionsResponseSchema,
+    editionsResponseSchema,
     refreshCursorSchema,
-    type NamedEdition,
+    type Edition,
     type CatalogRelease,
     type RefreshCursor,
 } from '@/library/schemas';
@@ -27,7 +27,8 @@ export function AlbumDetail({
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
-    const [editions, setEditions] = useState<NamedEdition[]>([]);
+    const [editions, setEditions] = useState<Edition[]>([]);
+    const [editionRevision, setEditionRevision] = useState(0);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -43,12 +44,32 @@ export function AlbumDetail({
         () => setArtworkRevision((value) => value + 1),
         [],
     );
+    // Release discovery derives the Album's Editions again.
+    const releasesDiscovered = useCallback(() => {
+        artworkChanged();
+        void (async () => {
+            try {
+                const updated = editionsResponseSchema.parse(
+                    await readLibraryResponse(
+                        await fetch(
+                            `/api/albums/${encodeURIComponent(id)}/editions`,
+                        ),
+                        'Editions',
+                    ),
+                );
+                setEditions(updated.editions);
+                setEditionRevision((value) => value + 1);
+            } catch {
+                // The stored Editions stay shown; the next load retries.
+            }
+        })();
+    }, [artworkChanged, id]);
     useEffect(() => {
         const controller = new AbortController();
         void (async () => {
             setError('');
             try {
-                const result = namedEditionsResponseSchema.parse(
+                const result = editionsResponseSchema.parse(
                     await readLibraryResponse(
                         await fetch(
                             `/api/albums/${encodeURIComponent(id)}/editions`,
@@ -151,7 +172,7 @@ export function AlbumDetail({
                     else sessionStorage.removeItem(key);
                 } catch {}
             } while (cursor);
-            const updated = namedEditionsResponseSchema.parse(
+            const updated = editionsResponseSchema.parse(
                 await readLibraryResponse(
                     await fetch(
                         `/api/albums/${encodeURIComponent(id)}/editions`,
@@ -161,6 +182,7 @@ export function AlbumDetail({
             );
             if (updated.album) setAlbum(updated.album);
             setEditions(updated.editions);
+            setEditionRevision((value) => value + 1);
             setCatalogRevision((value) => value + 1);
             artworkChanged();
             if (result.incomplete) {
@@ -216,8 +238,8 @@ export function AlbumDetail({
                 <>
                     <EditionSelections
                         album={album}
-                        catalog={editions}
                         catalogReleases={releases}
+                        editionRevision={editionRevision}
                         releaseRevision={artworkRevision}
                         onRefreshAlbumMetadata={() => void refreshCatalog()}
                         refreshingAlbumMetadata={refreshing}
@@ -238,7 +260,7 @@ export function AlbumDetail({
                         key={`${id}-${catalogRevision}`}
                         albumId={id}
                         editions={editions}
-                        onChanged={artworkChanged}
+                        onChanged={releasesDiscovered}
                         onReleasesChanged={setReleases}
                         refreshRequest={releaseRefreshRequest}
                         onBusyChange={setReleasesRefreshing}

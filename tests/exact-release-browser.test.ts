@@ -15,13 +15,14 @@ async function openAlbumMenuItem(page: Page, name: string) {
 }
 
 test(
-    'Edition picker offers scoped and Unclassified Releases without implicit unspecified ownership',
+    'Edition picker offers the Releases of each Edition without implicit unspecified ownership',
     { timeout: 120_000 },
     async () => {
         const directory = mkdtempSync(
             join(process.cwd(), '.scratch', 'exact-browser-'),
         );
         const id = '00000000-0000-4000-8000-000000000001';
+        const standardId = '00000000-0000-4000-8000-0000000000e1';
         const config = createDatabaseConfig(directory);
         const orm = await MikroORM.init({
             ...config,
@@ -61,35 +62,32 @@ test(
             ],
         );
         await db.execute(
-            'insert into named_editions (id, album_id, name, normalized_name) values (?, ?, ?, ?)',
-            ['00000000-0000-4000-8000-000000000010', id, 'Deluxe', 'deluxe'],
+            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            [standardId, id, '00000000-0000-4000-8000-000000000010', id],
         );
-        for (const [releaseId, title, formats, standard, editionId] of [
+        for (const [releaseId, title, formats, editionId] of [
             [
                 '00000000-0000-4000-8000-000000000002',
                 'Multi format',
                 '["cd","vinyl"]',
-                1,
-                null,
+                standardId,
             ],
             [
                 '00000000-0000-4000-8000-000000000003',
                 'Unknown format',
                 '[]',
-                0,
-                null,
+                standardId,
             ],
             [
                 '00000000-0000-4000-8000-000000000004',
                 'Deluxe only',
                 '["cd"]',
-                0,
                 '00000000-0000-4000-8000-000000000010',
             ],
         ])
             await db.execute(
-                'insert into catalog_releases (id, album_id, title, formats, standard, edition_id) values (?, ?, ?, ?, ?, ?)',
-                [releaseId, id, title, formats, standard, editionId],
+                'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+                [releaseId, id, title, formats, editionId],
             );
         await db.execute(
             'update catalog_releases set uncertain = 0 where id = ?',
@@ -125,36 +123,36 @@ test(
             ],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, date, formats, edition_id) values (?, ?, ?, ?, ?, ?)',
             [
                 '00000000-0000-4000-8000-000000000005',
                 id,
                 'Valid date',
                 '2022-01',
                 '[]',
-                1,
+                standardId,
             ],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, date, formats, edition_id) values (?, ?, ?, ?, ?, ?)',
             [
                 '00000000-0000-4000-8000-000000000007',
                 id,
                 'Z invalid year',
                 '0000',
                 '[]',
-                1,
+                standardId,
             ],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, date, formats, standard) values (?, ?, ?, ?, ?, ?)',
+            'insert into catalog_releases (id, album_id, title, date, formats, edition_id) values (?, ?, ?, ?, ?, ?)',
             [
                 '00000000-0000-4000-8000-000000000006',
                 id,
                 'Invalid date',
                 'nonsense',
                 '[]',
-                1,
+                standardId,
             ],
         );
         await orm.close();
@@ -371,18 +369,14 @@ test(
             await page.keyboard.press('Escape');
             await albumMenu.waitFor({ state: 'hidden' });
 
-            await page.getByRole('button', { name: 'Add edition' }).click();
-            const addEditionDialog = page.getByRole('dialog', {
-                name: 'Library Editions',
-            });
-            await addEditionDialog.getByLabel('New Edition name').waitFor();
-            await addEditionDialog
-                .getByRole('button', { name: 'Close' })
-                .click();
-            await addEditionDialog.waitFor({ state: 'hidden' });
+            // Editions are derived, so none can be added by hand.
+            assert.equal(
+                await page.getByRole('button', { name: 'Add edition' }).count(),
+                0,
+            );
 
             const editionActions = page.getByRole('button', {
-                name: 'Standard Edition actions',
+                name: 'Standard edition actions',
             });
             await editionActions.click();
             const editionMenu = page.getByRole('menu');
@@ -401,7 +395,7 @@ test(
                 name: 'Edition metadata',
             });
             await editionMetadata
-                .getByText('Standard', { exact: true })
+                .getByText('Standard edition', { exact: true })
                 .waitFor();
             await editionMetadata
                 .getByText('Local inference', { exact: true })
@@ -538,8 +532,12 @@ test(
 
             await openAlbumMenuItem(page, 'Manage Library');
             const dialog = page.getByRole('dialog');
-            await dialog.getByLabel('Standard', { exact: true }).check();
-            const standard = dialog.getByRole('group', { name: 'Standard' });
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            const standard = dialog.getByRole('group', {
+                name: 'Standard edition',
+            });
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
@@ -582,7 +580,9 @@ test(
             assert.equal(selections.libraryReleaseIds.length, 2);
             assert.equal(selections.editions[0].libraryFormats, null);
             await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Standard', { exact: true }).check();
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
@@ -621,8 +621,10 @@ test(
             await standard
                 .getByLabel('Also add an unspecified Release')
                 .check();
-            await dialog.getByLabel('Deluxe', { exact: true }).check();
-            const deluxe = dialog.getByRole('group', { name: 'Deluxe' });
+            await dialog.getByLabel('Unknown edition', { exact: true }).check();
+            const deluxe = dialog.getByRole('group', {
+                name: 'Unknown edition',
+            });
             await deluxe
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
@@ -649,7 +651,9 @@ test(
             );
             assert.deepEqual(both.editions[0].wishlistFormats, []);
             await openAlbumMenuItem(page, 'Manage Library');
-            await dialog.getByLabel('Standard', { exact: true }).check();
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await standard.getByLabel('CD', { exact: true }).check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
@@ -765,7 +769,9 @@ test(
                 .click();
             await dialog.waitFor({ state: 'hidden' });
             await openAlbumMenuItem(page, 'Manage Library');
-            await dialog.getByLabel('Standard', { exact: true }).check();
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
@@ -788,7 +794,13 @@ test(
                         {
                             data: {
                                 list: 'wishlist',
-                                selections: [{ name: 'Deluxe', formats: [] }],
+                                selections: [
+                                    {
+                                        editionId:
+                                            '00000000-0000-4000-8000-000000000010',
+                                        formats: [],
+                                    },
+                                ],
                             },
                         },
                     )
@@ -797,7 +809,9 @@ test(
             );
             await page.reload();
             await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Standard', { exact: true }).check();
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();

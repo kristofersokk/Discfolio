@@ -9,10 +9,7 @@ import { AlbumEntity } from '@/db/entities';
 import { createDatabaseConfig } from '@/db/config';
 import { albumMetadataFields, metadataProvenance } from '@/library/metadata';
 import { refreshSavedAlbum } from '@/library/refresh';
-import {
-    listCachedCatalogReleases,
-    listNamedEditions,
-} from '@/library/editions';
+import { listCachedCatalogReleases, listEditions } from '@/library/editions';
 
 const id = '00000000-0000-4000-8000-000000000008';
 const releaseId = '00000000-0000-4000-8000-000000000009';
@@ -82,7 +79,7 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
             await orm.em
                 .getConnection()
                 .execute(
-                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, standard, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'insert into catalog_releases (id, album_id, title, status, date, country, formats, uncertain, edition_id, metadata_values, source_ids) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         releaseId,
                         id,
@@ -93,7 +90,6 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
                         '[]',
                         1,
                         null,
-                        0,
                         JSON.stringify({
                             title: { unknown: 'Legacy release title' },
                             status: { unknown: null },
@@ -136,7 +132,7 @@ test('MusicBrainz refresh stores new facts without replacing unknown legacy meta
             musicbrainz: 'Catalog title',
         });
         assert.deepEqual(album.sourceIds, { musicbrainz: id });
-        const detail = await listNamedEditions(id);
+        const detail = await listEditions(id);
         assert.deepEqual(detail.album?.metadataValues?.title, {
             unknown: 'Legacy corrected title',
             musicbrainz: 'Catalog title',

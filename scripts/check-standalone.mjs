@@ -105,11 +105,23 @@ try {
         }
         throw new Error(`Standalone failed to start:\n${logs}`);
     }
-    const update = (formats, mode = 'add') =>
-        fetch(`${base}/api/library/${id}`, {
+    // Saves the Album's Unknown edition, as it has no Releases.
+    const save = (list, formats) =>
+        fetch(`${base}/api/albums/${id}/selections`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode, formats }),
+            body: JSON.stringify({
+                list,
+                album: {
+                    id,
+                    title: 'Standalone album',
+                    artist: 'Standalone artist',
+                    year: null,
+                    credits: [],
+                },
+                selections: [{ editionId: null, formats }],
+                confirmRemoval: true,
+            }),
         });
 
     await start();
@@ -124,26 +136,10 @@ try {
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
     response = await fetch(`${base}/api/library`);
     assert.deepEqual(await response.json(), []);
-    response = await update(['vinyl', 'cd']);
+    response = await save('library', ['vinyl', 'cd']);
     assert.equal(response.status, 200, await response.text());
-    response = await fetch(`${base}/api/wishlist/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save', formats: [] }),
-    });
+    response = await save('wishlist', []);
     assert.equal(response.status, 200, await response.text());
-    response = await fetch(`${base}/api/albums/${id}/editions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            action: 'create',
-            name: 'Deluxe',
-            list: 'wishlist',
-            formats: [],
-        }),
-    });
-    assert.equal(response.status, 200);
-    const edition = await response.json();
     await stop();
     await close(catalog);
     await start();
@@ -156,35 +152,26 @@ try {
     assert.equal(response.status, 200);
     assert.equal((await response.json()).fresh, false);
     response = await fetch(`${base}/api/albums/${id}/editions`);
-    assert.equal('userFormats' in (await response.json()), false);
+    assert.equal(response.status, 200);
+    assert.deepEqual(
+        (await response.json()).editions.map((edition) => edition.kind),
+        ['unknown'],
+    );
     response = await fetch(`${base}/api/library`);
     assert.equal(response.status, 200);
     const albums = await response.json();
     assert.equal(albums[0].title, 'Standalone album');
-    assert.deepEqual(albums[0].formats, ['vinyl', 'cd']);
-    response = await update(['digital'], 'replace');
+    assert.deepEqual(albums[0].formats.sort(), ['cd', 'vinyl']);
+    response = await save('library', ['digital']);
     assert.equal(response.status, 200, await response.text());
-    response = await fetch(`${base}/api/albums/${id}/editions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            action: 'rename',
-            id: edition.id,
-            name: 'Remastered',
-        }),
-    });
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).name, 'Remastered');
     response = await fetch(`${base}/api/wishlist`);
     assert.deepEqual((await response.json())[0].formats, []);
-    response = await fetch(`${base}/api/wishlist/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save', formats: ['cd'] }),
-    });
+    response = await save('wishlist', ['cd']);
     assert.equal(response.status, 200, await response.text());
+    response = await fetch(`${base}/api/library`);
+    assert.deepEqual((await response.json())[0].formats, ['digital']);
     console.log(
-        'Standalone Library, Wishlist, and named-edition persistence and offline editing passed.',
+        'Standalone Library, Wishlist, and Edition persistence and offline editing passed.',
     );
 } finally {
     await stop();

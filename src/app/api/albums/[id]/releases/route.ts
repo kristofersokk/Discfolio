@@ -1,10 +1,7 @@
 import { CatalogError } from '@/catalog/musicbrainz';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
-import {
-    assignCatalogRelease,
-    listCachedCatalogReleases,
-} from '@/library/editions';
+import { listCachedCatalogReleases } from '@/library/editions';
 import {
     discoverReleasePage,
     releasesAreFresh,
@@ -94,38 +91,6 @@ export async function PUT(
                 ),
             ),
         );
-    } catch (error) {
-        return failure(error);
-    }
-}
-
-export async function POST(
-    request: Request,
-    { params }: Context,
-): Promise<Response> {
-    const id = albumIdSchema.safeParse((await params).id);
-    if (!id.success)
-        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
-    let body: unknown;
-    try {
-        body = await request.json();
-    } catch {
-        return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
-    }
-    const change = z
-        .object({
-            releaseId: z.uuid(),
-            editionId: z.uuid().nullable(),
-            standard: z.boolean(),
-        })
-        .safeParse(body);
-    if (!change.success)
-        return Response.json(
-            { error: change.error.issues[0]?.message ?? 'Invalid release.' },
-            { status: 400 },
-        );
-    try {
-        return Response.json(await assignCatalogRelease(id.data, change.data));
     } catch (error) {
         return failure(error);
     }

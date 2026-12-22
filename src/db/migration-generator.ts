@@ -3,27 +3,13 @@ import { resolve } from 'node:path';
 import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
 export const TABLE_CHECKS: Record<string, string[]> = {
-    standard_editions: [
-        "check (json_valid(`formats`) and json_type(`formats`) = 'array' and json_array_length(`formats`) > 0)",
-    ],
-    wishlist_entries: [
-        "check (json_valid(`formats`) and json_type(`formats`) = 'array')",
-    ],
-    named_editions: [
-        "check (`library_formats` is null or (json_valid(`library_formats`) and json_type(`library_formats`) = 'array' and json_array_length(`library_formats`) > 0))",
-        "check (`wishlist_formats` is null or (json_valid(`wishlist_formats`) and json_type(`wishlist_formats`) = 'array'))",
-    ],
-    editions: [
-        "check ((`is_standard` = 1 and `name` is null and `normalized_name` = '') or (`is_standard` = 0 and `name` is not null and length(trim(`name`)) > 0 and length(trim(`normalized_name`)) > 0))",
-    ],
+    editions: ["check (`kind` in ('standard', 'unknown'))"],
     copies: [
-        'check (`edition_id` is not null or `release_id` is not null)',
         "check (`format` is null or `format` in ('vinyl', 'cd', 'digital', 'cassette'))",
         'check (`release_id` is null or `format` is null)',
         'check (`release_id` is not null or `format` is not null)',
     ],
     wishlist_selections: [
-        'check (`edition_id` is not null or `release_id` is not null)',
         "check (json_valid(`formats`) and json_type(`formats`) = 'array')",
     ],
 };

@@ -16,7 +16,7 @@ const legacyDate = '2000-01-01T00:00:00.000Z';
 function save(
     id: string,
     list: 'library' | 'wishlist',
-    selections: Array<{ name: null; formats: string[] }>,
+    selections: Array<{ editionId: null; formats: string[] }>,
 ) {
     return saveSelections(
         new Request(`http://localhost/api/albums/${id}/selections`, {
@@ -28,7 +28,7 @@ function save(
     );
 }
 
-test('new entries receive dates, edits preserve dates, removals reset dates, and legacy rows stay unknown', async () => {
+test('new entries receive dates, edits preserve dates, removals reset dates, and undated rows stay undated', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'dates-'));
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
     process.env.DISCFOLIO_CONFIG_DIR = directory;
@@ -50,8 +50,14 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         await orm.em
             .getConnection()
             .execute(
-                'insert into standard_editions (album_id, formats) values (?, ?)',
-                [legacyId, '["cd"]'],
+                "insert into editions (id, album_id, kind) values ('00000000-0000-4000-8000-0000000000e1', ?, 'unknown')",
+                [legacyId],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                "insert into copies (id, album_id, edition_id, format) values ('00000000-0000-4000-8000-0000000000c1', ?, '00000000-0000-4000-8000-0000000000e1', 'cd')",
+                [legacyId],
             );
         await orm.em
             .getConnection()
@@ -67,8 +73,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
             null,
         );
         assert.equal(
-            (await save(legacyId, 'library', [{ name: null, formats: ['cd'] }]))
-                .status,
+            (
+                await save(legacyId, 'library', [
+                    { editionId: null, formats: ['cd'] },
+                ])
+            ).status,
             200,
         );
         assert.equal(
@@ -79,8 +88,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         );
 
         assert.equal(
-            (await save(albumId, 'library', [{ name: null, formats: ['cd'] }]))
-                .status,
+            (
+                await save(albumId, 'library', [
+                    { editionId: null, formats: ['cd'] },
+                ])
+            ).status,
             200,
         );
         const createdLibrary = (await (await getLibrary()).json()).find(
@@ -95,8 +107,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
                 albumId,
             ]);
         assert.equal(
-            (await save(albumId, 'library', [{ name: null, formats: ['cd'] }]))
-                .status,
+            (
+                await save(albumId, 'library', [
+                    { editionId: null, formats: ['cd'] },
+                ])
+            ).status,
             200,
         );
         assert.equal(
@@ -107,8 +122,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         );
         assert.equal((await save(albumId, 'library', [])).status, 200);
         assert.equal(
-            (await save(albumId, 'library', [{ name: null, formats: ['cd'] }]))
-                .status,
+            (
+                await save(albumId, 'library', [
+                    { editionId: null, formats: ['cd'] },
+                ])
+            ).status,
             200,
         );
         assert.ok(
@@ -120,7 +138,7 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         );
 
         const wishAdded = await save(albumId, 'wishlist', [
-            { name: null, formats: [] },
+            { editionId: null, formats: [] },
         ]);
         assert.equal(wishAdded.status, 200);
         await orm.em
@@ -130,8 +148,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
                 [legacyDate, albumId],
             );
         assert.equal(
-            (await save(albumId, 'wishlist', [{ name: null, formats: [] }]))
-                .status,
+            (
+                await save(albumId, 'wishlist', [
+                    { editionId: null, formats: [] },
+                ])
+            ).status,
             200,
         );
         assert.equal(
@@ -142,8 +163,11 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         );
         assert.equal((await save(albumId, 'wishlist', [])).status, 200);
         assert.equal(
-            (await save(albumId, 'wishlist', [{ name: null, formats: [] }]))
-                .status,
+            (
+                await save(albumId, 'wishlist', [
+                    { editionId: null, formats: [] },
+                ])
+            ).status,
             200,
         );
         assert.ok(

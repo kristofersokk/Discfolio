@@ -189,7 +189,7 @@ test('Artist and Album search pages persist independently and refresh without lo
             await collection.em
                 .getConnection()
                 .execute(
-                    "insert into editions (id, album_id, name, normalized_name, is_standard) values (?, ?, null, '', 1)",
+                    "insert into editions (id, album_id, kind) values (?, ?, 'standard')",
                     [editionId, albumId],
                 );
             await collection.em

@@ -35,14 +35,9 @@ export function albumRefreshMenuActions({
 
 export function editionReleases(
     releases: CatalogRelease[],
-    edition: { editionId: string | null; standard: boolean },
+    editionId: string,
 ): CatalogRelease[] {
     return releases.filter(
-        (release) =>
-            !release.uncertain &&
-            (edition.standard
-                ? release.standard
-                : edition.editionId !== null &&
-                  release.editionId === edition.editionId),
+        (release) => !release.uncertain && release.editionId === editionId,
     );
 }

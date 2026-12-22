@@ -1,4 +1,3 @@
-import { listLibrary } from '@/library/store';
 import { listSelectedAlbums } from '@/library/selections';
 
 export const runtime = 'nodejs';
@@ -7,10 +6,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(): Promise<Response> {
     try {
         return Response.json(
-            [
-                ...(await listLibrary()),
-                ...(await listSelectedAlbums('library')),
-            ].sort(
+            (await listSelectedAlbums('library')).sort(
                 (a, b) =>
                     a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
             ),

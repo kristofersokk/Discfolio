@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
     metadataProvenanceSchema,
     metadataValuesSchema,
-    namedEditionsResponseSchema,
+    editionsResponseSchema,
     sourceIdentifiersSchema,
 } from '@/library/schemas';
 import {
@@ -33,7 +33,7 @@ test('displayed source survives different key order in saved artist credits', ()
 });
 
 test('Album detail response retains conflicting source values', () => {
-    const result = namedEditionsResponseSchema.parse({
+    const result = editionsResponseSchema.parse({
         album: {
             id: '00000000-0000-4000-8000-000000000008',
             title: 'My title',

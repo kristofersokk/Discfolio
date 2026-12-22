@@ -12,7 +12,30 @@ register();
 const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
 const { refreshSavedAlbum } = await import('@/library/refresh');
-const { changeLibrary } = await import('@/library/store');
+const { saveEditionSelections } = await import('@/library/selections');
+
+/** Saves the Album to the Library before its Releases are discovered. */
+async function saveAlbum(albumId: string) {
+    await saveEditionSelections(albumId, {
+        list: 'library',
+        removeReleaseIds: [],
+        album: {
+            id: albumId,
+            title: 'THIS MUSIC MAY CONTAIN HOPE.',
+            artist: 'RAYE',
+            year: '2026',
+            credits: [],
+        },
+        selections: [
+            {
+                editionId: null,
+                formats: ['vinyl'],
+                releaseIds: [],
+                removeWishReleaseIds: [],
+            },
+        ],
+    });
+}
 
 type Json = Record<string, unknown>;
 
@@ -390,7 +413,7 @@ test('a failed refresh keeps the stored discs, track counts and fingerprint', as
     const catalog = await withCatalog(t, () =>
         offline ? null : browse(hopeReleases.releases),
     );
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const before = await cachedReleases(catalog);
     assert.equal(byId(before, marigoldVinyl).trackCount, 17);
@@ -405,7 +428,7 @@ test('a failed refresh keeps the stored discs, track counts and fingerprint', as
 
 test('collector corrections to discs and track counts survive a refresh', async (t) => {
     const catalog = await withCatalog(t, () => browse(hopeReleases.releases));
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     assert.equal(
         (
             await PUT(
@@ -440,7 +463,7 @@ test('collector corrections to discs and track counts survive a refresh', async 
 test('a refresh that lists a disc without tracks keeps the stored discs, total and fingerprint together', async (t) => {
     let releases: Json[] = [hopeRelease(marigoldVinyl)];
     const catalog = await withCatalog(t, () => browse(releases));
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const before = byId(await cachedReleases(catalog), marigoldVinyl);
     const fingerprintBefore = (await catalog.fingerprints()).get(marigoldVinyl);
@@ -572,7 +595,7 @@ test('a failed refresh keeps the stored identification details', async (t) => {
     const catalog = await withCatalog(t, () =>
         offline ? null : browse([hopeRelease(marigoldVinyl)]),
     );
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const before = byId(await cachedReleases(catalog), marigoldVinyl);
     assert.equal(before.packaging, 'Gatefold Cover');
@@ -588,7 +611,7 @@ test('a failed refresh keeps the stored identification details', async (t) => {
 test('a refresh without identification details keeps the stored ones and takes changed ones', async (t) => {
     let release = hopeRelease(marigoldVinyl);
     const catalog = await withCatalog(t, () => browse([release]));
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const before = byId(await cachedReleases(catalog), marigoldVinyl);
 
@@ -621,7 +644,7 @@ test('collector corrections to identification details survive a refresh', async 
     const catalog = await withCatalog(t, () =>
         browse([hopeRelease(marigoldVinyl)]),
     );
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const corrections = {
         packaging: 'Gatefold Cover with obi',
@@ -656,7 +679,7 @@ test('a data quality MusicBrainz does not use is unknown', async (t) => {
     const catalog = await withCatalog(t, () =>
         browse([hopeRelease(marigoldVinyl), hopeRelease(hopeCd)]),
     );
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     // A correction with an invalid quality does not replace MusicBrainz's.
     await catalog.correct(marigoldVinyl, { quality: 'excellent' });
@@ -774,7 +797,7 @@ test('a refresh with a dropped disc or track keeps the stored discs, track count
     t.mock.method(console, 'warn', () => undefined);
     let releases: Json[] = [hopeRelease(marigoldVinyl)];
     const catalog = await withCatalog(t, () => browse(releases));
-    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await saveAlbum(catalog.albumId);
     await refreshReleases(catalog.albumId);
     const before = byId(await cachedReleases(catalog), marigoldVinyl);
     assert.equal(before.trackCount, 17);

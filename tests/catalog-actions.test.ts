@@ -6,12 +6,7 @@ register();
 const { albumRefreshMenuActions, editionReleases, musicBrainzUrl } =
     await import('@/app/catalog-actions');
 
-const release = (
-    id: string,
-    editionId: string | null,
-    standard = false,
-    uncertain = false,
-) => ({
+const release = (id: string, editionId: string | null, uncertain = false) => ({
     id,
     title: `Release ${id}`,
     status: null,
@@ -34,7 +29,6 @@ const release = (
     quality: null,
     uncertain,
     editionId,
-    standard,
 });
 
 test('Album refresh actions remain separately named and membership-aware', () => {
@@ -81,27 +75,19 @@ test('MusicBrainz source URLs target the matching catalog entity', () => {
 
 test('Edition source actions include only associated, certain Releases', () => {
     const releases = [
-        release('standard', null, true),
+        release('standard', 'standard-id'),
         release('edition', 'edition-id'),
         release('unassigned', null),
-        release('uncertain', 'edition-id', false, true),
+        release('uncertain', 'edition-id', true),
     ];
 
     assert.deepEqual(
-        editionReleases(releases, { editionId: null, standard: true }).map(
-            ({ id }) => id,
-        ),
+        editionReleases(releases, 'standard-id').map(({ id }) => id),
         ['standard'],
     );
     assert.deepEqual(
-        editionReleases(releases, {
-            editionId: 'edition-id',
-            standard: false,
-        }).map(({ id }) => id),
+        editionReleases(releases, 'edition-id').map(({ id }) => id),
         ['edition'],
     );
-    assert.deepEqual(
-        editionReleases(releases, { editionId: null, standard: false }),
-        [],
-    );
+    assert.deepEqual(editionReleases(releases, 'other-id'), []);
 });

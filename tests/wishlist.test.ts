@@ -1,59 +1,60 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
-import { PUT as updateLibrary } from '@/app/api/library/[id]/route';
+import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as listWishlist } from '@/app/api/wishlist/route';
-import {
-    GET as getWish,
-    PUT as updateWishlist,
-} from '@/app/api/wishlist/[id]/route';
+import { GET as getWish } from '@/app/api/wishlist/[id]/route';
 import { createDatabaseConfig } from '@/db/config';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const secondId = '00000000-0000-0000-0000-000000000002';
 
-function request(handler: typeof updateWishlist, body: unknown, albumId = id) {
-    return handler(
+function save(
+    list: 'library' | 'wishlist',
+    formats: string[] | undefined,
+    albumId = id,
+    confirmRemoval = false,
+) {
+    return saveSelections(
         new Request(`http://localhost/${albumId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
+            body: JSON.stringify({
+                list,
+                album: {
+                    id: albumId,
+                    title: albumId === id ? 'Zulu' : 'Alpha',
+                    artist: 'Artist',
+                    year: null,
+                    credits: [],
+                },
+                selections: formats ? [{ editionId: null, formats }] : [],
+                confirmRemoval,
+            }),
         }),
         { params: Promise.resolve({ id: albumId }) },
     );
 }
 
-test('Wishlist keeps existing data, membership and cleanup independent', async () => {
+async function wishedFormats(): Promise<string[] | undefined> {
+    return (
+        await (
+            await getWish(new Request('http://localhost'), {
+                params: Promise.resolve({ id }),
+            })
+        ).json()
+    )?.formats;
+}
+
+test('Wishlist keeps existing data and stays independent of the Library', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-wishlist-'));
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
-    const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
-    let requests = 0;
-    const server = createServer((req, res) => {
-        requests += 1;
-        const albumId = req.url?.includes(secondId) ? secondId : id;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(
-            JSON.stringify({
-                id: albumId,
-                title: albumId === id ? 'Zulu' : 'Alpha',
-                'primary-type': 'Album',
-                'artist-credit': [{ artist: { name: 'Artist' } }],
-            }),
-        );
-    });
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
     process.env.DISCFOLIO_CONFIG_DIR = directory;
-    process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
     try {
         const config = createDatabaseConfig(directory);
         const orm = await MikroORM.init({
@@ -70,176 +71,55 @@ test('Wishlist keeps existing data, membership and cleanup independent', async (
         });
         try {
             await orm.migrator.up();
-            await orm.em
-                .getConnection()
-                .execute(
-                    'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
-                    [id, 'Zulu', 'Artist', '[]'],
-                );
-            await orm.em
-                .getConnection()
-                .execute(
-                    'insert into standard_editions (album_id, formats) values (?, ?)',
-                    [id, '["cd"]'],
-                );
         } finally {
             await orm.close();
         }
-        assert.equal(
-            (
-                await request(updateWishlist, {
-                    action: 'save',
-                    formats: ['cd', 'cd'],
-                })
-            ).status,
-            400,
-        );
-        assert.equal(
-            (
-                await request(updateWishlist, {
-                    action: 'save',
-                    formats: ['streaming'],
-                })
-            ).status,
-            400,
-        );
-        assert.equal(
-            (
-                await request(updateWishlist, {
-                    action: 'save',
-                    formats: ['cd', 'vinyl'],
-                })
-            ).status,
-            200,
-        );
-        assert.equal(requests, 0);
-        assert.equal(
-            (
-                await request(
-                    updateWishlist,
-                    { action: 'save', formats: [] },
-                    secondId,
-                )
-            ).status,
-            200,
-        );
+        assert.equal((await save('library', ['cd'])).status, 200);
+        assert.equal((await save('wishlist', ['cd', 'cd'])).status, 400);
+        assert.equal((await save('wishlist', ['streaming'])).status, 400);
+        assert.equal((await save('wishlist', ['cd', 'vinyl'])).status, 200);
+        assert.equal((await save('wishlist', [], secondId)).status, 200);
         assert.deepEqual(
             (await (await listWishlist()).json()).map(
                 (album: { title: string }) => album.title,
             ),
             ['Alpha', 'Zulu'],
         );
-        await new Promise<void>((resolve, reject) =>
-            server.close((error) => (error ? reject(error) : resolve())),
-        );
 
         const failing = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         failing.exec(
-            "create trigger fail_wish_update before update on wishlist_entries begin select raise(fail, 'storage failure'); end",
+            "create trigger fail_wish_update before update on wishlist_selections begin select raise(fail, 'storage failure'); end",
         );
         failing.close();
-        assert.equal(
-            (await request(updateWishlist, { action: 'save', formats: [] }))
-                .status,
-            500,
-        );
-        assert.deepEqual(
-            (
-                await (
-                    await getWish(new Request('http://localhost'), {
-                        params: Promise.resolve({ id }),
-                    })
-                ).json()
-            ).formats,
-            ['cd', 'vinyl'],
-        );
+        assert.equal((await save('wishlist', [])).status, 500);
+        assert.deepEqual(await wishedFormats(), ['cd', 'vinyl']);
         const recovery = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         recovery.exec('drop trigger fail_wish_update');
         recovery.close();
-        assert.equal(
-            (await request(updateWishlist, { action: 'save', formats: [] }))
-                .status,
-            200,
-        );
-        assert.deepEqual(
-            (
-                await (
-                    await getWish(new Request('http://localhost'), {
-                        params: Promise.resolve({ id }),
-                    })
-                ).json()
-            ).formats,
-            [],
-        );
-        assert.equal(
-            (await request(updateLibrary, { mode: 'add', formats: ['vinyl'] }))
-                .status,
-            200,
-        );
-        assert.deepEqual(
-            (
-                await (
-                    await getWish(new Request('http://localhost'), {
-                        params: Promise.resolve({ id }),
-                    })
-                ).json()
-            ).formats,
-            [],
-        );
-        assert.equal(
-            (await request(updateLibrary, { mode: 'replace', formats: [] }))
-                .status,
-            200,
-        );
-        assert.equal(
-            (await request(updateLibrary, { mode: 'add', formats: ['cd'] }))
-                .status,
-            200,
-        );
-        assert.equal(
-            (await request(updateWishlist, { action: 'remove' })).status,
-            200,
-        );
-        assert.equal(
-            (await request(updateWishlist, { action: 'save', formats: ['cd'] }))
-                .status,
-            200,
-        );
-        assert.equal(
-            (await request(updateLibrary, { mode: 'replace', formats: [] }))
-                .status,
-            200,
-        );
-        assert.equal(
-            (await request(updateWishlist, { action: 'remove' })).status,
-            409,
-        );
+        assert.equal((await save('wishlist', [])).status, 200);
+        assert.deepEqual(await wishedFormats(), []);
+
+        // Library changes leave the wish alone, and the other way round.
+        assert.equal((await save('library', ['vinyl'], id, true)).status, 200);
+        assert.deepEqual(await wishedFormats(), []);
+        assert.equal((await save('library', undefined, id, true)).status, 200);
+        assert.deepEqual(await wishedFormats(), []);
+        assert.equal((await save('library', ['cd'])).status, 200);
+        assert.equal((await save('wishlist', undefined)).status, 200);
+        assert.equal(await wishedFormats(), undefined);
 
         const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         try {
             database.exec('pragma foreign_keys = on');
             assert.throws(() =>
                 database.exec(
-                    `insert into wishlist_entries values ('missing', '[]')`,
-                ),
-            );
-            assert.throws(() =>
-                database.exec(
-                    `update wishlist_entries set formats = '{}' where album_id = '${id}'`,
+                    `insert into wishlist_selections (id, album_id, edition_id, formats) values ('wish', 'missing', 'missing', '[]')`,
                 ),
             );
             assert.equal(
                 database
                     .prepare(
-                        'select count(*) as count from wishlist_entries where album_id = ?',
-                    )
-                    .get(id)?.count,
-                1,
-            );
-            assert.equal(
-                database
-                    .prepare(
-                        'select count(*) as count from saved_albums where id = ?',
+                        'select count(*) as count from copies where album_id = ?',
                     )
                     .get(id)?.count,
                 1,
@@ -247,45 +127,23 @@ test('Wishlist keeps existing data, membership and cleanup independent', async (
         } finally {
             database.close();
         }
-        assert.equal(
-            (
-                await request(updateWishlist, {
-                    action: 'remove',
-                    confirmRemoval: true,
-                })
-            ).status,
-            200,
+        assert.equal((await save('wishlist', ['cd'])).status, 200);
+        const constraint = new DatabaseSync(
+            join(directory, 'discfolio.sqlite'),
         );
-        const after = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         try {
-            assert.equal(
-                after
-                    .prepare(
-                        'select count(*) as count from saved_albums where id = ?',
-                    )
-                    .get(id)?.count,
-                0,
-            );
-            assert.equal(
-                after
-                    .prepare(
-                        'select count(*) as count from wishlist_entries where album_id = ?',
-                    )
-                    .get(id)?.count,
-                0,
+            assert.throws(() =>
+                constraint.exec(
+                    `update wishlist_selections set formats = '{}' where album_id = '${id}'`,
+                ),
             );
         } finally {
-            after.close();
+            constraint.close();
         }
     } finally {
-        if (server.listening)
-            await new Promise<void>((resolve) => server.close(() => resolve()));
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;
         else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
-        if (previousCatalog === undefined)
-            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
-        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
         rmSync(directory, { recursive: true, force: true });
     }
 });

@@ -19,30 +19,26 @@ export const formatLabels: Record<OwnedFormat, string> = {
     cassette: 'Cassette',
 };
 
-export const editionNameSchema = z
-    .string()
-    .trim()
-    .min(1, 'Enter an edition name.')
-    .max(200);
-export const editionNameConflictMessage =
-    'An edition with this name already exists.';
-export function normalizeEditionName(name: string): string {
-    return Array.from(name.toLowerCase(), (character) => {
-        const folded = character.toUpperCase().toLowerCase();
-        return Array.from(folded).length > 1 ||
-            new RegExp(`^${RegExp.escape(character)}$`, 'iu').test(folded)
-            ? folded
-            : character;
-    }).join('');
-}
-export const namedEditionSchema = z.object({
+export const editionKindSchema = z.enum(['standard', 'unknown']);
+/**
+ * Which derived group an Edition holds: the Standard edition, or the single
+ * Unknown edition of an Album (ADR 0005).
+ */
+export type EditionKind = z.infer<typeof editionKindSchema>;
+export const editionNames: Record<EditionKind, string> = {
+    standard: 'Standard edition',
+    unknown: 'Unknown edition',
+};
+
+export const editionSchema = z.object({
     id: z.uuid(),
-    name: editionNameSchema,
-    libraryFormats: z.array(ownedFormatSchema).nullable(),
-    wishlistFormats: z.array(ownedFormatSchema).nullable(),
-    catalogFormats: z.array(ownedFormatSchema).default([]),
+    kind: editionKindSchema,
+    name: z.string(),
+    /** The Formats the Edition's Releases come in. */
+    formats: z.array(ownedFormatSchema),
+    releaseIds: z.array(z.uuid()),
 });
-export type NamedEdition = z.infer<typeof namedEditionSchema>;
+export type Edition = z.infer<typeof editionSchema>;
 
 export const refreshCursorSchema = z.discriminatedUnion('phase', [
     z.object({
@@ -80,49 +76,6 @@ const editionFormatsSchema = z
     .refine(
         (formats) => new Set(formats).size === formats.length,
         'Select each format only once.',
-    );
-
-export const editionChangeSchema = z
-    .discriminatedUnion('action', [
-        z.object({
-            action: z.literal('create'),
-            name: editionNameSchema,
-            list: z.enum(['library', 'wishlist']),
-            formats: editionFormatsSchema,
-        }),
-        z.object({
-            action: z.literal('save'),
-            id: z.uuid(),
-            list: z.enum(['library', 'wishlist']),
-            formats: editionFormatsSchema,
-            confirmRemoval: z.boolean().optional(),
-        }),
-        z.object({
-            action: z.literal('rename'),
-            id: z.uuid(),
-            name: editionNameSchema,
-        }),
-        z.object({
-            action: z.literal('remove'),
-            id: z.uuid(),
-            list: z.enum(['library', 'wishlist']),
-            confirmRemoval: z.boolean().optional(),
-        }),
-        z.object({
-            action: z.literal('assign-release'),
-            releaseId: z.uuid(),
-            editionId: z.uuid().nullable(),
-            standard: z.boolean(),
-        }),
-    ])
-    .refine(
-        (value) =>
-            value.action !== 'create' ||
-            value.list !== 'library' ||
-            value.formats.length > 0,
-        {
-            message: 'Choose at least one owned format.',
-        },
     );
 
 export const artistCreditSchema = z.object({
@@ -165,7 +118,9 @@ export const editionSelectionsChangeSchema = z
         selections: z
             .array(
                 z.object({
-                    name: editionNameSchema.nullable(),
+                    // Null is the Album's Unknown edition, which saving
+                    // creates while the Album has no Editions yet.
+                    editionId: z.uuid().nullable(),
                     formats: editionFormatsSchema.nullable(),
                     releaseIds: z.array(z.uuid()).max(500).default([]),
                     removeWish: z.boolean().optional(),
@@ -179,18 +134,15 @@ export const editionSelectionsChangeSchema = z
         album: albumMetadataSchema.optional(),
     })
     .superRefine((value, context) => {
-        const names = new Set<string>();
+        const editionIds = new Set<string | null>();
         for (const selection of value.selections) {
-            const name = selection.name
-                ? normalizeEditionName(selection.name)
-                : '';
-            if (names.has(name)) {
+            if (editionIds.has(selection.editionId)) {
                 context.addIssue({
                     code: 'custom',
                     message: 'Select each Edition only once.',
                 });
             }
-            names.add(name);
+            editionIds.add(selection.editionId);
             if (
                 selection.removeWishReleaseIds.some(
                     (id) => !selection.releaseIds.includes(id),
@@ -233,7 +185,7 @@ export const editionSelectionsChangeSchema = z
 
 export const scopedCollectionRemovalSchema = z.strictObject({
     list: z.enum(['library', 'wishlist']),
-    edition: editionNameSchema.nullable().optional(),
+    editionId: z.uuid().optional(),
     confirmRemoval: z.boolean().optional(),
 });
 
@@ -252,8 +204,9 @@ export const editionSelectionsResponseSchema = z.object({
     wishlistReleaseIds: z.array(z.uuid()).default([]),
     editions: z.array(
         z.object({
-            id: albumIdSchema,
-            name: editionNameSchema.nullable(),
+            id: z.uuid(),
+            kind: editionKindSchema,
+            name: z.string(),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),
@@ -297,7 +250,6 @@ export const catalogReleaseSchema = z.object({
     quality: releaseQualitySchema.nullable().catch(null),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
-    standard: z.boolean(),
     metadataSources: metadataProvenanceSchema.optional(),
     metadataValues: metadataValuesSchema.optional(),
     sourceIds: sourceIdentifiersSchema.optional(),
@@ -312,9 +264,9 @@ export const catalogReleasePageSchema = z.object({
     discoveryToken: z.uuid().nullable().optional(),
 });
 
-export const namedEditionsResponseSchema = z.object({
+export const editionsResponseSchema = z.object({
     album: albumMetadataSchema.nullable(),
-    editions: z.array(namedEditionSchema),
+    editions: z.array(editionSchema),
 });
 
 export const savedAlbumSchema = albumMetadataSchema.extend({
@@ -322,7 +274,7 @@ export const savedAlbumSchema = albumMetadataSchema.extend({
     hasUnknownFormat: z.boolean().default(false),
     dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
-    editionName: editionNameSchema.optional(),
+    editionName: z.string().optional(),
 });
 
 export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
@@ -331,36 +283,7 @@ export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
     dateAdded: z.string().nullable().optional(),
     editionId: z.uuid().optional(),
-    editionName: editionNameSchema.optional(),
+    editionName: z.string().optional(),
 });
 
 export type WishedAlbum = z.infer<typeof wishedAlbumSchema>;
-
-export const libraryChangeSchema = z
-    .object({
-        mode: z.enum(['add', 'replace']),
-        formats: z.array(ownedFormatSchema).max(4),
-        confirmRemoval: z.boolean().optional(),
-    })
-    .refine((value) => new Set(value.formats).size === value.formats.length, {
-        message: 'Select each format only once.',
-    })
-    .refine((value) => value.mode !== 'add' || value.formats.length > 0, {
-        message: 'Choose at least one owned format.',
-    });
-
-export const wishlistChangeSchema = z.discriminatedUnion('action', [
-    z.object({
-        action: z.literal('save'),
-        formats: z
-            .array(ownedFormatSchema)
-            .max(4)
-            .refine((formats) => new Set(formats).size === formats.length, {
-                message: 'Select each format only once.',
-            }),
-    }),
-    z.object({
-        action: z.literal('remove'),
-        confirmRemoval: z.boolean().optional(),
-    }),
-]);

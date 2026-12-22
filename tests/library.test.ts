@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { GET as getLibrary } from '@/app/api/library/route';
-import { GET, PUT } from '@/app/api/library/[id]/route';
+import { GET } from '@/app/api/library/[id]/route';
+import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
@@ -17,54 +16,47 @@ const artistId = '00000000-0000-0000-0000-000000000002';
 const secondId = '00000000-0000-0000-0000-000000000003';
 const context = { params: Promise.resolve({ id }) };
 
-function update(body: unknown, albumId = id) {
-    return PUT(
-        new Request(`http://localhost/api/library/${albumId}`, {
+function album(albumId: string) {
+    return {
+        id: albumId,
+        title: albumId === id ? 'Kid A' : 'Another album',
+        artist: 'Radiohead & Guest',
+        year: '2000',
+        credits: [
+            { id: artistId, name: 'Radiohead', joinPhrase: ' & ' },
+            { id: null, name: 'Guest', joinPhrase: '' },
+        ],
+    };
+}
+
+/** Saves the Album's Unknown edition in the Library with these formats. */
+function update(formats: string[], albumId = id, confirmRemoval = false) {
+    return saveSelections(
+        new Request(`http://localhost/api/albums/${albumId}/selections`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
+            body: JSON.stringify({
+                list: 'library',
+                album: album(albumId),
+                selections: formats.length
+                    ? [{ editionId: null, formats }]
+                    : [],
+                confirmRemoval,
+            }),
         }),
         { params: Promise.resolve({ id: albumId }) },
     );
 }
 
-test('Library persists, merges and edits formats offline and cleans up only after confirmation', async () => {
+async function savedFormats(): Promise<string[] | undefined> {
+    return (await (await GET(new Request('http://localhost'), context)).json())
+        ?.formats;
+}
+
+test('Library persists and edits formats offline, keeps existing data and confirms removals', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-library-'));
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
-    const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
-    let catalogRequests = 0;
-    let include: string | null = null;
-    const server = createServer((request, response) => {
-        catalogRequests += 1;
-        include = new URL(
-            request.url ?? '/',
-            'http://localhost',
-        ).searchParams.get('inc');
-        const albumId = request.url?.includes(secondId) ? secondId : id;
-        response.setHeader('Content-Type', 'application/json');
-        response.end(
-            JSON.stringify({
-                id: albumId,
-                title: albumId === id ? 'Kid A' : 'Another album',
-                'primary-type': 'Album',
-                'first-release-date': '2000-10-02',
-                'artist-credit': [
-                    {
-                        name: 'Radiohead',
-                        joinphrase: ' & ',
-                        artist: { id: artistId, name: 'Radiohead' },
-                    },
-                    { artist: { name: 'Guest' } },
-                ],
-            }),
-        );
-    });
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
     process.env.DISCFOLIO_CONFIG_DIR = directory;
-    process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
     try {
         const existing = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         existing.exec(
@@ -94,127 +86,74 @@ test('Library persists, merges and edits formats offline and cleans up only afte
             await orm.close();
         }
 
-        assert.equal((await update({ mode: 'add', formats: [] })).status, 400);
-        assert.equal(
-            (await update({ mode: 'add', formats: ['streaming'] })).status,
-            400,
-        );
-        assert.equal(
-            (await update({ mode: 'add', formats: ['cd', 'cd'] })).status,
-            400,
-        );
-        assert.equal(catalogRequests, 0);
+        assert.equal((await update(['streaming'])).status, 400);
+        assert.equal((await update(['cd', 'cd'])).status, 400);
 
-        const added = await update({ mode: 'add', formats: ['vinyl', 'cd'] });
-        assert.equal(added.status, 200);
-        assert.deepEqual((await added.json()).credits, [
-            { id: artistId, name: 'Radiohead', joinPhrase: ' & ' },
-            { id: null, name: 'Guest', joinPhrase: '' },
-        ]);
-        assert.equal(catalogRequests, 1);
-        assert.equal(include, 'artist-credits');
-        assert.equal(
-            (await update({ mode: 'add', formats: ['cd'] }, secondId)).status,
-            200,
-        );
+        const added = await update(['vinyl', 'cd']);
+        assert.equal(added.status, 200, await added.clone().text());
+        assert.equal((await update(['cd'], secondId)).status, 200);
         assert.deepEqual(
             (await (await getLibrary()).json()).map(
-                (album: { title: string }) => album.title,
+                (entry: { title: string }) => entry.title,
             ),
             ['Another album', 'Kid A'],
         );
-        assert.equal(
-            (
-                await update(
-                    { mode: 'replace', formats: [], confirmRemoval: true },
-                    secondId,
-                )
-            ).status,
-            200,
+        assert.deepEqual(
+            (await (await GET(new Request('http://localhost'), context)).json())
+                .credits,
+            album(id).credits,
         );
+
         const constraintCheck = new DatabaseSync(
             join(directory, 'discfolio.sqlite'),
         );
         try {
             assert.throws(() =>
-                constraintCheck.exec(
-                    "update standard_editions set formats = '[]'",
-                ),
+                constraintCheck.exec("update copies set format = 'streaming'"),
             );
             constraintCheck.exec(
-                "create trigger fail_update before update on standard_editions begin select raise(fail, 'storage failure'); end",
+                "create trigger fail_insert before insert on copies begin select raise(fail, 'storage failure'); end",
             );
         } finally {
             constraintCheck.close();
         }
-        assert.equal(
-            (await update({ mode: 'add', formats: ['digital'] })).status,
-            500,
-        );
-        assert.deepEqual(
-            (await (await GET(new Request('http://localhost'), context)).json())
-                .formats,
-            ['vinyl', 'cd'],
-        );
+        assert.equal((await update(['vinyl', 'cd', 'digital'])).status, 500);
+        assert.deepEqual((await savedFormats())?.sort(), ['cd', 'vinyl']);
         const recovery = new DatabaseSync(join(directory, 'discfolio.sqlite'));
-        recovery.exec('drop trigger fail_update');
+        recovery.exec('drop trigger fail_insert');
         recovery.close();
-        await new Promise<void>((resolve, reject) =>
-            server.close((error) => (error ? reject(error) : resolve())),
-        );
-        const merged = await update({
-            mode: 'add',
-            formats: ['cd', 'digital'],
-        });
+
+        const merged = await update(['vinyl', 'cd', 'digital']);
         assert.equal(merged.status, 200);
-        assert.deepEqual((await merged.json()).formats, [
-            'vinyl',
+        assert.deepEqual((await savedFormats())?.sort(), [
             'cd',
             'digital',
+            'vinyl',
         ]);
-        assert.equal((await getLibrary()).status, 200);
-        const list = await (await getLibrary()).json();
-        assert.equal(list.length, 1);
-        assert.equal(list[0].title, 'Kid A');
-        assert.deepEqual(
-            (await (await GET(new Request('http://localhost'), context)).json())
-                .credits[0].id,
-            artistId,
-        );
 
-        const edit = await update({ mode: 'replace', formats: ['cassette'] });
-        assert.deepEqual((await edit.json()).formats, ['cassette']);
-        const refused = await update({ mode: 'replace', formats: [] });
+        const refused = await update(['cassette']);
         assert.equal(refused.status, 409);
-        assert.deepEqual(
-            (await (await GET(new Request('http://localhost'), context)).json())
-                .formats,
-            ['cassette'],
-        );
-
-        const removed = await update({
-            mode: 'replace',
-            formats: [],
-            confirmRemoval: true,
-        });
-        assert.equal(removed.status, 200);
-        assert.equal(await removed.json(), null);
+        assert.deepEqual((await savedFormats())?.sort(), [
+            'cd',
+            'digital',
+            'vinyl',
+        ]);
+        assert.equal((await update(['cassette'], id, true)).status, 200);
+        assert.deepEqual(await savedFormats(), ['cassette']);
+        assert.equal((await update([], id, true)).status, 200);
         assert.equal(
             await (await GET(new Request('http://localhost'), context)).json(),
             null,
         );
+
         const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         try {
             assert.equal(
                 database
-                    .prepare('select count(*) as count from saved_albums')
-                    .get()?.count,
-                0,
-            );
-            assert.equal(
-                database
-                    .prepare('select count(*) as count from standard_editions')
-                    .get()?.count,
+                    .prepare(
+                        'select count(*) as count from copies where album_id = ?',
+                    )
+                    .get(id)?.count,
                 0,
             );
             assert.equal(
@@ -225,21 +164,16 @@ test('Library persists, merges and edits formats offline and cleans up only afte
             database.exec('pragma foreign_keys = on');
             assert.throws(() =>
                 database.exec(
-                    `insert into standard_editions values ('missing', '["cd"]')`,
+                    `insert into copies (id, album_id, edition_id, format) values ('copy', 'missing', 'missing', 'cd')`,
                 ),
             );
         } finally {
             database.close();
         }
     } finally {
-        if (server.listening)
-            await new Promise<void>((resolve) => server.close(() => resolve()));
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;
         else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
-        if (previousCatalog === undefined)
-            delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
-        else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
         rmSync(directory, { recursive: true, force: true });
     }
 });
@@ -252,14 +186,14 @@ test('Library reports storage errors instead of claiming success', async (t) => 
     writeFileSync(invalid, '');
     process.env.DISCFOLIO_CONFIG_DIR = invalid;
     try {
-        assert.equal(
-            (await update({ mode: 'add', formats: ['cd'] })).status,
-            500,
-        );
+        assert.equal((await update(['cd'])).status, 500);
         assert.equal((await getLibrary()).status, 500);
         const calls = errorLog.mock.calls;
         assert.equal(calls.length, 2);
-        assert.equal(calls[0]?.arguments[0], 'Library request failed:');
+        assert.equal(
+            calls[0]?.arguments[0],
+            'Edition selections saving failed:',
+        );
         assert.equal(calls[1]?.arguments[0], 'Library loading failed:');
         for (const call of calls) {
             const error: unknown = call.arguments[1];

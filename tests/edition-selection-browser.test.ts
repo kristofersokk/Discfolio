@@ -79,6 +79,14 @@ test(
                 'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
                 [id, 'Example Album', 'Artist', '[]'],
             );
+        // Derived Editions, as Release discovery would have stored them.
+        const standardId = '00000000-0000-4000-8000-0000000000e1';
+        await orm.em
+            .getConnection()
+            .execute(
+                "insert into editions (id, album_id, kind) values (?, ?, 'standard'), ('00000000-0000-4000-8000-0000000000e2', ?, 'unknown')",
+                [standardId, id, id],
+            );
         await orm.em
             .getConnection()
             .execute(
@@ -254,7 +262,7 @@ test(
                 true,
             );
             const editionActions = page.getByRole('button', {
-                name: 'Standard Edition actions',
+                name: 'Standard edition actions',
             });
             await editionActions.focus();
             await page.keyboard.press('Enter');
@@ -293,51 +301,17 @@ test(
                 .getByRole('button', { name: 'Add Album to Library' })
                 .click();
             const dialog = page.getByRole('dialog');
-            const newEditionName = dialog.getByLabel('New Edition name');
             assert.equal(
                 await dialog
-                    .getByLabel('Standard')
+                    .getByLabel('Standard edition')
                     .evaluate((input) => input === document.activeElement),
                 true,
             );
             assert.equal(
-                await newEditionName.getAttribute('placeholder'),
-                null,
+                await dialog.getByLabel('New Edition name').count(),
+                0,
             );
-            await newEditionName.evaluate((input) => input.blur());
-            for (const width of [390, 1280]) {
-                await page.setViewportSize({ width, height: 844 });
-                const inputStyle = await newEditionName.evaluate((input) => {
-                    const style = getComputedStyle(input);
-                    return {
-                        border: style.borderTopStyle,
-                        borderColor: style.borderTopColor,
-                        background: style.backgroundColor,
-                    };
-                });
-                assert.notEqual(inputStyle.border, 'none');
-                assert.notEqual(inputStyle.borderColor, inputStyle.background);
-            }
-            await page.setViewportSize({ width: 390, height: 844 });
-            await dialog
-                .getByRole('button', { name: 'Add named Edition' })
-                .click();
-            assert.equal(
-                await newEditionName.getAttribute('aria-invalid'),
-                'true',
-            );
-            assert.ok(
-                (
-                    await newEditionName.getAttribute('aria-describedby')
-                )?.includes('edition-selection-error'),
-            );
-            assert.equal(
-                await newEditionName.evaluate(
-                    (input) => input === document.activeElement,
-                ),
-                true,
-            );
-            await dialog.getByLabel('Standard').check();
+            await dialog.getByLabel('Standard edition').check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
@@ -351,12 +325,9 @@ test(
             );
             await dialog.getByLabel('CD', { exact: true }).check();
             await dialog.getByLabel('Vinyl/LP', { exact: true }).check();
-            await newEditionName.fill('Deluxe');
+            await dialog.getByLabel('Unknown edition').check();
             await dialog
-                .getByRole('button', { name: 'Add named Edition' })
-                .click();
-            await dialog
-                .getByRole('group', { name: 'Deluxe' })
+                .getByRole('group', { name: 'Unknown edition' })
                 .getByLabel('Digital')
                 .check();
             assert.deepEqual(
@@ -411,7 +382,7 @@ test(
             assert.equal(
                 await page
                     .getByRole('button', {
-                        name: 'Remove Standard Edition from Library',
+                        name: 'Remove Standard edition from Library',
                     })
                     .getAttribute('aria-pressed'),
                 'true',
@@ -553,7 +524,7 @@ test(
                 );
                 await albumActions.click();
                 await manageWishlist.click();
-                await dialog.getByLabel('Deluxe').check();
+                await dialog.getByLabel('Unknown edition').check();
                 await dialog
                     .getByRole('button', { name: 'Save selections' })
                     .click();
@@ -577,7 +548,7 @@ test(
             const wished = await (
                 await page.request.get(`${base}/api/wishlist`)
             ).json();
-            assert.equal(wished[0].editionName, 'Deluxe');
+            assert.equal(wished[0].editionName, 'Unknown edition');
             assert.deepEqual(wished[0].formats, []);
             await page.reload();
             await openAlbumMenuItem(page, 'Manage Wishlist');
@@ -585,11 +556,11 @@ test(
                 (await dialog.locator('legend').allTextContents()).map((item) =>
                     item.trim(),
                 ),
-                ['Standard', 'Deluxe'],
+                ['Standard edition', 'Unknown edition'],
             );
-            await dialog.getByLabel('Standard').check();
+            await dialog.getByLabel('Standard edition').check();
             await dialog
-                .getByRole('group', { name: 'Standard' })
+                .getByRole('group', { name: 'Standard edition' })
                 .getByLabel('CD', { exact: true })
                 .check();
             await dialog
@@ -608,15 +579,17 @@ test(
             assert.deepEqual(
                 updated.find(
                     (item: { editionName?: string }) =>
-                        item.editionName === 'Deluxe',
+                        item.editionName === 'Unknown edition',
                 ).formats,
                 [],
             );
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
-                .getByLabel('Remove Deluxe from Wishlist')
+                .getByLabel('Remove Unknown edition from Wishlist')
                 .waitFor({ timeout: 2_000 });
-            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            await dialog
+                .getByLabel('Remove Unknown edition from Wishlist')
+                .check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
@@ -627,13 +600,15 @@ test(
             assert.equal(remainingWishes.length, 1);
             assert.deepEqual(remainingWishes[0].formats, ['cd']);
             await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Deluxe', { exact: true }).check();
+            await dialog.getByLabel('Unknown edition', { exact: true }).check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
             await openAlbumMenuItem(page, 'Manage Library');
-            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            await dialog
+                .getByLabel('Remove Unknown edition from Wishlist')
+                .check();
             const selectionsRoute = `**/api/albums/${id}/selections`;
             await page.route(selectionsRoute, async (route) => {
                 if (route.request().method() === 'PUT')
@@ -687,13 +662,15 @@ test(
             await page.unroute(selectionsRoute);
 
             await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Deluxe', { exact: true }).check();
+            await dialog.getByLabel('Unknown edition', { exact: true }).check();
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
             await dialog.waitFor({ state: 'hidden' });
             await openAlbumMenuItem(page, 'Manage Library');
-            await dialog.getByLabel('Remove Deluxe from Wishlist').check();
+            await dialog
+                .getByLabel('Remove Unknown edition from Wishlist')
+                .check();
             await page.route(`**/api/albums/${id}/selections`, (route) =>
                 route.fulfill({
                     status: 503,
@@ -722,12 +699,12 @@ test(
             });
             await page
                 .getByRole('button', {
-                    name: 'Remove Standard Edition from Library',
+                    name: 'Remove Standard edition from Library',
                 })
                 .click();
             await page
                 .locator('[data-toast-kind="success"]')
-                .filter({ hasText: 'Standard Edition removed from Library.' })
+                .filter({ hasText: 'Standard edition removed from Library.' })
                 .waitFor();
             assert.match(removalWarning, /cached artwork (?:will )?remain/i);
             assert.match(removalWarning, /collection metadata/i);
@@ -738,7 +715,7 @@ test(
                 libraryAfterEdition.map(
                     (item: { editionName?: string }) => item.editionName,
                 ),
-                ['Deluxe'],
+                ['Unknown edition'],
             );
             assert.equal(
                 (await (await page.request.get(`${base}/api/wishlist`)).json())
@@ -751,25 +728,29 @@ test(
             await page
                 .getByRole('link', { name: 'Wishlist', description: '1 album' })
                 .waitFor();
-            await page.getByLabel('Deluxe Edition actions').click();
+            await page.getByLabel('Unknown edition actions').click();
             await page
                 .getByRole('menuitem', {
-                    name: 'Edit Deluxe Library selections and exact Releases',
+                    name: 'Edit Unknown edition Library selections and exact Releases',
                 })
                 .click();
             assert.equal(
-                await dialog.getByRole('group', { name: 'Deluxe' }).count(),
+                await dialog
+                    .getByRole('group', { name: 'Unknown edition' })
+                    .count(),
                 1,
             );
             assert.equal(
-                await dialog.getByRole('group', { name: 'Standard' }).count(),
+                await dialog
+                    .getByRole('group', { name: 'Standard edition' })
+                    .count(),
                 0,
             );
             await dialog.getByRole('button', { name: 'Close' }).click();
             assert.equal(
                 await page
                     .getByRole('button', {
-                        name: 'Deluxe Edition actions',
+                        name: 'Unknown edition actions',
                     })
                     .evaluate((element) => document.activeElement === element),
                 true,
@@ -809,7 +790,6 @@ test(
                 .waitFor();
 
             await page.unroute(releasesRoute);
-            let assigned = false;
             const releaseId = '00000000-0000-4000-8000-000000000022';
             await page.route(releasesRoute, (route) =>
                 route.fulfill({
@@ -817,14 +797,13 @@ test(
                         releases: [
                             {
                                 id: releaseId,
-                                title: 'Retryable release',
+                                title: 'Derived release',
                                 status: 'Official',
                                 date: '2000-10-02',
                                 country: 'GB',
                                 formats: ['cd'],
                                 uncertain: false,
-                                editionId: null,
-                                standard: assigned,
+                                editionId: standardId,
                             },
                         ],
                         nextOffset: null,
@@ -834,57 +813,13 @@ test(
                 }),
             );
             await page.reload();
-            const releases = page.getByRole('region', { name: 'Releases' });
-            const release = releases
+            const release = page
+                .getByRole('region', { name: 'Releases' })
                 .locator('.edition-editor')
-                .filter({ hasText: 'Retryable release' });
-            const editionSelect = release.getByLabel('Edition');
-            await editionSelect.waitFor();
-            let assignmentAttempts = 0;
-            const editionsRoute = `**/api/albums/${id}/editions`;
-            await page.route(editionsRoute, async (route) => {
-                if (route.request().method() !== 'POST') {
-                    await route.continue();
-                    return;
-                }
-                assignmentAttempts += 1;
-                if (assignmentAttempts === 1) {
-                    await route.fulfill({
-                        status: 503,
-                        json: { error: 'Storage unavailable.' },
-                    });
-                    return;
-                }
-                assigned = true;
-                await route.fulfill({
-                    json: {
-                        id: releaseId,
-                        title: 'Retryable release',
-                        status: 'Official',
-                        date: '2000-10-02',
-                        country: 'GB',
-                        formats: ['cd'],
-                        uncertain: false,
-                        editionId: null,
-                        standard: true,
-                    },
-                });
-            });
-            await editionSelect.selectOption('standard');
-            await releases
-                .getByRole('alert')
-                .filter({ hasText: 'Storage unavailable.' })
-                .waitFor();
-            await releases
-                .getByRole('button', { name: 'Retry assignment' })
-                .click();
-            await page
-                .locator('[data-toast-kind="success"]')
-                .filter({ hasText: 'Release assignment updated.' })
-                .waitFor();
-            assert.equal(assignmentAttempts, 2);
-            assert.equal(await editionSelect.inputValue(), 'standard');
-            await page.unroute(editionsRoute);
+                .filter({ hasText: 'Derived release' });
+            // A Release shows its derived Edition, which is not chosen by hand.
+            await release.getByText('Edition: Standard edition').waitFor();
+            assert.equal(await release.getByLabel('Edition').count(), 0);
         } finally {
             await browser?.close();
             if (child.exitCode === null) {

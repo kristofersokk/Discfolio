@@ -126,8 +126,14 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
             await orm.em
                 .getConnection()
                 .execute(
-                    'insert into wishlist_entries (album_id, formats) values (?, ?)',
-                    [album, '[]'],
+                    "insert into editions (id, album_id, kind) values ('00000000-0000-4000-8000-0000000000e0', ?, 'unknown')",
+                    [album],
+                );
+            await orm.em
+                .getConnection()
+                .execute(
+                    "insert into wishlist_selections (id, album_id, edition_id, formats) values ('00000000-0000-4000-8000-0000000000e1', ?, '00000000-0000-4000-8000-0000000000e0', '[]')",
+                    [album],
                 );
         } finally {
             await orm.close();
@@ -136,7 +142,7 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
             await import('@/app/api/artists/[id]/albums/route');
         const { GET: evidence } =
             await import('@/app/api/artists/[id]/eligibility/route');
-        const { listWishlist } = await import('@/library/store');
+        const { listSelectedAlbums } = await import('@/library/selections');
         const context = { params: Promise.resolve({ id: artist }) };
         const check = async () =>
             (
@@ -146,7 +152,10 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
             ).ineligibleIds;
         const discover = () =>
             browse(new Request('http://localhost/?offset=0'), context);
-        assert.equal((await listWishlist())[0]?.title, 'Saved album');
+        assert.equal(
+            (await listSelectedAlbums('wishlist'))[0]?.title,
+            'Saved album',
+        );
         assert.deepEqual(await check(), []);
         assert.equal((await discover()).status, 200);
         assert.deepEqual(await check(), [album]);

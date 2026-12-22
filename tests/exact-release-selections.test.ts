@@ -9,9 +9,11 @@ import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
 const id = '00000000-0000-4000-8000-000000000001';
 const multi = '00000000-0000-4000-8000-000000000002';
 const unknown = '00000000-0000-4000-8000-000000000003';
+const standard = '00000000-0000-4000-8000-0000000000e1';
+const otherEdition = '00000000-0000-4000-8000-0000000000e2';
 const context = { params: Promise.resolve({ id }) };
 
-test('duplicate Unclassified Release selections are rejected without changing either list', async () => {
+test('a Release selected in two Editions is rejected without changing either list', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
     const previous = process.env.DISCFOLIO_CONFIG_DIR;
     process.env.DISCFOLIO_CONFIG_DIR = directory;
@@ -28,8 +30,12 @@ test('duplicate Unclassified Release selections are rejected without changing ei
             [id, 'Album', 'Artist', '[]'],
         );
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats, standard) values (?, ?, ?, ?, ?)',
-            [unknown, id, 'Unknown', '[]', 0],
+            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            [standard, id, otherEdition, id],
+        );
+        await db.execute(
+            'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+            [unknown, id, 'Unknown', '[]', standard],
         );
         for (const list of ['library', 'wishlist']) {
             const response = await PUT(
@@ -39,12 +45,12 @@ test('duplicate Unclassified Release selections are rejected without changing ei
                         list,
                         selections: [
                             {
-                                name: null,
+                                editionId: standard,
                                 formats: null,
                                 releaseIds: [unknown],
                             },
                             {
-                                name: 'Deluxe',
+                                editionId: otherEdition,
                                 formats: null,
                                 releaseIds: [unknown],
                             },
@@ -84,25 +90,21 @@ test('exact Releases can be saved without an implicit unspecified selection', as
             'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
             [id, 'Album', 'Artist', '[]'],
         );
-        for (const [releaseId, title, formats, standard] of [
-            [multi, 'CD and vinyl', '["cd","vinyl"]', 1],
-            [unknown, 'Unknown', '[]', 0],
+        await db.execute(
+            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            [standard, id, otherEdition, id],
+        );
+        const otherRelease = '00000000-0000-4000-8000-000000000005';
+        for (const [releaseId, title, formats, editionId] of [
+            [multi, 'CD and vinyl', '["cd","vinyl"]', standard],
+            [unknown, 'Unknown', '[]', standard],
+            [otherRelease, 'Deluxe', '["cd"]', otherEdition],
         ]) {
             await db.execute(
-                'insert into catalog_releases (id, album_id, title, formats, standard) values (?, ?, ?, ?, ?)',
-                [releaseId, id, title, formats, standard],
+                'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+                [releaseId, id, title, formats, editionId],
             );
         }
-        const namedId = '00000000-0000-4000-8000-000000000004';
-        const namedRelease = '00000000-0000-4000-8000-000000000005';
-        await db.execute(
-            'insert into named_editions (id, album_id, name, normalized_name) values (?, ?, ?, ?)',
-            [namedId, id, 'Deluxe', 'deluxe'],
-        );
-        await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
-            [namedRelease, id, 'Deluxe', '["cd"]', namedId],
-        );
         const save = (list: string, formats: string[] | null) =>
             PUT(
                 new Request('http://localhost', {
@@ -111,7 +113,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                         list,
                         selections: [
                             {
-                                name: null,
+                                editionId: standard,
                                 formats,
                                 releaseIds: [multi, unknown],
                             },
@@ -125,7 +127,9 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
-                    selections: [{ name: null, formats: null, releaseIds: [] }],
+                    selections: [
+                        { editionId: standard, formats: null, releaseIds: [] },
+                    ],
                 }),
             }),
             context,
@@ -138,9 +142,9 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                     list: 'library',
                     selections: [
                         {
-                            name: null,
+                            editionId: standard,
                             formats: null,
-                            releaseIds: [multi, namedRelease],
+                            releaseIds: [multi, otherRelease],
                         },
                     ],
                 }),
@@ -169,7 +173,11 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                     edition_id: selected.editions[0].id,
                     format: null,
                 },
-                { release_id: unknown, edition_id: null, format: null },
+                {
+                    release_id: unknown,
+                    edition_id: standard,
+                    format: null,
+                },
             ],
         );
         assert.equal((await save('wishlist', null)).status, 200);
@@ -209,7 +217,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                     list: 'library',
                     selections: [
                         {
-                            name: null,
+                            editionId: standard,
                             formats: ['cd'],
                             releaseIds: [multi],
                             removeWishReleaseIds: [multi],
@@ -236,7 +244,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                     method: 'PUT',
                     body: JSON.stringify({
                         list: 'library',
-                        selections: [{ name: null, formats: ['cd'] }],
+                        selections: [{ editionId: standard, formats: ['cd'] }],
                         removeReleaseIds: [multi],
                         confirmRemoval,
                     }),

@@ -18,6 +18,34 @@ const pixel = Buffer.from(
 );
 const editionPixel = Buffer.concat([pixel, Buffer.from('edition')]);
 
+/** Saves the Album's Unknown edition in a list through the selections route. */
+async function saveSelection(
+    albumId: string,
+    list: 'library' | 'wishlist',
+    formats: string[] | null,
+) {
+    const { PUT } = await import('@/app/api/albums/[id]/selections/route');
+    return PUT(
+        new Request(`http://localhost/api/albums/${albumId}/selections`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                list,
+                album: {
+                    id: albumId,
+                    title: 'Kid A',
+                    artist: 'Radiohead',
+                    year: null,
+                    credits: [],
+                },
+                selections: formats ? [{ editionId: null, formats }] : [],
+                confirmRemoval: true,
+            }),
+        }),
+        { params: Promise.resolve({ id: albumId }) },
+    );
+}
+
 test('wishlist artwork loads when the artwork service responds slowly', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-wish-artwork-'));
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
@@ -75,7 +103,6 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
         } finally {
             await orm.close();
         }
-        const { PUT } = await import('@/app/api/wishlist/[id]/route');
         const { GET } = await import('@/app/api/albums/[id]/artwork/route');
         const context = { params: Promise.resolve({ id }) };
         const requestArtwork = async (edition?: string) => {
@@ -127,14 +154,7 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
         } finally {
             cachedBeforeSave.close();
         }
-        const saved = await PUT(
-            new Request(`http://localhost/api/wishlist/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'save', formats: [] }),
-            }),
-            context,
-        );
+        const saved = await saveSelection(id, 'wishlist', []);
         assert.equal(saved.status, 200);
         const getImage = () => requestArtwork('standard');
         const image = await getImage();
@@ -232,7 +252,21 @@ test('saved album artwork is available after the artwork service goes offline', 
                             id: releaseId,
                             title: blankReleaseTitle ? '  ' : 'Kid A',
                             status: 'Official',
-                            media: [{ format: 'CD', tracks: [] }],
+                            media: [
+                                {
+                                    format: 'CD',
+                                    tracks: [
+                                        {
+                                            id: '00000000-0000-4000-9000-000000000001',
+                                            position: 1,
+                                            recording: {
+                                                id: '00000000-0000-4000-a000-000000000001',
+                                                title: 'Everything in Its Right Place',
+                                            },
+                                        },
+                                    ],
+                                },
+                            ],
                             'label-info': [],
                             'artist-credit': [],
                             'release-group': {},
@@ -320,7 +354,6 @@ test('saved album artwork is available after the artwork service goes offline', 
         } finally {
             await orm.close();
         }
-        const { PUT } = await import('@/app/api/library/[id]/route');
         const { GET } = await import('@/app/api/albums/[id]/artwork/route');
         const context = { params: Promise.resolve({ id }) };
         const getArtwork = async (url: string) => {
@@ -348,23 +381,18 @@ test('saved album artwork is available after the artwork service goes offline', 
         };
         const initialVersion = await artworkVersion();
         assert.equal((await image()).status, 200);
-        const saved = await PUT(
-            new Request(`http://localhost/api/library/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode: 'add', formats: ['cd'] }),
-            }),
-            context,
-        );
+        const saved = await saveSelection(id, 'library', ['cd']);
         assert.equal(saved.status, 200);
         blankTitle = true;
         const { refreshSavedAlbum } = await import('@/library/refresh');
         const firstRefresh = await refreshSavedAlbum(id);
         assert.equal(firstRefresh.incomplete, true);
         assert.ok(firstRefresh.next);
-        const { listLibrary } = await import('@/library/store');
+        const { listSelectedAlbums } = await import('@/library/selections');
         assert.equal(
-            (await listLibrary()).find((album) => album.id === id)?.title,
+            (await listSelectedAlbums('library')).find(
+                (album) => album.id === id,
+            )?.title,
             'Kid A',
         );
         const albumsBeforeRetry = albumRequests;
@@ -468,27 +496,10 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(cached.status, 200);
         assert.deepEqual(Buffer.from(await cached.arrayBuffer()), pixel);
         offline = false;
-        const { POST: editionChange } =
-            await import('@/app/api/albums/[id]/editions/route');
-        const { PUT: releases, POST: assign } =
+        const { PUT: releases } =
             await import('@/app/api/albums/[id]/releases/route');
-        const post = (body: unknown) =>
-            new Request('http://localhost/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-            });
-        const created = await editionChange(
-            post({
-                action: 'create',
-                name: 'Deluxe',
-                list: 'wishlist',
-                formats: [],
-            }),
-            context,
-        );
-        assert.equal(created.status, 200);
-        const edition: { id: string } = await created.json();
+        const { GET: editions } =
+            await import('@/app/api/albums/[id]/editions/route');
         assert.equal(
             (
                 await releases(
@@ -498,15 +509,15 @@ test('saved album artwork is available after the artwork service goes offline', 
             ).status,
             200,
         );
-        assert.equal(
-            (
-                await assign(
-                    post({ releaseId, editionId: edition.id, standard: false }),
-                    context,
-                )
-            ).status,
-            200,
+        // The Album's only Release forms its Standard edition.
+        const edition: { id: string; releaseIds: string[] } = (
+            await (
+                await editions(new Request('http://localhost/'), context)
+            ).json()
+        ).editions.find((item: { releaseIds: string[] }) =>
+            item.releaseIds.includes(releaseId),
         );
+        assert.ok(edition);
         const namedImage = () =>
             getArtwork(
                 `http://localhost/api/albums/${id}/artwork?edition=${edition.id}`,
@@ -537,71 +548,18 @@ test('saved album artwork is available after the artwork service goes offline', 
             Buffer.from(await (await namedImage()).arrayBuffer()),
             editionPixel,
         );
-        const replace = (confirmRemoval: boolean) =>
-            PUT(
-                new Request(`http://localhost/api/library/${id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        mode: 'replace',
-                        formats: [],
-                        confirmRemoval,
-                    }),
-                }),
-                context,
-            );
-        assert.equal((await replace(false)).status, 200);
+        // Removing the Copy keeps the cached artwork.
+        assert.equal((await saveSelection(id, 'library', null)).status, 200);
         assert.deepEqual(
             Buffer.from(await (await namedImage()).arrayBuffer()),
             editionPixel,
         );
-        const removeNamed = (confirmRemoval: boolean) =>
-            editionChange(
-                post({
-                    action: 'remove',
-                    id: edition.id,
-                    list: 'wishlist',
-                    confirmRemoval,
-                }),
-                context,
-            );
-        assert.equal((await removeNamed(false)).status, 409);
-        assert.deepEqual(
-            Buffer.from(await (await namedImage()).arrayBuffer()),
-            editionPixel,
-        );
-        assert.equal((await removeNamed(true)).status, 200);
         assert.equal((await image()).status, 200);
-        assert.equal(
-            (
-                await PUT(
-                    new Request(`http://localhost/api/library/${id}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ mode: 'add', formats: ['cd'] }),
-                    }),
-                    context,
-                )
-            ).status,
-            200,
-        );
-        assert.equal((await image()).status, 200);
+        offline = false;
+        assert.equal((await saveSelection(id, 'library', ['cd'])).status, 200);
         const abandoned = await refreshSavedAlbum(id);
         assert.ok(abandoned.next);
-        assert.equal((await replace(true)).status, 200);
-        assert.equal(
-            (
-                await PUT(
-                    new Request(`http://localhost/api/library/${id}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ mode: 'add', formats: ['cd'] }),
-                    }),
-                    context,
-                )
-            ).status,
-            200,
-        );
+        await refreshSavedAlbum(id);
         await assert.rejects(
             refreshSavedAlbum(id, abandoned.next),
             /expired/iu,

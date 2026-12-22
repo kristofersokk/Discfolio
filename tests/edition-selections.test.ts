@@ -7,15 +7,18 @@ import { createDatabaseConfig } from '@/db/config';
 import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
 import { GET as getLibrary } from '@/app/api/library/route';
 import { GET as getWishlist } from '@/app/api/wishlist/route';
-import {
-    GET as getSavedAlbum,
-    PUT as updateLegacyLibrary,
-} from '@/app/api/library/[id]/route';
+import { GET as getSavedAlbum } from '@/app/api/library/[id]/route';
 import { GET as getWishedAlbum } from '@/app/api/wishlist/[id]/route';
 import { savedAlbumSchema } from '@/library/schemas';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const context = { params: Promise.resolve({ id }) };
+const standardId = '00000000-0000-4000-8000-0000000000e1';
+type Row = {
+    id: string;
+    libraryFormats: string[] | null;
+    wishlistFormats: string[] | null;
+};
 
 function save(body: unknown) {
     return PUT(
@@ -52,7 +55,7 @@ test('Edition selections require explicit valid Library formats and persist inde
             (
                 await save({
                     list: 'library',
-                    selections: [{ name: null, formats: [] }],
+                    selections: [{ editionId: null, formats: [] }],
                 })
             ).status,
             400,
@@ -61,13 +64,30 @@ test('Edition selections require explicit valid Library formats and persist inde
             (
                 await save({
                     list: 'library',
-                    selections: [{ name: null, formats: ['cd', 'vinyl'] }],
+                    selections: [{ editionId: null, formats: ['cd', 'vinyl'] }],
                 })
             ).status,
             200,
         );
         const result = await GET(new Request('http://localhost'), context);
         const data = await result.json();
+        // The Album had no Editions, so its Unknown edition was created.
+        assert.deepEqual(
+            data.editions.map((edition: { kind: string }) => edition.kind),
+            ['unknown'],
+        );
+        const unknownId: string = data.editions[0].id;
+        await orm.em
+            .getConnection()
+            .execute(
+                "insert into editions (id, album_id, kind) values (?, ?, 'standard')",
+                [standardId, id],
+            );
+        const unknownOf = (editions: Row[]): Row => {
+            const edition = editions.find((item) => item.id === unknownId);
+            assert.ok(edition);
+            return edition;
+        };
         assert.deepEqual(data.editions[0].libraryFormats.sort(), [
             'cd',
             'vinyl',
@@ -88,7 +108,9 @@ test('Edition selections require explicit valid Library formats and persist inde
             (
                 await save({
                     list: 'library',
-                    selections: [{ name: null, formats: ['cd', 'vinyl'] }],
+                    selections: [
+                        { editionId: unknownId, formats: ['cd', 'vinyl'] },
+                    ],
                 })
             ).status,
             200,
@@ -106,18 +128,15 @@ test('Edition selections require explicit valid Library formats and persist inde
             (
                 await save({
                     list: 'wishlist',
-                    selections: [{ name: null, formats: [] }],
+                    selections: [{ editionId: unknownId, formats: [] }],
                 })
             ).status,
             200,
         );
         const wishes = await GET(new Request('http://localhost'), context);
-        const wished = await wishes.json();
-        assert.deepEqual(wished.editions[0].wishlistFormats, []);
-        assert.deepEqual(wished.editions[0].libraryFormats.sort(), [
-            'cd',
-            'vinyl',
-        ]);
+        const wished = unknownOf((await wishes.json()).editions);
+        assert.deepEqual(wished.wishlistFormats, []);
+        assert.deepEqual(wished.libraryFormats?.sort(), ['cd', 'vinyl']);
         assert.deepEqual(
             (
                 await (
@@ -165,9 +184,8 @@ test('Edition selections require explicit valid Library formats and persist inde
                 await save({
                     list: 'library',
                     selections: [
-                        { name: 'Super Deluxe', formats: ['digital'] },
-                        { name: null, formats: ['cd', 'vinyl'] },
-                        { name: 'Anniversary', formats: ['cassette'] },
+                        { editionId: unknownId, formats: ['cd', 'vinyl'] },
+                        { editionId: standardId, formats: ['digital'] },
                     ],
                 })
             ).status,
@@ -176,14 +194,11 @@ test('Edition selections require explicit valid Library formats and persist inde
         const sorted = await GET(new Request('http://localhost'), context);
         assert.deepEqual(
             (await sorted.json()).editions.map(
-                (edition: { name: string | null }) => edition.name,
+                (edition: { name: string }) => edition.name,
             ),
-            [null, 'Anniversary', 'Super Deluxe'],
+            ['Standard edition', 'Unknown edition'],
         );
-        const remaining = [
-            { name: 'Super Deluxe', formats: ['digital'] },
-            { name: 'Anniversary', formats: ['cassette'] },
-        ];
+        const remaining = [{ editionId: standardId, formats: ['digital'] }];
         const unconfirmed = await save({
             list: 'library',
             selections: remaining,
@@ -205,8 +220,8 @@ test('Edition selections require explicit valid Library formats and persist inde
                 await save({
                     list: 'library',
                     selections: [
-                        { name: 'Same', formats: ['cd'] },
-                        { name: 'same', formats: ['vinyl'] },
+                        { editionId: standardId, formats: ['cd'] },
+                        { editionId: standardId, formats: ['vinyl'] },
                     ],
                 })
             ).status,
@@ -218,7 +233,7 @@ test('Edition selections require explicit valid Library formats and persist inde
                     list: 'wishlist',
                     selections: [
                         {
-                            name: 'Anniversary',
+                            editionId: standardId,
                             formats: ['cassette', 'cassette'],
                         },
                     ],
@@ -226,103 +241,35 @@ test('Edition selections require explicit valid Library formats and persist inde
             ).status,
             400,
         );
-        await orm.em
-            .getConnection()
-            .execute(
-                'insert into standard_editions (album_id, formats) values (?, ?)',
-                [id, '["cd"]'],
-            );
-        const withLegacy = await GET(new Request('http://localhost'), context);
-        assert.deepEqual(
-            (await withLegacy.json()).editions.find(
-                (edition: { name: string | null }) => edition.name === null,
-            ).libraryFormats,
-            ['cd'],
-        );
         assert.equal(
             (
                 await save({
                     list: 'library',
-                    selections: [...remaining, { name: null, formats: ['cd'] }],
+                    selections: [
+                        ...remaining,
+                        { editionId: unknownId, formats: ['cd'] },
+                    ],
                 })
             ).status,
             200,
         );
         assert.deepEqual(
-            await orm.em
-                .getConnection()
-                .execute('select count(*) as count from standard_editions'),
-            [{ count: 0 }],
-        );
-        const afterImport = await GET(new Request('http://localhost'), context);
-        assert.deepEqual(
-            (await afterImport.json()).editions.find(
-                (edition: { name: string | null }) => edition.name === null,
+            unknownOf(
+                (
+                    await (
+                        await GET(new Request('http://localhost'), context)
+                    ).json()
+                ).editions,
             ).libraryFormats,
             ['cd'],
-        );
-        await orm.em
-            .getConnection()
-            .execute(
-                'insert into standard_editions (album_id, formats) values (?, ?)',
-                [id, '["cd"]'],
-            );
-        const removal = await updateLegacyLibrary(
-            new Request(`http://localhost/api/library/${id}`, {
-                method: 'PUT',
-                body: JSON.stringify({
-                    mode: 'replace',
-                    formats: [],
-                    confirmRemoval: true,
-                }),
-            }),
-            context,
-        );
-        assert.equal(removal.status, 200);
-        const afterLegacyRemoval = await GET(
-            new Request('http://localhost'),
-            context,
-        );
-        assert.ok(
-            (await afterLegacyRemoval.json()).editions.some(
-                (edition: { libraryFormats: string[] | null }) =>
-                    edition.libraryFormats !== null,
-            ),
-        );
-        await orm.em
-            .getConnection()
-            .execute(
-                'insert into wishlist_entries (album_id, formats) values (?, ?)',
-                [id, '["cd"]'],
-            );
-        assert.equal(
-            (
-                await save({
-                    list: 'wishlist',
-                    selections: [{ name: null, formats: [] }],
-                })
-            ).status,
-            200,
-        );
-        assert.deepEqual(
-            await orm.em
-                .getConnection()
-                .execute('select count(*) as count from wishlist_entries'),
-            [{ count: 0 }],
-        );
-        assert.deepEqual(
-            await orm.em
-                .getConnection()
-                .execute('select count(*) as count from wishlist_selections'),
-            [{ count: 2 }],
         );
         assert.equal(
             (
                 await save({
                     list: 'wishlist',
                     selections: [
-                        { name: null, formats: [] },
-                        { name: 'Anniversary', formats: ['cd'] },
+                        { editionId: unknownId, formats: [] },
+                        { editionId: standardId, formats: ['cd'] },
                     ],
                 })
             ).status,
@@ -339,7 +286,7 @@ test('Edition selections require explicit valid Library formats and persist inde
                     list: 'library',
                     selections: [
                         {
-                            name: null,
+                            editionId: unknownId,
                             formats: ['cd', 'digital'],
                             removeWish: true,
                         },
@@ -350,9 +297,7 @@ test('Edition selections require explicit valid Library formats and persist inde
             500,
         );
         const rolledBack = await GET(new Request('http://localhost'), context);
-        const unchanged = (await rolledBack.json()).editions.find(
-            (edition: { name: string | null }) => edition.name === null,
-        );
+        const unchanged = unknownOf((await rolledBack.json()).editions);
         assert.deepEqual(unchanged.libraryFormats, ['cd']);
         assert.deepEqual(unchanged.wishlistFormats, []);
         await orm.em
@@ -363,7 +308,11 @@ test('Edition selections require explicit valid Library formats and persist inde
                 await save({
                     list: 'library',
                     selections: [
-                        { name: null, formats: ['cd'], removeWish: true },
+                        {
+                            editionId: unknownId,
+                            formats: ['cd'],
+                            removeWish: true,
+                        },
                         ...remaining,
                     ],
                 })
@@ -375,47 +324,31 @@ test('Edition selections require explicit valid Library formats and persist inde
             context,
         );
         const independent = (await afterWishRemoval.json()).editions;
-        assert.equal(
-            independent.find(
-                (edition: { name: string | null }) => edition.name === null,
-            ).wishlistFormats,
-            null,
-        );
+        assert.equal(unknownOf(independent).wishlistFormats, null);
         assert.deepEqual(
-            independent.find(
-                (edition: { name: string | null }) =>
-                    edition.name === 'Anniversary',
-            ).wishlistFormats,
+            independent.find((edition: Row) => edition.id === standardId)
+                .wishlistFormats,
             ['cd'],
         );
         const releaseId = '00000000-0000-4000-8000-000000000010';
         await orm.em
             .getConnection()
             .execute(
-                'insert into catalog_releases (id, album_id, title, formats) values (?, ?, ?, ?)',
-                [releaseId, id, 'Unknown format', '[]'],
+                'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+                [releaseId, id, 'Unknown format', '[]', unknownId],
             );
         await orm.em
             .getConnection()
             .execute(
-                'insert into copies (id, album_id, release_id, format) values (?, ?, ?, ?)',
-                ['00000000-0000-4000-8000-000000000011', id, releaseId, null],
+                'insert into copies (id, album_id, edition_id, release_id, format) values (?, ?, ?, ?, ?)',
+                [
+                    '00000000-0000-4000-8000-000000000011',
+                    id,
+                    unknownId,
+                    releaseId,
+                    null,
+                ],
             );
-        const standardEdition = (
-            await orm.em
-                .getConnection()
-                .execute(
-                    'select id from editions where album_id = ? and is_standard = 1',
-                    [id],
-                )
-        )[0];
-        assert.ok(standardEdition);
-        await orm.em
-            .getConnection()
-            .execute('update copies set edition_id = ? where id = ?', [
-                standardEdition.id,
-                '00000000-0000-4000-8000-000000000011',
-            ]);
         assert.equal(
             (
                 await save({
@@ -430,12 +363,7 @@ test('Edition selections require explicit valid Library formats and persist inde
             .getConnection()
             .execute(
                 'insert into copies (id, album_id, edition_id, format) values (?, ?, ?, ?)',
-                [
-                    '00000000-0000-4000-8000-000000000012',
-                    id,
-                    standardEdition.id,
-                    'cd',
-                ],
+                ['00000000-0000-4000-8000-000000000012', id, unknownId, 'cd'],
             );
         const remainingRelease = await GET(
             new Request('http://localhost'),

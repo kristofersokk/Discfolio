@@ -7,6 +7,8 @@ import {
     reportMigrationFailure,
 } from '@/db/startup-migration';
 import { releaseIdentification, tracklistDetails } from '@/catalog/musicbrainz';
+import { AlbumEntity } from '@/db/entities';
+import { deriveEditions } from '@/library/edition-derivation';
 import {
     previewAlbums,
     previewReleaseIdentification,
@@ -110,11 +112,32 @@ export async function seedDemoDatabase(
     });
     const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
     try {
-        const connection = orm.em.getConnection();
         // One transaction, so a failing insert leaves no partial collection.
-        await connection.transactional(async (trx) => {
+        await orm.em.fork().transactional(async (em) => {
             const run = (sql: string, params: unknown[]) =>
-                connection.execute(sql, params, 'run', trx);
+                em.execute(sql, params, 'run');
+            /**
+             * The derived Edition of the Release, or else the Album's
+             * Standard edition, or else its Unknown edition.
+             */
+            const editionFor = async (
+                albumId: string,
+                releaseId: string | null,
+                fallbackId: string,
+            ) => {
+                const [found] = await em.execute<{ id: string }[]>(
+                    releaseId
+                        ? 'select edition_id as id from catalog_releases where id = ?'
+                        : "select id from editions where album_id = ? order by kind = 'standard' desc, id limit 1",
+                    [releaseId ?? albumId],
+                );
+                if (found?.id) return found.id;
+                await run(
+                    `insert into editions (id, album_id, kind) values (?, ?, 'unknown')`,
+                    [fallbackId, albumId],
+                );
+                return fallbackId;
+            };
             const allAlbums = previewAlbums.concat(previewWishlistAlbums);
             for (const album of allAlbums) {
                 const credits = JSON.stringify([
@@ -151,8 +174,8 @@ export async function seedDemoDatabase(
                 );
                 await run(
                     `insert into catalog_releases
-                    (id, album_id, title, status, date, country, formats, uncertain, standard, source_ids, discs, track_count, tracklist_fingerprint, packaging, disambiguation, barcode, labels, release_events, quality)
-                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    (id, album_id, title, status, date, country, formats, uncertain, source_ids, discs, track_count, tracklist_fingerprint, packaging, disambiguation, barcode, labels, release_events, quality)
+                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     [
                         release.id,
                         release.albumId,
@@ -179,13 +202,13 @@ export async function seedDemoDatabase(
                 );
             }
 
-            for (const [index, album] of previewAlbums.entries()) {
-                await run(
-                    `insert into editions
-                    (id, album_id, name, normalized_name, is_standard)
-                 values (?, ?, null, '', 1)`,
-                    [editionId(index), album.id],
+            for (const album of allAlbums)
+                await deriveEditions(
+                    em,
+                    await em.findOneOrFail(AlbumEntity, { id: album.id }),
                 );
+
+            for (const [index, album] of previewAlbums.entries()) {
                 await run(
                     `insert into release_discovery
                     (album_id, completed_at, token, next_offset, incomplete)
@@ -199,7 +222,11 @@ export async function seedDemoDatabase(
                     [
                         copyId(index),
                         album.id,
-                        editionId(index),
+                        await editionFor(
+                            album.id,
+                            album.libraryReleaseId,
+                            editionId(index),
+                        ),
                         album.libraryReleaseId,
                         album.libraryReleaseId ? null : album.ownedFormat,
                     ],
@@ -208,19 +235,17 @@ export async function seedDemoDatabase(
 
             for (const [index, album] of previewWishlistAlbums.entries()) {
                 await run(
-                    `insert into editions
-                    (id, album_id, name, normalized_name, is_standard)
-                 values (?, ?, null, '', 1)`,
-                    [editionId(100 + index), album.id],
-                );
-                await run(
                     `insert into wishlist_selections
                     (id, album_id, edition_id, release_id, formats)
                  values (?, ?, ?, ?, ?)`,
                     [
                         wishId(index),
                         album.id,
-                        editionId(100 + index),
+                        await editionFor(
+                            album.id,
+                            album.wishlistReleaseId,
+                            editionId(100 + index),
+                        ),
                         album.wishlistReleaseId,
                         JSON.stringify(
                             album.wishlistReleaseId

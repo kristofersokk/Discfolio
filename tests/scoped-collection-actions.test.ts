@@ -21,12 +21,17 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         new Request('http://localhost', { method, body: JSON.stringify(body) });
     try {
         await orm.migrator.up();
-        await orm.em
-            .getConnection()
-            .execute(
-                'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
-                [id, 'Album', 'Artist', '[]'],
-            );
+        const db = orm.em.getConnection();
+        await db.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            [id, 'Album', 'Artist', '[]'],
+        );
+        const standard = '00000000-0000-4000-8000-0000000000e1';
+        const unknown = '00000000-0000-4000-8000-0000000000e2';
+        await db.execute(
+            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            [standard, id, unknown, id],
+        );
         for (const list of ['library', 'wishlist']) {
             assert.equal(
                 (
@@ -34,8 +39,8 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                         request('PUT', {
                             list,
                             selections: [
-                                { name: null, formats: ['cd'] },
-                                { name: 'Deluxe', formats: ['vinyl'] },
+                                { editionId: standard, formats: ['cd'] },
+                                { editionId: unknown, formats: ['vinyl'] },
                             ],
                         }),
                         context,
@@ -49,7 +54,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.DELETE(
                     request('DELETE', {
                         list: 'library',
-                        editon: null,
+                        editon: standard,
                         confirmRemoval: true,
                     }),
                     context,
@@ -57,37 +62,22 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             ).status,
             400,
         );
-        await orm.em
-            .getConnection()
-            .execute(
-                'insert into named_editions (id, album_id, name, normalized_name, wishlist_formats) values (?, ?, ?, ?, ?)',
-                [
-                    '00000000-0000-4000-8000-000000000007',
-                    id,
-                    'DELUXE',
-                    'deluxe',
-                    '[]',
-                ],
-            );
+        type Row = { id: string; libraryFormats: string[] | null };
         const before = await (
             await route.GET(new Request('http://localhost'), context)
         ).json();
         assert.equal(
-            before.editions.find(
-                (e: { name: string | null }) => e.name === null,
-            ).libraryCount,
+            before.editions.find((e: Row) => e.id === standard).libraryCount,
             1,
         );
         assert.equal(
-            before.editions.find(
-                (e: { name: string | null }) => e.name === 'Deluxe',
-            ).wishlistCount,
-            2,
+            before.editions.find((e: Row) => e.id === unknown).wishlistCount,
+            1,
         );
         const result = await route.DELETE(
             request('DELETE', {
                 list: 'library',
-                edition: null,
+                editionId: standard,
                 confirmRemoval: true,
             }),
             context,
@@ -95,25 +85,18 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         assert.equal(result.status, 200);
         const data = await result.json();
         assert.equal(
-            data.editions.find((e: { name: string | null }) => e.name === null)
-                .libraryFormats,
+            data.editions.find((e: Row) => e.id === standard).libraryFormats,
             null,
         );
         assert.deepEqual(
-            data.editions.find(
-                (e: { name: string | null }) => e.name === 'Deluxe',
-            ).libraryFormats,
+            data.editions.find((e: Row) => e.id === unknown).libraryFormats,
             ['vinyl'],
         );
         assert.equal(data.hasWishlist, true);
-        const standard = data.editions.find(
-            (e: { name: string | null }) => e.name === null,
-        );
         const release = '00000000-0000-4000-8000-000000000002';
-        const db = orm.em.getConnection();
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats, standard) values (?, ?, ?, ?, ?)',
-            [release, id, 'Standard Release', '["cd"]', 1],
+            'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+            [release, id, 'Standard Release', '["cd"]', standard],
         );
         for (const copy of [
             '00000000-0000-4000-8000-000000000003',
@@ -121,30 +104,34 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         ]) {
             await db.execute(
                 'insert into copies (id, album_id, edition_id, release_id) values (?, ?, ?, ?)',
-                [copy, id, standard.id, release],
+                [copy, id, standard, release],
             );
         }
-        const unclassified = '00000000-0000-4000-8000-000000000005';
+        const unknownRelease = '00000000-0000-4000-8000-000000000005';
         await db.execute(
-            'insert into catalog_releases (id, album_id, title, formats) values (?, ?, ?, ?)',
-            [unclassified, id, 'Unclassified Release', '[]'],
+            'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+            [unknownRelease, id, 'Unknown Release', '[]', unknown],
         );
         await db.execute(
-            'insert into copies (id, album_id, release_id) values (?, ?, ?)',
-            ['00000000-0000-4000-8000-000000000006', id, unclassified],
+            'insert into copies (id, album_id, edition_id, release_id) values (?, ?, ?, ?)',
+            [
+                '00000000-0000-4000-8000-000000000006',
+                id,
+                unknown,
+                unknownRelease,
+            ],
         );
         const exact = await (
             await route.GET(new Request('http://localhost'), context)
         ).json();
         assert.equal(
-            exact.editions.find((e: { name: string | null }) => e.name === null)
-                .libraryCount,
+            exact.editions.find((e: Row) => e.id === standard).libraryCount,
             2,
         );
         assert.equal(
             (
                 await route.DELETE(
-                    request('DELETE', { list: 'library', edition: null }),
+                    request('DELETE', { list: 'library', editionId: standard }),
                     context,
                 )
             ).status,
@@ -155,7 +142,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.DELETE(
                     request('DELETE', {
                         list: 'library',
-                        edition: null,
+                        editionId: standard,
                         confirmRemoval: true,
                     }),
                     context,
@@ -166,7 +153,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         const afterExactRemoval = await (
             await route.GET(new Request('http://localhost'), context)
         ).json();
-        assert.deepEqual(afterExactRemoval.libraryReleaseIds, [unclassified]);
+        assert.deepEqual(afterExactRemoval.libraryReleaseIds, [unknownRelease]);
         assert.equal(
             (
                 await route.DELETE(
@@ -191,11 +178,11 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         assert.equal(
             (
                 await route.DELETE(
-                    request('DELETE', { list: 'library', edition: 'Deluxe' }),
+                    request('DELETE', { list: 'library', editionId: unknown }),
                     context,
                 )
             ).status,
-            200,
+            409,
         );
         assert.equal(
             (
@@ -216,6 +203,10 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                     context,
                 )
             ).status,
+            200,
+        );
+        assert.equal(
+            (await route.GET(new Request('http://localhost'), context)).status,
             200,
         );
         assert.equal(

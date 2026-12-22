@@ -1,0 +1,180 @@
+import { randomUUID } from 'node:crypto';
+import type { EntityManager, InferEntity } from '@mikro-orm/sqlite';
+import {
+    AlbumEntity,
+    CatalogReleaseEntity,
+    CopyEntity,
+    EditionEntity,
+    WishlistSelectionEntity,
+} from '@/db/entities';
+import type { EditionKind } from './schemas.ts';
+
+type Release = InferEntity<typeof CatalogReleaseEntity>;
+type Edition = InferEntity<typeof EditionEntity>;
+type Group = { kind: EditionKind; releases: Release[] };
+
+function fingerprintKey(release: Release): string {
+    return JSON.stringify(release.tracklistFingerprint);
+}
+
+function earliestOfficialDate(releases: Release[]): string | null {
+    return (
+        releases
+            .flatMap((release) =>
+                release.status === 'Official' && release.date
+                    ? [release.date]
+                    : [],
+            )
+            .sort()[0] ?? null
+    );
+}
+
+/**
+ * The tracklist with the earliest Official Release by date; on a tie, or
+ * with no dated Official Release, the one shared by the most Releases.
+ */
+function standardTracklist(tracklists: Release[][]): Release[] | undefined {
+    const ranked = tracklists.map((releases) => ({
+        releases,
+        date: earliestOfficialDate(releases),
+    }));
+    const earliest = ranked
+        .flatMap(({ date }) => (date ? [date] : []))
+        .sort()[0];
+    return ranked
+        .filter(({ date }) => earliest === undefined || date === earliest)
+        .sort(
+            (a, b) =>
+                b.releases.length - a.releases.length ||
+                fingerprintKey(a.releases[0]!).localeCompare(
+                    fingerprintKey(b.releases[0]!),
+                ),
+        )[0]?.releases;
+}
+
+/**
+ * Groups an Album's Releases into Editions by tracklist fingerprint: the
+ * Standard edition, and one Unknown edition for every other Release.
+ */
+function groupReleases(releases: Release[]): Group[] {
+    const tracklists = new Map<string, Release[]>();
+    const unknown: Release[] = [];
+    for (const release of releases) {
+        if (!release.tracklistFingerprint) {
+            unknown.push(release);
+            continue;
+        }
+        const key = fingerprintKey(release);
+        tracklists.set(key, [...(tracklists.get(key) ?? []), release]);
+    }
+    const standard = standardTracklist([...tracklists.values()]);
+    for (const tracklist of tracklists.values())
+        if (tracklist !== standard) unknown.push(...tracklist);
+    return [
+        ...(standard
+            ? [{ kind: 'standard' as const, releases: standard }]
+            : []),
+        ...(unknown.length
+            ? [{ kind: 'unknown' as const, releases: unknown }]
+            : []),
+    ];
+}
+
+/**
+ * Matches each group to the stored Edition it shares the most member
+ * Releases with, so the Edition keeps its identity. An unmatched Unknown
+ * group takes the stored Unknown edition, so an Album has only one.
+ */
+function matchStoredEditions(
+    groups: Group[],
+    stored: Edition[],
+): Map<Group, Edition> {
+    const pairs = groups.flatMap((group) =>
+        stored.flatMap((edition) => {
+            const shared = group.releases.filter(
+                (release) => release.edition?.id === edition.id,
+            ).length;
+            return shared ? [{ group, edition, shared }] : [];
+        }),
+    );
+    pairs.sort((a, b) => b.shared - a.shared);
+    const matched = new Map<Group, Edition>();
+    const taken = new Set<Edition>();
+    for (const { group, edition } of pairs) {
+        if (matched.has(group) || taken.has(edition)) continue;
+        matched.set(group, edition);
+        taken.add(edition);
+    }
+    for (const group of groups) {
+        if (matched.has(group) || group.kind !== 'unknown') continue;
+        const unknown = stored.find(
+            (edition) => edition.kind === 'unknown' && !taken.has(edition),
+        );
+        if (unknown) {
+            matched.set(group, unknown);
+            taken.add(unknown);
+        }
+    }
+    return matched;
+}
+
+/**
+ * Derives the Album's Editions from its stored Releases (ADR 0005). Each
+ * group keeps the identity of the stored Edition it shares the most
+ * Releases with; a group without one creates an Edition. Copies and wishes
+ * naming a Release follow it to its Edition. A stored Edition left without
+ * Releases is kept while a Copy or wish references it, and removed
+ * otherwise. Runs on Release discovery and catalog refresh only.
+ */
+export async function deriveEditions(
+    em: EntityManager,
+    album: InferEntity<typeof AlbumEntity>,
+): Promise<void> {
+    const releases = await em.find(CatalogReleaseEntity, { album });
+    const stored = await em.find(EditionEntity, { album });
+    const groups = groupReleases(releases);
+    const matched = matchStoredEditions(groups, stored);
+    const current = new Set<string>();
+    for (const group of groups) {
+        let edition = matched.get(group);
+        if (!edition) {
+            edition = em.create(EditionEntity, {
+                id: randomUUID(),
+                album,
+                kind: group.kind,
+            });
+        }
+        edition.kind = group.kind;
+        current.add(edition.id);
+        for (const release of group.releases) release.edition = edition;
+    }
+    album.catalogFormats = [
+        ...new Set(
+            groups
+                .filter((group) => group.kind === 'standard')
+                .flatMap((group) =>
+                    group.releases.flatMap((release) => release.formats),
+                ),
+        ),
+    ];
+
+    const entries = [
+        ...(await em.find(CopyEntity, { album })),
+        ...(await em.find(WishlistSelectionEntity, { album })),
+    ];
+    const releaseEditions = new Map(
+        releases.map((release) => [release.id, release.edition]),
+    );
+    const referenced = new Set<string>();
+    for (const entry of entries) {
+        const edition = entry.release
+            ? releaseEditions.get(entry.release.id)
+            : undefined;
+        if (edition) entry.edition = edition;
+        referenced.add(entry.edition.id);
+    }
+    for (const edition of stored)
+        if (!current.has(edition.id) && !referenced.has(edition.id))
+            em.remove(edition);
+    await em.flush();
+}
