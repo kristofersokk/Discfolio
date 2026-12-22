@@ -2675,10 +2675,13 @@ test(
                             new URL(page.url()).searchParams.get('format'),
                             'cd',
                         );
-                        const emptyFormat = page.getByRole('radio', {
-                            name: 'CD',
-                        });
-                        assert.equal(await emptyFormat.isChecked(), true);
+                        const emptyFormat = page
+                            .getByRole('tablist', { name: 'Format' })
+                            .getByRole('tab', { name: 'CD', exact: true });
+                        assert.equal(
+                            await emptyFormat.getAttribute('aria-selected'),
+                            'true',
+                        );
                         assert.equal(
                             await page.getByText('No albums match').count(),
                             0,
