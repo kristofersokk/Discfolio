@@ -169,15 +169,25 @@ These conventions apply when the planned integration is implemented.
   Add representative fixtures and a link from that page when introducing a
   view or a materially different view state. Start the isolated demo with
   `npm run demo`.
-- Choose every visual design change with the user in rounds. Implement two or
-  three working candidates, show each in demo mode with screenshots at
-  desktop and mobile widths, and let the user choose one and give feedback.
-  Revise the chosen candidate, or produce new candidates, from that feedback
-  and show them again. Finish only when the user likes the design and has no
-  further suggestions. Delete the rejected candidates and record the final
-  choice in the issue. The agent never picks a design on the user's behalf;
-  when the work runs in subagents, the orchestrating agent shows the
-  candidates and relays the feedback.
+- Choose every visual design change with the user in rounds, before the
+  change is built for real:
+    1. Prototype two or three candidates in demo mode as throwaway code, using
+       demo data, or hard-coded mock data where the real data does not exist
+       yet. Skip tests, checks and code review while prototyping.
+    2. Show each candidate as real screenshots at desktop and mobile widths,
+       cropped to the part of the UI that changed, with the changes outlined.
+       Never use text or ASCII mockups. Let the user choose one and give
+       feedback, revise the prototype, and show it again. Finish only when the
+       user likes the design and has no further suggestions.
+    3. Then build the chosen design properly: with the real data, accessible,
+       covered by tests, passing every check and reviewed. Delete the
+       prototypes.
+    4. Show one last cropped screenshot of the built design, so that changes
+       from real data or accessibility work are confirmed, and record the
+       final choice in the issue.
+- The agent never picks a design on the user's behalf; when the work runs in
+  subagents, the orchestrating agent shows the candidates and relays the
+  feedback.
 - See the research on [modern UI, accessibility, and UX](research/modern-web-ui-style-trends-accessibility-and-ux-re.md),
   [decluttering](research/ui-decluttering-guidance.md), and
   [task flows, visual clarity, and action priority](research/task-flows-visual-clarity-and-action-prioritization.md).
