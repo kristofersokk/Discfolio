@@ -23,7 +23,7 @@ then work with the shorter list as if MusicBrainz had sent it:
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** claimed
 
 - [ ] Let callers see how many items a list had before parsing, or keep a
       placeholder for each dropped item.
