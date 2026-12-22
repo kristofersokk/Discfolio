@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Name and order derived Editions.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Demo fixtures include tracklists that derive a Standard, a Deluxe and an Unknown edition for at least one Album.
 - [ ] Demo seed Copies and wishes reference derived Editions.

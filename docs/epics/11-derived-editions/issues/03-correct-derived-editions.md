@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Name and order derived Editions.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Store a Release-move correction per Release MBID and a rename correction per Edition (ADR 0002).
 - [ ] Apply corrections after derivation on every refresh; removing a correction restores the derived result.
