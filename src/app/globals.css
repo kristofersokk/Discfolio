@@ -1259,3 +1259,105 @@ h2 {
 .compact-dialog .dialog-actions {
     margin-top: 1.5rem;
 }
+
+/* PROTOTYPE (throwaway): Library and Wishlist format selector looks. */
+.proto-format-group {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.proto-format-heading {
+    font-weight: 600;
+    margin: 0;
+}
+/* Look A: the Releases-list segmented track, unchanged. */
+.proto-controls-a {
+    gap: 1.25rem;
+}
+/* Look B: underline tabs across the collection. */
+.proto-controls-b {
+    gap: 1.25rem;
+}
+.proto-format-list-b {
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.proto-format-tab-b {
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--color-muted-foreground);
+    cursor: pointer;
+    flex: 0 0 auto;
+    font: inherit;
+    margin-bottom: -1px;
+    padding: 0.65rem 0.9rem;
+    white-space: nowrap;
+}
+.proto-format-tab-b:hover {
+    color: var(--color-foreground);
+}
+.proto-format-tab-b[aria-selected='true'] {
+    border-bottom-color: var(--color-brand);
+    color: var(--color-brand);
+    font-weight: 700;
+}
+.proto-format-tab-b:focus-visible {
+    outline-offset: -3px;
+}
+/* Look C: one tinted filter panel with borderless pills. */
+.proto-controls-c {
+    background: var(--color-surface);
+    border-radius: 0.75rem;
+    gap: 1.25rem;
+    padding: 1rem;
+}
+.proto-format-list-c {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.proto-format-tab-c {
+    background: var(--color-background);
+    border: 0;
+    border-radius: 999px;
+    color: var(--color-foreground);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.4rem 0.85rem;
+}
+.proto-format-tab-c:hover {
+    background: var(--color-accent);
+}
+.proto-format-tab-c[aria-selected='true'] {
+    background: var(--color-brand);
+    color: var(--color-background);
+    font-weight: 700;
+}
+.proto-format-tab-c:focus-visible {
+    outline-offset: 2px;
+}
+@media (min-width: 48rem) {
+    .proto-controls-c {
+        align-items: end;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+}
+.proto-format {
+    max-width: 100%;
+    min-width: 0;
+}
+.proto-format-a {
+    width: max-content;
+}
+.proto-controls-a,
+.proto-controls-b {
+    grid-template-columns: minmax(0, 1fr);
+}
+.proto-format-group {
+    grid-template-columns: minmax(0, 1fr);
+}
