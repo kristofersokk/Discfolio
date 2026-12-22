@@ -273,8 +273,15 @@ export function MoveReleaseDialog({
     const labelId = useId();
     const nameId = useId();
     const creating = target === newOption;
+    // Choosing "New Edition…" by click or Space moves focus to its name
+    // field; arrowing through the options, which also selects, does not, so
+    // a keyboard user can still arrow back.
+    const focusName = useRef(false);
+    // Whether the last choice came from an arrow key, which selects too.
+    const arrowed = useRef(false);
     useEffect(() => {
-        if (creating) nameInput.current?.focus();
+        if (creating && focusName.current) nameInput.current?.focus();
+        focusName.current = false;
     }, [creating]);
     async function submit(event: FormEvent) {
         event.preventDefault();
@@ -339,11 +346,20 @@ export function MoveReleaseDialog({
                                 }
                                 className='dialog-group-body flex flex-col gap-0.5'
                                 value={target}
+                                onKeyDownCapture={(event) => {
+                                    arrowed.current =
+                                        event.key.startsWith('Arrow');
+                                }}
+                                onPointerDownCapture={() => {
+                                    arrowed.current = false;
+                                }}
                                 onValueChange={(value) => {
                                     setTarget(
                                         typeof value === 'string' ? value : '',
                                     );
                                     setError('');
+                                    focusName.current =
+                                        value === newOption && !arrowed.current;
                                 }}
                             >
                                 {editions.map((edition) => (
@@ -400,6 +416,7 @@ export function MoveReleaseDialog({
                                             <input
                                                 ref={nameInput}
                                                 id={nameId}
+                                                aria-label='New Edition name'
                                                 className='dialog-text-input'
                                                 value={newName}
                                                 maxLength={100}

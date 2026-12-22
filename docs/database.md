@@ -15,21 +15,25 @@ The Library and Wishlist store album metadata, album artist credits, and
 owned and desired Formats locally. Editions are derived from the Releases'
 tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)):
 an `editions` row has an id, its Album, a `kind` (`standard`, `named` for
-a keyword such as Deluxe, `expanded` or `unknown`), its derived `name` and
+a keyword such as Deluxe, `expanded`, `unknown`, or `collector` for one the
+collector made), its derived `name` and
 the `track_count` of its tracklist, and each Release points at its Edition
 through a nullable `edition_id`. Release discovery and refresh derive the
 Editions again. Each group keeps the id of the stored Edition it shares the
 most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
-Releases, such as the Unknown edition a selection created before discovery. An Edition that no
-Release, Copy or wish uses is removed. Collector corrections are stored apart
+Releases, such as the Unknown edition a selection created before discovery. A
+derived Edition that no Release, Copy or wish uses is removed. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
 an Edition's nullable `corrected_name` wins over its derived `name`, and a
 `release_moves` row puts a Release in another Edition of its Album. Moves
 are applied after every derivation and do not count when matching groups to
 stored Editions; a move to the Edition the Release is derived into is
-removed. Deleting the correction restores the derived result. Removing an Album's
+removed. A `collector` Edition is itself a correction: its `name` is the
+collector's, it holds only the Releases moved into it, and derivation never
+matches, renames or removes it; the collector deletes it once no Release, Copy
+or wish uses it. Deleting the correction restores the derived result. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 
 Owned Copies and Wishlist selections always refer to an Edition and may also

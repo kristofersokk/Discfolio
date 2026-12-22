@@ -327,7 +327,6 @@ export const catalogReleasePageSchema = z.object({
 /** A Release move: the Edition a collector puts a Release in. */
 export const releaseMoveSchema = z.object({ editionId: z.uuid() });
 
-/** An Edition rename: the collector's name for it. */
 /** A collector's Edition name: trimmed, 1 to 100 characters. */
 const editionNameSchema = z
     .string()
@@ -335,6 +334,7 @@ const editionNameSchema = z
     .min(1, 'Enter a name for the Edition.')
     .max(100, 'Use at most 100 characters for the Edition name.');
 
+/** An Edition rename: the collector's name for it. */
 export const editionRenameSchema = z.object({ name: editionNameSchema });
 
 /** A new collector-made Edition and the Release moved into it. */

@@ -18,7 +18,8 @@ An **Artist** credited to an **Album** as a whole, alone or with other artists.
 **Edition**:
 A version of an **Album**, such as a standard, deluxe, or anniversary version:
 the **Releases** of the album that share one tracklist, whatever their
-**Formats**.
+**Formats**. A collector can also make an **Edition**, named by them, and move
+**Releases** into it.
 
 **Standard edition**:
 The **Edition** with the tracklist of the **Album's** earliest official

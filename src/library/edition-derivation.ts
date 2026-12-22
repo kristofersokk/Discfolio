@@ -361,10 +361,11 @@ function matchStoredEditions(
  * Release moves are applied after that and win (ADR 0002); a move to the
  * Edition the Release is derived into is removed, as it corrects nothing.
  * Renames are kept on the Edition apart from its derived name, so they
- * play no part here. A collector-made Edition is never matched, renamed or
- * removed here; it holds only the Releases moved into it. Copies and wishes naming a Release follow it to its
- * Edition. A stored Edition left without Releases is kept while a Copy or
- * wish references it, and removed otherwise. Runs on Release discovery,
+ * play no part here. A collector-made Edition is never matched, renamed
+ * or removed here; it holds only the Releases moved into it. Copies and
+ * wishes naming a Release follow it to its Edition. A derived Edition left
+ * without Releases is kept while a Copy or wish references it, and removed
+ * otherwise. Runs on Release discovery,
  * catalog refresh and correction changes, never on render.
  */
 export async function deriveEditions(

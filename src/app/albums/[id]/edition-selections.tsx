@@ -818,10 +818,12 @@ export function EditionSelections({
                             correctable.releaseIds.length === 0 &&
                             !selected?.libraryCount &&
                             !selected?.wishlistCount;
-                        const cardError = item.editionId
-                            ? (renameErrors[item.editionId] ??
-                              deleteErrors[item.editionId])
-                            : undefined;
+                        const cardErrors = item.editionId
+                            ? [
+                                  renameErrors[item.editionId],
+                                  deleteErrors[item.editionId],
+                              ].filter(Boolean)
+                            : [];
                         return (
                             <article
                                 key={key}
@@ -855,11 +857,15 @@ export function EditionSelections({
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
-                                    {cardError && (
-                                        <p className='m-0' role='alert'>
-                                            {cardError}
+                                    {cardErrors.map((message) => (
+                                        <p
+                                            key={message}
+                                            className='m-0'
+                                            role='alert'
+                                        >
+                                            {message}
                                         </p>
-                                    )}
+                                    ))}
                                 </div>
                                 <div className='edition-actions'>
                                     {(['library', 'wishlist'] as const).map(

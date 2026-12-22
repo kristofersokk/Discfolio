@@ -8,7 +8,8 @@ check runs only when the rename is saved. A later refresh can derive the
 same name for another Edition, for example a new "Deluxe edition" after the
 collector renamed an Unknown edition to "Deluxe edition". Derived names are
 told apart only from each other, so the Album then shows two Editions with
-the same name.
+the same name. The same holds for a collector-made Edition's name, for
+example "Deluxe edition" made before MusicBrainz lists a Deluxe Release.
 
 **Blocked by:** None.
 
@@ -16,4 +17,5 @@ the same name.
 
 - [ ] Decide how a derived name that matches a collector's rename is told
       apart, for example by the derived rules (track count, country, date)
-      or by marking the renamed one, and where the collector is told.
+      or by marking the renamed one, and where the collector is told. Cover
+      collector-made Edition names too.

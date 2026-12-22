@@ -304,10 +304,28 @@ test(
                 })
                 .click();
             await moveDialog.waitFor();
+            // Arrowing onto "New Edition…" keeps focus in the options, so
+            // the collector can arrow back.
+            await moveDialog
+                .getByRole('radio', { name: /Unknown edition \(current\)/u })
+                .focus();
+            await page.keyboard.press('ArrowDown');
+            await moveDialog
+                .getByRole('textbox', { name: 'New Edition name' })
+                .waitFor();
+            assert.equal(
+                await page.evaluate(() =>
+                    document.activeElement?.getAttribute('role'),
+                ),
+                'radio',
+            );
+            await page.keyboard.press('ArrowUp');
             await moveDialog
                 .getByRole('radio', { name: /^New Edition…/u })
                 .click();
-            const nameField = moveDialog.getByRole('textbox', { name: 'Name' });
+            const nameField = moveDialog.getByRole('textbox', {
+                name: 'New Edition name',
+            });
             await nameField.waitFor();
             await page.waitForFunction(
                 () => document.activeElement?.tagName === 'INPUT',
