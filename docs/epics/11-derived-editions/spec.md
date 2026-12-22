@@ -1,6 +1,6 @@
 # 11: Derived Editions
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
