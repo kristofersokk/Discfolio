@@ -869,3 +869,53 @@ test('a tie for the Standard edition between equal groups goes to the one withou
         ],
     );
 });
+
+test('a new named group does not take an emptied Edition of another name that a Copy keeps', async (t) => {
+    const named = (id: string, prefix: string, disambiguation: string) => ({
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, prefix)],
+        }),
+        disambiguation,
+    });
+    const first = '00000000-0000-4000-8000-0000000003a0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        named(first, 'f400', 'Anniversary'),
+    ]);
+    await catalog.discover();
+    const anniversary = editionOf(await catalog.editions(), first);
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: anniversary.id, formats: ['cd'] }],
+    });
+
+    // The Anniversary Release turns out to have the Standard tracklist, so
+    // its Edition is left empty and kept for the Copy. Later a Deluxe
+    // Release appears that shares no Edition.
+    const deluxe = '00000000-0000-4000-8000-0000000003b0';
+    catalog.state.releases = [
+        hopeRelease(cd),
+        { ...hopeRelease(cd), id: first, disambiguation: 'Anniversary' },
+    ];
+    await catalog.refresh();
+    catalog.state.releases = [
+        ...catalog.state.releases,
+        named(deluxe, 'f500', 'Deluxe'),
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.notEqual(editionOf(editions, deluxe).id, anniversary.id);
+    assert.deepEqual(
+        editions.map(({ id, name, releaseIds }) => [
+            id === anniversary.id,
+            name,
+            releaseIds.length,
+        ]),
+        [
+            [false, 'Standard edition', 2],
+            [true, 'Anniversary edition', 0],
+            [false, 'Deluxe edition', 1],
+        ],
+    );
+});

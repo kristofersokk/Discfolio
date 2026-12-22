@@ -6,18 +6,15 @@
 
 **Blocked by:** 01: Derive Editions from tracklists, replacing manual Editions.
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] Keywords live in one easy-to-extend list and match case-insensitively.
-- [ ] A group containing all of the Standard edition's recordings with no keyword is "Expanded edition (+N tracks)"; any other unnamed group joins the Unknown edition.
-- [ ] Duplicate names get track counts, such as "Deluxe edition (18 tracks)".
-- [ ] Editions are ordered as specified and show their Formats on the album page and in the collection editors.
-- [ ] Route tests cover: a deluxe CD with extra tracks and "Deluxe" in its disambiguation gives a Deluxe edition; a Japanese CD with one bonus track gives "Expanded edition (+1 tracks)"; Super Deluxe wins over Deluxe; a Remastered group with new recordings is separate from the original; an Album with one tracklist shows a single Standard edition.
+- [x] Keywords live in one easy-to-extend list and match case-insensitively.
+- [x] A group containing all of the Standard edition's recordings with no keyword is "Expanded edition (+N tracks)"; any other unnamed group joins the Unknown edition.
+- [x] Duplicate names get track counts, such as "Deluxe edition (18 tracks)".
+- [x] Editions are ordered as specified and show their Formats on the album page and in the collection editors.
+- [x] Route tests cover: a deluxe CD with extra tracks and "Deluxe" in its disambiguation gives a Deluxe edition; a Japanese CD with one bonus track gives "Expanded edition (+1 tracks)"; Super Deluxe wins over Deluxe; a Remastered group with new recordings is separate from the original; an Album with one tracklist shows a single Standard edition.
 
 ## Answer
-
-Data part done; the visual design is still being chosen with the user, so
-this ticket stays claimed.
 
 - **Model.** `editions` rows also store a derived `name` and the
   `track_count` of their tracklist. `kind` is `standard`, `named` (a
@@ -37,18 +34,33 @@ this ticket stays claimed.
 - **Standard tie-break.** The demo's Full Circle showed that a same-day CD
   and "Full Circle (Deluxe)" tie on date and size. Between groups of the
   same size, the one without a keyword wins, then the one with fewer
-  recordings.
+  recordings. The rule is added to the spec.
 - **Identity.** A group sharing no Releases with a stored Edition first
   takes a stored Edition of its kind and name (so a new Deluxe Release
-  takes an emptied Deluxe edition a Copy kept, not an emptied Anniversary
-  one). A Standard or Unknown group then takes one of its kind, as in 01.
-  Any group then takes a stored Edition without Releases.
+  takes an emptied Deluxe edition a Copy kept). A Standard or Unknown
+  group then takes one of its kind, as in 01. Any group then takes a stored
+  Unknown edition without Releases, such as one a selection made before
+  discovery; found in review, an emptied named or Expanded edition is no
+  longer taken and renamed this way, so its Copies and wishes stay put.
 - **Order.** `compareEditions` orders the Editions route, the selections
   route and the editors: Standard, named Editions alphabetically, Expanded
   editions by track count, then Unknown. The selections route also returns
   each Edition's Formats.
-- **Collection editor.** Each Edition's fieldset shows a muted "Formats:
-  CD, Digital" line under its name.
+- **Design (chosen by the user: candidate A of three).** Edition cards on
+  the album page show their Formats in a muted line under the name, such
+  as "CD · Digital" ("Formats:" for screen readers; "No Releases" for an
+  emptied Edition), from `EditionFormatLine` in
+  `src/app/albums/[id]/edition-labels.tsx`. A Release card names its
+  Edition as the first chip of its details row, brand-coloured, dashed for
+  the Unknown edition (`ReleaseEditionChip`); it replaces 01's stopgap
+  "Edition:" line and settles follow-up 06. The collection editor shows the
+  same Formats line under each Edition's name. The rejected candidates were
+  a Format-chip card with a Release count and an uppercase Edition line
+  above the Release title (B), and Format labels on the Edition artwork
+  with a badge beside the title for non-Standard Editions only (C).
+  Screenshots of the final design in demo mode, at 1280px and 390px, were
+  shown to the user (Full Circle).
+- **Glossary.** Adds **Expanded edition**.
 - **Demo.** Full Circle has its real tracklists, so its CD is the Standard
   edition and "Full Circle (Deluxe)" a Deluxe edition. Its real second
   digital Release is listed without tracks and lands in the Unknown

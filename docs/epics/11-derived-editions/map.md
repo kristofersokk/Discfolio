@@ -11,15 +11,20 @@
 - [01's Answer](./issues/01-derive-editions-from-tracklists.md#answer): the
   Edition model, when derivation runs, and how a group without shared
   Releases keeps one Edition per kind.
+- [02's Answer](./issues/02-name-and-order-derived-editions.md#answer):
+  keyword and Expanded naming, the Standard tie-break, the identity rule
+  for named Editions, Edition order, and the chosen design: a Formats line
+  on Edition cards and the Edition as the first chip on Release cards
+  (which also settles [06](./issues/06-choose-how-a-release-card-names-its-edition.md#answer)).
 
 ## Issue order
 
 | Ticket                                                                                                                              | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Derive Editions from tracklists, replacing manual Editions](./issues/01-derive-editions-from-tracklists.md)                    | None       | resolved        |
-| [02: Name and order derived Editions](./issues/02-name-and-order-derived-editions.md)                                               | 01         | claimed         |
+| [02: Name and order derived Editions](./issues/02-name-and-order-derived-editions.md)                                               | 01         | resolved        |
 | [03: Correct derived Editions: move a Release, rename an Edition, undo](./issues/03-correct-derived-editions.md)                    | 02         | ready-for-agent |
 | [04: Show derived Editions in demo mode](./issues/04-show-derived-editions-in-demo-mode.md)                                         | 02         | ready-for-agent |
 | [05: Tell apart an emptied Edition that a Copy or wish keeps](./issues/05-tell-apart-a-kept-emptied-edition.md)                     | None       | needs-triage    |
-| [06: Choose how a Release card names its Edition](./issues/06-choose-how-a-release-card-names-its-edition.md)                       | None       | needs-triage    |
+| [06: Choose how a Release card names its Edition](./issues/06-choose-how-a-release-card-names-its-edition.md)                       | None       | resolved        |
 | [07: Tell apart Editions with the same name and track count](./issues/07-tell-apart-editions-with-the-same-name-and-track-count.md) | None       | needs-triage    |

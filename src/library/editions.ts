@@ -12,8 +12,9 @@ import {
     CatalogReleaseEntity,
     EditionEntity,
 } from '@/db/entities';
-import { compareEditions, deriveEditions } from './edition-derivation.ts';
-import { ownedFormats, type Edition, type OwnedFormat } from './schemas.ts';
+import { deriveEditions } from './edition-derivation.ts';
+import { editionFormats } from './selections.ts';
+import { compareEditions, type Edition, type OwnedFormat } from './schemas.ts';
 import type { AlbumDetail } from '@/catalog/musicbrainz';
 import {
     albumDisplayedProvenance,
@@ -111,23 +112,15 @@ export async function listEditions(id: string): Promise<{
                       metadataSources: albumDisplayedProvenance(album),
                   }
                 : null,
-            editions: editions.toSorted(compareEditions).map((edition) => {
-                const members = releases.filter(
-                    (release) => release.edition?.id === edition.id,
-                );
-                const formats = new Set(
-                    members.flatMap((release) => release.formats),
-                );
-                return {
-                    id: edition.id,
-                    kind: edition.kind,
-                    name: edition.name,
-                    formats: ownedFormats.filter((format) =>
-                        formats.has(format),
-                    ),
-                    releaseIds: members.map((release) => release.id),
-                };
-            }),
+            editions: editions.toSorted(compareEditions).map((edition) => ({
+                id: edition.id,
+                kind: edition.kind,
+                name: edition.name,
+                formats: editionFormats(releases, edition.id),
+                releaseIds: releases
+                    .filter((release) => release.edition?.id === edition.id)
+                    .map((release) => release.id),
+            })),
         };
     });
 }

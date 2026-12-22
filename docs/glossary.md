@@ -24,6 +24,11 @@ the **Releases** of the album that share one tracklist, whatever their
 The **Edition** with the tracklist of the **Album's** earliest official
 **Release**.
 
+**Expanded edition**:
+An **Edition** whose tracklist holds all of the **Standard edition's**
+recordings and more, with no keyword such as Deluxe in its **Releases**;
+named with its number of extra tracks, such as "Expanded edition (+1 tracks)".
+
 **Unknown edition**:
 Where an **Album's** **Releases** go when their **Edition** cannot be
 determined, until a collector assigns them to one.

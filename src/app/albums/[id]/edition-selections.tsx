@@ -1029,29 +1029,15 @@ export function EditionSelections({
                                             {item.name}
                                         </label>
                                     </legend>
-                                    {(() => {
-                                        const formats =
+                                    <EditionFormatLine
+                                        formats={
                                             editions.find(
                                                 (edition) =>
                                                     edition.id ===
                                                     item.editionId,
-                                            )?.formats ?? [];
-                                        return (
-                                            formats.length > 0 && (
-                                                <p className='muted'>
-                                                    Formats:{' '}
-                                                    {formats
-                                                        .map(
-                                                            (format) =>
-                                                                formatLabels[
-                                                                    format
-                                                                ],
-                                                        )
-                                                        .join(', ')}
-                                                </p>
-                                            )
-                                        );
-                                    })()}
+                                            )?.formats ?? []
+                                        }
+                                    />
                                     {list === 'library' &&
                                         (editions.find(
                                             (edition) =>

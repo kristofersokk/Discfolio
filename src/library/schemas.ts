@@ -34,6 +34,34 @@ export type EditionKind = z.infer<typeof editionKindSchema>;
 export const standardEditionName = 'Standard edition';
 export const unknownEditionName = 'Unknown edition';
 
+/** What orders an Edition among an Album's Editions. */
+type OrderedEdition = {
+    kind: EditionKind;
+    name: string;
+    trackCount?: number | null | undefined;
+};
+
+const kindOrder: Record<EditionKind, number> = {
+    standard: 0,
+    named: 1,
+    expanded: 2,
+    unknown: 3,
+};
+
+/**
+ * Orders Editions as Standard, named Editions alphabetically, Expanded
+ * editions by track count, then Unknown.
+ */
+export function compareEditions(a: OrderedEdition, b: OrderedEdition): number {
+    return (
+        kindOrder[a.kind] - kindOrder[b.kind] ||
+        (a.kind === 'expanded'
+            ? (a.trackCount ?? 0) - (b.trackCount ?? 0)
+            : 0) ||
+        a.name.localeCompare(b.name, 'en', { numeric: true })
+    );
+}
+
 export const editionSchema = z.object({
     id: z.uuid(),
     kind: editionKindSchema,
@@ -213,7 +241,7 @@ export const editionSelectionsResponseSchema = z.object({
             kind: editionKindSchema,
             name: z.string(),
             /** The Formats the Edition's Releases come in. */
-            formats: z.array(ownedFormatSchema).default([]),
+            formats: z.array(ownedFormatSchema),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),

@@ -59,8 +59,11 @@ Creating and assigning Editions by hand goes away.
 - Naming, applied in this order:
     1. The Standard edition is the group containing the earliest Official
        Release by date. On a tie, or when no Official Release has a date, the
-       group with the most Releases wins. If every Release lacks a fingerprint,
-       there is no Standard edition, only Unknown.
+       group with the most Releases wins. Between groups of the same size,
+       one without a keyword wins, then the one with fewer recordings, so a
+       same-day Deluxe Release does not become the Standard edition. If every
+       Release lacks a fingerprint, there is no Standard edition, only
+       Unknown.
     2. A keyword found case-insensitively in a member Release's disambiguation,
        title or disc titles names the group: Super Deluxe, Deluxe, Expanded,
        Anniversary, Remastered. The most specific keyword wins (Super Deluxe over

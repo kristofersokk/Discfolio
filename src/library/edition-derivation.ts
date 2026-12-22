@@ -53,38 +53,6 @@ function keywordName(releases: Release[]): string | null {
     );
 }
 
-const kindOrder: Record<EditionKind, number> = {
-    standard: 0,
-    named: 1,
-    expanded: 2,
-    unknown: 3,
-};
-
-/**
- * Orders Editions as Standard, named Editions alphabetically, Expanded
- * editions by track count, then Unknown.
- */
-export function compareEditions(
-    a: {
-        kind: EditionKind;
-        name: string;
-        trackCount?: number | null | undefined;
-    },
-    b: {
-        kind: EditionKind;
-        name: string;
-        trackCount?: number | null | undefined;
-    },
-): number {
-    return (
-        kindOrder[a.kind] - kindOrder[b.kind] ||
-        (a.kind === 'expanded'
-            ? (a.trackCount ?? 0) - (b.trackCount ?? 0)
-            : 0) ||
-        a.name.localeCompare(b.name, 'en', { numeric: true })
-    );
-}
-
 function fingerprintKey(release: Release): string {
     return JSON.stringify(release.tracklistFingerprint);
 }
@@ -121,6 +89,7 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
     const ranked = tracklists.map((releases) => ({
         releases,
         date: earliestOfficialDate(releases),
+        keyword: keywordName(releases) !== null,
     }));
     const dates = ranked.flatMap(({ date }) => (date ? [date] : []));
     return ranked
@@ -133,8 +102,7 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
         .sort(
             (a, b) =>
                 b.releases.length - a.releases.length ||
-                Number(keywordName(a.releases) !== null) -
-                    Number(keywordName(b.releases) !== null) ||
+                Number(a.keyword) - Number(b.keyword) ||
                 a.releases[0]!.tracklistFingerprint!.length -
                     b.releases[0]!.tracklistFingerprint!.length ||
                 fingerprintKey(a.releases[0]!).localeCompare(
@@ -151,16 +119,16 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
 function nameTracklists(
     tracklists: Release[][],
     standard: Release[] | undefined,
-): { named: Group[]; unknown: Release[] } {
+): { groups: Group[]; unknown: Release[] } {
     const standardRecordings = new Set(standard?.[0]?.tracklistFingerprint);
-    const named: Group[] = [];
+    const groups: Group[] = [];
     const unknown: Release[] = [];
     for (const releases of tracklists) {
         const recordings = releases[0]!.tracklistFingerprint ?? [];
         const keyword = keywordName(releases);
         const extra = recordings.length - standardRecordings.size;
         if (keyword)
-            named.push({
+            groups.push({
                 kind: 'named',
                 name: keyword,
                 trackCount: recordings.length,
@@ -171,7 +139,7 @@ function nameTracklists(
             extra > 0 &&
             [...standardRecordings].every((id) => recordings.includes(id))
         )
-            named.push({
+            groups.push({
                 kind: 'expanded',
                 name: `Expanded edition (+${extra} tracks)`,
                 trackCount: recordings.length,
@@ -180,11 +148,12 @@ function nameTracklists(
         else unknown.push(...releases);
     }
     const counts = new Map<string, number>();
-    for (const { name } of named) counts.set(name, (counts.get(name) ?? 0) + 1);
-    for (const group of named)
+    for (const { name } of groups)
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const group of groups)
         if (group.kind === 'named' && counts.get(group.name)! > 1)
             group.name = `${group.name} (${group.trackCount} tracks)`;
-    return { named, unknown };
+    return { groups, unknown };
 }
 
 /**
@@ -220,7 +189,7 @@ function groupReleases(releases: Release[]): Group[] {
                   },
               ]
             : []),
-        ...others.named,
+        ...others.groups,
         ...(unknown.length
             ? [
                   {
@@ -239,8 +208,10 @@ function groupReleases(releases: Release[]): Group[] {
  * Releases with, so the Edition keeps its identity. A group that shares
  * none takes a stored Edition of its kind and name; a Standard or Unknown
  * group takes one of its kind, so an Album never has two of those; any
- * group otherwise takes a stored Edition without Releases, such as one a
- * selection created before any Release was discovered.
+ * group otherwise takes a stored Unknown edition without Releases, such as
+ * one a selection created before any Release was discovered. An emptied
+ * named or Expanded edition is never renamed this way, so a Copy or wish
+ * keeping it does not move to another Edition.
  */
 function matchStoredEditions(
     groups: Group[],
@@ -274,7 +245,8 @@ function matchStoredEditions(
         (group: Group, edition: Edition) =>
             (group.kind === 'standard' || group.kind === 'unknown') &&
             edition.kind === group.kind,
-        (_group: Group, edition: Edition) => !withReleases.has(edition.id),
+        (_group: Group, edition: Edition) =>
+            edition.kind === 'unknown' && !withReleases.has(edition.id),
     ])
         for (const group of groups) {
             if (matched.has(group)) continue;

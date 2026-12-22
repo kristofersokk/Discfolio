@@ -9,6 +9,7 @@ import {
 import { releaseIdentification, tracklistDetails } from '@/catalog/musicbrainz';
 import { AlbumEntity } from '@/db/entities';
 import { deriveEditions } from '@/library/edition-derivation';
+import { unknownEditionName } from '@/library/schemas';
 import {
     previewAlbums,
     previewReleaseIdentification,
@@ -133,8 +134,8 @@ export async function seedDemoDatabase(
                 );
                 if (found?.id) return found.id;
                 await run(
-                    `insert into editions (id, album_id, kind, name) values (?, ?, 'unknown', 'Unknown edition')`,
-                    [fallbackId, albumId],
+                    `insert into editions (id, album_id, kind, name) values (?, ?, 'unknown', ?)`,
+                    [fallbackId, albumId, unknownEditionName],
                 );
                 return fallbackId;
             };

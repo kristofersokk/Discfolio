@@ -11,8 +11,8 @@ import {
     WishlistSelectionEntity,
 } from '@/db/entities';
 import { newSavedAlbumData } from './metadata.ts';
-import { compareEditions } from './edition-derivation.ts';
 import {
+    compareEditions,
     ownedFormatSchema,
     ownedFormats,
     unknownEditionName,
