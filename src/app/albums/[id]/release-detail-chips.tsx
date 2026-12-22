@@ -74,7 +74,9 @@ const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
 
 /**
  * A Release's disc count, formats, tracks, Packaging and classifications as
- * outlined chips with icons; unknown details are muted dashed chips.
+ * outlined chips with icons. Unknown details are muted dashed chips that
+ * read "Unknown" beside their icon, naming the detail to assistive technology
+ * and in a tooltip.
  */
 export function ReleaseDetailChips({ release }: { release: CatalogRelease }) {
     return (
@@ -85,6 +87,7 @@ export function ReleaseDetailChips({ release }: { release: CatalogRelease }) {
             {releaseDetailChips(release).map(({ kind, label, known }) => (
                 <li
                     key={`${kind}-${label}`}
+                    title={known ? undefined : label}
                     className={
                         known
                             ? 'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm text-foreground'
@@ -92,7 +95,14 @@ export function ReleaseDetailChips({ release }: { release: CatalogRelease }) {
                     }
                 >
                     {icons[kind]}
-                    {label}
+                    {known ? (
+                        label
+                    ) : (
+                        <>
+                            <span aria-hidden='true'>Unknown</span>
+                            <span className='sr-only'>{label}</span>
+                        </>
+                    )}
                 </li>
             ))}
         </ul>

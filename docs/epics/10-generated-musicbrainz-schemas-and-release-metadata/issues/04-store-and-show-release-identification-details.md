@@ -51,13 +51,17 @@
       and asked to drop the format line above the chips, which the format
       chip repeats, and to show unknown details as muted chips in the same
       row, with their icons.
+    - Round 3: the user asked for shorter unknown chips, so that they fit
+      on one line on phones. An unknown chip now reads "Unknown" beside its
+      icon; its full name, such as "Tracks unknown", is visually hidden text
+      for assistive technology and its tooltip.
     - Final: `src/app/albums/[id]/release-detail-chips.tsx`.
       `ReleaseDisambiguation` shows the disambiguation as a tinted badge under
       the title. `ReleaseDetailChips` shows the chips that
       `releaseDetailChips` (`src/library/release-presentation.ts`) lists:
       disc count, formats, vinyl counts, tracks, Packaging and
       classifications, each with an icon; unknown ones are muted dashed
-      chips. The format line is gone, so no card loses what it showed. The
+      "Unknown" chips. The format line is gone, so no card loses what it showed. The
       format chip shows the per-disc formats while every disc's format is
       known, and the released formats (such as `12-inch vinyl (2LP)`)
       otherwise. Per-disc formats Discfolio does not collect, such as SACD,
@@ -83,7 +87,7 @@
   missing-`label-info` 502 case was already covered by 03.
   `tests/release-discovery-browser.test.ts` checks the new metadata rows,
   the disambiguation badge, every chip with its icon, and a dashed unknown
-  chip.
+  chip's short text, accessible name and tooltip.
 - **Follow-ups:** [10](./10-decide-how-to-show-musicbrainz-none-values.md)
   (MusicBrainz "none" values and the packaging inference) and
   [11](./11-keep-the-release-actions-menu-beside-long-titles.md) (the actions

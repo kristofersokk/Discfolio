@@ -634,6 +634,23 @@ test(
                 ),
                 'dashed',
             );
+            // It reads "Unknown" beside its icon and names the detail to
+            // assistive technology and in its tooltip.
+            assert.equal(
+                await unknownChip
+                    .locator('span[aria-hidden="true"]')
+                    .textContent(),
+                'Unknown',
+            );
+            assert.equal(
+                await unknownChip.ariaSnapshot(),
+                '- listitem "Tracks unknown"',
+            );
+            assert.equal(
+                await unknownChip.getAttribute('title'),
+                'Tracks unknown',
+            );
+            assert.equal(await unknownChip.locator('svg').count(), 1);
             assert.equal(
                 await newestCard.getByText(/Edition suggestions/u).count(),
                 0,
