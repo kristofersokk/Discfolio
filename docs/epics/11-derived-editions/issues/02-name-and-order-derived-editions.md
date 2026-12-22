@@ -77,7 +77,8 @@
   Screenshots of the final design in demo mode, at 1280px and 390px, were
   shown to the user (Full Circle). In a second round the user asked for
   less vertical space on phones: below 42rem each Edition card is a row,
-  with 4.5rem artwork on the left and the name, Formats line and actions on
+  with artwork of up to 4.5rem on the left (smaller on the narrowest
+  screens and at 200% zoom) and the name, Formats line and actions on
   the right; desktop is unchanged. A browser test checks the row at 390px.
 - **Glossary.** Adds **Expanded edition**.
 - **Demo.** Full Circle has its real tracklists, so its CD is the Standard
