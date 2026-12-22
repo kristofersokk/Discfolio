@@ -208,6 +208,11 @@ async function openEditionSelections(
         await activeDialog.getByRole('button', { name: 'Close' }).click();
         await activeDialog.waitFor({ state: 'hidden' });
     }
+    // Release discovery derives the Editions the dialog offers.
+    await page
+        .getByRole('region', { name: 'Editions', exact: true })
+        .getByRole('heading', { name: 'Standard edition', exact: true })
+        .waitFor();
     await openAlbumActions(page);
     await page.getByRole('menuitem', { name: `Manage ${list}` }).click();
     const dialog = page.getByRole('dialog', { name: `${list} Editions` });

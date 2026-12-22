@@ -243,15 +243,19 @@ function selectedEdition(
     id: string | null,
 ): InferEntity<typeof EditionEntity> {
     if (id === null) {
-        let unknown = editions.find((edition) => edition.kind === 'unknown');
-        if (!unknown) {
-            unknown = em.create(EditionEntity, {
-                id: randomUUID(),
-                album,
-                kind: 'unknown',
-            });
-            editions.push(unknown);
-        }
+        // The editor offers the Unknown edition only while the Album has no
+        // Editions; once some are derived, the editor must show them first.
+        if (editions.length)
+            throw new LibraryError(
+                'This Album has Editions now. Reload and try again.',
+                409,
+            );
+        const unknown = em.create(EditionEntity, {
+            id: randomUUID(),
+            album,
+            kind: 'unknown',
+        });
+        editions.push(unknown);
         return unknown;
     }
     const edition = editions.find((item) => item.id === id);

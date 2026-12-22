@@ -16,10 +16,12 @@ owned and desired Formats locally. Editions are derived from the Releases'
 tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)):
 an `editions` row has an id, its Album and a `kind`, `standard` or `unknown`,
 and each Release points at its Edition through a nullable `edition_id`.
-Release discovery and refresh derive the Editions again and keep each
-Edition's id while it shares the most Releases with its stored group, so
-Copies and wishes keep their Edition when MusicBrainz adds a Release. An
-Edition that no Release, Copy or wish uses is removed. Removing an Album's
+Release discovery and refresh derive the Editions again. Each group keeps
+the id of the stored Edition it shares the most Releases with, so Copies and
+wishes keep their Edition when MusicBrainz adds a Release; a group that shares
+none takes a stored Edition of its kind, or else one without Releases, such as
+the Unknown edition a selection created before discovery. An Edition that no
+Release, Copy or wish uses is removed. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 
 Owned Copies and Wishlist selections always refer to an Edition and may also

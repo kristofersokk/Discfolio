@@ -30,6 +30,15 @@ function earliestOfficialDate(releases: Release[]): string | null {
 }
 
 /**
+ * Compares two dates at the precision they share, so a year-only "2001"
+ * ties with "2001-03-01" rather than sorting before it.
+ */
+function compareDates(a: string, b: string): number {
+    const length = Math.min(a.length, b.length);
+    return a.slice(0, length).localeCompare(b.slice(0, length));
+}
+
+/**
  * The tracklist with the earliest Official Release by date; on a tie, or
  * with no dated Official Release, the one shared by the most Releases.
  */
@@ -38,11 +47,14 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
         releases,
         date: earliestOfficialDate(releases),
     }));
-    const earliest = ranked
-        .flatMap(({ date }) => (date ? [date] : []))
-        .sort()[0];
+    const dates = ranked.flatMap(({ date }) => (date ? [date] : []));
     return ranked
-        .filter(({ date }) => earliest === undefined || date === earliest)
+        .filter(
+            ({ date }) =>
+                dates.length === 0 ||
+                (date !== null &&
+                    dates.every((other) => compareDates(date, other) <= 0)),
+        )
         .sort(
             (a, b) =>
                 b.releases.length - a.releases.length ||
@@ -82,12 +94,15 @@ function groupReleases(releases: Release[]): Group[] {
 
 /**
  * Matches each group to the stored Edition it shares the most member
- * Releases with, so the Edition keeps its identity. An unmatched Unknown
- * group takes the stored Unknown edition, so an Album has only one.
+ * Releases with, so the Edition keeps its identity. A group that shares
+ * none takes a stored Edition of its kind, so an Album never has two of a
+ * kind, or else a stored Edition without Releases, such as one a selection
+ * created before any Release was discovered.
  */
 function matchStoredEditions(
     groups: Group[],
     stored: Edition[],
+    releases: Release[],
 ): Map<Group, Edition> {
     const pairs = groups.flatMap((group) =>
         stored.flatMap((edition) => {
@@ -105,16 +120,25 @@ function matchStoredEditions(
         matched.set(group, edition);
         taken.add(edition);
     }
-    for (const group of groups) {
-        if (matched.has(group) || group.kind !== 'unknown') continue;
-        const unknown = stored.find(
-            (edition) => edition.kind === 'unknown' && !taken.has(edition),
-        );
-        if (unknown) {
-            matched.set(group, unknown);
-            taken.add(unknown);
+    const withReleases = new Set(
+        releases.flatMap((release) =>
+            release.edition ? [release.edition.id] : [],
+        ),
+    );
+    for (const fits of [
+        (group: Group, edition: Edition) => edition.kind === group.kind,
+        (_group: Group, edition: Edition) => !withReleases.has(edition.id),
+    ])
+        for (const group of groups) {
+            if (matched.has(group)) continue;
+            const edition = stored.find(
+                (item) => !taken.has(item) && fits(group, item),
+            );
+            if (edition) {
+                matched.set(group, edition);
+                taken.add(edition);
+            }
         }
-    }
     return matched;
 }
 
@@ -133,7 +157,7 @@ export async function deriveEditions(
     const releases = await em.find(CatalogReleaseEntity, { album });
     const stored = await em.find(EditionEntity, { album });
     const groups = groupReleases(releases);
-    const matched = matchStoredEditions(groups, stored);
+    const matched = matchStoredEditions(groups, stored, releases);
     const current = new Set<string>();
     for (const group of groups) {
         let edition = matched.get(group);

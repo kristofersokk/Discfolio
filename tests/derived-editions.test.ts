@@ -502,16 +502,116 @@ test('an Album without Editions can be saved to its Unknown edition', async (t) 
         [['unknown', 'Unknown edition', ['vinyl']]],
     );
 
-    // Once discovered, the Releases form a Standard edition and the Copy
-    // stays where it was saved.
+    // Once discovered, the Releases form a Standard edition, which takes
+    // over the Edition the Copy was saved to while it had no Releases.
+    const [unknown] = saved.editions;
     catalog.state.releases = [hopeRelease(cd)];
     await catalog.discover();
     const editions = await catalog.editions();
     assert.deepEqual(
-        editions.map(({ kind, releaseIds }) => [kind, releaseIds]),
+        editions.map(({ id, kind, releaseIds }) => [id, kind, releaseIds]),
+        [[unknown.id, 'standard', [cd]]],
+    );
+    const selections = await catalog.selections();
+    assert.deepEqual(
+        selections.editions.map((edition: Json) => [
+            edition.kind,
+            edition.libraryFormats,
+        ]),
+        [['standard', ['vinyl']]],
+    );
+});
+
+test('a year-only Official date ties with a full date in that year', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000000f1';
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((release) => structuredClone(release)),
+        otherRelease(other, {
+            date: '2026',
+            recordings: recordingIds(3, 'b000'),
+        }),
+    ]);
+    await catalog.discover();
+    const editions = await catalog.editions();
+    assert.equal(editionOf(editions, cd).kind, 'standard');
+    assert.equal(editionOf(editions, other).kind, 'unknown');
+});
+
+test('a new Standard tracklist takes the stored Standard edition rather than a duplicate', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000000f1';
+    const later = otherRelease(other, {
+        date: '2026-04-01',
+        recordings: recordingIds(3, 'b000'),
+    });
+    const withoutTracklists = [mintVinyl, marigoldVinyl, secondDigital].map(
+        (id) => withoutTracks(hopeRelease(id)),
+    );
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        hopeRelease(digital),
+        later,
+        ...withoutTracklists,
+    ]);
+    await catalog.discover();
+    const standard = editionOf(await catalog.editions(), cd);
+    assert.equal(standard.kind, 'standard');
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: standard.id, formats: ['cd'] }],
+    });
+
+    // MusicBrainz dates the other tracklist earlier, so it is the Standard
+    // tracklist now. Its old Edition, the Unknown one, keeps the Releases
+    // without tracklists, so the Standard group shares no Edition.
+    catalog.state.releases = [
+        hopeRelease(cd),
+        hopeRelease(digital),
+        { ...later, date: '2025-01-01' },
+        ...withoutTracklists,
+    ];
+    await catalog.discover();
+    const editions = await catalog.editions();
+    assert.deepEqual(
+        editions.map(({ id, kind, releaseIds }) => [id, kind, releaseIds]),
         [
-            ['standard', [cd]],
-            ['unknown', []],
+            [standard.id, 'standard', [other]],
+            [
+                editionOf(editions, cd).id,
+                'unknown',
+                editionOf(editions, cd).releaseIds,
+            ],
         ],
+    );
+    const selections = await catalog.selections();
+    assert.deepEqual(
+        selections.editions.map((edition: Json) => [
+            edition.kind,
+            edition.libraryFormats,
+        ]),
+        [
+            ['standard', ['cd']],
+            ['unknown', null],
+        ],
+    );
+});
+
+test('saving to the Unknown edition after Editions were derived asks for a reload', async (t) => {
+    const catalog = await withCatalog(t, [hopeRelease(cd)]);
+    await catalog.discover();
+    const response = await selectionsRoute.PUT(
+        new Request(`http://localhost/api/albums/${hopeId}/selections`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                list: 'library',
+                selections: [{ editionId: null, formats: ['cd'] }],
+            }),
+        }),
+        { params: Promise.resolve({ id: hopeId }) },
+    );
+    assert.equal(response.status, 409);
+    assert.deepEqual(
+        (await catalog.editions()).map(({ kind }) => kind),
+        ['standard'],
     );
 });
