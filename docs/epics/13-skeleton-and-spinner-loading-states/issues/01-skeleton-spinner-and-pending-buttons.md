@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 12 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Skeleton: a block in the surface's muted colour with a subtle pulse, sized by its caller. Spinner: sized to sit in a button next to its label, with an accessible name when not inside a labelled button.
 - [ ] Animations live in the global styles and are off under `prefers-reduced-motion`.

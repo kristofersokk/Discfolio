@@ -1,6 +1,6 @@
 # 13: Skeleton and spinner loading states
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
