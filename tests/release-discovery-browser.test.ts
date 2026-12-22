@@ -756,6 +756,29 @@ test(
                     .waitFor();
             await page.keyboard.press('Escape');
             await newestMetadata.waitFor({ state: 'hidden' });
+            // A Release without media lists its discs and track count as
+            // unknown in the metadata table, as its chips do.
+            await section
+                .locator('.release-card')
+                .filter({ hasText: 'Year only' })
+                .getByLabel('Release actions for Year only')
+                .click();
+            await page
+                .getByRole('menu')
+                .getByRole('menuitem', { name: 'View metadata' })
+                .click();
+            const yearOnlyMetadata = page.getByRole('dialog', {
+                name: 'Release metadata',
+            });
+            for (const row of [
+                'Discs Unknown None',
+                'Track count Unknown None',
+            ])
+                await yearOnlyMetadata
+                    .getByRole('row', { name: row, exact: true })
+                    .waitFor();
+            await page.keyboard.press('Escape');
+            await yearOnlyMetadata.waitFor({ state: 'hidden' });
             await newestCard.getByText('No exact cover').waitFor();
             exactArtworkMode = 'failed';
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();

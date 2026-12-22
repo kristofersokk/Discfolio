@@ -35,6 +35,8 @@ import {
 // without a disambiguation has none, so it is left out.
 const expectedReleaseFields = [
     'status',
+    'discs',
+    'trackCount',
     'packaging',
     'barcode',
     'labels',
