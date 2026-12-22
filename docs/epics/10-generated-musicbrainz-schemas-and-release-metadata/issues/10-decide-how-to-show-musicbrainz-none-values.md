@@ -27,3 +27,11 @@ data.
       and how cards and metadata tables word Packaging `None` and `[none]`.
 - [ ] Decide whether to drop the packaging inference now that MusicBrainz
       Packaging is stored.
+
+## Comments
+
+- From [11/08](../../11-derived-editions/issues/08-show-packaging-none-as-no-packaging.md),
+  closed as a duplicate: with the chip design, digital Releases whose
+  MusicBrainz Packaging is "None" show a "None" Packaging chip, which reads
+  like missing data next to the dashed "Unknown" chip. The demo's No Jacket
+  Required and Utgard digital Releases show it.

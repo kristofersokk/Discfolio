@@ -9,7 +9,13 @@ Packaging chip, which reads like missing data next to the dashed "Unknown"
 chip that a Release without a Packaging gets. The demo's No Jacket Required
 and Utgard digital Releases show it.
 
-**Status:** needs-triage
+**Status:** wontfix
 
 - [ ] Decide how a Release card shows a Release with no packaging, for
       example "No packaging", or no chip.
+
+## Answer
+
+Duplicate of [10/10: Decide how to show MusicBrainz "none" values](../../10-generated-musicbrainz-schemas-and-release-metadata/issues/10-decide-how-to-show-musicbrainz-none-values.md),
+which already covers Packaging "None". Its detail, the "None" chip on digital
+Release cards, is noted there.
