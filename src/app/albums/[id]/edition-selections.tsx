@@ -20,6 +20,7 @@ import {
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { ProtoSpinner, useLoadingProto } from '@/app/loading-prototype';
 import { EditionFormatLine } from './edition-labels';
 import {
     DeleteEditionMenuItem,
@@ -136,6 +137,7 @@ export function EditionSelections({
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [list, setList] = useState<List | null>(null);
+    const proto = useLoadingProto();
     const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
@@ -1670,10 +1672,14 @@ export function EditionSelections({
                             <div className='dialog-actions'>
                                 <button
                                     type='submit'
-                                    className='button'
-                                    disabled={busy || statusUnknown}
+                                    className='button proto-pending-button'
+                                    data-proto-save
+                                    disabled={busy || statusUnknown || proto !== null}
                                 >
-                                    {busy ? 'Saving…' : 'Save selections'}
+                                    {proto && proto !== 'before' && (
+                                        <ProtoSpinner look={proto} />
+                                    )}
+                                    {busy || proto === 'before' ? 'Saving…' : 'Save selections'}
                                 </button>
                                 <button
                                     type='button'
