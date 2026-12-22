@@ -23,9 +23,45 @@ then work with the shorter list as if MusicBrainz had sent it:
 
 **Blocked by:** None.
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] Let callers see how many items a list had before parsing, or keep a
+- [x] Let callers see how many items a list had before parsing, or keep a
       placeholder for each dropped item.
-- [ ] Compute offsets from the received count, and treat a dropped medium or
+- [x] Compute offsets from the received count, and treat a dropped medium or
       Release as unknown, with tests for each case.
+
+## Answer
+
+`src/catalog/musicbrainz-response.ts` remembers what parsing dropped and
+exposes it on the parsed values: `receivedCount(list)` is the list's length
+plus its dropped items, and `droppedFields(object)` names the properties
+dropped from an object. Values that lost nothing answer as before, so
+callers need no other changes.
+
+In `src/catalog/musicbrainz.ts`:
+
+- **Paging.** Every next offset (Release browse, Release Group and Artist
+  searches, the discography, the artist Release browse and the eligibility
+  browse) adds the received count. An empty page is an error only when
+  nothing was received.
+- **Discs.** A dropped disc makes the media unknown: `mediaKnown` and
+  `formatsKnown` are false, the vinyl and LP counts null, and the discs,
+  total and fingerprint null, as when MusicBrainz lists no media. A refresh
+  keeps the stored values.
+- **Tracks.** A disc that lost a track, its pregap or its data tracks has an
+  unknown track count, so the Release has no total and no fingerprint, as
+  when a disc lists no tracks. A refresh keeps the stored discs, total and
+  fingerprint.
+- **Eligibility.** An eligibility page with a dropped Release is unknown, so
+  an Album whose other Releases are Pseudo-Releases is not judged
+  ineligible.
+
+Route tests in `tests/release-metadata.test.ts` (Release paging, a dropped
+disc, dropped tracks, a dropped pregap and data tracks, and a refresh with
+either) and `tests/musicbrainz-dropped-items.test.ts` (album and artist
+search paging, discography and artist Release paging, and eligibility) use
+the fake MusicBrainz server.
+
+Follow-up [12](./12-treat-other-dropped-list-items-as-incomplete.md), on
+dropped Releases in discovery and dropped labels and release events, awaits
+triage.

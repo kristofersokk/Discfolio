@@ -33,6 +33,12 @@
   show the disambiguation as a badge and the disc count, formats, tracks,
   Packaging and classifications as icon chips in place of the format line.
   Follow-ups 10 and 11 await triage.
+- [08](./issues/08-count-dropped-list-items-in-lenient-parsing.md#answer):
+  `receivedCount` and `droppedFields` in `src/catalog/musicbrainz-response.ts`
+  tell what lenient parsing dropped. Paging adds the received count; a
+  dropped disc makes the media unknown, and a dropped track, pregap or data
+  track list the disc's track count, total and fingerprint; an eligibility
+  page with a dropped Release is unknown. Follow-up 12 awaits triage.
 
 ## Issue order
 
@@ -45,7 +51,8 @@
 | [05: Revisit the schema generator workarounds](./issues/05-revisit-the-schema-generator-workarounds.md)                                      | None       | needs-triage |
 | [06: Drop the pre-schema leniencies from the narrowed schemas](./issues/06-drop-pre-schema-leniencies-from-narrowed-schemas.md)              | None       | needs-triage |
 | [07: Measure the Release browse against MusicBrainz](./issues/07-measure-the-release-browse-against-musicbrainz.md)                          | None       | needs-triage |
-| [08: Count dropped list items in lenient parsing](./issues/08-count-dropped-list-items-in-lenient-parsing.md)                                | None       | claimed      |
+| [08: Count dropped list items in lenient parsing](./issues/08-count-dropped-list-items-in-lenient-parsing.md)                                | None       | resolved     |
 | [09: Choose the Release card disc summary design](./issues/09-choose-the-release-card-disc-summary-design.md)                                | None       | resolved     |
 | [10: Decide how to show MusicBrainz "none" values](./issues/10-decide-how-to-show-musicbrainz-none-values.md)                                | None       | needs-triage |
 | [11: Keep the Release actions menu beside long titles on phones](./issues/11-keep-the-release-actions-menu-beside-long-titles.md)            | None       | needs-triage |
+| [12: Treat other dropped list items as incomplete](./issues/12-treat-other-dropped-list-items-as-incomplete.md)                              | None       | needs-triage |
