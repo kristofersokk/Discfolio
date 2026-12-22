@@ -397,9 +397,17 @@ test(
             await editionMetadata
                 .getByText('Standard edition', { exact: true })
                 .waitFor();
+            // Derived Editions infer both their name and their Release formats.
             await editionMetadata
                 .getByText('Local inference', { exact: true })
+                .first()
                 .waitFor();
+            assert.equal(
+                await editionMetadata
+                    .getByText('Local inference', { exact: true })
+                    .count(),
+                2,
+            );
             assert.equal(
                 await editionMetadata
                     .getByText('MusicBrainz', { exact: true })
@@ -630,9 +638,10 @@ test(
                 .click();
             await deluxe.getByLabel(/Deluxe only/).check();
             assert.equal(await deluxe.getByText(/Multi format/).count(), 0);
+            // Each Release belongs to exactly one derived Edition.
             assert.equal(
                 await deluxe.getByText(/Unknown format — Unknown date/).count(),
-                1,
+                0,
             );
             await dialog
                 .getByRole('button', { name: 'Save selections' })

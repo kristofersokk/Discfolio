@@ -415,6 +415,14 @@ test(
                 .locator('.edition-cards .album-art img')
                 .last()
                 .waitFor();
+            // Release discovery derives the Editions again and reloads their artwork.
+            await page.waitForFunction(
+                () =>
+                    document.querySelectorAll(
+                        '.album-detail .edition-cards .album-art img',
+                    ).length === 2,
+            );
+            await page.waitForLoadState('networkidle');
             assert.equal(
                 await editionArtwork.evaluate(
                     (image) => getComputedStyle(image).objectFit,
