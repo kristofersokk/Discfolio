@@ -126,7 +126,7 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
             await orm.em
                 .getConnection()
                 .execute(
-                    "insert into editions (id, album_id, kind) values ('00000000-0000-4000-8000-0000000000e0', ?, 'unknown')",
+                    "insert into editions (id, album_id, kind, name) values ('00000000-0000-4000-8000-0000000000e0', ?, 'unknown', 'Unknown edition')",
                     [album],
                 );
             await orm.em

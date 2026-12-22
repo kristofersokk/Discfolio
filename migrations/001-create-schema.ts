@@ -82,7 +82,9 @@ export class Migration001CreateSchema extends Migration {
                 \`id\` text not null primary key,
                 \`album_id\` text not null,
                 \`kind\` text not null,
-                check (\`kind\` in ('standard', 'unknown')),
+                \`name\` text not null,
+                \`track_count\` integer null,
+                check (\`kind\` in ('standard', 'named', 'expanded', 'unknown')),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade
             );`,
         );

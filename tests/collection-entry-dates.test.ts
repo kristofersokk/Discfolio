@@ -50,7 +50,7 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
         await orm.em
             .getConnection()
             .execute(
-                "insert into editions (id, album_id, kind) values ('00000000-0000-4000-8000-0000000000e1', ?, 'unknown')",
+                "insert into editions (id, album_id, kind, name) values ('00000000-0000-4000-8000-0000000000e1', ?, 'unknown', 'Unknown edition')",
                 [legacyId],
             );
         await orm.em

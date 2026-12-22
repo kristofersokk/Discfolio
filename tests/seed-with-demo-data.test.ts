@@ -139,8 +139,8 @@ async function saveOwnCopy(configDirectory: string) {
             [ownAlbumId, JSON.stringify({ musicbrainz: ownAlbumId })],
         );
         await db.execute(
-            `insert into editions (id, album_id, kind)
-             values ('f1000000-0000-4000-8000-000000000001', ?, 'standard')`,
+            `insert into editions (id, album_id, kind, name)
+             values ('f1000000-0000-4000-8000-000000000001', ?, 'standard', 'Standard edition')`,
             [ownAlbumId],
         );
         await db.execute(

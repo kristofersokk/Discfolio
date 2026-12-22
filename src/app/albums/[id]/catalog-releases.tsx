@@ -25,6 +25,12 @@ import {
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import {
+    ReleaseEditionBadge,
+    ReleaseEditionChip,
+    ReleaseEditionKicker,
+    type EditionView,
+} from './edition-view';
+import {
     ReleaseDetailChips,
     ReleaseDisambiguation,
 } from './release-detail-chips';
@@ -75,6 +81,7 @@ function ReleaseNotes({ notes }: { notes: string }) {
 export function CatalogReleases({
     albumId,
     editions,
+    editionView,
     onChanged,
     onReleasesChanged,
     refreshRequest,
@@ -82,6 +89,8 @@ export function CatalogReleases({
 }: {
     albumId: string;
     editions: Edition[];
+    /** TEMPORARY: the Edition design candidate. */
+    editionView: EditionView;
     onChanged: () => void;
     onReleasesChanged: (releases: CatalogRelease[]) => void;
     refreshRequest: number;
@@ -114,6 +123,7 @@ export function CatalogReleases({
     const releaseCards = visibleReleases.map((release) => ({
         release,
         details: releaseCardDetails(release),
+        edition: editions.find((item) => item.id === release.editionId),
     }));
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
@@ -310,7 +320,7 @@ export function CatalogReleases({
                         role='list'
                         aria-label='Release results'
                     >
-                        {releaseCards.map(({ release, details }) => (
+                        {releaseCards.map(({ release, details, edition }) => (
                             <article
                                 className='edition-editor release-card'
                                 key={release.id}
@@ -321,8 +331,18 @@ export function CatalogReleases({
                                     title={release.title}
                                 />
                                 <div className='release-card-content'>
+                                    <ReleaseEditionKicker
+                                        view={editionView}
+                                        edition={edition}
+                                    />
                                     <div className='release-card-heading'>
-                                        <h3>{release.title}</h3>
+                                        <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                                            <h3>{release.title}</h3>
+                                            <ReleaseEditionBadge
+                                                view={editionView}
+                                                edition={edition}
+                                            />
+                                        </div>
                                         <CatalogSourceMenu
                                             label={`Release actions for ${release.title}`}
                                             metadata={{
@@ -429,7 +449,15 @@ export function CatalogReleases({
                                             !release.date &&
                                             'Catalog release'}
                                     </p>
-                                    <ReleaseDetailChips release={release} />
+                                    <ReleaseDetailChips
+                                        release={release}
+                                        leading={
+                                            <ReleaseEditionChip
+                                                view={editionView}
+                                                edition={edition}
+                                            />
+                                        }
+                                    />
                                     {details.descriptions.map(
                                         (description, index) => (
                                             <p
@@ -444,19 +472,6 @@ export function CatalogReleases({
                                     {details.notes && (
                                         <ReleaseNotes notes={details.notes} />
                                     )}
-                                    {(() => {
-                                        const edition = editions.find(
-                                            (item) =>
-                                                item.id === release.editionId,
-                                        );
-                                        return (
-                                            edition && (
-                                                <p className='muted'>
-                                                    Edition: {edition.name}
-                                                </p>
-                                            )
-                                        );
-                                    })()}
                                 </div>
                             </article>
                         ))}

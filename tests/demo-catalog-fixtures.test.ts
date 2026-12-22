@@ -113,6 +113,7 @@ test('demo plain-text search filters artists, Albums, and Releases', () => {
         [
             '85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
             '8a503784-648b-4638-98f6-6d3ba624d198',
+            'd52ac20b-83c9-4786-9a88-36f3e60307a0',
         ].sort(),
     );
 });

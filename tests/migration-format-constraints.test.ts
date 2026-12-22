@@ -44,7 +44,7 @@ test('generated table rebuilds preserve edition and format constraints', async (
         await orm.em
             .getConnection()
             .execute(
-                "insert into editions (id, album_id, kind) values (?, ?, 'unknown')",
+                "insert into editions (id, album_id, kind, name) values (?, ?, 'unknown', 'Unknown edition')",
                 ['model-edition', 'existing-album'],
             );
         await orm.em
@@ -169,7 +169,7 @@ test('generated table rebuilds preserve edition and format constraints', async (
             assert.deepEqual(selection[0], { formats: '[]' });
             await assert.rejects(
                 connection.execute(
-                    "insert into editions (id, album_id, kind) values (?, ?, 'deluxe')",
+                    "insert into editions (id, album_id, kind, name) values (?, ?, 'deluxe', 'Deluxe edition')",
                     ['invalid-kind', 'existing-album'],
                 ),
                 /check constraint failed/iu,

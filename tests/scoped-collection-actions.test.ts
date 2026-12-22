@@ -29,7 +29,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
         const standard = '00000000-0000-4000-8000-0000000000e1';
         const unknown = '00000000-0000-4000-8000-0000000000e2';
         await db.execute(
-            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), (?, ?, 'unknown', 'Unknown edition')",
             [standard, id, unknown, id],
         );
         for (const list of ['library', 'wishlist']) {

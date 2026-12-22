@@ -14,13 +14,15 @@ choice are recorded in [ADR 0001](adr/0001-mikroorm-with-sqlite.md).
 The Library and Wishlist store album metadata, album artist credits, and
 owned and desired Formats locally. Editions are derived from the Releases'
 tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)):
-an `editions` row has an id, its Album and a `kind`, `standard` or `unknown`,
-and each Release points at its Edition through a nullable `edition_id`.
-Release discovery and refresh derive the Editions again. Each group keeps
-the id of the stored Edition it shares the most Releases with, so Copies and
-wishes keep their Edition when MusicBrainz adds a Release; a group that shares
-none takes a stored Edition of its kind, or else one without Releases, such as
-the Unknown edition a selection created before discovery. An Edition that no
+an `editions` row has an id, its Album, a `kind` (`standard`, `named` for
+a keyword such as Deluxe, `expanded` or `unknown`), its derived `name` and
+the `track_count` of its tracklist, and each Release points at its Edition
+through a nullable `edition_id`. Release discovery and refresh derive the
+Editions again. Each group keeps the id of the stored Edition it shares the
+most Releases with, so Copies and wishes keep their Edition when MusicBrainz
+adds a Release; a group that shares none takes a stored Edition of its kind
+and name, a Standard or Unknown group one of its kind, or else one without
+Releases, such as the Unknown edition a selection created before discovery. An Edition that no
 Release, Copy or wish uses is removed. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 

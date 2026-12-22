@@ -30,7 +30,7 @@ test('a Release selected in two Editions is rejected without changing either lis
             [id, 'Album', 'Artist', '[]'],
         );
         await db.execute(
-            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), (?, ?, 'unknown', 'Unknown edition')",
             [standard, id, otherEdition, id],
         );
         await db.execute(
@@ -91,7 +91,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
             [id, 'Album', 'Artist', '[]'],
         );
         await db.execute(
-            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), (?, ?, 'unknown', 'Unknown edition')",
             [standard, id, otherEdition, id],
         );
         const otherRelease = '00000000-0000-4000-8000-000000000005';

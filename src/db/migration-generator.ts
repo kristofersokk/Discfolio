@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
 export const TABLE_CHECKS: Record<string, string[]> = {
-    editions: ["check (`kind` in ('standard', 'unknown'))"],
+    editions: [
+        "check (`kind` in ('standard', 'named', 'expanded', 'unknown'))",
+    ],
     copies: [
         "check (`format` is null or `format` in ('vinyl', 'cd', 'digital', 'cassette'))",
         'check (`release_id` is null or `format` is null)',

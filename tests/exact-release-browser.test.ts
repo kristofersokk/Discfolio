@@ -62,7 +62,7 @@ test(
             ],
         );
         await db.execute(
-            "insert into editions (id, album_id, kind) values (?, ?, 'standard'), (?, ?, 'unknown')",
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), (?, ?, 'unknown', 'Unknown edition')",
             [standardId, id, '00000000-0000-4000-8000-000000000010', id],
         );
         for (const [releaseId, title, formats, editionId] of [

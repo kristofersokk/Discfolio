@@ -420,7 +420,7 @@ test('a Copy naming a Release follows the Release to its new Edition', async (t)
     await catalog.refresh();
     const editions = await catalog.editions();
     assert.equal(editionOf(editions, digital).id, standard.id);
-    assert.equal(editionOf(editions, cd).kind, 'unknown');
+    assert.equal(editionOf(editions, cd).name, 'Expanded edition (+1 tracks)');
     const selections = await catalog.selections();
     assert.deepEqual(selections.libraryReleaseIds, [cd]);
     assert.deepEqual(
@@ -430,7 +430,7 @@ test('a Copy naming a Release follows the Release to its new Edition', async (t)
         ]),
         [
             ['standard', 0],
-            ['unknown', 1],
+            ['expanded', 1],
         ],
     );
 });
@@ -613,5 +613,259 @@ test('saving to the Unknown edition after Editions were derived asks for a reloa
     assert.deepEqual(
         (await catalog.editions()).map(({ kind }) => kind),
         ['standard'],
+    );
+});
+
+/** The CD's 17 recordings, the Standard tracklist of the Hope Releases. */
+function standardRecordings(): string[] {
+    const [medium] = hopeRelease(cd).media as Json[];
+    assert.ok(medium);
+    return (medium.tracks as Json[]).map(
+        (track) => (track.recording as Json).id as string,
+    );
+}
+
+test('a deluxe CD with extra tracks and "Deluxe" in its disambiguation is a Deluxe edition', async (t) => {
+    const deluxe = '00000000-0000-4000-8000-0000000000d1';
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((release) => structuredClone(release)),
+        {
+            ...otherRelease(deluxe, {
+                date: '2026-03-27',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(3, 'd000'),
+                ],
+            }),
+            disambiguation: 'DELUXE',
+        },
+    ]);
+    await catalog.discover();
+    const editions = await catalog.editions();
+    assert.deepEqual(
+        editions.map(({ kind, name, releaseIds, formats }) => [
+            kind,
+            name,
+            releaseIds.length,
+            formats,
+        ]),
+        [
+            ['standard', 'Standard edition', 5, ['vinyl', 'cd', 'digital']],
+            ['named', 'Deluxe edition', 1, ['cd']],
+        ],
+    );
+    assert.deepEqual(editionOf(editions, deluxe).releaseIds, [deluxe]);
+    assert.deepEqual(
+        (await catalog.selections()).editions.map(({ name, formats }: Json) => [
+            name,
+            formats,
+        ]),
+        [
+            ['Standard edition', ['vinyl', 'cd', 'digital']],
+            ['Deluxe edition', ['cd']],
+        ],
+    );
+});
+
+test('a Japanese CD with one bonus track and no keyword is "Expanded edition (+1 tracks)"', async (t) => {
+    const japanese = '00000000-0000-4000-8000-0000000000a2';
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((release) => structuredClone(release)),
+        {
+            ...otherRelease(japanese, {
+                date: '2026-04-15',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(1, 'e000'),
+                ],
+            }),
+            country: 'JP',
+            disambiguation: 'Japanese edition with bonus track',
+        },
+    ]);
+    await catalog.discover();
+    const edition = editionOf(await catalog.editions(), japanese);
+    assert.equal(edition.kind, 'expanded');
+    assert.equal(edition.name, 'Expanded edition (+1 tracks)');
+    assert.deepEqual(edition.formats, ['cd']);
+});
+
+test('Super Deluxe wins over Deluxe', async (t) => {
+    const superDeluxe = '00000000-0000-4000-8000-0000000000d2';
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((release) => structuredClone(release)),
+        {
+            ...otherRelease(superDeluxe, {
+                date: '2026-11-01',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(9, 'd000'),
+                ],
+            }),
+            title: 'THIS MUSIC MAY CONTAIN HOPE. (Deluxe)',
+            disambiguation: 'super deluxe box set',
+        },
+    ]);
+    await catalog.discover();
+    assert.equal(
+        editionOf(await catalog.editions(), superDeluxe).name,
+        'Super Deluxe edition',
+    );
+});
+
+test('a Remastered group with new recordings is separate from the original', async (t) => {
+    const remaster = '00000000-0000-4000-8000-0000000000c1';
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((release) => structuredClone(release)),
+        (() => {
+            const release = otherRelease(remaster, {
+                date: '2036-03-27',
+                recordings: recordingIds(17, 'c000'),
+            });
+            const [medium] = release.media as Json[];
+            assert.ok(medium);
+            medium.title = '2036 Remastered';
+            return release;
+        })(),
+    ]);
+    await catalog.discover();
+    const editions = await catalog.editions();
+    assert.deepEqual(
+        editions.map(({ kind, name, releaseIds }) => [
+            kind,
+            name,
+            releaseIds.length,
+        ]),
+        [
+            ['standard', 'Standard edition', 5],
+            ['named', 'Remastered edition', 1],
+        ],
+    );
+    assert.deepEqual(editionOf(editions, remaster).releaseIds, [remaster]);
+});
+
+test('Editions are ordered Standard, named, Expanded by track count, then Unknown, and same names get track counts', async (t) => {
+    const release = (
+        id: string,
+        extra: number,
+        prefix: string,
+        disambiguation: string | null,
+    ) => ({
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [
+                ...standardRecordings(),
+                ...recordingIds(extra, prefix),
+            ],
+        }),
+        disambiguation,
+    });
+    const ids = Array.from(
+        { length: 6 },
+        (_, index) => `00000000-0000-4000-8000-0000000001${index}0`,
+    );
+    const catalog = await withCatalog(t, [
+        ...hopeReleases.releases.map((item) => structuredClone(item)),
+        release(ids[0]!, 3, 'e100', null),
+        release(ids[1]!, 1, 'e200', null),
+        release(ids[2]!, 3, 'e300', 'Deluxe'),
+        release(ids[3]!, 1, 'e400', 'Anniversary'),
+        release(ids[4]!, 8, 'e500', 'Deluxe'),
+        otherRelease(ids[5]!, {
+            date: '2026-06-01',
+            recordings: recordingIds(4, 'e600'),
+        }),
+    ]);
+    await catalog.discover();
+    const expected = [
+        'Standard edition',
+        'Anniversary edition',
+        'Deluxe edition (20 tracks)',
+        'Deluxe edition (25 tracks)',
+        'Expanded edition (+1 tracks)',
+        'Expanded edition (+3 tracks)',
+        'Unknown edition',
+    ];
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name }) => name),
+        expected,
+    );
+    assert.deepEqual(
+        (await catalog.selections()).editions.map(
+            ({ name }: { name: string }) => name,
+        ),
+        expected,
+    );
+});
+
+test('a new named group takes the stored Edition of its name, not another emptied one', async (t) => {
+    const named = (id: string, prefix: string, disambiguation: string) => ({
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, prefix)],
+        }),
+        disambiguation,
+    });
+    const first = '00000000-0000-4000-8000-0000000002a0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        named(first, 'f100', 'Deluxe'),
+    ]);
+    await catalog.discover();
+    const deluxe = editionOf(await catalog.editions(), first);
+    assert.equal(deluxe.name, 'Deluxe edition');
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: deluxe.id, formats: ['cd'] }],
+    });
+
+    // The first Deluxe Release turns out to have the Standard tracklist, so
+    // its Edition is left empty and kept for the Copy. Then an Anniversary
+    // and another Deluxe Release appear, sharing no Edition.
+    const anniversary = '00000000-0000-4000-8000-0000000002b0';
+    const second = '00000000-0000-4000-8000-0000000002c0';
+    catalog.state.releases = [
+        hopeRelease(cd),
+        { ...hopeRelease(cd), id: first, disambiguation: 'Deluxe' },
+        named(anniversary, 'f200', 'Anniversary'),
+        named(second, 'f100', 'Deluxe'),
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.equal(editionOf(editions, second).id, deluxe.id);
+    assert.notEqual(editionOf(editions, anniversary).id, deluxe.id);
+    assert.deepEqual(
+        editions.map(({ name }) => name),
+        ['Standard edition', 'Anniversary edition', 'Deluxe edition'],
+    );
+});
+
+test('a tie for the Standard edition between equal groups goes to the one without a keyword', async (t) => {
+    // Like Full Circle: a CD and a "Full Circle (Deluxe)" digital Release
+    // with one more track, both released on the same day.
+    const deluxe = '00000000-0000-4000-8000-0000000000d3';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        {
+            ...otherRelease(deluxe, {
+                date: hopeRelease(cd).date as string,
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(1, 'd300'),
+                ],
+            }),
+            title: 'THIS MUSIC MAY CONTAIN HOPE. (Deluxe)',
+        },
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name, releaseIds }) => [
+            name,
+            releaseIds,
+        ]),
+        [
+            ['Standard edition', [cd]],
+            ['Deluxe edition', [deluxe]],
+        ],
     );
 });

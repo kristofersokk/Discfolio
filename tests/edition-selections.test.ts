@@ -80,7 +80,7 @@ test('Edition selections require explicit valid Library formats and persist inde
         await orm.em
             .getConnection()
             .execute(
-                "insert into editions (id, album_id, kind) values (?, ?, 'standard')",
+                "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
                 [standardId, id],
             );
         const unknownOf = (editions: Row[]): Row => {

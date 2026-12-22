@@ -7,12 +7,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    editionNames,
+    unknownEditionName,
     editionSelectionsChangeSchema,
     editionSelectionsResponseSchema,
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
+    type Edition,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
@@ -20,6 +21,11 @@ import {
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import {
+    EditionArtworkFormats,
+    EditionFormats,
+    type EditionView,
+} from './edition-view';
 import {
     metadataValuesWithFallback,
     type MetadataValues,
@@ -72,7 +78,7 @@ function readSelections(value: unknown) {
 function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
     const rows: { id: string | null; name: string }[] = editions.length
         ? editions
-        : [{ id: null, name: editionNames.unknown }];
+        : [{ id: null, name: unknownEditionName }];
     return rows.map(({ id, name }) => {
         const edition = editions.find((item) => item.id === id);
         const formats =
@@ -96,6 +102,8 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
 export function EditionSelections({
     album,
     catalogReleases,
+    editions: derivedEditions,
+    editionView,
     editionRevision,
     releaseRevision,
     onRefreshAlbumMetadata,
@@ -105,6 +113,10 @@ export function EditionSelections({
 }: {
     album: Album;
     catalogReleases: CatalogRelease[];
+    /** The Album's Editions with their Releases. */
+    editions: Edition[];
+    /** TEMPORARY: the Edition design candidate. */
+    editionView: EditionView;
     /** Changes when Release discovery or a refresh derived the Editions again. */
     editionRevision: number;
     releaseRevision: number;
@@ -774,12 +786,30 @@ export function EditionSelections({
                                 key={key}
                                 className='edition-editor edition-card'
                             >
-                                <AlbumArtwork
-                                    id={album.id}
-                                    edition={item.editionId ?? undefined}
-                                    revision={releaseRevision}
-                                />
-                                <h3>{item.name}</h3>
+                                <EditionArtworkFormats
+                                    view={editionView}
+                                    formats={selected?.formats ?? []}
+                                >
+                                    <AlbumArtwork
+                                        id={album.id}
+                                        edition={item.editionId ?? undefined}
+                                        revision={releaseRevision}
+                                    />
+                                </EditionArtworkFormats>
+                                <div className='flex flex-col gap-1'>
+                                    <h3>{item.name}</h3>
+                                    <EditionFormats
+                                        view={editionView}
+                                        formats={selected?.formats ?? []}
+                                        releaseCount={
+                                            derivedEditions.find(
+                                                (edition) =>
+                                                    edition.id ===
+                                                    item.editionId,
+                                            )?.releaseIds.length ?? 0
+                                        }
+                                    />
+                                </div>
                                 <div className='edition-actions'>
                                     {(['library', 'wishlist'] as const).map(
                                         (next) => {
@@ -1023,6 +1053,29 @@ export function EditionSelections({
                                             {item.name}
                                         </label>
                                     </legend>
+                                    {(() => {
+                                        const formats =
+                                            editions.find(
+                                                (edition) =>
+                                                    edition.id ===
+                                                    item.editionId,
+                                            )?.formats ?? [];
+                                        return (
+                                            formats.length > 0 && (
+                                                <p className='muted'>
+                                                    Formats:{' '}
+                                                    {formats
+                                                        .map(
+                                                            (format) =>
+                                                                formatLabels[
+                                                                    format
+                                                                ],
+                                                        )
+                                                        .join(', ')}
+                                                </p>
+                                            )
+                                        );
+                                    })()}
                                     {list === 'library' &&
                                         (editions.find(
                                             (edition) =>

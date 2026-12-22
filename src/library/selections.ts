@@ -11,10 +11,11 @@ import {
     WishlistSelectionEntity,
 } from '@/db/entities';
 import { newSavedAlbumData } from './metadata.ts';
+import { compareEditions } from './edition-derivation.ts';
 import {
-    editionNames,
     ownedFormatSchema,
-    type EditionKind,
+    ownedFormats,
+    unknownEditionName,
     type editionSelectionsChangeSchema,
     type scopedCollectionRemovalSchema,
     type OwnedFormat,
@@ -22,8 +23,6 @@ import {
 import { LibraryError } from './store.ts';
 
 type Change = z.infer<typeof editionSelectionsChangeSchema>;
-
-const editionOrder: Record<EditionKind, number> = { standard: 0, unknown: 1 };
 
 async function withDatabase<T>(
     work: (orm: MikroORM) => Promise<T>,
@@ -34,6 +33,19 @@ async function withDatabase<T>(
     } finally {
         await orm.close();
     }
+}
+
+/** The Formats the Edition's Releases come in, in Format order. */
+export function editionFormats(
+    releases: InferEntity<typeof CatalogReleaseEntity>[],
+    editionId: string,
+): OwnedFormat[] {
+    const formats = new Set(
+        releases
+            .filter((release) => release.edition?.id === editionId)
+            .flatMap((release) => release.formats),
+    );
+    return ownedFormats.filter((format) => formats.has(format));
 }
 
 export async function listEditionSelections(albumId: string) {
@@ -47,6 +59,9 @@ export async function listEditionSelections(albumId: string) {
             .find({ album: albumId });
         const allWishes = await em
             .getRepository(WishlistSelectionEntity)
+            .find({ album: albumId });
+        const releases = await em
+            .getRepository(CatalogReleaseEntity)
             .find({ album: albumId });
         const copies = allCopies.filter((copy) => copy.release == null);
         const wishes = allWishes.filter((wish) => wish.release == null);
@@ -73,38 +88,37 @@ export async function listEditionSelections(albumId: string) {
             wishlistReleaseIds: allWishes.flatMap((wish) =>
                 wish.release ? [wish.release.id] : [],
             ),
-            editions: editions
-                .map((edition) => {
-                    const owned = copies.filter(
-                        (copy) => copy.edition.id === edition.id,
-                    );
-                    const wish = wishes.find(
-                        (entry) => entry.edition.id === edition.id,
-                    );
-                    return {
-                        id: edition.id,
-                        kind: edition.kind,
-                        name: editionNames[edition.kind],
-                        libraryFormats: owned.length
-                            ? [
-                                  ...new Set(
-                                      owned.map((copy) =>
-                                          ownedFormatSchema.parse(copy.format),
-                                      ),
+            editions: editions.toSorted(compareEditions).map((edition) => {
+                const owned = copies.filter(
+                    (copy) => copy.edition.id === edition.id,
+                );
+                const wish = wishes.find(
+                    (entry) => entry.edition.id === edition.id,
+                );
+                return {
+                    id: edition.id,
+                    kind: edition.kind,
+                    name: edition.name,
+                    formats: editionFormats(releases, edition.id),
+                    libraryFormats: owned.length
+                        ? [
+                              ...new Set(
+                                  owned.map((copy) =>
+                                      ownedFormatSchema.parse(copy.format),
                                   ),
-                              ]
-                            : null,
-                        libraryCopyCount: owned.length,
-                        wishlistFormats: wish?.formats ?? null,
-                        libraryCount: allCopies.filter(
-                            (copy) => copy.edition.id === edition.id,
-                        ).length,
-                        wishlistCount: allWishes.filter(
-                            (entry) => entry.edition.id === edition.id,
-                        ).length,
-                    };
-                })
-                .sort((a, b) => editionOrder[a.kind] - editionOrder[b.kind]),
+                              ),
+                          ]
+                        : null,
+                    libraryCopyCount: owned.length,
+                    wishlistFormats: wish?.formats ?? null,
+                    libraryCount: allCopies.filter(
+                        (copy) => copy.edition.id === edition.id,
+                    ).length,
+                    wishlistCount: allWishes.filter(
+                        (entry) => entry.edition.id === edition.id,
+                    ).length,
+                };
+            }),
         };
     });
 }
@@ -203,7 +217,7 @@ export async function listSelectedAlbums(
                         ? {}
                         : {
                               editionId: row.edition.id,
-                              editionName: editionNames[row.edition.kind],
+                              editionName: row.edition.name,
                           }),
                 };
                 grouped.set(key, entry);
@@ -256,6 +270,8 @@ function selectedEdition(
             id: randomUUID(),
             album,
             kind: 'unknown',
+            name: unknownEditionName,
+            trackCount: null,
         });
         editions.push(unknown);
         return unknown;

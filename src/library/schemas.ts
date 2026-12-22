@@ -19,16 +19,20 @@ export const formatLabels: Record<OwnedFormat, string> = {
     cassette: 'Cassette',
 };
 
-export const editionKindSchema = z.enum(['standard', 'unknown']);
+export const editionKindSchema = z.enum([
+    'standard',
+    'named',
+    'expanded',
+    'unknown',
+]);
 /**
- * Which derived group an Edition holds: the Standard edition, or the single
- * Unknown edition of an Album (ADR 0005).
+ * Which derived group an Edition holds: the Standard edition, an Edition
+ * named by a keyword, an Expanded edition that adds tracks to the Standard
+ * one, or the single Unknown edition of an Album (ADR 0005).
  */
 export type EditionKind = z.infer<typeof editionKindSchema>;
-export const editionNames: Record<EditionKind, string> = {
-    standard: 'Standard edition',
-    unknown: 'Unknown edition',
-};
+export const standardEditionName = 'Standard edition';
+export const unknownEditionName = 'Unknown edition';
 
 export const editionSchema = z.object({
     id: z.uuid(),
@@ -208,6 +212,8 @@ export const editionSelectionsResponseSchema = z.object({
             id: z.uuid(),
             kind: editionKindSchema,
             name: z.string(),
+            /** The Formats the Edition's Releases come in. */
+            formats: z.array(ownedFormatSchema).default([]),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),

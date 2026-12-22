@@ -133,7 +133,7 @@ export async function seedDemoDatabase(
                 );
                 if (found?.id) return found.id;
                 await run(
-                    `insert into editions (id, album_id, kind) values (?, ?, 'unknown')`,
+                    `insert into editions (id, album_id, kind, name) values (?, ?, 'unknown', 'Unknown edition')`,
                     [fallbackId, albumId],
                 );
                 return fallbackId;

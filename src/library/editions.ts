@@ -12,13 +12,8 @@ import {
     CatalogReleaseEntity,
     EditionEntity,
 } from '@/db/entities';
-import { deriveEditions } from './edition-derivation.ts';
-import {
-    editionNames,
-    ownedFormats,
-    type Edition,
-    type OwnedFormat,
-} from './schemas.ts';
+import { compareEditions, deriveEditions } from './edition-derivation.ts';
+import { ownedFormats, type Edition, type OwnedFormat } from './schemas.ts';
 import type { AlbumDetail } from '@/catalog/musicbrainz';
 import {
     albumDisplayedProvenance,
@@ -88,12 +83,7 @@ async function withDatabase<T>(
     }
 }
 
-const editionOrder: Record<Edition['kind'], number> = {
-    standard: 0,
-    unknown: 1,
-};
-
-/** The Album's stored Editions, Standard first, with their Releases. */
+/** The Album's stored Editions in order, with their Releases. */
 export async function listEditions(id: string): Promise<{
     album: AlbumDetail | null;
     editions: Edition[];
@@ -121,25 +111,23 @@ export async function listEditions(id: string): Promise<{
                       metadataSources: albumDisplayedProvenance(album),
                   }
                 : null,
-            editions: editions
-                .map((edition) => {
-                    const members = releases.filter(
-                        (release) => release.edition?.id === edition.id,
-                    );
-                    const formats = new Set(
-                        members.flatMap((release) => release.formats),
-                    );
-                    return {
-                        id: edition.id,
-                        kind: edition.kind,
-                        name: editionNames[edition.kind],
-                        formats: ownedFormats.filter((format) =>
-                            formats.has(format),
-                        ),
-                        releaseIds: members.map((release) => release.id),
-                    };
-                })
-                .sort((a, b) => editionOrder[a.kind] - editionOrder[b.kind]),
+            editions: editions.toSorted(compareEditions).map((edition) => {
+                const members = releases.filter(
+                    (release) => release.edition?.id === edition.id,
+                );
+                const formats = new Set(
+                    members.flatMap((release) => release.formats),
+                );
+                return {
+                    id: edition.id,
+                    kind: edition.kind,
+                    name: edition.name,
+                    formats: ownedFormats.filter((format) =>
+                        formats.has(format),
+                    ),
+                    releaseIds: members.map((release) => release.id),
+                };
+            }),
         };
     });
 }

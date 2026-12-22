@@ -626,6 +626,9 @@ test(
             assert.deepEqual(
                 await newestDetails.getByRole('listitem').allTextContents(),
                 [
+                    // TEMPORARY: Edition design candidate A, the default,
+                    // names the Edition in the first chip.
+                    'Edition: Unknown edition',
                     '2 discs',
                     '2× 12" Vinyl',
                     '1LP, 1 other vinyl record',
@@ -637,7 +640,7 @@ test(
             );
             assert.equal(
                 await newestDetails.locator('svg').count(),
-                7,
+                8,
                 'every chip has its icon',
             );
             // Unknown details are muted dashed chips in the same row.

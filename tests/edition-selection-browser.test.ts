@@ -84,7 +84,7 @@ test(
         await orm.em
             .getConnection()
             .execute(
-                "insert into editions (id, album_id, kind) values (?, ?, 'standard'), ('00000000-0000-4000-8000-0000000000e2', ?, 'unknown')",
+                "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), ('00000000-0000-4000-8000-0000000000e2', ?, 'unknown', 'Unknown edition')",
                 [standardId, id, id],
             );
         await orm.em

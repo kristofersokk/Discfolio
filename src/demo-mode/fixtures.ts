@@ -85,6 +85,22 @@ const hopeActsThreeAndFour = [
     '138ac86c-bad9-40b2-8064-27d1728bca0c',
 ];
 
+// Recordings of Full Circle, as MusicBrainz lists them on its CD; the
+// Deluxe digital Release adds "Take 1".
+const fullCircleRecordings = [
+    'bb3c484d-b34d-48dd-bc9a-355385f33858',
+    '0d3dd361-3159-487c-915c-19e897caf246',
+    '0f12dd38-1b71-4c2e-8645-16a4f4c30b23',
+    'c6361244-b2db-4009-bf9e-8ec61bab1e4e',
+    'd68a28b6-5095-4dfb-972d-db261efd2080',
+    '897dce58-a9a8-4613-9f28-2c59f490c854',
+    '02d0fc03-616f-4340-9bf1-72a63142bd96',
+    '103ce3b2-a863-423d-b7fe-1d0ffbb7f7a8',
+    '24aea253-5e95-4705-96a4-fc2d010af09a',
+    'cce17215-8904-4773-8c76-5b87e3a4c64f',
+    'f1eb58c5-df70-45a3-a729-0105ad004282',
+];
+
 export const previewReleases: PreviewRelease[] = [
     {
         id: 'ef2dba2a-e41f-4ba3-bff8-8287534facf0',
@@ -150,6 +166,7 @@ export const previewReleases: PreviewRelease[] = [
         date: '2026-03-27',
         country: 'XW',
         formats: ['CD'],
+        tracklist: [{ title: null, recordings: fullCircleRecordings }],
         case: 'standard',
         sourceUrl:
             'https://musicbrainz.org/release/8a503784-648b-4638-98f6-6d3ba624d198',
@@ -163,9 +180,33 @@ export const previewReleases: PreviewRelease[] = [
         date: '2026-03-27',
         country: 'XW',
         formats: ['Digital Media'],
+        tracklist: [
+            {
+                title: null,
+                recordings: [
+                    ...fullCircleRecordings,
+                    'fb823aba-e6e2-475d-912e-ebc1b71cd2d5',
+                ],
+            },
+        ],
         case: 'deluxe',
         sourceUrl:
             'https://musicbrainz.org/release/85915680-f469-4ab7-bcc5-5c7a4fe7c50c',
+        artwork: 'available',
+    },
+    // MusicBrainz lists this Release's tracks, but the demo leaves them out
+    // so that Full Circle also has an Unknown edition.
+    {
+        id: 'd52ac20b-83c9-4786-9a88-36f3e60307a0',
+        albumId: 'e6c09cdc-f128-4c56-a00e-a1a1872947fb',
+        title: 'Full Circle',
+        status: 'Official',
+        date: '2026-03-27',
+        country: 'XW',
+        formats: ['Digital Media'],
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/d52ac20b-83c9-4786-9a88-36f3e60307a0',
         artwork: 'available',
     },
     {

@@ -78,12 +78,20 @@ const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
  * read "Unknown" beside their icon, naming the detail to assistive technology
  * and in a tooltip.
  */
-export function ReleaseDetailChips({ release }: { release: CatalogRelease }) {
+export function ReleaseDetailChips({
+    release,
+    leading,
+}: {
+    release: CatalogRelease;
+    /** TEMPORARY: an Edition chip of design candidate A; see `edition-view`. */
+    leading?: ReactNode;
+}) {
     return (
         <ul
             className='my-2 flex list-none flex-wrap gap-1.5 p-0'
             aria-label='Release details'
         >
+            {leading}
             {releaseDetailChips(release).map(({ kind, label, known }) => (
                 <li
                     key={`${kind}-${label}`}

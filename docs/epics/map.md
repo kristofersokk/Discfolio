@@ -64,3 +64,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [10/12: Treat other dropped list items as incomplete](10-generated-musicbrainz-schemas-and-release-metadata/issues/12-treat-other-dropped-list-items-as-incomplete.md)                   | needs-triage |
 | [11/05: Tell apart an emptied Edition that a Copy or wish keeps](11-derived-editions/issues/05-tell-apart-a-kept-emptied-edition.md)                                                     | needs-triage |
 | [11/06: Choose how a Release card names its Edition](11-derived-editions/issues/06-choose-how-a-release-card-names-its-edition.md)                                                       | needs-triage |
+| [11/07: Tell apart Editions with the same name and track count](11-derived-editions/issues/07-tell-apart-editions-with-the-same-name-and-track-count.md)                                 | needs-triage |

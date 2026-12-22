@@ -107,6 +107,10 @@ export const EditionEntity = defineEntity({
                 .updateRule('cascade'),
         /** Which derived group the Edition holds; see `edition-derivation`. */
         kind: p.string().$type<EditionKind>(),
+        /** The derived name, such as "Deluxe edition (18 tracks)". */
+        name: p.string(),
+        /** The number of recordings on its tracklist; null for Unknown. */
+        trackCount: p.integer().nullable(),
     },
 });
 
