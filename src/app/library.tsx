@@ -26,7 +26,6 @@ import {
     serializeCollectionBrowseState,
     type CollectionBrowseState,
 } from '@/library/collection-browsing';
-import { ProtoSkeletonGrid, useLoadingProto } from './loading-prototype';
 
 const collectionCache = new Map<
     'library' | 'wishlist',
@@ -51,7 +50,6 @@ export function Library({
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const listRef = useListAnimation<HTMLUListElement>();
-    const proto = useLoadingProto();
 
     useEffect(() => {
         const controller = new AbortController();
@@ -107,8 +105,7 @@ export function Library({
             </div>
         );
     }
-    if (proto && proto !== 'before') return <ProtoSkeletonGrid look={proto} />;
-    if (!albums || proto === 'before')
+    if (!albums)
         return (
             <p className='search-status' role='status'>
                 Loading {wishlist ? 'Wishlist' : 'Library'}...
