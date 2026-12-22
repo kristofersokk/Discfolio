@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @import './theme.css';
 
+/* Tests write their databases to .scratch. Scanning it made the dev server
+   rebuild on every database write, and a page loaded during that rebuild
+   could fail to hydrate. */
+@source not '../../.scratch';
+
 ::view-transition {
     pointer-events: none;
 }
