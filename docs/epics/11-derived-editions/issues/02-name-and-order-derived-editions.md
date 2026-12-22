@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Derive Editions from tracklists, replacing manual Editions.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Keywords live in one easy-to-extend list and match case-insensitively.
 - [ ] A group containing all of the Standard edition's recordings with no keyword is "Expanded edition (+N tracks)"; any other unnamed group joins the Unknown edition.
