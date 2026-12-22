@@ -30,11 +30,13 @@ import {
     getDisplayedMetadataEntry,
     mergeMetadataValues,
     newSavedAlbumData,
+    releaseDetailValues,
     releaseDisplayedProvenance,
     releaseIdentificationValues,
     updateReleaseMetadataRecord,
     type MetadataValues,
 } from './metadata.ts';
+import { releaseQuality } from './release-details.ts';
 import { hasEditionFirstMembership, LibraryError } from './store.ts';
 
 function releaseFormatDescriptions(metadataValues: MetadataValues): string[] {
@@ -71,7 +73,7 @@ function catalogReleaseResult(
         barcode: release.barcode ?? null,
         labels: release.labels ?? null,
         releaseEvents: release.releaseEvents ?? null,
-        quality: release.quality ?? null,
+        quality: releaseQuality(release.quality),
         uncertain: release.uncertain ?? true,
         editionId: release.editionId ?? null,
         standard: release.standard ?? false,
@@ -299,9 +301,7 @@ export async function listCatalogReleases(
                                 release.formatDescriptions.length > 0
                                     ? release.formatDescriptions
                                     : undefined,
-                            discs: release.discs ?? undefined,
-                            trackCount: release.trackCount ?? undefined,
-                            ...releaseIdentificationValues(release),
+                            ...releaseDetailValues(release),
                         },
                         'musicbrainz',
                     );
@@ -386,12 +386,7 @@ export async function listCatalogReleases(
                                     ? (release.discs ?? undefined)
                                     : undefined,
                             trackCount: release.trackCount ?? undefined,
-                            packaging: release.packaging ?? undefined,
-                            disambiguation: release.disambiguation ?? undefined,
-                            barcode: release.barcode ?? undefined,
-                            labels: release.labels ?? undefined,
-                            releaseEvents: release.releaseEvents ?? undefined,
-                            quality: release.quality ?? undefined,
+                            ...releaseIdentificationValues(release),
                         },
                     );
                     if (release.tracklistFingerprint)

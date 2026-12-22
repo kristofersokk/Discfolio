@@ -81,6 +81,7 @@ async function withCatalog(
     requests: URL[];
     fingerprints: () => Promise<Map<string, string[] | null>>;
     correct: (releaseId: string, fields: Json) => Promise<void>;
+    execute: (sql: string, params: unknown[]) => Promise<void>;
 }> {
     const directory = mkdtempSync(
         join(process.cwd(), '.scratch', 'release-metadata-'),
@@ -175,6 +176,14 @@ async function withCatalog(
                     'update catalog_releases set metadata_values = ? where id = ?',
                     [JSON.stringify(values), releaseId],
                 );
+            } finally {
+                await db.close();
+            }
+        },
+        execute: async (sql, params) => {
+            const db = await MikroORM.init(createDatabaseConfig(directory));
+            try {
+                await db.em.getConnection().execute(sql, params);
             } finally {
                 await db.close();
             }
@@ -641,6 +650,27 @@ test('collector corrections to identification details survive a refresh', async 
     }
     assert.equal(values.packaging?.musicbrainz, 'Gatefold Cover');
     assert.equal(values.barcode?.musicbrainz, '199806983331');
+});
+
+test('a data quality MusicBrainz does not use is unknown', async (t) => {
+    const catalog = await withCatalog(t, () =>
+        browse([hopeRelease(marigoldVinyl), hopeRelease(hopeCd)]),
+    );
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    // A correction with an invalid quality does not replace MusicBrainz's.
+    await catalog.correct(marigoldVinyl, { quality: 'excellent' });
+    await refreshReleases(catalog.albumId);
+    assert.equal(
+        byId(await cachedReleases(catalog), marigoldVinyl).quality,
+        'normal',
+    );
+    // A stored quality that is not low, normal or high reads as unknown.
+    await catalog.execute(
+        'update catalog_releases set quality = ? where id = ?',
+        ['excellent', hopeCd],
+    );
+    assert.equal(byId(await cachedReleases(catalog), hopeCd).quality, null);
 });
 
 test('a Release without identification details has them unknown', async (t) => {

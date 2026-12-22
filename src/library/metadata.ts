@@ -1,3 +1,15 @@
+import { z } from 'zod';
+import {
+    releaseDiscSchema,
+    releaseEventSchema,
+    releaseLabelSchema,
+    releaseQualitySchema,
+    type ReleaseDisc,
+    type ReleaseEvent,
+    type ReleaseLabel,
+    type ReleaseQuality,
+} from './release-details.ts';
+
 export const catalogSources = ['musicbrainz'] as const;
 export const metadataSources = [
     ...catalogSources,
@@ -14,33 +26,25 @@ export type MetadataArtistCredit = {
     joinPhrase: string;
 };
 export type MetadataOwnedFormat = 'vinyl' | 'cd' | 'digital' | 'cassette';
-export type MetadataReleaseDisc = {
-    position: number | null;
-    format: string | null;
-    title: string | null;
-    trackCount: number | null;
-};
-/** A label of a Release with its catalog number. Unknown values are null. */
-export type MetadataReleaseLabel = {
-    id: string | null;
-    name: string | null;
-    catalogNumber: string | null;
-};
-/** Where and when a Release came out. Unknown values are null. */
-export type MetadataReleaseEvent = {
-    /** An ISO 3166-1 code, or a MusicBrainz code such as XW (Worldwide). */
-    country: string | null;
-    date: string | null;
-};
 /** What tells a Release apart from others of its Album; null is unknown. */
 export type ReleaseIdentification = {
     packaging: string | null;
     disambiguation: string | null;
     barcode: string | null;
-    labels: MetadataReleaseLabel[] | null;
-    releaseEvents: MetadataReleaseEvent[] | null;
-    quality: string | null;
+    labels: ReleaseLabel[] | null;
+    releaseEvents: ReleaseEvent[] | null;
+    quality: ReleaseQuality | null;
 };
+/**
+ * A Release's Discs, total track count and identification details, which
+ * travel together as catalog values; null is unknown.
+ */
+export type ReleaseDetails = {
+    /** Null when MusicBrainz lists no media for the Release. */
+    discs: ReleaseDisc[] | null;
+    /** Null unless every Disc lists its tracks. */
+    trackCount: number | null;
+} & ReleaseIdentification;
 export const releaseIdentificationFields = [
     'packaging',
     'disambiguation',
@@ -219,9 +223,7 @@ export function releaseDisplayedProvenance(
         date: string | null | undefined;
         country: string | null | undefined;
         formats: MetadataOwnedFormat[] | undefined;
-        discs?: MetadataReleaseDisc[] | null | undefined;
-        trackCount?: number | null | undefined;
-    } & Partial<Nullish<ReleaseIdentification>>,
+    } & Partial<Nullish<ReleaseDetails>>,
 ): MetadataProvenance {
     const displayed = {
         title: release.title,
@@ -235,9 +237,7 @@ export function releaseDisplayedProvenance(
         )?.value,
         notes: getDisplayedMetadataEntry(release.metadataValues, 'notes')
             ?.value,
-        discs: release.discs,
-        trackCount: release.trackCount,
-        ...releaseIdentificationValues(release),
+        ...releaseDetailValues(release),
     };
     return metadataProvenance(
         release.metadataValues,
@@ -323,19 +323,14 @@ export function updateAlbumMetadataRecord(
     }>,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);
-    const title = getDisplayedMetadataEntry(record.metadataValues, 'title');
-    const artist = getDisplayedMetadataEntry(record.metadataValues, 'artist');
-    const year = getDisplayedMetadataEntry(record.metadataValues, 'year');
-    const credits = getDisplayedMetadataEntry(record.metadataValues, 'credits');
-    if (typeof title?.value === 'string') record.title = title.value;
-    if (typeof artist?.value === 'string') record.artist = artist.value;
-    if (typeof year?.value === 'string') record.year = year.value;
-    if (
-        credits &&
-        Array.isArray(credits.value) &&
-        credits.value.every(isMetadataArtistCredit)
-    )
-        record.credits = credits.value;
+    const displayed = <T>(field: string, schema: z.ZodType<T>) =>
+        displayedValidValue(record.metadataValues, field, schema);
+    record.title = displayed('title', z.string()) ?? record.title;
+    record.artist = displayed('artist', z.string()) ?? record.artist;
+    record.year = displayed('year', z.string()) ?? record.year;
+    record.credits =
+        displayed('credits', z.array(metadataArtistCreditSchema)) ??
+        record.credits;
 }
 
 export function updateReleaseMetadataRecord(
@@ -345,11 +340,9 @@ export function updateReleaseMetadataRecord(
         date: string | null | undefined;
         country: string | null | undefined;
         formats: MetadataOwnedFormat[] | undefined;
-        discs?: MetadataReleaseDisc[] | null | undefined;
-        trackCount?: number | null | undefined;
         metadataValues: MetadataValues;
         sourceIds: SourceIdentifiers;
-    } & Partial<Nullish<ReleaseIdentification>>,
+    } & Partial<Nullish<ReleaseDetails>>,
     source: CatalogSource,
     sourceId: string,
     fields: Readonly<{
@@ -360,80 +353,61 @@ export function updateReleaseMetadataRecord(
         formats?: MetadataOwnedFormat[] | undefined;
         formatDescriptions?: string[] | undefined;
         notes?: string | undefined;
-        discs?: MetadataReleaseDisc[] | undefined;
-        trackCount?: number | undefined;
     }> &
-        Readonly<
-            Partial<{
-                [field in keyof ReleaseIdentification]:
-                    | NonNullable<ReleaseIdentification[field]>
-                    | undefined;
-            }>
-        >,
+        Readonly<Partial<KnownReleaseDetailValues>>,
 ): void {
     updateMetadataRecord(record, source, sourceId, fields);
-    for (const field of ['title', 'status', 'date', 'country'] as const) {
-        const entry = getDisplayedMetadataEntry(record.metadataValues, field);
-        if (typeof entry?.value === 'string') record[field] = entry.value;
-    }
-    const formats = getDisplayedMetadataEntry(record.metadataValues, 'formats');
-    if (
-        formats &&
-        Array.isArray(formats.value) &&
-        formats.value.every(isMetadataOwnedFormat)
-    )
-        record.formats = formats.value;
-    const discs = getDisplayedMetadataEntry(record.metadataValues, 'discs');
-    if (
-        discs &&
-        Array.isArray(discs.value) &&
-        discs.value.every(isMetadataReleaseDisc)
-    )
-        record.discs = discs.value;
-    const trackCount = getDisplayedMetadataEntry(
-        record.metadataValues,
-        'trackCount',
-    );
-    if (
-        typeof trackCount?.value === 'number' &&
-        Number.isSafeInteger(trackCount.value) &&
-        trackCount.value > 0
-    )
-        record.trackCount = trackCount.value;
-    for (const field of [
-        'packaging',
-        'disambiguation',
-        'barcode',
-        'quality',
-    ] as const) {
-        const entry = getDisplayedMetadataEntry(record.metadataValues, field);
-        if (typeof entry?.value === 'string') record[field] = entry.value;
-    }
-    const labels = getDisplayedMetadataEntry(record.metadataValues, 'labels');
-    if (
-        labels &&
-        Array.isArray(labels.value) &&
-        labels.value.every(isMetadataReleaseLabel)
-    )
-        record.labels = labels.value;
-    const releaseEvents = getDisplayedMetadataEntry(
-        record.metadataValues,
-        'releaseEvents',
-    );
-    if (
-        releaseEvents &&
-        Array.isArray(releaseEvents.value) &&
-        releaseEvents.value.every(isMetadataReleaseEvent)
-    )
-        record.releaseEvents = releaseEvents.value;
+    const displayed = <T>(field: string, schema: z.ZodType<T>) =>
+        displayedValidValue(record.metadataValues, field, schema);
+    record.title = displayed('title', z.string()) ?? record.title;
+    for (const field of ['status', 'date', 'country'] as const)
+        record[field] = displayed(field, z.string()) ?? record[field];
+    record.formats =
+        displayed('formats', z.array(metadataOwnedFormatSchema)) ??
+        record.formats;
+    record.discs =
+        displayed('discs', z.array(releaseDiscSchema)) ?? record.discs;
+    record.trackCount =
+        displayed('trackCount', z.number().int().positive()) ??
+        record.trackCount;
+    for (const field of ['packaging', 'disambiguation', 'barcode'] as const)
+        record[field] = displayed(field, z.string()) ?? record[field];
+    record.labels =
+        displayed('labels', z.array(releaseLabelSchema)) ?? record.labels;
+    record.releaseEvents =
+        displayed('releaseEvents', z.array(releaseEventSchema)) ??
+        record.releaseEvents;
+    record.quality =
+        displayed('quality', releaseQualitySchema) ?? record.quality;
+}
+
+/**
+ * The displayed value of a field when it matches its schema; undefined while
+ * no source has one, or the displayed one is invalid, so the stored column
+ * keeps its value.
+ */
+function displayedValidValue<T>(
+    values: MetadataValues,
+    field: string,
+    schema: z.ZodType<T>,
+): T | undefined {
+    const entry = getDisplayedMetadataEntry(values, field);
+    if (!entry) return undefined;
+    const parsed = schema.safeParse(entry.value);
+    return parsed.success ? parsed.data : undefined;
 }
 
 type Nullish<T> = { [key in keyof T]: T[key] | null | undefined };
+type KnownReleaseDetailValues = {
+    [field in keyof ReleaseDetails]:
+        | NonNullable<ReleaseDetails[field]>
+        | undefined;
+};
 
 /** The known identification values of a Release, to merge as catalog values. */
 export function releaseIdentificationValues(
     release: Partial<Nullish<ReleaseIdentification>>,
-): { [field in keyof ReleaseIdentification]: MetadataValue | undefined } {
+): Pick<KnownReleaseDetailValues, keyof ReleaseIdentification> {
     return {
         packaging: release.packaging ?? undefined,
         disambiguation: release.disambiguation ?? undefined,
@@ -444,54 +418,18 @@ export function releaseIdentificationValues(
     };
 }
 
-function isNullableString(value: MetadataValue | undefined): boolean {
-    return value === null || typeof value === 'string';
-}
-
-function isMetadataReleaseLabel(
-    value: MetadataValue,
-): value is MetadataReleaseLabel {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        isNullableString(value.id) &&
-        isNullableString(value.name) &&
-        isNullableString(value.catalogNumber)
-    );
-}
-
-function isMetadataReleaseEvent(
-    value: MetadataValue,
-): value is MetadataReleaseEvent {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        isNullableString(value.country) &&
-        isNullableString(value.date)
-    );
-}
-
-function isCount(value: MetadataValue | undefined): boolean {
-    return (
-        value === null ||
-        (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
-    );
-}
-
-function isMetadataReleaseDisc(
-    value: MetadataValue,
-): value is MetadataReleaseDisc {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        isCount(value.position) &&
-        (value.format === null || typeof value.format === 'string') &&
-        (value.title === null || typeof value.title === 'string') &&
-        isCount(value.trackCount)
-    );
+/**
+ * The known Discs, track count and identification values of a Release, to
+ * merge as catalog values.
+ */
+export function releaseDetailValues(
+    release: Partial<Nullish<ReleaseDetails>>,
+): KnownReleaseDetailValues {
+    return {
+        discs: release.discs ?? undefined,
+        trackCount: release.trackCount ?? undefined,
+        ...releaseIdentificationValues(release),
+    };
 }
 
 export function newSavedAlbumData(album: {
@@ -516,29 +454,18 @@ export function newSavedAlbumData(album: {
     };
 }
 
-function isMetadataArtistCredit(
-    value: MetadataValue,
-): value is MetadataArtistCredit {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        (value.id === null || typeof value.id === 'string') &&
-        typeof value.name === 'string' &&
-        typeof value.joinPhrase === 'string'
-    );
-}
+const metadataArtistCreditSchema = z.object({
+    id: z.string().nullable(),
+    name: z.string(),
+    joinPhrase: z.string(),
+});
 
-function isMetadataOwnedFormat(
-    value: MetadataValue,
-): value is MetadataOwnedFormat {
-    return (
-        value === 'vinyl' ||
-        value === 'cd' ||
-        value === 'digital' ||
-        value === 'cassette'
-    );
-}
+const metadataOwnedFormatSchema = z.enum([
+    'vinyl',
+    'cd',
+    'digital',
+    'cassette',
+]) satisfies z.ZodType<MetadataOwnedFormat>;
 
 export function sourceLabel(source: MetadataSource | undefined): string {
     switch (source) {

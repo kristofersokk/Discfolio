@@ -23,7 +23,7 @@ import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
     getDisplayedMetadataEntry,
     metadataValuesWithFallback,
-    releaseIdentificationValues,
+    releaseDetailValues,
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import {
@@ -424,10 +424,7 @@ export function CatalogReleases({
                                                         formatDescriptions:
                                                             details.descriptions,
                                                         notes: details.notes,
-                                                        discs: release.discs,
-                                                        trackCount:
-                                                            release.trackCount,
-                                                        ...releaseIdentificationValues(
+                                                        ...releaseDetailValues(
                                                             release,
                                                         ),
                                                     },
@@ -459,10 +456,7 @@ export function CatalogReleases({
                                                     formatDescriptions:
                                                         details.descriptions,
                                                     notes: details.notes,
-                                                    discs: release.discs,
-                                                    trackCount:
-                                                        release.trackCount,
-                                                    ...releaseIdentificationValues(
+                                                    ...releaseDetailValues(
                                                         release,
                                                     ),
                                                 },

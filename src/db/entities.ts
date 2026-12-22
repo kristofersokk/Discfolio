@@ -1,13 +1,13 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
 import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
+import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
 import type {
-    MetadataReleaseDisc,
-    MetadataReleaseEvent,
-    MetadataReleaseLabel,
-    MetadataValues,
-    SourceIdentifiers,
-} from '@/library/metadata';
+    ReleaseDisc,
+    ReleaseEvent,
+    ReleaseLabel,
+    ReleaseQuality,
+} from '@/library/release-details';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 export const AlbumEntity = defineEntity({
@@ -97,7 +97,7 @@ export const CatalogReleaseEntity = defineEntity({
         metadataValues: p.json<MetadataValues>().defaultRaw("'{}'"),
         sourceIds: p.json<SourceIdentifiers>().defaultRaw("'{}'"),
         /** The displayed discs; null while MusicBrainz lists no media. */
-        discs: p.json<MetadataReleaseDisc[]>().nullable(),
+        discs: p.json<ReleaseDisc[]>().nullable(),
         /** The displayed total track count; null while unknown. */
         trackCount: p.integer().nullable(),
         /**
@@ -112,11 +112,14 @@ export const CatalogReleaseEntity = defineEntity({
         /** The displayed barcode; null while unknown. */
         barcode: p.string().nullable(),
         /** The displayed labels with catalog numbers; null while unknown. */
-        labels: p.json<MetadataReleaseLabel[]>().nullable(),
+        labels: p.json<ReleaseLabel[]>().nullable(),
         /** Every displayed release country and date; null while unknown. */
-        releaseEvents: p.json<MetadataReleaseEvent[]>().nullable(),
-        /** MusicBrainz's data quality: low, normal or high; null while unknown. */
-        quality: p.string().nullable(),
+        releaseEvents: p.json<ReleaseEvent[]>().nullable(),
+        /**
+         * MusicBrainz's data quality: low, normal or high; null while unknown.
+         * Read through `releaseQuality`, so another stored value is unknown.
+         */
+        quality: p.string().$type<ReleaseQuality>().nullable(),
     },
 });
 

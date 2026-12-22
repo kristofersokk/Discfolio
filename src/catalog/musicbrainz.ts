@@ -25,12 +25,14 @@ import {
     metadataValuesForAlbum,
     releaseMetadataFields,
     mergeMetadataValues,
-    releaseIdentificationValues,
+    releaseDetailValues,
     type MetadataProvenance,
     type MetadataValues,
+    type ReleaseDetails,
     type ReleaseIdentification,
     type SourceIdentifiers,
 } from '@/library/metadata';
+import type { ReleaseDisc } from '@/library/release-details';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
@@ -92,14 +94,6 @@ export type DiscographyPage = {
     total: number;
 };
 
-/** A disc (MusicBrainz medium) of a Release. Unknown values are null. */
-export type ReleaseDisc = {
-    position: number | null;
-    format: string | null;
-    title: string | null;
-    trackCount: number | null;
-};
-
 export type CatalogRelease = {
     id: string;
     title: string;
@@ -116,15 +110,11 @@ export type CatalogRelease = {
         appliesTo: 'release' | 'album-group';
     }[];
     formatDescriptions: string[];
-    /** Null when MusicBrainz lists no media for the Release. */
-    discs: ReleaseDisc[] | null;
-    /** Null unless every disc lists its tracks. */
-    trackCount: number | null;
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
     metadataValues?: MetadataValues | undefined;
     sourceIds?: SourceIdentifiers | undefined;
-} & ReleaseIdentification;
+} & ReleaseDetails;
 
 export type CatalogReleasePage = {
     releases: (CatalogRelease & {
@@ -754,9 +744,7 @@ export async function browseReleases(
                     release.formatDescriptions.length > 0
                         ? release.formatDescriptions
                         : undefined,
-                discs: release.discs ?? undefined,
-                trackCount: release.trackCount ?? undefined,
-                ...releaseIdentificationValues(release),
+                ...releaseDetailValues(release),
             },
             'musicbrainz',
         );

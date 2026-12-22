@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { catalogSources, metadataSources } from '@/library/metadata';
+import {
+    releaseDiscSchema,
+    releaseEventSchema,
+    releaseLabelSchema,
+    releaseQualitySchema,
+} from '@/library/release-details';
 
 export const ownedFormatSchema = z.enum(['vinyl', 'cd', 'digital', 'cassette']);
 export type OwnedFormat = z.infer<typeof ownedFormatSchema>;
@@ -280,41 +286,15 @@ export const catalogReleaseSchema = z.object({
         )
         .default([]),
     formatDescriptions: z.array(z.string()).default([]),
-    discs: z
-        .array(
-            z.object({
-                position: z.number().int().nonnegative().nullable(),
-                format: z.string().nullable(),
-                title: z.string().nullable(),
-                trackCount: z.number().int().positive().nullable(),
-            }),
-        )
-        .nullable()
-        .default(null),
+    discs: z.array(releaseDiscSchema).nullable().default(null),
     trackCount: z.number().int().positive().nullable().default(null),
     packaging: z.string().nullable().default(null),
     disambiguation: z.string().nullable().default(null),
     barcode: z.string().nullable().default(null),
-    labels: z
-        .array(
-            z.object({
-                id: z.string().nullable(),
-                name: z.string().nullable(),
-                catalogNumber: z.string().nullable(),
-            }),
-        )
-        .nullable()
-        .default(null),
-    releaseEvents: z
-        .array(
-            z.object({
-                country: z.string().nullable(),
-                date: z.string().nullable(),
-            }),
-        )
-        .nullable()
-        .default(null),
-    quality: z.string().nullable().default(null),
+    labels: z.array(releaseLabelSchema).nullable().default(null),
+    releaseEvents: z.array(releaseEventSchema).nullable().default(null),
+    // A quality MusicBrainz does not use is unknown.
+    quality: releaseQualitySchema.nullable().catch(null),
     uncertain: z.boolean(),
     editionId: z.uuid().nullable(),
     standard: z.boolean(),
