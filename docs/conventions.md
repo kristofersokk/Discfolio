@@ -211,6 +211,15 @@ These conventions apply when the planned integration is implemented.
   must follow this, and existing UI that still has the pattern loses it when
   that UI is next changed. Known places are tracked in
   [12/05](epics/12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md).
+- Show subsections as groups. When a form, dialog or panel has a subsection,
+  such as a choice with its options or a text field with its label and hint,
+  keep the group's elements close together and leave clearly more space
+  between groups and around the title, description and actions. Give the
+  group label a subsection-heading style and mark the group up as a
+  `fieldset` with a `legend`, or as a labelled group. If spacing alone does not
+  set it apart, use a subtle tinted background, never a border. A control that
+  belongs to one option, such as a name field for "New…", sits under or inside
+  that option.
 - The `font-sans` utility uses Inter, downloaded at build time and self-hosted
   through Next.js. Building requires access to Google Fonts.
 
