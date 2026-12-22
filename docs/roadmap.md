@@ -58,17 +58,15 @@ workflows remain. Accounts and shared libraries are out of scope.
 
 ### Albums, editions, and formats
 
-- An album has one standard edition and may have named editions such as deluxe
-  or anniversary. Hide the standard edition label. Named editions use free
-  text and are unique within an album, ignoring case and surrounding spaces.
+- Editions are derived from the Releases' tracklists
+  ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)): an album has a
+  Standard edition with the original tracklist and an Unknown edition for
+  every other Release. Nobody names or assigns Editions by hand.
 - An edition can span releases in multiple formats; a specific pressing,
-  country, or catalog number is not required to save it. Suggest editions from
-  MusicBrainz metadata, leave uncertain matches unclassified, and let the user
-  confirm or correct them. Permit manually named editions and allow release
-  associations to be corrected later.
+  country, or catalog number is not required to save it.
 - Load large release and edition lists incrementally, indicating when they are
-  incomplete. Reassigning a source release changes its catalog association,
-  not the user's ownership or wishes.
+  incomplete. Deriving the Editions again keeps the user's ownership and
+  wishes on their Edition.
 - Support vinyl/LP, CD, digital, and cassette. Digital ownership excludes
   streaming subscription access alone. Catalog Release Formats describe the
   issuing and are separate from owned Copies. Incomplete catalog data must not

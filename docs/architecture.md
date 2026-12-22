@@ -28,7 +28,8 @@ when the system changes; record the rationale for significant decisions as
 - The health endpoint opens a local SQLite database through MikroORM, checks
   SQLite's schema counter, and closes the connection.
 - MikroORM repositories store saved album metadata, album artist credits, and
-  independent owned and desired formats for the standard and named editions.
+  independent owned and desired formats for each Edition, which Release
+  discovery derives from the Releases' tracklists.
   Confirmed album eligibility evidence is retained for offline artist pages;
   unknown catalog status is not treated as proof of ineligibility. Every
   launcher applies pending migrations before application startup; saved details and

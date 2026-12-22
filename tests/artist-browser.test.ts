@@ -437,63 +437,37 @@ test(
                         },
                     });
                 });
-                for (const [list, body] of [
-                    ['library', { mode: 'add', formats: ['cd'] }],
-                    ['wishlist', { action: 'save', formats: [] }],
-                ] as const) {
+                // Saving to the Unknown edition: these Albums have no
+                // Releases yet, so no Edition was derived.
+                const save = async (
+                    number: number,
+                    list: 'library' | 'wishlist',
+                    formats: string[],
+                ) => {
+                    const album = await (
+                        await page.request.get(
+                            `${base}/api/albums/${albumId(number)}`,
+                        )
+                    ).json();
                     const response = await page.request.put(
-                        `${base}/api/${list}/${albumId(5)}`,
-                        { data: body },
-                    );
-                    assert.equal(response.status(), 200);
-                }
-                for (const number of [10, 11]) {
-                    const response = await page.request.post(
-                        `${base}/api/albums/${albumId(number)}/editions`,
+                        `${base}/api/albums/${albumId(number)}/selections`,
                         {
                             data: {
-                                action: 'create',
-                                name: 'Deluxe',
-                                list: 'wishlist',
-                                formats: [],
+                                list,
+                                album,
+                                selections: [{ editionId: null, formats }],
                             },
                         },
                     );
-                    assert.equal(response.status(), 200);
-                }
-                assert.equal(
-                    (
-                        await page.request.put(
-                            `${base}/api/wishlist/${albumId(2)}`,
-                            {
-                                data: { action: 'save', formats: [] },
-                            },
-                        )
-                    ).status(),
-                    200,
-                );
-                assert.equal(
-                    (
-                        await page.request.put(
-                            `${base}/api/library/${albumId(1)}`,
-                            {
-                                data: { mode: 'add', formats: ['vinyl'] },
-                            },
-                        )
-                    ).status(),
-                    200,
-                );
-                assert.equal(
-                    (
-                        await page.request.put(
-                            `${base}/api/wishlist/${albumId(3)}`,
-                            {
-                                data: { action: 'save', formats: [] },
-                            },
-                        )
-                    ).status(),
-                    200,
-                );
+                    assert.equal(response.status(), 200, await response.text());
+                };
+                await save(5, 'library', ['cd']);
+                await save(5, 'wishlist', []);
+                for (const number of [10, 11])
+                    await save(number, 'wishlist', []);
+                await save(2, 'wishlist', []);
+                await save(1, 'library', ['vinyl']);
+                await save(3, 'wishlist', []);
                 await page.setViewportSize({ width: 390, height: 844 });
                 await page.goto(`${base}/search`);
                 const longName = 'UnbrokenArtistName'.repeat(20);

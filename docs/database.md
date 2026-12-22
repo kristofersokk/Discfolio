@@ -12,18 +12,22 @@ choice are recorded in [ADR 0001](adr/0001-mikroorm-with-sqlite.md).
 ## Schema
 
 The Library and Wishlist store album metadata, album artist credits, and
-standard and named Editions with owned and desired Formats locally. Unlisted
-Edition metadata remains while another Edition of the Album is saved. Removing
-an Album's final normalized selection does not delete catalog metadata or
-cached artwork.
+owned and desired Formats locally. Editions are derived from the Releases'
+tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)):
+an `editions` row has an id, its Album and a `kind`, `standard` or `unknown`,
+and each Release points at its Edition through a nullable `edition_id`.
+Release discovery and refresh derive the Editions again and keep each
+Edition's id while it shares the most Releases with its stored group, so
+Copies and wishes keep their Edition when MusicBrainz adds a Release. An
+Edition that no Release, Copy or wish uses is removed. Removing an Album's
+final selection does not delete catalog metadata or cached artwork.
 
-Owned Copies and Wishlist selections refer to an Edition or a specific catalog
-Release. Catalog Release Formats remain independent of owned Copies. Cached
-artwork is stored independently of saved Albums, so it remains available after
-collection removal. Library and Wishlist entries in the per-Album
-tables are shown in the editor and move to the Edition, Copy and Wishlist
-selection tables only when their list is explicitly saved. Library and
-Wishlist entries have nullable addition dates; an undated entry stays undated.
+Owned Copies and Wishlist selections always refer to an Edition and may also
+name a specific catalog Release; one that names a Release follows it to its
+derived Edition. Catalog Release Formats remain independent of owned Copies.
+Cached artwork is stored independently of saved Albums, so it remains
+available after collection removal. Copies and Wishlist selections have
+nullable addition dates; an undated entry stays undated.
 Releases keep media details and classifications from the catalog, which is
 MusicBrainz only ([ADR 0004](adr/0004-musicbrainz-only-catalog.md)). Each
 Release also keeps its Discs (position, format, title and track count), its

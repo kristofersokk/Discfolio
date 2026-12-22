@@ -80,6 +80,10 @@ test(
             });
             const page = await browser.newPage();
             const id = '00000000-0000-4000-8000-000000000001';
+            // The Album's derived Editions. The Standard edition's artwork
+            // comes from its Releases, so it appears once they are cached.
+            const standardId = '00000000-0000-4000-8000-0000000000e1';
+            const unknownId = '00000000-0000-4000-8000-000000000021';
             const release = (number: number, title: string) => ({
                 id: `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
                 title,
@@ -88,8 +92,7 @@ test(
                 country: null,
                 formats: ['cd'],
                 uncertain: false,
-                editionId: null,
-                standard: true,
+                editionId: standardId,
                 ...(number === 10
                     ? {
                           sourceIds: {
@@ -145,6 +148,7 @@ test(
             let exactArtworkMode: 'missing' | 'failed' | 'found' = 'missing';
             let continuePage: (() => void) | undefined;
             let continueRetry: (() => void) | undefined;
+            let retryServed = false;
             let continueCache: (() => void) | undefined;
             let cacheReady = false;
             const cacheGate = new Promise<void>((resolve) => {
@@ -193,8 +197,9 @@ test(
                             'album',
                     );
                     if (
-                        url.searchParams.get('edition')?.endsWith('21') ||
-                        url.searchParams.get('edition')?.endsWith('22') ||
+                        url.searchParams.get('edition') === unknownId ||
+                        (url.searchParams.get('edition') === standardId &&
+                            cacheReady) ||
                         url.searchParams.has('release')
                     ) {
                         await route.fulfill({
@@ -268,7 +273,7 @@ test(
                                         vinylCount: 2,
                                         lpCount: 1,
                                         mediaKnown: true,
-                                        standard: false,
+                                        editionId: unknownId,
                                         formatDescriptions: [
                                             'Vinyl, LP, Album, Limited Edition, Gatefold',
                                         ],
@@ -335,7 +340,7 @@ test(
                                             15,
                                             'Album (Deluxe Edition)',
                                         ),
-                                        standard: false,
+                                        editionId: unknownId,
                                     },
                                     {
                                         ...release(
@@ -343,7 +348,7 @@ test(
                                             'Album (Collector Edition)',
                                         ),
                                         uncertain: true,
-                                        standard: false,
+                                        editionId: unknownId,
                                     },
                                     release(2, 'Cached release'),
                                 ],
@@ -389,49 +394,64 @@ test(
                                                 17,
                                                 'Album (Remastered Edition)',
                                             ),
-                                            standard: false,
+                                            editionId: unknownId,
                                         },
                                     ],
                                     nextOffset: null,
                                     incomplete: true,
                                 },
                             });
+                            retryServed = true;
                         }
                     }
                 } else if (url.pathname.endsWith('/selections')) {
                     if (request.method() !== 'GET') writes += 1;
                     await route.fulfill({
                         json: {
-                            editions: [],
+                            editions: [
+                                {
+                                    id: standardId,
+                                    kind: 'standard',
+                                    name: 'Standard edition',
+                                    libraryFormats: null,
+                                    wishlistFormats: null,
+                                    libraryCopyCount: 0,
+                                },
+                                {
+                                    id: unknownId,
+                                    kind: 'unknown',
+                                    name: 'Unknown edition',
+                                    libraryFormats: null,
+                                    wishlistFormats: null,
+                                    libraryCopyCount: 0,
+                                },
+                            ],
                             hasLibrary: false,
                             hasWishlist: false,
                         },
                     });
                 } else if (url.pathname.endsWith('/editions')) {
+                    if (request.method() !== 'GET') writes += 1;
                     await route.fulfill({
-                        json:
-                            request.method() === 'POST'
-                                ? {
-                                      ...release(3, 'First discovered release'),
-                                      standard: false,
-                                  }
-                                : {
-                                      album: null,
-                                      editions: [
-                                          {
-                                              id: '00000000-0000-4000-8000-000000000022',
-                                              name: 'Super Deluxe',
-                                              libraryFormats: null,
-                                              wishlistFormats: null,
-                                          },
-                                          {
-                                              id: '00000000-0000-4000-8000-000000000021',
-                                              name: 'Anniversary',
-                                              libraryFormats: null,
-                                              wishlistFormats: null,
-                                          },
-                                      ],
-                                  },
+                        json: {
+                            album: null,
+                            editions: [
+                                {
+                                    id: standardId,
+                                    kind: 'standard',
+                                    name: 'Standard edition',
+                                    formats: ['cd'],
+                                    releaseIds: [],
+                                },
+                                {
+                                    id: unknownId,
+                                    kind: 'unknown',
+                                    name: 'Unknown edition',
+                                    formats: ['vinyl', 'cd'],
+                                    releaseIds: [],
+                                },
+                            ],
+                        },
                     });
                 } else if (url.pathname === `/api/albums/${id}`) {
                     await route.fulfill({
@@ -478,11 +498,11 @@ test(
                 exact: true,
             });
             await editionsSection
-                .getByRole('heading', { name: 'Standard' })
+                .getByRole('heading', { name: 'Standard edition' })
                 .waitFor();
             const standardCard = editionsSection
                 .locator('article')
-                .filter({ hasText: 'Standard' });
+                .filter({ hasText: 'Standard edition' });
             await standardCard.scrollIntoViewIfNeeded();
             await standardCard.getByText('No artwork').waitFor();
             cacheReady = true;
@@ -651,24 +671,24 @@ test(
                 'Tracks unknown',
             );
             assert.equal(await unknownChip.locator('svg').count(), 1);
-            assert.equal(
-                await newestCard.getByText(/Edition suggestions/u).count(),
-                0,
-            );
-            assert.equal(
-                await newestCard.getByText(/Ambiguous match/u).count(),
-                0,
-            );
-            await section
-                .locator('.release-card')
-                .filter({ hasText: 'Album (Collector Edition)' })
-                .getByText('Ambiguous match: confirm or correct the edition.', {
-                    exact: true,
-                })
+            // A Release shows the Edition derived from its tracklist; nobody
+            // assigns it by hand.
+            await newestCard
+                .getByText('Edition: Unknown edition', { exact: true })
                 .waitFor();
             assert.equal(
-                await newestCard.getByLabel('Edition').inputValue(),
-                'unclassified',
+                await section
+                    .getByRole('combobox', { name: 'Edition', exact: true })
+                    .count(),
+                0,
+            );
+            assert.equal(
+                await section.getByText(/Edition suggestions/u).count(),
+                0,
+            );
+            assert.equal(
+                await section.getByText(/Ambiguous match/u).count(),
+                0,
             );
             const notesDisclosure = newestCard.locator('details.release-notes');
             assert.equal(
@@ -894,33 +914,17 @@ test(
             await section
                 .getByRole('tab', { name: 'All', exact: true })
                 .click();
-            await editionsSection
-                .getByRole('heading', { name: 'Deluxe Edition' })
-                .waitFor();
             assert.deepEqual(
                 await editionsSection.locator('article h3').allTextContents(),
-                ['Standard', 'Anniversary', 'Deluxe Edition', 'Super Deluxe'],
+                ['Standard edition', 'Unknown edition'],
             );
             await editionsSection
                 .locator('article')
-                .filter({ hasText: 'Anniversary' })
+                .filter({ hasText: 'Unknown edition' })
                 .locator('img')
                 .waitFor();
-            await editionsSection
-                .locator('article')
-                .filter({ hasText: 'Super Deluxe' })
-                .locator('img')
-                .waitFor();
-            assert.ok(
-                artworkRequests.includes(
-                    '00000000-0000-4000-8000-000000000021',
-                ),
-            );
-            assert.ok(
-                artworkRequests.includes(
-                    '00000000-0000-4000-8000-000000000022',
-                ),
-            );
+            assert.ok(artworkRequests.includes(standardId));
+            assert.ok(artworkRequests.includes(unknownId));
             assert.ok(artworkRequests.includes('album'));
             await page.waitForFunction(
                 (albumId) =>
@@ -932,7 +936,7 @@ test(
                                 );
                             return (
                                 article.textContent?.includes(
-                                    'Deluxe Edition',
+                                    'Unknown edition',
                                 ) &&
                                 image?.complete &&
                                 image.naturalWidth > 0
@@ -943,49 +947,35 @@ test(
             );
             assert.equal(externalArtworkRequests.length, 0);
             assert.equal(
-                await editionsSection
-                    .getByRole('heading', { name: 'Collector Edition' })
-                    .count(),
-                0,
-            );
-            assert.equal(
-                await section
-                    .locator('.edition-editor')
-                    .filter({ hasText: 'Album (Collector Edition)' })
-                    .getByRole('combobox')
-                    .inputValue(),
-                'unclassified',
+                await editionsSection.getByRole('heading').count(),
+                3,
+                'the section heading and one heading per derived Edition',
             );
             await section
                 .getByText('First discovered release', { exact: true })
                 .waitFor();
             await section.getByText(/Loading releases/u).waitFor();
             const discoveredEdition = section
-                .locator('.edition-editor')
+                .locator('.release-card')
                 .filter({ hasText: 'First discovered release' })
-                .getByRole('combobox');
-            await discoveredEdition.selectOption('unclassified');
-            await discoveredEdition.waitFor({ state: 'visible' });
-            await page.waitForFunction(() =>
-                Array.from(document.querySelectorAll('.edition-editor')).some(
-                    (element) =>
-                        element.textContent?.includes(
-                            'First discovered release',
-                        ) &&
-                        element.querySelector('select')?.value ===
-                            'unclassified',
-                ),
-            );
-            assert.equal(await discoveredEdition.inputValue(), 'unclassified');
+                .getByText('Edition: Standard edition', { exact: true });
+            await discoveredEdition.waitFor();
             await openAlbumMenuItem(page, 'Manage Library');
             await page
                 .getByRole('dialog')
-                .getByLabel('New Edition name')
+                .getByLabel('Standard edition', { exact: true })
                 .waitFor();
             assert.equal(
                 await page
                     .getByRole('dialog')
-                    .getByLabel('Deluxe Edition')
+                    .getByLabel('New Edition name')
+                    .count(),
+                0,
+            );
+            assert.equal(
+                await page
+                    .getByRole('dialog')
+                    .getByLabel('Unknown edition', { exact: true })
                     .count(),
                 1,
             );
@@ -1014,57 +1004,68 @@ test(
             await page.waitForFunction(
                 () => document.querySelector('[role=dialog]') !== null,
             );
-            await page.getByRole('dialog').getByLabel('Standard').check();
-            await page.getByRole('dialog').getByLabel('Super Deluxe').check();
-            const superDeluxe = page.getByRole('dialog').getByRole('group', {
-                name: 'Super Deluxe',
+            await page
+                .getByRole('dialog')
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            await page
+                .getByRole('dialog')
+                .getByLabel('Unknown edition', { exact: true })
+                .check();
+            const unknownEdition = page.getByRole('dialog').getByRole('group', {
+                name: 'Unknown edition',
             });
-            await superDeluxe
+            await unknownEdition
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            const uncertainRelease = superDeluxe.getByRole('checkbox', {
-                name: /Album \(Collector Edition\).*Unclassified/u,
+            const uncertainRelease = unknownEdition.getByRole('checkbox', {
+                name: /Album \(Collector Edition\)/u,
             });
             await uncertainRelease.check();
             while (!continueRetry)
                 await new Promise((resolve) => setTimeout(resolve, 10));
             continueRetry();
-            await page
-                .getByRole('dialog')
-                .getByLabel('Remastered Edition')
-                .waitFor({ timeout: 5000 });
+            // Discovery finishing while the dialog is open keeps the unsaved
+            // selections.
+            while (!retryServed)
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            await page.waitForFunction(() =>
+                Array.from(document.querySelectorAll('.release-card')).some(
+                    (card) =>
+                        card.textContent?.includes(
+                            'Album (Remastered Edition)',
+                        ),
+                ),
+            );
             assert.equal(
                 await page
                     .getByRole('dialog')
-                    .getByLabel('Standard')
+                    .getByLabel('Standard edition', { exact: true })
                     .isChecked(),
                 true,
             );
             assert.equal(await uncertainRelease.isChecked(), true);
             await uncertainRelease.uncheck();
-            await page.getByRole('dialog').getByLabel('Super Deluxe').uncheck();
             await page
                 .getByRole('dialog')
-                .getByLabel('Remastered Edition')
-                .check();
-            assert.equal(
-                await page
-                    .getByRole('dialog')
-                    .getByLabel('Remastered Edition')
-                    .isChecked(),
-                true,
-            );
-            await page
-                .getByRole('dialog')
-                .getByLabel('Remastered Edition')
+                .getByLabel('Unknown edition', { exact: true })
                 .uncheck();
-            await page.getByRole('dialog').getByLabel('Standard').uncheck();
+            await page
+                .getByRole('dialog')
+                .getByLabel('Standard edition', { exact: true })
+                .uncheck();
             await page
                 .getByRole('dialog')
                 .getByRole('button', { name: 'Close' })
                 .click();
             await section.getByText('Last discovered release').waitFor();
-            assert.equal(await discoveredEdition.inputValue(), 'unclassified');
+            await discoveredEdition.waitFor();
+            // A newly discovered Release shows its derived Edition.
+            await section
+                .locator('.release-card')
+                .filter({ hasText: 'Album (Remastered Edition)' })
+                .getByText('Edition: Unknown edition', { exact: true })
+                .waitFor();
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(
                 await section
@@ -1094,7 +1095,10 @@ test(
                 true,
             );
             await openAlbumMenuItem(page, 'Manage Library');
-            await page.getByRole('dialog').getByLabel('Standard').check();
+            await page
+                .getByRole('dialog')
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             assert.equal(
                 await page
                     .getByRole('dialog')

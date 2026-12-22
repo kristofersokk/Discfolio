@@ -10,9 +10,11 @@ the app refreshes them. Use **Refresh artist results** or **Refresh album result
 request updates, or **Clear cached searches** to remove saved search pages
 without changing your Library or Wishlist. Open an Album result and choose
 Editions before saving Library or Wishlist selections.
-The standard Edition appears first, followed by named Editions alphabetically.
-Choose **Add edition** beside the Editions heading to add a named Edition when
-the catalog is incomplete. Selection changes are not recorded until
+Editions are derived from the Releases' tracklists: the Standard edition holds
+the Releases with the original tracklist, and the Unknown edition holds every
+other Release, including those whose tracks MusicBrainz does not list. The
+Standard edition appears first. An Album whose Releases are not known yet
+offers the Unknown edition. Selection changes are not recorded until
 **Save selections** is pressed.
 
 For an unspecified Release, select at least one Library Format; each selected
@@ -20,8 +22,8 @@ Format creates one Copy. Wishlist Formats are optional: an empty selection means
 any Format is acceptable.
 
 To identify a particular issuing, select an Edition and open **Choose exact
-Releases**. The list includes its Releases and Unclassified Releases, including
-those with unknown Formats. Select multiple Releases if needed; a multi-Format
+Releases**. The list includes the Edition's Releases, including those with
+unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 
@@ -47,13 +49,12 @@ Album and Edition Library and Wishlist controls show aggregate membership.
 An inactive control opens the selection editor; an active control removes only
 that list at the indicated scope, after confirmation. Use the three-dot actions
 to edit selections or choose exact Releases without removing the whole scope.
-Unclassified Releases are available in the Album editor. An Edition's actions
-also list its associated catalog Releases; Editions themselves do not have a
-MusicBrainz identity.
+An Edition's actions also list its associated catalog Releases; Editions
+themselves do not have a MusicBrainz identity. Each Release card names the
+Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep
+their Edition; one that names an exact Release follows that Release.
 
-Named Editions can be created without selecting a Release and saved with
-independent Formats. Names are unique within each album, ignoring case and
-surrounding whitespace. Catalog Release Formats describe the catalog issuing,
+Catalog Release Formats describe the catalog issuing,
 not personal ownership. The Releases section keeps Format tabs and title,
 country, and date filters outside its bounded, scrollable list. It defaults to
 newest-first ordering; choose title order to scan alphabetically. Incomplete
@@ -70,8 +71,7 @@ count. Cards also show the Release's Packaging, such as Gatefold Cover, and
 its disambiguation, such as marigold yellow vinyl. The metadata table lists the
 barcode, labels with catalog numbers, every release country and date, the
 status and MusicBrainz's data quality, each with its origin. Details
-MusicBrainz does not list are shown as unknown. Explicitly named catalog Editions can be suggested
-before saving; ambiguous Releases remain unclassified.
+MusicBrainz does not list are shown as unknown.
 
 Discfolio does not analyze images to infer vinyl color. When a catalog source
 provides color text, it remains source-provided; missing color information
@@ -107,8 +107,7 @@ releases** forces a new discovery without refreshing album metadata.
 
 For a saved album, **Refresh album metadata** separately updates saved source
 details and artwork. The refresh actions are distinct and available in the
-Album actions menu. Metadata refresh preserves personal Edition names, Release
-assignments, ownership, and wishes. Previously saved information remains
+Album actions menu. Metadata refresh preserves ownership and wishes. Previously saved information remains
 available offline.
 
 Choose **View metadata** in an Artist, Album, Edition, or Release actions
