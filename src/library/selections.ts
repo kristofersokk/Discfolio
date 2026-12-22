@@ -243,7 +243,9 @@ function selectedEdition(
     id: string | null,
 ): InferEntity<typeof EditionEntity> {
     if (id === null) {
-        // The editor offers the Unknown edition only while the Album has no
+        const stored = editions.find((edition) => edition.kind === 'unknown');
+        if (stored) return stored;
+        // The editor offers a new Unknown edition only while the Album has no
         // Editions; once some are derived, the editor must show them first.
         if (editions.length)
             throw new LibraryError(

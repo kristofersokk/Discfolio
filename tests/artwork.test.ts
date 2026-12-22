@@ -25,6 +25,16 @@ async function saveSelection(
     formats: string[] | null,
 ) {
     const { PUT } = await import('@/app/api/albums/[id]/selections/route');
+    const { GET } = await import('@/app/api/albums/[id]/editions/route');
+    // Saves to the Album's first derived Edition, or to its Unknown edition
+    // while it has none.
+    const editions = await GET(
+        new Request(`http://localhost/api/albums/${albumId}/editions`),
+        { params: Promise.resolve({ id: albumId }) },
+    );
+    const editionId: string | null = editions.ok
+        ? ((await editions.json()).editions[0]?.id ?? null)
+        : null;
     return PUT(
         new Request(`http://localhost/api/albums/${albumId}/selections`, {
             method: 'PUT',
@@ -38,7 +48,7 @@ async function saveSelection(
                     year: null,
                     credits: [],
                 },
-                selections: formats ? [{ editionId: null, formats }] : [],
+                selections: formats ? [{ editionId, formats }] : [],
                 confirmRemoval: true,
             }),
         }),

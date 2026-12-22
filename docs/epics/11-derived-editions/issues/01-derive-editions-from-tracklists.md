@@ -45,8 +45,9 @@
   edition with no Releases) into the derived Edition. A Copy or wish naming
   a Release follows it; an emptied Edition is kept while referenced and
   removed otherwise.
-- **Saving.** `editionId: null` saves to a new Unknown edition only while the
-  Album has no Editions; afterwards it gets 409 and a reload message.
+- **Saving.** `editionId: null` saves to the Album's Unknown edition,
+  created while the Album has no Editions; an Album with Editions but no
+  Unknown one answers 409 with a reload message.
 - **UI.** Removed: the "Add edition" button, the "New Edition name" input,
   the per-Release Edition select, Edition suggestions, the "Ambiguous match"
   text and the unused named-Editions component. Release cards now say

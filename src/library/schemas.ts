@@ -119,8 +119,8 @@ export const editionSelectionsChangeSchema = z
             .array(
                 z.object({
                     // Null is the Album's Unknown edition, which saving
-                    // creates while the Album has no Editions yet; once it
-                    // has Editions, null is refused.
+                    // creates while the Album has no Editions yet; an Album
+                    // with Editions but no Unknown one refuses null.
                     editionId: z.uuid().nullable(),
                     formats: editionFormatsSchema.nullable(),
                     releaseIds: z.array(z.uuid()).max(500).default([]),
