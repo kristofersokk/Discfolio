@@ -37,7 +37,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | resolved        |
 | [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md) | 09         | resolved        |
 | [11: Derived Editions](11-derived-editions/spec.md)                                                                     | 10         | resolved        |
-| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                     | 11         | ready-for-agent |
+| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                     | 11         | claimed         |
 | [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                               | 12         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some

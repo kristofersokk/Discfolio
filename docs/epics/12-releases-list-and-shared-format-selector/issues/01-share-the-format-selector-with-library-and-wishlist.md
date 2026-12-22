@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately). Epic 11 must be resolved first.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Extract the shared selector from the base-ui tabs control: single choice of All, the known Formats and an optional Unknown; it takes options, selected value, change handler, accessible label and a look variant.
 - [ ] The Releases list and the Library and Wishlist filter both use it; the old Library filter markup and its separate format option list are removed.

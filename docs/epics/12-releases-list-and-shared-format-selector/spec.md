@@ -1,6 +1,6 @@
 # 12: Releases list and shared format selector
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
