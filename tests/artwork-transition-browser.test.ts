@@ -196,8 +196,9 @@ test(
                         wishlistReleaseIds: [],
                         editions: [
                             {
-                                id: album(2).id,
-                                name: null,
+                                id: firstEdition,
+                                kind: 'standard',
+                                name: 'Standard edition',
                                 libraryFormats: ['cd'],
                                 wishlistFormats: null,
                                 libraryCopyCount: 1,
@@ -279,13 +280,13 @@ test(
                 .filter({ hasText: 'Standard' });
             const editionActions = [
                 editionCard.getByRole('button', {
-                    name: /Standard Edition .* Library/u,
+                    name: /Standard edition .* Library/u,
                 }),
                 editionCard.getByRole('button', {
-                    name: /Standard Edition .* Wishlist/u,
+                    name: /Standard edition .* Wishlist/u,
                 }),
                 editionCard.getByRole('button', {
-                    name: 'Standard Edition actions',
+                    name: 'Standard edition actions',
                 }),
             ];
             const boxes = await Promise.all(
@@ -391,7 +392,7 @@ test(
             const dialog = page.locator('.format-dialog');
             await page
                 .getByRole('button', {
-                    name: 'Add Standard Edition to Wishlist',
+                    name: 'Add Standard edition to Wishlist',
                 })
                 .click();
             await dialog.waitFor();
@@ -585,7 +586,7 @@ test(
             );
             await page
                 .getByRole('button', {
-                    name: 'Add Standard Edition to Wishlist',
+                    name: 'Add Standard edition to Wishlist',
                 })
                 .click();
             assert.equal(
@@ -657,13 +658,13 @@ test(
                 .filter({ hasText: 'Standard' });
             for (const action of [
                 narrowCard.getByRole('button', {
-                    name: /Standard Edition .* Library/u,
+                    name: /Standard edition .* Library/u,
                 }),
                 narrowCard.getByRole('button', {
-                    name: /Standard Edition .* Wishlist/u,
+                    name: /Standard edition .* Wishlist/u,
                 }),
                 narrowCard.getByRole('button', {
-                    name: 'Standard Edition actions',
+                    name: 'Standard edition actions',
                 }),
             ]) {
                 const box = await action.boundingBox();
@@ -676,7 +677,7 @@ test(
                 );
             }
             await narrowCard
-                .getByRole('button', { name: 'Standard Edition actions' })
+                .getByRole('button', { name: 'Standard edition actions' })
                 .focus();
             await page.keyboard.press('Enter');
             await page

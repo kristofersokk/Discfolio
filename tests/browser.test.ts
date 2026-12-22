@@ -180,6 +180,11 @@ async function openStandard(
             await activeDialog.waitFor({ state: 'hidden' });
         }
     }
+    // Release discovery derives the Standard edition the dialog offers.
+    await page
+        .getByRole('region', { name: 'Editions', exact: true })
+        .getByRole('heading', { name: 'Standard edition', exact: true })
+        .waitFor();
     await openAlbumActions(page);
     await page
         .getByRole('menuitem', {
@@ -187,7 +192,9 @@ async function openStandard(
         })
         .click();
     await activeDialog.waitFor({ state: 'visible' });
-    const standard = activeDialog.getByLabel('Standard', { exact: true });
+    const standard = activeDialog.getByLabel('Standard edition', {
+        exact: true,
+    });
     if (!(await standard.isChecked())) await standard.check();
     return activeDialog;
 }
@@ -328,7 +335,8 @@ test(
                         editions: [
                             {
                                 id: '10000000-0000-4000-8000-000000000101',
-                                name: null,
+                                kind: 'standard',
+                                name: 'Standard edition',
                                 libraryFormats: ['cd'],
                                 libraryCopyCount: 1,
                                 wishlistFormats: null,
@@ -691,7 +699,7 @@ test(
                 );
                 assert.equal(
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .evaluate(
                             (element) => element === document.activeElement,
                         ),
@@ -984,19 +992,17 @@ test(
                         json: {
                             hasLibrary: library !== null,
                             hasWishlist: wishlist !== null,
-                            editions:
-                                library !== null || wishlist !== null
-                                    ? [
-                                          {
-                                              id: '10000000-0000-4000-8000-000000000102',
-                                              name: null,
-                                              libraryFormats: library,
-                                              libraryCopyCount:
-                                                  library?.length ?? 0,
-                                              wishlistFormats: wishlist,
-                                          },
-                                      ]
-                                    : [],
+                            // The Album's derived Standard edition.
+                            editions: [
+                                {
+                                    id: '10000000-0000-4000-8000-000000000102',
+                                    kind: 'standard',
+                                    name: 'Standard edition',
+                                    libraryFormats: library,
+                                    libraryCopyCount: library?.length ?? 0,
+                                    wishlistFormats: wishlist,
+                                },
+                            ],
                         },
                     });
                 },
@@ -1062,7 +1068,9 @@ test(
                 document.body.style.zoom = '';
             });
             await page.setViewportSize({ width: 1280, height: 900 });
-            await libraryDialog.getByLabel('Standard').check();
+            await libraryDialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await libraryDialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
@@ -1072,7 +1080,7 @@ test(
                 .waitFor();
             assert.equal(
                 await libraryDialog
-                    .getByRole('group', { name: 'Standard' })
+                    .getByRole('group', { name: 'Standard edition' })
                     .getAttribute('aria-describedby'),
                 'edition-selection-error',
             );
@@ -1124,7 +1132,9 @@ test(
                 .getByRole('dialog', { name: 'Wishlist Editions' })
                 .waitFor();
             const wishlistDialog = page.getByRole('dialog');
-            await wishlistDialog.getByLabel('Standard').check();
+            await wishlistDialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
             await wishlistDialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
@@ -1134,7 +1144,7 @@ test(
                 .waitFor();
             assert.equal(
                 await wishlistDialog
-                    .getByRole('group', { name: 'Standard' })
+                    .getByRole('group', { name: 'Standard edition' })
                     .getAttribute('aria-describedby'),
                 'edition-selection-error',
             );
@@ -1295,11 +1305,42 @@ test(
                     twoReleasePages &&
                     Number(url.searchParams.get('offset')) > 0;
                 const releaseId = `00000000-${secondPage ? '0001' : '0000'}-4000-8000-${albumId.slice(-12)}`;
+                // Every Release has the same tracklist, so the Album has a
+                // Standard edition; Unofficial album also has a live Release
+                // with another tracklist, which goes to its Unknown edition.
+                const track = (recording: string) => ({
+                    position: 1,
+                    recording: {
+                        id: `${recording}-0000-4000-8000-${albumId.slice(-12)}`,
+                    },
+                });
+                const liveRelease = albumId === id(9) && !secondPage;
                 response.end(
                     JSON.stringify({
                         'release-count':
-                            failLaterReleasePage || twoReleasePages ? 2 : 1,
+                            (failLaterReleasePage || twoReleasePages ? 2 : 1) +
+                            (liveRelease ? 1 : 0),
                         releases: [
+                            ...(liveRelease
+                                ? [
+                                      {
+                                          id: `00000000-0002-4000-8000-${albumId.slice(-12)}`,
+                                          title: 'Unofficial album (Live)',
+                                          status: 'Official',
+                                          date: '2001-06-04',
+                                          country: 'GB',
+                                          'label-info': [],
+                                          'artist-credit': [],
+                                          'release-group': {},
+                                          media: [
+                                              {
+                                                  format: 'CD',
+                                                  tracks: [track('bbbbbbbb')],
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
                             {
                                 id: releaseId,
                                 title: secondPage
@@ -1318,7 +1359,7 @@ test(
                                     : {
                                           media: [
                                               {
-                                                  tracks: [],
+                                                  tracks: [track('aaaaaaaa')],
                                                   format:
                                                       mediaMode === 'blank'
                                                           ? ' '
@@ -2457,7 +2498,9 @@ test(
                         ),
                     });
                     await openStandard(page, 'Library');
-                    await owned.getByLabel('Standard').check();
+                    await owned
+                        .getByLabel('Standard edition', { exact: true })
+                        .check();
                     await page.setViewportSize({ width: 390, height: 844 });
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
@@ -2547,7 +2590,7 @@ test(
                         true,
                     );
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     page.once('dialog', async (dialog) => {
                         assert.match(
@@ -2568,7 +2611,7 @@ test(
                         true,
                     );
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await (
@@ -2763,7 +2806,7 @@ test(
                     );
 
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await owned
@@ -2777,7 +2820,9 @@ test(
                         .click();
                     await page.getByText('Library selections saved.').waitFor();
                     await openStandard(page, 'Wishlist');
-                    await wish.getByLabel('Standard').uncheck();
+                    await wish
+                        .getByLabel('Standard edition', { exact: true })
+                        .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await wish
                         .getByRole('button', { name: 'Save selections' })
@@ -2801,7 +2846,7 @@ test(
                         .waitFor();
                     await openStandard(page, 'Library');
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await owned
@@ -2817,13 +2862,17 @@ test(
                         );
                         await dialog.dismiss();
                     });
-                    await wish.getByLabel('Standard').uncheck();
+                    await wish
+                        .getByLabel('Standard edition', { exact: true })
+                        .uncheck();
                     await wish
                         .getByRole('button', { name: 'Save selections' })
                         .click();
                     await page.reload();
                     await openStandard(page, 'Wishlist');
-                    await wish.getByLabel('Standard').uncheck();
+                    await wish
+                        .getByLabel('Standard edition', { exact: true })
+                        .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await wish
                         .getByRole('button', { name: 'Save selections' })
@@ -2851,7 +2900,7 @@ test(
                     await openStandard(page, 'Library');
                     assert.equal(
                         await owned
-                            .getByLabel('Remove Standard from Wishlist')
+                            .getByLabel('Remove Standard edition from Wishlist')
                             .count(),
                         0,
                     );
@@ -2867,7 +2916,7 @@ test(
                     await openStandard(page, 'Library');
                     await owned.getByLabel('CD', { exact: true }).check();
                     const removeWish = owned.getByLabel(
-                        'Remove Standard from Wishlist',
+                        'Remove Standard edition from Wishlist',
                     );
                     assert.equal(await removeWish.isChecked(), false);
                     for (const width of [390, 768, 1280]) {
@@ -2894,7 +2943,9 @@ test(
                         ),
                         true,
                     );
-                    await owned.getByLabel('Standard', { exact: true }).focus();
+                    await owned
+                        .getByLabel('Standard edition', { exact: true })
+                        .focus();
                     await page.keyboard.press('Tab');
                     assert.equal(
                         await removeWish.evaluate(
@@ -2931,7 +2982,7 @@ test(
                         .getByText('Not in your Wishlist')
                         .waitFor({ state: 'attached' });
                     await owned
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await owned
@@ -2941,23 +2992,23 @@ test(
                 },
             );
             await t.test(
-                'named edition wish removal is optional and edition-specific',
+                'Edition wish removal is optional and edition-specific',
                 async () => {
                     await page.goto(`${base}/albums/${id(9)}`);
                     await visible(page, 'heading', 'Unofficial album');
                     const dialog = page.getByRole('dialog');
                     await openStandard(page, 'Wishlist');
                     await dialog.getByLabel('Digital').check();
-                    for (const name of ['Deluxe', 'Live']) {
-                        await dialog.getByLabel('New Edition name').fill(name);
-                        await dialog
-                            .getByRole('button', { name: 'Add named Edition' })
-                            .click();
-                        await dialog
-                            .getByRole('group', { name })
-                            .getByLabel('CD', { exact: true })
-                            .check();
-                    }
+                    const standard = dialog.getByRole('group', {
+                        name: 'Standard edition',
+                    });
+                    const unknown = dialog.getByRole('group', {
+                        name: 'Unknown edition',
+                    });
+                    await dialog
+                        .getByLabel('Unknown edition', { exact: true })
+                        .check();
+                    await unknown.getByLabel('CD', { exact: true }).check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
@@ -2966,20 +3017,20 @@ test(
                     await page
                         .getByRole('menuitem', { name: 'Manage Library' })
                         .click();
-                    const deluxe = dialog.getByRole('group', {
-                        name: 'Deluxe',
-                    });
-                    const live = dialog.getByRole('group', { name: 'Live' });
-                    await deluxe.getByLabel('Deluxe', { exact: true }).check();
-                    await deluxe.getByLabel('Vinyl/LP').check();
-                    await deluxe
-                        .getByLabel('Remove Deluxe from Wishlist')
+                    await dialog
+                        .getByLabel('Unknown edition', { exact: true })
                         .check();
-                    await live.getByLabel('Live', { exact: true }).check();
-                    await live.getByLabel('Digital').check();
+                    await unknown.getByLabel('Vinyl/LP').check();
+                    await unknown
+                        .getByLabel('Remove Unknown edition from Wishlist')
+                        .check();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .check();
+                    await standard.getByLabel('Digital').check();
                     assert.equal(
-                        await live
-                            .getByLabel('Remove Live from Wishlist')
+                        await standard
+                            .getByLabel('Remove Standard edition from Wishlist')
                             .isChecked(),
                         false,
                     );
@@ -2991,28 +3042,18 @@ test(
                     await visible(page, 'heading', 'Unofficial album');
                     await openStandard(page, 'Wishlist');
                     assert.equal(
-                        await deluxe
-                            .getByLabel('Deluxe', { exact: true })
+                        await dialog
+                            .getByLabel('Unknown edition', { exact: true })
                             .isChecked(),
                         false,
                     );
                     assert.equal(
-                        await live
-                            .getByLabel('CD', { exact: true })
-                            .isChecked(),
-                        true,
-                    );
-                    assert.equal(
-                        await dialog
-                            .getByRole('group', { name: 'Standard' })
-                            .getByLabel('Digital')
-                            .isChecked(),
+                        await standard.getByLabel('Digital').isChecked(),
                         true,
                     );
                     await dialog
-                        .getByLabel('Standard', { exact: true })
+                        .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    await live.getByLabel('Live', { exact: true }).uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
@@ -3022,10 +3063,12 @@ test(
                     await page
                         .getByRole('menuitem', { name: 'Manage Library' })
                         .click();
-                    await deluxe
-                        .getByLabel('Deluxe', { exact: true })
+                    await dialog
+                        .getByLabel('Unknown edition', { exact: true })
                         .uncheck();
-                    await live.getByLabel('Live', { exact: true }).uncheck();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .uncheck();
                     page.once('dialog', (dialog) => dialog.accept());
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
@@ -3041,9 +3084,11 @@ test(
                     await visible(page, 'heading', 'Unofficial album');
                     let dialog = await openEditionSelections(page, 'Wishlist');
                     const standardWish = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
-                    await dialog.getByLabel('Standard').check();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .check();
                     await standardWish.getByLabel('Digital').check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
@@ -3052,28 +3097,29 @@ test(
 
                     dialog = await openEditionSelections(page, 'Wishlist');
                     await dialog
-                        .getByLabel('New Edition name')
-                        .fill('Atomic Edition');
-                    await dialog
-                        .getByRole('button', { name: 'Add named Edition' })
-                        .click();
-                    const deluxeWish = dialog.getByRole('group', {
-                        name: 'Atomic Edition',
+                        .getByLabel('Unknown edition', { exact: true })
+                        .check();
+                    const unknownWish = dialog.getByRole('group', {
+                        name: 'Unknown edition',
                     });
-                    await deluxeWish.getByLabel('CD', { exact: true }).check();
+                    await unknownWish.getByLabel('CD', { exact: true }).check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
                     await dialog.waitFor({ state: 'hidden' });
 
                     dialog = await openEditionSelections(page, 'Library');
-                    const atomicOwned = dialog.getByRole('group', {
-                        name: 'Atomic Edition',
+                    const unknownOwned = dialog.getByRole('group', {
+                        name: 'Unknown edition',
                     });
-                    await dialog.getByLabel('Atomic Edition').check();
-                    await atomicOwned.getByLabel('CD', { exact: true }).check();
-                    await atomicOwned
-                        .getByLabel('Remove Atomic Edition from Wishlist')
+                    await dialog
+                        .getByLabel('Unknown edition', { exact: true })
+                        .check();
+                    await unknownOwned
+                        .getByLabel('CD', { exact: true })
+                        .check();
+                    await unknownOwned
+                        .getByLabel('Remove Unknown edition from Wishlist')
                         .check();
                     const selectionsRoute =
                         '**/api/albums/' + albumId + '/selections';
@@ -3122,7 +3168,7 @@ test(
                         library.find(
                             (item: { id: string; editionName?: string }) =>
                                 item.id === albumId &&
-                                item.editionName === 'Atomic Edition',
+                                item.editionName === 'Unknown edition',
                         ).formats,
                         ['cd'],
                     );
@@ -3133,7 +3179,7 @@ test(
                         wishlist.some(
                             (item: { id: string; editionName?: string }) =>
                                 item.id === albumId &&
-                                item.editionName === 'Atomic Edition',
+                                item.editionName === 'Unknown edition',
                         ),
                         false,
                     );
@@ -3147,12 +3193,14 @@ test(
                     await visible(page, 'heading', 'Unofficial album');
                     let dialog = await openEditionSelections(page, 'Library');
                     const standard = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
-                    await dialog.getByLabel('Standard').check();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .check();
                     await standard.getByLabel('CD', { exact: true }).check();
                     await standard
-                        .getByLabel('Remove Standard from Wishlist')
+                        .getByLabel('Remove Standard edition from Wishlist')
                         .check();
                     const selectionsRoute =
                         '**/api/albums/' + albumId + '/selections';
@@ -3188,101 +3236,57 @@ test(
                     dialog = await openStandard(page, 'Library');
                     assert.equal(
                         await dialog
-                            .getByRole('group', { name: 'Standard' })
+                            .getByRole('group', { name: 'Standard edition' })
                             .getByLabel('CD', { exact: true })
                             .isChecked(),
                         true,
                     );
                     assert.equal(
                         await dialog
-                            .getByLabel('Remove Standard from Wishlist')
+                            .getByLabel('Remove Standard edition from Wishlist')
                             .count(),
                         0,
                     );
                     dialog = await openEditionSelections(page, 'Wishlist');
                     assert.equal(
-                        await dialog.getByLabel('Standard').isChecked(),
+                        await dialog
+                            .getByLabel('Standard edition', { exact: true })
+                            .isChecked(),
                         false,
                     );
                     await dialog.getByRole('button', { name: 'Close' }).click();
                 },
             );
             await t.test(
-                'named Editions can be selected before any release is associated',
+                'Editions are derived and cannot be created by hand',
                 async () => {
-                    const albumId = id(1);
-                    await page.goto(base + '/albums/' + albumId);
+                    await page.goto(base + '/albums/' + id(1));
                     await visible(page, 'heading', 'Kid A');
-                    const existing = await (
-                        await page.request.get(base + '/api/wishlist')
-                    ).json();
+                    const editions = page.getByRole('region', {
+                        name: 'Editions',
+                        exact: true,
+                    });
+                    await editions
+                        .getByRole('heading', {
+                            name: 'Standard edition',
+                            exact: true,
+                        })
+                        .waitFor();
                     assert.equal(
-                        existing.some(
-                            (item: { id: string }) => item.id === albumId,
-                        ),
-                        false,
+                        await editions
+                            .getByRole('button', { name: 'Add edition' })
+                            .count(),
+                        0,
                     );
                     const dialog = await openEditionSelections(
                         page,
                         'Wishlist',
                     );
-                    await dialog
-                        .getByLabel('New Edition name')
-                        .fill('Personal edition');
-                    await dialog
-                        .getByRole('button', { name: 'Add named Edition' })
-                        .click();
                     assert.equal(
-                        await dialog
-                            .getByRole('group', {
-                                name: 'Personal edition',
-                            })
-                            .count(),
-                        1,
+                        await dialog.getByLabel('New Edition name').count(),
+                        0,
                     );
-                    assert.equal(
-                        await dialog
-                            .getByRole('group', { name: 'Personal edition' })
-                            .getByText('Choose exact Releases', { exact: true })
-                            .count(),
-                        1,
-                    );
-                    assert.equal(
-                        (
-                            await (
-                                await page.request.get(base + '/api/wishlist')
-                            ).json()
-                        ).some((item: { id: string }) => item.id === albumId),
-                        false,
-                    );
-                    await dialog
-                        .getByRole('button', { name: 'Save selections' })
-                        .click();
-                    await dialog.waitFor({ state: 'hidden' });
-                    const saved = await (
-                        await page.request.get(base + '/api/wishlist')
-                    ).json();
-                    const personal = saved.find(
-                        (item: { id: string; editionName?: string }) =>
-                            item.id === albumId &&
-                            item.editionName === 'Personal edition',
-                    );
-                    assert.ok(personal);
-                    assert.deepEqual(personal.formats, []);
-                    await page.reload();
-                    const reopened = await openEditionSelections(
-                        page,
-                        'Wishlist',
-                    );
-                    assert.equal(
-                        await reopened
-                            .getByLabel('Personal edition')
-                            .isChecked(),
-                        true,
-                    );
-                    await reopened
-                        .getByRole('button', { name: 'Close' })
-                        .click();
+                    await dialog.getByRole('button', { name: 'Close' }).click();
                 },
             );
             await t.test(
@@ -3318,7 +3322,7 @@ test(
                 },
             );
             await t.test(
-                'refresh is explicit and preserves collector corrections',
+                'refresh is explicit and keeps wishes on their derived Edition',
                 async () => {
                     const albumId = id(11);
                     assert.equal(
@@ -3333,7 +3337,7 @@ test(
                     await visible(page, 'heading', 'Refresh album');
                     let dialog = await openStandard(page, 'Wishlist');
                     const standardWish = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
                     await standardWish.getByLabel('Digital').check();
                     await dialog
@@ -3355,24 +3359,17 @@ test(
                             ),
                         'auto',
                     );
-                    await Promise.all([
-                        page.waitForResponse(
-                            (response) =>
-                                response
-                                    .url()
-                                    .endsWith(
-                                        '/albums/' + albumId + '/editions',
-                                    ) &&
-                                response.request().method() === 'POST' &&
-                                response.ok(),
-                        ),
-                        releases
-                            .getByLabel('Edition')
-                            .selectOption({ label: 'Unclassified' }),
-                    ]);
+                    await releases
+                        .getByText('Edition: Standard edition', { exact: true })
+                        .waitFor();
                     assert.equal(
-                        await releases.getByLabel('Edition').inputValue(),
-                        'unclassified',
+                        await releases
+                            .getByRole('combobox', {
+                                name: 'Edition',
+                                exact: true,
+                            })
+                            .count(),
+                        0,
                     );
                     const artworkUrl =
                         base + '/api/albums/' + albumId + '/artwork';
@@ -3406,10 +3403,9 @@ test(
                     await releases
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
-                    assert.equal(
-                        await releases.getByLabel('Edition').inputValue(),
-                        'unclassified',
-                    );
+                    await releases
+                        .getByText('Edition: Standard edition', { exact: true })
+                        .waitFor();
                     assert.deepEqual(
                         await (await page.request.get(artworkUrl)).body(),
                         pixel,
@@ -3481,7 +3477,7 @@ test(
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(
                         await dialog
-                            .getByRole('group', { name: 'Standard' })
+                            .getByRole('group', { name: 'Standard edition' })
                             .getByLabel('Digital')
                             .isChecked(),
                         true,
@@ -3565,7 +3561,7 @@ test(
                         .waitFor();
                     let dialog = await openStandard(page, 'Wishlist');
                     const standardWish = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
                     await standardWish
                         .getByLabel('Cassette', { exact: true })
@@ -3586,7 +3582,7 @@ test(
                     dialog = await openStandard(page, 'Wishlist');
                     assert.equal(
                         await dialog
-                            .getByRole('group', { name: 'Standard' })
+                            .getByRole('group', { name: 'Standard edition' })
                             .getByRole('checkbox', {
                                 name: 'Cassette',
                                 exact: true,
@@ -3641,7 +3637,7 @@ test(
                     );
                     let dialog = await openStandard(page, 'Wishlist');
                     const standardWish = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
                     await standardWish
                         .getByLabel('Cassette', { exact: true })
@@ -3670,7 +3666,7 @@ test(
                     );
                     dialog = await openStandard(page, 'Wishlist');
                     const reloadedWish = dialog.getByRole('group', {
-                        name: 'Standard',
+                        name: 'Standard edition',
                     });
                     assert.equal(
                         await reloadedWish
@@ -3710,7 +3706,9 @@ test(
                     await page.goto(base + '/albums/' + albumId);
                     await visible(page, 'heading', 'Live album');
                     let dialog = await openEditionSelections(page, 'Wishlist');
-                    await dialog.getByLabel('Standard').check();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .check();
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
@@ -3748,7 +3746,9 @@ test(
                         pixel,
                     );
                     dialog = await openEditionSelections(page, 'Wishlist');
-                    await dialog.getByLabel('Standard').uncheck();
+                    await dialog
+                        .getByLabel('Standard edition', { exact: true })
+                        .uncheck();
                     page.once('dialog', (confirmation) =>
                         confirmation.accept(),
                     );

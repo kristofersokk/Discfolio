@@ -11,6 +11,11 @@ Edition. The album page and the collection editors then list two Editions
 named "Standard edition", one of them with no Releases. The same can happen
 with two Unknown Editions.
 
+A related case: a selection saved before Release discovery has derived any
+Edition goes to the Unknown edition, as the dialog offers only that. When
+discovery then derives a Standard edition, the Copy or wish stays in the
+Unknown edition, which now has no Releases, beside the new Standard edition.
+
 **Blocked by:** None.
 
 **Status:** needs-triage
