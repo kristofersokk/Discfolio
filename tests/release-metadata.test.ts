@@ -702,3 +702,135 @@ test('a Release without identification details has them unknown', async (t) => {
         assert.equal((cd.metadataSources as Json)[field], undefined, field);
     }
 });
+
+test('a dropped Release still counts towards the next Release page offset', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const catalog = await withCatalog(t, () => ({
+        'release-count': 3,
+        'release-offset': 0,
+        releases: [hopeRelease(marigoldVinyl), null],
+    }));
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal((await response.json()).nextOffset, 2);
+});
+
+test('a Release with a dropped disc has unknown discs, track counts, fingerprint and formats', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const vinyl = hopeRelease(marigoldVinyl);
+    vinyl.media = [null, ...(vinyl.media as Json[])];
+    const catalog = await withCatalog(t, () => browse([vinyl]));
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal((await response.json()).incomplete, true);
+    const stored = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.equal(stored.discs, null);
+    assert.equal(stored.trackCount, null);
+    assert.equal(stored.mediaKnown, false);
+    assert.equal(stored.vinylCount, null);
+    assert.equal(stored.lpCount, null);
+    assert.equal((await catalog.fingerprints()).get(marigoldVinyl), null);
+});
+
+test('a disc with a dropped track has an unknown track count and the Release no total or fingerprint', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const cd = hopeRelease(hopeCd);
+    const [medium] = cd.media as Json[];
+    assert.ok(medium);
+    medium.tracks = [...(medium.tracks as Json[]), null];
+    const withDataTrack = hopeRelease(marigoldVinyl);
+    const [side] = withDataTrack.media as Json[];
+    assert.ok(side);
+    side['data-tracks'] = ['not a track'];
+    const catalog = await withCatalog(t, () => browse([cd, withDataTrack]));
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const releases = await cachedReleases(catalog);
+    const storedCd = byId(releases, hopeCd);
+    assert.deepEqual(storedCd.discs, [
+        { position: 1, format: 'CD', title: null, trackCount: null },
+    ]);
+    assert.equal(storedCd.trackCount, null);
+    assert.equal(storedCd.mediaKnown, true);
+    const storedVinyl = byId(releases, marigoldVinyl);
+    assert.equal((storedVinyl.discs as Json[])[0]?.trackCount, null);
+    assert.equal((storedVinyl.discs as Json[])[1]?.trackCount, 9);
+    assert.equal(storedVinyl.trackCount, null);
+    const fingerprints = await catalog.fingerprints();
+    assert.equal(fingerprints.get(hopeCd), null);
+    assert.equal(fingerprints.get(marigoldVinyl), null);
+});
+
+test('a refresh with a dropped disc or track keeps the stored discs, track counts, fingerprint and vinyl count', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    let releases: Json[] = [hopeRelease(marigoldVinyl)];
+    const catalog = await withCatalog(t, () => browse(releases));
+    await changeLibrary(catalog.albumId, { mode: 'add', formats: ['vinyl'] });
+    await refreshReleases(catalog.albumId);
+    const before = byId(await cachedReleases(catalog), marigoldVinyl);
+    assert.equal(before.trackCount, 17);
+    assert.equal(before.vinylCount, 2);
+    const fingerprintBefore = (await catalog.fingerprints()).get(marigoldVinyl);
+    assert.ok(fingerprintBefore);
+
+    const withDroppedDisc = hopeRelease(marigoldVinyl);
+    withDroppedDisc.media = [...(withDroppedDisc.media as Json[]), null];
+    const withDroppedTrack = hopeRelease(marigoldVinyl);
+    const [side] = withDroppedTrack.media as Json[];
+    assert.ok(side);
+    side.tracks = [null, ...(side.tracks as Json[]).slice(1)];
+    for (const [name, release] of [
+        ['disc', withDroppedDisc],
+        ['track', withDroppedTrack],
+    ] as const) {
+        releases = [release];
+        await refreshReleases(catalog.albumId);
+        const after = byId(await cachedReleases(catalog), marigoldVinyl);
+        assert.deepEqual(after.discs, before.discs, name);
+        assert.equal(after.trackCount, 17, name);
+        assert.equal(after.vinylCount, 2, name);
+        assert.equal(after.mediaKnown, true, name);
+        assert.deepEqual(
+            (await catalog.fingerprints()).get(marigoldVinyl),
+            fingerprintBefore,
+            name,
+        );
+    }
+});
+
+test('a disc whose pregap or data tracks were dropped has an unknown track count and the Release no fingerprint', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const invalid = { position: 0, recording: { id: 'not an MBID' } };
+    const cd = hopeRelease(hopeCd);
+    const [medium] = cd.media as Json[];
+    assert.ok(medium);
+    medium.pregap = invalid;
+    const vinyl = hopeRelease(marigoldVinyl);
+    const [side] = vinyl.media as Json[];
+    assert.ok(side);
+    side['data-tracks'] = [invalid];
+    const catalog = await withCatalog(t, () => browse([cd, vinyl]));
+    const response = await PUT(
+        new Request(catalog.url, { method: 'PUT' }),
+        catalog.context,
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+    const releases = await cachedReleases(catalog);
+    assert.equal((byId(releases, hopeCd).discs as Json[])[0]?.trackCount, null);
+    assert.equal(
+        (byId(releases, marigoldVinyl).discs as Json[])[0]?.trackCount,
+        null,
+    );
+    const fingerprints = await catalog.fingerprints();
+    assert.equal(fingerprints.get(hopeCd), null);
+    assert.equal(fingerprints.get(marigoldVinyl), null);
+});

@@ -45,19 +45,78 @@ function droppable(data: unknown, path: Path): Path | null {
     return null;
 }
 
-function drop(data: unknown, paths: Path[]): void {
+/** What parsing dropped from the lists and objects of a response. */
+type Dropped = {
+    /** How many items each list lost. */
+    items: Map<readonly unknown[], number>;
+    /** Which properties each object lost. */
+    properties: Map<object, Set<string>>;
+};
+
+const droppedItems = new WeakMap<readonly unknown[], number>();
+const droppedProperties = new WeakMap<object, ReadonlySet<string>>();
+const none: ReadonlySet<string> = new Set();
+
+/**
+ * How many items MusicBrainz sent in a list of a parsed response, counting
+ * the invalid items that parsing dropped. Use it for paging offsets and to
+ * tell a complete list from one that lost items.
+ */
+export function receivedCount(list: readonly unknown[]): number {
+    return list.length + (droppedItems.get(list) ?? 0);
+}
+
+/**
+ * The properties of an object in a parsed response that MusicBrainz sent but
+ * parsing dropped as invalid.
+ */
+export function droppedFields(value: object): ReadonlySet<string> {
+    return droppedProperties.get(value) ?? none;
+}
+
+/** Records what `source` lost on the matching values of `output`. */
+function carryDropped(
+    source: unknown,
+    output: unknown,
+    dropped: Dropped,
+): void {
+    if (Array.isArray(source) && Array.isArray(output)) {
+        const count = dropped.items.get(source);
+        if (count !== undefined) droppedItems.set(output, count);
+        source.forEach((item, index) =>
+            carryDropped(item, output[index], dropped),
+        );
+    } else if (isRecord(source) && isRecord(output)) {
+        const keys = dropped.properties.get(source);
+        if (keys !== undefined) droppedProperties.set(output, keys);
+        for (const key of Object.keys(output))
+            carryDropped(source[key], output[key], dropped);
+    }
+}
+
+function drop(data: unknown, paths: Path[], dropped: Dropped): void {
     const items = new Map<unknown[], Set<number>>();
     for (const path of paths) {
         const parent = valueAt(data, path.slice(0, -1));
         const key = path.at(-1);
         if (Array.isArray(parent) && typeof key === 'number')
             items.set(parent, (items.get(parent) ?? new Set()).add(key));
-        else if (isRecord(parent) && typeof key === 'string')
+        else if (isRecord(parent) && typeof key === 'string') {
             delete parent[key];
+            dropped.properties.set(
+                parent,
+                (dropped.properties.get(parent) ?? new Set()).add(key),
+            );
+        }
     }
-    for (const [array, indexes] of items)
+    for (const [array, indexes] of items) {
+        dropped.items.set(
+            array,
+            (dropped.items.get(array) ?? 0) + indexes.size,
+        );
         for (const index of [...indexes].sort((a, b) => b - a))
             array.splice(index, 1);
+    }
 }
 
 /**
@@ -65,7 +124,7 @@ function drop(data: unknown, paths: Path[]): void {
  * schema. An invalid value or list item, or an incomplete object, is dropped
  * and logged, so that an optional field becomes unknown; once a dropped
  * value leaves a required field missing at the top level, the response is
- * invalid.
+ * invalid. `receivedCount` and `droppedFields` tell what was dropped.
  */
 export function parseMusicBrainzResponse<S extends z.ZodType>(
     schema: S,
@@ -73,10 +132,15 @@ export function parseMusicBrainzResponse<S extends z.ZodType>(
     label: string,
 ): MusicBrainzParseResult<z.output<S>> {
     const data: unknown = structuredClone(response);
+    const dropped: Dropped = { items: new Map(), properties: new Map() };
     for (;;) {
         const result = schema.safeParse(data);
-        if (result.success) return { success: true, data: result.data };
-        const dropped: Path[] = [];
+        if (result.success) {
+            if (dropped.items.size > 0 || dropped.properties.size > 0)
+                carryDropped(data, result.data, dropped);
+            return { success: true, data: result.data };
+        }
+        const paths: Path[] = [];
         for (const issue of result.error.issues) {
             const path = droppable(data, issue.path);
             const problem = `${describe(issue.path)}: ${issue.message}`;
@@ -87,8 +151,8 @@ export function parseMusicBrainzResponse<S extends z.ZodType>(
             console.warn(
                 `Ignored ${describe(path)} in MusicBrainz ${label}: ${problem}`,
             );
-            dropped.push(path);
+            paths.push(path);
         }
-        drop(data, dropped);
+        drop(data, paths, dropped);
     }
 }

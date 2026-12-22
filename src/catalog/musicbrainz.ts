@@ -18,7 +18,11 @@ import {
     zSearchReleaseGroupsResponse,
     zTrack,
 } from './musicbrainz-schemas.gen.ts';
-import { parseMusicBrainzResponse } from './musicbrainz-response.ts';
+import {
+    droppedFields,
+    parseMusicBrainzResponse,
+    receivedCount,
+} from './musicbrainz-response.ts';
 import {
     albumMetadataFields,
     metadataProvenance,
@@ -541,8 +545,10 @@ function mediumDetails(
         if (size) sizes.add(size);
         if (lpCountForMedium !== null) lpCount += lpCountForMedium;
     }
+    // A disc dropped as invalid had no known format.
     const mediaKnown =
         media.length > 0 &&
+        receivedCount(media) === media.length &&
         media.every(
             (medium) =>
                 typeof medium.format === 'string' &&
@@ -597,8 +603,9 @@ const releaseBrowse = {
 } satisfies MusicBrainzRequest<z.ZodType>;
 
 /**
- * Discs and tracks as MusicBrainz lists them. A Release without media has
- * unknown discs; a disc without tracks has an unknown track count, and then
+ * Discs and tracks as MusicBrainz lists them. A Release without media, or
+ * with a disc dropped as invalid, has unknown discs; a disc without tracks,
+ * or with a track dropped as invalid, has an unknown track count, and then
  * the Release has no total and no fingerprint.
  */
 export function tracklistDetails(
@@ -611,33 +618,43 @@ export function tracklistDetails(
     trackCount: number | null;
     tracklistFingerprint: string[] | null;
 } {
-    if (media.length === 0)
+    if (media.length === 0 || receivedCount(media) > media.length)
         return { discs: null, trackCount: null, tracklistFingerprint: null };
     // A hidden pregap track and data tracks are listed apart from the others.
-    const tracklists = media.map((medium) => [
-        ...(medium.pregap ? [medium.pregap] : []),
-        ...medium.tracks,
-        ...(medium['data-tracks'] ?? []),
-    ]);
-    const discs = media.map((medium, index) => {
-        const tracks = tracklists[index]?.length ?? 0;
-        return {
-            position: medium.position ?? null,
-            format: medium.format?.trim() || null,
-            title: medium.title?.trim() || null,
-            trackCount: tracks > 0 ? tracks : null,
-        };
+    // A tracklist is unknown when it is empty or lost a track, a pregap or
+    // data tracks.
+    const tracklists = media.map((medium) => {
+        const dataTracks = medium['data-tracks'] ?? [];
+        const tracks = [
+            ...(medium.pregap ? [medium.pregap] : []),
+            ...medium.tracks,
+            ...dataTracks,
+        ];
+        const lost = droppedFields(medium);
+        const dropped =
+            lost.has('pregap') ||
+            lost.has('data-tracks') ||
+            receivedCount(medium.tracks) > medium.tracks.length ||
+            receivedCount(dataTracks) > dataTracks.length;
+        return tracks.length > 0 && !dropped ? tracks : null;
     });
-    const complete = tracklists.every((tracks) => tracks.length > 0);
+    const discs = media.map((medium, index) => ({
+        position: medium.position ?? null,
+        format: medium.format?.trim() || null,
+        title: medium.title?.trim() || null,
+        trackCount: tracklists[index]?.length ?? null,
+    }));
+    const known = tracklists.filter((tracks) => tracks !== null);
+    const complete = known.length === tracklists.length;
     return {
         discs,
         trackCount: complete
-            ? tracklists.reduce((total, tracks) => total + tracks.length, 0)
+            ? known.reduce((total, tracks) => total + tracks.length, 0)
             : null,
         tracklistFingerprint: complete
             ? [
                   ...new Set(
-                      tracklists.flatMap((tracks) =>
+                      known.flatMap((tracks) =>
                           tracks.map((track) => track.recording.id),
                       ),
                   ),
@@ -708,7 +725,8 @@ export async function browseReleases(
         releaseBrowse,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
-    if (data.releases.length === 0 && offset < data['release-count'])
+    const received = receivedCount(data.releases);
+    if (received === 0 && offset < data['release-count'])
         throw new CatalogError(
             'MusicBrainz returned an incomplete release page. Please retry.',
             502,
@@ -757,13 +775,10 @@ export async function browseReleases(
             ),
         });
     }
-    const next = offset + data.releases.length;
+    const next = offset + received;
     return {
         releases,
-        nextOffset:
-            data.releases.length > 0 && next < data['release-count']
-                ? next
-                : null,
+        nextOffset: received > 0 && next < data['release-count'] ? next : null,
     };
 }
 
@@ -849,12 +864,13 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
         }),
         artistSearch,
     );
-    if (data.artists.length === 0 && offset < data.count)
+    const received = receivedCount(data.artists);
+    if (received === 0 && offset < data.count)
         throw new CatalogError(artistSearch.invalid, 502);
-    const next = offset + data.artists.length;
+    const next = offset + received;
     return {
         artists: data.artists.map(artist),
-        nextOffset: next < data.count && data.artists.length > 0 ? next : null,
+        nextOffset: next < data.count && received > 0 ? next : null,
     };
 }
 
@@ -939,11 +955,13 @@ export async function browseReleaseEligibilityPage(
         releaseEligibilityBrowse,
         bounded ? REFRESH_REQUEST_BUDGET : undefined,
     );
-    if (data.releases.length === 0 && offset < data['release-count'])
+    const received = receivedCount(data.releases);
+    if (received === 0 && offset < data['release-count'])
         throw new CatalogError(releaseEligibilityBrowse.invalid, 502);
     let eligible = false;
     let sawPseudo = false;
-    let unknown = data.releases.length === 0;
+    // A dropped Release may be the one that makes the Album eligible.
+    let unknown = received === 0 || received > data.releases.length;
     for (const release of data.releases) {
         if (!release.status?.trim()) {
             unknown = true;
@@ -952,7 +970,7 @@ export async function browseReleaseEligibilityPage(
         if (release.status !== 'Pseudo-Release') eligible = true;
         else sawPseudo = true;
     }
-    const next = offset + data.releases.length;
+    const next = offset + received;
     return {
         eligible,
         sawPseudo,
@@ -1053,7 +1071,8 @@ async function browseArtistReleaseEvidence(
             }),
             artistReleaseBrowse,
         );
-        if (data.releases.length === 0 && requestOffset < data['release-count'])
+        const received = receivedCount(data.releases);
+        if (received === 0 && requestOffset < data['release-count'])
             throw new CatalogError(artistReleaseBrowse.invalid, 502);
 
         for (const release of data.releases) {
@@ -1066,7 +1085,7 @@ async function browseArtistReleaseEvidence(
                 evidence.eligibleIds.add(groupId);
         }
 
-        evidence.nextOffset = requestOffset + data.releases.length;
+        evidence.nextOffset = requestOffset + received;
         evidence.total = data['release-count'];
     })();
     evidence.inFlight = pending;
@@ -1114,7 +1133,8 @@ export async function browseDiscography(
         discographyBrowse,
     );
     const groups = data['release-groups'];
-    if (groups.length === 0 && offset < data['release-group-count'])
+    const received = receivedCount(groups);
+    if (received === 0 && offset < data['release-group-count'])
         throw new CatalogError(discographyBrowse.invalid, 502);
     const hasAlbumGroups = groups.some(
         (group) => group['primary-type'] === 'Album',
@@ -1168,16 +1188,14 @@ export async function browseDiscography(
         if (!hasArtistCredit) continue;
         albums.push({ ...album, credits });
     }
-    const next = offset + groups.length;
+    const next = offset + received;
     return {
         albums,
         ineligibleIds,
         pseudoOnlyIds,
         eligibleIds,
         nextOffset:
-            next < data['release-group-count'] && groups.length > 0
-                ? next
-                : null,
+            next < data['release-group-count'] && received > 0 ? next : null,
         total: data['release-group-count'],
     };
 }
@@ -1221,7 +1239,8 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
         albumSearch,
     );
     const groups = data['release-groups'];
-    if (groups.length === 0 && search.offset < data.count) {
+    const received = receivedCount(groups);
+    if (received === 0 && search.offset < data.count) {
         throw new CatalogError(
             'MusicBrainz returned an incomplete search page. Please retry.',
             502,
@@ -1234,9 +1253,9 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
         albums.push(album);
     }
 
-    const next = search.offset + groups.length;
+    const next = search.offset + received;
     return {
         albums,
-        nextOffset: groups.length > 0 && next < data.count ? next : null,
+        nextOffset: received > 0 && next < data.count ? next : null,
     };
 }
