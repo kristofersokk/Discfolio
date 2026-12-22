@@ -298,6 +298,32 @@ test(
                 heading.y < artwork.y + artwork.height,
                 'the name sits beside the artwork, not below it',
             );
+            // The name and Formats line line up with the visible circle of
+            // the Library icon below them, not with its button box.
+            const iconGlyphLeft = await standardCard
+                .locator('.edition-actions .collection-icon-shape')
+                .first()
+                .evaluate((shape) => {
+                    const svg = shape.closest('svg');
+                    if (!svg) throw new Error('The icon has no SVG.');
+                    const scale = svg.getBoundingClientRect().width / 24;
+                    const stroke = Number.parseFloat(
+                        getComputedStyle(shape).strokeWidth,
+                    );
+                    return (
+                        shape.getBoundingClientRect().left -
+                        (stroke / 2) * scale
+                    );
+                });
+            const formatsLine = await standardCard
+                .locator('p', { hasText: 'Formats:' })
+                .boundingBox();
+            assert.ok(formatsLine);
+            for (const left of [heading.x, formatsLine.x])
+                assert.ok(
+                    Math.abs(left - iconGlyphLeft) <= 2,
+                    `text at ${left} lines up with the icon at ${iconGlyphLeft}`,
+                );
             // A Release card names its Edition in its first detail chip,
             // dashed for the Unknown edition.
             const editionChip = (card: typeof deluxeOnlyCard) =>

@@ -999,6 +999,15 @@ h2 {
     .edition-cards .edition-actions {
         grid-column: 2;
     }
+    /* The name and Formats line start where the Library icon's circle
+       does: half the button's spare width, plus the circle's inset in its
+       24-unit icon (radius 8.5 and half of the 1.8 stroke). */
+    .edition-cards .edition-card-text {
+        padding-left: calc(
+            (2.75rem - 1.35rem) / 2 + 1.35rem * (12 - 8.5 - 0.9) / 24
+        );
+        padding-top: 0.6rem;
+    }
 }
 .release-card-heading {
     gap: 0.25rem 0.5rem;

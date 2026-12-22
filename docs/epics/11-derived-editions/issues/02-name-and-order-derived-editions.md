@@ -80,6 +80,10 @@
   with artwork of up to 4.5rem on the left (smaller on the narrowest
   screens and at 200% zoom) and the name, Formats line and actions on
   the right; desktop is unchanged. A browser test checks the row at 390px.
+  In a third round the user asked for the text to line up with the icons
+  and sit lower: the name and Formats line now start at the left edge of
+  the Library icon's visible circle (a browser test checks they are within
+  2px at 390px), with more space above the name.
 - **Glossary.** Adds **Expanded edition**.
 - **Demo.** Full Circle has its real tracklists, so its CD is the Standard
   edition and "Full Circle (Deluxe)" a Deluxe edition. Its real second

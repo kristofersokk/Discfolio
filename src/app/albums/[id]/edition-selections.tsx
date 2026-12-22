@@ -780,7 +780,7 @@ export function EditionSelections({
                                     edition={item.editionId ?? undefined}
                                     revision={releaseRevision}
                                 />
-                                <div className='flex flex-col gap-1'>
+                                <div className='edition-card-text flex flex-col gap-1'>
                                     <h3>{item.name}</h3>
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
