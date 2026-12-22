@@ -1673,7 +1673,7 @@ export function EditionSelections({
                                     className='button'
                                     disabled={busy || statusUnknown}
                                 >
-                                    {busy ? 'Saving...' : 'Save selections'}
+                                    {busy ? 'Saving…' : 'Save selections'}
                                 </button>
                                 <button
                                     type='button'

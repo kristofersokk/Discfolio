@@ -15,13 +15,10 @@ import {
     useState,
 } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import {
-    editionsResponseSchema,
-    formatLabels,
-    type Edition,
-} from '@/library/schemas';
+import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
+import { editionFormatsText } from './edition-labels';
 
 type Corrections = {
     editions: Edition[];
@@ -169,14 +166,8 @@ function errorMessage(caught: unknown, fallback: string): string {
     return caught instanceof Error ? caught.message : fallback;
 }
 
-function formatsText(edition: Edition): string {
-    return edition.formats.length
-        ? edition.formats.map((format) => formatLabels[format]).join(' · ')
-        : 'No Releases';
-}
-
-/** The Edition a Release is in, and the Editions it can move to. */
-function releaseEditions(editions: Edition[], releaseId: string) {
+/** The Edition a Release is in, and whether the collector moved it there. */
+function editionOfRelease(editions: Edition[], releaseId: string) {
     const current = editions.find((edition) =>
         edition.releaseIds.includes(releaseId),
     );
@@ -184,6 +175,42 @@ function releaseEditions(editions: Edition[], releaseId: string) {
         current,
         moved: current?.movedReleaseIds.includes(releaseId) ?? false,
     };
+}
+
+/**
+ * A menu item that sends one correction, such as undoing a move. A failure
+ * goes to `onError`, so the card can show it beside itself; `onDone`
+ * follows a success.
+ */
+function CorrectionMenuItem({
+    label,
+    children,
+    correct,
+    failure,
+    onError,
+    onDone,
+}: {
+    label: string;
+    children: ReactNode;
+    correct: () => Promise<void>;
+    failure: string;
+    onError: (message: string) => void;
+    onDone?: () => void;
+}) {
+    return (
+        <Menu.Item
+            className='collection-menu-item'
+            aria-label={label}
+            onClick={() => {
+                onError('');
+                void correct().then(onDone, (caught: unknown) =>
+                    onError(errorMessage(caught, failure)),
+                );
+            }}
+        >
+            {children}
+        </Menu.Item>
+    );
 }
 
 /**
@@ -202,7 +229,7 @@ export function ReleaseMoveMenuItems({
     onError: (message: string) => void;
 }) {
     const { editions, move } = useCorrections();
-    const { current, moved } = releaseEditions(editions, releaseId);
+    const { current, moved } = editionOfRelease(editions, releaseId);
     return (
         <>
             <Menu.Item
@@ -214,30 +241,87 @@ export function ReleaseMoveMenuItems({
                 Move to Edition…
             </Menu.Item>
             {moved && (
-                <Menu.Item
-                    className='collection-menu-item'
-                    onClick={() => {
-                        onError('');
-                        void move(releaseId, null).catch((caught: unknown) =>
-                            onError(
-                                errorMessage(
-                                    caught,
-                                    `The move of ${title} could not be undone. Please retry.`,
-                                ),
-                            ),
-                        );
-                    }}
-                    aria-label={`Undo move of ${title} to ${current?.name ?? 'this Edition'}`}
+                <CorrectionMenuItem
+                    label={`Undo move of ${title} to ${current?.name ?? 'this Edition'}`}
+                    correct={() => move(releaseId, null)}
+                    failure={`The move of ${title} could not be undone. Please retry.`}
+                    onError={onError}
                 >
                     Undo move
-                </Menu.Item>
+                </CorrectionMenuItem>
             )}
         </>
     );
 }
 
-/** The radio value of the "New Edition…" option. */
-const newOption = 'new-edition';
+/**
+ * A correction dialog's submit state: `submit` runs the correction and
+ * closes the dialog, or keeps it open with the failure as `error`.
+ */
+function useDialogSubmit(close: () => void) {
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    async function submit(
+        correct: () => Promise<void>,
+        failure: string,
+    ): Promise<boolean> {
+        setBusy(true);
+        setError('');
+        try {
+            await correct();
+            close();
+            return true;
+        } catch (caught) {
+            setError(errorMessage(caught, failure));
+            return false;
+        } finally {
+            setBusy(false);
+        }
+    }
+    return { error, setError, busy, submit };
+}
+
+/** A correction dialog's error alert, submit button and Cancel. */
+function DialogFooter({
+    error,
+    errorId,
+    busy,
+    busyLabel,
+    submitLabel,
+}: {
+    error: string;
+    errorId: string;
+    busy: boolean;
+    busyLabel: string;
+    submitLabel: string;
+}) {
+    return (
+        <>
+            {error && (
+                <p id={errorId} className='mt-2' role='alert'>
+                    {error}
+                </p>
+            )}
+            <div className='dialog-actions'>
+                <button type='submit' className='button' disabled={busy}>
+                    {busy ? busyLabel : submitLabel}
+                </button>
+                <Dialog.Close
+                    className='button secondary-button'
+                    disabled={busy}
+                >
+                    Cancel
+                </Dialog.Close>
+            </div>
+        </>
+    );
+}
+
+/** Where the Move dialog puts the Release: an Edition, or a new one it makes. */
+type MoveTarget = { kind: 'edition'; editionId: string } | { kind: 'new' };
+
+/** The "New Edition…" option's value. */
+const newEditionTarget: MoveTarget = { kind: 'new' };
 
 const radioRow =
     'flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5';
@@ -263,16 +347,39 @@ export function MoveReleaseDialog({
     finalFocus: () => HTMLElement | null;
 }) {
     const { editions, move, makeEdition } = useCorrections();
-    const { current } = releaseEditions(editions, releaseId);
-    const [target, setTarget] = useState<string>(current?.id ?? '');
+    const { current } = editionOfRelease(editions, releaseId);
+    const currentTarget = (): MoveTarget | null =>
+        current ? { kind: 'edition', editionId: current.id } : null;
+    const [target, setTarget] = useState<MoveTarget | null>(currentTarget);
     const [newName, setNewName] = useState('');
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(false);
+    const { error, setError, busy, submit } = useDialogSubmit(() =>
+        onOpenChange(false),
+    );
+    // Radio values compare by identity, so each Edition has one option
+    // value per list of Editions, and the selected one is looked up there.
+    const options = useMemo(
+        () =>
+            editions.map(
+                (edition): { edition: Edition; value: MoveTarget } => ({
+                    edition,
+                    value: { kind: 'edition', editionId: edition.id },
+                }),
+            ),
+        [editions],
+    );
+    const selected =
+        target?.kind === 'new'
+            ? newEditionTarget
+            : (options.find(
+                  ({ edition }) =>
+                      target?.kind === 'edition' &&
+                      edition.id === target.editionId,
+              )?.value ?? null);
     const nameInput = useRef<HTMLInputElement>(null);
     const errorId = useId();
     const labelId = useId();
     const nameId = useId();
-    const creating = target === newOption;
+    const creating = target?.kind === 'new';
     // Choosing "New Edition…" by click or Space moves focus to its name
     // field; arrowing through the options, which also selects, does not, so
     // a keyboard user can still arrow back.
@@ -283,36 +390,38 @@ export function MoveReleaseDialog({
         if (creating && focusName.current) nameInput.current?.focus();
         focusName.current = false;
     }, [creating]);
-    async function submit(event: FormEvent) {
+    async function onSubmit(event: FormEvent) {
         event.preventDefault();
-        if (creating && !newName.trim()) {
-            setError('Enter a name for the new Edition.');
-            nameInput.current?.focus();
+        if (target?.kind === 'new') {
+            if (!newName.trim()) {
+                setError('Enter a name for the new Edition.');
+                nameInput.current?.focus();
+                return;
+            }
+            if (
+                !(await submit(
+                    () => makeEdition(releaseId, newName),
+                    'The Release could not be moved.',
+                ))
+            )
+                nameInput.current?.focus();
             return;
         }
-        if (!creating && (!target || target === current?.id)) {
+        if (!target || target.editionId === current?.id) {
             setError('Choose another Edition.');
             return;
         }
-        setBusy(true);
-        setError('');
-        try {
-            if (creating) await makeEdition(releaseId, newName);
-            else await move(releaseId, target);
-            onOpenChange(false);
-        } catch (caught) {
-            setError(errorMessage(caught, 'The Release could not be moved.'));
-            if (creating) nameInput.current?.focus();
-        } finally {
-            setBusy(false);
-        }
+        await submit(
+            () => move(releaseId, target.editionId),
+            'The Release could not be moved.',
+        );
     }
     return (
         <Dialog.Root
             open={open}
             onOpenChange={(next) => {
                 if (next) {
-                    setTarget(current?.id ?? '');
+                    setTarget(currentTarget());
                     setNewName('');
                     setError('');
                 }
@@ -331,7 +440,7 @@ export function MoveReleaseDialog({
                         new one. The move is kept when the catalog is refreshed,
                         and you can undo it from the Release&apos;s menu.
                     </Dialog.Description>
-                    <form onSubmit={(event) => void submit(event)}>
+                    <form onSubmit={(event) => void onSubmit(event)}>
                         <fieldset className='dialog-group'>
                             <legend
                                 id={labelId}
@@ -339,13 +448,13 @@ export function MoveReleaseDialog({
                             >
                                 Edition
                             </legend>
-                            <RadioGroup
+                            <RadioGroup<MoveTarget | null>
                                 aria-labelledby={labelId}
                                 aria-describedby={
                                     error && !creating ? errorId : undefined
                                 }
                                 className='dialog-group-body flex flex-col gap-0.5'
-                                value={target}
+                                value={selected}
                                 onKeyDownCapture={(event) => {
                                     arrowed.current =
                                         event.key.startsWith('Arrow');
@@ -354,21 +463,20 @@ export function MoveReleaseDialog({
                                     arrowed.current = false;
                                 }}
                                 onValueChange={(value) => {
-                                    setTarget(
-                                        typeof value === 'string' ? value : '',
-                                    );
+                                    setTarget(value);
                                     setError('');
                                     focusName.current =
-                                        value === newOption && !arrowed.current;
+                                        value?.kind === 'new' &&
+                                        !arrowed.current;
                                 }}
                             >
-                                {editions.map((edition) => (
+                                {options.map(({ edition, value }) => (
                                     <label
                                         key={edition.id}
                                         className={`${radioRow} has-[[data-checked]]:bg-brand/15`}
                                     >
                                         <Radio.Root
-                                            value={edition.id}
+                                            value={value}
                                             className={radioClass}
                                         >
                                             <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
@@ -384,7 +492,9 @@ export function MoveReleaseDialog({
                                                 )}
                                             </span>
                                             <span className='muted'>
-                                                {formatsText(edition)}
+                                                {editionFormatsText(
+                                                    edition.formats,
+                                                )}
                                             </span>
                                         </span>
                                     </label>
@@ -392,7 +502,7 @@ export function MoveReleaseDialog({
                                 <div className='flex flex-col rounded-md has-[[data-checked]]:bg-brand/15'>
                                     <label className={radioRow}>
                                         <Radio.Root
-                                            value={newOption}
+                                            value={newEditionTarget}
                                             className={radioClass}
                                         >
                                             <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
@@ -438,30 +548,17 @@ export function MoveReleaseDialog({
                                 </div>
                             </RadioGroup>
                         </fieldset>
-                        {error && (
-                            <p id={errorId} className='mt-2' role='alert'>
-                                {error}
-                            </p>
-                        )}
-                        <div className='dialog-actions'>
-                            <button
-                                type='submit'
-                                className='button'
-                                disabled={busy}
-                            >
-                                {busy
-                                    ? 'Moving...'
-                                    : creating
-                                      ? 'Make Edition and move'
-                                      : 'Move Release'}
-                            </button>
-                            <Dialog.Close
-                                className='button secondary-button'
-                                disabled={busy}
-                            >
-                                Cancel
-                            </Dialog.Close>
-                        </div>
+                        <DialogFooter
+                            error={error}
+                            errorId={errorId}
+                            busy={busy}
+                            busyLabel='Moving…'
+                            submitLabel={
+                                creating
+                                    ? 'Make Edition and move'
+                                    : 'Move Release'
+                            }
+                        />
                     </form>
                 </Dialog.Popup>
             </Dialog.Portal>
@@ -485,25 +582,15 @@ export function DeleteEditionMenuItem({
 }) {
     const { deleteEdition } = useCorrections();
     return (
-        <Menu.Item
-            className='collection-menu-item'
-            aria-label={`Delete ${edition.name}`}
-            onClick={() => {
-                onError('');
-                void deleteEdition(edition.id).then(
-                    onDeleted,
-                    (caught: unknown) =>
-                        onError(
-                            errorMessage(
-                                caught,
-                                `${edition.name} could not be deleted. Please retry.`,
-                            ),
-                        ),
-                );
-            }}
+        <CorrectionMenuItem
+            label={`Delete ${edition.name}`}
+            correct={() => deleteEdition(edition.id)}
+            failure={`${edition.name} could not be deleted. Please retry.`}
+            onError={onError}
+            onDone={onDeleted}
         >
             Delete
-        </Menu.Item>
+        </CorrectionMenuItem>
     );
 }
 
@@ -533,23 +620,14 @@ export function EditionRenameMenuItems({
                 Rename…
             </Menu.Item>
             {renamed && (
-                <Menu.Item
-                    className='collection-menu-item'
-                    onClick={() => {
-                        onError('');
-                        void rename(edition.id, null).catch((caught: unknown) =>
-                            onError(
-                                errorMessage(
-                                    caught,
-                                    `The rename of ${edition.name} could not be undone. Please retry.`,
-                                ),
-                            ),
-                        );
-                    }}
-                    aria-label={`Restore the derived name of ${edition.name}, ${edition.derivedName}`}
+                <CorrectionMenuItem
+                    label={`Restore the derived name of ${edition.name}, ${edition.derivedName}`}
+                    correct={() => rename(edition.id, null)}
+                    failure={`The rename of ${edition.name} could not be undone. Please retry.`}
+                    onError={onError}
                 >
                     Restore name
-                </Menu.Item>
+                </CorrectionMenuItem>
             )}
         </>
     );
@@ -572,27 +650,23 @@ export function RenameEditionDialog({
 }) {
     const { rename } = useCorrections();
     const [name, setName] = useState(edition.name);
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(false);
+    const { error, setError, busy, submit } = useDialogSubmit(() =>
+        onOpenChange(false),
+    );
     const inputId = useId();
+    const labelId = useId();
     const errorId = useId();
     const hintId = useId();
-    async function submit(event: FormEvent) {
+    async function onSubmit(event: FormEvent) {
         event.preventDefault();
         if (!name.trim()) {
             setError('Enter a name for the Edition.');
             return;
         }
-        setBusy(true);
-        setError('');
-        try {
-            await rename(edition.id, name);
-            onOpenChange(false);
-        } catch (caught) {
-            setError(errorMessage(caught, 'The Edition could not be renamed.'));
-        } finally {
-            setBusy(false);
-        }
+        await submit(
+            () => rename(edition.id, name),
+            'The Edition could not be renamed.',
+        );
     }
     return (
         <Dialog.Root
@@ -612,9 +686,14 @@ export function RenameEditionDialog({
                     finalFocus={finalFocus}
                 >
                     <Dialog.Title>Rename {edition.name}</Dialog.Title>
-                    <form onSubmit={(event) => void submit(event)}>
-                        <div className='dialog-group'>
+                    <form onSubmit={(event) => void onSubmit(event)}>
+                        <div
+                            role='group'
+                            aria-labelledby={labelId}
+                            className='dialog-group'
+                        >
                             <label
+                                id={labelId}
                                 htmlFor={inputId}
                                 className='dialog-group-heading'
                             >
@@ -641,26 +720,13 @@ export function RenameEditionDialog({
                                 </p>
                             </div>
                         </div>
-                        {error && (
-                            <p id={errorId} className='mt-2' role='alert'>
-                                {error}
-                            </p>
-                        )}
-                        <div className='dialog-actions'>
-                            <button
-                                type='submit'
-                                className='button'
-                                disabled={busy}
-                            >
-                                {busy ? 'Saving...' : 'Save name'}
-                            </button>
-                            <Dialog.Close
-                                className='button secondary-button'
-                                disabled={busy}
-                            >
-                                Cancel
-                            </Dialog.Close>
-                        </div>
+                        <DialogFooter
+                            error={error}
+                            errorId={errorId}
+                            busy={busy}
+                            busyLabel='Saving…'
+                            submitLabel='Save name'
+                        />
                     </form>
                 </Dialog.Popup>
             </Dialog.Portal>

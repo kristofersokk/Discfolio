@@ -108,6 +108,22 @@
   field's name says what it names, and a card's rename and delete errors
   no longer hide each other. A later derived name matching a
   collector-made name is added to follow-up 10.
+- **Epic review.** Fixed: a new named or Expanded group no longer takes
+  and renames an emptied Unknown edition that a Copy or wish keeps (see
+  01's and 02's Answers). Kept and documented in `deriveEditions`: a
+  derived Edition that holds only Releases moved into it has no group of
+  its own, so its derived name, kind and track count stay those of the
+  group it last held; deriving them from the moved Releases would let
+  corrections drive derivation, against the identity rule above, and a
+  later group of its kind and name takes it again. The correction routes
+  share one helper (`src/app/api/albums/[id]/edition-correction-route.ts`)
+  that parses the body first, then the path IDs ("Invalid Album ID.",
+  "Invalid Release ID.", "Invalid Edition ID."), and maps `LibraryError`s.
+  The dialogs share their submit state and footer, the undo, restore and
+  delete menu items one component, and the Move dialog's choice is a
+  `MoveTarget` union rather than a sentinel radio value. The Rename
+  dialog's field is a labelled group, and busy labels end in "…". The
+  visuals are unchanged.
 - **Follow-ups:** [09](./09-keep-a-rename-when-its-edition-is-removed.md),
   [10](./10-tell-apart-a-derived-name-that-matches-a-rename.md),
   [11](./11-count-tracks-not-recordings-in-edition-names.md),
