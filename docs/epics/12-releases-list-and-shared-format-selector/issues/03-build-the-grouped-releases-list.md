@@ -10,6 +10,7 @@
 
 - [ ] Implement the variant recorded in ticket 02; delete all throwaway code.
 - [ ] Release item contents stay as built in epics 10 and 11; only the list and item styling change.
+- [ ] No thin-bordered item sits inside a thin-bordered container, in Edition groups or the list.
 - [ ] Edition groups are collapsible and keyboard-accessible.
 - [ ] Browser tests: Releases appear under their Edition headers; the format selector filters the grouped list and search and sort still work with it; the empty-filter message names the filter.
 - [ ] Demo-mode screenshots at desktop and mobile widths recorded in the Answer.

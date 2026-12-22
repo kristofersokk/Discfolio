@@ -64,6 +64,12 @@ screenshots.
   specs 10 and 11 built them: the disambiguation badge, the detail chips with
   the Edition chip first, the metadata lines and the Release "⋯" menu with its
   move and undo actions. Nothing moves into or out of the metadata table.
+- No nested thin borders: a bordered item must never sit inside a bordered
+  container, as the Release cards do inside the bordered list box today. Each
+  level separates its content by one means only, for example a container with
+  dividers between plain rows, or borderless surfaces on the page, or
+  bordered cards without an outer box. The user dislikes the frame within a
+  frame. The same holds for the Edition groups and their items.
 - Each row shows whether the Release is owned or wanted, and offers actions to
   add it to the Library or Wishlist. Moving a Release to another Edition stays
   in the Release menu, where spec 11 put it.

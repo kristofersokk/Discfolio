@@ -7,6 +7,8 @@
   every later ticket follow the rule.
 - The list redesign restyles the list and each Release item only; item
   contents stay as epics 10 and 11 built them (user decision, 2026-12-22).
+- No nested thin borders: no bordered item inside a bordered container (user
+  decision, 2026-12-22).
 - Ticket 02 runs design rounds with the user until they have no further
   suggestions, per the visual design rule in the conventions.
 
