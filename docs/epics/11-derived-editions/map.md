@@ -36,3 +36,5 @@
 | [06: Choose how a Release card names its Edition](./issues/06-choose-how-a-release-card-names-its-edition.md)                       | None       | resolved     |
 | [07: Tell apart Editions with the same name and track count](./issues/07-tell-apart-editions-with-the-same-name-and-track-count.md) | None       | resolved     |
 | [08: Show the Packaging "None" as no packaging](./issues/08-show-packaging-none-as-no-packaging.md)                                 | None       | needs-triage |
+| [09: Keep a rename when its Edition is removed](./issues/09-keep-a-rename-when-its-edition-is-removed.md)                           | None       | needs-triage |
+| [10: Tell apart a derived name that matches a rename](./issues/10-tell-apart-a-derived-name-that-matches-a-rename.md)               | None       | needs-triage |

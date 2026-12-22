@@ -17,18 +17,14 @@ import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
 import { EditionSelections } from './edition-selections';
 import { useToasts } from '@/app/toasts';
-import type { CorrectionView } from './correction-view';
 import { EditionCorrections } from './edition-corrections';
 
 export function AlbumDetail({
     id,
     returnTo,
-    correctionView = 'a',
 }: {
     id: string;
     returnTo: string;
-    /** TEMPORARY (ticket 11/03): which correction candidate to show. */
-    correctionView?: CorrectionView;
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
@@ -247,7 +243,6 @@ export function AlbumDetail({
             {album ? (
                 <EditionCorrections
                     albumId={id}
-                    view={correctionView}
                     editions={editions}
                     onEditions={corrected}
                 >

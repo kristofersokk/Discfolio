@@ -22,12 +22,7 @@ import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { EditionFormatLine } from './edition-labels';
 import {
-    CorrectedBadge,
-    EditEditionsNotice,
-    EditEditionsToggle,
-    EditionNameField,
     EditionRenameMenuItems,
-    InlineEditionName,
     RenameEditionDialog,
     useCorrections,
 } from './edition-corrections';
@@ -162,6 +157,9 @@ export function EditionSelections({
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
     const corrections = useCorrections();
     const [renaming, setRenaming] = useState<string | null>(null);
+    const [renameErrors, setRenameErrors] = useState<Record<string, string>>(
+        {},
+    );
     const renamingEdition = corrections.editions.find(
         (edition) => edition.id === renaming,
     );
@@ -765,13 +763,7 @@ export function EditionSelections({
             >
                 <div className='edition-section-heading'>
                     <h2>Editions</h2>
-                    {/* TEMPORARY (ticket 11/03): candidate C's mode. */}
-                    {corrections.view === 'c' &&
-                        corrections.editions.length > 0 && (
-                            <EditEditionsToggle />
-                        )}
                 </div>
-                {corrections.view === 'c' && <EditEditionsNotice />}
                 {renamingEdition && (
                     <RenameEditionDialog
                         edition={renamingEdition}
@@ -822,38 +814,29 @@ export function EditionSelections({
                                     revision={releaseRevision}
                                 />
                                 <div className='edition-card-text flex flex-col gap-1'>
-                                    {correctable && corrections.view === 'b' ? (
-                                        <InlineEditionName
-                                            edition={correctable}
-                                        />
-                                    ) : correctable &&
-                                      corrections.view === 'c' &&
-                                      corrections.editing ? (
-                                        <EditionNameField
-                                            edition={correctable}
-                                        />
-                                    ) : (
-                                        <h3>{item.name}</h3>
-                                    )}
-                                    {renamed && corrections.view === 'a' && (
+                                    <h3>{item.name}</h3>
+                                    {renamed && (
                                         <p className='m-0 text-sm text-muted-foreground'>
-                                            Renamed by you · derived name:{' '}
+                                            <span aria-hidden='true'>
+                                                Renamed by you · derived
+                                                name:{' '}
+                                            </span>
+                                            <span className='sr-only'>
+                                                Renamed by you. Derived
+                                                name:{' '}
+                                            </span>
                                             {selected.derivedName}
                                         </p>
                                     )}
-                                    {renamed &&
-                                        corrections.view === 'c' &&
-                                        !corrections.editing && (
-                                            <span
-                                                className='self-start'
-                                                title={`Derived name: ${selected.derivedName}`}
-                                            >
-                                                <CorrectedBadge label='Renamed' />
-                                            </span>
-                                        )}
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
+                                    {item.editionId &&
+                                        renameErrors[item.editionId] && (
+                                            <p className='m-0' role='alert'>
+                                                {renameErrors[item.editionId]}
+                                            </p>
+                                        )}
                                 </div>
                                 <div className='edition-actions'>
                                     {(['library', 'wishlist'] as const).map(
@@ -906,7 +889,13 @@ export function EditionSelections({
                                                     values: {
                                                         Name: {
                                                             'locally-inferred':
+                                                                selected?.derivedName ??
                                                                 item.name,
+                                                            ...(renamed
+                                                                ? {
+                                                                      user: item.name,
+                                                                  }
+                                                                : {}),
                                                         },
                                                         ...(releaseFormats.length
                                                             ? {
@@ -944,17 +933,23 @@ export function EditionSelections({
                                         >
                                             View metadata
                                         </Menu.Item>
-                                        {correctable &&
-                                            corrections.view === 'a' && (
-                                                <EditionRenameMenuItems
-                                                    edition={correctable}
-                                                    onOpenDialog={() =>
-                                                        setRenaming(
-                                                            correctable.id,
-                                                        )
-                                                    }
-                                                />
-                                            )}
+                                        {correctable && (
+                                            <EditionRenameMenuItems
+                                                edition={correctable}
+                                                onOpenDialog={() =>
+                                                    setRenaming(correctable.id)
+                                                }
+                                                onError={(message) =>
+                                                    setRenameErrors(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [correctable.id]:
+                                                                message,
+                                                        }),
+                                                    )
+                                                }
+                                            />
+                                        )}
                                         <Menu.Item
                                             className='collection-menu-item'
                                             disabled={

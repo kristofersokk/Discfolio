@@ -18,8 +18,8 @@ export function EditionFormatLine({ formats }: { formats: OwnedFormat[] }) {
 
 /**
  * The Edition of a Release as the first chip of its details, in the brand
- * color; dashed for the Unknown edition. `moved` (TEMPORARY candidate A of
- * ticket 11/03) says the collector moved the Release there.
+ * color; dashed for the Unknown edition. `moved` says the collector moved
+ * the Release there (ADR 0002).
  */
 export function ReleaseEditionChip({
     edition,
@@ -54,9 +54,12 @@ export function ReleaseEditionChip({
             <span className='sr-only'>Edition: </span>
             {edition.name}
             {moved && (
-                <span className='text-xs opacity-80'>
-                    · moved<span className='sr-only'> by you</span>
-                </span>
+                <>
+                    <span aria-hidden='true' className='text-xs opacity-80'>
+                        · moved
+                    </span>
+                    <span className='sr-only'>, moved here by you</span>
+                </>
             )}
         </li>
     );

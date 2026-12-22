@@ -366,7 +366,6 @@ test(
                 .waitFor();
             assert.deepEqual(
                 await page.getByRole('menuitem').allTextContents(),
-                // TEMPORARY (ticket 11/03): candidate A adds the move item.
                 ['Move to another Edition…', 'View metadata'],
             );
             await page.keyboard.press('Escape');
@@ -524,7 +523,6 @@ test(
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
             assert.deepEqual(
                 await releaseMenu.getByRole('menuitem').allTextContents(),
-                // TEMPORARY (ticket 11/03): candidate A adds the move item.
                 [
                     'Move to another Edition…',
                     'View metadata',
