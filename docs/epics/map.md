@@ -63,3 +63,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [10/11: Keep the Release actions menu beside long titles on phones](10-generated-musicbrainz-schemas-and-release-metadata/issues/11-keep-the-release-actions-menu-beside-long-titles.md) | needs-triage |
 | [10/12: Treat other dropped list items as incomplete](10-generated-musicbrainz-schemas-and-release-metadata/issues/12-treat-other-dropped-list-items-as-incomplete.md)                   | needs-triage |
 | [11/05: Tell apart an emptied Edition that a Copy or wish keeps](11-derived-editions/issues/05-tell-apart-a-kept-emptied-edition.md)                                                     | needs-triage |
+| [12/05: Remove nested thin borders elsewhere in the app](12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md)                                  | needs-triage |
