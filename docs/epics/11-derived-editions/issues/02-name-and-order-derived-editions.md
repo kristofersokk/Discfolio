@@ -43,7 +43,10 @@
   cards still show ISO codes such as JP. My own choice, not the user's:
   when neither country nor date differs, the Editions after the first in
   earliest-Release order are numbered, as "Expanded edition 2 (+1 track)".
-  A name that is already unique is kept unchanged.
+  A name that is already unique is kept unchanged. Found in review and left as is: with
+  three or more same-named Editions, the country is used only when every
+  country differs, so JP, GB and GB fall through to dates; and `Intl` names
+  historical MusicBrainz codes loosely (DD reads "Germany").
 - **Standard tie-break.** The demo's Full Circle showed that a same-day CD
   and "Full Circle (Deluxe)" tie on date and size. Between groups of the
   same size, the one without a keyword wins, then the one with fewer

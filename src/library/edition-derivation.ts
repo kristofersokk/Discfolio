@@ -126,7 +126,11 @@ function renderName({ base, number, details }: NameParts): string {
     return `${base}${number ? ` ${number}` : ''}${details.length ? ` (${details.join(', ')})` : ''}`;
 }
 
-/** Orders Releases by date, undated ones last, then by ID. */
+/**
+ * Orders Releases by date, undated ones last, then by ID. Dates compare at
+ * the precision they share, and on a tie a year-only "2019" comes before
+ * "2019-05-03".
+ */
 function compareReleaseDates(a: Release, b: Release): number {
     return (
         (a.date ? 0 : 1) - (b.date ? 0 : 1) ||
@@ -149,8 +153,8 @@ function collisions(
     return [...byName.values()].filter((items) => items.length > 1);
 }
 
-/** Tells same-named Editions apart by the first value that differs. */
-function distinct(values: (string | null)[]): boolean {
+/** Whether every value is known and no two are the same. */
+function allKnownAndDifferent(values: (string | null)[]): boolean {
     return (
         values.every((value) => value !== null) &&
         new Set(values).size === values.length
@@ -168,6 +172,7 @@ function disambiguate(named: { group: Group; parts: NameParts }[]): void {
         for (const { group, parts } of items)
             if (group.kind === 'named')
                 parts.details.push(tracksLabel(group.trackCount ?? 0));
+    // Names can still match after the track counts, so look again.
     for (const items of collisions(named)) {
         const earliest = items.map(({ group }) =>
             earliestRelease(group.releases),
@@ -176,11 +181,11 @@ function disambiguate(named: { group: Group; parts: NameParts }[]): void {
             countryName(release.country ?? null),
         );
         const dates = earliest.map((release) => release.date ?? null);
-        if (distinct(countries))
+        if (allKnownAndDifferent(countries))
             items.forEach(({ parts }, index) =>
                 parts.details.push(countries[index]!),
             );
-        else if (distinct(dates))
+        else if (allKnownAndDifferent(dates))
             items.forEach(({ parts }, index) =>
                 parts.details.push(dates[index]!),
             );

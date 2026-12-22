@@ -69,11 +69,14 @@ Creating and assigning Editions by hand goes away.
        Anniversary, Remastered. The most specific keyword wins (Super Deluxe over
        Deluxe). Keywords are kept in one list that is easy to extend.
     3. A group whose recordings include all of the Standard edition's, with no
-       keyword, is "Expanded edition (+N tracks)".
+       keyword, is "Expanded edition (+N tracks)", or "(+1 track)" for one.
     4. Otherwise the group is the Unknown edition. All such groups and all
        Releases without a fingerprint share a single Unknown edition per Album.
     5. Two groups that end up with the same name are told apart by their track
-       counts, for example "Deluxe edition (18 tracks)".
+       counts, for example "Deluxe edition (18 tracks)". Groups whose names
+       still match get the country of their earliest Release when those all
+       differ, else its date, else a number, for example
+       "Expanded edition (+1 track, Japan)" (follow-up 07).
 - Stable identity: after deriving, match each new group to the stored Edition
   it shares the most member Releases with, and keep that Edition's identity.
   A group with no overlap creates a new Edition. A stored Edition left with no

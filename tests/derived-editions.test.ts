@@ -1023,3 +1023,29 @@ test('a unique name gets no country or date', async (t) => {
         ['Standard edition', 'Deluxe edition', 'Expanded edition (+1 track)'],
     );
 });
+
+test('Deluxe editions with the same track count are told apart by the date of their earliest Release', async (t) => {
+    const deluxe = (id: string, bonus: string, date: string) => ({
+        ...bonusRelease(id, bonus, { country: 'GB', date }),
+        disambiguation: 'Deluxe',
+    });
+    const first = '00000000-0000-4000-8000-000000000520';
+    const later = '00000000-0000-4000-8000-000000000530';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        deluxe(later, 'fe00', '2027-05-03'),
+        deluxe(first, 'ff00', '2026-05-03'),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name, releaseIds }) => [
+            name,
+            releaseIds,
+        ]),
+        [
+            ['Standard edition', [cd]],
+            ['Deluxe edition (18 tracks, 2026-05-03)', [first]],
+            ['Deluxe edition (18 tracks, 2027-05-03)', [later]],
+        ],
+    );
+});
