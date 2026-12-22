@@ -8,12 +8,17 @@
   so there is never a period with two ways Editions come about.
 - Corrections (03) and demo data (04) both need naming (02) and can run in
   parallel.
+- [01's Answer](./issues/01-derive-editions-from-tracklists.md#answer): the
+  Edition model, when derivation runs, and how a group without shared
+  Releases keeps one Edition per kind.
 
 ## Issue order
 
 | Ticket                                                                                                           | Blocked by | Status          |
 | ---------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Derive Editions from tracklists, replacing manual Editions](./issues/01-derive-editions-from-tracklists.md) | None       | claimed         |
+| [01: Derive Editions from tracklists, replacing manual Editions](./issues/01-derive-editions-from-tracklists.md) | None       | resolved        |
 | [02: Name and order derived Editions](./issues/02-name-and-order-derived-editions.md)                            | 01         | ready-for-agent |
 | [03: Correct derived Editions: move a Release, rename an Edition, undo](./issues/03-correct-derived-editions.md) | 02         | ready-for-agent |
 | [04: Show derived Editions in demo mode](./issues/04-show-derived-editions-in-demo-mode.md)                      | 02         | ready-for-agent |
+| [05: Tell apart an emptied Edition that a Copy or wish keeps](./issues/05-tell-apart-a-kept-emptied-edition.md)  | None       | needs-triage    |
+| [06: Choose how a Release card names its Edition](./issues/06-choose-how-a-release-card-names-its-edition.md)    | None       | needs-triage    |
