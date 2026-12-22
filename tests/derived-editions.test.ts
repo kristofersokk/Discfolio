@@ -420,7 +420,7 @@ test('a Copy naming a Release follows the Release to its new Edition', async (t)
     await catalog.refresh();
     const editions = await catalog.editions();
     assert.equal(editionOf(editions, digital).id, standard.id);
-    assert.equal(editionOf(editions, cd).name, 'Expanded edition (+1 tracks)');
+    assert.equal(editionOf(editions, cd).name, 'Expanded edition (+1 track)');
     const selections = await catalog.selections();
     assert.deepEqual(selections.libraryReleaseIds, [cd]);
     assert.deepEqual(
@@ -667,7 +667,7 @@ test('a deluxe CD with extra tracks and "Deluxe" in its disambiguation is a Delu
     );
 });
 
-test('a Japanese CD with one bonus track and no keyword is "Expanded edition (+1 tracks)"', async (t) => {
+test('a Japanese CD with one bonus track and no keyword is "Expanded edition (+1 track)"', async (t) => {
     const japanese = '00000000-0000-4000-8000-0000000000a2';
     const catalog = await withCatalog(t, [
         ...hopeReleases.releases.map((release) => structuredClone(release)),
@@ -686,7 +686,7 @@ test('a Japanese CD with one bonus track and no keyword is "Expanded edition (+1
     await catalog.discover();
     const edition = editionOf(await catalog.editions(), japanese);
     assert.equal(edition.kind, 'expanded');
-    assert.equal(edition.name, 'Expanded edition (+1 tracks)');
+    assert.equal(edition.name, 'Expanded edition (+1 track)');
     assert.deepEqual(edition.formats, ['cd']);
 });
 
@@ -782,7 +782,7 @@ test('Editions are ordered Standard, named, Expanded by track count, then Unknow
         'Anniversary edition',
         'Deluxe edition (20 tracks)',
         'Deluxe edition (25 tracks)',
-        'Expanded edition (+1 tracks)',
+        'Expanded edition (+1 track)',
         'Expanded edition (+3 tracks)',
         'Unknown edition',
     ];
@@ -917,5 +917,109 @@ test('a new named group does not take an emptied Edition of another name that a 
             [true, 'Anniversary edition', 0],
             [false, 'Deluxe edition', 1],
         ],
+    );
+});
+
+/** An Expanded Release: the Standard recordings and one bonus track. */
+function bonusRelease(
+    id: string,
+    bonus: string,
+    { country, date }: { country: string; date: string },
+): Json {
+    return {
+        ...otherRelease(id, {
+            date,
+            recordings: [...standardRecordings(), ...recordingIds(1, bonus)],
+        }),
+        country,
+    };
+}
+
+test('Expanded editions with the same name are told apart by the country of their earliest Release', async (t) => {
+    const japanese = '00000000-0000-4000-8000-0000000004a0';
+    const british = '00000000-0000-4000-8000-0000000004b0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        bonusRelease(british, 'f600', { country: 'GB', date: '2026-04-01' }),
+        bonusRelease(japanese, 'f700', { country: 'JP', date: '2026-04-01' }),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name, releaseIds }) => [
+            name,
+            releaseIds,
+        ]),
+        [
+            ['Standard edition', [cd]],
+            ['Expanded edition (+1 track, Japan)', [japanese]],
+            ['Expanded edition (+1 track, United Kingdom)', [british]],
+        ],
+    );
+});
+
+test('Editions with the same name and country are told apart by the date of their earliest Release', async (t) => {
+    const first = '00000000-0000-4000-8000-0000000004c0';
+    const second = '00000000-0000-4000-8000-0000000004d0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        bonusRelease(second, 'f800', { country: 'JP', date: '2026-05-01' }),
+        bonusRelease(first, 'f900', { country: 'JP', date: '2026-04-01' }),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name, releaseIds }) => [
+            name,
+            releaseIds,
+        ]),
+        [
+            ['Standard edition', [cd]],
+            ['Expanded edition (+1 track, 2026-04-01)', [first]],
+            ['Expanded edition (+1 track, 2026-05-01)', [second]],
+        ],
+    );
+});
+
+test('Editions alike in name, country and date are numbered', async (t) => {
+    const first = '00000000-0000-4000-8000-0000000004e0';
+    const second = '00000000-0000-4000-8000-0000000004f0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        bonusRelease(second, 'fa00', { country: 'JP', date: '2026-04-01' }),
+        bonusRelease(first, 'fb00', { country: 'JP', date: '2026-04-01' }),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name, releaseIds }) => [
+            name,
+            releaseIds,
+        ]),
+        [
+            ['Standard edition', [cd]],
+            ['Expanded edition (+1 track)', [first]],
+            ['Expanded edition 2 (+1 track)', [second]],
+        ],
+    );
+});
+
+test('a unique name gets no country or date', async (t) => {
+    const deluxe = '00000000-0000-4000-8000-000000000500';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        bonusRelease('00000000-0000-4000-8000-000000000510', 'fc00', {
+            country: 'JP',
+            date: '2026-04-01',
+        }),
+        {
+            ...bonusRelease(deluxe, 'fd00', {
+                country: 'GB',
+                date: '2026-04-01',
+            }),
+            disambiguation: 'Deluxe',
+        },
+    ]);
+    await catalog.discover();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ name }) => name),
+        ['Standard edition', 'Deluxe edition', 'Expanded edition (+1 track)'],
     );
 });

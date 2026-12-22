@@ -27,10 +27,23 @@
   group "<Keyword> edition". The Standard group is named first, so it is
   never renamed by a keyword. A group without a keyword that holds every
   Standard recording is "Expanded edition (+N tracks)", where N is the
-  number of extra recordings. Every other group joins the Unknown edition.
-  Two keyword Editions with the same name get their track counts, such as
-  "Deluxe edition (18 tracks)". Track counts are the number of distinct
-  recordings on the tracklist.
+  number of extra recordings, singular for one: "(+1 track)" (the user's
+  decision). Every other group joins the Unknown edition.
+- **Same names.** Two keyword Editions with the same name get their track
+  counts, such as "Deluxe edition (18 tracks)" ("1 track" in the singular).
+  Track counts are the number of distinct recordings on the tracklist.
+  Editions whose names still match are told apart, as the user decided in
+  follow-up [07](./07-tell-apart-editions-with-the-same-name-and-track-count.md),
+  by the country of their earliest Release when those countries all
+  differ, as "Expanded edition (+1 track, Japan)", otherwise by its date,
+  as "Deluxe edition (18 tracks, 2019-05-03)". The earliest Release is the
+  one with the earliest date; undated Releases come last and ties go to the
+  lower MBID. The country is the English region name (`countryName` in
+  `release-region.ts`: Japan, United Kingdom, Europe, Worldwide); Release
+  cards still show ISO codes such as JP. My own choice, not the user's:
+  when neither country nor date differs, the Editions after the first in
+  earliest-Release order are numbered, as "Expanded edition 2 (+1 track)".
+  A name that is already unique is kept unchanged.
 - **Standard tie-break.** The demo's Full Circle showed that a same-day CD
   and "Full Circle (Deluxe)" tie on date and size. Between groups of the
   same size, the one without a keyword wins, then the one with fewer
@@ -65,4 +78,5 @@
   edition and "Full Circle (Deluxe)" a Deluxe edition. Its real second
   digital Release is listed without tracks and lands in the Unknown
   edition.
-- **Follow-up:** [07](./07-tell-apart-editions-with-the-same-name-and-track-count.md).
+- **Follow-ups:** [07](./07-tell-apart-editions-with-the-same-name-and-track-count.md),
+  resolved in this ticket with the user's decision.

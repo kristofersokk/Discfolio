@@ -16,6 +16,10 @@
   for named Editions, Edition order, and the chosen design: a Formats line
   on Edition cards and the Edition as the first chip on Release cards
   (which also settles [06](./issues/06-choose-how-a-release-card-names-its-edition.md#answer)).
+- [07's Answer](./issues/07-tell-apart-editions-with-the-same-name-and-track-count.md#answer):
+  Editions that still share a name after the track count are told apart by
+  the earliest Release's country, else its date, else a number; "+1 track"
+  is singular.
 
 ## Issue order
 
@@ -27,4 +31,4 @@
 | [04: Show derived Editions in demo mode](./issues/04-show-derived-editions-in-demo-mode.md)                                         | 02         | ready-for-agent |
 | [05: Tell apart an emptied Edition that a Copy or wish keeps](./issues/05-tell-apart-a-kept-emptied-edition.md)                     | None       | needs-triage    |
 | [06: Choose how a Release card names its Edition](./issues/06-choose-how-a-release-card-names-its-edition.md)                       | None       | resolved        |
-| [07: Tell apart Editions with the same name and track count](./issues/07-tell-apart-editions-with-the-same-name-and-track-count.md) | None       | needs-triage    |
+| [07: Tell apart Editions with the same name and track count](./issues/07-tell-apart-editions-with-the-same-name-and-track-count.md) | None       | resolved        |

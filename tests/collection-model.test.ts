@@ -228,7 +228,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
             ['unknown-edition-id', 'album-id'],
         );
         await connection.execute(
-            "insert into editions (id, album_id, kind, name, track_count) values (?, ?, 'named', 'Deluxe edition', 18), (?, ?, 'expanded', 'Expanded edition (+1 tracks)', 18)",
+            "insert into editions (id, album_id, kind, name, track_count) values (?, ?, 'named', 'Deluxe edition', 18), (?, ?, 'expanded', 'Expanded edition (+1 track)', 18)",
             [
                 'deluxe-edition-id',
                 'album-id',

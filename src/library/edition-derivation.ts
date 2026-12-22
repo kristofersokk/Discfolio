@@ -7,6 +7,7 @@ import {
     EditionEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import { countryName } from './release-region.ts';
 import {
     standardEditionName,
     unknownEditionName,
@@ -111,49 +112,127 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
         )[0]?.releases;
 }
 
+function tracksLabel(count: number): string {
+    return count === 1 ? '1 track' : `${count} tracks`;
+}
+
+/**
+ * A derived name in parts: "Expanded edition", a number when nothing else
+ * tells it apart, and details such as "+1 track" or "Japan".
+ */
+type NameParts = { base: string; number?: number; details: string[] };
+
+function renderName({ base, number, details }: NameParts): string {
+    return `${base}${number ? ` ${number}` : ''}${details.length ? ` (${details.join(', ')})` : ''}`;
+}
+
+/** Orders Releases by date, undated ones last, then by ID. */
+function compareReleaseDates(a: Release, b: Release): number {
+    return (
+        (a.date ? 0 : 1) - (b.date ? 0 : 1) ||
+        (a.date && b.date ? compareDates(a.date, b.date) : 0) ||
+        (a.date ?? '').localeCompare(b.date ?? '') ||
+        a.id.localeCompare(b.id)
+    );
+}
+
+/** The group's earliest Release; see `compareReleaseDates`. */
+function earliestRelease(releases: Release[]): Release {
+    return releases.toSorted(compareReleaseDates)[0]!;
+}
+
+/** Groups whose rendered names collide, by name. */
+function collisions(
+    named: { group: Group; parts: NameParts }[],
+): { group: Group; parts: NameParts }[][] {
+    const byName = Map.groupBy(named, ({ parts }) => renderName(parts));
+    return [...byName.values()].filter((items) => items.length > 1);
+}
+
+/** Tells same-named Editions apart by the first value that differs. */
+function distinct(values: (string | null)[]): boolean {
+    return (
+        values.every((value) => value !== null) &&
+        new Set(values).size === values.length
+    );
+}
+
+/**
+ * Tells apart Editions that share a name: a named Edition by its track
+ * count; then by the country of its earliest Release if those all differ,
+ * else by that Release's date; else by a number in earliest-Release order.
+ * A name that is already unique is kept.
+ */
+function disambiguate(named: { group: Group; parts: NameParts }[]): void {
+    for (const items of collisions(named))
+        for (const { group, parts } of items)
+            if (group.kind === 'named')
+                parts.details.push(tracksLabel(group.trackCount ?? 0));
+    for (const items of collisions(named)) {
+        const earliest = items.map(({ group }) =>
+            earliestRelease(group.releases),
+        );
+        const countries = earliest.map((release) =>
+            countryName(release.country ?? null),
+        );
+        const dates = earliest.map((release) => release.date ?? null);
+        if (distinct(countries))
+            items.forEach(({ parts }, index) =>
+                parts.details.push(countries[index]!),
+            );
+        else if (distinct(dates))
+            items.forEach(({ parts }, index) =>
+                parts.details.push(dates[index]!),
+            );
+        else
+            items
+                .map((item, index) => ({ item, release: earliest[index]! }))
+                .sort((a, b) => compareReleaseDates(a.release, b.release))
+                .forEach(({ item }, index) => {
+                    if (index > 0) item.parts.number = index + 1;
+                });
+    }
+    for (const { group, parts } of named) group.name = renderName(parts);
+}
+
 /**
  * Names the tracklists other than the Standard one: by keyword, as an
  * Expanded edition when it holds every Standard recording, or as null for
- * the Unknown edition. Same names are told apart by track count.
+ * the Unknown edition. Same names are told apart (see `disambiguate`).
  */
 function nameTracklists(
     tracklists: Release[][],
     standard: Release[] | undefined,
 ): { groups: Group[]; unknown: Release[] } {
     const standardRecordings = new Set(standard?.[0]?.tracklistFingerprint);
-    const groups: Group[] = [];
+    const named: { group: Group; parts: NameParts }[] = [];
     const unknown: Release[] = [];
     for (const releases of tracklists) {
         const recordings = releases[0]!.tracklistFingerprint ?? [];
         const keyword = keywordName(releases);
         const extra = recordings.length - standardRecordings.size;
+        const group = { trackCount: recordings.length, releases, name: '' };
         if (keyword)
-            groups.push({
-                kind: 'named',
-                name: keyword,
-                trackCount: recordings.length,
-                releases,
+            named.push({
+                group: { ...group, kind: 'named' },
+                parts: { base: keyword, details: [] },
             });
         else if (
             standard &&
             extra > 0 &&
             [...standardRecordings].every((id) => recordings.includes(id))
         )
-            groups.push({
-                kind: 'expanded',
-                name: `Expanded edition (+${extra} tracks)`,
-                trackCount: recordings.length,
-                releases,
+            named.push({
+                group: { ...group, kind: 'expanded' },
+                parts: {
+                    base: 'Expanded edition',
+                    details: [`+${tracksLabel(extra)}`],
+                },
             });
         else unknown.push(...releases);
     }
-    const counts = new Map<string, number>();
-    for (const { name } of groups)
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-    for (const group of groups)
-        if (group.kind === 'named' && counts.get(group.name)! > 1)
-            group.name = `${group.name} (${group.trackCount} tracks)`;
-    return { groups, unknown };
+    disambiguate(named);
+    return { groups: named.map(({ group }) => group), unknown };
 }
 
 /**
