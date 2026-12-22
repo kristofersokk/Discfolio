@@ -83,7 +83,7 @@ export function ReleaseDetailChips({
     leading,
 }: {
     release: CatalogRelease;
-    /** TEMPORARY: an Edition chip of design candidate A; see `edition-view`. */
+    /** A chip shown before the details, such as the Release's Edition. */
     leading?: ReactNode;
 }) {
     return (

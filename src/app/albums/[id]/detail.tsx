@@ -16,18 +16,14 @@ import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
 import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
 import { EditionSelections } from './edition-selections';
-import type { EditionView } from './edition-view';
 import { useToasts } from '@/app/toasts';
 
 export function AlbumDetail({
     id,
     returnTo,
-    editionView = 'a',
 }: {
     id: string;
     returnTo: string;
-    /** TEMPORARY: the Edition design candidate. */
-    editionView?: EditionView;
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
@@ -243,8 +239,6 @@ export function AlbumDetail({
                     <EditionSelections
                         album={album}
                         catalogReleases={releases}
-                        editions={editions}
-                        editionView={editionView}
                         editionRevision={editionRevision}
                         releaseRevision={artworkRevision}
                         onRefreshAlbumMetadata={() => void refreshCatalog()}
@@ -266,7 +260,6 @@ export function AlbumDetail({
                         key={`${id}-${catalogRevision}`}
                         albumId={id}
                         editions={editions}
-                        editionView={editionView}
                         onChanged={releasesDiscovered}
                         onReleasesChanged={setReleases}
                         refreshRequest={releaseRefreshRequest}

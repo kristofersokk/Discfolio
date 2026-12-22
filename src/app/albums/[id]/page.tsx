@@ -3,7 +3,6 @@ import { ViewTransition } from 'react';
 import { albumIdSchema } from '@/catalog/schemas';
 import { safeAlbumReturnPath } from '@/app/album-navigation';
 import { AlbumDetail } from './detail';
-import { parseEditionView } from './edition-view';
 
 export default async function AlbumPage({
     params,
@@ -13,8 +12,6 @@ export default async function AlbumPage({
     searchParams: Promise<{
         fromArtist?: string;
         returnTo?: string;
-        /** TEMPORARY: the Edition design candidate; see `edition-view`. */
-        editionView?: string;
     }>;
 }) {
     const { id } = await params;
@@ -40,7 +37,6 @@ export default async function AlbumPage({
                 key={parsed.data}
                 id={parsed.data}
                 returnTo={returnTo}
-                editionView={parseEditionView(query.editionView)}
             />
         </ViewTransition>
     );

@@ -613,9 +613,10 @@ test(
                     { exact: true },
                 )
                 .waitFor();
-            // The disambiguation is a badge under the title. The disc count,
-            // disc formats, vinyl counts, tracks, Packaging (here named in the
-            // format description) and classifications are chips.
+            // The disambiguation is a badge under the title. The Edition,
+            // disc count, disc formats, vinyl counts, tracks, Packaging (here
+            // named in the format description) and classifications are
+            // chips.
             await newestCard
                 .getByText('marigold yellow vinyl', { exact: true })
                 .waitFor();
@@ -626,8 +627,8 @@ test(
             assert.deepEqual(
                 await newestDetails.getByRole('listitem').allTextContents(),
                 [
-                    // TEMPORARY: Edition design candidate A, the default,
-                    // names the Edition in the first chip.
+                    // The Edition comes first; this Release has no
+                    // tracklist, so it is in the Unknown edition.
                     'Edition: Unknown edition',
                     '2 discs',
                     '2× 12" Vinyl',

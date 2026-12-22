@@ -13,7 +13,6 @@ import {
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
-    type Edition,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
@@ -21,11 +20,7 @@ import {
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
-import {
-    EditionArtworkFormats,
-    EditionFormats,
-    type EditionView,
-} from './edition-view';
+import { EditionFormatLine } from './edition-labels';
 import {
     metadataValuesWithFallback,
     type MetadataValues,
@@ -102,8 +97,6 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
 export function EditionSelections({
     album,
     catalogReleases,
-    editions: derivedEditions,
-    editionView,
     editionRevision,
     releaseRevision,
     onRefreshAlbumMetadata,
@@ -113,10 +106,6 @@ export function EditionSelections({
 }: {
     album: Album;
     catalogReleases: CatalogRelease[];
-    /** The Album's Editions with their Releases. */
-    editions: Edition[];
-    /** TEMPORARY: the Edition design candidate. */
-    editionView: EditionView;
     /** Changes when Release discovery or a refresh derived the Editions again. */
     editionRevision: number;
     releaseRevision: number;
@@ -786,28 +775,15 @@ export function EditionSelections({
                                 key={key}
                                 className='edition-editor edition-card'
                             >
-                                <EditionArtworkFormats
-                                    view={editionView}
-                                    formats={selected?.formats ?? []}
-                                >
-                                    <AlbumArtwork
-                                        id={album.id}
-                                        edition={item.editionId ?? undefined}
-                                        revision={releaseRevision}
-                                    />
-                                </EditionArtworkFormats>
+                                <AlbumArtwork
+                                    id={album.id}
+                                    edition={item.editionId ?? undefined}
+                                    revision={releaseRevision}
+                                />
                                 <div className='flex flex-col gap-1'>
                                     <h3>{item.name}</h3>
-                                    <EditionFormats
-                                        view={editionView}
+                                    <EditionFormatLine
                                         formats={selected?.formats ?? []}
-                                        releaseCount={
-                                            derivedEditions.find(
-                                                (edition) =>
-                                                    edition.id ===
-                                                    item.editionId,
-                                            )?.releaseIds.length ?? 0
-                                        }
                                     />
                                 </div>
                                 <div className='edition-actions'>

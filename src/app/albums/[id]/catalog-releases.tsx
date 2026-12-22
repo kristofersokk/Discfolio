@@ -24,12 +24,7 @@ import {
     releaseDetailValues,
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
-import {
-    ReleaseEditionBadge,
-    ReleaseEditionChip,
-    ReleaseEditionKicker,
-    type EditionView,
-} from './edition-view';
+import { ReleaseEditionChip } from './edition-labels';
 import {
     ReleaseDetailChips,
     ReleaseDisambiguation,
@@ -81,7 +76,6 @@ function ReleaseNotes({ notes }: { notes: string }) {
 export function CatalogReleases({
     albumId,
     editions,
-    editionView,
     onChanged,
     onReleasesChanged,
     refreshRequest,
@@ -89,8 +83,6 @@ export function CatalogReleases({
 }: {
     albumId: string;
     editions: Edition[];
-    /** TEMPORARY: the Edition design candidate. */
-    editionView: EditionView;
     onChanged: () => void;
     onReleasesChanged: (releases: CatalogRelease[]) => void;
     refreshRequest: number;
@@ -331,18 +323,8 @@ export function CatalogReleases({
                                     title={release.title}
                                 />
                                 <div className='release-card-content'>
-                                    <ReleaseEditionKicker
-                                        view={editionView}
-                                        edition={edition}
-                                    />
                                     <div className='release-card-heading'>
-                                        <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                                            <h3>{release.title}</h3>
-                                            <ReleaseEditionBadge
-                                                view={editionView}
-                                                edition={edition}
-                                            />
-                                        </div>
+                                        <h3>{release.title}</h3>
                                         <CatalogSourceMenu
                                             label={`Release actions for ${release.title}`}
                                             metadata={{
@@ -453,7 +435,6 @@ export function CatalogReleases({
                                         release={release}
                                         leading={
                                             <ReleaseEditionChip
-                                                view={editionView}
                                                 edition={edition}
                                             />
                                         }

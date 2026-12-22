@@ -260,6 +260,48 @@ test(
             const deluxeOnlyCard = page.getByRole('listitem').filter({
                 has: page.getByRole('heading', { name: 'Deluxe only' }),
             });
+            // Each Edition card names the Formats its Releases come in.
+            const editionCard = (name: string) =>
+                page.locator('.edition-card').filter({
+                    has: page.getByRole('heading', { name, exact: true }),
+                });
+            assert.equal(
+                await editionCard('Standard edition')
+                    .locator('p')
+                    .first()
+                    .textContent(),
+                'Formats: Vinyl/LP · CD',
+            );
+            assert.equal(
+                await editionCard('Unknown edition')
+                    .locator('p')
+                    .first()
+                    .textContent(),
+                'Formats: CD',
+            );
+            // A Release card names its Edition in its first detail chip,
+            // dashed for the Unknown edition.
+            const editionChip = (card: typeof deluxeOnlyCard) =>
+                card
+                    .getByRole('list', { name: 'Release details' })
+                    .getByRole('listitem')
+                    .first();
+            const multiFormatCard = page.getByRole('listitem').filter({
+                has: page.getByRole('heading', { name: 'Multi format' }),
+            });
+            for (const [card, text, border] of [
+                [multiFormatCard, 'Edition: Standard edition', 'solid'],
+                [deluxeOnlyCard, 'Edition: Unknown edition', 'dashed'],
+            ] as const) {
+                const chip = editionChip(card);
+                assert.equal(await chip.textContent(), text);
+                assert.equal(
+                    await chip.evaluate(
+                        (element) => getComputedStyle(element).borderStyle,
+                    ),
+                    border,
+                );
+            }
             await page.getByRole('button', { name: 'Album actions' }).click();
             await page
                 .getByRole('menuitem', { name: 'View Album in MusicBrainz' })
