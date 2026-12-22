@@ -30,6 +30,32 @@ row's MusicBrainz provenance URL and the intended visual-review case.
 
 <!-- END:demo-visual-review-table -->
 
+## Derived Editions
+
+These Albums have real MusicBrainz tracklists, so their Releases are grouped
+into derived Editions:
+
+- **THIS MUSIC MAY CONTAIN HOPE.** (RAYE): one Standard edition on vinyl and
+  CD.
+- **Full Circle** (Tom Misch): Standard edition (CD), Deluxe edition
+  (digital) and an Unknown edition: the demo leaves out the tracks of one
+  digital Release. The Library Copy is the Standard CD.
+- **No Jacket Required** (Phil Collins): Standard edition (four LPs), Deluxe
+  edition (the 2016 2CD and digital reissue) and "Expanded edition (+1
+  track)" (the CDs and download that add "We Said Hello Goodbye"). The
+  Library Copy is a 1985 CD, in the Expanded edition. A remastered 2020 LP
+  stays in the Standard edition, because its recordings are the same.
+- **Utgard** (Enslaved): one Standard edition on vinyl, CD and digital. The
+  Library Copy is the vinyl.
+- **Ten** (Girls Aloud, Wishlist): Standard edition (CD), "Deluxe edition (28
+  tracks)" (2CD) and "Deluxe edition (32 tracks)" (the limited box set with
+  two DVDs). The wish names the deluxe 2CD. A deluxe digital Release dated
+  before the CD is left out, since its date would make it the Standard
+  edition.
+
+Every other demo Release has no tracklist and so is in its Album's Unknown
+edition.
+
 ## Visual-review expectations
 
 - Validate Library and Wishlist counts using the `/demo` links.
