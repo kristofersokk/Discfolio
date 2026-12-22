@@ -29,7 +29,7 @@ export function CatalogSourceMenu({
     label: string;
     /** `accessibleLabel` names a short `label` in full for screen readers. */
     actions: { label: string; href: string; accessibleLabel?: string }[];
-    /** PROTOTYPE (ticket 11/03): smaller menu text. */
+    /** Smaller menu text, for menus with many or long items. */
     compact?: boolean;
     children?: ReactNode;
     disabled?: boolean;

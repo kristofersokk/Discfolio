@@ -22,13 +22,16 @@ export const formatLabels: Record<OwnedFormat, string> = {
 export const editionKindSchema = z.enum([
     'standard',
     'named',
+    'collector',
     'expanded',
     'unknown',
 ]);
 /**
- * Which derived group an Edition holds: the Standard edition, an Edition
- * named by a keyword, an Expanded edition that adds tracks to the Standard
- * one, or the single Unknown edition of an Album (ADR 0005).
+ * Which group an Edition holds: the Standard edition, an Edition named by
+ * a keyword, an Expanded edition that adds tracks to the Standard one, or
+ * the single Unknown edition of an Album, all derived (ADR 0005); or an
+ * Edition the collector made and named, a correction that derivation never
+ * changes (ADR 0002).
  */
 export type EditionKind = z.infer<typeof editionKindSchema>;
 export const standardEditionName = 'Standard edition';
@@ -45,13 +48,14 @@ type OrderedEdition = {
 const kindOrder: Record<EditionKind, number> = {
     standard: 0,
     named: 1,
-    expanded: 2,
-    unknown: 3,
+    collector: 2,
+    expanded: 3,
+    unknown: 4,
 };
 
 /**
- * Orders Editions as Standard, named Editions alphabetically, Expanded
- * editions by track count, then Unknown. A renamed Edition keeps its
+ * Orders Editions as Standard, named Editions alphabetically, collector-made
+ * Editions alphabetically, Expanded editions by track count, then Unknown. A renamed Edition keeps its
  * derived kind and sorts by its new name.
  */
 export function compareEditions(a: OrderedEdition, b: OrderedEdition): number {
@@ -324,12 +328,19 @@ export const catalogReleasePageSchema = z.object({
 export const releaseMoveSchema = z.object({ editionId: z.uuid() });
 
 /** An Edition rename: the collector's name for it. */
-export const editionRenameSchema = z.object({
-    name: z
-        .string()
-        .trim()
-        .min(1, 'Enter a name for the Edition.')
-        .max(100, 'Use at most 100 characters for the Edition name.'),
+/** A collector's Edition name: trimmed, 1 to 100 characters. */
+const editionNameSchema = z
+    .string()
+    .trim()
+    .min(1, 'Enter a name for the Edition.')
+    .max(100, 'Use at most 100 characters for the Edition name.');
+
+export const editionRenameSchema = z.object({ name: editionNameSchema });
+
+/** A new collector-made Edition and the Release moved into it. */
+export const editionCreateSchema = z.object({
+    name: editionNameSchema,
+    releaseId: z.uuid(),
 });
 
 export const editionsResponseSchema = z.object({

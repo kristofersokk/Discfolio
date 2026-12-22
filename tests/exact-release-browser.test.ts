@@ -366,7 +366,7 @@ test(
                 .waitFor();
             assert.deepEqual(
                 await page.getByRole('menuitem').allTextContents(),
-                ['Move to another Edition…', 'View metadata'],
+                ['Move to Edition…', 'View metadata'],
             );
             await page.keyboard.press('Escape');
             const albumActions = page.getByRole('button', {
@@ -514,7 +514,7 @@ test(
             await releaseActions.click();
             const releaseMenu = page.getByRole('menu');
             const releaseSource = releaseMenu.getByRole('menuitem', {
-                name: 'View Release in MusicBrainz',
+                name: 'View Multi format in MusicBrainz',
             });
             assert.equal(
                 await releaseSource.getAttribute('href'),
@@ -523,11 +523,7 @@ test(
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
             assert.deepEqual(
                 await releaseMenu.getByRole('menuitem').allTextContents(),
-                [
-                    'Move to another Edition…',
-                    'View metadata',
-                    'View Release in MusicBrainz',
-                ],
+                ['Move to Edition…', 'View metadata', 'View in MusicBrainz'],
             );
             await releaseMenu
                 .getByRole('menuitem', { name: 'View metadata' })

@@ -1213,8 +1213,8 @@ h2 {
         transition: none;
     }
 }
-/* PROTOTYPE (ticket 11/03): smaller text in the Release and Edition menus
-   and the Edition correction dialogs. */
+/* Smaller text, the theme's text-sm (14px) with text-lg titles, for the
+   Release and Edition menus and the Edition correction dialogs. */
 .compact-menu .collection-menu-item {
     font-size: 0.875rem;
     min-height: 2.25rem;
@@ -1230,7 +1230,7 @@ h2 {
 .compact-dialog .button {
     font-size: 0.875rem;
 }
-/* PROTOTYPE (ticket 11/03): a dialog's subsection, such as a choice or a
+/* A dialog's subsection, such as a choice or a
    field with its hint: a heading, then its parts close together on a
    faint tint, with more space around the group than inside it. */
 .dialog-group {

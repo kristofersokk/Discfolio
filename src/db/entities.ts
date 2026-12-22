@@ -105,11 +105,18 @@ export const EditionEntity = defineEntity({
                 .manyToOne(AlbumEntity)
                 .deleteRule('cascade')
                 .updateRule('cascade'),
-        /** Which derived group the Edition holds; see `edition-derivation`. */
+        /**
+         * Which derived group the Edition holds (see `edition-derivation`),
+         * or `collector` for one the collector made, which derivation never
+         * changes.
+         */
         kind: p.string().$type<EditionKind>(),
-        /** The derived name, such as "Deluxe edition (18 tracks)". */
+        /**
+         * The derived name, such as "Deluxe edition (18 tracks)"; for a
+         * collector-made Edition, the collector's name.
+         */
         name: p.string(),
-        /** The collector's name for the Edition, which wins over `name`. */
+        /** The collector's rename of a derived Edition, which wins over `name`. */
         correctedName: p.string().nullable(),
         /** The number of recordings on its tracklist; null for Unknown. */
         trackCount: p.integer().nullable(),

@@ -1,4 +1,5 @@
 import type { InferEntity } from '@mikro-orm/core';
+import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import {
     browseReleases,
@@ -10,8 +11,10 @@ import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
     CatalogReleaseEntity,
+    CopyEntity,
     EditionEntity,
     ReleaseMoveEntity,
+    WishlistSelectionEntity,
 } from '@/db/entities';
 import type { EntityManager } from '@mikro-orm/sqlite';
 import { deriveEditions } from './edition-derivation.ts';
@@ -429,10 +432,119 @@ export async function moveRelease(
 }
 
 /**
+ * Refuses a name another Edition of the Album already shows, compared
+ * case-insensitively, with a 400 LibraryError.
+ */
+async function refuseTakenName(
+    em: EntityManager,
+    albumId: string,
+    name: string,
+    editionId?: string,
+): Promise<void> {
+    const others = await em
+        .getRepository(EditionEntity)
+        .find(
+            editionId
+                ? { album: albumId, id: { $ne: editionId } }
+                : { album: albumId },
+        );
+    const taken = others.find(
+        (other) =>
+            editionDisplayName(other).toLocaleLowerCase('en') ===
+            name.toLocaleLowerCase('en'),
+    );
+    if (taken)
+        throw new LibraryError(
+            `Another Edition is already called ${editionDisplayName(taken)}. Choose a different name.`,
+            400,
+        );
+}
+
+/**
+ * Makes a collector-made Edition with the name and moves the Release into
+ * it, then derives the Editions again. Derivation never matches, renames
+ * or removes such an Edition (ADR 0002).
+ */
+export async function makeEdition(
+    albumId: string,
+    releaseId: string,
+    name: string,
+): Promise<Awaited<ReturnType<typeof listEditions>>> {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const release = await em
+                .getRepository(CatalogReleaseEntity)
+                .findOne({ id: releaseId, album: albumId });
+            if (!release) throw new LibraryError('Release not found.', 404);
+            await refuseTakenName(em, albumId, name);
+            const edition = em.create(EditionEntity, {
+                id: randomUUID(),
+                album: release.album,
+                kind: 'collector',
+                name,
+                trackCount: null,
+            });
+            const moves = em.getRepository(ReleaseMoveEntity);
+            const existing = await moves.findOne({ release: releaseId });
+            if (existing) existing.edition = edition;
+            else em.persist(moves.create({ release, edition }));
+            await em.flush();
+            await deriveEditions(em, release.album);
+        }),
+    );
+    return listEditions(albumId);
+}
+
+/**
+ * Deletes a collector-made Edition. Refused while a Release, Copy or wish
+ * uses it, and for a derived Edition, which derivation keeps or removes.
+ */
+export async function deleteEdition(
+    albumId: string,
+    editionId: string,
+): Promise<Awaited<ReturnType<typeof listEditions>>> {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const { edition } = await correctionTarget(em, albumId, editionId);
+            if (edition.kind !== 'collector')
+                throw new LibraryError(
+                    'Only an Edition you made can be deleted.',
+                    400,
+                );
+            const name = editionDisplayName(edition);
+            if (
+                (await em
+                    .getRepository(CatalogReleaseEntity)
+                    .count({ edition })) ||
+                (await em.getRepository(ReleaseMoveEntity).count({ edition }))
+            )
+                throw new LibraryError(
+                    `${name} has Releases. Move its Releases out first.`,
+                    409,
+                );
+            if (
+                (await em.getRepository(CopyEntity).count({ edition })) ||
+                (await em
+                    .getRepository(WishlistSelectionEntity)
+                    .count({ edition }))
+            )
+                throw new LibraryError(
+                    `${name} is in your Library or Wishlist. Remove it there first.`,
+                    409,
+                );
+            em.remove(edition);
+            await em.flush();
+        }),
+    );
+    return listEditions(albumId);
+}
+
+/**
  * Renames an Edition, or with `name` null undoes the rename. The derived
  * name stays stored apart, so derivation and identity keep using it. A
  * name equal to the derived one removes the rename; one another Edition
- * of the Album already shows is refused.
+ * of the Album already shows is refused. A collector-made Edition takes
+ * the new name itself, and undoing leaves it unchanged.
  */
 export async function renameEdition(
     albumId: string,
@@ -442,23 +554,15 @@ export async function renameEdition(
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
             const { edition } = await correctionTarget(em, albumId, editionId);
-            if (name !== null) {
-                const others = await em
-                    .getRepository(EditionEntity)
-                    .find({ album: albumId, id: { $ne: editionId } });
-                const taken = others.find(
-                    (other) =>
-                        editionDisplayName(other).toLocaleLowerCase('en') ===
-                        name.toLocaleLowerCase('en'),
-                );
-                if (taken)
-                    throw new LibraryError(
-                        `Another Edition is already called ${editionDisplayName(taken)}. Choose a different name.`,
-                        400,
-                    );
-            }
-            edition.correctedName =
-                name === null || name === edition.name ? null : name;
+            if (name !== null)
+                await refuseTakenName(em, albumId, name, editionId);
+            // A collector-made Edition's name is the collector's already, so
+            // a rename replaces it and there is no derived name to restore.
+            if (edition.kind === 'collector') {
+                if (name !== null) edition.name = name;
+            } else
+                edition.correctedName =
+                    name === null || name === edition.name ? null : name;
             await em.flush();
         }),
     );

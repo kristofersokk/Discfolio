@@ -731,7 +731,7 @@ test(
             await newestCard.getByLabel('Release actions for Newest').click();
             const newestMenu = page.getByRole('menu');
             const newestMusicBrainzLink = newestMenu.getByRole('menuitem', {
-                name: 'View Release in MusicBrainz',
+                name: 'View Newest in MusicBrainz',
             });
             await newestMusicBrainzLink.waitFor();
             assert.equal(
@@ -740,11 +740,7 @@ test(
             );
             assert.deepEqual(
                 await newestMenu.getByRole('menuitem').allTextContents(),
-                [
-                    'Move to another Edition…',
-                    'View metadata',
-                    'View Release in MusicBrainz',
-                ],
+                ['Move to Edition…', 'View metadata', 'View in MusicBrainz'],
             );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })

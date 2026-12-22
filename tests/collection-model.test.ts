@@ -244,6 +244,10 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 'album-id',
             ],
         );
+        await connection.execute(
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'collector', 'Bandcamp download')",
+            ['collector-edition-id', 'album-id'],
+        );
         await assert.rejects(
             connection.execute(
                 "insert into editions (id, album_id, kind, name) values (?, ?, 'deluxe', 'Deluxe edition')",

@@ -16,6 +16,8 @@ const releaseEditionRoute =
     await import('@/app/api/albums/[id]/releases/[releaseId]/edition/route');
 const editionRoute =
     await import('@/app/api/albums/[id]/editions/[editionId]/route');
+const editionNameRoute =
+    await import('@/app/api/albums/[id]/editions/[editionId]/name/route');
 const { createDatabaseConfig } = await import('@/db/config');
 const { refreshSavedAlbum } = await import('@/library/refresh');
 
@@ -240,14 +242,14 @@ async function withCatalog(t: TestContext, initial: Json[]) {
             const editionContext = {
                 params: Promise.resolve({ id: hopeId, editionId }),
             };
-            const url = `${base}/editions/${editionId}`;
+            const url = `${base}/editions/${editionId}/name`;
             const response =
                 name === null
-                    ? await editionRoute.DELETE(
+                    ? await editionNameRoute.DELETE(
                           new Request(url, { method: 'DELETE' }),
                           editionContext,
                       )
-                    : await editionRoute.PUT(
+                    : await editionNameRoute.PUT(
                           new Request(url, {
                               method: 'PUT',
                               headers: { 'Content-Type': 'application/json' },
@@ -255,6 +257,28 @@ async function withCatalog(t: TestContext, initial: Json[]) {
                           }),
                           editionContext,
                       );
+            return { status: response.status, body: await response.json() };
+        },
+        /** Makes a collector-made Edition and moves the Release into it. */
+        async make(releaseId: string, name: string) {
+            const response = await editionsRoute.POST(
+                new Request(`${base}/editions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ releaseId, name }),
+                }),
+                context,
+            );
+            return { status: response.status, body: await response.json() };
+        },
+        /** Deletes an Edition the collector made. */
+        async remove(editionId: string) {
+            const response = await editionRoute.DELETE(
+                new Request(`${base}/editions/${editionId}`, {
+                    method: 'DELETE',
+                }),
+                { params: Promise.resolve({ id: hopeId, editionId }) },
+            );
             return { status: response.status, body: await response.json() };
         },
     };
@@ -1384,4 +1408,172 @@ test('a tie for a stored Edition goes to the group of its own kind', async (t) =
             .map((edition: Json) => [edition.id, edition.kind]),
         [[unknown.id, 'unknown']],
     );
+});
+
+function deluxeRelease(id: string): Json {
+    return {
+        ...otherRelease(id, {
+            date: '2026-03-27',
+            recordings: [...standardRecordings(), ...recordingIds(3, 'd000')],
+        }),
+        disambiguation: 'DELUXE',
+    };
+}
+
+test('a Release moved to a collector-made Edition stays there after a refresh, and the emptied Edition is kept', async (t) => {
+    const deluxe = '00000000-0000-4000-8000-0000000000d1';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        deluxeRelease(deluxe),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        withoutTracks(hopeRelease(mintVinyl)),
+    ]);
+    await catalog.discover();
+    const unknown = editionOf(await catalog.editions(), marigoldVinyl);
+
+    const made = await catalog.make(marigoldVinyl, '  Bandcamp download ');
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    await catalog.refresh();
+    const shown = async () =>
+        (await catalog.editions()).map(
+            ({ kind, name, derivedName, releaseIds, movedReleaseIds }) => [
+                kind,
+                name,
+                derivedName,
+                releaseIds,
+                movedReleaseIds,
+            ],
+        );
+    // After the named Editions, before Unknown.
+    assert.deepEqual(await shown(), [
+        ['standard', 'Standard edition', 'Standard edition', [cd], []],
+        ['named', 'Deluxe edition', 'Deluxe edition', [deluxe], []],
+        [
+            'collector',
+            'Bandcamp download',
+            'Bandcamp download',
+            [marigoldVinyl],
+            [marigoldVinyl],
+        ],
+        ['unknown', 'Unknown edition', 'Unknown edition', [mintVinyl], []],
+    ]);
+    const collector = editionOf(await catalog.editions(), marigoldVinyl);
+
+    // Undoing the move empties it; derivation keeps it, and a new Release
+    // without a tracklist goes to the Unknown edition, not into it.
+    await catalog.move(marigoldVinyl, null);
+    catalog.state.releases = [
+        ...catalog.state.releases,
+        withoutTracks(hopeRelease(secondDigital)),
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.deepEqual(
+        editions.map(({ id, kind, releaseIds }) => [
+            id,
+            kind,
+            sorted(releaseIds),
+        ]),
+        [
+            [editionOf(editions, cd).id, 'standard', [cd]],
+            [editionOf(editions, deluxe).id, 'named', [deluxe]],
+            [collector.id, 'collector', []],
+            [
+                unknown.id,
+                'unknown',
+                sorted([marigoldVinyl, mintVinyl, secondDigital]),
+            ],
+        ],
+    );
+
+    // Moving a Release into it again is an ordinary move.
+    const again = await catalog.move(mintVinyl, collector.id);
+    assert.equal(again.status, 200);
+    assert.equal(editionOf(again.body.editions, mintVinyl).id, collector.id);
+});
+
+test('a collector-made Edition takes a trimmed name of 1 to 100 characters that no other Edition shows, and can be renamed', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        withoutTracks(hopeRelease(mintVinyl)),
+    ]);
+    await catalog.discover();
+    const taken = await catalog.make(marigoldVinyl, 'unknown EDITION');
+    assert.equal(taken.status, 400);
+    assert.match(taken.body.error, /already called Unknown edition/);
+    assert.equal((await catalog.make(marigoldVinyl, '  ')).status, 400);
+    assert.equal(
+        (await catalog.make(marigoldVinyl, 'x'.repeat(101))).status,
+        400,
+    );
+    assert.equal(
+        (
+            await catalog.make(
+                '00000000-0000-4000-8000-00000000beef',
+                'Bandcamp download',
+            )
+        ).status,
+        404,
+    );
+    assert.equal(
+        (await catalog.editions()).some(({ kind }) => kind === 'collector'),
+        false,
+    );
+
+    const { body } = await catalog.make(marigoldVinyl, 'Bandcamp download');
+    const collector = editionOf(body.editions, marigoldVinyl);
+    const unknown = editionOf(body.editions, mintVinyl);
+    assert.equal(
+        (await catalog.make(mintVinyl, 'BANDCAMP download')).status,
+        400,
+    );
+    assert.equal(
+        (await catalog.rename(unknown.id, 'Bandcamp Download')).status,
+        400,
+    );
+
+    const renamed = await catalog.rename(collector.id, ' Bandcamp FLAC ');
+    assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
+    await catalog.refresh();
+    assert.deepEqual(
+        (await catalog.editions())
+            .filter(({ kind }) => kind === 'collector')
+            .map(({ name, derivedName }) => [name, derivedName]),
+        [['Bandcamp FLAC', 'Bandcamp FLAC']],
+    );
+});
+
+test('a collector-made Edition can be deleted only while no Release, Copy or wish uses it', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const standard = editionOf(await catalog.editions(), cd);
+    const { body } = await catalog.make(marigoldVinyl, 'Bandcamp download');
+    const collector = editionOf(body.editions, marigoldVinyl);
+
+    const withRelease = await catalog.remove(collector.id);
+    assert.equal(withRelease.status, 409);
+    assert.match(withRelease.body.error, /Move its Releases out/);
+
+    await catalog.move(marigoldVinyl, null);
+    await catalog.select({
+        list: 'wishlist',
+        selections: [{ editionId: collector.id, formats: ['digital'] }],
+    });
+    const withWish = await catalog.remove(collector.id);
+    assert.equal(withWish.status, 409);
+    assert.match(withWish.body.error, /Library or Wishlist/);
+
+    await catalog.select({ list: 'wishlist', selections: [] });
+    assert.equal((await catalog.remove(standard.id)).status, 400);
+    const deleted = await catalog.remove(collector.id);
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+    assert.deepEqual(
+        deleted.body.editions.map(({ kind }: Edition) => kind),
+        ['standard', 'unknown'],
+    );
+    assert.equal((await catalog.remove(collector.id)).status, 409);
 });

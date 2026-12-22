@@ -164,40 +164,10 @@ export function EditionSelections({
     const renamingEdition = corrections.editions.find(
         (edition) => edition.id === renaming,
     );
-    // PROTOTYPE (collector-made Editions): the cards follow the Editions
-    // with the page-state ones laid over them; a stored Edition emptied by
-    // a move into one is left out, as the server would remove it.
-    const cardEditions: EditionSelection[] = corrections.editions.length
-        ? corrections.editions.flatMap((shown): EditionSelection[] => {
-              const stored = editions.find((item) => item.id === shown.id);
-              if (stored) {
-                  const before = corrections.storedEditions.find(
-                      (item) => item.id === shown.id,
-                  );
-                  return before?.releaseIds.length &&
-                      !shown.releaseIds.length &&
-                      !stored.libraryCount &&
-                      !stored.wishlistCount
-                      ? []
-                      : [{ ...stored, formats: shown.formats }];
-              }
-              if (!corrections.madeIds.has(shown.id)) return [];
-              return [
-                  {
-                      id: shown.id,
-                      kind: shown.kind,
-                      name: shown.name,
-                      derivedName: shown.name,
-                      formats: shown.formats,
-                      libraryFormats: null,
-                      wishlistFormats: null,
-                      libraryCopyCount: 0,
-                      libraryCount: 0,
-                      wishlistCount: 0,
-                  },
-              ];
-          })
-        : editions;
+    const editionsHeading = useRef<HTMLHeadingElement>(null);
+    const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
+        {},
+    );
     const scopedDraft = draft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
@@ -797,7 +767,9 @@ export function EditionSelections({
                 aria-busy={loading || busy}
             >
                 <div className='edition-section-heading'>
-                    <h2>Editions</h2>
+                    <h2 ref={editionsHeading} tabIndex={-1}>
+                        Editions
+                    </h2>
                 </div>
                 {renamingEdition && (
                     <RenameEditionDialog
@@ -814,7 +786,7 @@ export function EditionSelections({
                     />
                 )}
                 <div className='edition-cards'>
-                    {makeDraft('library', cardEditions).map((item) => {
+                    {makeDraft('library', editions).map((item) => {
                         const key = item.editionId ?? 'unknown';
                         const associatedReleases = item.editionId
                             ? editionReleases(catalogReleases, item.editionId)
@@ -829,18 +801,27 @@ export function EditionSelections({
                                     .flatMap((entry) => entry.formats),
                             ),
                         ];
-                        const selected = cardEditions.find(
+                        const selected = editions.find(
                             (entry) => entry.id === item.editionId,
                         );
-                        const made =
-                            !!item.editionId &&
-                            corrections.madeIds.has(item.editionId);
+                        const made = selected?.kind === 'collector';
                         const correctable = corrections.editions.find(
                             (entry) => entry.id === item.editionId,
                         );
                         const renamed =
                             !!selected &&
                             selected.name !== selected.derivedName;
+                        // Delete is offered only while nothing uses it.
+                        const deletable =
+                            made &&
+                            !!correctable &&
+                            correctable.releaseIds.length === 0 &&
+                            !selected?.libraryCount &&
+                            !selected?.wishlistCount;
+                        const cardError = item.editionId
+                            ? (renameErrors[item.editionId] ??
+                              deleteErrors[item.editionId])
+                            : undefined;
                         return (
                             <article
                                 key={key}
@@ -874,12 +855,11 @@ export function EditionSelections({
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
-                                    {item.editionId &&
-                                        renameErrors[item.editionId] && (
-                                            <p className='m-0' role='alert'>
-                                                {renameErrors[item.editionId]}
-                                            </p>
-                                        )}
+                                    {cardError && (
+                                        <p className='m-0' role='alert'>
+                                            {cardError}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className='edition-actions'>
                                     {(['library', 'wishlist'] as const).map(
@@ -931,16 +911,20 @@ export function EditionSelections({
                                                 setEditionMetadata({
                                                     key,
                                                     values: {
-                                                        Name: {
-                                                            'locally-inferred':
-                                                                selected?.derivedName ??
-                                                                item.name,
-                                                            ...(renamed
-                                                                ? {
-                                                                      user: item.name,
-                                                                  }
-                                                                : {}),
-                                                        },
+                                                        Name: made
+                                                            ? {
+                                                                  user: item.name,
+                                                              }
+                                                            : {
+                                                                  'locally-inferred':
+                                                                      selected?.derivedName ??
+                                                                      item.name,
+                                                                  ...(renamed
+                                                                      ? {
+                                                                            user: item.name,
+                                                                        }
+                                                                      : {}),
+                                                              },
                                                         ...(releaseFormats.length
                                                             ? {
                                                                   'Associated Release formats':
@@ -977,12 +961,7 @@ export function EditionSelections({
                                         >
                                             View metadata
                                         </Menu.Item>
-                                        {correctable && made && (
-                                            <DeleteEditionMenuItem
-                                                edition={correctable}
-                                            />
-                                        )}
-                                        {correctable && !made && (
+                                        {correctable && (
                                             <EditionRenameMenuItems
                                                 edition={correctable}
                                                 onOpenDialog={() =>
@@ -990,6 +969,23 @@ export function EditionSelections({
                                                 }
                                                 onError={(message) =>
                                                     setRenameErrors(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [correctable.id]:
+                                                                message,
+                                                        }),
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                        {correctable && deletable && (
+                                            <DeleteEditionMenuItem
+                                                edition={correctable}
+                                                onDeleted={() =>
+                                                    editionsHeading.current?.focus()
+                                                }
+                                                onError={(message) =>
+                                                    setDeleteErrors(
                                                         (current) => ({
                                                             ...current,
                                                             [correctable.id]:

@@ -4,7 +4,7 @@ import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
 export const TABLE_CHECKS: Record<string, string[]> = {
     editions: [
-        "check (`kind` in ('standard', 'named', 'expanded', 'unknown'))",
+        "check (`kind` in ('standard', 'named', 'collector', 'expanded', 'unknown'))",
     ],
     copies: [
         "check (`format` is null or `format` in ('vinyl', 'cd', 'digital', 'cassette'))",

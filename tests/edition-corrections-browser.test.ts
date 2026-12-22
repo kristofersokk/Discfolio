@@ -73,7 +73,7 @@ async function seed(directory: string) {
 }
 
 test(
-    'a collector moves a Release and renames an Edition, and undoes both',
+    'a collector moves a Release, renames an Edition, makes and deletes an Edition, and undoes the corrections',
     { timeout: 180_000 },
     async () => {
         const directory = mkdtempSync(
@@ -174,7 +174,9 @@ test(
             );
             await vinylMenu.click();
             await page
-                .getByRole('menuitem', { name: 'Move to another Edition…' })
+                .getByRole('menuitem', {
+                    name: 'Move Example Album (vinyl) to another Edition',
+                })
                 .click();
             const moveDialog = page.getByRole('dialog', {
                 name: 'Move Example Album (vinyl)',
@@ -219,7 +221,7 @@ test(
             await vinylMenu.click();
             await page
                 .getByRole('menuitem', {
-                    name: 'Undo move to Standard edition',
+                    name: 'Undo move of Example Album (vinyl) to Standard edition',
                 })
                 .click();
             await editions
@@ -236,7 +238,7 @@ test(
             });
             await deluxeMenu.click();
             await page
-                .getByRole('menuitem', { name: 'Rename Edition…' })
+                .getByRole('menuitem', { name: 'Rename Deluxe edition' })
                 .click();
             const renameDialog = page.getByRole('dialog', {
                 name: 'Rename Deluxe edition',
@@ -282,12 +284,119 @@ test(
                 .click();
             await page
                 .getByRole('menuitem', {
-                    name: 'Restore derived name (Deluxe edition)',
+                    name: 'Restore the derived name of Tour edition, Deluxe edition',
                 })
                 .click();
             await editions
                 .getByRole('heading', { name: 'Deluxe edition' })
                 .waitFor();
+            assert.deepEqual(await editionNames(), [
+                'Standard edition',
+                'Deluxe edition',
+                'Unknown edition',
+            ]);
+
+            // Move the vinyl to a new Edition the collector names.
+            await vinylMenu.click();
+            await page
+                .getByRole('menuitem', {
+                    name: 'Move Example Album (vinyl) to another Edition',
+                })
+                .click();
+            await moveDialog.waitFor();
+            await moveDialog
+                .getByRole('radio', { name: /^New Edition…/u })
+                .click();
+            const nameField = moveDialog.getByRole('textbox', { name: 'Name' });
+            await nameField.waitFor();
+            await page.waitForFunction(
+                () => document.activeElement?.tagName === 'INPUT',
+            );
+            await moveDialog
+                .getByRole('button', { name: 'Make Edition and move' })
+                .click();
+            await moveDialog
+                .getByRole('alert')
+                .filter({ hasText: 'Enter a name for the new Edition.' })
+                .waitFor();
+            await nameField.fill('deluxe EDITION');
+            await moveDialog
+                .getByRole('button', { name: 'Make Edition and move' })
+                .click();
+            await moveDialog
+                .getByRole('alert')
+                .filter({ hasText: 'already called Deluxe edition' })
+                .waitFor();
+            assert.equal(await nameField.getAttribute('aria-invalid'), 'true');
+            await nameField.fill(' Bandcamp download ');
+            await moveDialog
+                .getByRole('button', { name: 'Make Edition and move' })
+                .click();
+            await moveDialog.waitFor({ state: 'hidden' });
+            await editions
+                .getByRole('heading', { name: 'Bandcamp download' })
+                .waitFor();
+            const made = () =>
+                editions.getByRole('article').filter({
+                    has: page.getByRole('heading', {
+                        name: 'Bandcamp download',
+                    }),
+                });
+            assert.equal(
+                await chip('Example Album (vinyl)').textContent(),
+                'Edition: Bandcamp download· moved, moved here by you',
+            );
+
+            // It is stored: after a reload it is still there, after the
+            // named Editions, and says who made it.
+            await page.reload();
+            await chip('Example Album (vinyl)').waitFor();
+            await editions
+                .getByRole('heading', { name: 'Bandcamp download' })
+                .waitFor();
+            assert.deepEqual(await editionNames(), [
+                'Standard edition',
+                'Deluxe edition',
+                'Bandcamp download',
+            ]);
+            await made().getByText('Made by you').waitFor();
+
+            // While the vinyl is in it, it cannot be deleted.
+            await made()
+                .getByRole('button', { name: 'Bandcamp download actions' })
+                .click();
+            await page
+                .getByRole('menuitem', { name: 'View metadata' })
+                .waitFor();
+            assert.equal(
+                await page
+                    .getByRole('menuitem', { name: 'Delete Bandcamp download' })
+                    .count(),
+                0,
+            );
+            await page.keyboard.press('Escape');
+
+            // Emptied, it stays until the collector deletes it.
+            await vinylMenu.click();
+            await page
+                .getByRole('menuitem', {
+                    name: 'Undo move of Example Album (vinyl) to Bandcamp download',
+                })
+                .click();
+            await editions
+                .getByRole('heading', { name: 'Unknown edition' })
+                .waitFor();
+            await made().getByText('No Releases').waitFor();
+            await made()
+                .getByRole('button', { name: 'Bandcamp download actions' })
+                .click();
+            await page
+                .getByRole('menuitem', { name: 'Delete Bandcamp download' })
+                .click();
+            await made().waitFor({ state: 'detached' });
+            await page.waitForFunction(
+                () => document.activeElement?.textContent === 'Editions',
+            );
             assert.deepEqual(await editionNames(), [
                 'Standard edition',
                 'Deluxe edition',

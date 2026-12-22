@@ -361,7 +361,8 @@ function matchStoredEditions(
  * Release moves are applied after that and win (ADR 0002); a move to the
  * Edition the Release is derived into is removed, as it corrects nothing.
  * Renames are kept on the Edition apart from its derived name, so they
- * play no part here. Copies and wishes naming a Release follow it to its
+ * play no part here. A collector-made Edition is never matched, renamed or
+ * removed here; it holds only the Releases moved into it. Copies and wishes naming a Release follow it to its
  * Edition. A stored Edition left without Releases is kept while a Copy or
  * wish references it, and removed otherwise. Runs on Release discovery,
  * catalog refresh and correction changes, never on render.
@@ -378,9 +379,12 @@ export async function deriveEditions(
         ),
     );
     const groups = groupReleases(releases);
+    // Collector-made Editions are corrections: no group takes their
+    // identity, and they are kept until the collector deletes them.
+    const derived = stored.filter((edition) => edition.kind !== 'collector');
     const matched = matchStoredEditions(
         groups,
-        stored,
+        derived,
         releases,
         new Set(moves.keys()),
     );
@@ -448,7 +452,7 @@ export async function deriveEditions(
         if (edition) entry.edition = edition;
         referenced.add(entry.edition.id);
     }
-    for (const edition of stored)
+    for (const edition of derived)
         if (!current.has(edition.id) && !referenced.has(edition.id))
             em.remove(edition);
     await em.flush();

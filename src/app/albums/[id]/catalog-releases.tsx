@@ -25,11 +25,7 @@ import {
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import { ReleaseEditionChip } from './edition-labels';
-import {
-    MoveReleaseDialog,
-    ReleaseMoveMenuItems,
-    useCorrections,
-} from './edition-corrections';
+import { MoveReleaseDialog, ReleaseMoveMenuItems } from './edition-corrections';
 import {
     ReleaseDetailChips,
     ReleaseDisambiguation,
@@ -80,7 +76,7 @@ function ReleaseNotes({ notes }: { notes: string }) {
 
 export function CatalogReleases({
     albumId,
-    editions: storedEditions,
+    editions,
     onChanged,
     onReleasesChanged,
     refreshRequest,
@@ -94,12 +90,6 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
-    // PROTOTYPE: the collector-made Editions are page state, laid over the
-    // stored ones by the corrections context.
-    const corrections = useCorrections();
-    const editions = corrections.editions.length
-        ? corrections.editions
-        : storedEditions;
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);

@@ -17,17 +17,14 @@ import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
 import { EditionSelections } from './edition-selections';
 import { useToasts } from '@/app/toasts';
-import { EditionCorrections, type NewEditionView } from './edition-corrections';
+import { EditionCorrections } from './edition-corrections';
 
 export function AlbumDetail({
     id,
     returnTo,
-    newEditionView,
 }: {
     id: string;
     returnTo: string;
-    /** PROTOTYPE (ticket 11/03): the "New Edition…" variant. */
-    newEditionView?: NewEditionView;
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
@@ -259,7 +256,6 @@ export function AlbumDetail({
                     albumId={id}
                     editions={editions}
                     onEditions={corrected}
-                    newEditionView={newEditionView}
                 >
                     <EditionSelections
                         album={album}
