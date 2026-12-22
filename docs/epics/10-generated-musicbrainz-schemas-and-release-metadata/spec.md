@@ -1,6 +1,6 @@
 # 10: Generated MusicBrainz schemas and Release metadata
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
