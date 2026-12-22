@@ -978,6 +978,25 @@ h2 {
     margin: 0;
     width: 100%;
 }
+/* On phones each Edition card is a row: small artwork on the left, its
+   name, Formats and actions on the right. */
+@media (max-width: 42rem) {
+    .edition-cards .edition-editor {
+        align-items: center;
+        column-gap: 0.75rem;
+        display: grid;
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        row-gap: 0.35rem;
+    }
+    .edition-cards .album-art {
+        grid-row: span 2;
+        height: 4.5rem;
+        width: 4.5rem;
+    }
+    .edition-cards .edition-actions {
+        grid-column: 2;
+    }
+}
 .release-card-heading {
     gap: 0.25rem 0.5rem;
 }

@@ -75,7 +75,10 @@
   above the Release title (B), and Format labels on the Edition artwork
   with a badge beside the title for non-Standard Editions only (C).
   Screenshots of the final design in demo mode, at 1280px and 390px, were
-  shown to the user (Full Circle).
+  shown to the user (Full Circle). In a second round the user asked for
+  less vertical space on phones: below 42rem each Edition card is a row,
+  with 4.5rem artwork on the left and the name, Formats line and actions on
+  the right; desktop is unchanged. A browser test checks the row at 390px.
 - **Glossary.** Adds **Expanded edition**.
 - **Demo.** Full Circle has its real tracklists, so its CD is the Standard
   edition and "Full Circle (Deluxe)" a Deluxe edition. Its real second

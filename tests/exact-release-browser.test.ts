@@ -279,6 +279,25 @@ test(
                     .textContent(),
                 'Formats: CD',
             );
+            // At 390px each Edition card is a row with its artwork left of
+            // its name.
+            const standardCard = editionCard('Standard edition');
+            const artwork = await standardCard
+                .locator('.album-art')
+                .boundingBox();
+            const heading = await standardCard
+                .getByRole('heading', { name: 'Standard edition' })
+                .boundingBox();
+            assert.ok(artwork && heading);
+            assert.ok(
+                artwork.x + artwork.width <= heading.x,
+                'the artwork sits left of the Edition name',
+            );
+            assert.ok(artwork.width <= 80, 'the artwork is small');
+            assert.ok(
+                heading.y < artwork.y + artwork.height,
+                'the name sits beside the artwork, not below it',
+            );
             // A Release card names its Edition in its first detail chip,
             // dashed for the Unknown edition.
             const editionChip = (card: typeof deluxeOnlyCard) =>
