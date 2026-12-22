@@ -1006,6 +1006,8 @@ h2 {
         padding-left: calc(
             (2.75rem - 1.35rem) / 2 + 1.35rem * (12 - 8.5 - 0.9) / 24
         );
+        min-width: 0;
+        overflow-wrap: anywhere;
         padding-top: 0.6rem;
     }
 }
