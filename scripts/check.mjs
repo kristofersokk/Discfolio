@@ -1,12 +1,13 @@
 // Runs the local checks with their output in log files, printing one line per
 // check and, for a failure, only the lines that explain it. Usage:
-//   npm run check                 all six checks
+//   npm run check                 all seven checks
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 
 const allChecks = [
+    'status:check',
     'format:check',
     'lint',
     'typecheck',

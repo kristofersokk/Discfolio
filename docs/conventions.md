@@ -34,6 +34,10 @@ expect contributors to perform, not checks that are all automated today.
       it the same as the spec's `Status:` line;
     - update the blockers when they change;
     - list open follow-up issues and remove them once they are resolved.
+      Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
+      `NN <status>`) writes a ticket or epic status to its file, its map and any
+      open follow-up row, and refuses unknown statuses. `npm run status:check`,
+      part of `npm run check`, fails when a status differs between files.
 - Start each commit subject with the work's number: `NN/MM: ` for work on
   ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
   `NN: ` for work on the epic as a whole, such as claiming or resolving it or
@@ -73,7 +77,7 @@ expect contributors to perform, not checks that are all automated today.
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. `npm run check` runs all six; see
+  `npm run test:standalone`. `npm run check` runs those six and the status check; see
   [Agent workflow and token use](#agent-workflow-and-token-use).
 
 ## Agent workflow and token use
@@ -99,7 +103,7 @@ quality.
   one line per check, and for a failure prints only the lines that explain
   it, such as the failing tests. Open a log only when those lines are not
   enough, and never read a passing check's log.
-- Run the six checks once per ticket, after merging the integration branch
+- Run the checks once per ticket, after merging the integration branch
   into the ticket branch. Fast-forwarding the integration branch to that
   checked commit needs no rerun. Rerun when a merge combines separate work,
   and before merging an epic into `main` unless its tip is already a checked
