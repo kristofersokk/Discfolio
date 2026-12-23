@@ -6,7 +6,7 @@
 
 **Blocked by:** 02: Prototype Releases list variants for the user to choose from.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Implement the variant recorded in ticket 02; delete all throwaway code.
 - [ ] Release item contents stay as built in epics 10 and 11; only the list and item styling change.
