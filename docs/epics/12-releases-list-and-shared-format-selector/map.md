@@ -16,13 +16,19 @@
   screenshots, per the conventions' UI review rule (from 01).
 - Ticket 02 runs design rounds with the user until they have no further
   suggestions, per the visual design rule in the conventions.
+- The Releases list design came from six rounds: borderless tinted
+  Edition panels with sticky headers, divided rows, C2b on desktop and a
+  big-cover phone layout. It also has year-first dates, no Edition chip in
+  grouped rows, and a badge that is hidden when it repeats the Edition name.
+  See [02's Answer](./issues/02-prototype-releases-list-variants.md#answer).
 
 ## Issue order
 
 | Ticket                                                                                                                                                   | Blocked by | Status          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | resolved        |
-| [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | claimed         |
+| [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | resolved        |
 | [03: Build the Releases list grouped by Edition](./issues/03-build-the-grouped-releases-list.md)                                                         | 02         | ready-for-agent |
 | [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | ready-for-agent |
 | [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage    |
+| [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
