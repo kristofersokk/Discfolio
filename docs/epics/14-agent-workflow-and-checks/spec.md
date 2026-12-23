@@ -1,6 +1,6 @@
 # 14: Agent workflow and checks
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
