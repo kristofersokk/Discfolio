@@ -1,6 +1,6 @@
 # 12: Releases list and shared format selector
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
