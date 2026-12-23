@@ -352,7 +352,16 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                             400,
                         );
                     if (change.list === 'library') {
+                        const copies = await em.getRepository(CopyEntity).find({
+                            album: albumId,
+                            release: releaseId,
+                        });
+                        // Adding an exact Release to the Library removes its
+                        // exact wish; a Release owned before this rule may
+                        // still have one, removed only on request. A wish for
+                        // the whole Edition is kept.
                         if (
+                            !copies.length ||
                             selection.removeWishReleaseIds.includes(releaseId)
                         ) {
                             const wishes = await em
@@ -360,10 +369,6 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 .find({ album: albumId, release: releaseId });
                             for (const wish of wishes) em.remove(wish);
                         }
-                        const copies = await em.getRepository(CopyEntity).find({
-                            album: albumId,
-                            release: releaseId,
-                        });
                         if (!copies.length)
                             em.create(CopyEntity, {
                                 id: randomUUID(),

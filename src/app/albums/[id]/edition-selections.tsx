@@ -1683,12 +1683,9 @@ export function EditionSelections({
                                                                                     !removedReleaseIds.includes(
                                                                                         release.id,
                                                                                     ) &&
-                                                                                    (item.releaseIds.includes(
+                                                                                    savedReleases.library.includes(
                                                                                         release.id,
-                                                                                    ) ||
-                                                                                        savedReleases.library.includes(
-                                                                                            release.id,
-                                                                                        )) && (
+                                                                                    ) && (
                                                                                         <label>
                                                                                             <input
                                                                                                 type='checkbox'

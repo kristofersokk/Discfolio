@@ -16,6 +16,8 @@ const wantedDate = '1985-04-17';
 const wantedId = '0136fad2-4d60-34c2-8fb6-f576cd5f9a18';
 // The 1985 Australian vinyl, in neither list.
 const otherDate = '1985';
+// The 2011 digital Release, in the same Edition as the owned CD.
+const digitalDate = '2011-01-11';
 
 /** The row of the Release with this date in the Releases list. */
 function releaseRow(page: Page, date: string) {
@@ -37,104 +39,126 @@ async function expectPressed(
         .waitFor();
 }
 
+/**
+ * Starts the app on a fresh demo database, opens a browser page limited to
+ * it, and runs `work` with them, closing everything afterwards.
+ */
+async function withDemoApp(work: (base: string, page: Page) => Promise<void>) {
+    const directory = mkdtempSync(
+        join(process.cwd(), '.scratch', 'release-row-actions-browser-'),
+    );
+    const configDirectory = join(directory, 'config');
+    await seedDemoDatabase(configDirectory);
+    const portServer = createServer();
+    portServer.listen(0, '127.0.0.1');
+    await once(portServer, 'listening');
+    const address = portServer.address();
+    assert.ok(address && typeof address !== 'string');
+    const port = address.port;
+    await new Promise<void>((resolve, reject) =>
+        portServer.close((error) => (error ? reject(error) : resolve())),
+    );
+    const fontMock = join(directory, 'font.cjs');
+    writeFileSync(
+        fontMock,
+        `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }" });`,
+    );
+    const child = spawn(
+        process.execPath,
+        [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
+        {
+            cwd: process.cwd(),
+            env: {
+                ...process.env,
+                PORT: String(port),
+                DISCFOLIO_CONFIG_DIR: configDirectory,
+                DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
+                NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                NEXT_TELEMETRY_DISABLED: '1',
+                TEMP: directory,
+                TMP: directory,
+            },
+            stdio: ['ignore', 'pipe', 'pipe'],
+        },
+    );
+    let logs = '';
+    child.stdout.on('data', (data: Buffer) => {
+        logs += data.toString();
+    });
+    child.stderr.on('data', (data: Buffer) => {
+        logs += data.toString();
+    });
+    let browser;
+    try {
+        const base = `http://127.0.0.1:${port}`;
+        const deadline = Date.now() + 90_000;
+        while (true) {
+            if (child.exitCode !== null) throw new Error(logs);
+            try {
+                if ((await fetch(base)).ok) break;
+            } catch {}
+            if (Date.now() > deadline)
+                throw new Error(`Server did not start: ${logs}`);
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        browser = await chromium.launch({
+            env: { ...process.env, TEMP: directory, TMP: directory },
+        });
+        const page = await browser.newPage();
+        await page.route('**/*', (route) =>
+            new URL(route.request().url()).origin === base
+                ? route.continue()
+                : route.abort(),
+        );
+        await work(base, page);
+    } catch (error) {
+        throw new Error(`${String(error)}\n${logs}`, { cause: error });
+    } finally {
+        await browser?.close();
+        child.kill();
+        if (child.exitCode === null) await once(child, 'exit');
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+/** Wishes for the US CD through the API, before the page loads. */
+async function wishForWanted(base: string) {
+    const albumReleases = (await (
+        await fetch(`${base}/api/albums/${noJacketRequired}/releases`)
+    ).json()) as { releases: { id: string; editionId: string }[] };
+    const wanted = albumReleases.releases.find(
+        (release) => release.id === wantedId,
+    );
+    assert.ok(wanted);
+    const wished = await fetch(
+        `${base}/api/albums/${noJacketRequired}/selections`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                list: 'wishlist',
+                selections: [
+                    {
+                        editionId: wanted.editionId,
+                        formats: null,
+                        releaseIds: [wanted.id],
+                    },
+                ],
+            }),
+        },
+    );
+    assert.equal(wished.status, 200, await wished.text());
+}
+
 test(
     'Release rows show and change Library and Wishlist membership',
     { timeout: 180_000 },
-    async () => {
-        const directory = mkdtempSync(
-            join(process.cwd(), '.scratch', 'release-row-actions-browser-'),
-        );
-        const configDirectory = join(directory, 'config');
-        await seedDemoDatabase(configDirectory);
-        const portServer = createServer();
-        portServer.listen(0, '127.0.0.1');
-        await once(portServer, 'listening');
-        const address = portServer.address();
-        assert.ok(address && typeof address !== 'string');
-        const port = address.port;
-        await new Promise<void>((resolve, reject) =>
-            portServer.close((error) => (error ? reject(error) : resolve())),
-        );
-        const fontMock = join(directory, 'font.cjs');
-        writeFileSync(
-            fontMock,
-            `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }" });`,
-        );
-        const child = spawn(
-            process.execPath,
-            [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
-            {
-                cwd: process.cwd(),
-                env: {
-                    ...process.env,
-                    PORT: String(port),
-                    DISCFOLIO_CONFIG_DIR: configDirectory,
-                    DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
-                    DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
-                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
-                    NEXT_TELEMETRY_DISABLED: '1',
-                    TEMP: directory,
-                    TMP: directory,
-                },
-                stdio: ['ignore', 'pipe', 'pipe'],
-            },
-        );
-        let logs = '';
-        child.stdout.on('data', (data: Buffer) => {
-            logs += data.toString();
-        });
-        child.stderr.on('data', (data: Buffer) => {
-            logs += data.toString();
-        });
-        let browser;
-        try {
-            const base = `http://127.0.0.1:${port}`;
-            const deadline = Date.now() + 90_000;
-            while (true) {
-                if (child.exitCode !== null) throw new Error(logs);
-                try {
-                    if ((await fetch(base)).ok) break;
-                } catch {}
-                if (Date.now() > deadline)
-                    throw new Error(`Server did not start: ${logs}`);
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
-            browser = await chromium.launch({
-                env: { ...process.env, TEMP: directory, TMP: directory },
-            });
-            const page = await browser.newPage();
-            await page.route('**/*', (route) =>
-                new URL(route.request().url()).origin === base
-                    ? route.continue()
-                    : route.abort(),
-            );
+    () =>
+        withDemoApp(async (base, page) => {
             // Wish for the US CD, so the list starts with one owned and one
             // wanted Release.
-            const albumReleases = (await (
-                await fetch(`${base}/api/albums/${noJacketRequired}/releases`)
-            ).json()) as { releases: { id: string; editionId: string }[] };
-            const wanted = albumReleases.releases.find(
-                (release) => release.id === wantedId,
-            );
-            assert.ok(wanted);
-            const wished = await fetch(
-                `${base}/api/albums/${noJacketRequired}/selections`,
-                {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        list: 'wishlist',
-                        selections: [
-                            {
-                                editionId: wanted.editionId,
-                                formats: null,
-                                releaseIds: [wanted.id],
-                            },
-                        ],
-                    }),
-                },
-            );
-            assert.equal(wished.status, 200, await wished.text());
+            await wishForWanted(base);
 
             await page.setViewportSize({ width: 1280, height: 900 });
             await page.goto(`${base}/albums/${noJacketRequired}`);
@@ -285,13 +309,85 @@ test(
             await ownedRow
                 .getByText('In Library', { exact: true })
                 .waitFor({ state: 'attached' });
-        } catch (error) {
-            throw new Error(`${String(error)}\n${logs}`, { cause: error });
-        } finally {
-            await browser?.close();
-            child.kill();
-            if (child.exitCode === null) await once(child, 'exit');
-            rmSync(directory, { recursive: true, force: true });
-        }
-    },
+        }),
+);
+
+/** The Wishlist count the navigation shows. */
+async function wishlistCount(page: Page) {
+    const text = await page
+        .locator('#navigation-wishlist-count-description')
+        .textContent();
+    return Number.parseInt(text ?? '', 10);
+}
+
+test(
+    'adding a wished Release to the Library removes its wish',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp(async (base, page) => {
+            await wishForWanted(base);
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            await expectPressed(page, wantedDate, 'Wishlist', true);
+            await page.waitForFunction(() =>
+                /\d/u.test(
+                    document.querySelector(
+                        '#navigation-wishlist-count-description',
+                    )?.textContent ?? '',
+                ),
+            );
+            const wishedAlbums = await wishlistCount(page);
+
+            // From the row: the Release is in the Library only, and the
+            // Album leaves the Wishlist count without a reload.
+            await releaseRow(page, wantedDate)
+                .getByRole('button', { name: 'Library', exact: true })
+                .click();
+            await expectPressed(page, wantedDate, 'Library', true);
+            await expectPressed(page, wantedDate, 'Wishlist', false);
+            await page.waitForFunction(
+                (expected) =>
+                    document
+                        .querySelector('#navigation-wishlist-count-description')
+                        ?.textContent?.startsWith(`${expected} `),
+                wishedAlbums - 1,
+            );
+
+            // From the collection dialog: choosing a wished Release and
+            // saving leaves it in the Library only.
+            await releaseRow(page, digitalDate)
+                .getByRole('button', { name: 'Wishlist', exact: true })
+                .click();
+            await expectPressed(page, digitalDate, 'Wishlist', true);
+            await releaseRow(page, ownedDate)
+                .getByRole('button', { name: 'Library', exact: true })
+                .click();
+            const dialog = page.getByRole('dialog', {
+                name: 'Library Editions',
+            });
+            await dialog.waitFor();
+            const digitalChoice = dialog.getByRole('checkbox', {
+                name: new RegExp(`— ${digitalDate} —`, 'u'),
+            });
+            await digitalChoice.check();
+            assert.equal(
+                await dialog.getByText(/from Wishlist$/u).count(),
+                0,
+                'adding a Release offers no separate wish removal',
+            );
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'hidden' });
+            await expectPressed(page, digitalDate, 'Library', true);
+            await expectPressed(page, digitalDate, 'Wishlist', false);
+            const saved = await (
+                await fetch(`${base}/api/albums/${noJacketRequired}/selections`)
+            ).json();
+            assert.equal(
+                saved.wishlistReleaseIds.length,
+                0,
+                JSON.stringify(saved.wishlistReleaseIds),
+            );
+        }),
 );

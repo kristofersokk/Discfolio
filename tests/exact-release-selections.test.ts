@@ -265,3 +265,65 @@ test('exact Releases can be saved without an implicit unspecified selection', as
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('adding a wished Release to the Library removes its wish and keeps the Edition wish', async () => {
+    const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
+    const previous = process.env.DISCFOLIO_CONFIG_DIR;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: { ...config.migrations, snapshot: false },
+    });
+    try {
+        await orm.migrator.up();
+        const db = orm.em.getConnection();
+        await db.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            [id, 'Album', 'Artist', '[]'],
+        );
+        await db.execute(
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
+            [standard, id],
+        );
+        for (const releaseId of [multi, unknown])
+            await db.execute(
+                'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+                [releaseId, id, 'Release', '["cd"]', standard],
+            );
+        const save = (list: string, selection: object) =>
+            PUT(
+                new Request('http://localhost', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        list,
+                        selections: [{ editionId: standard, ...selection }],
+                    }),
+                }),
+                context,
+            );
+        const wished = await save('wishlist', {
+            formats: ['vinyl'],
+            releaseIds: [multi, unknown],
+        });
+        assert.equal(wished.status, 200, await wished.clone().text());
+
+        const added = await save('library', {
+            formats: null,
+            releaseIds: [multi],
+        });
+        assert.equal(added.status, 200, await added.clone().text());
+
+        const result = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(result.libraryReleaseIds, [multi]);
+        assert.deepEqual(result.wishlistReleaseIds, [unknown]);
+        assert.deepEqual(result.editions[0].wishlistFormats, ['vinyl']);
+    } finally {
+        await orm.close();
+        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previous;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
