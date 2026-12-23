@@ -9,7 +9,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findMismatches, setStatus } from '../scripts/epic-status.mjs';
+
+const { findMismatches, setStatus } = (await import(
+    new URL('../scripts/epic-status.mjs', import.meta.url).href
+)) as typeof import('../scripts/epic-status.mjs');
 
 function write(root: string, path: string, text: string) {
     const full = join(root, path);
