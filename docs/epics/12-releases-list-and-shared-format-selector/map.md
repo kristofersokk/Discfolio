@@ -45,4 +45,4 @@
 | [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage    |
 | [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
 | [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | resolved        |
-| [08: Adding a Release to the Library removes its wish](./issues/08-adding-a-release-to-the-library-removes-its-wish.md)                                  | 04         | ready-for-agent |
+| [08: Adding a Release to the Library removes its wish](./issues/08-adding-a-release-to-the-library-removes-its-wish.md)                                  | 04         | claimed         |

@@ -6,7 +6,7 @@
 
 **Blocked by:** 04: Act on Releases from their rows.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Adding an exact Release to the Library removes the wish for that exact Release in the same save, on the server, so every path follows the rule.
 - [ ] A wish for the Edition as a whole is kept.
