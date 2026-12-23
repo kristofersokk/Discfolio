@@ -41,12 +41,14 @@
   points to it.
 - The Library and Wishlist browser test covers filtering, the URL value across
   reload and history, Unknown only on the Library, and keyboard use.
-- Final demo-mode review screenshots (the changed control outlined in red):
-    - Library: `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-library-desktop.png`,
-      `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-library-mobile.png`
-    - Wishlist: `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-wishlist-desktop.png`,
-      `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-wishlist-mobile.png`
+- Final demo-mode review screenshots (the changed control outlined in red),
+  in [screenshots/12-01](../screenshots/12-01/):
+    - Library: [desktop](../screenshots/12-01/12-01-final-library-desktop.png),
+      [mobile](../screenshots/12-01/12-01-final-library-mobile.png)
+    - Wishlist: [desktop](../screenshots/12-01/12-01-final-wishlist-desktop.png),
+      [mobile](../screenshots/12-01/12-01-final-wishlist-mobile.png)
     - Releases-list selector, unchanged:
-      `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-releases-list-selector-unchanged-desktop.png`,
-      `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-final-releases-list-selector-unchanged-mobile.png`
-    - Design round candidates: `C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\12-01\12-01-r1-{before,a,b,c}-*.png`
+      [desktop](../screenshots/12-01/12-01-final-releases-list-selector-unchanged-desktop.png),
+      [mobile](../screenshots/12-01/12-01-final-releases-list-selector-unchanged-mobile.png)
+    - Design round candidates: `12-01-r1-{before,a,b,c}-*.png` in the same
+      folder.

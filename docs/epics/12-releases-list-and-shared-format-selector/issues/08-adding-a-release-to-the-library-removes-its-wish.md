@@ -21,14 +21,19 @@
   wish for each Release it adds to the Library, in the same transaction as
   the new Copy. The row buttons and the collection dialog both save through
   it, so both follow the rule. Wishes for a whole Edition are kept.
-- The rule applies when a Release is added. A Release that was owned before,
-  or that is wished for after it is owned, keeps its wish until the
-  collector removes it. The dialog's "Remove … from Wishlist" choice now
-  appears only for those already owned Releases. A Release being added gets
-  no choice, since its wish is always removed.
+- A Release is never both owned and wanted (user decision, 2026-12-23,
+  from the epic review): wishing for a Release in the Library is refused.
+  The server refuses it from rows and the collection dialog. The desktop
+  Wishlist button, the phone menu's "Add to Wishlist" and the Wishlist
+  dialog's choice are disabled on owned Releases, with "Already in your
+  Library" as the reason.
+- A Release wished for and owned before these rules keeps its wish until
+  the collector removes it. The dialog's "Remove … from Wishlist" choice
+  appears only for those Releases. A Release being added gets no choice,
+  since its wish is always removed.
 - The client already applies the saved state the server returns, so the
   row's buttons, phone marks and navigation counts update without a reload.
-- The glossary's **Library** and **Wishlist** entries state the rule.
+- The glossary's **Library** and **Wishlist** entries state both rules.
 - Tests:
     - `tests/exact-release-selections.test.ts`: adding one of two wished
       Releases leaves only the other one's wish, and the Edition wish and
@@ -38,6 +43,9 @@
       drops by one. Choosing a wished Release in the collection dialog shows
       no wish choice, and saving leaves it in the Library only. The file's
       app startup is now a shared `withDemoApp` helper.
+    - `tests/release-row-changes.test.ts` (review fixes): a Release in the
+      Library cannot be wished for, from a row or the dialog. The browser
+      test checks the disabled button and menu item and their reason.
 
 ### Screenshots
 

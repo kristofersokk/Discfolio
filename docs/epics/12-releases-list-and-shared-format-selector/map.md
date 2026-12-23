@@ -37,6 +37,12 @@
 - Adding an exact Release to the Library removes its exact wish in the same
   save; a wish for the whole Edition is kept (user decision, 2026-12-23). See
   [08's Answer](./issues/08-adding-a-release-to-the-library-removes-its-wish.md#answer).
+- Review fixes (branch `epic-12/review-fixes`): an owned Release cannot be
+  wished for (user decision, 2026-12-23); rows change one exact Release on
+  the server, so a stale view never deletes Copies; on buttons are named for
+  the dialog they open and Library on shows a check; colours are theme
+  tokens; focused rows clear the measured sticky header; one CSS phone
+  breakpoint; and `ReleaseRow` is its own component.
 
 ## Issue order
 

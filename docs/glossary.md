@@ -73,13 +73,14 @@ An owned physical or digital instance of an **Edition**, optionally identified
 as a specific **Release**.
 
 **Library**:
-The collection of a person's owned **Copies**. Adding an exact **Release** to
-the Library removes the **Wishlist**'s wish for that exact Release in the same
-save; a wish for its whole **Edition** is kept.
+The collection of a person's owned **Copies**. An exact **Release** is never
+both owned and wanted: adding it to the Library removes the **Wishlist**'s wish
+for that exact Release in the same save, and a Release in the Library cannot
+be wished for. A wish for its whole **Edition** is kept.
 
 **Wishlist**:
 The collection of **Editions** or specific **Releases** a person wants,
 optionally specifying desired **Formats**. An **Edition** can be on the
-wishlist and in the **Library**. An exact **Release** leaves the wishlist when
-it is added to the Library, since it is then owned; a wish for its whole
-Edition stays.
+wishlist and in the **Library**, but an exact **Release** is never both: it
+leaves the wishlist when it is added to the Library, and a Release in the
+Library cannot be added to the wishlist. A wish for its whole Edition stays.
