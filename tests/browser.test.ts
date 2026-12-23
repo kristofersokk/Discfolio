@@ -3389,17 +3389,12 @@ test(
                     await releases
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
-                    assert.equal(
-                        await releases
-                            .getByRole('list', { name: 'Release results' })
-                            .evaluate(
-                                (element) =>
-                                    getComputedStyle(element).overflowY,
-                            ),
-                        'auto',
-                    );
                     await releases
-                        .getByText('Edition: Standard edition', { exact: true })
+                        .getByRole('region', {
+                            name: 'Standard edition',
+                            exact: true,
+                        })
+                        .getByRole('heading', { name: 'Kid A', level: 4 })
                         .waitFor();
                     assert.equal(
                         await releases
@@ -3443,7 +3438,11 @@ test(
                         .getByRole('heading', { name: 'Kid A' })
                         .waitFor();
                     await releases
-                        .getByText('Edition: Standard edition', { exact: true })
+                        .getByRole('region', {
+                            name: 'Standard edition',
+                            exact: true,
+                        })
+                        .getByRole('heading', { name: 'Kid A', level: 4 })
                         .waitFor();
                     assert.deepEqual(
                         await (await page.request.get(artworkUrl)).body(),

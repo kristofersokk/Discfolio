@@ -820,12 +820,14 @@ test(
                 }),
             );
             await page.reload();
+            // A Release is grouped under its derived Edition, which is not
+            // chosen by hand.
             const release = page
                 .getByRole('region', { name: 'Releases' })
-                .locator('.edition-editor')
+                .getByRole('region', { name: 'Standard edition', exact: true })
+                .locator('.release-row')
                 .filter({ hasText: 'Derived release' });
-            // A Release shows its derived Edition, which is not chosen by hand.
-            await release.getByText('Edition: Standard edition').waitFor();
+            await release.waitFor();
             assert.equal(await release.getByLabel('Edition').count(), 0);
         } finally {
             await browser?.close();

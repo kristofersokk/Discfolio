@@ -156,9 +156,18 @@ test(
                         exact: true,
                     }),
                 });
-            const chip = (title: string) =>
-                releaseCard(title).locator('li[data-edition-kind]');
-            await chip('Example Album (vinyl)').waitFor();
+            /** The Edition the Releases list groups the Release under. */
+            const groupOf = async (title: string) => {
+                // A moved Release's old row may still be animating out.
+                while ((await releaseCard(title).count()) > 1)
+                    await page.waitForTimeout(50);
+                return releaseCard(title).evaluate(
+                    (element) =>
+                        element.closest('.release-group')?.querySelector('h3')
+                            ?.textContent,
+                );
+            };
+            await releaseCard('Example Album (vinyl)').waitFor();
             assert.deepEqual(await editionNames(), [
                 'Standard edition',
                 'Deluxe edition',
@@ -203,8 +212,8 @@ test(
                     'Release actions for Example Album (vinyl)',
             );
             assert.equal(
-                await chip('Example Album (vinyl)').textContent(),
-                'Edition: Standard edition· moved, moved here by you',
+                await groupOf('Example Album (vinyl)'),
+                'Standard edition',
             );
             // The Unknown edition lost its only Release.
             await editions
@@ -213,10 +222,10 @@ test(
 
             // The move is stored, so it is still there after a reload.
             await page.reload();
-            await chip('Example Album (vinyl)').waitFor();
-            assert.match(
-                (await chip('Example Album (vinyl)').textContent()) ?? '',
-                /^Edition: Standard edition.*moved here by you$/u,
+            await releaseCard('Example Album (vinyl)').waitFor();
+            assert.equal(
+                await groupOf('Example Album (vinyl)'),
+                'Standard edition',
             );
             await vinylMenu.click();
             await page
@@ -228,8 +237,8 @@ test(
                 .getByRole('heading', { name: 'Unknown edition' })
                 .waitFor();
             assert.equal(
-                await chip('Example Album (vinyl)').textContent(),
-                'Edition: Unknown edition',
+                await groupOf('Example Album (vinyl)'),
+                'Unknown edition',
             );
 
             // Rename the Deluxe edition; a name another Edition shows is refused.
@@ -275,8 +284,8 @@ test(
                 'Renamed by you · derived name: Renamed by you. Derived name: Deluxe edition',
             );
             assert.equal(
-                await chip('Example Album (Deluxe)').textContent(),
-                'Edition: Tour edition',
+                await groupOf('Example Album (Deluxe)'),
+                'Tour edition',
             );
 
             await editions
@@ -361,14 +370,14 @@ test(
                     }),
                 });
             assert.equal(
-                await chip('Example Album (vinyl)').textContent(),
-                'Edition: Bandcamp download· moved, moved here by you',
+                await groupOf('Example Album (vinyl)'),
+                'Bandcamp download',
             );
 
             // It is stored: after a reload it is still there, after the
             // named Editions, and says who made it.
             await page.reload();
-            await chip('Example Album (vinyl)').waitFor();
+            await releaseCard('Example Album (vinyl)').waitFor();
             await editions
                 .getByRole('heading', { name: 'Bandcamp download' })
                 .waitFor();
