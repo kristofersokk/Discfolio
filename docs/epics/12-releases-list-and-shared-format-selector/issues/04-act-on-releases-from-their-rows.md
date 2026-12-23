@@ -6,7 +6,7 @@
 
 **Blocked by:** 03: Build the Releases list grouped by Edition.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Rows mark owned and wanted Releases.
 - [ ] Row actions add the exact Release to the Library or Wishlist.
