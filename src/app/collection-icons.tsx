@@ -54,12 +54,12 @@ export function LibraryIcon({
         <CollectionIcon className={className}>
             <mask id={`${id}-records`}>
                 <rect width='24' height='24' fill='white' />
-                <circle cx='18' cy='18' r='7' fill='black' />
+                <circle cx='19' cy='19' r='6.25' fill='black' />
             </mask>
             <mask id={`${id}-badge`}>
-                <circle cx='18' cy='18' r='5' fill='white' />
+                <circle cx='19' cy='19' r='4.75' fill='white' />
                 <path
-                    d='m15.5 18 1.7 1.7 3.3-3.4'
+                    d='m16.9 19.1 1.4 1.4 2.8-2.9'
                     stroke='black'
                     strokeWidth='1.8'
                 />
@@ -67,9 +67,9 @@ export function LibraryIcon({
             <g mask={`url(#${id}-records)`}>{records}</g>
             <circle
                 data-on='true'
-                cx='18'
-                cy='18'
-                r='5'
+                cx='19'
+                cy='19'
+                r='4.75'
                 fill='currentColor'
                 stroke='none'
                 mask={`url(#${id}-badge)`}
