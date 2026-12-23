@@ -90,6 +90,11 @@ These rules keep agent-driven work, such as
 `/mattpocock-skills:implement-spec`, within usage limits without lowering
 quality.
 
+- Do epic and ticket work in git worktrees, such as under
+  `.claude/worktrees/`. The main repository folder stays on `main`, so the
+  user can run `npm run dev` or `npm run demo` there; merge into `main` from
+  it without switching branches, and remove the worktrees once the epic is
+  merged.
 - Run implementer subagents one at a time. Start the next ticket when the
   previous one reports, unless the user asks for parallel work.
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
