@@ -23,15 +23,15 @@ Chosen after twelve rounds (throwaway prototype on `proto/15-01`, variant
   header, with no chip outline or pill.
 - **Exact Releases:** "Choose exact Releases" opens one slightly darker inset
   block, with no further level inside it.
-  - **Format filter:** the Releases list's segmented format selector,
-    unrestyled, spanning the block and scrolling sideways when it overflows.
-  - **Release rows:** like the album page's Release rows, simplified: a square
-    cover on the left (4rem on desktop, a fixed 3rem on phones), the title, a
-    muted "Already saved" style status line, the status · country · date line
-    (dates from `releaseDateLabels()`: the year, or month and year when Releases
-    in the Edition share a year), then the detail chips from the left edge
-    with a small gap above them. Dashed "Unknown" chips are left out. A larger
-    brand-accent checkbox sits at the right edge, level with the title.
+    - **Format filter:** the Releases list's segmented format selector,
+      unrestyled, spanning the block and scrolling sideways when it overflows.
+    - **Release rows:** like the album page's Release rows, simplified: a square
+      cover on the left (4rem on desktop, a fixed 3rem on phones), the title, a
+      muted "Already saved" style status line, the status · country · date line
+      (dates from `releaseDateLabels()`: the year, or month and year when Releases
+      in the Edition share a year), then the detail chips from the left edge
+      with a small gap above them. Dashed "Unknown" chips are left out. A larger
+      brand-accent checkbox sits at the right edge, level with the title.
 - **Less text:** "Select Editions and save your choices.", the Digital note,
   the per-Edition hint and the catalog format line under the Edition name are
   hidden visually and kept for screen readers. Headings are in sentence case.
