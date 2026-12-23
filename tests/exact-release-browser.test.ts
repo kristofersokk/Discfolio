@@ -298,10 +298,10 @@ test(
                 heading.y < artwork.y + artwork.height,
                 'the name sits beside the artwork, not below it',
             );
-            // The name and Formats line line up with the first bar of
+            // The name and Formats line line up with the first sleeve of
             // the Library icon below them, not with its button box.
             const iconGlyphLeft = await standardCard
-                .locator('.edition-actions .collection-icon path')
+                .locator('.edition-actions .collection-icon rect')
                 .first()
                 .evaluate((shape) => {
                     const svg = shape.closest('svg');

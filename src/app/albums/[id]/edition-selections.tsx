@@ -480,7 +480,7 @@ export function EditionSelections({
                 }
             >
                 {next === 'library' ? (
-                    <LibraryIcon className='collection-icon' />
+                    <LibraryIcon className='collection-icon' filled={active} />
                 ) : (
                     <WishlistIcon className='collection-icon' filled={active} />
                 )}

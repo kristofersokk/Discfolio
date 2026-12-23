@@ -123,11 +123,17 @@ test(
                 'Already in your Library',
             );
 
-            // The Library on state is not shown by colour alone: the icon
-            // has a check mark, as the Wishlist heart is filled.
+            // The on state is not shown by colour alone: both icons are
+            // filled when on and outlined when off.
             assert.equal(
                 await listButton(page, ownedDate, 'Library', true)
-                    .locator('[data-on="true"]')
+                    .locator('svg[fill="currentColor"]')
+                    .count(),
+                1,
+            );
+            assert.equal(
+                await listButton(page, otherDate, 'Library', false)
+                    .locator('svg[fill="none"]')
                     .count(),
                 1,
             );

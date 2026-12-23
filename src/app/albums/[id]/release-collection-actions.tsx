@@ -69,7 +69,7 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                         }
                     >
                         {list === 'library' ? (
-                            <LibraryIcon on={on} />
+                            <LibraryIcon filled={on} />
                         ) : (
                             <WishlistIcon filled={on} />
                         )}
@@ -99,7 +99,7 @@ export function ReleaseCollectionMarks({ release }: { release: RowRelease }) {
         <span className='release-collection-marks'>
             {state.library && (
                 <span className='release-collection-mark release-collection-library'>
-                    <LibraryIcon />
+                    <LibraryIcon filled />
                     <span className='sr-only'>In Library</span>
                 </span>
             )}

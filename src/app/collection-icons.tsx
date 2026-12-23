@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 /*
@@ -35,44 +34,27 @@ function CollectionIcon({
 }
 
 /**
- * The Library: records standing upright on a shelf. With `on`, a check mark
- * badge marks it as on, as the Wishlist heart is filled; the records are cut
- * around the badge, which keeps the icon's footprint.
+ * The Library: record sleeves standing on a shelf, outlined, or solid when
+ * `filled` marks it as on.
  */
 export function LibraryIcon({
     className,
-    on = false,
+    filled = false,
 }: {
     className?: string;
-    on?: boolean;
+    filled?: boolean;
 }) {
-    const id = useId();
-    const records = <path d='M4 19V5m5 14V5m5 14V8l5 11V5' />;
-    if (!on)
-        return <CollectionIcon className={className}>{records}</CollectionIcon>;
     return (
-        <CollectionIcon className={className}>
-            <mask id={`${id}-records`}>
-                <rect width='24' height='24' fill='white' />
-                <circle cx='19' cy='19' r='6.25' fill='black' />
-            </mask>
-            <mask id={`${id}-badge`}>
-                <circle cx='19' cy='19' r='4.75' fill='white' />
-                <path
-                    d='m16.9 19.1 1.4 1.4 2.8-2.9'
-                    stroke='black'
-                    strokeWidth='1.8'
-                />
-            </mask>
-            <g mask={`url(#${id}-records)`}>{records}</g>
-            <circle
-                data-on='true'
-                cx='19'
-                cy='19'
-                r='4.75'
-                fill='currentColor'
-                stroke='none'
-                mask={`url(#${id}-badge)`}
+        <CollectionIcon className={className} filled={filled}>
+            <rect x='3' y='5' width='3' height='14' rx='0.75' />
+            <rect x='9.5' y='5' width='3' height='14' rx='0.75' />
+            <rect
+                x='15.5'
+                y='6'
+                width='3'
+                height='13'
+                rx='0.75'
+                transform='rotate(14 15.5 19)'
             />
         </CollectionIcon>
     );
@@ -88,10 +70,10 @@ export function WishlistIcon({
 }) {
     return (
         <CollectionIcon className={className} filled={filled}>
-            {/* Raised so that the heart's drawn shape is centred in the box. */}
+            {/* Scaled down a little and lowered, so it matches the Library icon. */}
             <path
-                transform='translate(0 -0.9)'
-                d='M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'
+                transform='translate(12 12) scale(0.86) translate(-12 -11.6)'
+                d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'
             />
         </CollectionIcon>
     );
