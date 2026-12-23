@@ -6,7 +6,7 @@
 
 **Blocked by:** 01: Skeleton and Spinner components, and pending buttons.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Each loading region sets `aria-busy` and keeps a visually hidden status message announcing loading and completion; no visible text-only loading message remains.
 - [ ] A failed load replaces skeletons with the existing error and retry message.
