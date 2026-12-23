@@ -11,12 +11,17 @@
   the user. `Button` `pending` keeps the label and width. A Retry that brings
   back its loading region needs no Spinner. 02–04 use `Skeleton` from
   `src/components/ui/skeleton.tsx`.
+- [02](./issues/02-skeletons-for-collection-navigation-album-hero-and-artwork.md#answer):
+  loading regions are `aria-busy` with a visually hidden status; the
+  collection filter bar is not skeletoned (epic 12 restyles it); decorative
+  album artwork is `aria-busy` but has no status, to avoid one announcement
+  per card.
 
 ## Issue order
 
 | Ticket                                                                                                                                                          | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Skeleton and Spinner components, and pending buttons](./issues/01-skeleton-spinner-and-pending-buttons.md)                                                 | None       | resolved        |
-| [02: Skeletons for the Library, Wishlist, navigation counts, album hero and artwork](./issues/02-skeletons-for-collection-navigation-album-hero-and-artwork.md) | 01         | claimed         |
+| [02: Skeletons for the Library, Wishlist, navigation counts, album hero and artwork](./issues/02-skeletons-for-collection-navigation-album-hero-and-artwork.md) | 01         | resolved        |
 | [03: Skeletons for the Releases list, Editions area and Release picker](./issues/03-skeletons-for-releases-list-editions-and-release-picker.md)                 | 01         | ready-for-agent |
 | [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | ready-for-agent |
