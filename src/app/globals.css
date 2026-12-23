@@ -1424,12 +1424,3 @@ h2 {
 .proto-state-button[aria-pressed='true'] svg{fill:currentColor;fill-opacity:.35}
 .proto-mini{display:none}
 @media (max-width:30rem){.proto-actions-a2{display:none}.proto-mini{display:inline-flex;flex:none}.proto-mini-owned{color:#7de3a8}.proto-mini-wanted{color:#f2c660}}
-
-/* r3 */
-.proto-state-button{line-height:1;min-height:2.1rem;padding:0 .75rem}
-.proto-state-button svg{display:block;flex:none}
-.proto-state-button span{display:block;line-height:1}
-.proto-state-button[aria-pressed='true'].proto-state-wishlist svg{fill:currentColor;fill-opacity:1}
-.proto-mini-wanted svg{fill:currentColor}
-@media (max-width:30rem){.proto-mini{align-self:flex-start;height:1.6em;align-items:center;margin-top:.1rem}}
-.proto-state-button span{position:relative;top:.5px}
