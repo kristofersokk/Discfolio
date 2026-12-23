@@ -614,7 +614,7 @@ test(
                 assert.equal(
                     await page
                         .locator(
-                            'main :not([data-album-id]) > [data-slot="skeleton"]',
+                            'main :not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
                         )
                         .count(),
                     0,

@@ -193,6 +193,12 @@ test(
             await assertVisuallyHidden(status);
             assert.ok((await skeletons(picker).count()) >= 3);
             assert.equal(await picker.getByRole('checkbox').count(), 0);
+            // The rows load where the Releases go: below the format tabs.
+            const tabs = await picker
+                .getByRole('tablist', { name: 'Release formats' })
+                .boundingBox();
+            const firstRow = await skeletons(picker).first().boundingBox();
+            assert.ok(tabs && firstRow && firstRow.y >= tabs.y + tabs.height);
 
             held.release();
             await picker.getByRole('checkbox').first().waitFor();
@@ -230,5 +236,89 @@ test(
             held.release('error');
             await standard.getByRole('alert').waitFor();
             assert.equal(await skeletons(standard).count(), 0);
+        }),
+);
+
+test(
+    'the Release picker stays inside the dialog on a phone',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-loading', async (base, page) => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`${base}/albums/${albumId}`);
+            await page
+                .getByRole('region', { name: 'Releases', exact: true })
+                .getByRole('region', { name: 'Standard edition', exact: true })
+                .waitFor();
+            await page.getByLabel('Album actions').click();
+            await page
+                .getByRole('menuitem', { name: 'Manage Library' })
+                .click();
+            const dialog = page.getByRole('dialog');
+            const standard = dialog.getByRole('group', {
+                name: 'Standard edition',
+            });
+            await standard
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await standard.getByRole('checkbox').nth(1).waitFor();
+            const fits = await standard.evaluate((fieldset) => {
+                const dialogBox = fieldset
+                    .closest('[role="dialog"]')!
+                    .getBoundingClientRect();
+                const box = fieldset.getBoundingClientRect();
+                return box.right <= dialogBox.right + 1;
+            });
+            assert.ok(fits);
+        }),
+);
+
+test(
+    'skeleton Release rows size and hide their buttons like the real ones',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-loading', async (base, page) => {
+            const held = await hold(page, `**/api/albums/${albumId}/releases*`);
+            await page.goto(`${base}/albums/${albumId}`);
+            await held.requested;
+            const row = page
+                .getByRole('region', { name: 'Releases', exact: true })
+                .locator('.release-row')
+                .first();
+            await row.waitFor();
+            const button = row
+                .locator('[data-slot="skeleton"]')
+                .filter({ visible: true })
+                .nth(2);
+            const desktop = await button.boundingBox();
+            assert.ok(desktop);
+            assert.ok(Math.abs(desktop.height - 2.1 * 16) <= 1);
+            assert.ok(desktop.width >= 5 * 16);
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            // Phones hide the buttons as the real rows do; a ⋯ placeholder
+            // takes their place.
+            const marks = await row
+                .locator('[data-slot="skeleton"]')
+                .filter({ visible: true })
+                .count();
+            const title = await row
+                .locator('[data-slot="skeleton"]')
+                .first()
+                .boundingBox();
+            assert.ok(title);
+            const heading = row.locator('.release-row-heading');
+            const headingBox = await heading.boundingBox();
+            const line = await row
+                .locator('.release-row-content > [data-slot="skeleton"]')
+                .first()
+                .boundingBox();
+            assert.ok(headingBox && line && marks >= 3);
+            // The metadata line sits right under the title.
+            assert.ok(line.y - (headingBox.y + headingBox.height) < 24);
+            held.release();
         }),
 );

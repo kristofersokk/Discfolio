@@ -1650,7 +1650,7 @@ test(
                         await discography.getAttribute('aria-busy'),
                         'true',
                     );
-                    assert.ok((await skeletonCards.count()) > 0);
+                    await skeletonCards.first().waitFor();
                     assert.equal(
                         await visuallyHidden(
                             'Discography incomplete. Loading catalog...',
@@ -1670,7 +1670,7 @@ test(
                         ),
                         true,
                     );
-                    assert.ok((await skeletonCards.count()) > 0);
+                    await skeletonCards.first().waitFor();
                     // Its saved status is still being checked.
                     assert.equal(
                         await card(96)
@@ -1704,7 +1704,7 @@ test(
                         .getByRole('button', { name: 'Retry' })
                         .click();
                     await expectGates(1);
-                    assert.ok((await skeletonCards.count()) > 0);
+                    await skeletonCards.first().waitFor();
                     while (gates.length) gates.shift()!();
                     await card(97).waitFor();
                     await loading.getByText('Discography complete.').waitFor();

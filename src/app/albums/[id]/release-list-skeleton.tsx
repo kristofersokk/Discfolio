@@ -23,6 +23,7 @@ export function ReleaseGroupSkeleton({ rows }: { rows: number }) {
                                 <Skeleton className='release-row-skeleton-button' />
                                 <Skeleton className='release-row-skeleton-button' />
                             </span>
+                            <Skeleton className='release-row-skeleton-menu' />
                         </div>
                         <Skeleton className='release-row-skeleton-line' />
                         <ul className='release-row-skeleton-chips'>

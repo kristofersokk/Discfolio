@@ -1396,7 +1396,8 @@ h2 {
     }
     .release-row > img,
     .release-row > .release-artwork-placeholder,
-    .release-row > .release-artwork-error {
+    .release-row > .release-artwork-error,
+    .release-row > .release-row-skeleton-cover {
         grid-column: 1;
         grid-row: 1 / span 3;
     }
@@ -1452,6 +1453,10 @@ h2 {
 .release-picker summary {
     cursor: pointer;
     font-weight: 600;
+}
+/* A fieldset keeps min-content width otherwise, and grows to the tabs. */
+.collection-form fieldset {
+    min-inline-size: 0;
 }
 .release-picker .segmented-tabs-list {
     margin: 0.75rem 0;
@@ -1712,9 +1717,6 @@ h2 {
     display: block;
     width: 100%;
 }
-.release-row-heading {
-    align-items: center;
-}
 .release-row-skeleton-title {
     flex: 1 1 auto;
     height: 1.05rem;
@@ -1725,10 +1727,30 @@ h2 {
     gap: 0.4rem;
     margin-left: auto;
 }
+/* Sized like the real Library and Wishlist buttons. */
 .release-row-skeleton-button {
     border-radius: 0.5rem;
-    height: 2rem;
-    width: 2rem;
+    height: 2.1rem;
+    width: 5.75rem;
+}
+/* Phones show the ⋯ menu trigger in the buttons' place. */
+.release-row-skeleton-menu {
+    border-radius: 999px;
+    display: none;
+    flex: none;
+    height: 1.35rem;
+    margin-left: auto;
+    width: 1.35rem;
+}
+@media (max-width: 30rem) {
+    .release-row-skeleton-buttons {
+        display: none;
+    }
+    .release-row-skeleton-menu {
+        display: block;
+        /* Top-aligned with the title like the real trigger's glyph. */
+        margin-top: 0.1rem;
+    }
 }
 .release-row-skeleton-line {
     display: block;

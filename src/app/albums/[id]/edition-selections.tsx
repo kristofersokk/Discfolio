@@ -1427,9 +1427,6 @@ export function EditionSelections({
                                                         ? 'Loading Releases...'
                                                         : ''}
                                                 </p>
-                                                {releaseLoading && (
-                                                    <ReleasePickerSkeleton />
-                                                )}
                                                 {releaseError && (
                                                     <p role='alert'>
                                                         {releaseError} Close and
@@ -1476,6 +1473,9 @@ export function EditionSelections({
                                                                     item.releaseFilter
                                                                 }
                                                             >
+                                                                {releaseLoading && (
+                                                                    <ReleasePickerSkeleton />
+                                                                )}
                                                                 {releases
                                                                     .filter(
                                                                         (

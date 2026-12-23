@@ -224,6 +224,7 @@ export function AlbumArtwork({
     const artworkFrame = (
         <div
             className='album-art'
+            data-slot='album-artwork'
             data-album-id={id}
             aria-busy={loading ? true : undefined}
         >
