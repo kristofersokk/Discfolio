@@ -67,7 +67,8 @@ expect contributors to perform, not checks that are all automated today.
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`.
+  `npm run test:standalone`. `npm run check` runs all six; see
+  [Agent workflow and token use](#agent-workflow-and-token-use).
 
 ## Agent workflow and token use
 
@@ -86,10 +87,12 @@ quality.
   Keep the most capable model for hard bugs, data and derivation logic, and
   code review.
 - Keep command output short. Use `npm ci --silent` and quiet git options.
-  During test-driven work, run only the test files being changed. For full
-  runs, show only failures and the summary, for example
-  `npm test 2>&1 | grep -E "^ℹ (tests|pass|fail)|✖|not ok|Error"`, and read
-  the full output only when something fails.
+  During test-driven work, run only the test files being changed. Run the
+  full checks with `npm run check`, or `npm run check -- lint test` for some
+  of them. It writes each check's output to `.scratch/check-logs/`, prints
+  one line per check, and for a failure prints only the lines that explain
+  it, such as the failing tests. Open a log only when those lines are not
+  enough, and never read a passing check's log.
 - Run the six checks once per ticket, after merging the integration branch
   into the ticket branch. Fast-forwarding the integration branch to that
   checked commit needs no rerun. Rerun when a merge combines separate work,

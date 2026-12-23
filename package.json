@@ -18,6 +18,7 @@
         "typecheck": "next typegen && tsc --noEmit",
         "test": "node --import ./tests/setup/resolve-path-alias.mjs --import ./tests/setup/isolate-local-state.mjs --test --test-concurrency=1",
         "test:standalone": "node scripts/check-standalone.mjs",
+        "check": "node scripts/check.mjs",
         "db:destroy": "node scripts/destroy-database.mjs",
         "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",
         "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
