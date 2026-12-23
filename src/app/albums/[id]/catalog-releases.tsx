@@ -10,53 +10,17 @@ import {
 import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
-import {
-    releaseBadge,
-    releaseDateLabels,
-    releaseGroups,
-} from '@/library/release-groups';
-import { releaseRegionName } from '@/library/release-region';
-import { releaseFormatTextDetails } from '@/library/release-presentation';
+import { releaseDateLabels, releaseGroups } from '@/library/release-groups';
 import { notifyError, useToasts } from '@/app/toasts';
-import { musicBrainzUrl } from '@/app/catalog-actions';
-import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
     FormatSelector,
     FormatSelectorPanel,
     formatFilterOptions,
     type FormatFilter,
 } from '@/app/format-selector';
-import {
-    getDisplayedMetadataEntry,
-    metadataValuesWithFallback,
-    releaseDetailValues,
-} from '@/library/metadata';
-import { ReleaseArtwork } from './release-artwork';
 import { ReleaseGroupSection } from './release-group';
-import {
-    ReleaseCollectionButtons,
-    ReleaseCollectionMarks,
-    ReleaseCollectionMenuItems,
-} from './release-collection-actions';
-import { useReleaseCollection } from './release-collection-context';
-import { MoveReleaseDialog, ReleaseMoveMenuItems } from './edition-corrections';
-import {
-    ReleaseDetailChips,
-    ReleaseDisambiguation,
-} from './release-detail-chips';
-
-// Shown as unknown in the metadata table while no source has them. A Release
-// without a disambiguation has none, so it is left out.
-const expectedReleaseFields = [
-    'status',
-    'discs',
-    'trackCount',
-    'packaging',
-    'barcode',
-    'labels',
-    'releaseEvents',
-    'quality',
-] as const;
+import { ReleaseRow } from './release-row';
+import { MoveReleaseDialog } from './edition-corrections';
 
 const releaseFormats = formatFilterOptions(true);
 
@@ -70,30 +34,6 @@ function emptyReleasesMessage(format: FormatFilter, query: string) {
               : `${formatLabels[format]} Releases`;
     const text = query.trim();
     return text ? `No ${releases} match “${text}”.` : `No ${releases}.`;
-}
-
-const releaseNotesPreviewLength = 220;
-function releaseCardDetails(release: CatalogRelease) {
-    const values = release.metadataValues ?? {};
-    const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
-    return {
-        ...releaseFormatTextDetails(release.formatDescriptions),
-        notes: typeof notesValue === 'string' ? notesValue : null,
-    };
-}
-
-function ReleaseNotes({ notes }: { notes: string }) {
-    if (notes.length <= releaseNotesPreviewLength)
-        return <p className='muted'>{notes}</p>;
-    return (
-        <details className='release-notes'>
-            <summary>
-                <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
-                <span className='muted'>Show full notes</span>
-            </summary>
-            <p>{notes}</p>
-        </details>
-    );
 }
 
 export function CatalogReleases({
@@ -112,7 +52,6 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
-    const collection = useReleaseCollection();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
@@ -400,276 +339,37 @@ export function CatalogReleases({
                                                 })
                                             }
                                         >
-                                            {group.releases.map((release) => {
-                                                const details =
-                                                    releaseCardDetails(release);
-                                                const date = dates.get(
-                                                    release.id,
-                                                );
-                                                return (
-                                                    <article
-                                                        className='release-row'
-                                                        key={release.id}
-                                                        role='listitem'
-                                                    >
-                                                        <ReleaseArtwork
-                                                            releaseId={
-                                                                release.id
-                                                            }
-                                                            title={
-                                                                release.title
-                                                            }
-                                                        />
-                                                        <div className='release-row-content'>
-                                                            <div className='release-row-heading'>
-                                                                <h4>
-                                                                    {
-                                                                        release.title
-                                                                    }
-                                                                </h4>
-                                                                <ReleaseCollectionMarks
-                                                                    release={
-                                                                        release
-                                                                    }
-                                                                />
-                                                                <ReleaseCollectionButtons
-                                                                    release={
-                                                                        release
-                                                                    }
-                                                                />
-                                                                <CatalogSourceMenu
-                                                                    triggerRef={menuTriggerRef(
-                                                                        release.id,
-                                                                    )}
-                                                                    label={`Release actions for ${release.title}`}
-                                                                    compact
-                                                                    metadata={{
-                                                                        title: 'Release metadata',
-                                                                        values: metadataValuesWithFallback(
-                                                                            release.metadataValues,
-                                                                            release.metadataSources,
-                                                                            {
-                                                                                title: release.title,
-                                                                                status: release.status,
-                                                                                date: release.date,
-                                                                                country:
-                                                                                    release.country,
-                                                                                formats:
-                                                                                    release.formats,
-                                                                                vinylSizes:
-                                                                                    release.vinylSizes,
-                                                                                vinylCount:
-                                                                                    release.vinylCount,
-                                                                                lpCount:
-                                                                                    release.lpCount,
-                                                                                classifications:
-                                                                                    release.classifications.map(
-                                                                                        ({
-                                                                                            name,
-                                                                                            appliesTo,
-                                                                                        }) =>
-                                                                                            `${name} (${appliesTo})`,
-                                                                                    ),
-                                                                                formatDescriptions:
-                                                                                    details.descriptions,
-                                                                                notes: details.notes,
-                                                                                ...releaseDetailValues(
-                                                                                    release,
-                                                                                ),
-                                                                            },
-                                                                        ),
-                                                                        displayed:
-                                                                            {
-                                                                                title: release.title,
-                                                                                status: release.status,
-                                                                                date: release.date,
-                                                                                country:
-                                                                                    release.country,
-                                                                                formats:
-                                                                                    release.formats,
-                                                                                vinylSizes:
-                                                                                    release.vinylSizes,
-                                                                                vinylCount:
-                                                                                    release.mediaKnown &&
-                                                                                    release.lpCount ===
-                                                                                        null
-                                                                                        ? release.vinylCount
-                                                                                        : undefined,
-                                                                                lpCount:
-                                                                                    release.mediaKnown
-                                                                                        ? release.lpCount
-                                                                                        : undefined,
-                                                                                classifications:
-                                                                                    release.classifications.map(
-                                                                                        ({
-                                                                                            name,
-                                                                                            appliesTo,
-                                                                                        }) =>
-                                                                                            `${name} (${appliesTo})`,
-                                                                                    ),
-                                                                                formatDescriptions:
-                                                                                    details.descriptions,
-                                                                                notes: details.notes,
-                                                                                ...releaseDetailValues(
-                                                                                    release,
-                                                                                ),
-                                                                            },
-                                                                        expected:
-                                                                            expectedReleaseFields,
-                                                                    }}
-                                                                    actions={
-                                                                        release
-                                                                            .sourceIds
-                                                                            ?.musicbrainz
-                                                                            ? [
-                                                                                  {
-                                                                                      label: 'View in MusicBrainz',
-                                                                                      accessibleLabel: `View ${release.title} in MusicBrainz`,
-                                                                                      href: musicBrainzUrl(
-                                                                                          'release',
-                                                                                          release
-                                                                                              .sourceIds
-                                                                                              .musicbrainz,
-                                                                                      ),
-                                                                                  },
-                                                                              ]
-                                                                            : []
-                                                                    }
-                                                                >
-                                                                    <ReleaseCollectionMenuItems
-                                                                        release={
-                                                                            release
-                                                                        }
-                                                                        trigger={() =>
-                                                                            menuTriggers.current.get(
-                                                                                release.id,
-                                                                            ) ??
-                                                                            null
-                                                                        }
-                                                                    />
-                                                                    <ReleaseMoveMenuItems
-                                                                        releaseId={
-                                                                            release.id
-                                                                        }
-                                                                        title={
-                                                                            release.title
-                                                                        }
-                                                                        onOpenDialog={() =>
-                                                                            setMoving(
-                                                                                release,
-                                                                            )
-                                                                        }
-                                                                        onError={(
-                                                                            message,
-                                                                        ) =>
-                                                                            setMoveErrors(
-                                                                                (
-                                                                                    current,
-                                                                                ) => ({
-                                                                                    ...current,
-                                                                                    [release.id]:
-                                                                                        message,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </CatalogSourceMenu>
-                                                            </div>
-                                                            <ReleaseDisambiguation
-                                                                disambiguation={releaseBadge(
-                                                                    release,
-                                                                    group.edition,
-                                                                )}
-                                                            />
-                                                            <p className='muted'>
-                                                                {release.status}
-                                                                {release.status &&
-                                                                    (release.country ||
-                                                                        release.date) &&
-                                                                    ' · '}
-                                                                {release.country &&
-                                                                    releaseRegionName(
-                                                                        release.country,
-                                                                    )}
-                                                                {release.country &&
-                                                                    release.date &&
-                                                                    ' · '}
-                                                                {release.date && (
-                                                                    <time
-                                                                        dateTime={
-                                                                            release.date
-                                                                        }
-                                                                        title={
-                                                                            release.date
-                                                                        }
-                                                                    >
-                                                                        {date ??
-                                                                            release.date}
-                                                                    </time>
-                                                                )}
-                                                                {!release.status &&
-                                                                    !release.country &&
-                                                                    !release.date &&
-                                                                    'Catalog release'}
-                                                            </p>
-                                                            <ReleaseDetailChips
-                                                                release={
-                                                                    release
-                                                                }
-                                                            />
-                                                            {collection.errors[
-                                                                release.id
-                                                            ] && (
-                                                                <p role='alert'>
-                                                                    {
-                                                                        collection
-                                                                            .errors[
-                                                                            release
-                                                                                .id
-                                                                        ]
-                                                                    }
-                                                                </p>
-                                                            )}
-                                                            {moveErrors[
-                                                                release.id
-                                                            ] && (
-                                                                <p role='alert'>
-                                                                    {
-                                                                        moveErrors[
-                                                                            release
-                                                                                .id
-                                                                        ]
-                                                                    }
-                                                                </p>
-                                                            )}
-                                                            {details.descriptions.map(
-                                                                (
-                                                                    description,
-                                                                    index,
-                                                                ) => (
-                                                                    <p
-                                                                        className='muted'
-                                                                        key={`${index}-${description}`}
-                                                                    >
-                                                                        MusicBrainz
-                                                                        format:{' '}
-                                                                        {
-                                                                            description
-                                                                        }
-                                                                    </p>
-                                                                ),
-                                                            )}
-                                                            {details.notes && (
-                                                                <ReleaseNotes
-                                                                    notes={
-                                                                        details.notes
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    </article>
-                                                );
-                                            })}
+                                            {group.releases.map((release) => (
+                                                <ReleaseRow
+                                                    key={release.id}
+                                                    release={release}
+                                                    edition={group.edition}
+                                                    date={dates.get(release.id)}
+                                                    menuTriggerRef={menuTriggerRef(
+                                                        release.id,
+                                                    )}
+                                                    menuTrigger={() =>
+                                                        menuTriggers.current.get(
+                                                            release.id,
+                                                        ) ?? null
+                                                    }
+                                                    moveError={
+                                                        moveErrors[release.id]
+                                                    }
+                                                    onMove={() =>
+                                                        setMoving(release)
+                                                    }
+                                                    onMoveError={(message) =>
+                                                        setMoveErrors(
+                                                            (current) => ({
+                                                                ...current,
+                                                                [release.id]:
+                                                                    message,
+                                                            }),
+                                                        )
+                                                    }
+                                                />
+                                            ))}
                                         </ReleaseGroupSection>
                                     );
                                 })}
