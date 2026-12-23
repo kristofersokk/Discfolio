@@ -1,0 +1,129 @@
+// Claude Code hook: shows a signal that can be seen from across the room when
+// the agent needs the developer. See "Status messages and the attention
+// signal" in docs/conventions.md.
+//
+// - Stop: signals when the last message's "Needed from you" section asks for
+//   something (anything but "Nothing…").
+// - Notification (permission prompts) and PreToolUse on AskUserQuestion:
+//   always signal.
+//
+// Set CLAUDE_ATTENTION_SIGNAL=off to turn it off. Never fails the hook.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { platform } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+export function neededFromYou(text) {
+    const lines = text.split(/\r?\n/);
+    const start = lines.findIndex((line) =>
+        /^\s*(#{1,6}\s*|\*\*)\s*Needed from you\b/i.test(line),
+    );
+    if (start === -1) return null;
+    const body = [];
+    for (const line of lines.slice(start + 1)) {
+        if (/^\s*(#{1,6}\s|\*\*[^*]+\*\*\s*$)/.test(line)) break;
+        if (line.trim()) body.push(line.trim().replace(/^[-*]\s+/, ''));
+    }
+    const first = body[0] ?? '';
+    if (!first || /^nothing\b/i.test(first)) return null;
+    return first;
+}
+
+function lastAssistantText(transcriptPath) {
+    const lines = readFileSync(transcriptPath, 'utf8').trim().split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+        let entry;
+        try {
+            entry = JSON.parse(lines[i]);
+        } catch {
+            continue;
+        }
+        if (entry.type !== 'assistant' || entry.isSidechain) continue;
+        const content = entry.message?.content;
+        const text = Array.isArray(content)
+            ? content
+                  .filter((part) => part.type === 'text')
+                  .map((part) => part.text)
+                  .join('\n')
+            : typeof content === 'string'
+              ? content
+              : '';
+        if (text.trim()) return text;
+    }
+    return '';
+}
+
+function reasonFor(input) {
+    const event = input.hook_event_name;
+    if (event === 'Notification') return input.message || 'Claude is waiting';
+    if (event === 'PreToolUse') return 'Claude has a question for you';
+    if (event === 'Stop') {
+        const text =
+            typeof input.last_assistant_message === 'string'
+                ? input.last_assistant_message
+                : input.transcript_path
+                  ? lastAssistantText(input.transcript_path)
+                  : '';
+        return neededFromYou(text);
+    }
+    return null;
+}
+
+function signal(reason) {
+    const env = { ...process.env, ATTENTION_REASON: reason.slice(0, 160) };
+    const os = platform();
+    let child;
+    if (os === 'win32') {
+        child = spawn(
+            'powershell.exe',
+            [
+                '-NoProfile',
+                '-ExecutionPolicy',
+                'Bypass',
+                '-File',
+                join(here, 'attention-signal.ps1'),
+            ],
+            // PowerShell's own -WindowStyle Hidden would hide the signal
+            // window too; windowsHide hides only the console.
+            { env, detached: true, stdio: 'ignore', windowsHide: true },
+        );
+    } else if (os === 'darwin') {
+        const quoted = JSON.stringify(reason);
+        child = spawn(
+            'osascript',
+            [
+                '-e',
+                `display notification ${quoted} with title "Claude needs you" sound name "Glass"`,
+            ],
+            { detached: true, stdio: 'ignore' },
+        );
+    } else {
+        child = spawn(
+            'notify-send',
+            ['-u', 'critical', 'Claude needs you', reason],
+            { detached: true, stdio: 'ignore' },
+        );
+    }
+    child.on('error', () => {});
+    child.unref();
+}
+
+async function main() {
+    if (process.env.CLAUDE_ATTENTION_SIGNAL === 'off') return;
+    let raw = '';
+    for await (const chunk of process.stdin) raw += chunk;
+    const input = raw.trim() ? JSON.parse(raw) : {};
+    if (process.argv.includes('--test')) input.hook_event_name ??= 'Test';
+    const reason =
+        input.hook_event_name === 'Test'
+            ? 'This is a test of the attention signal'
+            : reasonFor(input);
+    if (reason) signal(reason);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+    main().catch(() => {});
+}

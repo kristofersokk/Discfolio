@@ -127,6 +127,23 @@ quality.
   epic when there are several, so every developer sees and tracks them.
   They are not kept in notes or agent memory.
 
+## Status messages and the attention signal
+
+- A message to the user that reports progress or ends a turn uses three
+  headings, in this order: `## Done` (what finished, with its result),
+  `## Next` (what runs now or comes after), and `## Needed from you` (the
+  decision or action the user must take, one per line, each a plain question
+  or instruction). When nothing is needed, that section says "Nothing right
+  now." Background detail goes under Done or Next, never under Needed from
+  you.
+- `scripts/attention-signal.mjs` runs as a Claude Code hook (see
+  `.claude/settings.json`). When a turn ends with something under Needed from
+  you, when a permission prompt opens, or when the agent asks a question, it
+  shows a signal that can be seen from across the room: on Windows a
+  full-screen amber window with large text, closed by a click or a key; on
+  macOS and Linux a desktop notification. Set `CLAUDE_ATTENTION_SIGNAL=off`
+  to turn it off.
+
 ## TypeScript and Next.js
 
 - Keep the strict TypeScript settings enabled. Avoid `any` and unchecked type
