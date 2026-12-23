@@ -204,27 +204,45 @@ test(
                         exact: true,
                     });
                 await group.getByRole('listitem').nth(1).waitFor();
-                // Focuses a control in the second row, then scrolls until
-                // the first row's last control is just under the header,
+                // A failed cover adds a Retry button, which would change the
+                // tab order; covers load in view, so settle the first two.
+                for (const index of [0, 1]) {
+                    const row = group.locator('.release-row').nth(index);
+                    await row.scrollIntoViewIfNeeded();
+                    await row
+                        .locator('img, [role="img"], .release-artwork-error')
+                        .first()
+                        .waitFor({ state: 'attached' });
+                }
+                // Focuses the first row's last control and Tabs past it,
+                // then scrolls until that control is just under the header
                 // and moves focus back to it with Shift+Tab.
+                await group.evaluate((section) => {
+                    const row =
+                        section.querySelector<HTMLElement>(
+                            '[role="listitem"]',
+                        )!;
+                    const target = [
+                        ...row.querySelectorAll<HTMLElement>(
+                            'a[href], button:not([disabled]), input, [tabindex="0"]',
+                        ),
+                    ]
+                        .filter((element) => element.offsetParent !== null)
+                        .at(-1)!;
+                    target.dataset.target = 'true';
+                    target.focus();
+                });
+                await page.keyboard.press('Tab');
                 const covered = await group.evaluate((section) => {
                     const header = section.querySelector<HTMLElement>(
                         '.release-group-header',
                     )!;
-                    const rows = [
-                        ...section.querySelectorAll<HTMLElement>(
-                            '[role="listitem"]',
-                        ),
-                    ];
-                    const focusable = (row: HTMLElement) =>
-                        [
-                            ...row.querySelectorAll<HTMLElement>(
-                                'a[href], button:not([disabled]), input, [tabindex="0"]',
-                            ),
-                        ].filter((element) => element.offsetParent !== null);
-                    const target = focusable(rows[0]!).at(-1)!;
-                    const next = focusable(rows[1]!)[0]!;
-                    next.focus();
+                    const target = section.querySelector<HTMLElement>(
+                        '[data-target="true"]',
+                    )!;
+                    // Brings the group's top to the viewport's, where its
+                    // header starts to stick.
+                    window.scrollBy(0, section.getBoundingClientRect().top);
                     const bottom = header.getBoundingClientRect().bottom;
                     window.scrollBy(
                         0,
@@ -232,7 +250,6 @@ test(
                     );
                     const box = target.getBoundingClientRect();
                     const headerBox = header.getBoundingClientRect();
-                    target.dataset.target = 'true';
                     return (
                         box.top >= headerBox.top &&
                         box.bottom <= headerBox.bottom
