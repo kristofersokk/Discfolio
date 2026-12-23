@@ -34,6 +34,12 @@ expect contributors to perform, not checks that are all automated today.
       it the same as the spec's `Status:` line;
     - update the blockers when they change;
     - list open follow-up issues and remove them once they are resolved.
+- Start each commit subject with the work's number: `NN/MM: ` for work on
+  ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
+  `NN: ` for work on the epic as a whole, such as claiming or resolving it or
+  its review. A merge commit takes the number of the branch it lands in.
+  Commits that belong to no epic, such as tooling or convention changes, have
+  no prefix.
 - Every list of issues must have a map file linking its issues and recording
   their order, blockers, and status. Keep the map current as work progresses;
   follow the [issue tracker conventions](agents/issue-tracker.md) for its
