@@ -41,6 +41,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                               | 12         | resolved        |
 | [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved        |
 | [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | ready-for-agent |
+| [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
