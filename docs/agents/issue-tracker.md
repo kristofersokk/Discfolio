@@ -45,10 +45,13 @@ before the epic is resolved.
 
 ## Wayfinding
 
-Statuses are written by `npm run status`; `npm run status:check` (part of `npm run check`) fails when the files disagree.
+Statuses are written by `npm run status`; `npm run status:check` (part of
+`npm run check`) fails when the files disagree.
 
 - To find the next spec to implement, use `docs/epics/map.md`: the first epic
-  that is `ready-for-agent` with every blocker `resolved`. Claim it with `npm run status -- NN claimed`, which sets it in the epic map and in the spec. Resolve it the same way (`npm run status -- NN resolved`) once it is
+  that is `ready-for-agent` with every blocker `resolved`. Claim it with
+  `npm run status -- NN claimed`, which sets it in the epic map and in the
+  spec. Resolve it the same way (`npm run status -- NN resolved`) once it is
   implemented and every check that the [conventions](../conventions.md) list
   passes locally. When asked to implement several specs, repeat until no epic
   is ready and unblocked.
@@ -59,6 +62,8 @@ Statuses are written by `npm run status`; `npm run status:check` (part of `npm r
 - Record a child's type in `Type:` and its claim/resolution state in `Status:`.
 - Record blockers in `Blocked by: NN, NN`; a ticket is unblocked when every
   listed blocker is resolved.
-- Choose the first open, unblocked, unclaimed ticket in map order. Claim it with `npm run status -- NN/MM claimed`, which updates the ticket, the epic map and any open follow-up row.
-- Resolve it by appending an `## Answer`, running `npm run status -- NN/MM resolved`, and
-  adding a context pointer to the map's Decisions-so-far.
+- Choose the first open, unblocked, unclaimed ticket in map order. Claim it
+  with `npm run status -- NN/MM claimed`, which updates the ticket, the epic
+  map and any open follow-up row.
+- Resolve it by appending an `## Answer`, running
+  `npm run status -- NN/MM resolved`, and adding a context pointer to the map's Decisions-so-far.
