@@ -1,6 +1,6 @@
 # 14: Agent workflow and checks
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
