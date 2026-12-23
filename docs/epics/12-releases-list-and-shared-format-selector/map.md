@@ -36,5 +36,5 @@
 | [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | ready-for-agent |
 | [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage    |
 | [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
-| [07: Use the records icon for the Library everywhere](./issues/07-use-the-records-icon-for-the-library-everywhere.md)                                    | 04         | ready-for-agent |
+| [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                    | 04         | ready-for-agent |
 | [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
