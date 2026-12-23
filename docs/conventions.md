@@ -228,7 +228,8 @@ These conventions apply when the planned integration is implemented.
   keeps its width. Text-only loading messages, such as "Loading..." or a label
   swapped for "Saving…", are not the visible loading state; keep that text
   only as a visually hidden status, set `aria-busy` on a loading region, and
-  let the error and retry message replace a failed load's Skeleton.
+  let the error and retry message replace a failed load's Skeleton. A Retry
+  that brings the loading region back needs no Spinner of its own.
 - The `font-sans` utility uses Inter, downloaded at build time and self-hosted
   through Next.js. Building requires access to Google Fonts.
 

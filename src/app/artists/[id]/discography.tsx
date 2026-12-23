@@ -482,6 +482,9 @@ export function ArtistDiscography({ id }: { id: string }) {
         };
         cache.set(id, refreshed);
         setData(refreshed);
+        // The new load clears the error too, but a refresh ends on an error,
+        // so it must not see the previous one.
+        setError('');
         setRefreshing(true);
         setAttempt((value) => value + 1);
     }
