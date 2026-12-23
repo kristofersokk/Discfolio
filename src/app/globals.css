@@ -1413,7 +1413,3 @@ h2 {
 .proto-icon-button[aria-pressed='true']{background:var(--color-brand);color:#000}
 .release-row[data-proto='b'][data-owned='owned']{background:color-mix(in oklab,#2fb86a 14%,transparent)}
 .release-row[data-proto='b'][data-owned='wanted']{background:color-mix(in oklab,#e0a526 14%,transparent)}
-
-.proto-menu-item{display:none}
-@media (max-width:30rem){.proto-actions .proto-text-button{display:none}.proto-menu-item{display:block}}
-.proto-tag{flex:none;white-space:nowrap}
