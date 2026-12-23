@@ -387,6 +387,54 @@ h2 {
     margin: 0.5rem 0.35rem 0 0;
     padding: 0.2rem 0.5rem;
 }
+/* Result card skeletons match the real card's artwork, text lines and badge,
+   so the cards keep their size when the content arrives. */
+.browse-card-skeleton {
+    cursor: default;
+}
+.status-skeleton {
+    height: 1em;
+    margin: calc((1lh - 1em) / 2) 0;
+    max-width: 100%;
+    width: 11rem;
+}
+/* Collapses with the results list's bottom margin to the grid gap. */
+.browse-results-continued {
+    margin-top: -0.75rem;
+}
+.album-card.browse-card-skeleton:hover {
+    border-color: var(--color-border);
+}
+.browse-art-skeleton {
+    border-radius: 0.35rem;
+    flex: 0 0 auto;
+    height: 5rem;
+    width: 5rem;
+}
+.skeleton.browse-badge-skeleton {
+    border-radius: 999px;
+    display: inline-block;
+    height: calc(0.75rem * 1.3 + 0.4rem + 2px);
+    margin: 0.5rem 0.35rem 0 0;
+    vertical-align: middle;
+}
+.browse-title-skeleton {
+    height: 1.05rem;
+    margin: 0.2rem 0;
+}
+.browse-skeleton-heading {
+    align-items: center;
+    display: flex;
+    gap: 0.4rem;
+    min-height: calc(1.05rem * 1.35);
+}
+.browse-skeleton-heading > .skeleton {
+    margin: 0;
+}
+.browse-line-skeleton {
+    height: 0.9rem;
+    margin-top: 0.5rem;
+}
 .album-card {
     align-items: center;
     background: var(--color-surface);

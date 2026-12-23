@@ -2145,6 +2145,175 @@ test(
             );
 
             await t.test(
+                'search results show skeleton rows while searching, loading more and refreshing',
+                async () => {
+                    await page.goto(`${base}/search`);
+                    const gates: (() => void)[] = [];
+                    const hold = () =>
+                        new Promise<void>((resolve) => gates.push(resolve));
+                    const release = async () => {
+                        await expectGate();
+                        gates.shift()?.();
+                    };
+                    const expectGate = async () => {
+                        for (let tries = 0; !gates.length; tries++) {
+                            if (tries > 100) throw new Error('No held request');
+                            await page.waitForTimeout(50);
+                        }
+                    };
+                    let artistRefreshed = false;
+                    await page.route(
+                        '**/api/artists/search?*',
+                        async (route) => {
+                            const parameters = new URL(route.request().url())
+                                .searchParams;
+                            if (parameters.get('q') !== 'skeleton')
+                                return route.continue();
+                            await hold();
+                            const offset = parameters.get('offset');
+                            if (parameters.get('refresh') === '1')
+                                artistRefreshed = true;
+                            const artist = (number: number) => ({
+                                id: id(70 + number),
+                                name: `Skeleton artist ${number}`,
+                                disambiguation: null,
+                                type: 'Group',
+                                country: null,
+                            });
+                            await route.fulfill({
+                                json:
+                                    offset === '0'
+                                        ? {
+                                              artists: [artist(1)],
+                                              nextOffset: 1,
+                                          }
+                                        : {
+                                              artists: [artist(2)],
+                                              nextOffset: null,
+                                          },
+                            });
+                        },
+                    );
+                    let releaseAlbums = () => {};
+                    const albumGate = new Promise<void>((resolve) => {
+                        releaseAlbums = resolve;
+                    });
+                    await page.route(
+                        '**/api/albums/search?*',
+                        async (route) => {
+                            if (
+                                new URL(route.request().url()).searchParams.get(
+                                    'q',
+                                ) !== 'skeleton'
+                            )
+                                return route.continue();
+                            await albumGate;
+                            await route.fulfill({
+                                status: 503,
+                                json: { error: 'Album search unavailable.' },
+                            });
+                        },
+                    );
+                    const artists = page.getByRole('region', {
+                        name: 'Artists',
+                    });
+                    const albums = page.getByRole('region', { name: 'Albums' });
+                    const skeletons = (region: typeof artists) =>
+                        region.locator('[data-slot="skeleton"]');
+                    const visuallyHidden = (text: string) =>
+                        page
+                            .getByText(text, { exact: true })
+                            .evaluate((element) => {
+                                const box = element.getBoundingClientRect();
+                                return box.width <= 1 && box.height <= 1;
+                            });
+
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('skeleton');
+                    await input.press('Enter');
+                    await expectGate();
+                    assert.equal(
+                        await artists.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    assert.ok((await skeletons(artists).count()) > 0);
+                    assert.ok((await skeletons(albums).count()) > 0);
+                    assert.equal(
+                        await visuallyHidden(
+                            'Searching MusicBrainz for artists...',
+                        ),
+                        true,
+                    );
+
+                    await release();
+                    await artists
+                        .getByText('Skeleton artist 1', { exact: true })
+                        .waitFor();
+                    assert.notEqual(
+                        await artists.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    assert.equal(await skeletons(artists).count(), 0);
+                    assert.equal(
+                        await visuallyHidden('1 artist found.'),
+                        false,
+                    );
+
+                    releaseAlbums();
+                    await albums
+                        .getByText('Album search unavailable.')
+                        .waitFor();
+                    assert.equal(await skeletons(albums).count(), 0);
+                    assert.notEqual(
+                        await albums.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    await albums
+                        .getByRole('button', { name: 'Retry album search' })
+                        .waitFor();
+
+                    await artists
+                        .getByRole('button', { name: 'Load more artists' })
+                        .click();
+                    await expectGate();
+                    assert.equal(
+                        await artists.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    await artists
+                        .getByText('Skeleton artist 1', { exact: true })
+                        .waitFor();
+                    assert.ok((await skeletons(artists).count()) > 0);
+                    await release();
+                    await artists
+                        .getByText('Skeleton artist 2', { exact: true })
+                        .waitFor();
+                    assert.equal(await skeletons(artists).count(), 0);
+
+                    await artists
+                        .getByRole('button', { name: 'Refresh artist results' })
+                        .click();
+                    await expectGate();
+                    assert.ok((await skeletons(artists).count()) > 0);
+                    await artists
+                        .getByText('Skeleton artist 2', { exact: true })
+                        .waitFor();
+                    assert.equal(
+                        await visuallyHidden(
+                            'Refreshing artists from MusicBrainz...',
+                        ),
+                        true,
+                    );
+                    await release();
+                    await artists.getByText('1 artist found.').waitFor();
+                    assert.equal(artistRefreshed, true);
+                    assert.equal(await skeletons(artists).count(), 0);
+                    await page.unroute('**/api/artists/search?*');
+                    await page.unroute('**/api/albums/search?*');
+                },
+            );
+
+            await t.test(
                 'combined search, eligibility, artwork, paging and detail navigation',
                 async () => {
                     await page.goto(`${base}/search`);

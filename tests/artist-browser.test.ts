@@ -1528,6 +1528,204 @@ test(
                 } finally {
                     await offline.close();
                 }
+                const loading = await browser.newPage();
+                try {
+                    // The discography shows skeleton cards and saved-status
+                    // skeletons while held responses load, announcing its
+                    // progress without showing loading text.
+                    const loadingArtistId = albumId(95);
+                    const gates: (() => void)[] = [];
+                    const hold = () =>
+                        new Promise<void>((resolve) => gates.push(resolve));
+                    const expectGates = async (count: number) => {
+                        for (let tries = 0; gates.length < count; tries++) {
+                            if (tries > 200)
+                                throw new Error('Requests were not held');
+                            await loading.waitForTimeout(50);
+                        }
+                    };
+                    const loadingAlbum = (number: number) => ({
+                        id: albumId(number),
+                        title: `Loading album ${number}`,
+                        artist: 'Loading artist',
+                        year: '2001',
+                        credits: [
+                            {
+                                id: loadingArtistId,
+                                name: 'Loading artist',
+                                joinPhrase: '',
+                            },
+                        ],
+                    });
+                    let failNextPage = false;
+                    await loading.route('**/api/artists/*/image', (route) =>
+                        route.fulfill({ status: 404, json: {} }),
+                    );
+                    await loading.route('**/api/albums/*/artwork?*', (route) =>
+                        route.fulfill({ status: 404 }),
+                    );
+                    await loading.route(
+                        `**/api/artists/${loadingArtistId}`,
+                        (route) =>
+                            route.fulfill({
+                                json: {
+                                    id: loadingArtistId,
+                                    name: 'Loading artist',
+                                    disambiguation: null,
+                                    type: 'Person',
+                                    country: null,
+                                },
+                            }),
+                    );
+                    await loading.route(
+                        `**/api/artists/${loadingArtistId}/eligibility`,
+                        (route) =>
+                            route.fulfill({
+                                json: { ineligibleIds: [], eligibleIds: [] },
+                            }),
+                    );
+                    await loading.route(
+                        `**/api/artists/${loadingArtistId}/albums?*`,
+                        async (route) => {
+                            const offset = Number(
+                                new URL(route.request().url()).searchParams.get(
+                                    'offset',
+                                ),
+                            );
+                            await hold();
+                            if (failNextPage) {
+                                failNextPage = false;
+                                await route.fulfill({
+                                    status: 503,
+                                    json: {
+                                        error: 'Catalog unavailable. Please retry.',
+                                    },
+                                });
+                                return;
+                            }
+                            await route.fulfill({
+                                json: {
+                                    albums: [loadingAlbum(96 + offset)],
+                                    ineligibleIds: [],
+                                    nextOffset: offset === 0 ? 1 : null,
+                                    total: 2,
+                                },
+                            });
+                        },
+                    );
+                    let releaseSaved = () => {};
+                    const savedGate = new Promise<void>((resolve) => {
+                        releaseSaved = resolve;
+                    });
+                    await loading.route(
+                        /\/api\/(library|wishlist)$/u,
+                        async (route) => {
+                            await savedGate;
+                            await route.continue();
+                        },
+                    );
+                    const visuallyHidden = (text: string) =>
+                        loading
+                            .getByText(text, { exact: true })
+                            .evaluate((element) => {
+                                const box = element.getBoundingClientRect();
+                                return box.width <= 1 && box.height <= 1;
+                            });
+                    const discography = loading.getByRole('list', {
+                        name: 'Discography',
+                    });
+                    const skeletonCards = loading.locator(
+                        '[data-slot="browse-card-skeletons"] li',
+                    );
+                    const card = (number: number) =>
+                        discography
+                            .getByRole('listitem')
+                            .filter({ hasText: `Loading album ${number}` });
+
+                    await loading.setViewportSize({ width: 1280, height: 900 });
+                    await loading.goto(`${base}/artists/${loadingArtistId}`);
+                    // The first page and saved album status are held.
+                    await expectGates(1);
+                    assert.equal(
+                        await discography.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    assert.ok((await skeletonCards.count()) > 0);
+                    assert.equal(
+                        await visuallyHidden(
+                            'Discography incomplete. Loading catalog...',
+                        ),
+                        true,
+                    );
+                    assert.equal(
+                        await visuallyHidden('Checking saved album status...'),
+                        true,
+                    );
+                    gates.shift()!();
+                    await card(96).waitFor();
+                    await expectGates(1);
+                    assert.equal(
+                        await visuallyHidden(
+                            'Discography incomplete. Loaded 1 of 2 catalog entries.',
+                        ),
+                        true,
+                    );
+                    assert.ok((await skeletonCards.count()) > 0);
+                    // Its saved status is still being checked.
+                    assert.equal(
+                        await card(96)
+                            .locator('[data-slot="skeleton"]')
+                            .count(),
+                        1,
+                    );
+                    releaseSaved();
+                    await loading
+                        .getByText('Checking saved album status...')
+                        .waitFor({ state: 'detached' });
+                    assert.equal(
+                        await card(96)
+                            .locator('[data-slot="skeleton"]')
+                            .count(),
+                        0,
+                    );
+                    // The second page fails: the skeleton cards give way to
+                    // the error and its Retry.
+                    failNextPage = true;
+                    while (gates.length) gates.shift()!();
+                    await loading
+                        .getByText('Catalog unavailable. Please retry.')
+                        .waitFor();
+                    assert.equal(await skeletonCards.count(), 0);
+                    assert.notEqual(
+                        await discography.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    await loading
+                        .getByRole('button', { name: 'Retry' })
+                        .click();
+                    await expectGates(1);
+                    assert.ok((await skeletonCards.count()) > 0);
+                    while (gates.length) gates.shift()!();
+                    await card(97).waitFor();
+                    await loading.getByText('Discography complete.').waitFor();
+                    assert.equal(
+                        await visuallyHidden('Discography complete.'),
+                        false,
+                    );
+                    assert.notEqual(
+                        await discography.getAttribute('aria-busy'),
+                        'true',
+                    );
+                    assert.equal(await skeletonCards.count(), 0);
+                    assert.equal(
+                        await loading
+                            .getByText('Checking saved album status...')
+                            .count(),
+                        0,
+                    );
+                } finally {
+                    await loading.close();
+                }
             } finally {
                 await browser.close();
             }

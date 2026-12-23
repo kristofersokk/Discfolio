@@ -9,6 +9,10 @@ import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/ui/button';
 import { albumHref } from '@/app/album-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
+import {
+    BrowseCardSkeletons,
+    LoadingStatusText,
+} from '@/app/browse-card-skeleton';
 import { ArtistCredits } from '@/app/artist-credits';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
@@ -146,6 +150,9 @@ function isRunning<T>(results: SearchResults<T>, action: 'refresh' | 'more') {
         ? results.request.refresh
         : !results.request.refresh && results.request.offset > 0;
 }
+
+/** How many skeleton cards stand in for the next page of results. */
+const skeletonCardCount = 3;
 
 function validationError(message: string | undefined) {
     return new Error(message ?? 'Invalid search input.');
@@ -307,6 +314,14 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
         searchBoth();
     }
 
+    /** Whether these results are loading, or waiting to search. */
+    function isLoading<T>(results: SearchResults<T>) {
+        return (
+            results.status === 'loading' ||
+            (hasQuery && results.status === 'idle')
+        );
+    }
+
     function statusMessage(
         kind: 'artists' | 'albums',
         results: SearchResults<Artist> | SearchResults<Album>,
@@ -396,6 +411,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
             <section
                 className='search-result-section'
                 aria-labelledby='artist-results-heading'
+                aria-busy={isLoading(artists)}
             >
                 <h2 id='artist-results-heading'>Artists</h2>
                 <p
@@ -405,7 +421,13 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         artists.status === 'error' ? 'assertive' : 'polite'
                     }
                 >
-                    {statusMessage('artists', artists)}
+                    {isLoading(artists) ? (
+                        <LoadingStatusText>
+                            {statusMessage('artists', artists)}
+                        </LoadingStatusText>
+                    ) : (
+                        statusMessage('artists', artists)
+                    )}
                 </p>
                 {hasQuery && (
                     <Button
@@ -464,6 +486,14 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         ))}
                     </ul>
                 )}
+                {isLoading(artists) && (
+                    <BrowseCardSkeletons
+                        count={skeletonCardCount}
+                        artwork={false}
+                        badge
+                        continued={artists.items.length > 0}
+                    />
+                )}
                 {artists.nextOffset !== null && artists.status !== 'error' && (
                     <Button
                         className='button secondary-button'
@@ -484,6 +514,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
             <section
                 className='search-result-section'
                 aria-labelledby='album-results-heading'
+                aria-busy={isLoading(albums)}
             >
                 <h2 id='album-results-heading'>Albums</h2>
                 <p
@@ -493,7 +524,13 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         albums.status === 'error' ? 'assertive' : 'polite'
                     }
                 >
-                    {statusMessage('albums', albums)}
+                    {isLoading(albums) ? (
+                        <LoadingStatusText>
+                            {statusMessage('albums', albums)}
+                        </LoadingStatusText>
+                    ) : (
+                        statusMessage('albums', albums)
+                    )}
                 </p>
                 {hasQuery && (
                     <Button
@@ -566,6 +603,13 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                             </li>
                         ))}
                     </ul>
+                )}
+                {isLoading(albums) && (
+                    <BrowseCardSkeletons
+                        count={skeletonCardCount}
+                        badge
+                        continued={albums.items.length > 0}
+                    />
                 )}
                 {albums.nextOffset !== null && albums.status !== 'error' && (
                     <Button
