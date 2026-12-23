@@ -33,12 +33,15 @@ holds only temporary local files, such as test databases.
 1. Implement the issue and its acceptance criteria.
 2. Run the applicable checks in [development conventions](../conventions.md)
    and ensure they pass.
-3. Use the `code-review` skill at medium review depth on all issue changes,
-   checking both the issue/spec and repository standards.
-4. Fix the review findings and rerun applicable checks until they pass.
-5. Record issues, recommendations, or technical debt found during development
-   or review as separate local issues with `Status: needs-triage`.
-6. Resolve the original issue only after these steps are complete.
+3. Record issues, recommendations, or technical debt found during development
+   as separate local issues with `Status: needs-triage`.
+4. Resolve the issue once these steps are complete.
+
+Code review happens once per epic, not per issue: one combined Standards and
+Spec reviewer looks at the whole epic, as the
+[conventions](../conventions.md#agent-workflow-and-token-use) describe. Its
+findings are fixed, and recorded as `needs-triage` issues when out of scope,
+before the epic is resolved.
 
 ## Wayfinding
 

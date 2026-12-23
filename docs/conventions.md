@@ -105,12 +105,21 @@ quality.
   and before merging an epic into `main` unless its tip is already a checked
   commit. Do not repeat passing runs for extra stability unless diagnosing a
   flaky test.
+- Run `npm run check` as a background command: the test step can take longer
+  than an agent's 10-minute command limit. After a small fix to a failing
+  test, rerun only that test file, then the full check once.
 - In design rounds (see
   [User flows and visual clarity](#user-flows-and-visual-clarity)), the agent
   that takes the screenshots checks them; the coordinating agent views only
   the ones it presents.
-- Review a finished epic with one combined Standards and Spec reviewer rather
-  than two parallel ones.
+- Review code once per epic, not per ticket: when the epic's tickets are
+  done, one combined Standards and Spec reviewer reviews the whole epic,
+  rather than two parallel ones.
+- When a review fix changes what the user sees, such as layout, wording or
+  an icon, the coordinating agent runs a design round with two options (see
+  [User flows and visual clarity](#user-flows-and-visual-clarity)) before
+  the fix agent builds it. Fixes with one sensible answer, such as an
+  accessible name or a missing focus style, stay with the fix agent.
 - Start a fresh conversation for each new epic, and hand over through the
   epic docs instead of a long chat history.
 - Run `/mattpocock-skills:retro` on the session at these points, and at no
@@ -197,6 +206,9 @@ quality.
   deployment when changing the persistence setup.
 - There is no coverage threshold; prefer meaningful tests over tests written
   solely to increase a percentage.
+- Test a UI ticket through browser tests that hold the app's API responses
+  under the test's control. Test a logic ticket through the module's
+  exported functions.
 
 ## MusicBrainz
 
@@ -252,7 +264,10 @@ These conventions apply when the planned integration is implemented.
   change is built for real:
     1. Prototype two candidates in demo mode as throwaway code, using demo
        data, or hard-coded mock data where the real data does not exist yet.
-       Skip tests, checks and code review while prototyping.
+       Skip tests, checks and code review while prototyping. Prototype small
+       visual variants, such as an icon, colour or spacing, by injecting
+       them into the running demo page (for example a style or DOM change
+       made through Playwright) instead of editing source.
     2. Show each candidate as real screenshots, cropped to the part of the UI
        that changed, with the changes outlined: at desktop width first, and at
        mobile width too once a direction is chosen.

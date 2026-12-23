@@ -4,12 +4,15 @@
 
 - The [spec](./spec.md) defines the scope.
 - The tickets touch separate files and can run in any order; 01 is docs only.
+- 01: one code review per epic; the testing, background-check, review-fix
+  design round and demo-injection rules are in the conventions
+  ([answer](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md#answer)).
 
 ## Issue order
 
 | Ticket                                                                                                                              | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Conventions for reviews, testing, checks and prototypes](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md) | None       | ready-for-agent |
+| [01: Conventions for reviews, testing, checks and prototypes](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md) | None       | resolved        |
 | [02: Status consistency check and status command](./issues/02-status-consistency-check-and-status-command.md)                       | None       | ready-for-agent |
 | [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | ready-for-agent |
 | [04: Stable test hooks for the collection icons](./issues/04-stable-test-hooks-for-the-collection-icons.md)                         | None       | ready-for-agent |
