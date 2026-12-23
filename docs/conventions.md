@@ -122,6 +122,10 @@ quality.
       went off course;
     - after the first run of a new workflow, such as the first design round
       or the first parallel work.
+- Approved retro findings become tickets in the
+  [issue tracker](agents/issue-tracker.md): one ticket per finding, or an
+  epic when there are several, so every developer sees and tracks them.
+  They are not kept in notes or agent memory.
 
 ## TypeScript and Next.js
 
