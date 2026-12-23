@@ -27,7 +27,12 @@ import {
     type FormatFilter,
 } from '@/app/format-selector';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    EditionCardSkeletons,
+    ReleasePickerSkeleton,
+} from './release-list-skeleton';
 import { EditionFormatLine } from './edition-labels';
 import {
     DeleteEditionMenuItem,
@@ -463,6 +468,13 @@ export function EditionSelections({
     ) {
         const label = collectionListLabels[next];
         const target = edition === undefined ? 'Album' : edition.name;
+        // A button that cannot work yet is not shown: a Skeleton keeps its place.
+        if (loading && hero)
+            return (
+                <span className='album-hero-skeleton-action'>
+                    <Skeleton />
+                </span>
+            );
         return (
             <button
                 type='button'
@@ -883,7 +895,15 @@ export function EditionSelections({
                         }
                     />
                 )}
-                <div className='edition-cards'>
+                <p className='sr-only' role='status'>
+                    {loading
+                        ? 'Loading Editions...'
+                        : !error
+                          ? 'Editions loaded.'
+                          : ''}
+                </p>
+                {loading && <EditionCardSkeletons />}
+                <div className='edition-cards' hidden={loading}>
                     {makeDraft('library', editions).map((item) => {
                         const key = item.editionId ?? 'unknown';
                         const associatedReleases = item.editionId
@@ -1156,7 +1176,6 @@ export function EditionSelections({
                         : 'Not in your Wishlist'}
                 </p>
             </div>
-            {loading && <p role='status'>Loading Editions...</p>}
             {!list && error && (
                 <div role='alert'>
                     <p>{error}</p>
@@ -1389,6 +1408,9 @@ export function EditionSelections({
                                             )}
                                             <details
                                                 className='release-picker'
+                                                aria-busy={
+                                                    releaseLoading || undefined
+                                                }
                                                 open={
                                                     item.exactRelease !==
                                                         null || undefined
@@ -1397,10 +1419,16 @@ export function EditionSelections({
                                                 <summary>
                                                     Choose exact Releases
                                                 </summary>
+                                                <p
+                                                    className='sr-only'
+                                                    role='status'
+                                                >
+                                                    {releaseLoading
+                                                        ? 'Loading Releases...'
+                                                        : ''}
+                                                </p>
                                                 {releaseLoading && (
-                                                    <p role='status'>
-                                                        Loading Releases...
-                                                    </p>
+                                                    <ReleasePickerSkeleton />
                                                 )}
                                                 {releaseError && (
                                                     <p role='alert'>

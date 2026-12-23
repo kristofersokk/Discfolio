@@ -21,6 +21,7 @@ import {
 import { ReleaseGroupSection } from './release-group';
 import { ReleaseRow } from './release-row';
 import { MoveReleaseDialog } from './edition-corrections';
+import { ReleaseListSkeleton } from './release-list-skeleton';
 
 const releaseFormats = formatFilterOptions(true);
 
@@ -374,15 +375,22 @@ export function CatalogReleases({
                                     );
                                 })}
                             </div>
+                            {busy && (
+                                <ReleaseListSkeleton
+                                    continued={groups.length > 0}
+                                />
+                            )}
                         </FormatSelectorPanel>
                     </>
                 )}
             </FormatSelector>
-            {busy && (
-                <p className='search-status' role='status'>
-                    Loading releases...
-                </p>
-            )}
+            <p className='sr-only' role='status'>
+                {busy
+                    ? 'Loading releases...'
+                    : !error && releases.length > 0
+                      ? 'Releases loaded.'
+                      : ''}
+            </p>
             {error && (
                 <div className='search-status' role='alert'>
                     <p>{error}</p>
