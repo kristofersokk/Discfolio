@@ -55,7 +55,13 @@ test('rejects missing required options and bad values', () => {
         /--selector/u,
     );
     assert.throws(() => parseShotArgs(ok.slice(0, 4)), /--out is required/u);
-    assert.throws(() => parseShotArgs([...ok, '--widths', '12,x']), /--widths/u);
-    assert.throws(() => parseShotArgs([...ok, '--bogus', '1']), /Unknown option/u);
+    assert.throws(
+        () => parseShotArgs([...ok, '--widths', '12,x']),
+        /--widths/u,
+    );
+    assert.throws(
+        () => parseShotArgs([...ok, '--bogus', '1']),
+        /Unknown option/u,
+    );
     assert.throws(() => parseShotArgs([...ok, '--wait']), /needs a value/u);
 });

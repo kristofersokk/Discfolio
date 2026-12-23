@@ -48,7 +48,9 @@ export function runningDemo(root = process.cwd()) {
 export async function stopDemo(root = process.cwd()) {
     const record = readRecord(root);
     if (!record) {
-        console.log('No demo is recorded in .scratch/demo.json; nothing to stop.');
+        console.log(
+            'No demo is recorded in .scratch/demo.json; nothing to stop.',
+        );
         return;
     }
     if (!pidAlive(record.pid)) {

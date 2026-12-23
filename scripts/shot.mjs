@@ -53,7 +53,9 @@ export function parseShotArgs(argv) {
             }
             case '--timeout': {
                 if (!/^[1-9]\d*$/u.test(value))
-                    fail('--timeout must be a positive integer in milliseconds.');
+                    fail(
+                        '--timeout must be a positive integer in milliseconds.',
+                    );
                 args.timeout = Number(value);
                 break;
             }
@@ -62,7 +64,8 @@ export function parseShotArgs(argv) {
         }
     }
     if (!args.url) fail('--url is required.');
-    if (args.selectors.length === 0) fail('At least one --selector is required.');
+    if (args.selectors.length === 0)
+        fail('At least one --selector is required.');
     if (!args.out) fail('--out is required.');
     args.outline ??= args.selectors.join(', ');
     return args;
@@ -120,7 +123,9 @@ async function main() {
                     for (const selector of selectors) {
                         const found = document.querySelectorAll(selector);
                         if (found.length === 0)
-                            throw new Error(`No element matches "${selector}".`);
+                            throw new Error(
+                                `No element matches "${selector}".`,
+                            );
                         for (const element of found) {
                             const rect = element.getBoundingClientRect();
                             left = Math.min(left, rect.left + scrollX);

@@ -315,7 +315,11 @@ try {
     const previewUrl = `http://127.0.0.1:${port}/demo`;
     await waitForApp(previewUrl, app, appExit);
     writeRecord(
-        { url: previewUrl, pid: process.pid, tempDirectory: temporaryDirectory },
+        {
+            url: previewUrl,
+            pid: process.pid,
+            tempDirectory: temporaryDirectory,
+        },
         root,
     );
     console.log(`Demo mode is ready at ${previewUrl}`);
