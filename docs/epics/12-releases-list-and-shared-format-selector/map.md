@@ -34,15 +34,19 @@
   and `WishlistIcon`; disc icons remain only for physical discs. See
   [07's Answer](./issues/07-share-the-library-and-wishlist-icons.md#answer).
 
+- Adding an exact Release to the Library removes its exact wish in the same
+  save; a wish for the whole Edition is kept (user decision, 2026-12-23). See
+  [08's Answer](./issues/08-adding-a-release-to-the-library-removes-its-wish.md#answer).
+
 ## Issue order
 
-| Ticket                                                                                                                                                   | Blocked by | Status          |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | resolved        |
-| [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | resolved        |
-| [03: Build the Releases list grouped by Edition](./issues/03-build-the-grouped-releases-list.md)                                                         | 02         | resolved        |
-| [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | resolved        |
-| [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage    |
-| [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
-| [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | resolved        |
-| [08: Adding a Release to the Library removes its wish](./issues/08-adding-a-release-to-the-library-removes-its-wish.md)                                  | 04         | claimed         |
+| Ticket                                                                                                                                                   | Blocked by | Status       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | resolved     |
+| [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | resolved     |
+| [03: Build the Releases list grouped by Edition](./issues/03-build-the-grouped-releases-list.md)                                                         | 02         | resolved     |
+| [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | resolved     |
+| [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage |
+| [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage |
+| [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | resolved     |
+| [08: Adding a Release to the Library removes its wish](./issues/08-adding-a-release-to-the-library-removes-its-wish.md)                                  | 04         | resolved     |
