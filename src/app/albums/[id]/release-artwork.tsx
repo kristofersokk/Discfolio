@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type ArtworkState =
     | { status: 'loading' }
@@ -92,8 +93,11 @@ export function ReleaseArtwork({
             </div>
         );
     return (
-        <div className='release-artwork-placeholder' role='status'>
-            Loading exact cover...
+        <div className='release-artwork-loading' aria-busy='true'>
+            <p className='sr-only' role='status'>
+                Loading exact cover...
+            </p>
+            <Skeleton className='release-artwork-skeleton' />
         </div>
     );
 }

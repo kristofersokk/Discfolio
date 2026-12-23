@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type ArtworkState = {
     source: string;
@@ -219,8 +220,13 @@ export function AlbumArtwork({
         result && result.url && !currentDisplayed
             ? { ...result, url: result.url }
             : null;
+    const loading = !error && !missing && !displayed;
     const artworkFrame = (
-        <div className='album-art' data-album-id={id}>
+        <div
+            className='album-art'
+            data-album-id={id}
+            aria-busy={loading ? true : undefined}
+        >
             {!error && !missing && displayedUrl && (
                 <>
                     {/* oxlint-disable-next-line nextjs/no-img-element */}
@@ -317,7 +323,7 @@ export function AlbumArtwork({
             ) : missing ? (
                 <span aria-hidden='true'>No artwork</span>
             ) : (
-                !displayed && <span aria-hidden='true'>Loading artwork...</span>
+                loading && <Skeleton className='album-art-skeleton' />
             )}
         </div>
     );

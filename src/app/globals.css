@@ -1096,7 +1096,8 @@ h2 {
 }
 .release-card > img,
 .release-artwork-placeholder,
-.release-artwork-error {
+.release-artwork-error,
+.release-artwork-loading {
     aspect-ratio: 1;
     border-radius: 0.35rem;
     min-width: 0;
@@ -1270,6 +1271,76 @@ h2 {
     );
     border-radius: 0.3rem;
     display: block;
+}
+/* Skeleton text lines take the height of the text they stand in for. */
+.skeleton-line {
+    height: 0.9em;
+    margin: 0.25em 0;
+    max-width: 100%;
+}
+.skeleton-title {
+    height: 1.05em;
+    width: 80%;
+}
+.skeleton-text {
+    width: 60%;
+}
+.skeleton-short {
+    width: 45%;
+}
+.navigation-count-skeleton {
+    border-color: transparent;
+    border-radius: 999px;
+    width: 1.75rem;
+}
+.collection-card-skeleton-art {
+    aspect-ratio: 1;
+    border-radius: 0;
+    width: 100%;
+}
+.collection-grid-skeleton .album-card {
+    cursor: default;
+}
+.collection-grid-skeleton .album-card:hover {
+    border-color: var(--color-border);
+}
+/* The Skeleton hero keeps the album hero's title, credits and action sizes. */
+.album-hero-skeleton-title {
+    font-size: clamp(1.75rem, 4.5vw, 3rem);
+}
+.album-hero-skeleton-title .skeleton {
+    height: 1.1em;
+    width: min(100%, 14ch);
+}
+.album-hero-skeleton-meta {
+    margin: 0.6rem 0 1.2rem;
+}
+.album-hero-skeleton-meta .skeleton {
+    height: 1.5em;
+    width: min(100%, 16rem);
+}
+.album-hero-skeleton-action {
+    align-items: center;
+    display: inline-flex;
+    height: 2.75rem;
+    justify-content: center;
+    width: 2.75rem;
+}
+.album-hero-skeleton-action .skeleton {
+    border-radius: 999px;
+    height: 1.75rem;
+    width: 1.75rem;
+}
+/* Artwork loads over a Skeleton filling its frame, then fades in. */
+.album-art-skeleton {
+    border-radius: 0;
+    inset: 0;
+    position: absolute;
+}
+.release-artwork-skeleton {
+    border-radius: inherit;
+    height: 100%;
+    width: 100%;
 }
 @keyframes skeleton-pulse {
     0%,

@@ -8,6 +8,7 @@ import {
     readLibraryResponse,
     readWishlist,
 } from './library-response';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const links = [
     { href: '/', label: 'Library', icon: 'library', list: 'library' },
@@ -172,21 +173,26 @@ export function Navigation() {
                                 pathname === href ? 'page' : undefined
                             }
                             aria-describedby={countId}
+                            aria-busy={
+                                count?.status === 'loading' ? true : undefined
+                            }
                         >
                             <NavigationIcon icon={icon} />
                             <span>{label}</span>
                             {count && (
                                 <>
-                                    <span
-                                        className='navigation-count'
-                                        aria-hidden='true'
-                                    >
-                                        {count.status === 'loaded'
-                                            ? count.count
-                                            : count.status === 'loading'
-                                              ? '…'
-                                              : '—'}
-                                    </span>
+                                    {count.status === 'loading' ? (
+                                        <Skeleton className='navigation-count navigation-count-skeleton' />
+                                    ) : (
+                                        <span
+                                            className='navigation-count'
+                                            aria-hidden='true'
+                                        >
+                                            {count.status === 'loaded'
+                                                ? count.count
+                                                : '—'}
+                                        </span>
+                                    )}
                                     <span className='sr-only' id={countId}>
                                         {description}
                                     </span>

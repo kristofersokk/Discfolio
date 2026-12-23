@@ -12,6 +12,7 @@ import {
     type RefreshCursor,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { Skeleton } from '@/components/ui/skeleton';
 import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
 import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
@@ -299,15 +300,35 @@ export function AlbumDetail({
                     </button>
                 </div>
             ) : (
-                <div className='album-hero album-hero-loading'>
+                <div className='album-hero' aria-busy='true'>
                     <AlbumArtwork
                         id={id}
                         transition
                         revision={artworkRevision}
                     />
-                    <p className='search-status' role='status'>
-                        Loading album...
-                    </p>
+                    <div className='album-hero-content'>
+                        <p className='sr-only' role='status'>
+                            Loading album...
+                        </p>
+                        <div className='album-hero-skeleton-title'>
+                            <Skeleton />
+                        </div>
+                        <div className='album-hero-skeleton-meta'>
+                            <Skeleton />
+                        </div>
+                        <div className='album-hero-actions'>
+                            {['library', 'wishlist', 'actions'].map(
+                                (action) => (
+                                    <span
+                                        key={action}
+                                        className='album-hero-skeleton-action'
+                                    >
+                                        <Skeleton />
+                                    </span>
+                                ),
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
         </section>

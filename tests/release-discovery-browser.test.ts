@@ -145,7 +145,12 @@ test(
             let discoveries = 0;
             const artworkRequests: string[] = [];
             const externalArtworkRequests: string[] = [];
-            let exactArtworkMode: 'missing' | 'failed' | 'found' = 'missing';
+            let exactArtworkMode: 'missing' | 'held' | 'failed' | 'found' =
+                'missing';
+            let releaseExactArtwork = () => {};
+            const exactArtworkGate = new Promise<void>((resolveArtwork) => {
+                releaseExactArtwork = resolveArtwork;
+            });
             let continuePage: (() => void) | undefined;
             let continueRetry: (() => void) | undefined;
             let retryServed = false;
@@ -179,6 +184,7 @@ test(
                 if (url.pathname.toLowerCase().includes('discogs'))
                     discogsRequests.push(url.pathname);
                 if (url.pathname.includes('/api/releases/')) {
+                    if (exactArtworkMode === 'held') await exactArtworkGate;
                     if (exactArtworkMode === 'failed')
                         await route.fulfill({ status: 503 });
                     else if (exactArtworkMode === 'found')
@@ -812,8 +818,33 @@ test(
             await page.keyboard.press('Escape');
             await yearOnlyMetadata.waitFor({ state: 'hidden' });
             await newestCard.getByText('No exact cover').waitFor();
-            exactArtworkMode = 'failed';
+            // While the exact cover is held, a busy Skeleton of the cover's
+            // size stands in for it, announced only to screen readers.
+            exactArtworkMode = 'held';
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
+            const coverLoading = newestCard.locator('[aria-busy="true"]');
+            await coverLoading
+                .getByRole('status')
+                .getByText('Loading exact cover...')
+                .waitFor({ state: 'attached' });
+            const statusBox = await coverLoading
+                .getByText('Loading exact cover...')
+                .boundingBox();
+            assert.ok(
+                statusBox === null ||
+                    (statusBox.width <= 1 && statusBox.height <= 1),
+            );
+            const coverSkeleton = coverLoading.locator(
+                '[data-slot="skeleton"]',
+            );
+            assert.equal(await coverSkeleton.isVisible(), true);
+            const coverBox = await coverSkeleton.boundingBox();
+            assert.ok(
+                coverBox && Math.abs(coverBox.width - coverBox.height) <= 1,
+            );
+            // A failed load replaces the Skeleton with the error and Retry.
+            exactArtworkMode = 'failed';
+            releaseExactArtwork();
             await newestCard
                 .getByRole('status')
                 .getByText('Artwork could not be loaded.')

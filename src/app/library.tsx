@@ -9,6 +9,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
+import { Skeleton } from '@/components/ui/skeleton';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import { ArtistCredits } from './artist-credits';
@@ -105,12 +106,7 @@ export function Library({
             </div>
         );
     }
-    if (!albums)
-        return (
-            <p className='search-status' role='status'>
-                Loading {wishlist ? 'Wishlist' : 'Library'}...
-            </p>
-        );
+    if (!albums) return <CollectionGridSkeleton wishlist={wishlist} />;
     const updateBrowse = (next: CollectionBrowseState, replace = false) => {
         const href = `${collectionPath}${serializeCollectionBrowseState(next)}`;
         if (replace) router.replace(href, { scroll: false });
@@ -351,5 +347,35 @@ export function Library({
                 </ul>
             )}
         </>
+    );
+}
+
+/**
+ * Skeleton cards in the collection grid's layout, shown while the Library or
+ * Wishlist loads. The busy region announces the load to screen readers only.
+ */
+function CollectionGridSkeleton({ wishlist }: { wishlist: boolean }) {
+    return (
+        <div className='collection-grid-skeleton' aria-busy='true'>
+            <p className='sr-only' role='status'>
+                Loading {wishlist ? 'Wishlist' : 'Library'}...
+            </p>
+            <ul className='results collection-grid' aria-hidden='true'>
+                {Array.from({ length: 12 }, (_, index) => (
+                    <li key={index}>
+                        <div className='album-card collection-card'>
+                            <Skeleton className='collection-card-skeleton-art' />
+                            <div className='collection-card-details'>
+                                <Skeleton className='skeleton-line skeleton-title' />
+                                <Skeleton className='skeleton-line skeleton-text' />
+                                <div className='collection-editions'>
+                                    <Skeleton className='skeleton-line skeleton-short' />
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }

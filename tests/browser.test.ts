@@ -162,6 +162,15 @@ async function imageLoads(image: Locator, timeout = 10_000): Promise<boolean> {
     }
 }
 
+/**
+ * Asserts that the text is in the page for screen readers but takes up no
+ * visible space, like the visually hidden loading status of a Skeleton.
+ */
+async function assertVisuallyHidden(text: Locator) {
+    const box = await text.boundingBox();
+    assert.ok(box === null || (box.width <= 1 && box.height <= 1));
+}
+
 async function openAlbumActions(page: Page) {
     await page.getByLabel('Album actions').click();
 }
@@ -443,6 +452,15 @@ test(
                 .getByRole('link', { name: 'Wishlist' })
                 .getByText('3', { exact: true })
                 .waitFor();
+            // Loaded counts replace the Skeleton pills.
+            for (const name of ['Library', 'Wishlist']) {
+                const link = navigation.getByRole('link', { name });
+                assert.equal(await link.getAttribute('aria-busy'), null);
+                assert.equal(
+                    await link.locator('[data-slot="skeleton"]').count(),
+                    0,
+                );
+            }
             for (const name of ['Library', 'Wishlist', 'Search']) {
                 assert.equal(
                     await navigation
@@ -550,14 +568,39 @@ test(
                         description: 'Loading count',
                     })
                     .waitFor();
-                await navigation
-                    .getByRole('link', { name: list })
-                    .getByText('…', { exact: true })
-                    .waitFor();
-                await page
+                // While the list is held, the navigation count is a
+                // Skeleton pill, and the grid is Skeleton cards in a busy
+                // region that announces the load only to screen readers.
+                const navigationLink = navigation.getByRole('link', {
+                    name: list,
+                });
+                assert.equal(
+                    await navigationLink.getAttribute('aria-busy'),
+                    'true',
+                );
+                assert.equal(
+                    await navigationLink
+                        .locator('[data-slot="skeleton"]')
+                        .isVisible(),
+                    true,
+                );
+                assert.equal(await navigationLink.getByText('…').count(), 0);
+                const loadingRegion = page
+                    .locator('main [aria-busy="true"]')
+                    .filter({ has: page.getByRole('status') });
+                await loadingRegion
                     .getByRole('status')
                     .getByText(`Loading ${list}...`)
-                    .waitFor();
+                    .waitFor({ state: 'attached' });
+                await assertVisuallyHidden(
+                    loadingRegion.getByText(`Loading ${list}...`),
+                );
+                assert.ok(
+                    (await loadingRegion
+                        .locator('[data-slot="skeleton"]')
+                        .filter({ visible: true })
+                        .count()) >= 6,
+                );
                 await pendingLoad;
                 state = 'data';
                 releaseLoad();
@@ -566,6 +609,17 @@ test(
                     .getByRole('listitem');
                 await cards.nth(2).waitFor();
                 assert.equal(await cards.count(), 3);
+                assert.equal(await loadingRegion.count(), 0);
+                // Only artwork that is still loading keeps its Skeleton.
+                assert.equal(
+                    await page
+                        .locator(
+                            'main :not([data-album-id]) > [data-slot="skeleton"]',
+                        )
+                        .count(),
+                    0,
+                );
+
                 const format = list === 'Wishlist' ? 'vinyl' : 'unknown';
                 await page.goto(
                     `${base}${list === 'Wishlist' ? '/wishlist' : '/'}?format=${format}&sort=dateAdded`,
@@ -790,6 +844,15 @@ test(
                     .getByRole('alert')
                     .getByText('List unavailable. Please retry.')
                     .waitFor();
+                // The error and retry message replaces the Skeletons.
+                assert.equal(
+                    await page.locator('[data-slot="skeleton"]').count(),
+                    0,
+                );
+                assert.equal(
+                    await page.locator('main [aria-busy="true"]').count(),
+                    0,
+                );
                 state = 'empty';
                 await page
                     .getByRole('button', { name: 'Retry', exact: true })
@@ -949,6 +1012,37 @@ test(
                 .getByText('Artwork could not be loaded. Please retry.')
                 .waitFor();
             assert.equal(await firstArtwork.getByText('No artwork').count(), 0);
+            // While artwork is held, its frame is a busy Skeleton of the
+            // final size; the picture then replaces it.
+            await page.unroute('**/api/albums/*/artwork?*');
+            let releaseArtwork = () => {};
+            const artworkGate = new Promise<void>((resolveArtwork) => {
+                releaseArtwork = resolveArtwork;
+            });
+            await page.route('**/api/albums/*/artwork?*', async (route) => {
+                await artworkGate;
+                await route.fulfill({ contentType: 'image/png', body: pixel });
+            });
+            await page.goto(`${base}/wishlist?sort=title`);
+            await firstArtwork.waitFor();
+            assert.equal(await firstArtwork.getAttribute('aria-busy'), 'true');
+            const artworkSkeleton = firstArtwork.locator(
+                '[data-slot="skeleton"]',
+            );
+            assert.equal(await artworkSkeleton.isVisible(), true);
+            const frameBox = await firstArtwork.boundingBox();
+            const skeletonBox = await artworkSkeleton.boundingBox();
+            assert.ok(frameBox && skeletonBox);
+            assert.ok(Math.abs(frameBox.width - skeletonBox.width) <= 2);
+            assert.ok(Math.abs(frameBox.height - skeletonBox.height) <= 2);
+            assert.equal(await firstArtwork.getByText(/Loading/u).count(), 0);
+            releaseArtwork();
+            assert.equal(
+                await imageLoads(firstArtwork.locator('img').first()),
+                true,
+            );
+            await artworkSkeleton.waitFor({ state: 'detached' });
+            assert.equal(await firstArtwork.getAttribute('aria-busy'), null);
             await page.unroute('**/api/albums/*/artwork?*');
             await page.route('**/api/albums/*/artwork?*', (route) =>
                 route.fulfill({ status: 404 }),
@@ -969,9 +1063,26 @@ test(
             const saveGate = new Promise<void>((resolveSave) => {
                 releaseSave = resolveSave;
             });
-            await page.route(`**/api/albums/${id(10)}`, (route) =>
-                route.fulfill({ json: fixture }),
-            );
+            let albumMode: 'held' | 'error' | 'ok' = 'held';
+            let releaseAlbum = () => {};
+            let albumRequested = () => {};
+            const albumRequest = new Promise<void>((resolveRequest) => {
+                albumRequested = resolveRequest;
+            });
+            await page.route(`**/api/albums/${id(10)}`, async (route) => {
+                if (albumMode === 'held') {
+                    albumRequested();
+                    await new Promise<void>((resolveAlbum) => {
+                        releaseAlbum = resolveAlbum;
+                    });
+                }
+                if (albumMode === 'error')
+                    return route.fulfill({
+                        status: 500,
+                        json: { error: 'Album unavailable. Please retry.' },
+                    });
+                return route.fulfill({ json: fixture });
+            });
             await page.route(`**/api/albums/${id(10)}/editions`, (route) =>
                 route.fulfill({
                     json: { album: null, editions: [] },
@@ -1022,8 +1133,54 @@ test(
                     });
                 },
             );
+            // While the Album is held, the page shows a Skeleton hero in a
+            // busy region that announces the load to screen readers only.
             await page.goto(`${base}/albums/${id(10)}`);
+            await albumRequest;
+            const albumLoading = page
+                .locator('main [aria-busy="true"]')
+                .filter({ has: page.getByRole('status') });
+            await albumLoading
+                .getByRole('status')
+                .getByText('Loading album...')
+                .waitFor({ state: 'attached' });
+            await assertVisuallyHidden(
+                albumLoading.getByText('Loading album...'),
+            );
+            assert.ok(
+                (await albumLoading
+                    .locator('[data-slot="skeleton"]')
+                    .filter({ visible: true })
+                    .count()) >= 3,
+            );
+            assert.equal(
+                await page.getByRole('heading', { level: 1 }).count(),
+                0,
+            );
+            albumMode = 'error';
+            releaseAlbum();
+            // A failed load replaces the Skeleton hero with the error and Retry.
+            await page
+                .getByRole('alert')
+                .getByText('Album unavailable. Please retry.')
+                .waitFor();
+            assert.equal(await albumLoading.count(), 0);
+            assert.equal(
+                await page.locator('main [data-slot="skeleton"]').count(),
+                0,
+            );
+            albumMode = 'ok';
+            await page
+                .getByRole('button', { name: 'Retry', exact: true })
+                .click();
             await visible(page, 'heading', 'Another album');
+            assert.equal(await page.getByText('Loading album...').count(), 0);
+            assert.equal(
+                await page
+                    .getByRole('region', { name: 'Album details' })
+                    .getAttribute('aria-busy'),
+                null,
+            );
             await openAlbumActions(page);
             const libraryTrigger = page.getByRole('menuitem', {
                 name: 'Manage Library',
