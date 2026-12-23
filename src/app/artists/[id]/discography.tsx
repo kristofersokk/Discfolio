@@ -24,6 +24,7 @@ import {
     type WishedAlbum,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { Button } from '@/components/ui/button';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
@@ -98,6 +99,7 @@ export function ArtistDiscography({ id }: { id: string }) {
     const [error, setError] = useState('');
     const [eligibilityError, setEligibilityError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [refreshing, setRefreshing] = useState(false);
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<DiscographySort>('year-desc');
     const [eligibilityPending, setEligibilityPending] = useState(
@@ -438,6 +440,8 @@ export function ArtistDiscography({ id }: { id: string }) {
         return () => controller.abort();
     }, [id, attempt]);
 
+    // A refresh runs until the catalog is complete again or a request fails.
+    if (refreshing && (data.complete || error)) setRefreshing(false);
     const savedEntries = [...library.items, ...wishlist.items];
     const savedAlbums = (eligibilityPending ? [] : savedEntries).filter(
         (album) => album.credits.some((credit) => credit.id === id),
@@ -478,6 +482,7 @@ export function ArtistDiscography({ id }: { id: string }) {
         };
         cache.set(id, refreshed);
         setData(refreshed);
+        setRefreshing(true);
         setAttempt((value) => value + 1);
     }
 
@@ -618,13 +623,15 @@ export function ArtistDiscography({ id }: { id: string }) {
                         <option value='title'>Title A–Z</option>
                     </select>
                 </label>
-                <button
+                <Button
                     type='button'
                     className='button secondary-button'
+                    size='inherit'
+                    pending={refreshing}
                     onClick={refreshDiscography}
                 >
                     Refresh discography
-                </button>
+                </Button>
             </div>
             {error && (
                 <div role='alert'>

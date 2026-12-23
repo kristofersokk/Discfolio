@@ -18,6 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
+import { Button } from '@/components/ui/button';
 import { editionFormatsText } from './edition-labels';
 
 type Corrections = {
@@ -281,31 +282,41 @@ function useDialogSubmit(close: () => void) {
     return { error, setError, busy, submit };
 }
 
-/** A correction dialog's error alert, submit button and Cancel. */
+/** A correction dialog's error alert, pending submit button and Cancel. */
 function DialogFooter({
     error,
     errorId,
     busy,
-    busyLabel,
+    busyStatus,
     submitLabel,
 }: {
     error: string;
     errorId: string;
     busy: boolean;
-    busyLabel: string;
+    busyStatus: string;
     submitLabel: string;
 }) {
     return (
         <>
+            {busy && (
+                <p className='sr-only' role='status'>
+                    {busyStatus}
+                </p>
+            )}
             {error && (
                 <p id={errorId} className='mt-2' role='alert'>
                     {error}
                 </p>
             )}
             <div className='dialog-actions'>
-                <button type='submit' className='button' disabled={busy}>
-                    {busy ? busyLabel : submitLabel}
-                </button>
+                <Button
+                    type='submit'
+                    className='button'
+                    size='inherit'
+                    pending={busy}
+                >
+                    {submitLabel}
+                </Button>
                 <Dialog.Close
                     className='button secondary-button'
                     disabled={busy}
@@ -552,7 +563,11 @@ export function MoveReleaseDialog({
                             error={error}
                             errorId={errorId}
                             busy={busy}
-                            busyLabel='Moving…'
+                            busyStatus={
+                                creating
+                                    ? 'Making Edition and moving Release...'
+                                    : 'Moving Release...'
+                            }
                             submitLabel={
                                 creating
                                     ? 'Make Edition and move'
@@ -724,7 +739,7 @@ export function RenameEditionDialog({
                             error={error}
                             errorId={errorId}
                             busy={busy}
-                            busyLabel='Saving…'
+                            busyStatus='Saving name...'
                             submitLabel='Save name'
                         />
                     </form>

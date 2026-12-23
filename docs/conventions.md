@@ -221,6 +221,14 @@ These conventions apply when the planned integration is implemented.
   set it apart, use a subtle tinted background, never a border. A control that
   belongs to one option, such as a name field for "New…", sits under or inside
   that option.
+- Show loading with the shared `Skeleton` and `Spinner` components. A data
+  load whose final layout is known shows a Skeleton of that layout. An action
+  shows a Spinner on the control that started it: give a `Button` `pending`,
+  which shows the Spinner before the unchanged label, disables the button and
+  keeps its width. Text-only loading messages, such as "Loading..." or a label
+  swapped for "Saving…", are not the visible loading state; keep that text
+  only as a visually hidden status, set `aria-busy` on a loading region, and
+  let the error and retry message replace a failed load's Skeleton.
 - The `font-sans` utility uses Inter, downloaded at build time and self-hosted
   through Next.js. Building requires access to Google Fonts.
 

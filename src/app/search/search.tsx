@@ -28,6 +28,8 @@ type SearchResults<T> = {
     failedOffset: number;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
+    /** The page request running while `status` is `loading`. */
+    request?: { offset: number; refresh: boolean };
 };
 
 type SearchPage<T> = {
@@ -74,6 +76,7 @@ function useCatalogSearch<T extends { id: string }>(
                 ...previous,
                 error: '',
                 status: 'loading',
+                request: { offset, refresh },
             }));
             try {
                 const page = await requestPage(
@@ -134,6 +137,14 @@ function useCatalogSearch<T extends { id: string }>(
     );
 
     return { results, search, reset };
+}
+
+/** Whether a refresh, or a load-more, of these results is running. */
+function isRunning<T>(results: SearchResults<T>, action: 'refresh' | 'more') {
+    if (results.status !== 'loading' || !results.request) return false;
+    return action === 'refresh'
+        ? results.request.refresh
+        : !results.request.refresh && results.request.offset > 0;
 }
 
 function validationError(message: string | undefined) {
@@ -361,14 +372,14 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         className='button h-auto max-w-full min-w-0 whitespace-normal text-base'
                         type='button'
                         variant='secondary'
+                        pending={clearing}
                         disabled={
-                            clearing ||
                             artists.status === 'loading' ||
                             albums.status === 'loading'
                         }
                         onClick={() => void clearSavedSearches()}
                     >
-                        {clearing ? 'Clearing…' : 'Clear cached searches'}
+                        Clear cached searches
                     </Button>
                 </div>
             </form>
@@ -397,14 +408,16 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     {statusMessage('artists', artists)}
                 </p>
                 {hasQuery && (
-                    <button
+                    <Button
                         className='button secondary-button'
+                        size='inherit'
                         type='button'
+                        pending={isRunning(artists, 'refresh')}
                         disabled={artists.status === 'loading'}
                         onClick={() => void searchArtists(0, true)}
                     >
                         Refresh artist results
-                    </button>
+                    </Button>
                 )}
                 {artists.status === 'error' &&
                     (artists.items.length === 0 ||
@@ -452,9 +465,11 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     </ul>
                 )}
                 {artists.nextOffset !== null && artists.status !== 'error' && (
-                    <button
+                    <Button
                         className='button secondary-button'
+                        size='inherit'
                         type='button'
+                        pending={isRunning(artists, 'more')}
                         disabled={artists.status === 'loading'}
                         onClick={() => {
                             const offset = artists.nextOffset;
@@ -462,7 +477,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         }}
                     >
                         Load more artists
-                    </button>
+                    </Button>
                 )}
             </section>
 
@@ -481,14 +496,16 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     {statusMessage('albums', albums)}
                 </p>
                 {hasQuery && (
-                    <button
+                    <Button
                         className='button secondary-button'
+                        size='inherit'
                         type='button'
+                        pending={isRunning(albums, 'refresh')}
                         disabled={albums.status === 'loading'}
                         onClick={() => void searchAlbums(0, true)}
                     >
                         Refresh album results
-                    </button>
+                    </Button>
                 )}
                 {albums.status === 'error' &&
                     (albums.items.length === 0 || albums.failedOffset > 0) && (
@@ -551,9 +568,11 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     </ul>
                 )}
                 {albums.nextOffset !== null && albums.status !== 'error' && (
-                    <button
+                    <Button
                         className='button secondary-button'
+                        size='inherit'
                         type='button'
+                        pending={isRunning(albums, 'more')}
                         disabled={albums.status === 'loading'}
                         onClick={() => {
                             const offset = albums.nextOffset;
@@ -561,7 +580,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         }}
                     >
                         Load more albums
-                    </button>
+                    </Button>
                 )}
             </section>
         </>

@@ -20,6 +20,8 @@ import {
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { EditionFormatLine } from './edition-labels';
 import {
     DeleteEditionMenuItem,
@@ -722,7 +724,16 @@ export function EditionSelections({
                                             : onRefreshReleases
                                     }
                                 >
-                                    {action.label}
+                                    {action.disabled ? (
+                                        // A refresh is running: the item
+                                        // shows the Spinner by its label.
+                                        <span className='inline-flex items-center gap-2'>
+                                            <Spinner />
+                                            {action.label}
+                                        </span>
+                                    ) : (
+                                        action.label
+                                    )}
                                 </Menu.Item>
                             ))}
                         </CatalogSourceMenu>
@@ -1666,15 +1677,21 @@ export function EditionSelections({
                                     Reload page
                                 </button>
                             )}
-                            {busy && <p role='status'>Saving selections...</p>}
+                            {busy && (
+                                <p className='sr-only' role='status'>
+                                    Saving selections...
+                                </p>
+                            )}
                             <div className='dialog-actions'>
-                                <button
+                                <Button
                                     type='submit'
                                     className='button'
-                                    disabled={busy || statusUnknown}
+                                    size='inherit'
+                                    pending={busy}
+                                    disabled={statusUnknown}
                                 >
-                                    {busy ? 'Saving…' : 'Save selections'}
-                                </button>
+                                    Save selections
+                                </Button>
                                 <button
                                     type='button'
                                     className='button secondary-button'

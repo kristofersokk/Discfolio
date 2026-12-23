@@ -11,6 +11,12 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { register } from 'tsx/esm/api';
+
+register();
+const { Skeleton } = await import('@/components/ui/skeleton');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -1111,19 +1117,70 @@ test(
                 .getByText('Storage failed.')
                 .waitFor();
             failSave = false;
-            await libraryDialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
+            const saveButton = libraryDialog.getByRole('button', {
+                name: 'Save selections',
+            });
+            const idleWidth = (await saveButton.boundingBox())?.width;
+            await saveButton.click();
             await libraryDialog
                 .getByRole('status')
                 .getByText('Saving selections...')
                 .waitFor();
+            // While the save is held, the button shows a Spinner before its
+            // unchanged label, is disabled and keeps its width.
+            const saveSpinner = saveButton.locator('[data-slot="spinner"]');
+            await saveSpinner.waitFor();
+            assert.equal(
+                (await saveButton.innerText()).trim(),
+                'Save selections',
+            );
+            assert.equal(await saveButton.isDisabled(), true);
+            assert.equal(
+                (await saveButton.boundingBox())?.width,
+                idleWidth,
+                'the pending Save button should keep its width',
+            );
             assert.equal(
                 await libraryDialog
                     .getByRole('button', { name: 'Close' })
                     .isDisabled(),
                 true,
             );
+            // Spinners and Skeletons animate, except under reduced motion.
+            await page.evaluate(
+                (html) => document.body.insertAdjacentHTML('beforeend', html),
+                renderToStaticMarkup(
+                    createElement(Skeleton, { className: 'h-4 w-24' }),
+                ),
+            );
+            const skeleton = page.locator('[data-slot="skeleton"]').last();
+            const animations = (locator: Locator) =>
+                locator.evaluate((element) =>
+                    [element, ...element.querySelectorAll('*')].map(
+                        (node) => getComputedStyle(node).animationName,
+                    ),
+                );
+            assert.ok(
+                (await animations(saveSpinner)).some((name) => name !== 'none'),
+                'the Spinner should animate',
+            );
+            assert.ok(
+                (await animations(skeleton)).some((name) => name !== 'none'),
+                'the Skeleton should animate',
+            );
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            assert.deepEqual(
+                [
+                    ...new Set([
+                        ...(await animations(saveSpinner)),
+                        ...(await animations(skeleton)),
+                    ]),
+                ],
+                ['none'],
+                'Spinners and Skeletons should not animate under reduced motion',
+            );
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await skeleton.evaluate((element) => element.remove());
             await page.keyboard.press('Escape');
             assert.equal(await libraryDialog.isVisible(), true);
             releaseSave();
