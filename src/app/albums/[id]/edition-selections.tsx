@@ -49,10 +49,10 @@ import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
-import { releaseRegionName } from '@/library/release-region';
 import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseDetailChips,
+    ReleaseDetailsLine,
     ReleaseDisambiguation,
 } from './release-detail-chips';
 import {
@@ -188,6 +188,7 @@ export function EditionSelections({
     const [removedReleaseIds, setRemovedReleaseIds] = useState<string[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
+    const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const [rowPending, setRowPending] =
         useState<ReleaseCollection['pending']>(null);
@@ -1436,6 +1437,17 @@ export function EditionSelections({
                                                     item.exactRelease !==
                                                         null || undefined
                                                 }
+                                                onToggle={(event) => {
+                                                    const open =
+                                                        event.currentTarget
+                                                            .open;
+                                                    setOpenPickers(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [index]: open,
+                                                        }),
+                                                    );
+                                                }}
                                             >
                                                 <summary>
                                                     Choose exact Releases
@@ -1538,22 +1550,30 @@ export function EditionSelections({
                                                                                 }
                                                                             >
                                                                                 <div className='release-pick'>
-                                                                                    <ReleaseArtwork
-                                                                                        releaseId={
-                                                                                            release.id
-                                                                                        }
-                                                                                        title={
-                                                                                            release.title
-                                                                                        }
-                                                                                    />
+                                                                                    {(openPickers[
+                                                                                        index
+                                                                                    ] ??
+                                                                                    item.exactRelease !==
+                                                                                        null) ? (
+                                                                                        <ReleaseArtwork
+                                                                                            releaseId={
+                                                                                                release.id
+                                                                                            }
+                                                                                            title={
+                                                                                                release.title
+                                                                                            }
+                                                                                        />
+                                                                                    ) : (
+                                                                                        <div />
+                                                                                    )}
                                                                                     <div className='release-pick-text'>
-                                                                                        <h4
+                                                                                        <h3
                                                                                             id={`release-pick-${index}-${release.id}-title`}
                                                                                         >
                                                                                             {
                                                                                                 release.title
                                                                                             }
-                                                                                        </h4>
+                                                                                        </h3>
                                                                                         <ReleaseDisambiguation
                                                                                             disambiguation={releaseBadge(
                                                                                                 release,
@@ -1602,47 +1622,40 @@ export function EditionSelections({
                                                                                                     </span>
                                                                                                 )}
                                                                                         </p>
-                                                                                        <p
-                                                                                            className='muted'
-                                                                                            id={`release-pick-${index}-${release.id}-details`}
-                                                                                        >
-                                                                                            {
-                                                                                                release.status
+                                                                                        <ReleaseDetailsLine
+                                                                                            release={
+                                                                                                release
                                                                                             }
-                                                                                            {release.status &&
-                                                                                                (release.country ||
-                                                                                                    release.date) &&
-                                                                                                ' · '}
-                                                                                            {release.country &&
-                                                                                                releaseRegionName(
-                                                                                                    release.country,
-                                                                                                )}
-                                                                                            {release.country &&
-                                                                                                release.date &&
-                                                                                                ' · '}
-                                                                                            {release.date && (
-                                                                                                <time
-                                                                                                    dateTime={
-                                                                                                        release.date
-                                                                                                    }
-                                                                                                    title={
-                                                                                                        release.date
-                                                                                                    }
-                                                                                                >
-                                                                                                    {releaseDates.get(
-                                                                                                        release.id,
-                                                                                                    ) ??
-                                                                                                        release.date}
-                                                                                                </time>
+                                                                                            date={releaseDates.get(
+                                                                                                release.id,
                                                                                             )}
-                                                                                            {!release.status &&
-                                                                                                !release.country &&
-                                                                                                !release.date &&
-                                                                                                'Catalog release'}
-                                                                                        </p>
+                                                                                            id={`release-pick-${index}-${release.id}-details`}
+                                                                                        />
+                                                                                        <span
+                                                                                            className='sr-only'
+                                                                                            id={`release-pick-${index}-${release.id}-formats`}
+                                                                                        >
+                                                                                            {release
+                                                                                                .formats
+                                                                                                .length >
+                                                                                            0
+                                                                                                ? release.formats
+                                                                                                      .map(
+                                                                                                          (
+                                                                                                              format,
+                                                                                                          ) =>
+                                                                                                              formatLabels[
+                                                                                                                  format
+                                                                                                              ],
+                                                                                                      )
+                                                                                                      .join(
+                                                                                                          ', ',
+                                                                                                      )
+                                                                                                : 'Unknown format'}
+                                                                                        </span>
                                                                                     </div>
                                                                                     <input
-                                                                                        aria-labelledby={`release-pick-${index}-${release.id}-title release-pick-${index}-${release.id}-note release-pick-${index}-${release.id}-details`}
+                                                                                        aria-labelledby={`release-pick-${index}-${release.id}-title release-pick-${index}-${release.id}-formats release-pick-${index}-${release.id}-note release-pick-${index}-${release.id}-details`}
                                                                                         type='checkbox'
                                                                                         disabled={ownedNotWished(
                                                                                             release.id,

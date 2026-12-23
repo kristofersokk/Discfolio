@@ -641,8 +641,13 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Valid date/ })
                 .waitFor();
+            await standard
+                .getByRole('checkbox', {
+                    name: /^Multi format.*CD, Vinyl\/LP/u,
+                })
+                .waitFor();
             const releaseLabels = await standard
-                .locator('details h4')
+                .getByRole('heading', { level: 3 })
                 .allTextContents();
             assert.ok(
                 releaseLabels.findIndex((text) => text.includes('Valid date')) <

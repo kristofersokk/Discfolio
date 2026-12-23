@@ -1526,18 +1526,10 @@ h2 {
     font-size: 0.9rem;
     font-weight: 600;
 }
-/* The Releases list's segmented selector spans the block, edge to edge, and
-   scrolls sideways when its formats overflow. */
+/* The Releases list's segmented selector, trimmed to the block's width. */
 .release-picker .segmented-tabs-list {
-    background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
-    border: 0;
-    margin: 0.75rem calc(0.5rem - var(--release-picker-padding));
-    max-width: none;
-    padding-inline: 0.5rem;
-    width: calc(100% + 2 * (var(--release-picker-padding) - 0.5rem));
-}
-.release-picker .segmented-tabs-tab {
-    padding-inline: 0.5rem;
+    margin-block: 0.75rem;
+    max-width: 100%;
 }
 .release-picker-panel {
     display: grid;
@@ -1592,7 +1584,7 @@ h2 {
 .release-pick-text > * {
     margin: 0 0 0.2rem;
 }
-.release-pick h4 {
+.release-pick h3 {
     font-size: 1rem;
     line-height: 1.4;
     margin: 0 0 0.2rem;
@@ -1625,10 +1617,6 @@ h2 {
     .release-picker {
         --release-picker-padding: 0.6rem;
     }
-    .release-picker .segmented-tabs-list {
-        margin-inline: calc(0.5rem - var(--release-picker-padding));
-        width: calc(100% + 2 * (var(--release-picker-padding) - 0.5rem));
-    }
     .release-pick {
         column-gap: 0.75rem;
         grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
@@ -1646,7 +1634,7 @@ h2 {
         width: 3rem;
     }
     .release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
-        font-size: 0.5rem;
+        font-size: 0.625rem;
         padding: 0.15rem;
     }
     .release-pick-text .muted {
@@ -1981,22 +1969,49 @@ h2 {
 }
 .release-picker-skeleton {
     display: grid;
-    gap: 0.5rem;
-    margin: 0.75rem 0;
 }
 .release-picker-skeleton-row {
-    align-items: center;
-    display: flex;
+    align-items: start;
+    column-gap: 0.65rem;
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) 1.4rem;
+    padding: 0.7rem 0;
+    row-gap: 0.7rem;
+}
+.release-picker-skeleton-cover {
+    height: 4rem;
+    width: 4rem;
+}
+.release-picker-skeleton-text {
+    display: grid;
     gap: 0.4rem;
+}
+.release-picker-skeleton-title {
+    height: 1rem;
+    width: 70%;
+}
+.release-picker-skeleton-line {
+    height: 0.85rem;
+    width: 45%;
 }
 .release-picker-skeleton-box {
     border-radius: 0.25rem;
-    flex: none;
-    height: 1.2rem;
-    width: 1.2rem;
+    height: 1.4rem;
+    width: 1.4rem;
 }
-.release-picker-skeleton-label {
-    height: 1rem;
-    max-width: 24rem;
-    width: 75%;
+.release-picker-skeleton-chips {
+    grid-column: 1 / -1;
+    height: 1.6rem;
+    max-width: 18rem;
+    width: 70%;
+}
+@media (max-width: 47.99rem) {
+    .release-picker-skeleton-row {
+        column-gap: 0.75rem;
+        grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
+    }
+    .release-picker-skeleton-cover {
+        height: 3rem;
+        width: 3rem;
+    }
 }

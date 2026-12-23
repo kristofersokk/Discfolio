@@ -26,8 +26,10 @@ Built the a1y10 design in `edition-selections.tsx` and `globals.css`:
 - Release rows reuse `ReleaseArtwork`, `ReleaseDisambiguation` and
   `ReleaseDetailChips` (new `hideUnknown` option, so no dashed Unknown chips),
   with dates from `releaseDateLabels()` over each Edition's Releases. The
-  checkbox's accessible name is the title, status line and details line.
-- The picker keeps the shared `FormatSelector` segmented look.
+  checkbox's accessible name is the title, formats, note and details line.
+  Release titles are `h3`; covers load only while a picker is open.
+- The picker keeps the shared `FormatSelector` segmented look, unrestyled
+  (only trimmed to the block's width).
 - `docs/conventions.md` gains the rule that a format filter over Releases uses
   the segmented look. `scripts/shot.mjs` gains `SHOT_HEIGHT` and moves the
   pointer away before the crop (documented in `docs/development.md`).

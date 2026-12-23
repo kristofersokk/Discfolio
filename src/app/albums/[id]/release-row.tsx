@@ -2,7 +2,6 @@
 
 import type { CatalogRelease, Edition } from '@/library/schemas';
 import { releaseBadge } from '@/library/release-groups';
-import { releaseRegionName } from '@/library/release-region';
 import { releaseFormatTextDetails } from '@/library/release-presentation';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';
@@ -21,6 +20,7 @@ import { useReleaseCollection } from './release-collection-context';
 import { ReleaseMoveMenuItems } from './edition-corrections';
 import {
     ReleaseDetailChips,
+    ReleaseDetailsLine,
     ReleaseDisambiguation,
 } from './release-detail-chips';
 
@@ -179,23 +179,7 @@ export function ReleaseRow({
                 <ReleaseDisambiguation
                     disambiguation={releaseBadge(release, edition)}
                 />
-                <p className='muted'>
-                    {release.status}
-                    {release.status &&
-                        (release.country || release.date) &&
-                        ' · '}
-                    {release.country && releaseRegionName(release.country)}
-                    {release.country && release.date && ' · '}
-                    {release.date && (
-                        <time dateTime={release.date} title={release.date}>
-                            {date ?? release.date}
-                        </time>
-                    )}
-                    {!release.status &&
-                        !release.country &&
-                        !release.date &&
-                        'Catalog release'}
-                </p>
+                <ReleaseDetailsLine release={release} date={date} />
                 <ReleaseDetailChips release={release} />
                 {collection.errors[release.id] && (
                     <p role='alert'>{collection.errors[release.id]}</p>
