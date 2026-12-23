@@ -1,5 +1,6 @@
 "use client";
 
+import { Menu } from "@base-ui/react/menu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   catalogReleasePageSchema,
@@ -538,6 +539,16 @@ export function CatalogReleases({
                                       : []
                                   }
                                 >
+                                  {proto === "a" && pState !== "owned" && (
+                                    <Menu.Item className="collection-menu-item proto-menu-item">
+                                      Add to Library
+                                    </Menu.Item>
+                                  )}
+                                  {proto === "a" && pState === null && (
+                                    <Menu.Item className="collection-menu-item proto-menu-item">
+                                      Add to Wishlist
+                                    </Menu.Item>
+                                  )}
                                   <ReleaseMoveMenuItems
                                     releaseId={release.id}
                                     title={release.title}
