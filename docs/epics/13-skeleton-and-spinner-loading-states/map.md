@@ -24,6 +24,11 @@
   result card skeletons live in `src/app/browse-card-skeleton.tsx`, outside
   the animated results list; loading status text is hidden but announced,
   with a Skeleton line in its place.
+- Review fixes (branch `epic-13/review-fixes`): skeletons sit where loaded
+  content goes (picker rows inside the format panel), Release row skeletons
+  match the real buttons on desktop and the ⋯ menu on phones, the phone
+  picker no longer overflows, and all ticket screenshots live in the epic
+  folder.
 
 ## Issue order
 

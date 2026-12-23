@@ -1,6 +1,6 @@
 # 13: Skeleton and spinner loading states
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
