@@ -139,12 +139,15 @@ function useCatalogSearch<T extends { id: string }>(
     return { results, search, reset };
 }
 
-/** Whether a refresh, or a load-more, of these results is running. */
-function isRunning<T>(results: SearchResults<T>, action: 'refresh' | 'more') {
+/** Whether a search, a refresh or a load-more of these results is running. */
+function isRunning<T>(
+    results: SearchResults<T>,
+    action: 'search' | 'refresh' | 'more',
+) {
     if (results.status !== 'loading' || !results.request) return false;
-    return action === 'refresh'
-        ? results.request.refresh
-        : !results.request.refresh && results.request.offset > 0;
+    const { offset, refresh } = results.request;
+    if (action === 'refresh') return refresh;
+    return !refresh && (action === 'more' ? offset > 0 : offset === 0);
 }
 
 function validationError(message: string | undefined) {
@@ -364,6 +367,10 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     <Button
                         className='button h-auto text-base'
                         type='submit'
+                        pending={
+                            isRunning(artists, 'search') ||
+                            isRunning(albums, 'search')
+                        }
                         disabled={!hasQuery}
                     >
                         Search

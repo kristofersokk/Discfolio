@@ -228,8 +228,15 @@ These conventions apply when the planned integration is implemented.
   keeps its width. Text-only loading messages, such as "Loading..." or a label
   swapped for "Saving…", are not the visible loading state; keep that text
   only as a visually hidden status, set `aria-busy` on a loading region, and
-  let the error and retry message replace a failed load's Skeleton. A Retry
-  that brings the loading region back needs no Spinner of its own.
+  let the error and retry message replace a failed load's Skeleton.
+- Every text button that starts an asynchronous action, such as saving,
+  adding, removing, creating, deleting, searching or refreshing, is a `Button`
+  with `pending` by default. A pending `Button` also ignores a second press
+  made before it renders as disabled, so the action runs once. Exceptions:
+  buttons that only open or close a dialog or menu, navigation, instant local
+  changes, menu items, which close their menu (a running album refresh still
+  shows the Spinner in its disabled item), and a Retry that brings its
+  loading region back.
 - The `font-sans` utility uses Inter, downloaded at build time and self-hosted
   through Next.js. Building requires access to Google Fonts.
 
