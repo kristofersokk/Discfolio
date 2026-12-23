@@ -101,7 +101,7 @@ function ProtoIcon({ kind }: { kind: "library" | "wishlist" }) {
       {kind === "library" ? (
         <path d="M4 19V5m5 14V5m5 14V8l5 11V5" />
       ) : (
-        <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+        <path transform="translate(0 -0.9)" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
       )}
     </svg>
   );
@@ -470,8 +470,9 @@ export function CatalogReleases({
                     >
                       {group.releases.map((release, rowIndex) => {
                         const pState =
-                          protoAdded[release.id] ??
-                          protoState(rowIndex, groups.indexOf(group));
+                          (release.id in protoAdded
+                            ? protoAdded[release.id]
+                            : protoState(rowIndex, groups.indexOf(group))) ?? null;
                         const details = releaseCardDetails(release);
                         const date = dates.get(release.id);
                         return (
@@ -493,10 +494,14 @@ export function CatalogReleases({
                                 {proto === "a2" && pState && (
                                   <span
                                     className={`proto-mini proto-mini-${pState}`}
-                                    role="img"
-                                    aria-label={pState === "owned" ? "In Library" : "In Wishlist"}
+                                    aria-hidden="true"
                                   >
                                     <ProtoIcon kind={pState === "owned" ? "library" : "wishlist"} />
+                                  </span>
+                                )}
+                                {proto === "a2" && pState && (
+                                  <span className="proto-sr">
+                                    {pState === "owned" ? "In Library" : "In Wishlist"}
                                   </span>
                                 )}
                                 {(proto === "a" || proto === "b" || proto === "a2") && (
@@ -572,12 +577,28 @@ export function CatalogReleases({
                                       : []
                                   }
                                 >
-                                  {(proto === "a" || proto === "a2") && pState !== "owned" && (
+                                  {proto === "a2" ? (
+                                    <>
+                                      <Menu.Item
+                                        className="collection-menu-item proto-menu-item"
+                                        onClick={() => setProtoAdded((c) => ({ ...c, [release.id]: pState === "owned" ? null : "owned" }))}
+                                      >
+                                        {pState === "owned" ? "Remove from Library" : "Add to Library"}
+                                      </Menu.Item>
+                                      <Menu.Item
+                                        className="collection-menu-item proto-menu-item"
+                                        onClick={() => setProtoAdded((c) => ({ ...c, [release.id]: pState === "wanted" ? null : "wanted" }))}
+                                      >
+                                        {pState === "wanted" ? "Remove from Wishlist" : "Add to Wishlist"}
+                                      </Menu.Item>
+                                    </>
+                                  ) : null}
+                                  {proto === "a" && pState !== "owned" && (
                                     <Menu.Item className="collection-menu-item proto-menu-item">
                                       Add to Library
                                     </Menu.Item>
                                   )}
-                                  {(proto === "a" || proto === "a2") && pState === null && (
+                                  {proto === "a" && pState === null && (
                                     <Menu.Item className="collection-menu-item proto-menu-item">
                                       Add to Wishlist
                                     </Menu.Item>

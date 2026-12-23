@@ -1433,3 +1433,5 @@ h2 {
 .proto-mini-wanted svg{fill:currentColor}
 @media (max-width:30rem){.proto-mini{align-self:flex-start;height:1.6em;align-items:center;margin-top:.1rem}}
 .proto-state-button span{position:relative;top:.5px}
+
+.proto-sr{border:0;clip:rect(0 0 0 0);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px}
