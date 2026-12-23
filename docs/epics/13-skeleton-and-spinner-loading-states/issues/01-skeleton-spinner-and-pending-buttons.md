@@ -21,7 +21,7 @@
 **Design round.** Three throwaway looks were prototyped in demo mode and shown
 as outlined desktop and mobile crops of the pending Save selections button and
 of Library skeleton cards, next to "before" crops of the "Saving…" label swap
-and the "Loading Library..." text (`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-01\13-01-r1-*.png`):
+and the "Loading Library..." text (`../screenshots/13-01/13-01-r1-*.png`):
 
 - a: a ring spinner, and Skeleton blocks with an opacity pulse;
 - b: three bouncing, fading dots, and a light shimmer sweep;
@@ -63,9 +63,9 @@ prototype was reverted.
   markup.
 
 **Final screenshots** (demo mode, the save held by the browser, outlined):
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-01\13-01-final-idle-button-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-01\13-01-final-pending-button-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-01\13-01-final-idle-button-mobile.png` and
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-01\13-01-final-pending-button-mobile.png`. The button is 172 px wide both
+`../screenshots/13-01/13-01-final-idle-button-desktop.png`,
+`../screenshots/13-01/13-01-final-pending-button-desktop.png`,
+`../screenshots/13-01/13-01-final-idle-button-mobile.png` and
+`../screenshots/13-01/13-01-final-pending-button-mobile.png`. The button is 172 px wide both
 idle and pending. 01 uses the Skeleton on no page, so there is no Skeleton
 crop; 02 shows it first.

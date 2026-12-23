@@ -44,15 +44,15 @@ holds the exact cover the same way.
 
 **Final screenshots** (demo mode, the loads held by Playwright, outlined in
 red, desktop 1280 and mobile 390):
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-library-grid-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-library-grid-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-wishlist-grid-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-wishlist-grid-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-navigation-counts-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-navigation-counts-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-album-hero-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-album-hero-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-artwork-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-artwork-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-release-artwork-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-02\13-02-final-release-artwork-mobile.png`.
+`../screenshots/13-02/13-02-final-library-grid-desktop.png`,
+`../screenshots/13-02/13-02-final-library-grid-mobile.png`,
+`../screenshots/13-02/13-02-final-wishlist-grid-desktop.png`,
+`../screenshots/13-02/13-02-final-wishlist-grid-mobile.png`,
+`../screenshots/13-02/13-02-final-navigation-counts-desktop.png`,
+`../screenshots/13-02/13-02-final-navigation-counts-mobile.png`,
+`../screenshots/13-02/13-02-final-album-hero-desktop.png`,
+`../screenshots/13-02/13-02-final-album-hero-mobile.png`,
+`../screenshots/13-02/13-02-final-artwork-desktop.png`,
+`../screenshots/13-02/13-02-final-artwork-mobile.png`,
+`../screenshots/13-02/13-02-final-release-artwork-desktop.png`,
+`../screenshots/13-02/13-02-final-release-artwork-mobile.png`.

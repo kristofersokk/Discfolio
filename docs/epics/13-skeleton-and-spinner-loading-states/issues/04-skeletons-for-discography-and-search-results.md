@@ -42,11 +42,11 @@
   status text, the error and Retry, and the content afterwards.
 
 **Final screenshots** (demo mode, responses held by Playwright, outlined in red):
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-discography-loading-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-discography-loading-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-discography-more-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-discography-more-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-search-loading-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-search-loading-mobile.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-search-more-desktop.png`,
-`C:\Users\krist\AppData\Local\Temp\claude\s\148578196531\scratchpad\13-04\13-04-final-search-more-mobile.png`.
+`../screenshots/13-04/13-04-final-discography-loading-desktop.png`,
+`../screenshots/13-04/13-04-final-discography-loading-mobile.png`,
+`../screenshots/13-04/13-04-final-discography-more-desktop.png`,
+`../screenshots/13-04/13-04-final-discography-more-mobile.png`,
+`../screenshots/13-04/13-04-final-search-loading-desktop.png`,
+`../screenshots/13-04/13-04-final-search-loading-mobile.png`,
+`../screenshots/13-04/13-04-final-search-more-desktop.png`,
+`../screenshots/13-04/13-04-final-search-more-mobile.png`.
