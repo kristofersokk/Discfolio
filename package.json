@@ -10,6 +10,7 @@
     "scripts": {
         "dev": "node scripts/run-server.mjs dev",
         "demo": "node scripts/demo-mode.mjs",
+        "shot": "node scripts/shot.mjs",
         "build": "next build",
         "lint": "oxlint --deny-warnings",
         "lint:fix": "oxlint --fix --deny-warnings",

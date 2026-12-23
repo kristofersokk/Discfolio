@@ -15,6 +15,9 @@ expect contributors to perform, not checks that are all automated today.
   using its authentication mechanism; never place them in URLs or client code.
 - Use ES modules and `node:` imports for Node.js built-ins. Keep Node-only
   modules and database access on the server, not in client components.
+- Scripts that start child processes pass `windowsHide: true`, so that no
+  console windows open on Windows, especially for detached background
+  processes such as the demo started by `npm run shot`.
 - Add dependencies only when they solve a real need; prefer existing platform
   and project tools where practical.
 
@@ -273,7 +276,8 @@ These conventions apply when the planned integration is implemented.
        them into the running demo page (for example a style or DOM change
        made through Playwright) instead of editing source.
     2. Show each candidate as real screenshots, cropped to the part of the UI
-       that changed, with the changes outlined: at desktop width first, and at
+       that changed, with the changes outlined (`npm run shot`; see
+       [Demo mode](development.md#demo-mode)): at desktop width first, and at
        mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the
@@ -287,8 +291,9 @@ These conventions apply when the planned integration is implemented.
 - Review every UI change in demo mode before its issue is resolved, whether
   or not it went through a design round: start `npm run demo`, check the
   change at desktop (1280 px wide) and mobile (390 px wide) widths, and attach
-  Playwright screenshots at both widths to the issue's Answer, cropped to the
-  changed part with the changes outlined, as in step 2.
+  screenshots at both widths to the issue's Answer, taken with
+  `npm run shot` (cropped to the changed part with the changes outlined, as in
+  step 2).
 - The agent never picks a design on the user's behalf; when the work runs in
   subagents, the orchestrating agent shows the candidates and relays the
   feedback.

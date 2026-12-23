@@ -1,0 +1,169 @@
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readRecord, runningDemo } from './demo-record.mjs';
+
+const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
+         [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>] [--timeout <ms>]`;
+
+/** Parses the command line; throws an Error (with usage) on invalid input. */
+export function parseShotArgs(argv) {
+    const args = {
+        url: undefined,
+        selectors: [],
+        outline: undefined,
+        widths: [1280, 390],
+        out: undefined,
+        wait: undefined,
+        timeout: 30_000,
+    };
+    const fail = (message) => {
+        throw new Error(`${message}\n${usage}`);
+    };
+    for (let i = 0; i < argv.length; i++) {
+        const flag = argv[i];
+        const value = argv[i + 1];
+        if (!flag.startsWith('--')) fail(`Unexpected argument "${flag}".`);
+        if (value === undefined || value.startsWith('--'))
+            fail(`${flag} needs a value.`);
+        i++;
+        switch (flag) {
+            case '--url':
+                args.url = value;
+                break;
+            case '--selector':
+                args.selectors.push(value);
+                break;
+            case '--outline':
+                args.outline = value;
+                break;
+            case '--out':
+                args.out = value;
+                break;
+            case '--wait':
+                args.wait = value;
+                break;
+            case '--widths': {
+                const widths = value.split(',').map((part) => part.trim());
+                if (!widths.every((part) => /^[1-9]\d*$/u.test(part)))
+                    fail('--widths must be comma-separated positive integers.');
+                args.widths = widths.map(Number);
+                break;
+            }
+            case '--timeout': {
+                if (!/^[1-9]\d*$/u.test(value))
+                    fail('--timeout must be a positive integer in milliseconds.');
+                args.timeout = Number(value);
+                break;
+            }
+            default:
+                fail(`Unknown option ${flag}.`);
+        }
+    }
+    if (!args.url) fail('--url is required.');
+    if (args.selectors.length === 0) fail('At least one --selector is required.');
+    if (!args.out) fail('--out is required.');
+    args.outline ??= args.selectors.join(', ');
+    return args;
+}
+
+async function ensureDemo() {
+    const running = runningDemo();
+    if (running) return running.url;
+    console.log('No demo is running; starting one in the background...');
+    const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
+        cwd: process.cwd(),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+    });
+    child.unref();
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+        const record = readRecord();
+        if (record) return record.url;
+        if (child.exitCode !== null)
+            throw new Error('The demo exited before it was ready.');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error('The demo did not become ready within 180 seconds.');
+}
+
+async function resolveUrl(url) {
+    if (/^https?:\/\//iu.test(url)) return url;
+    const base = new URL(await ensureDemo());
+    return new URL(url, base.origin).href;
+}
+
+async function main() {
+    const args = parseShotArgs(process.argv.slice(2));
+    const target = await resolveUrl(args.url);
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    const written = [];
+    try {
+        for (const width of args.widths) {
+            const page = await browser.newPage({
+                viewport: { width, height: 900 },
+            });
+            page.setDefaultTimeout(args.timeout);
+            await page.goto(target, { waitUntil: 'networkidle' });
+            if (args.wait) await page.waitForSelector(args.wait);
+            const box = await page.evaluate(
+                ({ selectors, outline }) => {
+                    const padding = 16;
+                    let left = Infinity;
+                    let top = Infinity;
+                    let right = -Infinity;
+                    let bottom = -Infinity;
+                    for (const selector of selectors) {
+                        const found = document.querySelectorAll(selector);
+                        if (found.length === 0)
+                            throw new Error(`No element matches "${selector}".`);
+                        for (const element of found) {
+                            const rect = element.getBoundingClientRect();
+                            left = Math.min(left, rect.left + scrollX);
+                            top = Math.min(top, rect.top + scrollY);
+                            right = Math.max(right, rect.right + scrollX);
+                            bottom = Math.max(bottom, rect.bottom + scrollY);
+                        }
+                    }
+                    for (const element of document.querySelectorAll(outline)) {
+                        element.style.outline = '3px solid red';
+                        element.style.outlineOffset = '2px';
+                    }
+                    const pageWidth = document.documentElement.scrollWidth;
+                    const x = Math.max(0, left - padding);
+                    const y = Math.max(0, top - padding);
+                    return {
+                        x,
+                        y,
+                        width: Math.min(pageWidth, right + padding) - x,
+                        height: bottom + padding - y,
+                    };
+                },
+                { selectors: args.selectors, outline: args.outline },
+            );
+            const file = resolve(`${args.out}-${width}.png`);
+            mkdirSync(dirname(file), { recursive: true });
+            await page.screenshot({ path: file, clip: box, fullPage: true });
+            written.push(file);
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
+    for (const file of written) console.log(file);
+    if (readRecord())
+        console.log(
+            'The demo is still running for later shots; stop it with: npm run demo -- --stop',
+        );
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+    main().catch((error) => {
+        console.error(error instanceof Error ? error.message : error);
+        process.exit(1);
+    });
+}

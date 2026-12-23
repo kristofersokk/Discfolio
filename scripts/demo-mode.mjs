@@ -4,8 +4,26 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
+import {
+    removeRecord,
+    runningDemo,
+    stopDemo,
+    writeRecord,
+} from './demo-record.mjs';
 
 const root = process.cwd();
+
+if (process.argv.includes('--stop')) {
+    await stopDemo(root);
+    process.exit(0);
+}
+const existing = runningDemo(root);
+if (existing) {
+    console.log(
+        `A demo is already running at ${existing.url} (process ${existing.pid}). Stop it with: npm run demo -- --stop`,
+    );
+    process.exit(0);
+}
 const {
     browsePreviewReleaseGroupsByArtist,
     browsePreviewReleasesByArtist,
@@ -280,6 +298,7 @@ try {
             NEXT_TELEMETRY_DISABLED: '1',
         },
         stdio: 'inherit',
+        windowsHide: true,
     });
     appExit = new Promise((resolve, reject) => {
         app.once('error', reject);
@@ -295,6 +314,10 @@ try {
 
     const previewUrl = `http://127.0.0.1:${port}/demo`;
     await waitForApp(previewUrl, app, appExit);
+    writeRecord(
+        { url: previewUrl, pid: process.pid, tempDirectory: temporaryDirectory },
+        root,
+    );
     console.log(`Demo mode is ready at ${previewUrl}`);
     const result = await appExit;
     if (!stopRequested && result.code !== 0)
@@ -302,6 +325,7 @@ try {
             `Preview application exited (${result.code ?? result.signal}).`,
         );
 } finally {
+    removeRecord(root);
     if (app && app.exitCode === null && app.signalCode === null) {
         app.kill('SIGTERM');
         await appExit?.catch(() => undefined);

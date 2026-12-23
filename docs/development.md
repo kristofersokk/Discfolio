@@ -41,6 +41,30 @@ Release and artwork details are loaded lazily and may show honest placeholders
 when source data is unavailable. The demo builds into `.next-demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
+Once the server is ready, the demo records its URL and process ID in
+`.scratch/demo.json` and removes the file on every exit. Starting
+`npm run demo` while a recorded demo is still running prints that demo's URL
+instead of starting a second one. `npm run demo -- --stop` stops the recorded
+process tree and removes the record; it says so if no demo is recorded or the
+process is already gone (and then removes the stale record).
+
+`npm run shot` takes cropped, outlined screenshots of the demo for design
+rounds and UI reviews:
+
+```sh
+npm run shot -- --url /demo --selector "h2" --selector ".sidebar" \
+  --outline "h2" --widths 1280,390 --out .scratch/shots/demo
+```
+
+It writes `<out>-<width>.png` per width and prints the paths. A relative
+`--url` is resolved against the running demo; if none is running, `shot`
+starts one in the background and leaves it running for later shots (stop it
+with `npm run demo -- --stop`). The crop is the union of all `--selector`
+matches plus padding; `--outline` (default: the selectors) gets a red outline.
+Optional: `--wait <css>` waits for an element, `--timeout <ms>` (default
+30000). In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
+rewritten into a Windows path.
+
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses
 the configured directory (`DISCFOLIO_CONFIG_DIR`, else `.data`), creates the

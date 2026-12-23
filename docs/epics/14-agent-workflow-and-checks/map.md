@@ -10,6 +10,9 @@
 - 02: `npm run status` writes a status to every file that records it and
   `npm run status:check`, part of `npm run check`, finds mismatches
   ([answer](./issues/02-status-consistency-check-and-status-command.md#answer)).
+- 03: `npm run demo` records `.scratch/demo.json` and `npm run demo -- --stop`
+  stops it; `npm run shot` takes cropped, outlined screenshots
+  ([answer](./issues/03-demo-record-and-screenshot-command.md#answer)).
 
 ## Issue order
 
@@ -17,5 +20,5 @@
 | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Conventions for reviews, testing, checks and prototypes](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md) | None       | resolved        |
 | [02: Status consistency check and status command](./issues/02-status-consistency-check-and-status-command.md)                       | None       | resolved        |
-| [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | ready-for-agent |
+| [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | resolved        |
 | [04: Stable test hooks for the collection icons](./issues/04-stable-test-hooks-for-the-collection-icons.md)                         | None       | ready-for-agent |
