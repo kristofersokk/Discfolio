@@ -127,7 +127,7 @@ function ProtoActions({ proto, state, onAdd }: { proto: string; state: ProtoStat
           onClick={() => state !== "owned" && onAdd("owned")}
         >
           <ProtoIcon kind="library" />
-          Library
+          <span>Library</span>
         </button>
         <button
           type="button"
@@ -136,7 +136,7 @@ function ProtoActions({ proto, state, onAdd }: { proto: string; state: ProtoStat
           onClick={() => state !== "wanted" && onAdd("wanted")}
         >
           <ProtoIcon kind="wishlist" />
-          Wishlist
+          <span>Wishlist</span>
         </button>
       </span>
     );
