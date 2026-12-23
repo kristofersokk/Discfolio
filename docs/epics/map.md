@@ -24,23 +24,23 @@ status. It is the place to find the next spec to implement. Each epic's own
 
 ## Epics
 
-| Epic                                                                                                                    | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Album collection and wishlist prototype](01-collection-prototype/spec.md)                                          |            | resolved        |
-| [02: Refine the Discfolio experience](02-ui-refinement/spec.md)                                                         | 01         | resolved        |
-| [03: Edition-first collection management](03-edition-first-collection/spec.md)                                          | 02         | resolved        |
-| [04: Refine collection browsing, Album details, and artwork caching](04-ui-artwork-refinement/spec.md)                  | 03         | resolved        |
-| [05: Improve collection browsing and catalog inspection](05-collection-catalog-experience/spec.md)                      | 04         | resolved        |
-| [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                 | 05         | resolved        |
-| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                 |            | resolved        |
-| [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                     | 07         | resolved        |
-| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | resolved        |
-| [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md) | 09         | resolved        |
-| [11: Derived Editions](11-derived-editions/spec.md)                                                                     | 10         | resolved        |
-| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                     | 11         | resolved        |
-| [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                               | 12         | resolved        |
-| [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved        |
-| [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | ready-for-agent |
+| Epic                                                                                                                    | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Album collection and wishlist prototype](01-collection-prototype/spec.md)                                          |            | resolved |
+| [02: Refine the Discfolio experience](02-ui-refinement/spec.md)                                                         | 01         | resolved |
+| [03: Edition-first collection management](03-edition-first-collection/spec.md)                                          | 02         | resolved |
+| [04: Refine collection browsing, Album details, and artwork caching](04-ui-artwork-refinement/spec.md)                  | 03         | resolved |
+| [05: Improve collection browsing and catalog inspection](05-collection-catalog-experience/spec.md)                      | 04         | resolved |
+| [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                 | 05         | resolved |
+| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                 |            | resolved |
+| [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                     | 07         | resolved |
+| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                               | 08         | resolved |
+| [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md) | 09         | resolved |
+| [11: Derived Editions](11-derived-editions/spec.md)                                                                     | 10         | resolved |
+| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                     | 11         | resolved |
+| [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                               | 12         | resolved |
+| [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved |
+| [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | claimed  |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid

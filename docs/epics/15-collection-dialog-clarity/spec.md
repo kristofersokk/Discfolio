@@ -1,6 +1,6 @@
 # 15: Collection dialog clarity
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
