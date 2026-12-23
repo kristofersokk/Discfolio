@@ -149,9 +149,10 @@ quality.
   headings, in this order: `## Done` (what finished, with its result),
   `## Next` (what runs now or comes after), and `## Needed from you` (the
   decision or action the user must take, one per line, each a plain question
-  or instruction). When nothing is needed, that section says "Nothing right
-  now." Background detail goes under Done or Next, never under Needed from
-  you.
+  or instruction). Include only the sections that have something new; a
+  short answer to a question needs no headings. Leaving out Needed from you
+  means nothing is needed. Background detail goes under Done or Next, never
+  under Needed from you.
 - Alert mode: `scripts/attention-signal.mjs` runs as a Claude Code hook (see
   `.claude/settings.json`). While alert mode is on, a turn that ends with
   something under Needed from you, a permission prompt, or a question from the
