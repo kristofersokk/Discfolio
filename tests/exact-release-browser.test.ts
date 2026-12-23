@@ -301,19 +301,13 @@ test(
             // The name and Formats line line up with the first sleeve of
             // the Library icon below them, not with its button box.
             const iconGlyphLeft = await standardCard
-                .locator('.edition-actions .collection-icon rect')
+                .locator('.edition-actions [data-slot="collection-icon"]')
                 .first()
-                .evaluate((shape) => {
-                    const svg = shape.closest('svg');
-                    if (!svg) throw new Error('The icon has no SVG.');
-                    const scale = svg.getBoundingClientRect().width / 24;
-                    const stroke = Number.parseFloat(
-                        getComputedStyle(shape).strokeWidth,
-                    );
-                    return (
-                        shape.getBoundingClientRect().left -
-                        (stroke / 2) * scale
-                    );
+                .evaluate((svg) => {
+                    // The first sleeve's outer edge sits at x = 2 of the
+                    // 24-unit viewBox (x = 3 less half the stroke).
+                    const box = svg.getBoundingClientRect();
+                    return box.left + (2 * box.width) / 24;
                 });
             const formatsLine = await standardCard
                 .locator('p', { hasText: 'Formats:' })

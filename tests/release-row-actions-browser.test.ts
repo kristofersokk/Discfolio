@@ -127,13 +127,17 @@ test(
             // filled when on and outlined when off.
             assert.equal(
                 await listButton(page, ownedDate, 'Library', true)
-                    .locator('svg[fill="currentColor"]')
+                    .locator(
+                        '[data-slot="collection-icon"][data-filled="true"]',
+                    )
                     .count(),
                 1,
             );
             assert.equal(
                 await listButton(page, otherDate, 'Library', false)
-                    .locator('svg[fill="none"]')
+                    .locator(
+                        '[data-slot="collection-icon"][data-filled="false"]',
+                    )
                     .count(),
                 1,
             );

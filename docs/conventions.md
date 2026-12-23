@@ -217,6 +217,10 @@ quality.
 - Test a UI ticket through browser tests that hold the app's API responses
   under the test's control. Test a logic ticket through the module's
   exported functions.
+- Browser tests find elements by role, accessible name or a `data-slot`
+  hook, never by SVG shapes, attributes like `fill`, or markup order inside a
+  component. A component that tests need to inspect exposes `data-slot` and
+  state attributes such as `data-filled`.
 
 ## MusicBrainz
 

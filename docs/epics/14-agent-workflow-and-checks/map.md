@@ -13,12 +13,15 @@
 - 03: `npm run demo` records `.scratch/demo.json` and `npm run demo -- --stop`
   stops it; `npm run shot` takes cropped, outlined screenshots
   ([answer](./issues/03-demo-record-and-screenshot-command.md#answer)).
+- 04: the collection icons expose `data-slot="collection-icon"` and
+  `data-filled`; browser tests use them
+  ([answer](./issues/04-stable-test-hooks-for-the-collection-icons.md#answer)).
 
 ## Issue order
 
-| Ticket                                                                                                                              | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Conventions for reviews, testing, checks and prototypes](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md) | None       | resolved        |
-| [02: Status consistency check and status command](./issues/02-status-consistency-check-and-status-command.md)                       | None       | resolved        |
-| [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | resolved        |
-| [04: Stable test hooks for the collection icons](./issues/04-stable-test-hooks-for-the-collection-icons.md)                         | None       | ready-for-agent |
+| Ticket                                                                                                                              | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Conventions for reviews, testing, checks and prototypes](./issues/01-conventions-for-reviews-testing-checks-and-prototypes.md) | None       | resolved |
+| [02: Status consistency check and status command](./issues/02-status-consistency-check-and-status-command.md)                       | None       | resolved |
+| [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | resolved |
+| [04: Stable test hooks for the collection icons](./issues/04-stable-test-hooks-for-the-collection-icons.md)                         | None       | resolved |

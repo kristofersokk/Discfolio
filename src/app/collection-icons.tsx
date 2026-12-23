@@ -18,6 +18,8 @@ function CollectionIcon({
 }) {
     return (
         <svg
+            data-slot='collection-icon'
+            data-filled={filled ? 'true' : 'false'}
             aria-hidden='true'
             focusable='false'
             className={cn('collection-symbol', className)}
