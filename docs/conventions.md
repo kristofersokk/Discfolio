@@ -67,7 +67,46 @@ expect contributors to perform, not checks that are all automated today.
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`.
+  `npm run test:standalone`. `npm run check` runs all six; see
+  [Agent workflow and token use](#agent-workflow-and-token-use).
+
+## Agent workflow and token use
+
+These rules keep agent-driven work, such as
+`/mattpocock-skills:implement-spec`, within usage limits without lowering
+quality.
+
+- Run implementer subagents one at a time. Start the next ticket when the
+  previous one reports, unless the user asks for parallel work.
+- Start a fresh subagent for each unrelated ticket, and give it pointers to
+  the spec, ticket and earlier commits instead of reusing a long-running
+  agent. Resume an existing agent only for quick follow-ups on the same work,
+  such as another design round.
+- Use a smaller model, such as Sonnet, for routine subagent work: prototype and
+  screenshot rounds, small style changes, docs edits and resolving tickets.
+  Keep the most capable model for hard bugs, data and derivation logic, and
+  code review.
+- Keep command output short. Use `npm ci --silent` and quiet git options.
+  During test-driven work, run only the test files being changed. Run the
+  full checks with `npm run check`, or `npm run check -- lint test` for some
+  of them. It writes each check's output to `.scratch/check-logs/`, prints
+  one line per check, and for a failure prints only the lines that explain
+  it, such as the failing tests. Open a log only when those lines are not
+  enough, and never read a passing check's log.
+- Run the six checks once per ticket, after merging the integration branch
+  into the ticket branch. Fast-forwarding the integration branch to that
+  checked commit needs no rerun. Rerun when a merge combines separate work,
+  and before merging an epic into `main` unless its tip is already a checked
+  commit. Do not repeat passing runs for extra stability unless diagnosing a
+  flaky test.
+- In design rounds (see
+  [User flows and visual clarity](#user-flows-and-visual-clarity)), the agent
+  that takes the screenshots checks them; the coordinating agent views only
+  the ones it presents.
+- Review a finished epic with one combined Standards and Spec reviewer rather
+  than two parallel ones.
+- Start a fresh conversation for each new epic, and hand over through the
+  epic docs instead of a long chat history.
 
 ## TypeScript and Next.js
 
@@ -171,11 +210,12 @@ These conventions apply when the planned integration is implemented.
   `npm run demo`.
 - Choose every visual design change with the user in rounds, before the
   change is built for real:
-    1. Prototype two or three candidates in demo mode as throwaway code, using
-       demo data, or hard-coded mock data where the real data does not exist
-       yet. Skip tests, checks and code review while prototyping.
-    2. Show each candidate as real screenshots at desktop and mobile widths,
-       cropped to the part of the UI that changed, with the changes outlined.
+    1. Prototype two candidates in demo mode as throwaway code, using demo
+       data, or hard-coded mock data where the real data does not exist yet.
+       Skip tests, checks and code review while prototyping.
+    2. Show each candidate as real screenshots, cropped to the part of the UI
+       that changed, with the changes outlined: at desktop width first, and at
+       mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the
        user likes the design and has no further suggestions.
