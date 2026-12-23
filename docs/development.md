@@ -61,8 +61,10 @@ It writes `<out>-<width>.png` per width and prints the paths. A relative
 starts one in the background and leaves it running for later shots (stop it
 with `npm run demo -- --stop`). The crop is the union of all `--selector`
 matches plus padding; `--outline` (default: the selectors) gets a red outline.
-Optional: `--wait <css>` waits for an element, `--timeout <ms>` (default
-30000). In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
+Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
+clicks an element before the crop is measured, such as a button that opens a
+dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
+captured without a full-page screenshot, so fixed dialogs keep their layout. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
 rewritten into a Windows path.
 
 To try the app with the same demo collection in the local database instead,

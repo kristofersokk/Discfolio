@@ -66,4 +66,5 @@ Statuses are written by `npm run status`; `npm run status:check` (part of
   with `npm run status -- NN/MM claimed`, which updates the ticket, the epic
   map and any open follow-up row.
 - Resolve it by appending an `## Answer`, running
-  `npm run status -- NN/MM resolved`, and adding a context pointer to the map's Decisions-so-far.
+  `npm run status -- NN/MM resolved`, and adding a context pointer to the
+  map's Decisions-so-far.

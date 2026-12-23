@@ -199,9 +199,16 @@ function setStatusLine(path, status) {
     );
 }
 
+function removeRow(lines, lineIndex) {
+    lines.splice(lineIndex, 1);
+}
+
 // `reference` is `NN/MM` for a ticket or `NN` for an epic. Returns the files
-// changed. Throws an Error with a plain message when the input is wrong.
-export function setStatus(root, reference, status) {
+// changed. A ticket set to `resolved` or `wontfix` leaves the main map's open
+// follow-ups table. `warn` gets a message for each map row that is missing.
+// Throws an Error with a plain message when the input is wrong.
+/** @param {(message: string) => void} [warn] */
+export function setStatus(root, reference, status, warn = () => {}) {
     if (!validStatuses.includes(status))
         throw new Error(
             `Unknown status "${status}". Use one of: ${validStatuses.join(', ')}`,
@@ -212,8 +219,12 @@ export function setStatus(root, reference, status) {
     const epic = epics.find((item) => Number(item.number) === Number(match[1]));
     if (!epic) throw new Error(`No epic ${match[1]} under ${root}`);
     const changed = [];
-    const updateRow = (path, row) => {
-        if (!row) return;
+    const shown = (path) => relative(process.cwd(), path).replaceAll('\\', '/');
+    const updateRow = (path, row, what) => {
+        if (!row) {
+            if (what) warn(`warning: ${shown(path)} has no row for ${what}`);
+            return;
+        }
         editFile(path, (lines) => setRowStatus(lines, row.line, status));
         changed.push(path);
     };
@@ -222,7 +233,7 @@ export function setStatus(root, reference, status) {
             throw new Error(`${epic.specPath} has no Status line`);
         setStatusLine(epic.specPath, status);
         changed.push(epic.specPath);
-        updateRow(mainMapPath, epic.mainRow);
+        updateRow(mainMapPath, epic.mainRow, `epic ${epic.number}`);
         return changed;
     }
     const ticket = epic.tickets.find(
@@ -233,7 +244,16 @@ export function setStatus(root, reference, status) {
         throw new Error(`${ticket.path} has no Status line`);
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
-    updateRow(epic.mapPath, ticket.mapRow);
-    updateRow(mainMapPath, ticket.followUp);
+    updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
+    if (status === 'resolved' || status === 'wontfix') {
+        if (ticket.followUp) {
+            editFile(mainMapPath, (lines) =>
+                removeRow(lines, ticket.followUp.line),
+            );
+            changed.push(mainMapPath);
+        }
+    } else {
+        updateRow(mainMapPath, ticket.followUp);
+    }
     return changed;
 }

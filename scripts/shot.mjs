@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { readRecord, runningDemo } from './demo-record.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
-         [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>] [--timeout <ms>]`;
+         [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>]
+         [--click <css> ...] [--timeout <ms>]`;
 
 /** Parses the command line; throws an Error (with usage) on invalid input. */
 export function parseShotArgs(argv) {
@@ -16,6 +17,7 @@ export function parseShotArgs(argv) {
         widths: [1280, 390],
         out: undefined,
         wait: undefined,
+        clicks: [],
         timeout: 30_000,
     };
     const fail = (message) => {
@@ -44,6 +46,9 @@ export function parseShotArgs(argv) {
             case '--wait':
                 args.wait = value;
                 break;
+            case '--click':
+                args.clicks.push(value);
+                break;
             case '--widths': {
                 const widths = value.split(',').map((part) => part.trim());
                 if (!widths.every((part) => /^[1-9]\d*$/u.test(part)))
@@ -71,9 +76,25 @@ export function parseShotArgs(argv) {
     return args;
 }
 
+async function waitForReady(child) {
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+        const record = readRecord();
+        if (record?.url) return record.url;
+        if (child && child.exitCode !== null && !record)
+            throw new Error('The demo exited before it was ready.');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error('The demo did not become ready within 180 seconds.');
+}
+
 async function ensureDemo() {
-    const running = runningDemo();
-    if (running) return running.url;
+    const running = await runningDemo();
+    if (running?.url) return running.url;
+    if (running) {
+        console.log('A demo is still starting; waiting for it...');
+        return waitForReady();
+    }
     console.log('No demo is running; starting one in the background...');
     const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
         cwd: process.cwd(),
@@ -82,15 +103,7 @@ async function ensureDemo() {
         windowsHide: true,
     });
     child.unref();
-    const deadline = Date.now() + 180_000;
-    while (Date.now() < deadline) {
-        const record = readRecord();
-        if (record) return record.url;
-        if (child.exitCode !== null)
-            throw new Error('The demo exited before it was ready.');
-        await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    throw new Error('The demo did not become ready within 180 seconds.');
+    return waitForReady(child);
 }
 
 async function resolveUrl(url) {
@@ -113,6 +126,20 @@ async function main() {
             page.setDefaultTimeout(args.timeout);
             await page.goto(target, { waitUntil: 'networkidle' });
             if (args.wait) await page.waitForSelector(args.wait);
+            for (const selector of args.clicks) {
+                await page.click(selector);
+                await page.waitForLoadState('networkidle');
+                // Let a dialog or menu finish opening before the next step.
+                await page.evaluate(() =>
+                    Promise.all(
+                        document
+                            .getAnimations()
+                            .map((animation) =>
+                                animation.finished.catch(() => undefined),
+                            ),
+                    ),
+                );
+            }
             const box = await page.evaluate(
                 ({ selectors, outline }) => {
                     const padding = 16;
@@ -141,18 +168,28 @@ async function main() {
                     const pageWidth = document.documentElement.scrollWidth;
                     const x = Math.max(0, left - padding);
                     const y = Math.max(0, top - padding);
-                    return {
+                    const box = {
                         x,
                         y,
                         width: Math.min(pageWidth, right + padding) - x,
                         height: bottom + padding - y,
                     };
+                    // Within the viewport and unscrolled, the page coordinates
+                    // are viewport coordinates, so no full-page capture (which
+                    // can re-lay out fixed and vh-sized elements) is needed.
+                    const fits =
+                        scrollX === 0 &&
+                        scrollY === 0 &&
+                        box.x + box.width <= innerWidth &&
+                        box.y + box.height <= innerHeight;
+                    return { ...box, fits };
                 },
                 { selectors: args.selectors, outline: args.outline },
             );
             const file = resolve(`${args.out}-${width}.png`);
             mkdirSync(dirname(file), { recursive: true });
-            await page.screenshot({ path: file, clip: box, fullPage: true });
+            const { fits, ...clip } = box;
+            await page.screenshot({ path: file, clip, fullPage: !fits });
             written.push(file);
             await page.close();
         }

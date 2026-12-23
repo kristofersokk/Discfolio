@@ -183,3 +183,40 @@ test('an unknown ticket or epic is refused', () => {
         assert.throws(() => setStatus(root, 'abc', 'resolved'), /Expected NN/);
     });
 });
+
+test('resolving a ticket removes its open follow-up row', () => {
+    withFixture({}, (root) => {
+        setStatus(root, '01/02', 'resolved');
+        const main = read(root, 'map.md');
+        assert.doesNotMatch(main, /02-later\.md/);
+        assert.match(main, /\| Issue /);
+        assert.match(
+            read(root, '01-first/issues/02-later.md'),
+            /\*\*Status:\*\* resolved\n/,
+        );
+        assert.match(
+            read(root, '01-first/map.md'),
+            /02-later\.md\) .*resolved/,
+        );
+        assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+test('a missing map row is reported as a warning', () => {
+    withFixture({}, (root) => {
+        write(root, '01-first/map.md', '# 01: First map\n');
+        write(root, 'map.md', '# Epic map\n');
+        const warnings: string[] = [];
+        const changed = setStatus(root, '01/01', 'claimed', (message) =>
+            warnings.push(message),
+        );
+        assert.equal(changed.length, 1);
+        assert.equal(warnings.length, 1);
+        assert.match(
+            warnings[0] ?? '',
+            /01-first\/map\.md has no row for ticket 01\/01/,
+        );
+        setStatus(root, '01', 'resolved', (message) => warnings.push(message));
+        assert.match(warnings[1] ?? '', /map\.md has no row for epic 01/);
+    });
+});

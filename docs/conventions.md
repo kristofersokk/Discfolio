@@ -38,8 +38,9 @@ expect contributors to perform, not checks that are all automated today.
     - update the blockers when they change;
     - list open follow-up issues and remove them once they are resolved.
 - Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
-  `NN <status>`) writes a ticket or epic status to its file, its map and any
-  open follow-up row, and refuses unknown statuses. `npm run status:check`,
+  `NN <status>`) writes a ticket or epic status to its file and its map,
+  updates its open follow-up row (removing it once the ticket is `resolved` or
+  `wontfix`), warns about a missing map row, and refuses unknown statuses. `npm run status:check`,
   part of `npm run check`, fails when a status differs between files.
 - Start each commit subject with the work's number: `NN/MM: ` for work on
   ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and

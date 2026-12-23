@@ -35,6 +35,10 @@ test('uses an explicit outline, wait and timeout', () => {
         'h1',
         '--wait',
         'h1',
+        '--click',
+        'button.a',
+        '--click',
+        'button.b',
         '--timeout',
         '5000',
         '--out',
@@ -42,6 +46,7 @@ test('uses an explicit outline, wait and timeout', () => {
     ]);
     assert.equal(args.outline, 'h1');
     assert.equal(args.wait, 'h1');
+    assert.deepEqual(args.clicks, ['button.a', 'button.b']);
     assert.equal(args.timeout, 5000);
     assert.deepEqual(args.widths, [1280, 390]);
 });

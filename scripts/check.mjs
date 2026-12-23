@@ -35,6 +35,7 @@ function run(name, logPath) {
         // through the shell, which Windows needs to find npm.
         const child = spawn(`npm run --silent ${name}`, {
             shell: true,
+            windowsHide: true,
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         child.stdout.pipe(log, { end: false });

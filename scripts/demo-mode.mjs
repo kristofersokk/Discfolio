@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
 import {
+    readRecord,
     removeRecord,
     runningDemo,
     stopDemo,
@@ -14,16 +15,22 @@ import {
 const root = process.cwd();
 
 if (process.argv.includes('--stop')) {
-    await stopDemo(root);
-    process.exit(0);
+    process.exit((await stopDemo(root)) ? 0 : 1);
 }
-const existing = runningDemo(root);
+const existing = await runningDemo(root);
 if (existing) {
     console.log(
-        `A demo is already running at ${existing.url} (process ${existing.pid}). Stop it with: npm run demo -- --stop`,
+        existing.url
+            ? `A demo is already running at ${existing.url} (process ${existing.pid}). Stop it with: npm run demo -- --stop`
+            : `A demo is still starting (process ${existing.pid}); wait for it, then use the URL in .scratch/demo.json. Stop it with: npm run demo -- --stop`,
     );
     process.exit(0);
 }
+// Recorded at once so a second demo or shot started meanwhile sees this one.
+writeRecord(
+    { status: 'starting', pid: process.pid, startedAt: Date.now() },
+    root,
+);
 const {
     browsePreviewReleaseGroupsByArtist,
     browsePreviewReleasesByArtist,
@@ -263,6 +270,15 @@ const temporaryDirectory = await mkdtemp(
 );
 const configDirectory = join(temporaryDirectory, 'config');
 const fontMock = join(temporaryDirectory, 'font-mock.cjs');
+writeRecord(
+    {
+        status: 'starting',
+        pid: process.pid,
+        startedAt: Date.now(),
+        tempDirectory: temporaryDirectory,
+    },
+    root,
+);
 let catalog;
 let app;
 let appExit;
@@ -316,6 +332,7 @@ try {
     await waitForApp(previewUrl, app, appExit);
     writeRecord(
         {
+            status: 'ready',
             url: previewUrl,
             pid: process.pid,
             tempDirectory: temporaryDirectory,
@@ -329,7 +346,7 @@ try {
             `Preview application exited (${result.code ?? result.signal}).`,
         );
 } finally {
-    removeRecord(root);
+    if (readRecord(root)?.pid === process.pid) removeRecord(root);
     if (app && app.exitCode === null && app.signalCode === null) {
         app.kill('SIGTERM');
         await appExit?.catch(() => undefined);

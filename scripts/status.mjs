@@ -21,7 +21,7 @@ if (args.length !== 2) {
     process.exit(2);
 }
 try {
-    for (const path of setStatus(root, args[0], args[1]))
+    for (const path of setStatus(root, args[0], args[1], console.warn))
         console.log(`updated ${path.replaceAll('\\', '/')}`);
 } catch (error) {
     console.error(error.message);
