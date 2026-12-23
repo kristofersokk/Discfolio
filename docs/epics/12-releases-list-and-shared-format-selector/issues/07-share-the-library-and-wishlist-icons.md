@@ -6,7 +6,7 @@
 
 **Blocked by:** 04: Act on Releases from their rows.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `LibraryIcon` (the records icon) and `WishlistIcon` (the heart, outlined, with a filled state for "on") are shared components, and no other code draws these icons directly.
 - [ ] Every place that means the Library or the Wishlist uses them, including the Release row buttons and mobile title icons from ticket 04; uses of the disc icon that mean a physical disc are kept and listed in the Answer.
