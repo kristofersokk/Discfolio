@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { chromium } from 'playwright';
+import { chromium, type Request } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity } from '@/db/entities';
 import { deriveEditions } from '@/library/edition-derivation';
@@ -261,10 +261,26 @@ test(
                 .waitFor();
             assert.equal(await field.getAttribute('aria-invalid'), 'true');
             await field.fill('Tour edition');
+            // Two clicks before React re-renders the pending button send one
+            // rename.
+            const renames: string[] = [];
+            const countRename = (request: Request) => {
+                if (
+                    request.method() === 'PUT' &&
+                    request.url().endsWith('/name')
+                )
+                    renames.push(request.url());
+            };
+            page.on('request', countRename);
             await renameDialog
                 .getByRole('button', { name: 'Save name' })
-                .click();
+                .evaluate((button: HTMLButtonElement) => {
+                    button.click();
+                    button.click();
+                });
             await renameDialog.waitFor({ state: 'hidden' });
+            page.off('request', countRename);
+            assert.equal(renames.length, 1);
             await editions
                 .getByRole('heading', { name: 'Tour edition' })
                 .waitFor();
@@ -347,10 +363,21 @@ test(
                 .waitFor();
             assert.equal(await nameField.getAttribute('aria-invalid'), 'true');
             await nameField.fill(' Bandcamp download ');
-            await moveDialog
-                .getByRole('button', { name: 'Make Edition and move' })
-                .click();
+            // Two quick Enter presses make one Edition.
+            const creations: string[] = [];
+            const countCreation = (request: Request) => {
+                if (
+                    request.method() === 'POST' &&
+                    request.url().endsWith('/editions')
+                )
+                    creations.push(request.url());
+            };
+            page.on('request', countCreation);
+            await nameField.press('Enter');
+            await page.keyboard.press('Enter');
             await moveDialog.waitFor({ state: 'hidden' });
+            page.off('request', countCreation);
+            assert.equal(creations.length, 1);
             await editions
                 .getByRole('heading', { name: 'Bandcamp download' })
                 .waitFor();

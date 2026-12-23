@@ -11,6 +11,10 @@
   the user. `Button` `pending` keeps the label and width. A Retry that brings
   back its loading region needs no Spinner. 02–04 use `Skeleton` from
   `src/components/ui/skeleton.tsx`.
+- [05](./issues/05-guard-double-presses-and-use-pending-buttons-widely.md#answer):
+  a pending `Button` ignores a second press until it has rendered. Text
+  buttons that start an asynchronous action use `pending` by default; the
+  exceptions are in the conventions.
 
 ## Issue order
 
@@ -20,3 +24,4 @@
 | [02: Skeletons for the Library, Wishlist, navigation counts, album hero and artwork](./issues/02-skeletons-for-collection-navigation-album-hero-and-artwork.md) | 01         | ready-for-agent |
 | [03: Skeletons for the Releases list, Editions area and Release picker](./issues/03-skeletons-for-releases-list-editions-and-release-picker.md)                 | 01         | ready-for-agent |
 | [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | ready-for-agent |
+| [05: Guard double presses and use pending buttons widely](./issues/05-guard-double-presses-and-use-pending-buttons-widely.md)                                   | 01         | resolved        |

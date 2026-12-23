@@ -1,5 +1,8 @@
+'use client';
+
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { useLayoutEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Spinner } from './spinner';
 
@@ -40,6 +43,9 @@ const buttonVariants = cva(
  * A button. Give `pending` to a button that starts an action: while it is
  * true the button shows a Spinner before its unchanged label and is disabled.
  * The Spinner's space is kept when idle, so the width does not change.
+ *
+ * A pending button also ignores a second press that comes before React has
+ * rendered it disabled, such as a fast double click, so its action runs once.
  */
 function Button({
     className,
@@ -48,15 +54,25 @@ function Button({
     pending,
     disabled,
     children,
+    onClick,
     ...props
 }: ButtonPrimitive.Props &
     VariantProps<typeof buttonVariants> & { pending?: boolean }) {
+    const pressed = usePressGuard(pending);
     return (
         <ButtonPrimitive
             data-slot='button'
             data-pending={pending ? '' : undefined}
             className={cn(buttonVariants({ variant, size, className }))}
             disabled={Boolean(disabled || pending)}
+            onClick={(event) => {
+                if (pending !== undefined && !pressed()) {
+                    // Also stops a submit button's form from submitting again.
+                    event.preventDefault();
+                    return;
+                }
+                onClick?.(event);
+            }}
             {...props}
         >
             {pending === undefined ? (
@@ -69,6 +85,28 @@ function Button({
             )}
         </ButtonPrimitive>
     );
+}
+
+/**
+ * Returns `press`, which is false for a press while the previous one is still
+ * running. A press runs until the button has rendered: until `pending` ends if
+ * the press made it pending, or until the next task if it did not.
+ */
+function usePressGuard(pending: boolean | undefined) {
+    const running = useRef(false);
+    const isPending = useRef(pending);
+    useLayoutEffect(() => {
+        isPending.current = pending;
+        if (!pending) running.current = false;
+    }, [pending]);
+    return function press() {
+        if (running.current || isPending.current) return false;
+        running.current = true;
+        setTimeout(() => {
+            if (!isPending.current) running.current = false;
+        });
+        return true;
+    };
 }
 
 export { Button, buttonVariants };
