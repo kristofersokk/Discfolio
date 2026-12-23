@@ -2,9 +2,13 @@
 
 import { createContext, useContext } from 'react';
 import type { CatalogRelease } from '@/library/schemas';
-import type { CollectionList } from '@/library/release-collection';
+import type {
+    CollectionList,
+    releaseCollectionState,
+} from '@/library/release-collection';
 
-type RowRelease = Pick<CatalogRelease, 'id' | 'title' | 'editionId'>;
+/** What a Release row's collection actions need to know about its Release. */
+export type RowRelease = Pick<CatalogRelease, 'id' | 'title' | 'editionId'>;
 
 /**
  * What the Release rows need from the Album's collection: whether each exact
@@ -14,7 +18,7 @@ type RowRelease = Pick<CatalogRelease, 'id' | 'title' | 'editionId'>;
 export type ReleaseCollection = {
     /** False while the selections load, after they fail, or during an action. */
     available: boolean;
-    state: (releaseId: string) => { library: boolean; wishlist: boolean };
+    state: (releaseId: string) => ReturnType<typeof releaseCollectionState>;
     /** The row action that is saving, for its button's spinner. */
     pending: { list: CollectionList; releaseId: string } | null;
     /** A failed row action's message, shown in that row. */

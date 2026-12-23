@@ -42,10 +42,9 @@ import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
 import {
-    addReleaseChange,
+    collectionListLabels,
     releaseCollectionState,
     removeReleaseAction,
-    removeWishChange,
     type CollectionList,
 } from '@/library/release-collection';
 import {
@@ -213,18 +212,7 @@ export function EditionSelections({
                 const data = readSelections(
                     await readLibraryResponse(response, 'Editions'),
                 );
-                if (!controller.signal.aborted) {
-                    setEditions(data.editions);
-                    setSavedReleases({
-                        library: data.libraryReleaseIds,
-                        wishlist: data.wishlistReleaseIds,
-                    });
-                    setReleaseCopyCounts(data.libraryReleaseCopyCounts);
-                    setMembership({
-                        hasLibrary: data.hasLibrary,
-                        hasWishlist: data.hasWishlist,
-                    });
-                }
+                if (!controller.signal.aborted) applySelections(data, false);
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     const message = notifyError(
@@ -308,7 +296,14 @@ export function EditionSelections({
         setList(next);
     }
 
-    function applySelections(data: ReturnType<typeof readSelections>) {
+    /**
+     * Shows the saved selections; after a change, the navigation counts are
+     * refreshed too.
+     */
+    function applySelections(
+        data: ReturnType<typeof readSelections>,
+        changed = true,
+    ) {
         setEditions(data.editions);
         setSavedReleases({
             library: data.libraryReleaseIds,
@@ -319,7 +314,7 @@ export function EditionSelections({
             hasLibrary: data.hasLibrary,
             hasWishlist: data.hasWishlist,
         });
-        requestCollectionCountRefresh();
+        if (changed) requestCollectionCountRefresh();
     }
 
     const releaseSelections = {
@@ -327,12 +322,23 @@ export function EditionSelections({
         wishlistReleaseIds: savedReleases.wishlist,
         editions,
     };
+    /**
+     * In the Wishlist dialog, an owned Release cannot be wished for; one
+     * wished for before that rule can still be removed.
+     */
+    const ownedNotWished = (releaseId: string) =>
+        list === 'wishlist' &&
+        savedReleases.library.includes(releaseId) &&
+        !savedReleases.wishlist.includes(releaseId);
 
-    /** Saves a change a Release row made to one exact Release. */
+    /**
+     * Saves a change a Release row made to one exact Release. It names only
+     * that Release, so the server keeps every other selection as saved.
+     */
     async function saveRowChange(
         next: List,
+        action: 'add' | 'remove',
         releaseId: string,
-        change: ReturnType<typeof removeWishChange>,
         done: string,
         failure: string,
     ) {
@@ -342,10 +348,12 @@ export function EditionSelections({
             const response = await fetch(
                 `/api/albums/${encodeURIComponent(album.id)}/selections`,
                 {
-                    method: 'PUT',
+                    method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        ...change,
+                        list: next,
+                        action,
+                        releaseId,
                         album: { ...album, credits: album.credits ?? [] },
                     }),
                 },
@@ -362,9 +370,6 @@ export function EditionSelections({
         }
     }
 
-    const listName = (next: List) =>
-        next === 'library' ? 'Library' : 'Wishlist';
-
     const releaseCollection: ReleaseCollection = {
         available: !loading && !error && !statusUnknown && !rowPending,
         state: (releaseId) =>
@@ -372,14 +377,13 @@ export function EditionSelections({
         pending: rowPending,
         errors: rowErrors,
         add(next, release) {
-            const change = addReleaseChange(next, releaseSelections, release);
-            if (!change) return;
+            if (release.editionId === null) return;
             void saveRowChange(
                 next,
+                'add',
                 release.id,
-                change,
-                `${release.title} added to ${listName(next)}.`,
-                `${release.title} could not be added to ${listName(next)}. Please retry.`,
+                `${release.title} added to ${collectionListLabels[next]}.`,
+                `${release.title} could not be added to ${collectionListLabels[next]}. Please retry.`,
             );
         },
         edit(next, release, trigger) {
@@ -392,10 +396,10 @@ export function EditionSelections({
             }
             void saveRowChange(
                 next,
+                'remove',
                 release.id,
-                removeWishChange(releaseSelections, release.id),
-                `${release.title} removed from ${listName(next)}.`,
-                `${release.title} could not be removed from ${listName(next)}. Please retry.`,
+                `${release.title} removed from ${collectionListLabels[next]}.`,
+                `${release.title} could not be removed from ${collectionListLabels[next]}. Please retry.`,
             );
         },
     };
@@ -408,7 +412,7 @@ export function EditionSelections({
     });
 
     async function remove(next: List, edition?: Draft) {
-        const label = next === 'library' ? 'Library' : 'Wishlist';
+        const label = collectionListLabels[next];
         const target = edition === undefined ? 'this Album' : edition.name;
         if (
             !window.confirm(
@@ -431,20 +435,9 @@ export function EditionSelections({
                     }),
                 },
             );
-            const data = readSelections(
-                await readLibraryResponse(response, 'Editions'),
+            applySelections(
+                readSelections(await readLibraryResponse(response, 'Editions')),
             );
-            setEditions(data.editions);
-            setSavedReleases({
-                library: data.libraryReleaseIds,
-                wishlist: data.wishlistReleaseIds,
-            });
-            setReleaseCopyCounts(data.libraryReleaseCopyCounts);
-            setMembership({
-                hasLibrary: data.hasLibrary,
-                hasWishlist: data.hasWishlist,
-            });
-            requestCollectionCountRefresh();
             notify(
                 `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from ${label}.`,
             );
@@ -466,7 +459,7 @@ export function EditionSelections({
         edition?: Draft,
         hero = false,
     ) {
-        const label = next === 'library' ? 'Library' : 'Wishlist';
+        const label = collectionListLabels[next];
         const target = edition === undefined ? 'Album' : edition.name;
         return (
             <button
@@ -634,22 +627,11 @@ export function EditionSelections({
                     }),
                 },
             );
-            const data = readSelections(
-                await readLibraryResponse(response, 'Editions'),
+            applySelections(
+                readSelections(await readLibraryResponse(response, 'Editions')),
             );
-            setEditions(data.editions);
-            setSavedReleases({
-                library: data.libraryReleaseIds,
-                wishlist: data.wishlistReleaseIds,
-            });
-            setReleaseCopyCounts(data.libraryReleaseCopyCounts);
-            setMembership({
-                hasLibrary: data.hasLibrary,
-                hasWishlist: data.hasWishlist,
-            });
-            requestCollectionCountRefresh();
             closeDialogAndRestoreFocus();
-            const message = `${list === 'library' ? 'Library' : 'Wishlist'} selections saved.`;
+            const message = `${collectionListLabels[list]} selections saved.`;
             notify(message);
         } catch (caught) {
             if (
@@ -666,17 +648,7 @@ export function EditionSelections({
                     const current = readSelections(
                         await readLibraryResponse(response, 'Editions'),
                     );
-                    setEditions(current.editions);
-                    setSavedReleases({
-                        library: current.libraryReleaseIds,
-                        wishlist: current.wishlistReleaseIds,
-                    });
-                    setReleaseCopyCounts(current.libraryReleaseCopyCounts);
-                    setMembership({
-                        hasLibrary: current.hasLibrary,
-                        hasWishlist: current.hasWishlist,
-                    });
-                    requestCollectionCountRefresh();
+                    applySelections(current);
                     const actual = current.editions.filter(
                         (edition) => edition.libraryFormats !== null,
                     );
@@ -1208,8 +1180,7 @@ export function EditionSelections({
                         aria-busy={busy}
                     >
                         <Dialog.Title>
-                            {list === 'library' ? 'Library' : 'Wishlist'}{' '}
-                            Editions
+                            {list && collectionListLabels[list]} Editions
                         </Dialog.Title>
                         <Dialog.Description>
                             Select Editions and save your choices.
@@ -1509,6 +1480,9 @@ export function EditionSelections({
                                                                                 <label>
                                                                                     <input
                                                                                         type='checkbox'
+                                                                                        disabled={ownedNotWished(
+                                                                                            release.id,
+                                                                                        )}
                                                                                         ref={
                                                                                             release.id ===
                                                                                             item.exactRelease
@@ -1661,6 +1635,10 @@ export function EditionSelections({
                                                                                     )
                                                                                         ? ' — already saved'
                                                                                         : ''}
+                                                                                    {ownedNotWished(
+                                                                                        release.id,
+                                                                                    ) &&
+                                                                                        ' — already in your Library'}
                                                                                     {list ===
                                                                                         'library' &&
                                                                                         (releaseCopyCounts.find(

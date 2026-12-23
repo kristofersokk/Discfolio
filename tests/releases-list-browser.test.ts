@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator } from 'playwright';
-import { withDemoApp } from './support/demo-app';
+import { withDemoApp } from './support/demo-app.ts';
 
 // A demo Library Album whose Releases fall into three Editions.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -182,5 +182,81 @@ test(
                 .filter({ hasText: 'No CD Releases match “zzz”.' })
                 .waitFor();
             await expectHeaders([]);
+        }),
+);
+
+test(
+    'a focused Release is never hidden under its sticky Edition header',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-list-browser', async (base, page) => {
+            // A phone, where the header wraps, and a desktop at 200% zoom.
+            for (const viewport of [
+                { width: 320, height: 568 },
+                { width: 640, height: 450 },
+            ]) {
+                await page.setViewportSize(viewport);
+                await page.goto(`${base}/albums/${noJacketRequired}`);
+                const group = page
+                    .getByRole('region', { name: 'Releases', exact: true })
+                    .getByRole('region', {
+                        name: 'Standard edition',
+                        exact: true,
+                    });
+                await group.getByRole('listitem').nth(1).waitFor();
+                // Focuses a control in the second row, then scrolls until
+                // the first row's last control is just under the header,
+                // and moves focus back to it with Shift+Tab.
+                const covered = await group.evaluate((section) => {
+                    const header = section.querySelector<HTMLElement>(
+                        '.release-group-header',
+                    )!;
+                    const rows = [
+                        ...section.querySelectorAll<HTMLElement>(
+                            '[role="listitem"]',
+                        ),
+                    ];
+                    const focusable = (row: HTMLElement) =>
+                        [
+                            ...row.querySelectorAll<HTMLElement>(
+                                'a[href], button:not([disabled]), input, [tabindex="0"]',
+                            ),
+                        ].filter((element) => element.offsetParent !== null);
+                    const target = focusable(rows[0]!).at(-1)!;
+                    const next = focusable(rows[1]!)[0]!;
+                    next.focus();
+                    const bottom = header.getBoundingClientRect().bottom;
+                    window.scrollBy(
+                        0,
+                        target.getBoundingClientRect().bottom - (bottom - 2),
+                    );
+                    const box = target.getBoundingClientRect();
+                    const headerBox = header.getBoundingClientRect();
+                    target.dataset.target = 'true';
+                    return (
+                        box.top >= headerBox.top &&
+                        box.bottom <= headerBox.bottom
+                    );
+                });
+                assert.ok(covered, 'the control starts under the header');
+                await page.keyboard.press('Shift+Tab');
+                const clear = await group.evaluate((section) => {
+                    const focused = document.activeElement as HTMLElement;
+                    const header = section.querySelector(
+                        '.release-group-header',
+                    )!;
+                    return {
+                        target: focused.dataset.target === 'true',
+                        gap:
+                            focused.getBoundingClientRect().top -
+                            header.getBoundingClientRect().bottom,
+                    };
+                });
+                assert.equal(clear.target, true);
+                assert.ok(
+                    clear.gap >= 0,
+                    `${viewport.width}px: the focused control is ${-clear.gap}px under the header`,
+                );
+            }
         }),
 );

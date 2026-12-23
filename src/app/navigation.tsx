@@ -1,5 +1,6 @@
 'use client';
 
+import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -69,7 +70,7 @@ export function Navigation() {
                         });
                         const data = await readLibraryResponse(
                             response,
-                            list === 'library' ? 'Library' : 'Wishlist',
+                            collectionListLabels[list],
                         );
                         const albums =
                             list === 'library'

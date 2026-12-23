@@ -1,32 +1,38 @@
 'use client';
 
 import { Menu } from '@base-ui/react/menu';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
 import { usePhoneLayout } from '@/app/phone-layout';
-import type { CatalogRelease } from '@/library/schemas';
-import { useReleaseCollection } from './release-collection-context';
+import { collectionListLabels } from '@/library/release-collection';
+import {
+    useReleaseCollection,
+    type RowRelease,
+} from './release-collection-context';
 
-type RowRelease = Pick<CatalogRelease, 'id' | 'title' | 'editionId'>;
+const lists = ['library', 'wishlist'] as const;
 
-const lists = [
-    { list: 'library', label: 'Library', Icon: LibraryIcon },
-    { list: 'wishlist', label: 'Wishlist', Icon: WishlistIcon },
-] as const;
+/** Why an owned Release's Wishlist action is disabled. */
+const ownedWishReason = 'Already in your Library';
 
 /**
- * A Release row's Library and Wishlist buttons, pressed for the lists that
- * hold the exact Release. An off button adds the Release; an on button opens
- * the collection dialog, where removing it is a deliberate step. Hidden on
- * phones, where the Release menu has these actions.
+ * A Release row's Library and Wishlist buttons, on for the lists that hold
+ * the exact Release. An off button adds the Release; an on button opens the
+ * collection dialog, where removing it is a deliberate step, so neither is a
+ * toggle and each is named for what it does. An owned Release cannot be
+ * wished for. Hidden on phones, where the Release menu has these actions.
  */
 export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
     const collection = useReleaseCollection();
     const state = collection.state(release.id);
+    const reasonId = useId();
     return (
         <span className='release-collection-buttons'>
-            {lists.map(({ list, label, Icon }) => {
+            {lists.map((list) => {
+                const label = collectionListLabels[list];
                 const on = state[list];
+                const blocked = list === 'wishlist' && !state.canWish;
                 const pending =
                     collection.pending?.list === list &&
                     collection.pending.releaseId === release.id;
@@ -36,12 +42,20 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                         variant='secondary'
                         size='sm'
                         className={`release-collection-button release-collection-${list}`}
-                        aria-pressed={on}
+                        data-on={on ? 'true' : undefined}
+                        aria-label={
+                            on
+                                ? `In ${label}: edit collection…`
+                                : `Add to ${label}`
+                        }
                         aria-haspopup={on ? 'dialog' : undefined}
+                        aria-describedby={blocked ? reasonId : undefined}
+                        title={blocked ? ownedWishReason : undefined}
                         pending={pending}
                         disabled={
                             !pending &&
-                            (!collection.available ||
+                            (blocked ||
+                                !collection.available ||
                                 release.editionId === null)
                         }
                         onClick={(event) =>
@@ -54,15 +68,22 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                                 : collection.add(list, release)
                         }
                     >
-                        <Icon
-                            {...(list === 'wishlist' ? { filled: on } : {})}
-                        />
+                        {list === 'library' ? (
+                            <LibraryIcon on={on} />
+                        ) : (
+                            <WishlistIcon filled={on} />
+                        )}
                         <span className='release-collection-label'>
                             {label}
                         </span>
                     </Button>
                 );
             })}
+            {!state.canWish && (
+                <span id={reasonId} className='sr-only'>
+                    {ownedWishReason}
+                </span>
+            )}
         </span>
     );
 }
@@ -94,7 +115,8 @@ export function ReleaseCollectionMarks({ release }: { release: RowRelease }) {
 
 /**
  * The Release menu's Add and Remove items for the Library and Wishlist, on
- * phones only, where the row has no buttons for them.
+ * phones only, where the row has no buttons for them. An owned Release
+ * cannot be wished for, and its item says why.
  */
 export function ReleaseCollectionMenuItems({
     release,
@@ -105,15 +127,24 @@ export function ReleaseCollectionMenuItems({
 }) {
     const collection = useReleaseCollection();
     const phone = usePhoneLayout();
+    const id = useId();
     if (!phone) return null;
     const state = collection.state(release.id);
-    return lists.map(({ list, label }) => {
+    return lists.map((list) => {
+        const label = collectionListLabels[list];
         const on = state[list];
+        const blocked = list === 'wishlist' && !state.canWish;
         return (
             <Menu.Item
                 key={list}
                 className='collection-menu-item'
-                disabled={!collection.available || release.editionId === null}
+                disabled={
+                    blocked ||
+                    !collection.available ||
+                    release.editionId === null
+                }
+                aria-labelledby={`${id}-${list}-label`}
+                aria-describedby={blocked ? `${id}-${list}-reason` : undefined}
                 aria-haspopup={on && list === 'library' ? 'dialog' : undefined}
                 onClick={() =>
                     on
@@ -121,7 +152,17 @@ export function ReleaseCollectionMenuItems({
                         : collection.add(list, release)
                 }
             >
-                {on ? `Remove from ${label}` : `Add to ${label}`}
+                <span id={`${id}-${list}-label`}>
+                    {on ? `Remove from ${label}` : `Add to ${label}`}
+                </span>
+                {blocked && (
+                    <span
+                        id={`${id}-${list}-reason`}
+                        className='collection-menu-item-reason'
+                    >
+                        {ownedWishReason}
+                    </span>
+                )}
             </Menu.Item>
         );
     });

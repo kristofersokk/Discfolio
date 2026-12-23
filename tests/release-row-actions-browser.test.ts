@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Page } from 'playwright';
-import { withDemoApp } from './support/demo-app';
+import type { Locator, Page } from 'playwright';
+import { withDemoApp } from './support/demo-app.ts';
 
 // A demo Library Album whose Library Copy names its 1985 European CD.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -22,16 +22,41 @@ function releaseRow(page: Page, date: string) {
         .filter({ has: page.locator(`time[datetime="${date}"]`) });
 }
 
-/** Waits until the row's button has the expected `aria-pressed`. */
+/**
+ * The row's button for a list, named for what it does: an off button adds
+ * the Release, an on button opens the collection dialog.
+ */
+function listButton(
+    page: Page,
+    date: string,
+    list: 'Library' | 'Wishlist',
+    on: boolean,
+) {
+    return releaseRow(page, date).getByRole('button', {
+        name: on ? `In ${list}: edit collection…` : `Add to ${list}`,
+        exact: true,
+    });
+}
+
+/** Waits until the row's button for a list is on or off. */
 async function expectPressed(
     page: Page,
     date: string,
-    name: 'Library' | 'Wishlist',
-    pressed: boolean,
+    list: 'Library' | 'Wishlist',
+    on: boolean,
 ) {
-    await releaseRow(page, date)
-        .getByRole('button', { name, exact: true, pressed })
-        .waitFor();
+    await listButton(page, date, list, on).waitFor();
+}
+
+/** The accessible description of the element, from `aria-describedby`. */
+function description(locator: Locator) {
+    return locator.evaluate((element) =>
+        (element.getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .map((id) => document.getElementById(id)?.textContent ?? '')
+            .join(' ')
+            .trim(),
+    );
 }
 
 /** Wishes for the US CD through the API, before the page loads. */
@@ -75,13 +100,37 @@ test(
             await page.setViewportSize({ width: 1280, height: 900 });
             await page.goto(`${base}/albums/${noJacketRequired}`);
 
-            // Desktop: every row has both buttons, pressed for its lists.
+            // Desktop: every row has both buttons, on for its lists. No
+            // button is a toggle: an on button opens the collection dialog.
             await expectPressed(page, ownedDate, 'Library', true);
             await expectPressed(page, ownedDate, 'Wishlist', false);
             await expectPressed(page, wantedDate, 'Library', false);
             await expectPressed(page, wantedDate, 'Wishlist', true);
             await expectPressed(page, otherDate, 'Library', false);
             await expectPressed(page, otherDate, 'Wishlist', false);
+            assert.equal(
+                await releaseRow(page, ownedDate)
+                    .locator('[aria-pressed]')
+                    .count(),
+                0,
+            );
+
+            // An owned Release cannot be wished for, and says why.
+            const ownedWish = listButton(page, ownedDate, 'Wishlist', false);
+            assert.equal(await ownedWish.isDisabled(), true);
+            assert.equal(
+                await description(ownedWish),
+                'Already in your Library',
+            );
+
+            // The Library on state is not shown by colour alone: the icon
+            // has a check mark, as the Wishlist heart is filled.
+            assert.equal(
+                await listButton(page, ownedDate, 'Library', true)
+                    .locator('[data-on="true"]')
+                    .count(),
+                1,
+            );
 
             // Adding from the row shows a spinner until it is saved.
             let release = () => {};
@@ -89,13 +138,12 @@ test(
                 release = resolve;
             });
             await page.route('**/selections', async (route) => {
-                if (route.request().method() === 'PUT') await held;
+                if (route.request().method() === 'PATCH') await held;
                 await route.continue();
             });
-            const add = releaseRow(page, otherDate).getByRole('button', {
-                name: 'Library',
-                exact: true,
-            });
+            const add = releaseRow(page, otherDate).locator(
+                'button.release-collection-library',
+            );
             await add.click();
             await add.locator('[data-slot="spinner"]').waitFor();
             assert.equal(await add.isDisabled(), true);
@@ -106,10 +154,7 @@ test(
 
             // An on button opens the collection dialog at that Release,
             // where removing it is a deliberate step.
-            const owned = releaseRow(page, ownedDate).getByRole('button', {
-                name: 'Library',
-                exact: true,
-            });
+            const owned = listButton(page, ownedDate, 'Library', true);
             await owned.click();
             const dialog = page.getByRole('dialog', {
                 name: 'Library Editions',
@@ -200,15 +245,23 @@ test(
 
             assert.deepEqual(await menuItems(ownedRow), [
                 'Remove from Library',
-                'Add to Wishlist',
+                'Add to WishlistAlready in your Library',
                 'Move to Edition…',
             ]);
-            await page
-                .getByRole('menuitem', { name: 'Add to Wishlist' })
-                .click();
-            await ownedRow
-                .getByText('In Wishlist', { exact: true })
-                .waitFor({ state: 'attached' });
+            // An owned Release cannot be wished for, and says why.
+            const ownedWishItem = page.getByRole('menuitem', {
+                name: 'Add to Wishlist',
+                exact: true,
+            });
+            assert.equal(
+                await ownedWishItem.getAttribute('aria-disabled'),
+                'true',
+            );
+            assert.equal(
+                await description(ownedWishItem),
+                'Already in your Library',
+            );
+            await page.keyboard.press('Escape');
 
             // Removing Copies opens the collection dialog.
             await menuItems(ownedRow);
@@ -252,9 +305,7 @@ test(
 
             // From the row: the Release is in the Library only, and the
             // Album leaves the Wishlist count without a reload.
-            await releaseRow(page, wantedDate)
-                .getByRole('button', { name: 'Library', exact: true })
-                .click();
+            await listButton(page, wantedDate, 'Library', false).click();
             await expectPressed(page, wantedDate, 'Library', true);
             await expectPressed(page, wantedDate, 'Wishlist', false);
             await page.waitForFunction(
@@ -267,13 +318,9 @@ test(
 
             // From the collection dialog: choosing a wished Release and
             // saving leaves it in the Library only.
-            await releaseRow(page, digitalDate)
-                .getByRole('button', { name: 'Wishlist', exact: true })
-                .click();
+            await listButton(page, digitalDate, 'Wishlist', false).click();
             await expectPressed(page, digitalDate, 'Wishlist', true);
-            await releaseRow(page, ownedDate)
-                .getByRole('button', { name: 'Library', exact: true })
-                .click();
+            await listButton(page, ownedDate, 'Library', true).click();
             const dialog = page.getByRole('dialog', {
                 name: 'Library Editions',
             });

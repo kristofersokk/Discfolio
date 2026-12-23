@@ -754,6 +754,17 @@ h2 {
     cursor: wait;
     opacity: 0.6;
 }
+/* A disabled item that says why, such as Add to Wishlist for an owned
+   Release, below its label. */
+.collection-menu-item:has(.collection-menu-item-reason) {
+    align-items: start;
+    cursor: not-allowed;
+    flex-direction: column;
+}
+.collection-menu-item-reason {
+    color: var(--color-muted-foreground);
+    font-size: 0.8rem;
+}
 @media (max-width: 42rem) {
     .discography-controls {
         grid-template-columns: minmax(0, 1fr);
@@ -1136,8 +1147,11 @@ h2 {
     grid-template-columns: 6.5rem minmax(0, 1fr);
     margin: 0;
     padding: 1rem 1.1rem;
-    /* Keeps a focused Release clear of the sticky group header. */
-    scroll-margin-top: 4.5rem;
+    /* Keeps a focused Release clear of the sticky group header, whose
+       measured height its section sets. */
+    scroll-margin-top: calc(
+        var(--release-group-header-height, 4.5rem) + 0.5rem
+    );
     transition: background-color 120ms;
 }
 .release-row:hover {
@@ -1148,7 +1162,9 @@ h2 {
     outline-offset: -2px;
 }
 .release-row :focus {
-    scroll-margin-top: 5rem;
+    scroll-margin-top: calc(
+        var(--release-group-header-height, 4.5rem) + 0.5rem
+    );
 }
 .release-row > img,
 .release-row > .release-artwork-placeholder,
@@ -1234,19 +1250,23 @@ h2 {
     display: flex;
     gap: 0.4rem;
 }
-.release-collection-button[aria-pressed='true'].release-collection-library {
-    background: #2fb86a;
-    color: #04210f;
+.release-collection-button[data-on='true'].release-collection-library {
+    background: var(--color-library);
+    color: var(--color-library-foreground);
 }
-.release-collection-button[aria-pressed='true'].release-collection-wishlist {
-    background: #e0a526;
-    color: #2a1c00;
+.release-collection-button[data-on='true'].release-collection-wishlist {
+    background: var(--color-wishlist);
+    color: var(--color-wishlist-foreground);
 }
-.release-collection-button[aria-pressed='true'].release-collection-library:hover {
-    background: #45c87c;
+.release-collection-button[data-on='true'].release-collection-library:hover {
+    background: var(--color-library-hover);
 }
-.release-collection-button[aria-pressed='true'].release-collection-wishlist:hover {
-    background: #ecb53e;
+.release-collection-button[data-on='true'].release-collection-wishlist:hover {
+    background: var(--color-wishlist-hover);
+}
+/* An owned Release's Wishlist button cannot be used, not just busy. */
+.release-collection-button:disabled:not([data-pending]) {
+    cursor: not-allowed;
 }
 /* Trims the label to its capitals, so centring it in the button puts the
    capitals' middle on the icon's drawn centre. */
@@ -1261,7 +1281,15 @@ h2 {
 .release-collection-marks {
     display: none;
 }
+/* The phone layout's breakpoint, read by `usePhoneLayout`: change it only
+   here. */
+:root {
+    --phone-layout: 0;
+}
 @media (max-width: 30rem) {
+    :root {
+        --phone-layout: 1;
+    }
     /* The Edition panels run to the screen edges on phones. */
     .release-collection-buttons {
         display: none;
@@ -1286,10 +1314,10 @@ h2 {
         width: 1rem;
     }
     .release-collection-mark.release-collection-library {
-        color: #7de3a8;
+        color: var(--color-library-mark);
     }
     .release-collection-mark.release-collection-wishlist {
-        color: #f2c660;
+        color: var(--color-wishlist-mark);
     }
 
     .release-group,

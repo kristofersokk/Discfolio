@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 /*
@@ -33,11 +34,46 @@ function CollectionIcon({
     );
 }
 
-/** The Library: records standing upright on a shelf. */
-export function LibraryIcon({ className }: { className?: string }) {
+/**
+ * The Library: records standing upright on a shelf. With `on`, a check mark
+ * badge marks it as on, as the Wishlist heart is filled; the records are cut
+ * around the badge, which keeps the icon's footprint.
+ */
+export function LibraryIcon({
+    className,
+    on = false,
+}: {
+    className?: string;
+    on?: boolean;
+}) {
+    const id = useId();
+    const records = <path d='M4 19V5m5 14V5m5 14V8l5 11V5' />;
+    if (!on)
+        return <CollectionIcon className={className}>{records}</CollectionIcon>;
     return (
         <CollectionIcon className={className}>
-            <path d='M4 19V5m5 14V5m5 14V8l5 11V5' />
+            <mask id={`${id}-records`}>
+                <rect width='24' height='24' fill='white' />
+                <circle cx='18' cy='18' r='7' fill='black' />
+            </mask>
+            <mask id={`${id}-badge`}>
+                <circle cx='18' cy='18' r='5' fill='white' />
+                <path
+                    d='m15.5 18 1.7 1.7 3.3-3.4'
+                    stroke='black'
+                    strokeWidth='1.8'
+                />
+            </mask>
+            <g mask={`url(#${id}-records)`}>{records}</g>
+            <circle
+                data-on='true'
+                cx='18'
+                cy='18'
+                r='5'
+                fill='currentColor'
+                stroke='none'
+                mask={`url(#${id}-badge)`}
+            />
         </CollectionIcon>
     );
 }

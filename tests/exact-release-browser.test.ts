@@ -682,6 +682,45 @@ test(
             ).json();
             assert.equal(selections.libraryReleaseIds.length, 2);
             assert.equal(selections.editions[0].libraryFormats, null);
+            // An owned Release cannot be wished for, and says why.
+            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            const ownedChoice = standard.getByRole('checkbox', {
+                name: /Unknown format — Unknown date.* — already in your Library/u,
+            });
+            assert.equal(await ownedChoice.isDisabled(), true);
+            page.once('dialog', (prompt) => prompt.accept());
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({ state: 'hidden' });
+            // Wishes saved before that rule stay, and the rest of this test
+            // covers them.
+            const legacyOrm = await MikroORM.init({
+                ...config,
+                migrations: { ...config.migrations, snapshot: false },
+            });
+            for (const [wishId, releaseId] of [
+                [
+                    '00000000-0000-4000-8000-000000000097',
+                    '00000000-0000-4000-8000-000000000002',
+                ],
+                [
+                    '00000000-0000-4000-8000-000000000098',
+                    '00000000-0000-4000-8000-000000000003',
+                ],
+            ])
+                await legacyOrm.em
+                    .getConnection()
+                    .execute(
+                        "insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, '[]')",
+                        [wishId, id, selections.editions[0].id, releaseId],
+                    );
+            await legacyOrm.close();
+            await page.reload();
             await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog
                 .getByLabel('Standard edition', { exact: true })
@@ -695,6 +734,9 @@ test(
                 .getByRole('checkbox', {
                     name: /Unknown format — Unknown date/,
                 })
+                .check();
+            await standard
+                .getByRole('checkbox', { name: /^Valid date —/u })
                 .check();
             await standard.getByRole('tab', { name: 'Unknown' }).focus();
             await page.keyboard.press('ArrowRight');
@@ -745,7 +787,7 @@ test(
             const both = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
             ).json();
-            assert.equal(both.wishlistReleaseIds.length, 3);
+            assert.equal(both.wishlistReleaseIds.length, 4);
             assert.equal(
                 both.wishlistReleaseIds.filter(
                     (releaseId: string) =>

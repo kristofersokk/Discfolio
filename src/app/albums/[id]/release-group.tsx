@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { formatLabels } from '@/library/schemas';
 import type { ReleaseGroup } from '@/library/release-groups';
 
@@ -11,6 +11,9 @@ export const ungroupedReleasesName = 'Not in an Edition yet';
  * One Edition's Releases under a sticky header that names the Edition, its
  * track count, Formats and number of shown Releases. The header's button
  * collapses and expands the group.
+ *
+ * The section keeps `--release-group-header-height` at the header's measured
+ * height, so focused Releases scroll clear of it however it wraps or zooms.
  */
 export function ReleaseGroupSection({
     group,
@@ -30,9 +33,27 @@ export function ReleaseGroupSection({
     const name = group.edition?.name ?? ungroupedReleasesName;
     const formats = group.edition?.formats ?? [];
     const count = group.releases.length;
+    const section = useRef<HTMLElement>(null);
+    const header = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const measured = header.current;
+        if (!measured) return;
+        const observer = new ResizeObserver(() =>
+            section.current?.style.setProperty(
+                '--release-group-header-height',
+                `${measured.getBoundingClientRect().height}px`,
+            ),
+        );
+        observer.observe(measured);
+        return () => observer.disconnect();
+    }, []);
     return (
-        <section className='release-group' aria-labelledby={headingId}>
-            <div className='release-group-header'>
+        <section
+            ref={section}
+            className='release-group'
+            aria-labelledby={headingId}
+        >
+            <div ref={header} className='release-group-header'>
                 <h3 className='release-group-heading' id={headingId}>
                     <button
                         type='button'

@@ -1,5 +1,6 @@
 'use client';
 
+import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -45,6 +46,7 @@ export function Library({
 }) {
     const router = useRouter();
     const collectionPath = wishlist ? '/wishlist' : '/';
+    const listLabel = collectionListLabels[wishlist ? 'wishlist' : 'library'];
     const browse = initialBrowse;
     const [albums, setAlbums] = useState<Array<
         SavedAlbum | WishedAlbum
@@ -57,10 +59,10 @@ export function Library({
 
     useEffect(() => {
         const controller = new AbortController();
+        const list = collectionListLabels[wishlist ? 'wishlist' : 'library'];
         async function load() {
             setError('');
             try {
-                const list = wishlist ? 'Wishlist' : 'Library';
                 const response = await fetch(
                     wishlist ? '/api/wishlist' : '/api/library',
                     {
@@ -83,7 +85,7 @@ export function Library({
                     setError(
                         caught instanceof Error
                             ? caught.message
-                            : `${wishlist ? 'Wishlist' : 'Library'} could not be loaded.`,
+                            : `${list} could not be loaded.`,
                     );
                 }
             }
@@ -112,7 +114,7 @@ export function Library({
     if (!albums)
         return (
             <p className='search-status' role='status'>
-                Loading {wishlist ? 'Wishlist' : 'Library'}...
+                Loading {listLabel}...
             </p>
         );
     const updateBrowse = (next: CollectionBrowseState, replace = false) => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -224,7 +225,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                 const values = read(
                     await readLibraryResponse(
                         response,
-                        list === 'library' ? 'Library' : 'Wishlist',
+                        collectionListLabels[list],
                     ),
                 );
                 if (!controller.signal.aborted) {

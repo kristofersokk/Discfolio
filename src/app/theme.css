@@ -21,6 +21,17 @@
     --border: #415047;
     --input: #b7c2b9;
     --ring: var(--brand);
+    /* The Library (green) and Wishlist (gold) on states: a filled button
+       with its text and hover colours, and the brighter mark colour for
+       icons on the page background. */
+    --library: #2fb86a;
+    --library-foreground: #04210f;
+    --library-hover: #45c87c;
+    --library-mark: #7de3a8;
+    --wishlist: #e0a526;
+    --wishlist-foreground: #2a1c00;
+    --wishlist-hover: #ecb53e;
+    --wishlist-mark: #f2c660;
     --radius: 0.4rem;
 }
 
@@ -47,6 +58,14 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
+    --color-library: var(--library);
+    --color-library-foreground: var(--library-foreground);
+    --color-library-hover: var(--library-hover);
+    --color-library-mark: var(--library-mark);
+    --color-wishlist: var(--wishlist);
+    --color-wishlist-foreground: var(--wishlist-foreground);
+    --color-wishlist-hover: var(--wishlist-hover);
+    --color-wishlist-mark: var(--wishlist-mark);
     --font-sans: var(--font-inter);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);

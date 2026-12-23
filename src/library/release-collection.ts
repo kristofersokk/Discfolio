@@ -1,12 +1,12 @@
-import type { z } from 'zod';
-import type {
-    EditionSelection,
-    editionSelectionsChangeSchema,
-} from '@/library/schemas';
-
-type EditionSelectionsChange = z.infer<typeof editionSelectionsChangeSchema>;
+import type { EditionSelection } from '@/library/schemas';
 
 export type CollectionList = 'library' | 'wishlist';
+
+/** The name of each collection list, as the UI shows it. */
+export const collectionListLabels = {
+    library: 'Library',
+    wishlist: 'Wishlist',
+} as const satisfies Record<CollectionList, string>;
 
 /** The parts of an Album's Edition selections that name exact Releases. */
 export type ReleaseSelections = {
@@ -15,92 +15,18 @@ export type ReleaseSelections = {
     editions: readonly EditionSelection[];
 };
 
-/** Whether the exact Release is in the Library and in the Wishlist. */
+/**
+ * Whether the exact Release is in the Library and in the Wishlist, and
+ * whether its Wishlist actions are open: a Release in the Library cannot be
+ * wished for, though a wish saved before that rule can still be removed.
+ */
 export function releaseCollectionState(
     selections: ReleaseSelections,
     releaseId: string,
 ) {
-    return {
-        library: selections.libraryReleaseIds.includes(releaseId),
-        wishlist: selections.wishlistReleaseIds.includes(releaseId),
-    };
-}
-
-/**
- * The Edition-level selections of a list as they are saved. Saving replaces
- * them, so a change that only adds or removes an exact Release sends them
- * unchanged.
- */
-function savedEditionSelections(
-    list: CollectionList,
-    editions: readonly EditionSelection[],
-): EditionSelectionsChange['selections'] {
-    return editions.flatMap((edition) => {
-        const formats =
-            list === 'library'
-                ? edition.libraryFormats
-                : edition.wishlistFormats;
-        return formats === null
-            ? []
-            : [
-                  {
-                      editionId: edition.id,
-                      formats: [...formats],
-                      releaseIds: [],
-                      removeWishReleaseIds: [],
-                  },
-              ];
-    });
-}
-
-/**
- * The selections change that adds the exact Release to a list and keeps
- * everything else saved. Null when the Release is not in an Edition yet,
- * since a saved Release belongs to an Edition.
- */
-export function addReleaseChange(
-    list: CollectionList,
-    selections: ReleaseSelections,
-    release: { id: string; editionId: string | null },
-): EditionSelectionsChange | null {
-    const { editionId } = release;
-    if (editionId === null) return null;
-    const saved = savedEditionSelections(list, selections.editions);
-    const inEdition = saved.find(
-        (selection) => selection.editionId === editionId,
-    );
-    if (inEdition) inEdition.releaseIds.push(release.id);
-    else {
-        const index = selections.editions.findIndex(
-            (edition) => edition.id === editionId,
-        );
-        // Kept in Edition order, after the saved Editions before it.
-        const at = saved.filter(
-            (selection) =>
-                selections.editions.findIndex(
-                    (edition) => edition.id === selection.editionId,
-                ) < index,
-        ).length;
-        saved.splice(at, 0, {
-            editionId,
-            formats: null,
-            releaseIds: [release.id],
-            removeWishReleaseIds: [],
-        });
-    }
-    return { list, removeReleaseIds: [], selections: saved };
-}
-
-/** The selections change that removes the exact Release from the Wishlist. */
-export function removeWishChange(
-    selections: ReleaseSelections,
-    releaseId: string,
-): EditionSelectionsChange {
-    return {
-        list: 'wishlist',
-        removeReleaseIds: [releaseId],
-        selections: savedEditionSelections('wishlist', selections.editions),
-    };
+    const library = selections.libraryReleaseIds.includes(releaseId);
+    const wishlist = selections.wishlistReleaseIds.includes(releaseId);
+    return { library, wishlist, canWish: !library || wishlist };
 }
 
 /**

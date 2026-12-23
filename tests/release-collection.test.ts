@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    addReleaseChange,
     releaseCollectionState,
     removeReleaseAction,
-    removeWishChange,
 } from '@/library/release-collection';
-import {
-    editionSelectionsChangeSchema,
-    type EditionSelection,
-} from '@/library/schemas';
+import type { EditionSelection } from '@/library/schemas';
 
 const deluxe = '00000000-0000-4000-8000-00000000000d';
 const expanded = '00000000-0000-4000-8000-00000000000e';
@@ -46,103 +41,28 @@ test('a Release is in the Library or Wishlist when it is saved there exactly', (
     assert.deepEqual(releaseCollectionState(selections, owned), {
         library: true,
         wishlist: false,
+        canWish: false,
     });
     assert.deepEqual(releaseCollectionState(selections, wanted), {
         library: false,
         wishlist: true,
+        canWish: true,
     });
     assert.deepEqual(releaseCollectionState(selections, other), {
         library: false,
         wishlist: false,
+        canWish: true,
     });
 });
 
-test('adding a Release to the Library keeps every Edition-level Copy', () => {
-    const change = addReleaseChange('library', selections, {
-        id: other,
-        editionId: expanded,
-    });
-    assert.deepEqual(change, {
-        list: 'library',
-        removeReleaseIds: [],
-        selections: [
-            {
-                editionId: deluxe,
-                formats: ['vinyl'],
-                releaseIds: [],
-                removeWishReleaseIds: [],
-            },
-            {
-                editionId: expanded,
-                formats: null,
-                releaseIds: [other],
-                removeWishReleaseIds: [],
-            },
-        ],
-    });
-    assert.ok(editionSelectionsChangeSchema.safeParse(change).success);
-});
-
-test('adding a Release to an Edition with Edition-level Copies keeps their Formats', () => {
-    const change = addReleaseChange('library', selections, {
-        id: other,
-        editionId: deluxe,
-    });
-    assert.deepEqual(change?.selections, [
-        {
-            editionId: deluxe,
-            formats: ['vinyl'],
-            releaseIds: [other],
-            removeWishReleaseIds: [],
-        },
-    ]);
-});
-
-test('adding a Release to the Wishlist keeps every Edition-level wish', () => {
-    const change = addReleaseChange('wishlist', selections, {
-        id: other,
-        editionId: deluxe,
-    });
-    assert.deepEqual(change, {
-        list: 'wishlist',
-        removeReleaseIds: [],
-        selections: [
-            {
-                editionId: deluxe,
-                formats: null,
-                releaseIds: [other],
-                removeWishReleaseIds: [],
-            },
-            {
-                editionId: expanded,
-                formats: [],
-                releaseIds: [],
-                removeWishReleaseIds: [],
-            },
-        ],
-    });
-});
-
-test('a Release that is not in an Edition yet cannot be added', () => {
+test('an owned Release wished for before wishes were blocked can still be unwished', () => {
     assert.equal(
-        addReleaseChange('library', selections, { id: other, editionId: null }),
-        null,
+        releaseCollectionState(
+            { ...selections, wishlistReleaseIds: [owned] },
+            owned,
+        ).canWish,
+        true,
     );
-});
-
-test('removing a wanted Release keeps every Edition-level wish', () => {
-    assert.deepEqual(removeWishChange(selections, wanted), {
-        list: 'wishlist',
-        removeReleaseIds: [wanted],
-        selections: [
-            {
-                editionId: expanded,
-                formats: [],
-                releaseIds: [],
-                removeWishReleaseIds: [],
-            },
-        ],
-    });
 });
 
 test('removing from the Library always goes through the collection dialog', () => {
