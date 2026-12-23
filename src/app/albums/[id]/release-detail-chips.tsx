@@ -5,7 +5,7 @@ import {
 } from '@/library/release-presentation';
 import type { CatalogRelease } from '@/library/schemas';
 
-/** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title. */
+/** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title, shown with a capital first letter. */
 export function ReleaseDisambiguation({
     disambiguation,
 }: {
@@ -14,7 +14,7 @@ export function ReleaseDisambiguation({
     if (!disambiguation) return null;
     return (
         <p>
-            <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand'>
+            <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand first-letter:uppercase'>
                 {disambiguation}
             </span>
         </p>

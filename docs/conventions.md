@@ -34,6 +34,12 @@ expect contributors to perform, not checks that are all automated today.
       it the same as the spec's `Status:` line;
     - update the blockers when they change;
     - list open follow-up issues and remove them once they are resolved.
+- Start each commit subject with the work's number: `NN/MM: ` for work on
+  ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
+  `NN: ` for work on the epic as a whole, such as claiming or resolving it or
+  its review. A merge commit takes the number of the branch it lands in.
+  Commits that belong to no epic, such as tooling or convention changes, have
+  no prefix.
 - Every list of issues must have a map file linking its issues and recording
   their order, blockers, and status. Keep the map current as work progresses;
   follow the [issue tracker conventions](agents/issue-tracker.md) for its
@@ -107,6 +113,15 @@ quality.
   than two parallel ones.
 - Start a fresh conversation for each new epic, and hand over through the
   epic docs instead of a long chat history.
+- Run `/mattpocock-skills:retro` on the session at these points, and at no
+  others. The agent asks the user to run it, since only the user can:
+    - after an epic is merged into `main`, before the next epic starts or the
+      conversation is cleared;
+    - after a session with a surprise: a flaky or wrongly failing test, a
+      wrong edit or merge, a long search for a file or fact, or an agent that
+      went off course;
+    - after the first run of a new workflow, such as the first design round
+      or the first parallel work.
 
 ## TypeScript and Next.js
 
@@ -222,9 +237,14 @@ These conventions apply when the planned integration is implemented.
     3. Then build the chosen design properly: with the real data, accessible,
        covered by tests, passing every check and reviewed. Delete the
        prototypes.
-    4. Show one last cropped screenshot of the built design, so that changes
+    4. Review the built design as the next rule describes, so that changes
        from real data or accessibility work are confirmed, and record the
        final choice in the issue.
+- Review every UI change in demo mode before its issue is resolved, whether
+  or not it went through a design round: start `npm run demo`, check the
+  change at desktop (1280 px wide) and mobile (390 px wide) widths, and attach
+  Playwright screenshots at both widths to the issue's Answer, cropped to the
+  changed part with the changes outlined, as in step 2.
 - The agent never picks a design on the user's behalf; when the work runs in
   subagents, the orchestrating agent shows the candidates and relays the
   feedback.

@@ -180,7 +180,17 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 },
             ],
         );
-        assert.equal((await save('wishlist', null)).status, 200);
+        // Owned Releases cannot be wished for; wishes saved before that rule
+        // remain, as these do.
+        assert.equal((await save('wishlist', null)).status, 409);
+        for (const [wishId, releaseId] of [
+            ['00000000-0000-4000-8000-000000000007', multi],
+            ['00000000-0000-4000-8000-000000000008', unknown],
+        ])
+            await db.execute(
+                "insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, '[]')",
+                [wishId, id, standard, releaseId],
+            );
         assert.equal((await save('library', ['cd'])).status, 200);
         const both = await (
             await GET(new Request('http://localhost'), context)
@@ -258,6 +268,68 @@ test('exact Releases can be saved without an implicit unspecified selection', as
         ).json();
         assert.deepEqual(afterRemoval.libraryReleaseIds, [unknown]);
         assert.deepEqual(afterRemoval.wishlistReleaseIds, [unknown]);
+    } finally {
+        await orm.close();
+        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previous;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('adding a wished Release to the Library removes its wish and keeps the Edition wish', async () => {
+    const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
+    const previous = process.env.DISCFOLIO_CONFIG_DIR;
+    process.env.DISCFOLIO_CONFIG_DIR = directory;
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: { ...config.migrations, snapshot: false },
+    });
+    try {
+        await orm.migrator.up();
+        const db = orm.em.getConnection();
+        await db.execute(
+            'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
+            [id, 'Album', 'Artist', '[]'],
+        );
+        await db.execute(
+            "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
+            [standard, id],
+        );
+        for (const releaseId of [multi, unknown])
+            await db.execute(
+                'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
+                [releaseId, id, 'Release', '["cd"]', standard],
+            );
+        const save = (list: string, selection: object) =>
+            PUT(
+                new Request('http://localhost', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        list,
+                        selections: [{ editionId: standard, ...selection }],
+                    }),
+                }),
+                context,
+            );
+        const wished = await save('wishlist', {
+            formats: ['vinyl'],
+            releaseIds: [multi, unknown],
+        });
+        assert.equal(wished.status, 200, await wished.clone().text());
+
+        const added = await save('library', {
+            formats: null,
+            releaseIds: [multi],
+        });
+        assert.equal(added.status, 200, await added.clone().text());
+
+        const result = await (
+            await GET(new Request('http://localhost'), context)
+        ).json();
+        assert.deepEqual(result.libraryReleaseIds, [multi]);
+        assert.deepEqual(result.wishlistReleaseIds, [unknown]);
+        assert.deepEqual(result.editions[0].wishlistFormats, ['vinyl']);
     } finally {
         await orm.close();
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;

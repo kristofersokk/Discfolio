@@ -237,6 +237,22 @@ export const editionSelectionsChangeSchema = z
             });
     });
 
+/**
+ * A Release row's change to one exact Release: it adds the Release to a list
+ * or removes its wish, and leaves every other selection as it is saved.
+ * Removing Copies is a step in the collection dialog, so a row cannot.
+ */
+export const releaseCollectionChangeSchema = z
+    .strictObject({
+        list: z.enum(['library', 'wishlist']),
+        action: z.enum(['add', 'remove']),
+        releaseId: z.uuid(),
+        album: albumMetadataSchema.optional(),
+    })
+    .refine((value) => value.list === 'wishlist' || value.action === 'add', {
+        message: 'Remove Copies in the collection dialog.',
+    });
+
 export const scopedCollectionRemovalSchema = z.strictObject({
     list: z.enum(['library', 'wishlist']),
     editionId: z.uuid().optional(),

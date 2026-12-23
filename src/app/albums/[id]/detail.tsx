@@ -269,24 +269,27 @@ export function AlbumDetail({
                             setReleaseRefreshRequest((value) => value + 1)
                         }
                         refreshingReleases={releasesRefreshing}
-                    />
-                    {(refreshing || refreshProgress || refreshError) && (
-                        <div className='collection-form'>
-                            {refreshProgress && (
-                                <p role='status'>{refreshProgress}</p>
-                            )}
-                            {refreshError && <p role='alert'>{refreshError}</p>}
-                        </div>
-                    )}
-                    <CatalogReleases
-                        key={`${id}-${catalogRevision}`}
-                        albumId={id}
-                        editions={editions}
-                        onChanged={releasesDiscovered}
-                        onReleasesChanged={setReleases}
-                        refreshRequest={releaseRefreshRequest}
-                        onBusyChange={setReleasesRefreshing}
-                    />
+                    >
+                        {(refreshing || refreshProgress || refreshError) && (
+                            <div className='collection-form'>
+                                {refreshProgress && (
+                                    <p role='status'>{refreshProgress}</p>
+                                )}
+                                {refreshError && (
+                                    <p role='alert'>{refreshError}</p>
+                                )}
+                            </div>
+                        )}
+                        <CatalogReleases
+                            key={`${id}-${catalogRevision}`}
+                            albumId={id}
+                            editions={editions}
+                            onChanged={releasesDiscovered}
+                            onReleasesChanged={setReleases}
+                            refreshRequest={releaseRefreshRequest}
+                            onBusyChange={setReleasesRefreshing}
+                        />
+                    </EditionSelections>
                 </EditionCorrections>
             ) : error ? (
                 <div className='search-status' role='alert'>

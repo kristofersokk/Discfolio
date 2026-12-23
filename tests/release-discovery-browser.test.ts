@@ -594,9 +594,7 @@ test(
                 .waitFor();
             const cachedTitles = async () =>
                 (
-                    await section
-                        .locator('.edition-editor h3')
-                        .allTextContents()
+                    await section.locator('.release-row h4').allTextContents()
                 ).filter(
                     (title) =>
                         ![
@@ -605,8 +603,9 @@ test(
                             'Album (Collector Edition)',
                         ].includes(title),
                 );
+            // Newest first within each Edition; Newest has no tracklist, so
+            // it is in the Unknown edition after the Standard edition.
             assert.deepEqual(await cachedTitles(), [
-                'Newest',
                 'A tied',
                 'B tied',
                 'Year only',
@@ -614,21 +613,24 @@ test(
                 'Cached release',
                 'Invalid leap day',
                 'Z unknown',
+                'Newest',
             ]);
             const newestCard = section
-                .locator('.release-card')
+                .locator('.release-row')
                 .filter({ hasText: 'Newest' });
-            await newestCard
-                .getByText('Official · Europe · 2021-06-02')
-                .waitFor();
+            // Alone in its Edition, the date shows only its year.
+            await newestCard.getByText('Official · Europe · 2021').waitFor();
+            assert.equal(
+                await newestCard.locator('time').getAttribute('datetime'),
+                '2021-06-02',
+            );
             await newestCard
                 .getByText(
                     'MusicBrainz format: Vinyl, LP, Album, Limited Edition, Gatefold',
                     { exact: true },
                 )
                 .waitFor();
-            // The disambiguation is a badge under the title. The Edition,
-            // disc count, disc formats, vinyl counts, tracks, Packaging (here
+            // The disambiguation is a badge under the title. The disc count, disc formats, vinyl counts, tracks, Packaging (here
             // named in the format description) and classifications are
             // chips.
             await newestCard
@@ -641,9 +643,6 @@ test(
             assert.deepEqual(
                 await newestDetails.getByRole('listitem').allTextContents(),
                 [
-                    // The Edition comes first; this Release has no
-                    // tracklist, so it is in the Unknown edition.
-                    'Edition: Unknown edition',
                     '2 discs',
                     '2× 12" Vinyl',
                     '1LP, 1 other vinyl record',
@@ -655,12 +654,12 @@ test(
             );
             assert.equal(
                 await newestDetails.locator('svg').count(),
-                8,
+                7,
                 'every chip has its icon',
             );
             // Unknown details are muted dashed chips in the same row.
             const unknownChip = section
-                .locator('.release-card')
+                .locator('.release-row')
                 .filter({ hasText: 'Year only' })
                 .getByRole('list', { name: 'Release details' })
                 .getByRole('listitem')
@@ -691,8 +690,10 @@ test(
             assert.equal(await unknownChip.locator('svg').count(), 1);
             // A Release shows the Edition derived from its tracklist; nobody
             // assigns it by hand.
-            await newestCard
-                .getByText('Edition: Unknown edition', { exact: true })
+            await section
+                .getByRole('region', { name: 'Unknown edition', exact: true })
+                .locator('.release-row')
+                .filter({ hasText: 'Newest' })
                 .waitFor();
             assert.equal(
                 await section
@@ -746,7 +747,14 @@ test(
             );
             assert.deepEqual(
                 await newestMenu.getByRole('menuitem').allTextContents(),
-                ['Move to Edition…', 'View metadata', 'View in MusicBrainz'],
+                [
+                    // Phones put the Library and Wishlist actions in the menu.
+                    'Add to Library',
+                    'Add to Wishlist',
+                    'Move to Edition…',
+                    'View metadata',
+                    'View in MusicBrainz',
+                ],
             );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })
@@ -797,7 +805,7 @@ test(
             // A Release without media lists its discs and track count as
             // unknown in the metadata table, as its chips do.
             await section
-                .locator('.release-card')
+                .locator('.release-row')
                 .filter({ hasText: 'Year only' })
                 .getByLabel('Release actions for Year only')
                 .click();
@@ -860,27 +868,10 @@ test(
                 .getByRole('tab', { name: 'All', exact: true })
                 .click();
 
-            const list = section.getByRole('list', {
-                name: 'Release results',
-                exact: true,
-            });
-            assert.equal(
-                await list.evaluate(
-                    (element) => getComputedStyle(element).overflowY,
-                ),
-                'auto',
-            );
-            assert.ok(
-                await list.evaluate(
-                    (element) => element.scrollHeight > element.clientHeight,
-                ),
-            );
             assert.equal(
                 await section
                     .getByRole('tablist', { name: 'Release formats' })
-                    .evaluate(
-                        (element) => !element.closest('.release-catalog-list'),
-                    ),
+                    .evaluate((element) => !element.closest('.release-groups')),
                 true,
             );
             const releaseFilter = section.getByRole('searchbox', {
@@ -912,7 +903,7 @@ test(
             await releaseFilter.fill('no matching release');
             await section
                 .getByRole('status')
-                .getByText('No Releases match these filters.')
+                .getByText('No Releases match “no matching release”.')
                 .waitFor();
             await releaseFilter.fill('');
             await section.getByLabel('Sort Releases').selectOption('date');
@@ -925,7 +916,7 @@ test(
             await section
                 .getByText('Year only', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['Newest', 'B tied']);
+            assert.deepEqual(await cachedTitles(), ['B tied', 'Newest']);
             await section.getByRole('tab', { name: 'CD', exact: true }).click();
             await page.waitForFunction(
                 () =>
@@ -999,9 +990,9 @@ test(
                 .waitFor();
             await section.getByText(/Loading releases/u).waitFor();
             const discoveredEdition = section
-                .locator('.release-card')
-                .filter({ hasText: 'First discovered release' })
-                .getByText('Edition: Standard edition', { exact: true });
+                .getByRole('region', { name: 'Standard edition', exact: true })
+                .locator('.release-row')
+                .filter({ hasText: 'First discovered release' });
             await discoveredEdition.waitFor();
             await openAlbumMenuItem(page, 'Manage Library');
             await page
@@ -1073,7 +1064,7 @@ test(
             while (!retryServed)
                 await new Promise((resolve) => setTimeout(resolve, 10));
             await page.waitForFunction(() =>
-                Array.from(document.querySelectorAll('.release-card')).some(
+                Array.from(document.querySelectorAll('.release-row')).some(
                     (card) =>
                         card.textContent?.includes(
                             'Album (Remastered Edition)',
@@ -1105,9 +1096,9 @@ test(
             await discoveredEdition.waitFor();
             // A newly discovered Release shows its derived Edition.
             await section
-                .locator('.release-card')
+                .getByRole('region', { name: 'Unknown edition', exact: true })
+                .locator('.release-row')
                 .filter({ hasText: 'Album (Remastered Edition)' })
-                .getByText('Edition: Unknown edition', { exact: true })
                 .waitFor();
             await section.getByText(/incomplete/iu).waitFor();
             assert.equal(

@@ -298,10 +298,10 @@ test(
                 heading.y < artwork.y + artwork.height,
                 'the name sits beside the artwork, not below it',
             );
-            // The name and Formats line line up with the visible circle of
+            // The name and Formats line line up with the first sleeve of
             // the Library icon below them, not with its button box.
             const iconGlyphLeft = await standardCard
-                .locator('.edition-actions .collection-icon-shape')
+                .locator('.edition-actions .collection-icon rect')
                 .first()
                 .evaluate((shape) => {
                     const svg = shape.closest('svg');
@@ -324,29 +324,24 @@ test(
                     Math.abs(left - iconGlyphLeft) <= 2,
                     `text at ${left} lines up with the icon at ${iconGlyphLeft}`,
                 );
-            // A Release card names its Edition in its first detail chip,
-            // dashed for the Unknown edition.
-            const editionChip = (card: typeof deluxeOnlyCard) =>
-                card
-                    .getByRole('list', { name: 'Release details' })
-                    .getByRole('listitem')
-                    .first();
-            const multiFormatCard = page.getByRole('listitem').filter({
-                has: page.getByRole('heading', { name: 'Multi format' }),
+            // The Releases list groups each Release under its Edition's
+            // header instead of naming the Edition in a chip.
+            const releasesList = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
             });
-            for (const [card, text, border] of [
-                [multiFormatCard, 'Edition: Standard edition', 'solid'],
-                [deluxeOnlyCard, 'Edition: Unknown edition', 'dashed'],
-            ] as const) {
-                const chip = editionChip(card);
-                assert.equal(await chip.textContent(), text);
-                assert.equal(
-                    await chip.evaluate(
-                        (element) => getComputedStyle(element).borderStyle,
-                    ),
-                    border,
-                );
-            }
+            for (const [title, edition] of [
+                ['Multi format', 'Standard edition'],
+                ['Deluxe only', 'Unknown edition'],
+            ] as const)
+                await releasesList
+                    .getByRole('region', { name: edition, exact: true })
+                    .getByRole('heading', { name: title, level: 4 })
+                    .waitFor();
+            assert.equal(
+                await releasesList.getByText(/^Edition: /u).count(),
+                0,
+            );
             await page.getByRole('button', { name: 'Album actions' }).click();
             await page
                 .getByRole('menuitem', { name: 'View Album in MusicBrainz' })
@@ -366,7 +361,13 @@ test(
                 .waitFor();
             assert.deepEqual(
                 await page.getByRole('menuitem').allTextContents(),
-                ['Move to Edition…', 'View metadata'],
+                [
+                    // Phones put the Library and Wishlist actions in the menu.
+                    'Add to Library',
+                    'Add to Wishlist',
+                    'Move to Edition…',
+                    'View metadata',
+                ],
             );
             await page.keyboard.press('Escape');
             const albumActions = page.getByRole('button', {
@@ -523,7 +524,14 @@ test(
             assert.equal(await releaseSource.getAttribute('target'), '_blank');
             assert.deepEqual(
                 await releaseMenu.getByRole('menuitem').allTextContents(),
-                ['Move to Edition…', 'View metadata', 'View in MusicBrainz'],
+                [
+                    // Phones put the Library and Wishlist actions in the menu.
+                    'Add to Library',
+                    'Add to Wishlist',
+                    'Move to Edition…',
+                    'View metadata',
+                    'View in MusicBrainz',
+                ],
             );
             await releaseMenu
                 .getByRole('menuitem', { name: 'View metadata' })
@@ -674,6 +682,45 @@ test(
             ).json();
             assert.equal(selections.libraryReleaseIds.length, 2);
             assert.equal(selections.editions[0].libraryFormats, null);
+            // An owned Release cannot be wished for, and says why.
+            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await dialog
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            await standard
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            const ownedChoice = standard.getByRole('checkbox', {
+                name: /Unknown format — Unknown date.* — already in your Library/u,
+            });
+            assert.equal(await ownedChoice.isDisabled(), true);
+            page.once('dialog', (prompt) => prompt.accept());
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({ state: 'hidden' });
+            // Wishes saved before that rule stay, and the rest of this test
+            // covers them.
+            const legacyOrm = await MikroORM.init({
+                ...config,
+                migrations: { ...config.migrations, snapshot: false },
+            });
+            for (const [wishId, releaseId] of [
+                [
+                    '00000000-0000-4000-8000-000000000097',
+                    '00000000-0000-4000-8000-000000000002',
+                ],
+                [
+                    '00000000-0000-4000-8000-000000000098',
+                    '00000000-0000-4000-8000-000000000003',
+                ],
+            ])
+                await legacyOrm.em
+                    .getConnection()
+                    .execute(
+                        "insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, '[]')",
+                        [wishId, id, selections.editions[0].id, releaseId],
+                    );
+            await legacyOrm.close();
+            await page.reload();
             await openAlbumMenuItem(page, 'Manage Wishlist');
             await dialog
                 .getByLabel('Standard edition', { exact: true })
@@ -687,6 +734,9 @@ test(
                 .getByRole('checkbox', {
                     name: /Unknown format — Unknown date/,
                 })
+                .check();
+            await standard
+                .getByRole('checkbox', { name: /^Valid date —/u })
                 .check();
             await standard.getByRole('tab', { name: 'Unknown' }).focus();
             await page.keyboard.press('ArrowRight');
@@ -737,7 +787,7 @@ test(
             const both = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
             ).json();
-            assert.equal(both.wishlistReleaseIds.length, 3);
+            assert.equal(both.wishlistReleaseIds.length, 4);
             assert.equal(
                 both.wishlistReleaseIds.filter(
                     (releaseId: string) =>

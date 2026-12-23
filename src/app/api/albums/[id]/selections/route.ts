@@ -1,9 +1,11 @@
 import { albumIdSchema } from '@/catalog/schemas';
 import {
     editionSelectionsChangeSchema,
+    releaseCollectionChangeSchema,
     scopedCollectionRemovalSchema,
 } from '@/library/schemas';
 import {
+    changeReleaseCollection,
     listEditionSelections,
     saveEditionSelections,
     removeScopedCollection,
@@ -103,6 +105,49 @@ export async function PUT(
         console.error('Edition selections saving failed:', error);
         return Response.json(
             { error: 'Selections were not saved. Please retry.' },
+            { status: 500 },
+        );
+    }
+}
+
+/** A Release row's change to one exact Release; see `changeReleaseCollection`. */
+export async function PATCH(
+    request: Request,
+    { params }: Context,
+): Promise<Response> {
+    const id = albumIdSchema.safeParse((await params).id);
+    if (!id.success)
+        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
+    let body: unknown;
+    try {
+        body = await request.json();
+    } catch {
+        return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+    }
+    const change = releaseCollectionChangeSchema.safeParse(body);
+    if (!change.success)
+        return Response.json(
+            { error: change.error.issues[0]?.message ?? 'Invalid change.' },
+            { status: 400 },
+        );
+    if (change.data.album && change.data.album.id !== id.data)
+        return Response.json(
+            { error: 'Album ID does not match.' },
+            { status: 400 },
+        );
+    try {
+        return Response.json(
+            await changeReleaseCollection(id.data, change.data),
+        );
+    } catch (error) {
+        if (error instanceof LibraryError)
+            return Response.json(
+                { error: error.message },
+                { status: error.status },
+            );
+        console.error('Release collection change failed:', error);
+        return Response.json(
+            { error: 'The change was not saved. Please retry.' },
             { status: 500 },
         );
     }

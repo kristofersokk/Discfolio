@@ -1,17 +1,22 @@
 'use client';
 
+import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
     formatLabels,
-    ownedFormats,
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
 import { Skeleton } from '@/components/ui/skeleton';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
+import {
+    FormatSelector,
+    FormatSelectorPanel,
+    formatFilterOptions,
+} from './format-selector';
 import { ArtistCredits } from './artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
@@ -54,10 +59,10 @@ export function Library({
 
     useEffect(() => {
         const controller = new AbortController();
+        const list = collectionListLabels[wishlist ? 'wishlist' : 'library'];
         async function load() {
             setError('');
             try {
-                const list = wishlist ? 'Wishlist' : 'Library';
                 const response = await fetch(
                     wishlist ? '/api/wishlist' : '/api/library',
                     {
@@ -80,7 +85,7 @@ export function Library({
                     setError(
                         caught instanceof Error
                             ? caught.message
-                            : `${wishlist ? 'Wishlist' : 'Library'} could not be loaded.`,
+                            : `${list} could not be loaded.`,
                     );
                 }
             }
@@ -117,12 +122,9 @@ export function Library({
         albums.some(
             (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
         );
-    const formats = [
-        ...ownedFormats,
-        ...(hasUnknown || browse.format === 'unknown'
-            ? (['unknown'] as const)
-            : []),
-    ];
+    const formatOptions = formatFilterOptions(
+        hasUnknown || browse.format === 'unknown',
+    );
     const matchingEntries = filterAndSortCollectionEntries(
         albums,
         browse,
@@ -142,210 +144,232 @@ export function Library({
     })}`;
     return (
         <>
-            <div className='collection-browse-controls'>
-                <fieldset className='library-format-filter'>
-                    <legend>Format</legend>
-                    <div className='format-segments'>
-                        <label className='format-segment'>
-                            <input
-                                type='radio'
-                                name='collection-format'
-                                value='all'
-                                checked={browse.format === 'all'}
-                                onChange={() =>
-                                    updateBrowse({ ...browse, format: 'all' })
-                                }
-                            />
-                            <span>All</span>
-                        </label>
-                        {formats.map((format) => (
-                            <label className='format-segment' key={format}>
-                                <input
-                                    type='radio'
-                                    name='collection-format'
-                                    value={format}
-                                    checked={browse.format === format}
-                                    onChange={() =>
-                                        updateBrowse({
-                                            ...browse,
-                                            format,
-                                        })
-                                    }
-                                />
-                                <span>
-                                    {format === 'unknown'
-                                        ? 'Unknown'
-                                        : formatLabels[format]}
-                                </span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-                <div className='collection-browse-fields'>
-                    <div>
-                        <label htmlFor='collection-search'>
-                            Search album, artist, or edition
-                        </label>
-                        <input
-                            id='collection-search'
-                            type='search'
-                            value={browse.query}
-                            onChange={(event) => {
-                                const query = event.currentTarget.value;
-                                updateBrowse({ ...browse, query }, true);
-                            }}
-                        />
-                    </div>
-                    <div>
-                        <label htmlFor='collection-sort'>Sort by</label>
-                        <select
-                            id='collection-sort'
-                            value={browse.sort}
-                            onChange={(event) =>
-                                updateBrowse({
-                                    ...browse,
-                                    sort:
-                                        event.currentTarget.value === 'artist'
-                                            ? 'artist'
-                                            : event.currentTarget.value ===
-                                                'dateAdded'
-                                              ? 'dateAdded'
-                                              : 'title',
-                                })
-                            }
-                        >
-                            <option value='title'>Album title</option>
-                            <option value='artist'>Artist</option>
-                            <option value='dateAdded'>Date added</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <p className='collection-result-count' role='status'>
-                Showing {matchingAlbumCount} of {totalAlbumCount} albums
-            </p>
-            {totalAlbumCount === 0 ? (
-                <div className='empty-state'>
-                    <h2>Your {wishlist ? 'wishlist' : 'library'} is empty</h2>
-                    <p>
-                        {wishlist
-                            ? 'Keep track of editions you would like to own.'
-                            : 'Keep track of the editions you own.'}
-                    </p>
-                    <Link className='button' href='/search'>
-                        Search Artists and Albums
-                    </Link>
-                </div>
-            ) : matchingAlbumCount === 0 ? (
-                <div className='empty-state'>
-                    <h2>No albums match these filters</h2>
-                    <p>Try a different Format or search term.</p>
-                    <button
-                        className='button secondary-button'
-                        type='button'
-                        onClick={() => {
-                            updateBrowse({
-                                format: 'all',
-                                query: '',
-                                sort: browse.sort,
-                            });
-                        }}
-                    >
-                        Clear filters
-                    </button>
-                </div>
-            ) : (
-                <ul
-                    ref={listRef}
-                    className='results collection-grid'
-                    aria-label={wishlist ? 'Wishlist albums' : 'Library albums'}
-                >
-                    {[...grouped.values()].map((entries) => {
-                        const album = entries[0]!;
-                        return (
-                            <li key={album.id}>
-                                <div
-                                    className='album-card collection-card clickable-card'
-                                    onClick={(event) => {
-                                        if (
-                                            isCardInteractiveTarget(
-                                                event.target,
-                                            )
-                                        )
-                                            return;
-                                        router.push(
-                                            albumHref(album.id, sourcePath),
-                                        );
-                                    }}
-                                >
-                                    <AlbumArtwork id={album.id} transition />
-                                    <div className='collection-card-details'>
-                                        <Link
-                                            className='card-primary-link'
-                                            href={albumHref(
-                                                album.id,
-                                                sourcePath,
-                                            )}
-                                            id={`album-${album.id}`}
-                                            aria-labelledby={`album-${album.id} editions-${album.id}`}
-                                        >
-                                            <strong>{album.title}</strong>
-                                            <span className='sr-only'>
-                                                {' '}
-                                                {album.artist}
-                                            </span>
-                                        </Link>
-                                        <span className='muted block'>
-                                            <ArtistCredits
-                                                credits={album.credits}
-                                                fallback={album.artist}
-                                            />
-                                            {album.year ? ` · ` : ''}
-                                            {album.year}
-                                        </span>
-                                        <div
-                                            className='collection-editions'
-                                            id={`editions-${album.id}`}
-                                        >
-                                            {entries.map((entry) => (
-                                                <div
-                                                    key={
-                                                        entry.editionId ??
-                                                        'standard'
-                                                    }
-                                                >
-                                                    {entry.editionName ||
-                                                        'Standard'}
-                                                    {wishlist && (
-                                                        <>
-                                                            {' · '}
-                                                            {entry.formats
-                                                                .length === 0
-                                                                ? 'Any format'
-                                                                : entry.formats
-                                                                      .map(
-                                                                          (
-                                                                              format,
-                                                                          ) =>
-                                                                              formatLabels[
-                                                                                  format
-                                                                              ],
-                                                                      )
-                                                                      .join(
-                                                                          ', ',
-                                                                      )}
-                                                        </>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
+            <FormatSelector
+                options={formatOptions}
+                value={browse.format}
+                onValueChange={(format) => updateBrowse({ ...browse, format })}
+                label='Format'
+                look='pills'
+            >
+                {(formatSelector) => (
+                    <>
+                        <div className='collection-browse-controls'>
+                            {formatSelector}
+                            <div className='collection-browse-fields'>
+                                <div>
+                                    <label htmlFor='collection-search'>
+                                        Search album, artist, or edition
+                                    </label>
+                                    <input
+                                        id='collection-search'
+                                        type='search'
+                                        value={browse.query}
+                                        onChange={(event) => {
+                                            const query =
+                                                event.currentTarget.value;
+                                            updateBrowse(
+                                                { ...browse, query },
+                                                true,
+                                            );
+                                        }}
+                                    />
                                 </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
+                                <div>
+                                    <label htmlFor='collection-sort'>
+                                        Sort by
+                                    </label>
+                                    <select
+                                        id='collection-sort'
+                                        value={browse.sort}
+                                        onChange={(event) =>
+                                            updateBrowse({
+                                                ...browse,
+                                                sort:
+                                                    event.currentTarget
+                                                        .value === 'artist'
+                                                        ? 'artist'
+                                                        : event.currentTarget
+                                                                .value ===
+                                                            'dateAdded'
+                                                          ? 'dateAdded'
+                                                          : 'title',
+                                            })
+                                        }
+                                    >
+                                        <option value='title'>
+                                            Album title
+                                        </option>
+                                        <option value='artist'>Artist</option>
+                                        <option value='dateAdded'>
+                                            Date added
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <FormatSelectorPanel value={browse.format}>
+                            <p
+                                className='collection-result-count'
+                                role='status'
+                            >
+                                Showing {matchingAlbumCount} of{' '}
+                                {totalAlbumCount} albums
+                            </p>
+                            {totalAlbumCount === 0 ? (
+                                <div className='empty-state'>
+                                    <h2>
+                                        Your {wishlist ? 'wishlist' : 'library'}{' '}
+                                        is empty
+                                    </h2>
+                                    <p>
+                                        {wishlist
+                                            ? 'Keep track of editions you would like to own.'
+                                            : 'Keep track of the editions you own.'}
+                                    </p>
+                                    <Link className='button' href='/search'>
+                                        Search Artists and Albums
+                                    </Link>
+                                </div>
+                            ) : matchingAlbumCount === 0 ? (
+                                <div className='empty-state'>
+                                    <h2>No albums match these filters</h2>
+                                    <p>
+                                        Try a different Format or search term.
+                                    </p>
+                                    <button
+                                        className='button secondary-button'
+                                        type='button'
+                                        onClick={() => {
+                                            updateBrowse({
+                                                format: 'all',
+                                                query: '',
+                                                sort: browse.sort,
+                                            });
+                                        }}
+                                    >
+                                        Clear filters
+                                    </button>
+                                </div>
+                            ) : (
+                                <ul
+                                    ref={listRef}
+                                    className='results collection-grid'
+                                    aria-label={
+                                        wishlist
+                                            ? 'Wishlist albums'
+                                            : 'Library albums'
+                                    }
+                                >
+                                    {[...grouped.values()].map((entries) => {
+                                        const album = entries[0]!;
+                                        return (
+                                            <li key={album.id}>
+                                                <div
+                                                    className='album-card collection-card clickable-card'
+                                                    onClick={(event) => {
+                                                        if (
+                                                            isCardInteractiveTarget(
+                                                                event.target,
+                                                            )
+                                                        )
+                                                            return;
+                                                        router.push(
+                                                            albumHref(
+                                                                album.id,
+                                                                sourcePath,
+                                                            ),
+                                                        );
+                                                    }}
+                                                >
+                                                    <AlbumArtwork
+                                                        id={album.id}
+                                                        transition
+                                                    />
+                                                    <div className='collection-card-details'>
+                                                        <Link
+                                                            className='card-primary-link'
+                                                            href={albumHref(
+                                                                album.id,
+                                                                sourcePath,
+                                                            )}
+                                                            id={`album-${album.id}`}
+                                                            aria-labelledby={`album-${album.id} editions-${album.id}`}
+                                                        >
+                                                            <strong>
+                                                                {album.title}
+                                                            </strong>
+                                                            <span className='sr-only'>
+                                                                {' '}
+                                                                {album.artist}
+                                                            </span>
+                                                        </Link>
+                                                        <span className='muted block'>
+                                                            <ArtistCredits
+                                                                credits={
+                                                                    album.credits
+                                                                }
+                                                                fallback={
+                                                                    album.artist
+                                                                }
+                                                            />
+                                                            {album.year
+                                                                ? ` · `
+                                                                : ''}
+                                                            {album.year}
+                                                        </span>
+                                                        <div
+                                                            className='collection-editions'
+                                                            id={`editions-${album.id}`}
+                                                        >
+                                                            {entries.map(
+                                                                (entry) => (
+                                                                    <div
+                                                                        key={
+                                                                            entry.editionId ??
+                                                                            'standard'
+                                                                        }
+                                                                    >
+                                                                        {entry.editionName ||
+                                                                            'Standard'}
+                                                                        {wishlist && (
+                                                                            <>
+                                                                                {
+                                                                                    ' · '
+                                                                                }
+                                                                                {entry
+                                                                                    .formats
+                                                                                    .length ===
+                                                                                0
+                                                                                    ? 'Any format'
+                                                                                    : entry.formats
+                                                                                          .map(
+                                                                                              (
+                                                                                                  format,
+                                                                                              ) =>
+                                                                                                  formatLabels[
+                                                                                                      format
+                                                                                                  ],
+                                                                                          )
+                                                                                          .join(
+                                                                                              ', ',
+                                                                                          )}
+                                                                            </>
+                                                                        )}
+                                                                    </div>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </FormatSelectorPanel>
+                    </>
+                )}
+            </FormatSelector>
         </>
     );
 }

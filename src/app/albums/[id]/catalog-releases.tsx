@@ -1,77 +1,39 @@
 'use client';
 
-import { Tabs } from '@base-ui/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     catalogReleasePageSchema,
     formatLabels,
-    ownedFormats,
     type CatalogRelease,
     type Edition,
-    type OwnedFormat,
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
 import { filterAndSortReleases } from '@/library/release-order';
-import { releaseRegionName } from '@/library/release-region';
-import { releaseFormatTextDetails } from '@/library/release-presentation';
+import { releaseDateLabels, releaseGroups } from '@/library/release-groups';
 import { notifyError, useToasts } from '@/app/toasts';
-import { musicBrainzUrl } from '@/app/catalog-actions';
-import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
-    getDisplayedMetadataEntry,
-    metadataValuesWithFallback,
-    releaseDetailValues,
-} from '@/library/metadata';
-import { ReleaseArtwork } from './release-artwork';
-import { ReleaseEditionChip } from './edition-labels';
-import { MoveReleaseDialog, ReleaseMoveMenuItems } from './edition-corrections';
-import {
-    ReleaseDetailChips,
-    ReleaseDisambiguation,
-} from './release-detail-chips';
+    FormatSelector,
+    FormatSelectorPanel,
+    formatFilterOptions,
+    type FormatFilter,
+} from '@/app/format-selector';
+import { ReleaseGroupSection } from './release-group';
+import { ReleaseRow } from './release-row';
+import { MoveReleaseDialog } from './edition-corrections';
 
-// Shown as unknown in the metadata table while no source has them. A Release
-// without a disambiguation has none, so it is left out.
-const expectedReleaseFields = [
-    'status',
-    'discs',
-    'trackCount',
-    'packaging',
-    'barcode',
-    'labels',
-    'releaseEvents',
-    'quality',
-] as const;
+const releaseFormats = formatFilterOptions(true);
 
-const releaseFormats: (OwnedFormat | 'all' | 'unknown')[] = [
-    'all',
-    ...ownedFormats,
-    'unknown',
-];
-
-const releaseNotesPreviewLength = 220;
-function releaseCardDetails(release: CatalogRelease) {
-    const values = release.metadataValues ?? {};
-    const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
-    return {
-        ...releaseFormatTextDetails(release.formatDescriptions),
-        notes: typeof notesValue === 'string' ? notesValue : null,
-    };
-}
-
-function ReleaseNotes({ notes }: { notes: string }) {
-    if (notes.length <= releaseNotesPreviewLength)
-        return <p className='muted'>{notes}</p>;
-    return (
-        <details className='release-notes'>
-            <summary>
-                <span>{notes.slice(0, releaseNotesPreviewLength)}…</span>
-                <span className='muted'>Show full notes</span>
-            </summary>
-            <p>{notes}</p>
-        </details>
-    );
+/** Says which filter hid every Release, such as "No CD Releases match “live”." */
+function emptyReleasesMessage(format: FormatFilter, query: string) {
+    const releases =
+        format === 'all'
+            ? 'Releases'
+            : format === 'unknown'
+              ? 'Releases with an unknown Format'
+              : `${formatLabels[format]} Releases`;
+    const text = query.trim();
+    return text ? `No ${releases} match “${text}”.` : `No ${releases}.`;
 }
 
 export function CatalogReleases({
@@ -97,9 +59,7 @@ export function CatalogReleases({
     const [incomplete, setIncomplete] = useState(true);
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<'date' | 'title'>('date');
-    const [format, setFormat] = useState<OwnedFormat | 'all' | 'unknown'>(
-        'all',
-    );
+    const [format, setFormat] = useState<FormatFilter>('all');
     const cursor = useRef<{ phase: 'cache' | 'discovery'; offset: number }>({
         phase: 'cache',
         offset: 0,
@@ -110,7 +70,19 @@ export function CatalogReleases({
     const releasesRef = useListAnimation<HTMLDivElement>();
     const [moving, setMoving] = useState<CatalogRelease | null>(null);
     const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
+    // Collapsed Edition groups by Edition ID, kept while filters change.
+    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+        () => new Set(),
+    );
     const menuTriggers = useRef(new Map<string, HTMLButtonElement>());
+    const menuTriggerRef =
+        (releaseId: string) => (element: HTMLButtonElement | null) => {
+            if (element) menuTriggers.current.set(releaseId, element);
+            else menuTriggers.current.delete(releaseId);
+        };
+    // A Release moved to another Edition is drawn again in that group, so
+    // its new menu button takes the focus the old one had.
+    const refocusRelease = useRef<string | null>(null);
     // A correction changes the Editions without reloading the Releases, so
     // each Release takes its Edition from them.
     const placed = useMemo(
@@ -136,16 +108,26 @@ export function CatalogReleases({
         query: filter,
         sort,
     });
-    const releaseCards = visibleReleases.map((release) => ({
-        release,
-        details: releaseCardDetails(release),
-        edition: editions.find((item) => item.id === release.editionId),
-    }));
+    const groups = releaseGroups(editions, placed, visibleReleases);
     const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
 
     useEffect(() => {
         onReleasesChanged(placed);
     }, [onReleasesChanged, placed]);
+
+    useEffect(() => {
+        const releaseId = refocusRelease.current;
+        if (!releaseId) return;
+        const trigger = menuTriggers.current.get(releaseId);
+        const focus = document.activeElement;
+        if (focus && focus !== document.body && focus.isConnected) {
+            // Focus moved on, or the Release stayed where it was.
+            if (focus !== trigger) refocusRelease.current = null;
+            return;
+        }
+        refocusRelease.current = null;
+        trigger?.focus();
+    });
 
     useEffect(() => {
         const controller = new AbortController();
@@ -259,7 +241,9 @@ export function CatalogReleases({
                     title={moving.title}
                     open
                     onOpenChange={(open) => {
-                        if (!open) setMoving(null);
+                        if (open) return;
+                        refocusRelease.current = moving.id;
+                        setMoving(null);
                     }}
                     finalFocus={() =>
                         menuTriggers.current.get(moving.id) ?? null
@@ -272,268 +256,128 @@ export function CatalogReleases({
                     undiscovered Releases.
                 </p>
             )}
-            <Tabs.Root
-                className='segmented-tabs release-tabs'
+            <FormatSelector
+                className='release-tabs'
+                options={releaseFormats}
                 value={format}
-                onValueChange={(value) => {
-                    if (typeof value !== 'string') return;
-                    const selected = releaseFormats.find(
-                        (candidate) => candidate === value,
-                    );
-                    if (selected !== undefined) setFormat(selected);
-                }}
+                onValueChange={setFormat}
+                label='Release formats'
+                look='segmented'
             >
-                <Tabs.List
-                    className='segmented-tabs-list'
-                    aria-label='Release formats'
-                    activateOnFocus
-                >
-                    {releaseFormats.map((value) => (
-                        <Tabs.Tab
-                            className='segmented-tabs-tab'
-                            key={value}
-                            value={value}
+                {(formatSelector) => (
+                    <>
+                        {formatSelector}
+                        <FormatSelectorPanel
+                            className='segmented-tabs-panel release-panel'
+                            value={format}
+                            aria-busy={busy}
                         >
-                            {value === 'all'
-                                ? 'All'
-                                : value === 'unknown'
-                                  ? 'Unknown'
-                                  : formatLabels[value]}
-                        </Tabs.Tab>
-                    ))}
-                </Tabs.List>
-                <Tabs.Panel
-                    className='segmented-tabs-panel release-panel'
-                    value={format}
-                    aria-busy={busy}
-                >
-                    <div className='release-list-controls'>
-                        <label className='search-field'>
-                            Filter Releases
-                            <input
-                                type='search'
-                                value={filter}
-                                onChange={(event) =>
-                                    setFilter(event.target.value)
-                                }
-                                placeholder='Title, country, or date'
-                            />
-                        </label>
-                        <label className='search-field'>
-                            Sort Releases
-                            <select
-                                value={sort}
-                                onChange={(event) =>
-                                    setSort(
-                                        event.target.value === 'title'
-                                            ? 'title'
-                                            : 'date',
-                                    )
-                                }
+                            <div className='release-list-controls'>
+                                <label className='search-field'>
+                                    Filter Releases
+                                    <input
+                                        type='search'
+                                        value={filter}
+                                        onChange={(event) =>
+                                            setFilter(event.target.value)
+                                        }
+                                        placeholder='Title, country, or date'
+                                    />
+                                </label>
+                                <label className='search-field'>
+                                    Sort Releases
+                                    <select
+                                        value={sort}
+                                        onChange={(event) =>
+                                            setSort(
+                                                event.target.value === 'title'
+                                                    ? 'title'
+                                                    : 'date',
+                                            )
+                                        }
+                                    >
+                                        <option value='date'>
+                                            Newest first
+                                        </option>
+                                        <option value='title'>
+                                            Title A to Z
+                                        </option>
+                                    </select>
+                                </label>
+                            </div>
+                            {visibleReleases.length === 0 &&
+                                hasReleaseFilters && (
+                                    <p className='muted' role='status'>
+                                        {emptyReleasesMessage(format, filter)}
+                                    </p>
+                                )}
+                            <div
+                                className='release-groups'
+                                key={format}
+                                ref={releasesRef}
                             >
-                                <option value='date'>Newest first</option>
-                                <option value='title'>Title A to Z</option>
-                            </select>
-                        </label>
-                    </div>
-                    {visibleReleases.length === 0 &&
-                        (!busy || hasReleaseFilters) && (
-                            <p className='muted' role='status'>
-                                No Releases match these filters.
-                            </p>
-                        )}
-                    <div
-                        className='release-catalog-list'
-                        key={format}
-                        ref={releasesRef}
-                        role='list'
-                        aria-label='Release results'
-                    >
-                        {releaseCards.map(({ release, details, edition }) => (
-                            <article
-                                className='edition-editor release-card'
-                                key={release.id}
-                                role='listitem'
-                            >
-                                <ReleaseArtwork
-                                    releaseId={release.id}
-                                    title={release.title}
-                                />
-                                <div className='release-card-content'>
-                                    <div className='release-card-heading'>
-                                        <h3>{release.title}</h3>
-                                        <CatalogSourceMenu
-                                            triggerRef={(
-                                                element: HTMLButtonElement | null,
-                                            ) => {
-                                                if (element)
-                                                    menuTriggers.current.set(
-                                                        release.id,
-                                                        element,
+                                {groups.map((group) => {
+                                    const groupKey =
+                                        group.edition?.id ?? 'ungrouped';
+                                    const dates = releaseDateLabels(
+                                        group.releases,
+                                    );
+                                    return (
+                                        <ReleaseGroupSection
+                                            key={groupKey}
+                                            group={group}
+                                            expanded={!collapsed.has(groupKey)}
+                                            onExpandedChange={(expanded) =>
+                                                setCollapsed((current) => {
+                                                    const next = new Set(
+                                                        current,
                                                     );
-                                                else
-                                                    menuTriggers.current.delete(
-                                                        release.id,
-                                                    );
-                                            }}
-                                            label={`Release actions for ${release.title}`}
-                                            compact
-                                            metadata={{
-                                                title: 'Release metadata',
-                                                values: metadataValuesWithFallback(
-                                                    release.metadataValues,
-                                                    release.metadataSources,
-                                                    {
-                                                        title: release.title,
-                                                        status: release.status,
-                                                        date: release.date,
-                                                        country:
-                                                            release.country,
-                                                        formats:
-                                                            release.formats,
-                                                        vinylSizes:
-                                                            release.vinylSizes,
-                                                        vinylCount:
-                                                            release.vinylCount,
-                                                        lpCount:
-                                                            release.lpCount,
-                                                        classifications:
-                                                            release.classifications.map(
-                                                                ({
-                                                                    name,
-                                                                    appliesTo,
-                                                                }) =>
-                                                                    `${name} (${appliesTo})`,
-                                                            ),
-                                                        formatDescriptions:
-                                                            details.descriptions,
-                                                        notes: details.notes,
-                                                        ...releaseDetailValues(
-                                                            release,
-                                                        ),
-                                                    },
-                                                ),
-                                                displayed: {
-                                                    title: release.title,
-                                                    status: release.status,
-                                                    date: release.date,
-                                                    country: release.country,
-                                                    formats: release.formats,
-                                                    vinylSizes:
-                                                        release.vinylSizes,
-                                                    vinylCount:
-                                                        release.mediaKnown &&
-                                                        release.lpCount === null
-                                                            ? release.vinylCount
-                                                            : undefined,
-                                                    lpCount: release.mediaKnown
-                                                        ? release.lpCount
-                                                        : undefined,
-                                                    classifications:
-                                                        release.classifications.map(
-                                                            ({
-                                                                name,
-                                                                appliesTo,
-                                                            }) =>
-                                                                `${name} (${appliesTo})`,
-                                                        ),
-                                                    formatDescriptions:
-                                                        details.descriptions,
-                                                    notes: details.notes,
-                                                    ...releaseDetailValues(
-                                                        release,
-                                                    ),
-                                                },
-                                                expected: expectedReleaseFields,
-                                            }}
-                                            actions={
-                                                release.sourceIds?.musicbrainz
-                                                    ? [
-                                                          {
-                                                              label: 'View in MusicBrainz',
-                                                              accessibleLabel: `View ${release.title} in MusicBrainz`,
-                                                              href: musicBrainzUrl(
-                                                                  'release',
-                                                                  release
-                                                                      .sourceIds
-                                                                      .musicbrainz,
-                                                              ),
-                                                          },
-                                                      ]
-                                                    : []
+                                                    if (expanded)
+                                                        next.delete(groupKey);
+                                                    else next.add(groupKey);
+                                                    return next;
+                                                })
                                             }
                                         >
-                                            <ReleaseMoveMenuItems
-                                                releaseId={release.id}
-                                                title={release.title}
-                                                onOpenDialog={() =>
-                                                    setMoving(release)
-                                                }
-                                                onError={(message) =>
-                                                    setMoveErrors(
-                                                        (current) => ({
-                                                            ...current,
-                                                            [release.id]:
-                                                                message,
-                                                        }),
-                                                    )
-                                                }
-                                            />
-                                        </CatalogSourceMenu>
-                                    </div>
-                                    <ReleaseDisambiguation
-                                        disambiguation={release.disambiguation}
-                                    />
-                                    <p className='muted'>
-                                        {release.status}
-                                        {release.status &&
-                                            (release.country || release.date) &&
-                                            ' · '}
-                                        {release.country &&
-                                            releaseRegionName(release.country)}
-                                        {release.country &&
-                                            release.date &&
-                                            ' · '}
-                                        {release.date}
-                                        {!release.status &&
-                                            !release.country &&
-                                            !release.date &&
-                                            'Catalog release'}
-                                    </p>
-                                    <ReleaseDetailChips
-                                        release={release}
-                                        leading={
-                                            <ReleaseEditionChip
-                                                edition={edition}
-                                                moved={release.editionMoved}
-                                            />
-                                        }
-                                    />
-                                    {moveErrors[release.id] && (
-                                        <p role='alert'>
-                                            {moveErrors[release.id]}
-                                        </p>
-                                    )}
-                                    {details.descriptions.map(
-                                        (description, index) => (
-                                            <p
-                                                className='muted'
-                                                key={`${index}-${description}`}
-                                            >
-                                                MusicBrainz format:{' '}
-                                                {description}
-                                            </p>
-                                        ),
-                                    )}
-                                    {details.notes && (
-                                        <ReleaseNotes notes={details.notes} />
-                                    )}
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                </Tabs.Panel>
-            </Tabs.Root>
+                                            {group.releases.map((release) => (
+                                                <ReleaseRow
+                                                    key={release.id}
+                                                    release={release}
+                                                    edition={group.edition}
+                                                    date={dates.get(release.id)}
+                                                    menuTriggerRef={menuTriggerRef(
+                                                        release.id,
+                                                    )}
+                                                    menuTrigger={() =>
+                                                        menuTriggers.current.get(
+                                                            release.id,
+                                                        ) ?? null
+                                                    }
+                                                    moveError={
+                                                        moveErrors[release.id]
+                                                    }
+                                                    onMove={() =>
+                                                        setMoving(release)
+                                                    }
+                                                    onMoveError={(message) =>
+                                                        setMoveErrors(
+                                                            (current) => ({
+                                                                ...current,
+                                                                [release.id]:
+                                                                    message,
+                                                            }),
+                                                        )
+                                                    }
+                                                />
+                                            ))}
+                                        </ReleaseGroupSection>
+                                    );
+                                })}
+                            </div>
+                        </FormatSelectorPanel>
+                    </>
+                )}
+            </FormatSelector>
             {busy && (
                 <p className='search-status' role='status'>
                     Loading releases...
