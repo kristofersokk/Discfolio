@@ -24,6 +24,11 @@ import {
     type WishedAlbum,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
+import {
+    BrowseCardSkeletons,
+    LoadingStatusText,
+    SavedStatusSkeleton,
+} from '@/app/browse-card-skeleton';
 import { Button } from '@/components/ui/button';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
@@ -461,6 +466,32 @@ export function ArtistDiscography({ id }: { id: string }) {
             merged.set(album.id, album);
     const albums = sortDiscography([...merged.values()], sort);
     const visibleAlbums = filterDiscography(albums, filter);
+    const savedPending = library.pending || wishlist.pending;
+    const statusText = error
+        ? `Discography incomplete. The last request failed. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`
+        : data.complete && eligibilityChecking
+          ? 'Catalog complete. Checking saved album eligibility...'
+          : data.complete && eligibilityError
+            ? 'Catalog complete. Saved album eligibility could not be verified.'
+            : data.complete
+              ? albums.length
+                  ? 'Discography complete.'
+                  : savedPending
+                    ? 'Discography complete. Checking saved albums...'
+                    : library.error || wishlist.error
+                      ? 'No catalog albums found. Saved albums could not be verified.'
+                      : 'No albums found.'
+              : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`;
+    const loadingCatalog = !data.complete && !error;
+    // Loading messages are announced but not shown; results and failures are.
+    const statusLoading =
+        loadingCatalog ||
+        (data.complete && !error && eligibilityChecking) ||
+        (data.complete &&
+            !error &&
+            !eligibilityError &&
+            !albums.length &&
+            savedPending);
 
     function refreshDiscography() {
         const current = cache.get(id) ?? data;
@@ -577,21 +608,11 @@ export function ArtistDiscography({ id }: { id: string }) {
             )}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
-                {error
-                    ? `Discography incomplete. The last request failed. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`
-                    : data.complete && eligibilityChecking
-                      ? 'Catalog complete. Checking saved album eligibility...'
-                      : data.complete && eligibilityError
-                        ? 'Catalog complete. Saved album eligibility could not be verified.'
-                        : data.complete
-                          ? albums.length
-                              ? 'Discography complete.'
-                              : library.pending || wishlist.pending
-                                ? 'Discography complete. Checking saved albums...'
-                                : library.error || wishlist.error
-                                  ? 'No catalog albums found. Saved albums could not be verified.'
-                                  : 'No albums found.'
-                          : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`}
+                {statusLoading ? (
+                    <LoadingStatusText>{statusText}</LoadingStatusText>
+                ) : (
+                    statusText
+                )}
             </p>
             <div className='discography-controls'>
                 <label className='search-field'>
@@ -660,9 +681,13 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </button>
                 </div>
             )}
-            {(library.pending || wishlist.pending) && (
-                <p aria-live='polite'>Checking saved album status...</p>
-            )}
+            <p className='sr-only' aria-live='polite'>
+                {savedPending
+                    ? 'Checking saved album status...'
+                    : library.error || wishlist.error
+                      ? ''
+                      : 'Saved album status checked.'}
+            </p>
             {(library.error || wishlist.error) && (
                 <div role='alert'>
                     {library.error && <p>{library.error}</p>}
@@ -676,11 +701,12 @@ export function ArtistDiscography({ id }: { id: string }) {
                     </button>
                 </div>
             )}
-            {visibleAlbums.length > 0 && (
+            {(visibleAlbums.length > 0 || loadingCatalog) && (
                 <ul
                     ref={listRef}
                     className='results browse-results'
                     aria-label='Discography'
+                    aria-busy={loadingCatalog}
                 >
                     {visibleAlbums.map((album) => (
                         <li key={album.id}>
@@ -766,11 +792,18 @@ export function ArtistDiscography({ id }: { id: string }) {
                                                 Saved-only
                                             </span>
                                         )}
+                                    {savedPending && <SavedStatusSkeleton />}
                                 </span>
                             </div>
                         </li>
                     ))}
                 </ul>
+            )}
+            {loadingCatalog && (
+                <BrowseCardSkeletons
+                    count={visibleAlbums.length ? 3 : 6}
+                    continued={visibleAlbums.length > 0}
+                />
             )}
             {visibleAlbums.length === 0 && filter.trim() && (
                 <p>No albums match this filter.</p>

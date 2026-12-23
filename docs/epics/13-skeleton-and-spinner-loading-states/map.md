@@ -20,6 +20,10 @@
   a pending `Button` ignores a second press until it has rendered. Text
   buttons that start an asynchronous action use `pending` by default; the
   exceptions are in the conventions.
+- [04](./issues/04-skeletons-for-discography-and-search-results.md#answer):
+  result card skeletons live in `src/app/browse-card-skeleton.tsx`, outside
+  the animated results list; loading status text is hidden but announced,
+  with a Skeleton line in its place.
 
 ## Issue order
 
@@ -30,3 +34,4 @@
 | [03: Skeletons for the Releases list, Editions area and Release picker](./issues/03-skeletons-for-releases-list-editions-and-release-picker.md)                 | 01         | ready-for-agent |
 | [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | ready-for-agent |
 | [05: Guard double presses and use pending buttons widely](./issues/05-guard-double-presses-and-use-pending-buttons-widely.md)                                   | 01         | resolved        |
+| [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | resolved        |
