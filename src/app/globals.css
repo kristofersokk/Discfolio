@@ -1402,3 +1402,14 @@ h2 {
 .compact-dialog .dialog-actions {
     margin-top: 1.5rem;
 }
+
+/* PROTOTYPE (throwaway) 12/04 */
+.proto-actions{display:flex;gap:.4rem;margin-left:auto}
+.proto-tag{border-radius:999px;font-size:.75rem;font-weight:700;padding:.1rem .6rem}
+.proto-tag-owned{background:color-mix(in oklab,#2fb86a 28%,transparent);color:#7de3a8}
+.proto-tag-wanted{background:color-mix(in oklab,#e0a526 28%,transparent);color:#f2c660}
+.proto-text-button{background:color-mix(in oklab,var(--color-foreground) 12%,transparent);border:0;border-radius:.5rem;color:inherit;cursor:pointer;font:inherit;font-size:.85rem;padding:.35rem .7rem}
+.proto-icon-button{align-items:center;background:color-mix(in oklab,var(--color-foreground) 10%,transparent);border:0;border-radius:999px;color:inherit;cursor:pointer;display:flex;height:2.1rem;justify-content:center;width:2.1rem}
+.proto-icon-button[aria-pressed='true']{background:var(--color-brand);color:#000}
+.release-row[data-proto='b'][data-owned='owned']{background:color-mix(in oklab,#2fb86a 14%,transparent)}
+.release-row[data-proto='b'][data-owned='wanted']{background:color-mix(in oklab,#e0a526 14%,transparent)}
