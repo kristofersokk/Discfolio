@@ -107,6 +107,15 @@ quality.
   than two parallel ones.
 - Start a fresh conversation for each new epic, and hand over through the
   epic docs instead of a long chat history.
+- Run `/mattpocock-skills:retro` on the session at these points, and at no
+  others. The agent asks the user to run it, since only the user can:
+    - after an epic is merged into `main`, before the next epic starts or the
+      conversation is cleared;
+    - after a session with a surprise: a flaky or wrongly failing test, a
+      wrong edit or merge, a long search for a file or fact, or an agent that
+      went off course;
+    - after the first run of a new workflow, such as the first design round
+      or the first parallel work.
 
 ## TypeScript and Next.js
 
