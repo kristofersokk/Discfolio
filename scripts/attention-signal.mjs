@@ -7,14 +7,33 @@
 // - Notification (permission prompts) and PreToolUse on AskUserQuestion:
 //   always signal.
 //
-// Set CLAUDE_ATTENTION_SIGNAL=off to turn it off. Never fails the hook.
+// Alert mode is off by default: `npm run alerts -- on` turns it on for the
+// current chat and `npm run alerts -- off` turns it off. The SessionStart hook
+// (`--reset`) turns it off whenever a chat starts or is cleared. Set
+// CLAUDE_ATTENTION_SIGNAL=off to block it entirely. Never fails the hook.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { platform } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const flag = join(here, '..', '.scratch', 'alert-mode-on');
+
+function setAlertMode(on) {
+    if (on) {
+        mkdirSync(dirname(flag), { recursive: true });
+        writeFileSync(flag, `${new Date().toISOString()}\n`);
+    } else {
+        rmSync(flag, { force: true });
+    }
+}
 
 export function neededFromYou(text) {
     const lines = text.split(/\r?\n/);
@@ -112,7 +131,18 @@ function signal(reason) {
 }
 
 async function main() {
+    const [command] = process.argv.slice(2);
+    if (command === 'on' || command === 'off') {
+        setAlertMode(command === 'on');
+        console.log(`Alert mode is ${command}.`);
+        return;
+    }
+    if (command === '--reset') {
+        setAlertMode(false);
+        return;
+    }
     if (process.env.CLAUDE_ATTENTION_SIGNAL === 'off') return;
+    if (!existsSync(flag) && command !== '--test') return;
     let raw = '';
     for await (const chunk of process.stdin) raw += chunk;
     const input = raw.trim() ? JSON.parse(raw) : {};

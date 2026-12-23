@@ -51,6 +51,18 @@
                     }
                 ]
             }
+        ],
+        "SessionStart": [
+            {
+                "matcher": "startup|clear",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\" --reset",
+                        "timeout": 10
+                    }
+                ]
+            }
         ]
     }
 }

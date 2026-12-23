@@ -136,13 +136,17 @@ quality.
   or instruction). When nothing is needed, that section says "Nothing right
   now." Background detail goes under Done or Next, never under Needed from
   you.
-- `scripts/attention-signal.mjs` runs as a Claude Code hook (see
-  `.claude/settings.json`). When a turn ends with something under Needed from
-  you, when a permission prompt opens, or when the agent asks a question, it
-  shows a signal that can be seen from across the room: on Windows a
+- Alert mode: `scripts/attention-signal.mjs` runs as a Claude Code hook (see
+  `.claude/settings.json`). While alert mode is on, a turn that ends with
+  something under Needed from you, a permission prompt, or a question from the
+  agent shows a signal that can be seen from across the room: on Windows a
   full-screen amber window with large text, closed by a click or a key; on
-  macOS and Linux a desktop notification. Set `CLAUDE_ATTENTION_SIGNAL=off`
-  to turn it off.
+  macOS and Linux a desktop notification.
+- Alert mode is off by default, and every new or cleared chat starts with it
+  off. At the start of an epic implementation the agent asks the user whether
+  to turn it on, and runs `npm run alerts -- on` if they say yes;
+  `npm run alerts -- off` turns it off. `CLAUDE_ATTENTION_SIGNAL=off` blocks it
+  entirely.
 
 ## TypeScript and Next.js
 
