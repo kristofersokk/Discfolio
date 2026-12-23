@@ -116,31 +116,7 @@ function ProtoTag({ state }: { state: ProtoState }) {
   );
 }
 
-function ProtoActions({ proto, state, onAdd }: { proto: string; state: ProtoState; onAdd: (kind: ProtoState) => void }) {
-  if (proto === "a2") {
-    return (
-      <span className="proto-actions proto-actions-a2">
-        <button
-          type="button"
-          className="proto-state-button proto-state-library"
-          aria-pressed={state === "owned"}
-          onClick={() => state !== "owned" && onAdd("owned")}
-        >
-          <ProtoIcon kind="library" />
-          Library
-        </button>
-        <button
-          type="button"
-          className="proto-state-button proto-state-wishlist"
-          aria-pressed={state === "wanted"}
-          onClick={() => state !== "wanted" && onAdd("wanted")}
-        >
-          <ProtoIcon kind="wishlist" />
-          Wishlist
-        </button>
-      </span>
-    );
-  }
+function ProtoActions({ proto, state }: { proto: string; state: ProtoState }) {
   if (proto === "a") {
     return (
       <span className="proto-actions">
@@ -212,7 +188,6 @@ export function CatalogReleases({
 }) {
   const notify = useToasts();
   const [proto, setProto] = useState("");
-  const [protoAdded, setProtoAdded] = useState<Record<string, ProtoState>>({});
   useEffect(() => {
     setProto(new URLSearchParams(window.location.search).get("proto") ?? "");
   }, []);
@@ -469,9 +444,10 @@ export function CatalogReleases({
                       }
                     >
                       {group.releases.map((release, rowIndex) => {
-                        const pState =
-                          protoAdded[release.id] ??
-                          protoState(rowIndex, groups.indexOf(group));
+                        const pState = protoState(
+                          rowIndex,
+                          groups.indexOf(group),
+                        );
                         const details = releaseCardDetails(release);
                         const date = dates.get(release.id);
                         return (
@@ -490,17 +466,8 @@ export function CatalogReleases({
                               <div className="release-row-heading">
                                 <h4>{release.title}</h4>
                                 {proto === "a" && <ProtoTag state={pState} />}
-                                {proto === "a2" && pState && (
-                                  <span
-                                    className={`proto-mini proto-mini-${pState}`}
-                                    role="img"
-                                    aria-label={pState === "owned" ? "In Library" : "In Wishlist"}
-                                  >
-                                    <ProtoIcon kind={pState === "owned" ? "library" : "wishlist"} />
-                                  </span>
-                                )}
-                                {(proto === "a" || proto === "b" || proto === "a2") && (
-                                  <ProtoActions proto={proto} state={pState} onAdd={(kind) => setProtoAdded((c) => ({ ...c, [release.id]: kind }))} />
+                                {(proto === "a" || proto === "b") && (
+                                  <ProtoActions proto={proto} state={pState} />
                                 )}
                                 <CatalogSourceMenu
                                   triggerRef={menuTriggerRef(release.id)}
@@ -572,12 +539,12 @@ export function CatalogReleases({
                                       : []
                                   }
                                 >
-                                  {(proto === "a" || proto === "a2") && pState !== "owned" && (
+                                  {proto === "a" && pState !== "owned" && (
                                     <Menu.Item className="collection-menu-item proto-menu-item">
                                       Add to Library
                                     </Menu.Item>
                                   )}
-                                  {(proto === "a" || proto === "a2") && pState === null && (
+                                  {proto === "a" && pState === null && (
                                     <Menu.Item className="collection-menu-item proto-menu-item">
                                       Add to Wishlist
                                     </Menu.Item>
