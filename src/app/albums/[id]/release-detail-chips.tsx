@@ -81,8 +81,11 @@ const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
 export function ReleaseDetailChips({
     release,
     leading,
+    hideUnknown = false,
 }: {
     release: CatalogRelease;
+    /** Leaves out the muted dashed chips for details the catalog does not know. */
+    hideUnknown?: boolean;
     /** A chip shown before the details, such as the Release's Edition. */
     leading?: ReactNode;
 }) {
@@ -92,27 +95,29 @@ export function ReleaseDetailChips({
             aria-label='Release details'
         >
             {leading}
-            {releaseDetailChips(release).map(({ kind, label, known }) => (
-                <li
-                    key={`${kind}-${label}`}
-                    title={known ? undefined : label}
-                    className={
-                        known
-                            ? 'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm text-foreground'
-                            : 'inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-0.5 text-sm text-muted-foreground italic'
-                    }
-                >
-                    {icons[kind]}
-                    {known ? (
-                        label
-                    ) : (
-                        <>
-                            <span aria-hidden='true'>Unknown</span>
-                            <span className='sr-only'>{label}</span>
-                        </>
-                    )}
-                </li>
-            ))}
+            {releaseDetailChips(release)
+                .filter(({ known }) => known || !hideUnknown)
+                .map(({ kind, label, known }) => (
+                    <li
+                        key={`${kind}-${label}`}
+                        title={known ? undefined : label}
+                        className={
+                            known
+                                ? 'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm text-foreground'
+                                : 'inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-0.5 text-sm text-muted-foreground italic'
+                        }
+                    >
+                        {icons[kind]}
+                        {known ? (
+                            label
+                        ) : (
+                            <>
+                                <span aria-hidden='true'>Unknown</span>
+                                <span className='sr-only'>{label}</span>
+                            </>
+                        )}
+                    </li>
+                ))}
         </ul>
     );
 }
