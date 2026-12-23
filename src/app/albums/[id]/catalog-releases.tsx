@@ -33,6 +33,12 @@ import {
 } from '@/library/metadata';
 import { ReleaseArtwork } from './release-artwork';
 import { ReleaseGroupSection } from './release-group';
+import {
+    ReleaseCollectionButtons,
+    ReleaseCollectionMarks,
+    ReleaseCollectionMenuItems,
+} from './release-collection-actions';
+import { useReleaseCollection } from './release-collection-context';
 import { MoveReleaseDialog, ReleaseMoveMenuItems } from './edition-corrections';
 import {
     ReleaseDetailChips,
@@ -106,6 +112,7 @@ export function CatalogReleases({
     onBusyChange: (busy: boolean) => void;
 }) {
     const notify = useToasts();
+    const collection = useReleaseCollection();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [attempt, setAttempt] = useState(0);
     const [busy, setBusy] = useState(true);
@@ -420,6 +427,16 @@ export function CatalogReleases({
                                                                         release.title
                                                                     }
                                                                 </h4>
+                                                                <ReleaseCollectionMarks
+                                                                    release={
+                                                                        release
+                                                                    }
+                                                                />
+                                                                <ReleaseCollectionButtons
+                                                                    release={
+                                                                        release
+                                                                    }
+                                                                />
                                                                 <CatalogSourceMenu
                                                                     triggerRef={menuTriggerRef(
                                                                         release.id,
@@ -519,6 +536,17 @@ export function CatalogReleases({
                                                                             : []
                                                                     }
                                                                 >
+                                                                    <ReleaseCollectionMenuItems
+                                                                        release={
+                                                                            release
+                                                                        }
+                                                                        trigger={() =>
+                                                                            menuTriggers.current.get(
+                                                                                release.id,
+                                                                            ) ??
+                                                                            null
+                                                                        }
+                                                                    />
                                                                     <ReleaseMoveMenuItems
                                                                         releaseId={
                                                                             release.id
@@ -589,6 +617,19 @@ export function CatalogReleases({
                                                                     release
                                                                 }
                                                             />
+                                                            {collection.errors[
+                                                                release.id
+                                                            ] && (
+                                                                <p role='alert'>
+                                                                    {
+                                                                        collection
+                                                                            .errors[
+                                                                            release
+                                                                                .id
+                                                                        ]
+                                                                    }
+                                                                </p>
+                                                            )}
                                                             {moveErrors[
                                                                 release.id
                                                             ] && (

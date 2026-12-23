@@ -25,6 +25,11 @@
   headers are disclosure buttons. Its grouping, date and badge rules live in
   `src/library/release-groups.ts`; see
   [03's Answer](./issues/03-build-the-grouped-releases-list.md#answer).
+- Release rows act on the exact Release (A2, from five rounds): on desktop,
+  always-visible "Library" and "Wishlist" buttons, green or gold when on;
+  on phones, display-only title icons and Add or Remove items in the ⋯ menu.
+  Adding is one click; removing Copies is always a step in the collection
+  dialog. See [04's Answer](./issues/04-act-on-releases-from-their-rows.md#answer).
 
 ## Issue order
 
@@ -33,8 +38,7 @@
 | [01: Share the format selector with the Library and Wishlist, and require UI review](./issues/01-share-the-format-selector-with-library-and-wishlist.md) | None       | resolved        |
 | [02: Prototype Releases list variants for the user to choose from](./issues/02-prototype-releases-list-variants.md)                                      | 01         | resolved        |
 | [03: Build the Releases list grouped by Edition](./issues/03-build-the-grouped-releases-list.md)                                                         | 02         | resolved        |
-| [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | claimed         |
+| [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | resolved        |
 | [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage    |
 | [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |
 | [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | ready-for-agent |
-| [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage    |

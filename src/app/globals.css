@@ -1227,8 +1227,91 @@ h2 {
     font-size: 0.75rem;
     padding: 0.35rem 0.5rem;
 }
+/* A Release row's Library and Wishlist buttons: neutral when off, filled
+   green or gold when the exact Release is in that list. */
+.release-collection-buttons {
+    display: flex;
+    flex: none;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+.release-collection-button {
+    background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+    border: 0;
+    border-radius: 0.5rem;
+    color: var(--color-foreground);
+    font-size: 0.85rem;
+    height: 2.1rem;
+    /* The pending Button keeps the Spinner's space, which pads the sides. */
+    padding-inline: 0.1rem;
+}
+.release-collection-button:hover {
+    background: color-mix(in oklab, var(--color-foreground) 18%, transparent);
+}
+.release-collection-button .button-pending-content,
+.release-collection-button .button-pending-content > span:last-child {
+    align-items: center;
+    display: flex;
+    gap: 0.4rem;
+}
+.release-collection-button[aria-pressed='true'].release-collection-library {
+    background: #2fb86a;
+    color: #04210f;
+}
+.release-collection-button[aria-pressed='true'].release-collection-wishlist {
+    background: #e0a526;
+    color: #2a1c00;
+}
+.release-collection-button[aria-pressed='true'].release-collection-library:hover {
+    background: #45c87c;
+}
+.release-collection-button[aria-pressed='true'].release-collection-wishlist:hover {
+    background: #ecb53e;
+}
+/* Trims the label to its capitals, so centring it in the button puts the
+   capitals' middle on the icon's drawn centre. */
+.release-collection-label {
+    display: block;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+}
+.release-collection-button svg {
+    display: block;
+}
+.release-collection-marks {
+    display: none;
+}
 @media (max-width: 30rem) {
     /* The Edition panels run to the screen edges on phones. */
+    .release-collection-buttons {
+        display: none;
+    }
+    /* Display-only marks beside the title, centred on its first line. */
+    .release-collection-marks {
+        align-items: center;
+        align-self: flex-start;
+        display: inline-flex;
+        flex: none;
+        font-size: 1.05rem;
+        gap: 0.35rem;
+        height: 1lh;
+        margin-right: auto;
+        margin-top: 0.1rem;
+    }
+    .release-collection-mark {
+        display: inline-flex;
+    }
+    .release-collection-mark svg {
+        height: 1rem;
+        width: 1rem;
+    }
+    .release-collection-mark.release-collection-library {
+        color: #7de3a8;
+    }
+    .release-collection-mark.release-collection-wishlist {
+        color: #f2c660;
+    }
+
     .release-group,
     .release-group-header {
         border-radius: 0;
@@ -1401,4 +1484,59 @@ h2 {
 }
 .compact-dialog .dialog-actions {
     margin-top: 1.5rem;
+}
+/* Spinner and pending Button, as in epic 13 (integration/13-loading-states). */
+.spinner {
+    align-items: center;
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 1em;
+    justify-content: space-between;
+    width: 1.25em;
+}
+.spinner > span {
+    animation: spinner-dot 900ms ease-in-out infinite;
+    background: currentColor;
+    border-radius: 999px;
+    height: 0.3em;
+    width: 0.3em;
+}
+.spinner > span:nth-child(2) {
+    animation-delay: 150ms;
+}
+.spinner > span:nth-child(3) {
+    animation-delay: 300ms;
+}
+@keyframes spinner-dot {
+    0%,
+    80%,
+    100% {
+        opacity: 0.3;
+        transform: translateY(0);
+    }
+    40% {
+        opacity: 1;
+        transform: translateY(-0.18em);
+    }
+}
+/* A button with a pending state keeps the Spinner's space when idle, and
+   centres its label by shifting it over half that space. */
+.button-pending-content {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4em;
+}
+[data-slot='button']:not([data-pending]) > .button-pending-content {
+    transform: translateX(-0.825em);
+}
+[data-slot='button']:not([data-pending]) .spinner {
+    visibility: hidden;
+}
+[data-slot='button']:not([data-pending]) .spinner > span {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .spinner > span {
+        animation: none;
+    }
 }
