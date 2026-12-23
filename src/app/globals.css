@@ -1435,3 +1435,4 @@ h2 {
 .proto-state-button span{position:relative;top:.5px}
 
 .proto-sr{border:0;clip:rect(0 0 0 0);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px}
+.proto-state-button svg{width:16px;height:16px}
