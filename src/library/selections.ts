@@ -18,6 +18,7 @@ import {
     ownedFormats,
     unknownEditionName,
     type editionSelectionsChangeSchema,
+    type releaseCollectionChangeSchema,
     type scopedCollectionRemovalSchema,
     type OwnedFormat,
 } from './schemas.ts';
@@ -288,20 +289,116 @@ function selectedEdition(
     return edition;
 }
 
+/** The saved Album, saved now from its details if this is its first entry. */
+async function savedAlbum(
+    em: EntityManager,
+    albumId: string,
+    details: Change['album'],
+): Promise<InferEntity<typeof AlbumEntity>> {
+    const albums = em.getRepository(AlbumEntity);
+    let album = await albums.findOne({ id: albumId });
+    if (!album && details?.id === albumId) {
+        album = albums.create(newSavedAlbumData(details));
+        em.persist(album);
+    }
+    if (!album)
+        throw new LibraryError(
+            'Album details are unavailable. Reload and retry.',
+            409,
+        );
+    return album;
+}
+
+/**
+ * Refuses a wish for an exact Release that is in the Library: a Release is
+ * never both owned and wanted.
+ */
+async function refuseOwnedWish(
+    em: EntityManager,
+    albumId: string,
+    releaseId: string,
+) {
+    const copies = await em
+        .getRepository(CopyEntity)
+        .count({ album: albumId, release: releaseId });
+    if (copies)
+        throw new LibraryError('This Release is already in your Library.', 409);
+}
+
+/**
+ * Applies a Release row's change to one exact Release. It names only that
+ * Release, so a row whose view of the other selections is out of date can
+ * never replace or delete them.
+ */
+export async function changeReleaseCollection(
+    albumId: string,
+    change: z.infer<typeof releaseCollectionChangeSchema>,
+) {
+    await withDatabase((orm) =>
+        orm.em.fork().transactional(async (em) => {
+            const release = await em
+                .getRepository(CatalogReleaseEntity)
+                .findOne({ id: change.releaseId, album: albumId });
+            if (!release)
+                throw new LibraryError(
+                    'This Release is not in this Album. Reload and try again.',
+                    409,
+                );
+            const wishes = await em
+                .getRepository(WishlistSelectionEntity)
+                .find({ album: albumId, release: change.releaseId });
+            if (change.action === 'remove') {
+                for (const wish of wishes) em.remove(wish);
+                await em.flush();
+                return;
+            }
+            const edition = release.edition;
+            if (!edition)
+                throw new LibraryError(
+                    'Choose an Edition for this Release first.',
+                    409,
+                );
+            const album = await savedAlbum(em, albumId, change.album);
+            const dateAdded = new Date().toISOString();
+            if (change.list === 'library') {
+                const copies = await em
+                    .getRepository(CopyEntity)
+                    .count({ album: albumId, release: change.releaseId });
+                if (!copies) {
+                    // Adding an exact Release to the Library removes its
+                    // exact wish; a wish for the whole Edition is kept.
+                    for (const wish of wishes) em.remove(wish);
+                    em.create(CopyEntity, {
+                        id: randomUUID(),
+                        album,
+                        edition,
+                        release,
+                        format: null,
+                        dateAdded,
+                    });
+                }
+            } else {
+                await refuseOwnedWish(em, albumId, change.releaseId);
+                if (!wishes.length)
+                    em.create(WishlistSelectionEntity, {
+                        id: randomUUID(),
+                        album,
+                        edition,
+                        release,
+                        formats: [],
+                        dateAdded,
+                    });
+            }
+            await em.flush();
+        }),
+    );
+    return listEditionSelections(albumId);
+}
+
 export async function saveEditionSelections(albumId: string, change: Change) {
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const albums = em.getRepository(AlbumEntity);
-            let album = await albums.findOne({ id: albumId });
-            if (!album && change.album?.id === albumId) {
-                album = albums.create(newSavedAlbumData(change.album));
-                em.persist(album);
-            }
-            if (!album)
-                throw new LibraryError(
-                    'Album details are unavailable. Reload and retry.',
-                    409,
-                );
+            const album = await savedAlbum(em, albumId, change.album);
 
             const editions = await em
                 .getRepository(EditionEntity)
@@ -382,6 +479,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                         const wish = await em
                             .getRepository(WishlistSelectionEntity)
                             .findOne({ album: albumId, release: releaseId });
+                        if (!wish)
+                            await refuseOwnedWish(em, albumId, releaseId);
                         if (!wish)
                             em.create(WishlistSelectionEntity, {
                                 id: randomUUID(),

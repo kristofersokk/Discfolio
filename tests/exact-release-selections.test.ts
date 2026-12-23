@@ -180,7 +180,17 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 },
             ],
         );
-        assert.equal((await save('wishlist', null)).status, 200);
+        // Owned Releases cannot be wished for; wishes saved before that rule
+        // remain, as these do.
+        assert.equal((await save('wishlist', null)).status, 409);
+        for (const [wishId, releaseId] of [
+            ['00000000-0000-4000-8000-000000000007', multi],
+            ['00000000-0000-4000-8000-000000000008', unknown],
+        ])
+            await db.execute(
+                "insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, '[]')",
+                [wishId, id, standard, releaseId],
+            );
         assert.equal((await save('library', ['cd'])).status, 200);
         const both = await (
             await GET(new Request('http://localhost'), context)
