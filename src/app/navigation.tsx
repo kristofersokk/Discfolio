@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { LibraryIcon, WishlistIcon } from './collection-icons';
 import {
     readLibrary,
     readLibraryResponse,
@@ -32,6 +33,8 @@ const initialCounts: Record<CollectionList, CountState> = {
 };
 
 function NavigationIcon({ icon }: { icon: (typeof links)[number]['icon'] }) {
+    if (icon === 'library') return <LibraryIcon />;
+    if (icon === 'wishlist') return <WishlistIcon />;
     return (
         <svg
             aria-hidden='true'
@@ -42,19 +45,8 @@ function NavigationIcon({ icon }: { icon: (typeof links)[number]['icon'] }) {
             strokeLinecap='round'
             strokeLinejoin='round'
         >
-            {icon === 'library' ? (
-                <>
-                    <path d='M4 4v16M8 4v16M12 5l4-1 4 15-4 1z' />
-                    <path d='M4 7h4M4 17h4' />
-                </>
-            ) : icon === 'wishlist' ? (
-                <path d='M20.5 8.5c0 4-5.3 7.8-8.5 10-3.2-2.2-8.5-6-8.5-10a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2Z' />
-            ) : (
-                <>
-                    <circle cx='10.5' cy='10.5' r='6.5' />
-                    <path d='m15.5 15.5 4.5 4.5' />
-                </>
-            )}
+            <circle cx='10.5' cy='10.5' r='6.5' />
+            <path d='m15.5 15.5 4.5 4.5' />
         </svg>
     );
 }

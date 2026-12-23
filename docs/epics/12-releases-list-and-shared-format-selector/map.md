@@ -30,6 +30,9 @@
   on phones, display-only title icons and Add or Remove items in the ⋯ menu.
   Adding is one click; removing Copies is always a step in the collection
   dialog. See [04's Answer](./issues/04-act-on-releases-from-their-rows.md#answer).
+- The Library (records) and Wishlist (heart) icons are the shared `LibraryIcon`
+  and `WishlistIcon`; disc icons remain only for physical discs. See
+  [07's Answer](./issues/07-share-the-library-and-wishlist-icons.md#answer).
 
 ## Issue order
 
@@ -41,4 +44,4 @@
 | [04: Act on Releases from their rows](./issues/04-act-on-releases-from-their-rows.md)                                                                    | 03         | resolved     |
 | [05: Remove nested thin borders elsewhere in the app](./issues/05-remove-nested-thin-borders-elsewhere.md)                                               | None       | needs-triage |
 | [06: Show which Releases the collector moved](./issues/06-show-which-releases-the-collector-moved.md)                                                    | 02         | needs-triage |
-| [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | claimed      |
+| [07: Share the Library and Wishlist icons](./issues/07-share-the-library-and-wishlist-icons.md)                                                          | 04         | resolved     |

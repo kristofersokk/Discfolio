@@ -4,6 +4,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
 import type { Album } from '@/catalog/musicbrainz';
 import {
     unknownEditionName,
@@ -485,34 +486,11 @@ export function EditionSelections({
                         : open(next, edition?.editionId)
                 }
             >
-                <svg
-                    className={`collection-icon collection-icon-${next}`}
-                    viewBox='0 0 24 24'
-                    aria-hidden='true'
-                    focusable='false'
-                >
-                    {next === 'library' ? (
-                        <>
-                            <circle
-                                className='collection-icon-shape'
-                                cx='12'
-                                cy='12'
-                                r='8.5'
-                            />
-                            <circle
-                                className='collection-icon-center'
-                                cx='12'
-                                cy='12'
-                                r='2'
-                            />
-                        </>
-                    ) : (
-                        <path
-                            className='collection-icon-shape'
-                            d='M20.8 4.7a5.4 5.4 0 0 0-7.6 0L12 5.9l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.5 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z'
-                        />
-                    )}
-                </svg>
+                {next === 'library' ? (
+                    <LibraryIcon className='collection-icon' />
+                ) : (
+                    <WishlistIcon className='collection-icon' filled={active} />
+                )}
                 {hero && (
                     <span className='collection-action-tooltip' aria-hidden>
                         {active ? 'Remove from' : 'Add to'} {label}

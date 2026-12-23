@@ -693,24 +693,6 @@ h2 {
     height: 1.35rem;
     width: 1.35rem;
 }
-.collection-icon-shape {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
-}
-.collection-icon-button[aria-pressed='true'] .collection-icon-shape {
-    fill: currentColor;
-}
-.collection-icon-center {
-    fill: currentColor;
-    stroke: currentColor;
-}
-.collection-icon-button[aria-pressed='true'] .collection-icon-center {
-    fill: var(--color-surface);
-    stroke: var(--color-surface);
-}
 .collection-action-tooltip {
     background: var(--color-foreground);
     border-radius: 0.35rem;
@@ -1000,13 +982,11 @@ h2 {
     .edition-cards .edition-actions {
         grid-column: 2;
     }
-    /* The name and Formats line start where the Library icon's circle
-       does: half the button's spare width, plus the circle's inset in its
-       24-unit icon (radius 8.5 and half of the 1.8 stroke). */
+    /* The name and Formats line start where the Library icon's first bar
+       does: half the button's spare width, plus the bar's inset in its
+       24-unit icon (x 4, less half of the 2 stroke). */
     .edition-cards .edition-card-text {
-        padding-left: calc(
-            (2.75rem - 1.35rem) / 2 + 1.35rem * (12 - 8.5 - 0.9) / 24
-        );
+        padding-left: calc((2.75rem - 1.35rem) / 2 + 1.35rem * (4 - 1) / 24);
         min-width: 0;
         overflow-wrap: anywhere;
         padding-top: 0.6rem;
