@@ -11,6 +11,10 @@
   the user. `Button` `pending` keeps the label and width. A Retry that brings
   back its loading region needs no Spinner. 02–04 use `Skeleton` from
   `src/components/ui/skeleton.tsx`.
+- [04](./issues/04-skeletons-for-discography-and-search-results.md#answer):
+  result card skeletons live in `src/app/browse-card-skeleton.tsx`, outside
+  the animated results list; loading status text is hidden but announced,
+  with a Skeleton line in its place.
 
 ## Issue order
 
@@ -19,4 +23,4 @@
 | [01: Skeleton and Spinner components, and pending buttons](./issues/01-skeleton-spinner-and-pending-buttons.md)                                                 | None       | resolved        |
 | [02: Skeletons for the Library, Wishlist, navigation counts, album hero and artwork](./issues/02-skeletons-for-collection-navigation-album-hero-and-artwork.md) | 01         | ready-for-agent |
 | [03: Skeletons for the Releases list, Editions area and Release picker](./issues/03-skeletons-for-releases-list-editions-and-release-picker.md)                 | 01         | ready-for-agent |
-| [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | claimed         |
+| [04: Skeletons for the discography and search results](./issues/04-skeletons-for-discography-and-search-results.md)                                             | 01         | resolved        |
