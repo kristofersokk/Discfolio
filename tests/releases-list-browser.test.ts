@@ -193,11 +193,10 @@ test(
                 'true',
             );
             await page.keyboard.press('Tab');
+            // The first Release's first control is its Library button.
             assert.equal(
-                await page.evaluate(() =>
-                    document.activeElement?.getAttribute('aria-label'),
-                ),
-                'Release actions for No Jacket Required',
+                await page.evaluate(() => document.activeElement?.textContent),
+                'Library',
             );
             assert.equal(
                 await page.evaluate(

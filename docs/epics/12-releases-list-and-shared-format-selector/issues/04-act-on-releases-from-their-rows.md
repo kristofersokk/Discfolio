@@ -88,6 +88,8 @@ outlined screenshots at 1280 and 390 px wide, all in
   adding from the row with its Spinner; an on button opening the dialog at
   the Release; the phone menu items, direct wish removal and the dialog for
   Library removal; and moving a Release keeping its membership.
+- Existing browser tests now expect the phone menu's Library and Wishlist
+  items, and Tab from a group header reaching the first row's Library button.
 - Review screenshots in demo mode, outlined:
   [desktop](../screenshots/12-04/12-04-final-desktop.png),
   [desktop close-up](../screenshots/12-04/12-04-final-desktop-zoom.png),

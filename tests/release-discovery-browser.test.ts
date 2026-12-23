@@ -741,7 +741,14 @@ test(
             );
             assert.deepEqual(
                 await newestMenu.getByRole('menuitem').allTextContents(),
-                ['Move to Edition…', 'View metadata', 'View in MusicBrainz'],
+                [
+                    // Phones put the Library and Wishlist actions in the menu.
+                    'Add to Library',
+                    'Add to Wishlist',
+                    'Move to Edition…',
+                    'View metadata',
+                    'View in MusicBrainz',
+                ],
             );
             await newestMenu
                 .getByRole('menuitem', { name: 'View metadata' })
