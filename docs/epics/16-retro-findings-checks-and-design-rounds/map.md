@@ -7,13 +7,15 @@
 
 ## Issue order
 
-| Ticket                                                                                                  | Blocked by | Status          |
-| ------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Run fast checks first](./issues/01-run-fast-checks-first.md)                                       | None       | ready-for-agent |
-| [02: Check windowsHide on spawns](./issues/02-check-windowshide-on-spawns.md)                           | None       | ready-for-agent |
-| [03: Guard the main folder branch](./issues/03-guard-the-main-folder-branch.md)                         | None       | ready-for-agent |
-| [04: Fix the flaky releases-loading test](./issues/04-fix-the-flaky-releases-loading-test.md)           | None       | ready-for-agent |
-| [05: Keep shared components in design rounds](./issues/05-keep-shared-components-in-design-rounds.md)   | None       | ready-for-agent |
-| [06: Hand long design rounds to a fresh agent](./issues/06-hand-long-design-rounds-to-a-fresh-agent.md) | None       | ready-for-agent |
-| [07: Named screenshot recipes](./issues/07-named-screenshot-recipes.md)                                 | None       | ready-for-agent |
-| [08: Remove old demo temp folders](./issues/08-remove-old-demo-temp-folders.md)                         | None       | ready-for-agent |
+| Ticket                                                                                                              | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Run fast checks first](./issues/01-run-fast-checks-first.md)                                                   | None       | ready-for-agent |
+| [02: Check windowsHide on spawns](./issues/02-check-windowshide-on-spawns.md)                                       | None       | ready-for-agent |
+| [03: Guard the main folder branch](./issues/03-guard-the-main-folder-branch.md)                                     | None       | ready-for-agent |
+| [04: Fix the flaky releases-loading test](./issues/04-fix-the-flaky-releases-loading-test.md)                       | None       | ready-for-agent |
+| [05: Keep shared components in design rounds](./issues/05-keep-shared-components-in-design-rounds.md)               | None       | ready-for-agent |
+| [06: Hand long design rounds to a fresh agent](./issues/06-hand-long-design-rounds-to-a-fresh-agent.md)             | None       | ready-for-agent |
+| [07: Named screenshot recipes](./issues/07-named-screenshot-recipes.md)                                             | None       | ready-for-agent |
+| [08: Remove old demo temp folders](./issues/08-remove-old-demo-temp-folders.md)                                     | None       | ready-for-agent |
+| [09: Return from the shot command when it starts the demo](./issues/09-return-from-shot-when-it-starts-the-demo.md) | None       | ready-for-agent |
+| [10: Hide the Next.js dev indicator in screenshots](./issues/10-hide-the-dev-indicator-in-screenshots.md)           | None       | ready-for-agent |

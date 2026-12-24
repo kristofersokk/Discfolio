@@ -25,6 +25,8 @@ call into a conventions line, one ticket per finding.
 6. As the user, I want long design rounds handed to a fresh agent, so that they stay within usage limits.
 7. As a developer, I want named screenshot recipes in the repo, so that each design round reuses the steps that open a view.
 8. As a developer, I want old demo temp folders removed, so that they do not pile up.
+9. As a developer, I want `npm run shot` to return after its screenshots even when it had to start the demo, so that agents do not wait on a hung command.
+10. As the user, I want screenshots without the Next.js dev indicator, so that it does not cover the UI being reviewed.
 
 ## Implementation Decisions
 
@@ -44,3 +46,5 @@ call into a conventions line, one ticket per finding.
 ## Further Notes
 
 The findings come from the retro run on 2026-12-24.
+
+Tickets 09 and 10 come from the UI walkthrough on 2026-12-25 (findings F22 and F23), added by the grilling session that day.

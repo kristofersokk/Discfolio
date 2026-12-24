@@ -1,0 +1,16 @@
+# 22: Visual consistency pass — issue map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope.
+- 04 waits for 01 and 02 because they change the Artist page; 05 waits for 02 because both change the Releases list header.
+
+## Issue order
+
+| Ticket                                                                                  | Blocked by | Status          |
+| --------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Use one back link](./issues/01-use-one-back-link.md)                               | None       | ready-for-agent |
+| [02: Use one filter field](./issues/02-use-one-filter-field.md)                         | None       | ready-for-agent |
+| [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)   | None       | ready-for-agent |
+| [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md) | 01, 02     | ready-for-agent |
+| [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)   | 02         | ready-for-agent |
