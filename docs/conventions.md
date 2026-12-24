@@ -125,9 +125,15 @@ quality.
   [User flows and visual clarity](#user-flows-and-visual-clarity)), the agent
   that takes the screenshots checks them; the coordinating agent views only
   the ones it presents.
+- After about five rounds of one design round, the coordinating agent starts
+  a fresh prototype agent and hands over the current variant, the shot
+  command that shows it and the decisions so far, instead of resuming the
+  long-running one.
 - Review code once per epic, not per ticket: when the epic's tickets are
   done, one combined Standards and Spec reviewer reviews the whole epic,
   rather than two parallel ones.
+  The reviewer also checks the built CSS for overrides of shared
+  components' look, which only a design round the user approved may change.
 - When a review fix changes what the user sees, such as layout, wording or
   an icon, the coordinating agent runs a design round with two options (see
   [User flows and visual clarity](#user-flows-and-visual-clarity)) before
@@ -282,7 +288,11 @@ These conventions apply when the planned integration is implemented.
   change is built for real:
     1. Prototype two candidates in demo mode as throwaway code, using demo
        data, or hard-coded mock data where the real data does not exist yet.
-       Skip tests, checks and code review while prototyping. Prototype small
+       Skip tests, checks and code review while prototyping. Prototypes reuse
+       shared components, such as `FormatSelector`, `ReleaseArtwork` and the
+       Release row pieces, in their existing look; changing a shared
+       component's look is a design question of its own, shown to the user
+       as a candidate. Prototype small
        visual variants, such as an icon, colour or spacing, by injecting
        them into the running demo page (for example a style or DOM change
        made through Playwright) instead of editing source.

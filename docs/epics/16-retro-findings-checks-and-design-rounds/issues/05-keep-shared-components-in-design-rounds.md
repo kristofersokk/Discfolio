@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The conventions have the rule and the review rule.
+- [x] The conventions have the rule and the review rule.
+
+## Answer
+
+The design-round rule in `docs/conventions.md` (User flows and visual clarity, step 1) now says prototypes reuse shared components in their existing look and that changing that look is a design question for the user. The once-per-epic review rule (Agent workflow and token use) now has the reviewer check built CSS for overrides of shared components.
