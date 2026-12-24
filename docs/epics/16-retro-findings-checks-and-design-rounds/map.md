@@ -19,3 +19,4 @@
 | [08: Remove old demo temp folders](./issues/08-remove-old-demo-temp-folders.md)                                     | None       | ready-for-agent |
 | [09: Return from the shot command when it starts the demo](./issues/09-return-from-shot-when-it-starts-the-demo.md) | None       | ready-for-agent |
 | [10: Hide the Next.js dev indicator in screenshots](./issues/10-hide-the-dev-indicator-in-screenshots.md)           | None       | ready-for-agent |
+| [11: Select chip icons without the svg tag](./issues/11-select-chip-icons-without-the-svg-tag.md)                   | None       | ready-for-agent |

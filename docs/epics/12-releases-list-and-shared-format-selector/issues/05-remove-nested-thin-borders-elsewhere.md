@@ -20,3 +20,7 @@ them.
       list them here with a cropped screenshot each.
 - [ ] Decide with the user how to remove the pattern in each place, through
       prototype design rounds, and split the work into tickets where needed.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [23/01](../../23-ui-follow-ups/issues/01-remove-nested-thin-borders.md), which resolves this issue.

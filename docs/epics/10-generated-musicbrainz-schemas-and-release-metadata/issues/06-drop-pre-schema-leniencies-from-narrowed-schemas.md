@@ -24,3 +24,7 @@ and MusicBrainz do not:
       `zMbid`, and whether the Release-level classification is still needed.
 - [ ] Drop the leniencies that are not needed, with the fixtures and tests
       updated to match.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/03](../../24-catalog-and-edition-correctness/issues/03-use-strict-mbids-and-drop-release-level-types.md), which resolves this issue.

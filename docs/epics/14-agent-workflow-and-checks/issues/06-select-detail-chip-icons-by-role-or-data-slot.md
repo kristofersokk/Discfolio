@@ -9,3 +9,7 @@
 **Status:** needs-triage
 
 - [ ] No browser test selects chip icons by the `svg` tag.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [16/11](../../16-retro-findings-checks-and-design-rounds/issues/11-select-chip-icons-without-the-svg-tag.md), which resolves this issue.

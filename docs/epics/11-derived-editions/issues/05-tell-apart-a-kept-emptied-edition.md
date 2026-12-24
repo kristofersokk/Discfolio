@@ -33,3 +33,7 @@ kind. Two cases remain:
 - [ ] Decide whether a whole-Edition Copy or wish should keep its Edition's
       kind when the Standard tracklist changes, or whether the collector is
       told that it moved.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/08](../../24-catalog-and-edition-correctness/issues/08-move-whole-edition-copies-with-their-kind.md), which resolves this issue.

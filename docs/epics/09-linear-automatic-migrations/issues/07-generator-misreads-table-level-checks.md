@@ -21,3 +21,7 @@ generator's `TABLE_CHECKS` keeps checks through table rebuilds.
       baseline and declare them on the entities, which MikroORM reads
       correctly, and drop `TABLE_CHECKS`; or document how to regenerate the
       snapshot.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/01](../../24-catalog-and-edition-correctness/issues/01-name-the-table-checks-on-the-entities.md), which resolves this issue.

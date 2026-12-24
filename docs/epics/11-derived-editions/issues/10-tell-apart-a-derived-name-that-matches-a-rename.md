@@ -19,3 +19,7 @@ example "Deluxe edition" made before MusicBrainz lists a Deluxe Release.
       apart, for example by the derived rules (track count, country, date)
       or by marking the renamed one, and where the collector is told. Cover
       collector-made Edition names too.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/10](../../24-catalog-and-edition-correctness/issues/10-tell-derived-names-apart-from-collector-names.md), which resolves this issue.

@@ -1,0 +1,22 @@
+# 24: Catalog and Edition correctness — issue map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope.
+- 02 waits for 01 because both change the baseline; 05 waits for 02 because it may add a migration; 06 waits for 03 because both change `src/catalog/musicbrainz.ts`; 07 to 11 all change derivation and run in order.
+
+## Issue order
+
+| Ticket                                                                                                            | Blocked by | Status          |
+| ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | ready-for-agent |
+| [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | ready-for-agent |
+| [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | ready-for-agent |
+| [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | ready-for-agent |
+| [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | ready-for-agent |
+| [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)               | 03         | ready-for-agent |
+| [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md) | None       | ready-for-agent |
+| [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)         | 07         | ready-for-agent |
+| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                       | 08         | ready-for-agent |
+| [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md) | 09         | ready-for-agent |
+| [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                 | 10         | ready-for-agent |

@@ -1,0 +1,12 @@
+# 11: Select chip icons without the svg tag
+
+**Type:** implementation
+
+**What to build:** The fix from [14/06](../../14-agent-workflow-and-checks/issues/06-select-detail-chip-icons-by-role-or-data-slot.md): `tests/release-discovery-browser.test.ts` (~656, ~690) counts `svg` elements inside detail chips. Switch to a role, an accessible name or a `data-slot` hook, as the conventions' selector rule says. Resolve 14/06 with this ticket.
+
+**Blocked by:** None
+
+**Status:** ready-for-agent
+
+- [ ] No browser test selects chip icons by the `svg` tag.
+- [ ] 14/06 is resolved.

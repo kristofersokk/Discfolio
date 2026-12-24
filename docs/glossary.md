@@ -72,6 +72,12 @@ Release can have several.
 An owned physical or digital instance of an **Edition**, optionally identified
 as a specific **Release**.
 
+**Whole-Edition Copy** (or **wish**):
+A **Copy** or wish that names no **Release**. One for a **Standard edition** or
+an **Unknown edition** means that kind of Edition of its **Album**, so it
+follows the kind to whichever Edition holds it now. A Copy or wish that names
+a **Release** stays with that Release's Edition.
+
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never
 both owned and wanted: adding it to the Library removes the **Wishlist**'s wish

@@ -15,8 +15,12 @@ Found while building [01](./01-generate-zod-schemas-from-musicbrainz-openapi.md)
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** wontfix
 
 - [ ] When a release of `@hey-api/openapi-ts` supports TypeScript 7 or has
       fixed dependencies, upgrade it, drop the workaround that is no longer
       needed, and regenerate the schemas.
+
+## Answer
+
+Won't fix for now: `@hey-api/openapi-ts` has no release after 0.99.0 (checked 2026-12-25). Drop the workarounds at the next upgrade; the script and `package.json` comments explain them.

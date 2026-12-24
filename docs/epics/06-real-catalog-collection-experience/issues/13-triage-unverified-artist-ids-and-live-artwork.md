@@ -8,7 +8,7 @@ demo cannot verify live release artwork without inventing image data.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** wontfix
 
 ## Findings to triage
 
@@ -21,3 +21,7 @@ demo cannot verify live release artwork without inventing image data.
 - Because artwork is not mirrored and no live verification step exists in the
   demo workflow, the project cannot yet claim verified live cover-art
   availability for representative releases.
+
+## Answer
+
+Won't fix: live artwork in the demo is covered by [17: Demo cover art and demo page](../../17-demo-cover-art-and-demo-page/spec.md). Verifying the demo fixtures' Artist IDs matters only to the demo and is not worth a ticket.

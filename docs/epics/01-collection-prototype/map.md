@@ -38,7 +38,7 @@
 16. [Investigate browser rate-limit timing](./issues/16-investigate-browser-rate-timing.md) - resolved
 17. [Optimize large artist discography discovery](./issues/17-optimize-artist-discography-discovery.md) - resolved
 18. [Preserve saved album eligibility evidence](./issues/18-preserve-saved-album-eligibility-evidence.md) - resolved
-19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - needs-triage
-20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - needs-triage
+19. [Spot-check collection workflows with a screen reader](./issues/19-spot-check-screen-reader-workflows.md) - wontfix
+20. [Screen-reader check for optional wishlist removal](./issues/20-screen-reader-check-wishlist-removal.md) - wontfix
 21. [Investigate generated cache table rebuilds](./issues/21-investigate-generated-cache-table-rebuilds.md) - resolved
 22. [Make search results and album cards clickable](./issues/22-make-result-and-album-cards-clickable.md) - resolved

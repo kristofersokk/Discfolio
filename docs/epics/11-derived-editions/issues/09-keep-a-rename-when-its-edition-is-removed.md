@@ -17,3 +17,7 @@ a new Edition gets the derived name and the collector's name is lost.
       keeping a renamed Edition while it is empty, or by storing renames
       by the Releases or tracklist they belong to, or whether losing it is
       acceptable.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/09](../../24-catalog-and-edition-correctness/issues/09-keep-a-renamed-edition-while-empty.md), which resolves this issue.

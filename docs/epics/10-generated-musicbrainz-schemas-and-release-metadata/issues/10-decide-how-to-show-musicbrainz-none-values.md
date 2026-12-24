@@ -35,3 +35,5 @@ data.
   MusicBrainz Packaging is "None" show a "None" Packaging chip, which reads
   like missing data next to the dashed "Unknown" chip. The demo's No Jacket
   Required and Utgard digital Releases show it.
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/05](../../24-catalog-and-edition-correctness/issues/05-show-musicbrainz-none-values.md), which resolves this issue.

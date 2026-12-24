@@ -22,3 +22,7 @@ _THIS MUSIC MAY CONTAIN HOPE._ was 93 KB.
       include recordings.
 - [ ] Raise the budget for this request, lower the page size, or keep both,
       based on the measurement.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/04](../../24-catalog-and-edition-correctness/issues/04-measure-the-release-browse.md), which resolves this issue.

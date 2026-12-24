@@ -16,3 +16,7 @@ the discovery page, refresh or correction answers 500.
 - [ ] Decide how to remove only unreferenced Editions safely, for example
       with a delete that checks for references in the same statement, or
       by retrying on a constraint failure.
+
+## Comments
+
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/07](../../24-catalog-and-edition-correctness/issues/07-remove-unreferenced-editions-in-one-statement.md), which resolves this issue.

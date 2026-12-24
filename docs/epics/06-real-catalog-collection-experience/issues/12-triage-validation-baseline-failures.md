@@ -8,7 +8,7 @@ future ticket validation can rely on clean defaults.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** wontfix
 
 ## Findings to triage
 
@@ -26,3 +26,7 @@ future ticket validation can rely on clean defaults.
   `src/catalog/artist-image.ts`,
   `tests/artist-image-view.test.ts`,
   `tests/artist-image.test.ts`.
+
+## Answer
+
+Won't fix: obsolete. These failures predate epic 14; every epic since has resolved only with a clean `npm run check`.
