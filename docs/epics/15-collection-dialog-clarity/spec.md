@@ -1,6 +1,6 @@
 # 15: Collection dialog clarity
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
