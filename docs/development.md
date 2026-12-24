@@ -46,7 +46,9 @@ Once the server is ready, the demo records its URL and process ID in
 `npm run demo` while a recorded demo is still running prints that demo's URL
 instead of starting a second one. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
-process is already gone (and then removes the stale record).
+process is already gone (and then removes the stale record). On start, the
+demo also removes `discfolio-demo-*` temporary folders older than a day, left
+by demos that crashed.
 
 `npm run shot` takes cropped, outlined screenshots of the demo for design
 rounds and UI reviews:
