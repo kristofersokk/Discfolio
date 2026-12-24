@@ -48,6 +48,13 @@ import { CatalogSourceMenu, MetadataDialog } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
+import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
+import { ReleaseArtwork } from './release-artwork';
+import {
+    ReleaseDetailChips,
+    ReleaseDetailsLine,
+    ReleaseDisambiguation,
+} from './release-detail-chips';
 import {
     collectionListLabels,
     releaseCollectionState,
@@ -181,6 +188,7 @@ export function EditionSelections({
     const [removedReleaseIds, setRemovedReleaseIds] = useState<string[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
+    const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const [rowPending, setRowPending] =
         useState<ReleaseCollection['pending']>(null);
@@ -337,6 +345,17 @@ export function EditionSelections({
         list === 'wishlist' &&
         savedReleases.library.includes(releaseId) &&
         !savedReleases.wishlist.includes(releaseId);
+
+    /** The date each Release shows: its year, or month and year when Releases of its Edition share the year. */
+    const releaseDates = new Map<string, string>();
+    for (const edition of new Set(releases.map((r) => r.editionId)))
+        for (const [id, label] of releaseDateLabels(
+            releases.filter((release) => release.editionId === edition),
+        ))
+            releaseDates.set(id, label);
+    const copyCount = (releaseId: string) =>
+        releaseCopyCounts.find((entry) => entry.releaseId === releaseId)
+            ?.count ?? 0;
 
     /**
      * Saves a change a Release row made to one exact Release. It names only
@@ -1212,7 +1231,7 @@ export function EditionSelections({
                         <Dialog.Title>
                             {list && collectionListLabels[list]} Editions
                         </Dialog.Title>
-                        <Dialog.Description>
+                        <Dialog.Description className='sr-only'>
                             Select Editions and save your choices.
                         </Dialog.Description>
                         <form
@@ -1221,7 +1240,7 @@ export function EditionSelections({
                             onSubmit={save}
                         >
                             {list === 'library' && (
-                                <p className='muted'>
+                                <p className='sr-only'>
                                     Digital means owned or downloaded music, not
                                     streaming access alone.
                                 </p>
@@ -1248,9 +1267,11 @@ export function EditionSelections({
                                     }
                                 >
                                     <legend>
-                                        <label>
+                                        <label className='edition-switch'>
+                                            <span>{item.name}</span>
                                             <input
                                                 type='checkbox'
+                                                role='switch'
                                                 checked={item.selected}
                                                 onChange={(event) =>
                                                     setDraft((current) =>
@@ -1267,19 +1288,20 @@ export function EditionSelections({
                                                         ),
                                                     )
                                                 }
-                                            />{' '}
-                                            {item.name}
+                                            />
                                         </label>
                                     </legend>
-                                    <EditionFormatLine
-                                        formats={
-                                            editions.find(
-                                                (edition) =>
-                                                    edition.id ===
-                                                    item.editionId,
-                                            )?.formats ?? []
-                                        }
-                                    />
+                                    <div className='sr-only'>
+                                        <EditionFormatLine
+                                            formats={
+                                                editions.find(
+                                                    (edition) =>
+                                                        edition.id ===
+                                                        item.editionId,
+                                                )?.formats ?? []
+                                            }
+                                        />
+                                    </div>
                                     {list === 'library' &&
                                         (editions.find(
                                             (edition) =>
@@ -1342,7 +1364,7 @@ export function EditionSelections({
                                                                 Wishlist
                                                             </label>
                                                         )}
-                                                    <p>
+                                                    <p className='sr-only'>
                                                         {list === 'library'
                                                             ? 'Unspecified Release: choose at least one owned format, or choose exact Releases below.'
                                                             : 'Unspecified Release: desired formats (leave empty for any format), or choose exact Releases below.'}
@@ -1415,6 +1437,17 @@ export function EditionSelections({
                                                     item.exactRelease !==
                                                         null || undefined
                                                 }
+                                                onToggle={(event) => {
+                                                    const open =
+                                                        event.currentTarget
+                                                            .open;
+                                                    setOpenPickers(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [index]: open,
+                                                        }),
+                                                    );
+                                                }}
                                             >
                                                 <summary>
                                                     Choose exact Releases
@@ -1516,8 +1549,113 @@ export function EditionSelections({
                                                                                     release.id
                                                                                 }
                                                                             >
-                                                                                <label>
+                                                                                <div className='release-pick'>
+                                                                                    {(openPickers[
+                                                                                        index
+                                                                                    ] ??
+                                                                                    item.exactRelease !==
+                                                                                        null) ? (
+                                                                                        <ReleaseArtwork
+                                                                                            releaseId={
+                                                                                                release.id
+                                                                                            }
+                                                                                            title={
+                                                                                                release.title
+                                                                                            }
+                                                                                        />
+                                                                                    ) : (
+                                                                                        <div />
+                                                                                    )}
+                                                                                    <div className='release-pick-text'>
+                                                                                        <h3
+                                                                                            id={`release-pick-${index}-${release.id}-title`}
+                                                                                        >
+                                                                                            {
+                                                                                                release.title
+                                                                                            }
+                                                                                        </h3>
+                                                                                        <ReleaseDisambiguation
+                                                                                            disambiguation={releaseBadge(
+                                                                                                release,
+                                                                                                {
+                                                                                                    name: item.name,
+                                                                                                },
+                                                                                            )}
+                                                                                        />
+                                                                                        <p
+                                                                                            className='release-pick-status'
+                                                                                            id={`release-pick-${index}-${release.id}-note`}
+                                                                                        >
+                                                                                            {savedReleases[
+                                                                                                list ??
+                                                                                                    'library'
+                                                                                            ].includes(
+                                                                                                release.id,
+                                                                                            ) && (
+                                                                                                <span>
+                                                                                                    Already
+                                                                                                    saved
+                                                                                                </span>
+                                                                                            )}
+                                                                                            {ownedNotWished(
+                                                                                                release.id,
+                                                                                            ) && (
+                                                                                                <span>
+                                                                                                    Already
+                                                                                                    in
+                                                                                                    your
+                                                                                                    Library
+                                                                                                </span>
+                                                                                            )}
+                                                                                            {list ===
+                                                                                                'library' &&
+                                                                                                copyCount(
+                                                                                                    release.id,
+                                                                                                ) >
+                                                                                                    1 && (
+                                                                                                    <span>
+                                                                                                        {copyCount(
+                                                                                                            release.id,
+                                                                                                        )}{' '}
+                                                                                                        Copies
+                                                                                                        saved
+                                                                                                    </span>
+                                                                                                )}
+                                                                                        </p>
+                                                                                        <ReleaseDetailsLine
+                                                                                            release={
+                                                                                                release
+                                                                                            }
+                                                                                            date={releaseDates.get(
+                                                                                                release.id,
+                                                                                            )}
+                                                                                            id={`release-pick-${index}-${release.id}-details`}
+                                                                                        />
+                                                                                        <span
+                                                                                            className='sr-only'
+                                                                                            id={`release-pick-${index}-${release.id}-formats`}
+                                                                                        >
+                                                                                            {release
+                                                                                                .formats
+                                                                                                .length >
+                                                                                            0
+                                                                                                ? `${release.formats.length > 1 ? 'Formats' : 'Format'}: ${release.formats
+                                                                                                      .map(
+                                                                                                          (
+                                                                                                              format,
+                                                                                                          ) =>
+                                                                                                              formatLabels[
+                                                                                                                  format
+                                                                                                              ],
+                                                                                                      )
+                                                                                                      .join(
+                                                                                                          ', ',
+                                                                                                      )}`
+                                                                                                : 'Unknown format'}
+                                                                                        </span>
+                                                                                    </div>
                                                                                     <input
+                                                                                        aria-labelledby={`release-pick-${index}-${release.id}-title release-pick-${index}-${release.id}-formats release-pick-${index}-${release.id}-note release-pick-${index}-${release.id}-details`}
                                                                                         type='checkbox'
                                                                                         disabled={ownedNotWished(
                                                                                             release.id,
@@ -1642,56 +1780,14 @@ export function EditionSelections({
                                                                                                     ),
                                                                                             );
                                                                                         }}
-                                                                                    />{' '}
-                                                                                    {
-                                                                                        release.title
-                                                                                    }{' '}
-                                                                                    —{' '}
-                                                                                    {release.date ??
-                                                                                        'Unknown date'}{' '}
-                                                                                    —{' '}
-                                                                                    {release
-                                                                                        .formats
-                                                                                        .length
-                                                                                        ? release.formats
-                                                                                              .map(
-                                                                                                  (
-                                                                                                      format,
-                                                                                                  ) =>
-                                                                                                      formatLabels[
-                                                                                                          format
-                                                                                                      ],
-                                                                                              )
-                                                                                              .join(
-                                                                                                  ', ',
-                                                                                              )
-                                                                                        : 'Unknown format'}
-                                                                                    {savedReleases[
-                                                                                        list ??
-                                                                                            'library'
-                                                                                    ].includes(
-                                                                                        release.id,
-                                                                                    )
-                                                                                        ? ' — already saved'
-                                                                                        : ''}
-                                                                                    {ownedNotWished(
-                                                                                        release.id,
-                                                                                    ) &&
-                                                                                        ' — already in your Library'}
-                                                                                    {list ===
-                                                                                        'library' &&
-                                                                                        (releaseCopyCounts.find(
-                                                                                            (
-                                                                                                entry,
-                                                                                            ) =>
-                                                                                                entry.releaseId ===
-                                                                                                release.id,
-                                                                                        )
-                                                                                            ?.count ??
-                                                                                            0) >
-                                                                                            1 &&
-                                                                                        ` — ${releaseCopyCounts.find((entry) => entry.releaseId === release.id)?.count} Copies saved`}
-                                                                                </label>
+                                                                                    />
+                                                                                    <ReleaseDetailChips
+                                                                                        release={
+                                                                                            release
+                                                                                        }
+                                                                                        hideUnknown
+                                                                                    />
+                                                                                </div>
                                                                                 {list ===
                                                                                     'library' &&
                                                                                     savedReleases.wishlist.includes(

@@ -1427,15 +1427,81 @@ h2 {
 .search-field + .button {
     margin-top: 0.75rem;
 }
+/* The collection dialog. Each Edition is a borderless tinted card: its name
+   with a switch, its owned formats as plain checkboxes, and one darker inset
+   block for its exact Releases. The legend floats so it stays a plain block
+   that the card's other children clear. */
+.collection-form fieldset {
+    background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+    border: 0;
+    border-radius: 0.75rem;
+    margin: 0 0 1rem;
+    /* A fieldset keeps min-content width otherwise, and grows to the tabs. */
+    min-inline-size: 0;
+    padding: 1rem;
+}
 .collection-form legend {
-    font-size: 1.25rem;
+    float: left;
+    font-size: 1.1rem;
     font-weight: 600;
+    margin-bottom: 0.5rem;
+    padding: 0;
+    width: 100%;
+}
+.collection-form fieldset > :not(legend) {
+    clear: both;
+}
+.collection-form fieldset > p {
+    color: var(--color-muted-foreground);
+    font-size: 0.9rem;
+    margin: 0.5rem 0;
+}
+.edition-switch {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+}
+/* A native checkbox drawn as a switch, so it keeps its keyboard and form
+   behaviour. */
+.edition-switch input {
+    appearance: none;
+    background:
+        radial-gradient(
+                circle at 0.8rem 50%,
+                var(--color-foreground) 0.6rem,
+                transparent 0.62rem
+            )
+            no-repeat,
+        color-mix(in srgb, var(--color-foreground) 22%, transparent);
+    border-radius: 999px;
+    cursor: pointer;
+    flex: none;
+    height: 1.55rem;
+    margin: 0;
+    transition: background-color 0.15s;
+    width: 2.75rem;
+}
+.edition-switch input:checked {
+    background:
+        radial-gradient(
+                circle at calc(100% - 0.8rem) 50%,
+                var(--color-background) 0.6rem,
+                transparent 0.62rem
+            )
+            no-repeat,
+        var(--color-brand);
+}
+.edition-switch input:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
 }
 .format-options {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem 1.5rem;
-    margin: 1rem 0;
+    gap: 0.5rem 1.25rem;
+    margin: 0;
 }
 .format-options label {
     align-items: center;
@@ -1448,22 +1514,132 @@ h2 {
     width: 1.2rem;
 }
 .release-picker {
-    margin: 1rem 0;
+    --release-picker-padding: 0.85rem;
+    background: color-mix(in srgb, var(--color-background) 45%, transparent);
+    border-radius: 0.6rem;
+    margin: 1rem 0 0;
+    padding: 0.75rem var(--release-picker-padding);
 }
 .release-picker summary {
+    color: var(--color-muted-foreground);
     cursor: pointer;
+    font-size: 0.9rem;
     font-weight: 600;
 }
-/* A fieldset keeps min-content width otherwise, and grows to the tabs. */
-.collection-form fieldset {
-    min-inline-size: 0;
-}
+/* The Releases list's segmented selector, trimmed to the block's width. */
 .release-picker .segmented-tabs-list {
-    margin: 0.75rem 0;
+    margin-block: 0.75rem;
+    max-width: 100%;
 }
 .release-picker-panel {
     display: grid;
-    gap: 0.5rem;
+    gap: 0;
+}
+.release-picker-panel > div {
+    padding: 0.6rem 0;
+}
+.release-picker-panel > div + div {
+    border-top: 1px solid
+        color-mix(in srgb, var(--color-foreground) 10%, transparent);
+}
+/* An exact Release: a square cover, its title and details, and a checkbox at
+   the right edge level with the title; the chips run below from the left. */
+.release-pick {
+    align-items: start;
+    column-gap: 0.65rem;
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    min-width: 0;
+    padding: 0.7rem 0;
+    row-gap: 0.7rem;
+}
+.release-pick
+    > :is(
+        img,
+        .release-artwork-placeholder,
+        .release-artwork-error,
+        .release-artwork-loading
+    ) {
+    flex: none;
+    grid-column: 1;
+    grid-row: 1;
+    height: 4rem;
+    line-height: 1.2;
+    min-width: 4rem;
+    object-fit: cover;
+    width: 4rem;
+}
+.release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+    background: var(--color-background);
+    font-size: 0.65rem;
+    overflow: auto;
+    padding: 0.25rem;
+}
+.release-pick-text {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.release-pick-text > * {
+    margin: 0 0 0.2rem;
+}
+.release-pick h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+    margin: 0 0 0.2rem;
+}
+.release-pick-status:empty {
+    display: none;
+}
+.release-pick-status span {
+    color: var(--color-muted-foreground);
+    font-size: 0.85rem;
+    margin-inline-end: 0.6rem;
+}
+.release-pick time {
+    white-space: nowrap;
+}
+.release-pick > input {
+    accent-color: var(--color-brand);
+    grid-column: 3;
+    grid-row: 1;
+    height: 1.4rem;
+    margin: 0;
+    width: 1.4rem;
+}
+.release-pick > ul {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+}
+@media (max-width: 47.99rem) {
+    .release-picker {
+        --release-picker-padding: 0.6rem;
+    }
+    .release-pick {
+        column-gap: 0.75rem;
+        grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
+    }
+    .release-pick
+        > :is(
+            img,
+            .release-artwork-placeholder,
+            .release-artwork-error,
+            .release-artwork-loading
+        ) {
+        height: 3rem;
+        max-width: 3rem;
+        min-width: 3rem;
+        width: 3rem;
+    }
+    .release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+        font-size: 0.625rem;
+        padding: 0.15rem;
+    }
+    .release-pick-text .muted {
+        font-size: 0.85rem;
+    }
 }
 @media (min-width: 48rem) {
     .collection-browse-controls {
@@ -1793,22 +1969,49 @@ h2 {
 }
 .release-picker-skeleton {
     display: grid;
-    gap: 0.5rem;
-    margin: 0.75rem 0;
 }
 .release-picker-skeleton-row {
-    align-items: center;
-    display: flex;
+    align-items: start;
+    column-gap: 0.65rem;
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) 1.4rem;
+    padding: 0.7rem 0;
+    row-gap: 0.7rem;
+}
+.release-picker-skeleton-cover {
+    height: 4rem;
+    width: 4rem;
+}
+.release-picker-skeleton-text {
+    display: grid;
     gap: 0.4rem;
+}
+.release-picker-skeleton-title {
+    height: 1rem;
+    width: 70%;
+}
+.release-picker-skeleton-line {
+    height: 0.85rem;
+    width: 45%;
 }
 .release-picker-skeleton-box {
     border-radius: 0.25rem;
-    flex: none;
-    height: 1.2rem;
-    width: 1.2rem;
+    height: 1.4rem;
+    width: 1.4rem;
 }
-.release-picker-skeleton-label {
-    height: 1rem;
-    max-width: 24rem;
-    width: 75%;
+.release-picker-skeleton-chips {
+    grid-column: 1 / -1;
+    height: 1.6rem;
+    max-width: 18rem;
+    width: 70%;
+}
+@media (max-width: 47.99rem) {
+    .release-picker-skeleton-row {
+        column-gap: 0.75rem;
+        grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
+    }
+    .release-picker-skeleton-cover {
+        height: 3rem;
+        width: 3rem;
+    }
 }

@@ -171,7 +171,7 @@ test(
             });
             await dialog.waitFor();
             const ownedChoice = dialog.getByRole('checkbox', {
-                name: new RegExp(`${ownedDate} .* already saved`, 'u'),
+                name: /Already saved.*1985$/u,
             });
             await ownedChoice.waitFor();
             assert.equal(await ownedChoice.isChecked(), true);
@@ -336,7 +336,7 @@ test(
             });
             await dialog.waitFor();
             const digitalChoice = dialog.getByRole('checkbox', {
-                name: new RegExp(`— ${digitalDate} —`, 'u'),
+                name: /(January )?2011$/u,
             });
             await digitalChoice.check();
             assert.equal(

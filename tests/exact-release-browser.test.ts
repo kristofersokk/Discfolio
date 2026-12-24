@@ -638,9 +638,16 @@ test(
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            await standard.getByLabel(/Valid date/).waitFor();
+            await standard
+                .getByRole('checkbox', { name: /^Valid date/ })
+                .waitFor();
+            await standard
+                .getByRole('checkbox', {
+                    name: /^Multi format.*CD, Vinyl\/LP/u,
+                })
+                .waitFor();
             const releaseLabels = await standard
-                .locator('details label')
+                .getByRole('heading', { level: 3 })
                 .allTextContents();
             assert.ok(
                 releaseLabels.findIndex((text) => text.includes('Valid date')) <
@@ -656,10 +663,12 @@ test(
                         text.includes('Z invalid year'),
                     ),
             );
-            await standard.getByLabel(/Multi format/).check();
+            await standard
+                .getByRole('checkbox', { name: /^Multi format/ })
+                .check();
             await standard
                 .getByRole('checkbox', {
-                    name: /Unknown format — Unknown date/,
+                    name: /^Unknown format/,
                 })
                 .check();
             assert.equal(await standard.getByText('Deluxe only').count(), 0);
@@ -685,7 +694,7 @@ test(
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
             const ownedChoice = standard.getByRole('checkbox', {
-                name: /Unknown format — Unknown date.* — already in your Library/u,
+                name: /^Unknown format.*Already in your Library/u,
             });
             assert.equal(await ownedChoice.isDisabled(), true);
             page.once('dialog', (prompt) => prompt.accept());
@@ -726,11 +735,11 @@ test(
             assert.equal(await standard.getByText(/Multi format/).count(), 0);
             await standard
                 .getByRole('checkbox', {
-                    name: /Unknown format — Unknown date/,
+                    name: /^Unknown format/,
                 })
                 .check();
             await standard
-                .getByRole('checkbox', { name: /^Valid date —/u })
+                .getByRole('checkbox', { name: /^Valid date/u })
                 .check();
             await standard.getByRole('tab', { name: 'Unknown' }).focus();
             await page.keyboard.press('ArrowRight');
@@ -741,10 +750,14 @@ test(
                 'true',
             );
             await standard.getByRole('tab', { name: 'CD' }).click();
-            await standard.getByLabel(/Multi format/).check();
+            await standard
+                .getByRole('checkbox', { name: /^Multi format/ })
+                .check();
             await standard.getByRole('tab', { name: 'Vinyl/LP' }).click();
             assert.equal(
-                await standard.getByLabel(/Multi format/).isChecked(),
+                await standard
+                    .getByRole('checkbox', { name: /^Multi format/ })
+                    .isChecked(),
                 true,
             );
             await standard.getByRole('tab', { name: 'Unknown' }).click();
@@ -752,7 +765,7 @@ test(
             assert.equal(
                 await standard
                     .getByRole('checkbox', {
-                        name: /Unknown format — Unknown date/,
+                        name: /^Unknown format/,
                     })
                     .isChecked(),
                 true,
@@ -767,12 +780,59 @@ test(
             await deluxe
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            await deluxe.getByLabel(/Deluxe only/).check();
+            await deluxe
+                .getByRole('checkbox', { name: /^Deluxe only/ })
+                .check();
             assert.equal(await deluxe.getByText(/Multi format/).count(), 0);
             // Each Release belongs to exactly one derived Edition.
             assert.equal(
-                await deluxe.getByText(/Unknown format — Unknown date/).count(),
+                await deluxe
+                    .getByText('Unknown format', { exact: true })
+                    .count(),
                 0,
+            );
+            // Each Edition's choices sit in a group named for the Edition:
+            // its own switch, owned formats and exact Release filter.
+            for (const name of ['Standard edition', 'Unknown edition']) {
+                const group = dialog.getByRole('group', { name, exact: true });
+                assert.equal(
+                    await group.getByRole('switch', { name }).isChecked(),
+                    true,
+                );
+                assert.equal(
+                    await group
+                        .getByRole('checkbox', { name: 'CD', exact: true })
+                        .count(),
+                    1,
+                );
+                assert.equal(
+                    await group.getByRole('tab', { name: 'All' }).count(),
+                    1,
+                );
+            }
+            // The switch toggles its Edition.
+            const standardSwitch = standard.getByRole('switch', {
+                name: 'Standard edition',
+            });
+            await standardSwitch.uncheck();
+            assert.equal(await standardSwitch.isChecked(), false);
+            await standardSwitch.check();
+            assert.equal(await standardSwitch.isChecked(), true);
+            // On a phone, as this test's viewport is, the dialog stays inside
+            // the screen.
+            assert.deepEqual(
+                await page.evaluate(() => {
+                    const popup = document.querySelector('[role="dialog"]');
+                    return {
+                        page:
+                            document.documentElement.scrollWidth <=
+                            document.documentElement.clientWidth,
+                        dialog:
+                            popup !== null &&
+                            popup.scrollWidth <= popup.clientWidth,
+                    };
+                }),
+                { page: true, dialog: true },
             );
             await dialog
                 .getByRole('button', { name: 'Save selections' })
@@ -877,7 +937,9 @@ test(
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            await standard.getByLabel(/Multi format —/).uncheck();
+            await standard
+                .getByRole('checkbox', { name: /^Multi format/ })
+                .uncheck();
             page.once('dialog', async (prompt) => {
                 assert.match(prompt.message(), /all.*Copies/i);
                 await prompt.accept();
@@ -916,7 +978,7 @@ test(
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
             await standard
-                .getByLabel(/Unknown format — Unknown date/)
+                .getByRole('checkbox', { name: /^Unknown format/ })
                 .uncheck();
             page.once('dialog', (prompt) => prompt.accept());
             await dialog
@@ -956,7 +1018,7 @@ test(
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
             await standard
-                .getByLabel(/Unknown format — Unknown date/)
+                .getByRole('checkbox', { name: /^Unknown format/ })
                 .uncheck();
             page.once('dialog', (prompt) => prompt.accept());
             await dialog

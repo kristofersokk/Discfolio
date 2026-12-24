@@ -4,6 +4,7 @@ import {
     type ReleaseDetailChip,
 } from '@/library/release-presentation';
 import type { CatalogRelease } from '@/library/schemas';
+import { releaseRegionName } from '@/library/release-region';
 
 /** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title, shown with a capital first letter. */
 export function ReleaseDisambiguation({
@@ -17,6 +18,36 @@ export function ReleaseDisambiguation({
             <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand first-letter:uppercase'>
                 {disambiguation}
             </span>
+        </p>
+    );
+}
+
+/** A Release's status, country and date as one muted line; "Catalog release" when it has none. */
+export function ReleaseDetailsLine({
+    release,
+    date,
+    id,
+}: {
+    release: CatalogRelease;
+    /** The date as shown, such as the year; the full date when omitted. */
+    date?: string | undefined;
+    id?: string | undefined;
+}) {
+    return (
+        <p className='muted' id={id}>
+            {release.status}
+            {release.status && (release.country || release.date) && ' · '}
+            {release.country && releaseRegionName(release.country)}
+            {release.country && release.date && ' · '}
+            {release.date && (
+                <time dateTime={release.date} title={release.date}>
+                    {date ?? release.date}
+                </time>
+            )}
+            {!release.status &&
+                !release.country &&
+                !release.date &&
+                'Catalog release'}
         </p>
     );
 }
@@ -81,18 +112,25 @@ const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
 export function ReleaseDetailChips({
     release,
     leading,
+    hideUnknown = false,
 }: {
     release: CatalogRelease;
+    /** Leaves out the muted dashed chips for details the catalog does not know. */
+    hideUnknown?: boolean;
     /** A chip shown before the details, such as the Release's Edition. */
     leading?: ReactNode;
 }) {
+    const chips = releaseDetailChips(release).filter(
+        ({ known }) => known || !hideUnknown,
+    );
+    if (chips.length === 0 && !leading) return null;
     return (
         <ul
             className='my-2 flex list-none flex-wrap gap-1.5 p-0'
             aria-label='Release details'
         >
             {leading}
-            {releaseDetailChips(release).map(({ kind, label, known }) => (
+            {chips.map(({ kind, label, known }) => (
                 <li
                     key={`${kind}-${label}`}
                     title={known ? undefined : label}

@@ -121,7 +121,10 @@ async function main() {
     try {
         for (const width of args.widths) {
             const page = await browser.newPage({
-                viewport: { width, height: 900 },
+                viewport: {
+                    width,
+                    height: Number(process.env.SHOT_HEIGHT ?? 900),
+                },
             });
             page.setDefaultTimeout(args.timeout);
             await page.goto(target, { waitUntil: 'networkidle' });
@@ -140,6 +143,9 @@ async function main() {
                     ),
                 );
             }
+            // Moves the pointer off the page content so no hover state shows.
+            await page.mouse.move(0, 0);
+            await page.waitForTimeout(200);
             const box = await page.evaluate(
                 ({ selectors, outline }) => {
                     const padding = 16;

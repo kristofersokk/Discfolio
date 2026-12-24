@@ -202,7 +202,11 @@ test(
 
             held.release();
             await picker.getByRole('checkbox').first().waitFor();
-            assert.equal(await skeletons(picker).count(), 0);
+            // Covers load once the picker opens and show their own skeleton.
+            assert.equal(
+                await picker.locator('.release-picker-skeleton').count(),
+                0,
+            );
             assert.equal(await picker.getAttribute('aria-busy'), null);
         }),
 );

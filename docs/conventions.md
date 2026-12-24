@@ -341,6 +341,10 @@ These conventions apply when the planned integration is implemented.
   set it apart, use a subtle tinted background, never a border. A control that
   belongs to one option, such as a name field for "New…", sits under or inside
   that option.
+- A format filter over Releases, such as the album page's Releases list and
+  the collection dialog's exact Release picker, uses the shared
+  `FormatSelector`'s segmented look, the Releases list's selector. The Library
+  and Wishlist page filters keep the pills look.
 - Show loading with the shared `Skeleton` and `Spinner` components. A data
   load whose final layout is known shows a Skeleton of that layout. An action
   shows a Spinner on the control that started it: give a `Button` `pending`,

@@ -64,7 +64,10 @@ matches plus padding; `--outline` (default: the selectors) gets a red outline.
 Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
 dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
-captured without a full-page screenshot, so fixed dialogs keep their layout. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
+captured without a full-page screenshot, so fixed dialogs keep their layout.
+Set `SHOT_HEIGHT` (default 900) for a taller viewport, so a long dialog fits
+the crop. The pointer is moved off the page before the crop, so no hover state
+shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
 rewritten into a Windows path.
 
 To try the app with the same demo collection in the local database instead,

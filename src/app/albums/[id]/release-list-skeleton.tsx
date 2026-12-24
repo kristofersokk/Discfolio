@@ -87,14 +87,19 @@ export function EditionCardSkeletons() {
     );
 }
 
-/** Skeleton rows for the collection dialog's Release picker. */
+/** Skeleton rows for the collection dialog's Release picker, shaped like its rows. */
 export function ReleasePickerSkeleton() {
     return (
         <div className='release-picker-skeleton' aria-hidden='true'>
             {[0, 1, 2].map((index) => (
                 <div key={index} className='release-picker-skeleton-row'>
+                    <Skeleton className='release-picker-skeleton-cover' />
+                    <div className='release-picker-skeleton-text'>
+                        <Skeleton className='release-picker-skeleton-title' />
+                        <Skeleton className='release-picker-skeleton-line' />
+                    </div>
                     <Skeleton className='release-picker-skeleton-box' />
-                    <Skeleton className='release-picker-skeleton-label' />
+                    <Skeleton className='release-picker-skeleton-chips' />
                 </div>
             ))}
         </div>
