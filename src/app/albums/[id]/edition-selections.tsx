@@ -1639,7 +1639,7 @@ export function EditionSelections({
                                                                                                 .formats
                                                                                                 .length >
                                                                                             0
-                                                                                                ? release.formats
+                                                                                                ? `${release.formats.length > 1 ? 'Formats' : 'Format'}: ${release.formats
                                                                                                       .map(
                                                                                                           (
                                                                                                               format,
@@ -1650,7 +1650,7 @@ export function EditionSelections({
                                                                                                       )
                                                                                                       .join(
                                                                                                           ', ',
-                                                                                                      )
+                                                                                                      )}`
                                                                                                 : 'Unknown format'}
                                                                                         </span>
                                                                                     </div>

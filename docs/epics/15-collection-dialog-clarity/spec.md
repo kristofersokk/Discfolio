@@ -86,3 +86,14 @@ Paused at the user's request to save tokens. State to resume from:
        `proto/15-01` and `fix/15-review` branches.
 - **Flaky test:** `releases-loading` failed once during 15/02 and passed on
   rerun. Mention it in the retro.
+
+### Review fixes finished, 2026-12-25
+
+All eight review findings are fixed and all seven checks passed. Two follow-ups
+came from the final check run:
+
+- The hidden formats label reads "Formats: CD, Vinyl/LP", so it doesn't
+  collide with the Edition format checkboxes' labels.
+- Release covers now mount only while the picker is open, so closing and
+  reopening a picker loads its covers again. Release covers have no client-side
+  cache yet; that belongs to a later image-caching epic.
