@@ -324,6 +324,21 @@ These conventions apply when the planned integration is implemented.
   lives in `src/components/ui` and is maintained in this repository; review
   generated source and theme changes before accepting them.
 - Use the shared class-merging helper in `src/lib/utils.ts`.
+- Share components for visual consistency and testability, not only for less
+  code. Shared components follow atomic levels: atoms, molecules, organisms
+  and templates; pages stay Next.js routes. Decide what to share by meaning,
+  using judgement in reviews:
+    - One concept is one component: never duplicate its markup, even within
+      one view.
+    - Atoms, primitives such as buttons, inputs, chips and the image
+      placeholder, are always shared.
+    - A molecule or organism stays next to its view until it is used three
+      times, or twice across views; then it becomes shared.
+    - Templates and the app frame, such as the sidebar, are shared by nature.
+    - Things that only look alike but mean different things stay separate.
+- Show shared components in a dev-only gallery page rather than Storybook.
+  Revisit Storybook when there are more than about 30 shared components or
+  when visual regression tests are wanted.
 - Never nest thin borders: a bordered item must not sit inside a bordered
   container, such as an outlined card inside an outlined panel. Chips, badges
   and form fields are small inline elements and are exempt. Separate each
