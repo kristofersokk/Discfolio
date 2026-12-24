@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
-- [ ] Every `spawn`, `spawnSync` and `execFile` call in `scripts/` and `tests/` passes `windowsHide: true`.
+- [x] Every `spawn`, `spawnSync` and `execFile` call in `scripts/` and `tests/` passes `windowsHide: true`.
+
+## Answer
+
+Resolved by [16/02](../../16-retro-findings-checks-and-design-rounds/issues/02-check-windowshide-on-spawns.md): all listed spawns, and the others the new `npm run windowshide:check` found, now pass `windowsHide: true`.

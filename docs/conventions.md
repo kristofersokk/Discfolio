@@ -17,7 +17,8 @@ expect contributors to perform, not checks that are all automated today.
   modules and database access on the server, not in client components.
 - Scripts that start child processes pass `windowsHide: true`, so that no
   console windows open on Windows, especially for detached background
-  processes such as the demo started by `npm run shot`.
+  processes such as the demo started by `npm run shot`. `npm run windowshide:check`
+  (part of `npm run check`) fails on a call in `scripts/` or `tests/` without it.
 - Add dependencies only when they solve a real need; prefer existing platform
   and project tools where practical.
 

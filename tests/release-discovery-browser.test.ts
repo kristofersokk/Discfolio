@@ -38,6 +38,7 @@ test(
             process.execPath,
             ['scripts/browser-test-server.mjs'],
             {
+                windowsHide: true,
                 cwd: process.cwd(),
                 env: {
                     ...process.env,

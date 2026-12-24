@@ -290,6 +290,7 @@ test(
                 process.execPath,
                 [join(root, 'scripts', 'browser-test-server.mjs')],
                 {
+                    windowsHide: true,
                     cwd: project,
                     env: {
                         ...process.env,
@@ -1754,6 +1755,7 @@ test(
                     process.execPath,
                     [join(root, 'scripts', 'browser-test-server.mjs')],
                     {
+                        windowsHide: true,
                         cwd: project,
                         env: {
                             ...process.env,

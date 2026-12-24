@@ -14,7 +14,7 @@ test('browser test server refuses to run without isolated storage and catalog se
     const result = spawnSync(
         process.execPath,
         ['scripts/browser-test-server.mjs'],
-        { env, encoding: 'utf8', timeout: 5000 },
+        { windowsHide: true, env, encoding: 'utf8', timeout: 5000 },
     );
     assert.equal(result.status, 1);
     assert.match(result.stderr, /isolated.*storage.*catalog/i);
@@ -30,6 +30,7 @@ test('browser test server refuses nonlocal catalog endpoints', () => {
             process.execPath,
             ['scripts/browser-test-server.mjs'],
             {
+                windowsHide: true,
                 env: {
                     ...process.env,
                     DISCFOLIO_CONFIG_DIR: '.scratch',

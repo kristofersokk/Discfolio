@@ -5,13 +5,14 @@
 - The [spec](./spec.md) defines the scope.
 - The tickets touch separate files and can run in any order; 05 and 06 are docs only.
 - 05 and 06: design-round rules added to `docs/conventions.md`; see their Answers.
+- 01 and 02: `scripts/check-runner.mjs` orders the checks and skips slow ones after a fast failure; `scripts/windowshide-check.mjs` is the windowsHide check (also resolves 14/05); see their Answers.
 
 ## Issue order
 
 | Ticket                                                                                                              | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Run fast checks first](./issues/01-run-fast-checks-first.md)                                                   | None       | ready-for-agent |
-| [02: Check windowsHide on spawns](./issues/02-check-windowshide-on-spawns.md)                                       | None       | ready-for-agent |
+| [01: Run fast checks first](./issues/01-run-fast-checks-first.md)                                                   | None       | resolved        |
+| [02: Check windowsHide on spawns](./issues/02-check-windowshide-on-spawns.md)                                       | None       | resolved        |
 | [03: Guard the main folder branch](./issues/03-guard-the-main-folder-branch.md)                                     | None       | ready-for-agent |
 | [04: Fix the flaky releases-loading test](./issues/04-fix-the-flaky-releases-loading-test.md)                       | None       | ready-for-agent |
 | [05: Keep shared components in design rounds](./issues/05-keep-shared-components-in-design-rounds.md)               | None       | resolved        |

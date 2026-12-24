@@ -25,5 +25,5 @@
 | [02: Status consistency check and status command](./issues/02-status-consistency-check-and-status-command.md)                       | None       | resolved     |
 | [03: Demo record and screenshot command](./issues/03-demo-record-and-screenshot-command.md)                                         | None       | resolved     |
 | [04: Stable test hooks for the collection icons](./issues/04-stable-test-hooks-for-the-collection-icons.md)                         | None       | resolved     |
-| [05: Hide console windows for the remaining spawns](./issues/05-hide-console-windows-for-the-remaining-spawns.md)                   | None       | needs-triage |
+| [05: Hide console windows for the remaining spawns](./issues/05-hide-console-windows-for-the-remaining-spawns.md)                   | None       | resolved     |
 | [06: Select detail chip icons by role, name or data-slot](./issues/06-select-detail-chip-icons-by-role-or-data-slot.md)             | None       | needs-triage |

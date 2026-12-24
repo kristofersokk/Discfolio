@@ -34,6 +34,7 @@ test('destroy requires confirmation and only removes local database files', () =
         writeFileSync(other, 'keep');
 
         const cancelled = spawnSync(process.execPath, [script], {
+            windowsHide: true,
             cwd: directory,
             env,
             input: 'no\n',
@@ -46,6 +47,7 @@ test('destroy requires confirmation and only removes local database files', () =
         }
 
         const closedInput = spawnSync(process.execPath, [script], {
+            windowsHide: true,
             cwd: directory,
             env,
             input: '',
@@ -55,6 +57,7 @@ test('destroy requires confirmation and only removes local database files', () =
         assert.equal(existsSync(database), true);
 
         const confirmed = spawnSync(process.execPath, [script], {
+            windowsHide: true,
             cwd: directory,
             env,
             input: 'destroy\n',
@@ -91,6 +94,7 @@ test('destroy uses the configured database and migrations recreate it', async ()
         }
 
         const result = spawnSync(process.execPath, [script], {
+            windowsHide: true,
             cwd: directory,
             env: { ...process.env, DISCFOLIO_CONFIG_DIR: configured },
             input: 'destroy\n',

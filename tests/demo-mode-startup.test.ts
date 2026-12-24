@@ -34,6 +34,7 @@ test(
         const port = await availablePort();
         const url = `http://127.0.0.1:${port}`;
         const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
+            windowsHide: true,
             cwd: process.cwd(),
             env: {
                 ...process.env,

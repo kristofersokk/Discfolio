@@ -34,7 +34,7 @@ test('local standalone preparation copies public and build assets', () => {
                     ),
                 ),
             ],
-            { cwd: directory },
+            { windowsHide: true, cwd: directory },
         );
 
         assert.equal(

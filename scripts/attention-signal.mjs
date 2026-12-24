@@ -117,13 +117,13 @@ function signal(reason) {
                 '-e',
                 `display notification ${quoted} with title "Claude needs you" sound name "Glass"`,
             ],
-            { detached: true, stdio: 'ignore' },
+            { windowsHide: true, detached: true, stdio: 'ignore' },
         );
     } else {
         child = spawn(
             'notify-send',
             ['-u', 'critical', 'Claude needs you', reason],
-            { detached: true, stdio: 'ignore' },
+            { windowsHide: true, detached: true, stdio: 'ignore' },
         );
     }
     child.on('error', () => {});
