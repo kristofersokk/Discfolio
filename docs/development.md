@@ -38,7 +38,11 @@ and artist discography. The preview uses a fresh temporary database and removes
 it when the server exits; it does not use or alter the local collection
 database. Collection browsing stays usable offline from seeded text while
 Release and artwork details are loaded lazily and may show honest placeholders
-when source data is unavailable. The demo builds into `.next-demo` instead of
+when source data is unavailable. The first start downloads cover art and the
+linked Artist's portrait into `.scratch/demo-artwork/` in the background
+(gitignored, reused on later starts, retried when missing). Tests point
+`DISCFOLIO_DEMO_ARTWORK_DIR` at an empty folder and set
+`DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.next-demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
 Once the server is ready, the demo records its URL and process ID in

@@ -6,6 +6,12 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A browser test searches a seeded Album artist and finds their Album.
+- [x] A browser test searches a seeded Album artist and finds their Album.
+
+## Answer
+
+- Cause: the app searches Albums with `(artist:tom* OR releasegroup:tom*) AND (…misch…)`, but the mock catalog required every `artist:` and `releasegroup:` term to match both fields, so "Tom Misch" matched no Album title.
+- `searchPreviewReleaseGroups` in `src/demo-mode/fixtures.ts` now treats a parenthesised `OR` group as matching either the Album artist or the title, as MusicBrainz does.
+- Test: `tests/demo-album-search-browser.test.ts` starts the demo (no artwork download, no network) and searches "Tom Misch" on the Search page; "Full Circle" appears in Album results.

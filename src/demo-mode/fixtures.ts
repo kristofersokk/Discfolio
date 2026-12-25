@@ -1054,6 +1054,28 @@ export const previewArtist = previewArtists.find(
     country: 'GB',
 };
 
+/** The Library Albums the demo page features in its search and artist views. */
+export const demoFeaturedAlbums = previewAlbums.filter((album) =>
+    ['THIS MUSIC MAY CONTAIN HOPE.', 'Full Circle'].includes(album.title),
+);
+
+/**
+ * The Artists the demo page links to: its Artist page, the Artists its
+ * searches find and those of the Albums it links to. The demo downloads their
+ * portraits.
+ */
+export const demoPageArtistIds = [
+    ...new Set(
+        [
+            previewArtist.id,
+            previewArtists.find((artist) => artist.name === 'Tom Misch')?.id,
+            ...[...previewAlbums.slice(0, 2), ...demoFeaturedAlbums].map(
+                (album) => album.artistId,
+            ),
+        ].filter((id): id is string => Boolean(id)),
+    ),
+];
+
 export const previewReleaseGroups = allAlbums.map((album) => {
     const releases = releasesByAlbum.get(album.id) ?? [];
     return {
@@ -1181,15 +1203,32 @@ export function searchPreviewReleaseGroups(
     offset = 0,
     limit = 25,
 ): Paged<(typeof previewReleaseGroups)[number]> {
-    const artistTerms = parseFieldTerms(query, ['artist']);
-    const titleTerms = parseFieldTerms(query, ['releasegroup']);
-    const plainTerms = parsePlainTerms(query);
+    // As MusicBrainz would, "(artist:x* OR releasegroup:x*)" matches either field.
+    const eitherGroups: string[] = [];
+    const rest = query.replace(
+        /\(([^()]*\sOR\s[^()]*)\)/gu,
+        (_match, inner: string) => {
+            eitherGroups.push(inner);
+            return ' ';
+        },
+    );
+    const artistTerms = parseFieldTerms(rest, ['artist']);
+    const titleTerms = parseFieldTerms(rest, ['releasegroup']);
+    const plainTerms = parsePlainTerms(rest);
     const groups = previewReleaseGroups.filter((group) => {
         const artistValue = group['artist-credit']
             .map((credit) => credit.artist.name)
             .join(' ');
         const combinedValue = `${group.title} ${artistValue}`;
         return (
+            eitherGroups.every((either) => {
+                const artists = parseFieldTerms(either, ['artist']);
+                const titles = parseFieldTerms(either, ['releasegroup']);
+                return (
+                    (artists.length > 0 && matchTerms(artistValue, artists)) ||
+                    (titles.length > 0 && matchTerms(group.title, titles))
+                );
+            }) &&
             (artistTerms.length === 0 ||
                 matchTerms(artistValue, artistTerms)) &&
             (titleTerms.length === 0 || matchTerms(group.title, titleTerms)) &&

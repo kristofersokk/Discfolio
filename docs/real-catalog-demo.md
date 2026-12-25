@@ -7,9 +7,13 @@ The demo seeds an isolated temporary database with:
 - Representative verified MusicBrainz Release records for visual review.
 
 Collection browsing remains usable offline from the seeded text. Release and
-metadata are loaded lazily from local mock services. Artwork is intentionally
-not mirrored in the offline seed; artwork requests return 404 so the UI shows
-honest placeholders instead of synthetic cover images.
+metadata are loaded lazily from local mock services. Artwork is not part of the
+seed or of git: after the demo is ready it downloads covers (Cover Art Archive)
+and the linked Artist's portrait into the gitignored `.scratch/demo-artwork/`
+folder, which survives restarts, and the mock artwork service serves them.
+Offline, or for anything not downloaded, artwork requests return 404 so the UI
+shows honest placeholders; missing items are retried on the next start and
+existing files are reused (`scripts/demo-artwork.mjs`).
 
 ## Representative Release subset
 
@@ -63,13 +67,13 @@ edition.
 - Verify search and artist browsing results stay within this seeded fixture.
 - Treat Limited and Gatefold labels as user-owned placeholders unless source
   metadata explicitly confirms them.
-- Verify Release artwork endpoints return 404 and the UI shows honest
-  placeholders without blocking collection browsing.
+- Verify Release artwork endpoints serve the downloaded cover, or return 404
+  with an honest placeholder when it is not downloaded, without blocking
+  collection browsing.
 
 ## Known limits
 
 - Several fixture Artist IDs remain unverified against independent source
   evidence and require triage before they can be treated as fully confirmed.
-- The offline demo intentionally does not verify or mirror live cover images;
-  artwork requests return 404 placeholders until live-art verification work is
-  triaged.
+- Downloaded images are not verified against the fixture beyond the source
+  ID; a few Albums have no cover at the source and always show a placeholder.

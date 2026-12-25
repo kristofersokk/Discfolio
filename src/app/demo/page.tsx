@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import {
+    demoFeaturedAlbums,
     previewAlbums,
     previewArtist,
     previewReleases,
@@ -23,81 +25,100 @@ export default function DemoPage() {
                 {previewReleases.length} verified representative Releases.
                 Changes are discarded when the server stops.
             </p>
-            <p>
+            <p className='mt-3'>
                 Collection browsing works offline from seeded text. Catalog
                 Releases and artwork are loaded lazily, so missing source data
                 appears as placeholders instead of invented details.
             </p>
 
-            <h2>Collection views</h2>
-            <ul className='space-y-3'>
-                <li>
-                    <Link href='/' className='button'>
-                        Library
-                    </Link>{' '}
-                    {previewAlbums.length} real Albums in the Library, with
-                    varied formats and locally grouped Editions.
-                </li>
-                <li>
-                    <Link href='/wishlist' className='button'>
-                        Wishlist
-                    </Link>{' '}
-                    {previewWishlistAlbums.length} distinct real Albums on the
-                    Wishlist.
-                </li>
-                <li>
-                    <Link
-                        href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}?returnTo=${returnTo}`}
-                    >
-                        {previewAlbums[0]?.title ?? 'Featured'} album details
-                    </Link>{' '}
-                    Open the first Library Album and inspect its catalog,
-                    Edition, and collection actions.
-                </li>
-                <li>
-                    <Link
-                        href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
-                    >
-                        {previewAlbums[1]?.title ?? 'Second featured'} album
-                        details
-                    </Link>
-                </li>
-            </ul>
+            <DemoSection title='Collection views'>
+                <DemoCard
+                    href='/'
+                    title='Library'
+                    description={`${previewAlbums.length} real Albums in the Library, with varied formats and locally grouped Editions.`}
+                />
+                <DemoCard
+                    href='/wishlist'
+                    title='Wishlist'
+                    description={`${previewWishlistAlbums.length} distinct real Albums on the Wishlist.`}
+                />
+                <DemoCard
+                    href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    title={`${previewAlbums[0]?.title ?? 'Featured'} album details`}
+                    description='Open the first Library Album and inspect its catalog, Edition, and collection actions.'
+                />
+                <DemoCard
+                    href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    title={`${previewAlbums[1]?.title ?? 'Second featured'} album details`}
+                    description='Open the second Library Album and compare its Editions and Releases.'
+                />
+            </DemoSection>
 
-            <h2>Search and artist views</h2>
-            <ul className='space-y-3'>
-                {previewAlbums
-                    .filter((album) =>
-                        [
-                            'THIS MUSIC MAY CONTAIN HOPE.',
-                            'Full Circle',
-                        ].includes(album.title),
-                    )
-                    .map((album) => (
-                        <li key={album.id}>
-                            <Link
-                                href={`/albums/${album.id}?returnTo=${returnTo}`}
-                            >
-                                {album.artistName} — {album.title}
-                            </Link>
-                        </li>
-                    ))}
-                <li>
-                    <Link href='/search?q=RAYE'>
-                        Artist and Album search results
-                    </Link>
-                </li>
-                <li>
-                    <Link href={`/artists/${previewArtist.id}`}>
-                        {previewArtist.name} discography
-                    </Link>
-                </li>
-                <li>
-                    <Link href='/search?q=Tom%20Misch'>
-                        Tom Misch search and Release placeholders
-                    </Link>
-                </li>
-            </ul>
+            <DemoSection title='Search and artist views'>
+                {demoFeaturedAlbums.map((album) => (
+                    <DemoCard
+                        key={album.id}
+                        href={`/albums/${album.id}?returnTo=${returnTo}`}
+                        title={`${album.artistName} — ${album.title}`}
+                        description='Open this Album from the Library.'
+                    />
+                ))}
+                <DemoCard
+                    href='/search?q=RAYE'
+                    title='RAYE search'
+                    description='Artist and Album search results for an Artist in the Library.'
+                />
+                <DemoCard
+                    href={`/artists/${previewArtist.id}`}
+                    title={`${previewArtist.name} discography`}
+                    description='The Artist page with its Albums and Library status.'
+                />
+                <DemoCard
+                    href='/search?q=Tom%20Misch'
+                    title='Tom Misch search'
+                    description='Search results with Release placeholders for missing data.'
+                />
+            </DemoSection>
         </section>
+    );
+}
+
+function DemoSection({
+    title,
+    children,
+}: {
+    title: string;
+    children: ReactNode;
+}) {
+    const id = `demo-${title.toLowerCase().replaceAll(' ', '-')}`;
+    return (
+        <section aria-labelledby={id} className='mt-10'>
+            <h2 id={id} className='mb-4'>
+                {title}
+            </h2>
+            <ul className='grid gap-3 sm:grid-cols-2'>{children}</ul>
+        </section>
+    );
+}
+
+function DemoCard({
+    href,
+    title,
+    description,
+}: {
+    href: string;
+    title: string;
+    description: string;
+}) {
+    return (
+        <li className='relative rounded-xl border border-border bg-surface p-4 transition-colors focus-within:border-brand hover:border-brand'>
+            <Link
+                href={href}
+                className='font-semibold text-brand after:absolute after:inset-0 after:content-[""] hover:underline'
+            >
+                {title}
+            </Link>
+            <p className='mt-1 text-sm text-muted-foreground'>{description}</p>
+        </li>
     );
 }

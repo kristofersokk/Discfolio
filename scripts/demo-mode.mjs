@@ -4,6 +4,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
+import {
+    artworkResponse,
+    demoArtworkDirectory,
+    downloadDemoArtwork,
+} from './demo-artwork.mjs';
 import { demoPidFile, removeOldDemoFolders } from './demo-cleanup.mjs';
 import {
     readRecord,
@@ -14,6 +19,9 @@ import {
 } from './demo-record.mjs';
 
 const root = process.cwd();
+// Outside the per-run temporary folder, so downloads survive restarts.
+const artworkDirectory =
+    process.env.DISCFOLIO_DEMO_ARTWORK_DIR || demoArtworkDirectory(root);
 
 if (process.argv.includes('--stop')) {
     process.exit((await stopDemo(root)) ? 0 : 1);
@@ -36,7 +44,12 @@ writeRecord(
     root,
 );
 const {
+    demoPageArtistIds,
     browsePreviewReleaseGroupsByArtist,
+    hasPreviewArtwork,
+    previewAlbums,
+    previewReleases,
+    previewWishlistAlbums,
     browsePreviewReleasesByArtist,
     previewArtistById,
     previewReleaseById,
@@ -47,6 +60,10 @@ const {
     searchPreviewReleaseGroups,
     searchPreviewReleases,
 } = await tsImport('../src/demo-mode/fixtures.ts', import.meta.url);
+const { loadVerifiedArtistImage } = await tsImport(
+    '../src/catalog/artist-image.ts',
+    import.meta.url,
+);
 const { seedDemoDatabase } = await tsImport(
     '../src/demo-mode/seed.ts',
     import.meta.url,
@@ -119,18 +136,15 @@ function catalogResponse(request, response) {
     const releaseMatch = /^\/ws\/2\/release\/([0-9a-f-]{36})$/iu.exec(path);
 
     if (path.startsWith('/artwork/')) {
-        const artworkPath = path.slice('/artwork/'.length);
-        const artworkMatch =
-            /^(release-group|release)\/([0-9a-f-]{36})\/front-250$/iu.exec(
-                artworkPath,
-            );
-        if (!artworkMatch) {
-            response.writeHead(404, { 'Cache-Control': 'no-store' });
-            response.end();
-            return;
-        }
-        response.writeHead(404, { 'Cache-Control': 'no-store' });
-        response.end();
+        const served = artworkResponse(
+            artworkDirectory,
+            path.slice('/artwork/'.length),
+        );
+        response.writeHead(served.status, {
+            'Cache-Control': 'no-store',
+            ...(served.contentType && { 'Content-Type': served.contentType }),
+        });
+        response.end(served.body);
         return;
     }
 
@@ -346,6 +360,26 @@ try {
         root,
     );
     console.log(`Demo mode is ready at ${previewUrl}`);
+    // In the background: start-up time is unchanged, and offline it only logs.
+    const artworkItems = [
+        ...[...previewAlbums, ...previewWishlistAlbums]
+            .filter((album) => hasPreviewArtwork('release-group', album.id))
+            .map((album) => ({ kind: 'release-group', id: album.id })),
+        ...previewReleases
+            .filter((release) => hasPreviewArtwork('release', release.id))
+            .map((release) => ({ kind: 'release', id: release.id })),
+        ...demoPageArtistIds.map((id) => ({ kind: 'artist', id })),
+    ];
+    // Tests set DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0 so they never reach the network.
+    if (process.env.DISCFOLIO_DEMO_ARTWORK_DOWNLOAD !== '0')
+        void downloadDemoArtwork({
+            dir: artworkDirectory,
+            items: artworkItems,
+            // The app's own loader: same licence and identity checks, and
+            // MusicBrainz requests at most one per second.
+            loadArtistImage: loadVerifiedArtistImage,
+            onProgress: (message) => console.log(message),
+        }).catch(() => undefined);
     const result = await appExit;
     if (!stopRequested && result.code !== 0)
         throw new Error(

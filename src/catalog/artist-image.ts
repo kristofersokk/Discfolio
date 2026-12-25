@@ -13,10 +13,24 @@ const commonsResponse = z.object({
                         z.object({
                             url: z.string(),
                             mime: z.string(),
-                            extmetadata: z.record(
-                                z.string(),
-                                z.object({ value: z.string() }),
-                            ),
+                            // Commons mixes in non-text values (for example
+                            // CommonsMetadataExtension: 1.2); only text is read.
+                            extmetadata: z
+                                .record(
+                                    z.string(),
+                                    z.object({ value: z.unknown() }),
+                                )
+                                .transform(
+                                    (metadata) =>
+                                        Object.fromEntries(
+                                            Object.entries(metadata).flatMap(
+                                                ([key, { value }]) =>
+                                                    typeof value === 'string'
+                                                        ? [[key, { value }]]
+                                                        : [],
+                                            ),
+                                        ) as Record<string, { value: string }>,
+                                ),
                         }),
                     )
                     .optional(),
@@ -221,7 +235,11 @@ export async function loadVerifiedArtistImage(
             info.extmetadata.Artist?.value;
         const credit = creditHtml ? plainCredit(creditHtml) : '';
         const license = info.extmetadata.LicenseShortName?.value;
-        const licenseUrl = info.extmetadata.LicenseUrl?.value;
+        // Commons gives the licence link with or without its trailing slash.
+        const licenseUrl = info.extmetadata.LicenseUrl?.value.replace(
+            /^(https:\/\/creativecommons\.org\/licenses\/[a-z-]+\/[0-9.]+)$/u,
+            '$1/',
+        );
         if (
             !credit ||
             credit.length > 1000 ||
