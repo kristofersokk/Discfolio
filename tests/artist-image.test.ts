@@ -13,7 +13,11 @@ const pixel = Buffer.from(
     'base64',
 );
 
-function providerResponses(author: string) {
+function providerResponses(
+    author: string,
+    licenseUrl = 'https://creativecommons.org/licenses/by/4.0/',
+    extraMetadata: Record<string, { value: unknown }> = {},
+) {
     return async (input: string | URL | Request) => {
         const url = new URL(String(input));
         if (url.hostname === 'musicbrainz.org')
@@ -41,13 +45,12 @@ function providerResponses(author: string) {
                                     url: 'https://upload.wikimedia.org/portrait.png',
                                     mime: 'image/png',
                                     extmetadata: {
+                                        ...extraMetadata,
                                         Artist: { value: author },
                                         LicenseShortName: {
                                             value: 'CC BY 4.0',
                                         },
-                                        LicenseUrl: {
-                                            value: 'https://creativecommons.org/licenses/by/4.0/',
-                                        },
+                                        LicenseUrl: { value: licenseUrl },
                                     },
                                 },
                             ],
@@ -74,6 +77,44 @@ test('a verified artist image includes its required attribution', async () => {
             licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
             sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
         });
+    } finally {
+        mock.restoreAll();
+    }
+});
+
+test('a licence link without its trailing slash still verifies the image', async () => {
+    mock.method(
+        globalThis,
+        'fetch',
+        providerResponses(
+            'Photographer',
+            'https://creativecommons.org/licenses/by/4.0',
+        ),
+    );
+    try {
+        const image = await loadVerifiedArtistImage(artistId);
+        assert.equal(
+            image?.licenseUrl,
+            'https://creativecommons.org/licenses/by/4.0/',
+        );
+    } finally {
+        mock.restoreAll();
+    }
+});
+
+test('Commons metadata with non-text values still verifies the image', async () => {
+    mock.method(
+        globalThis,
+        'fetch',
+        providerResponses(
+            'Photographer',
+            'https://creativecommons.org/licenses/by/4.0/',
+            { CommonsMetadataExtension: { value: 1.2 } },
+        ),
+    );
+    try {
+        const image = await loadVerifiedArtistImage(artistId);
+        assert.equal(image?.credit, 'Photographer');
     } finally {
         mock.restoreAll();
     }
