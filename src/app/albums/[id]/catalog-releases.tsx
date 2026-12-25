@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/atoms/button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     catalogReleasePageSchema,
@@ -404,16 +405,16 @@ export function CatalogReleases({
                 </p>
             )}
             {!busy && (error || incomplete) && (
-                <button
+                <Button
                     type='button'
-                    className='button secondary-button'
+                    variant='outline'
                     onClick={() => {
                         if (!error) discoveryPartial.current = false;
                         setAttempt((current) => current + 1);
                     }}
                 >
                     Retry
-                </button>
+                </Button>
             )}
         </section>
     );

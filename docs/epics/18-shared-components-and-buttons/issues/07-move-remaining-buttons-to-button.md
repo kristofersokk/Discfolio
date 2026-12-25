@@ -36,11 +36,12 @@ and stay.
   `.album-art-error .button`, `.search-field + .button`, the discography
   `.button` rule).
 - `tests/no-raw-buttons.test.ts` fails on a raw `<button>` or a `button`,
-  `secondary-button` or `toast-dismiss` class under `src`, except the Album
-  page files that 06 owns (the exclusions are listed in the test). Follow-up
-  12 removes the exclusions and the now unused global `.button` CSS.
-- Not changed because ticket 06 owns them: the Album page, its dialogs and
-  `catalog-source-menu.tsx` (its metadata dialog Close), `release-artwork.tsx`.
+  `secondary-button` or `toast-dismiss` class anywhere under `src`.
+- With 06 merged, the global `.button` and `.secondary-button` rules and their
+  states are deleted from `globals.css`. The Button `inherit` size (made for
+  those classes) is now unused; left in place for a later cleanup.
+- The artwork Retry is the `link` variant (this changes 06's outline Retry in
+  `album-artwork.tsx`, the same component).
 
 Screenshots (changes outlined): Search
 [1280](../screenshots/18-07/18-07-search-1280.png),

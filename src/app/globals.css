@@ -164,31 +164,6 @@ h2 {
 .empty-state p {
     margin: 0.5rem 0 1.25rem;
 }
-.button {
-    background: var(--color-tertiary);
-    border: 1px solid var(--color-tertiary);
-    border-radius: 0.4rem;
-    color: var(--color-background);
-    cursor: pointer;
-    display: inline-block;
-    font-weight: 600;
-    padding: 0.6rem 1rem;
-}
-.button:hover {
-    filter: brightness(1.1);
-}
-.button:focus-visible {
-    filter: brightness(1.1);
-}
-.button:disabled {
-    cursor: wait;
-    opacity: 0.7;
-}
-.secondary-button {
-    background: transparent;
-    border: 1px solid var(--color-input);
-    color: var(--color-foreground);
-}
 @media (prefers-reduced-motion: no-preference) {
     .format-dialog-backdrop {
         transition: opacity 180ms ease;
@@ -207,11 +182,6 @@ h2 {
         opacity: 0;
         transform: translate(-50%, calc(-50% + 0.35rem));
     }
-}
-.secondary-button[aria-pressed='true'] {
-    background: var(--color-tertiary);
-    border-color: var(--color-tertiary);
-    color: var(--color-background);
 }
 .search-form {
     display: grid;
@@ -236,7 +206,6 @@ h2 {
     width: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-    .button,
     .album-card {
         transition:
             border-color 150ms ease,
@@ -658,6 +627,15 @@ h2 {
     min-width: 0;
     padding: 0.2rem;
 }
+.album-art-error [data-slot='button'] {
+    font-size: 0.7rem;
+    height: auto;
+    line-height: 1.1;
+    min-height: 24px;
+    min-width: 0;
+    padding: 0.25rem 0.4rem;
+    white-space: normal;
+}
 .album-detail .album-art {
     aspect-ratio: 1;
     height: auto;
@@ -693,30 +671,18 @@ h2 {
     gap: 0.5rem;
 }
 .collection-menu-trigger {
-    align-items: center;
-    background: transparent;
-    border: 0;
     border-radius: 999px;
-    color: var(--color-foreground);
-    cursor: pointer;
-    display: inline-flex;
     flex: none;
     height: 2.75rem;
-    justify-content: center;
     padding: 0;
     position: relative;
     width: 2.75rem;
 }
-.collection-menu-trigger:hover,
 .collection-menu-trigger[data-popup-open] {
-    background: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+    background: var(--color-border);
 }
 .collection-menu-trigger:active {
     background: color-mix(in srgb, var(--color-tertiary) 22%, transparent);
-}
-.collection-menu-trigger:disabled {
-    cursor: wait;
-    opacity: 0.6;
 }
 .collection-menu-positioner {
     z-index: 30;
@@ -838,17 +804,8 @@ h2 {
     gap: 0.75rem;
     margin-top: 0.75rem;
 }
-.dialog-actions > .button {
-    margin: 0;
-}
-.dialog-actions > .button:only-child {
-    margin-inline-start: auto;
-}
 .format-dialog h2 {
     font-size: 1.5rem;
-}
-.format-dialog > .button {
-    margin-top: 1rem;
 }
 .metadata-table {
     border-collapse: collapse;
@@ -1053,22 +1010,13 @@ h2 {
     min-width: 0;
 }
 .release-group-toggle {
-    align-items: center;
-    background: transparent;
-    border: 0;
     border-radius: 0.5rem;
-    color: inherit;
-    cursor: pointer;
-    display: inline-flex;
     font: inherit;
-    gap: 0.5rem;
+    justify-content: flex-start;
     min-height: 2.75rem;
     overflow-wrap: anywhere;
     padding: 0.25rem 0.5rem;
     text-align: start;
-}
-.release-group-toggle:hover {
-    background: color-mix(in oklab, var(--color-foreground) 6%, transparent);
 }
 .release-group-chevron {
     flex: none;
@@ -1186,8 +1134,9 @@ h2 {
     flex-direction: column;
     gap: 0.5rem;
 }
-.release-artwork-error .button {
+.release-artwork-error [data-slot='button'] {
     font-size: 0.75rem;
+    height: auto;
     padding: 0.35rem 0.5rem;
 }
 /* A Release row's Library and Wishlist actions (the shared CollectionAction). */
@@ -1537,8 +1486,7 @@ h2 {
 .compact-dialog h2 {
     font-size: 1.125rem;
 }
-.compact-dialog .dialog-text-input,
-.compact-dialog .button {
+.compact-dialog .dialog-text-input {
     font-size: 0.875rem;
 }
 /* A dialog's subsection, such as a choice or a

@@ -309,16 +309,11 @@ function DialogFooter({
                 </p>
             )}
             <div className='dialog-actions'>
-                <Button
-                    type='submit'
-                    className='button'
-                    size='inherit'
-                    pending={busy}
-                >
+                <Button type='submit' pending={busy}>
                     {submitLabel}
                 </Button>
                 <Dialog.Close
-                    className='button secondary-button'
+                    render={<Button variant='outline' />}
                     disabled={busy}
                 >
                     Cancel

@@ -1189,9 +1189,9 @@ export function EditionSelections({
             {!list && error && (
                 <div role='alert'>
                     <p>{error}</p>
-                    <button
+                    <Button
                         type='button'
-                        className='button secondary-button'
+                        variant='outline'
                         onClick={() => {
                             if (statusUnknown) {
                                 window.location.reload();
@@ -1203,7 +1203,7 @@ export function EditionSelections({
                         }}
                     >
                         {statusUnknown ? 'Reload page' : 'Retry'}
-                    </button>
+                    </Button>
                 </div>
             )}
             <Dialog.Root
@@ -1895,13 +1895,13 @@ export function EditionSelections({
                                 </p>
                             )}
                             {statusUnknown && (
-                                <button
+                                <Button
                                     type='button'
-                                    className='button secondary-button'
+                                    variant='outline'
                                     onClick={() => window.location.reload()}
                                 >
                                     Reload page
-                                </button>
+                                </Button>
                             )}
                             {busy && (
                                 <p className='sr-only' role='status'>
