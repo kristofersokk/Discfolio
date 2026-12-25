@@ -1,20 +1,29 @@
-// Usage: npm run worktree:clean -- <name>
+// Usage: npm run worktree:clean -- <name> [--discard]
 // Stops the processes running from `.claude/worktrees/<name>` (such as a demo
 // an agent left running), removes the worktree and deletes its branch when
-// that is merged. "Merged" means an ancestor of `main` or of any local
+// that is merged. "Merged" means an ancestor of `main` or of any other local
 // `integration/*` branch, because `git branch -d` only checks the current
 // branch and calls work merged into an integration branch "not fully merged".
+// A worktree with uncommitted or untracked files is kept, with the files
+// named, unless `--discard` is given. The current process and its ancestors
+// (the shell, the agent session, an editor hosting it) are never stopped.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readlinkSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Lowercases, unifies slashes and turns Git Bash drive paths (`/c/...`) at
+// the start or after a space, quote or `=` into `c:/...`.
 const normalize = (path) =>
-    path.replaceAll('\\', '/').replace(/\/+$/u, '').toLowerCase();
+    path
+        .replaceAll('\\', '/')
+        .replace(/\/+$/u, '')
+        .toLowerCase()
+        .replace(/(^|[\s"'=])\/([a-z])\//gu, '$1$2:/');
 
 /** True when `text` contains `folder` as a whole path prefix. */
 function mentionsFolder(text, folder) {
-    const haystack = normalize(text).replaceAll('\\', '/');
+    const haystack = normalize(text);
     const needle = normalize(folder);
     let from = 0;
     for (;;) {
@@ -28,16 +37,22 @@ function mentionsFolder(text, folder) {
 
 /**
  * The processes whose command line or working folder is inside `folder`,
- * leaving out `ownPid`.
+ * leaving out `ownPid` and its ancestors.
  *
- * @param {{ pid: number, commandLine?: string, cwd?: string }[]} processes
+ * @param {{ pid: number, ppid?: number, commandLine?: string, cwd?: string }[]} processes
  * @param {string} folder
  * @param {number} [ownPid]
  */
 export function matchProcesses(processes, folder, ownPid = process.pid) {
+    const parentOf = new Map(processes.map((p) => [p.pid, p.ppid]));
+    const spared = new Set();
+    for (let pid = ownPid; pid !== undefined && !spared.has(pid); ) {
+        spared.add(pid);
+        pid = parentOf.get(pid);
+    }
     return processes.filter(
         (p) =>
-            p.pid !== ownPid &&
+            !spared.has(p.pid) &&
             (mentionsFolder(p.commandLine ?? '', folder) ||
                 mentionsFolder(p.cwd ?? '', folder)),
     );
@@ -52,7 +67,7 @@ export function listProcesses() {
                 '-NoProfile',
                 '-NonInteractive',
                 '-Command',
-                'Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress',
+                'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress',
             ],
             {
                 encoding: 'utf8',
@@ -63,17 +78,18 @@ export function listProcesses() {
         const rows = out.trim() ? JSON.parse(out) : [];
         return (Array.isArray(rows) ? rows : [rows]).map((r) => ({
             pid: r.ProcessId,
+            ppid: r.ParentProcessId,
             commandLine: r.CommandLine ?? '',
         }));
     }
-    const out = execFileSync('ps', ['-eo', 'pid=,args='], {
+    const out = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
         windowsHide: true,
     });
     return out
         .split('\n')
-        .map((line) => /^\s*(\d+)\s+(.*)$/u.exec(line))
+        .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line))
         .filter(Boolean)
         .map((m) => {
             const pid = Number(m[1]);
@@ -83,7 +99,7 @@ export function listProcesses() {
             } catch {
                 // No /proc (macOS) or not ours: the command line has to do.
             }
-            return { pid, commandLine: m[2], cwd };
+            return { pid, ppid: Number(m[2]), commandLine: m[3], cwd };
         });
 }
 
@@ -103,15 +119,18 @@ export function killProcess(pid) {
  * @param {{
  *   repo: string,
  *   name: string,
+ *   discard?: boolean,
  *   listProcesses?: () => { pid: number, commandLine?: string, cwd?: string }[],
  *   kill?: (pid: number) => void,
  *   git: (args: string[]) => string,
  *   log?: (message: string) => void,
- * }} options `repo` is the main folder.
+ * }} options `repo` is the main folder; `discard` removes a worktree with
+ *   uncommitted or untracked files instead of stopping.
  */
 export function cleanWorktree({
     repo,
     name,
+    discard = false,
     listProcesses: list = listProcesses,
     kill = killProcess,
     git,
@@ -134,8 +153,20 @@ export function cleanWorktree({
         }
     }
 
+    if (registered && !discard && existsSync(folder)) {
+        const dirty = git(['-C', folder, 'status', '--porcelain'])
+            .split(/\r?\n/u)
+            .filter(Boolean);
+        if (dirty.length > 0)
+            throw new Error(
+                `Kept ${folder}: it has uncommitted or untracked files ` +
+                    `(rerun with --discard to throw them away):\n${dirty.join('\n')}`,
+            );
+    }
+
     const stopped = [];
     for (const p of matchProcesses(list(), folder)) {
+        log(`stopping process ${p.pid}: ${p.commandLine ?? ''}`);
         try {
             kill(p.pid);
             stopped.push(p.pid);
@@ -148,14 +179,22 @@ export function cleanWorktree({
     let usedFallback = false;
     if (registered) {
         try {
-            git(['worktree', 'remove', '--force', folder]);
+            git([
+                'worktree',
+                'remove',
+                ...(discard ? ['--force'] : []),
+                folder,
+            ]);
         } catch (error) {
             // On Windows this can fail with "Invalid argument" with nothing
-            // holding the folder; deleting it ourselves works.
+            // holding the folder; deleting it ourselves works. Any other
+            // failure (a locked worktree, say) stops here.
+            if (!/Invalid argument/u.test(String(error.message))) throw error;
             usedFallback = true;
             log(`git worktree remove failed (${error.message.trim()})`);
         }
     }
+    // Also deletes a leftover folder git no longer lists as a worktree.
     if (existsSync(folder)) {
         usedFallback = true;
         rmSync(folder, {
@@ -178,7 +217,7 @@ export function cleanWorktree({
             ])
                 .split(/\r?\n/u)
                 .filter(Boolean),
-        ];
+        ].filter((ref) => ref !== branch);
         const merged = refs.some((ref) => {
             try {
                 git(['merge-base', '--is-ancestor', branch, ref]);
@@ -198,9 +237,12 @@ export function cleanWorktree({
 }
 
 function main() {
-    const name = process.argv[2];
-    if (!name || process.argv.length !== 3) {
-        console.error('Usage: npm run worktree:clean -- <name>');
+    const args = process.argv.slice(2);
+    const discard = args.includes('--discard');
+    const names = args.filter((a) => a !== '--discard');
+    const name = names[0];
+    if (!name || names.length !== 1) {
+        console.error('Usage: npm run worktree:clean -- <name> [--discard]');
         process.exit(2);
     }
     const run = (cwd) => (args) =>
@@ -216,6 +258,7 @@ function main() {
         const report = cleanWorktree({
             repo,
             name,
+            discard,
             git: run(repo),
             log: (m) => console.log(m),
         });
