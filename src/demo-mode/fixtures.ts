@@ -1181,15 +1181,32 @@ export function searchPreviewReleaseGroups(
     offset = 0,
     limit = 25,
 ): Paged<(typeof previewReleaseGroups)[number]> {
-    const artistTerms = parseFieldTerms(query, ['artist']);
-    const titleTerms = parseFieldTerms(query, ['releasegroup']);
-    const plainTerms = parsePlainTerms(query);
+    // As MusicBrainz would, "(artist:x* OR releasegroup:x*)" matches either field.
+    const eitherGroups: string[] = [];
+    const rest = query.replace(
+        /\(([^()]*\sOR\s[^()]*)\)/gu,
+        (_match, inner: string) => {
+            eitherGroups.push(inner);
+            return ' ';
+        },
+    );
+    const artistTerms = parseFieldTerms(rest, ['artist']);
+    const titleTerms = parseFieldTerms(rest, ['releasegroup']);
+    const plainTerms = parsePlainTerms(rest);
     const groups = previewReleaseGroups.filter((group) => {
         const artistValue = group['artist-credit']
             .map((credit) => credit.artist.name)
             .join(' ');
         const combinedValue = `${group.title} ${artistValue}`;
         return (
+            eitherGroups.every((either) => {
+                const artists = parseFieldTerms(either, ['artist']);
+                const titles = parseFieldTerms(either, ['releasegroup']);
+                return (
+                    (artists.length > 0 && matchTerms(artistValue, artists)) ||
+                    (titles.length > 0 && matchTerms(group.title, titles))
+                );
+            }) &&
             (artistTerms.length === 0 ||
                 matchTerms(artistValue, artistTerms)) &&
             (titleTerms.length === 0 || matchTerms(group.title, titleTerms)) &&
