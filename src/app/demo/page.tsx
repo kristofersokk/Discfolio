@@ -1,129 +1,130 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { notFound } from "next/navigation";
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { notFound } from 'next/navigation';
 import {
-  previewAlbums,
-  previewArtist,
-  previewReleases,
-  previewWishlistAlbums,
-} from "@/demo-mode/fixtures";
+    previewAlbums,
+    previewArtist,
+    previewReleases,
+    previewWishlistAlbums,
+} from '@/demo-mode/fixtures';
 
-const returnTo = encodeURIComponent("/demo");
+const returnTo = encodeURIComponent('/demo');
 
 export default function DemoPage() {
-  if (process.env.DISCFOLIO_DEMO_MODE !== "1") notFound();
+    if (process.env.DISCFOLIO_DEMO_MODE !== '1') notFound();
 
-  return (
-    <section className="browse-page">
-      <p className="eyebrow">Real catalog · isolated demo</p>
-      <h1>Demo mode</h1>
-      <p>
-        This demo uses a temporary database and local mock catalog and artwork
-        services. It seeds {previewAlbums.length} Library Albums,{" "}
-        {previewWishlistAlbums.length} Wishlist Albums, and{" "}
-        {previewReleases.length} verified representative Releases. Changes are
-        discarded when the server stops.
-      </p>
-      <p className="mt-3">
-        Collection browsing works offline from seeded text. Catalog Releases and
-        artwork are loaded lazily, so missing source data appears as
-        placeholders instead of invented details.
-      </p>
+    return (
+        <section className='browse-page'>
+            <p className='eyebrow'>Real catalog · isolated demo</p>
+            <h1>Demo mode</h1>
+            <p>
+                This demo uses a temporary database and local mock catalog and
+                artwork services. It seeds {previewAlbums.length} Library
+                Albums, {previewWishlistAlbums.length} Wishlist Albums, and{' '}
+                {previewReleases.length} verified representative Releases.
+                Changes are discarded when the server stops.
+            </p>
+            <p className='mt-3'>
+                Collection browsing works offline from seeded text. Catalog
+                Releases and artwork are loaded lazily, so missing source data
+                appears as placeholders instead of invented details.
+            </p>
 
-      <DemoSection title="Collection views">
-        <DemoCard
-          href="/"
-          title="Library"
-          description={`${previewAlbums.length} real Albums in the Library, with varied formats and locally grouped Editions.`}
-        />
-        <DemoCard
-          href="/wishlist"
-          title="Wishlist"
-          description={`${previewWishlistAlbums.length} distinct real Albums on the Wishlist.`}
-        />
-        <DemoCard
-          href={`/albums/${previewAlbums[0]?.id ?? "unknown"}?returnTo=${returnTo}`}
-          title={`${previewAlbums[0]?.title ?? "Featured"} album details`}
-          description="Open the first Library Album and inspect its catalog, Edition, and collection actions."
-        />
-        <DemoCard
-          href={`/albums/${previewAlbums[1]?.id ?? "unknown"}?returnTo=${returnTo}`}
-          title={`${previewAlbums[1]?.title ?? "Second featured"} album details`}
-          description="Open the second Library Album and compare its Editions and Releases."
-        />
-      </DemoSection>
+            <DemoSection title='Collection views'>
+                <DemoCard
+                    href='/'
+                    title='Library'
+                    description={`${previewAlbums.length} real Albums in the Library, with varied formats and locally grouped Editions.`}
+                />
+                <DemoCard
+                    href='/wishlist'
+                    title='Wishlist'
+                    description={`${previewWishlistAlbums.length} distinct real Albums on the Wishlist.`}
+                />
+                <DemoCard
+                    href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    title={`${previewAlbums[0]?.title ?? 'Featured'} album details`}
+                    description='Open the first Library Album and inspect its catalog, Edition, and collection actions.'
+                />
+                <DemoCard
+                    href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    title={`${previewAlbums[1]?.title ?? 'Second featured'} album details`}
+                    description='Open the second Library Album and compare its Editions and Releases.'
+                />
+            </DemoSection>
 
-      <DemoSection title="Search and artist views">
-        {previewAlbums
-          .filter((album) =>
-            ["THIS MUSIC MAY CONTAIN HOPE.", "Full Circle"].includes(
-              album.title,
-            ),
-          )
-          .map((album) => (
-            <DemoCard
-              key={album.id}
-              href={`/albums/${album.id}?returnTo=${returnTo}`}
-              title={`${album.artistName} — ${album.title}`}
-              description="Open this Album from the Library."
-            />
-          ))}
-        <DemoCard
-          href="/search?q=RAYE"
-          title="RAYE search"
-          description="Artist and Album search results for an Artist in the Library."
-        />
-        <DemoCard
-          href={`/artists/${previewArtist.id}`}
-          title={`${previewArtist.name} discography`}
-          description="The Artist page with its Albums and Library status."
-        />
-        <DemoCard
-          href="/search?q=Tom%20Misch"
-          title="Tom Misch search"
-          description="Search results with Release placeholders for missing data."
-        />
-      </DemoSection>
-    </section>
-  );
+            <DemoSection title='Search and artist views'>
+                {previewAlbums
+                    .filter((album) =>
+                        [
+                            'THIS MUSIC MAY CONTAIN HOPE.',
+                            'Full Circle',
+                        ].includes(album.title),
+                    )
+                    .map((album) => (
+                        <DemoCard
+                            key={album.id}
+                            href={`/albums/${album.id}?returnTo=${returnTo}`}
+                            title={`${album.artistName} — ${album.title}`}
+                            description='Open this Album from the Library.'
+                        />
+                    ))}
+                <DemoCard
+                    href='/search?q=RAYE'
+                    title='RAYE search'
+                    description='Artist and Album search results for an Artist in the Library.'
+                />
+                <DemoCard
+                    href={`/artists/${previewArtist.id}`}
+                    title={`${previewArtist.name} discography`}
+                    description='The Artist page with its Albums and Library status.'
+                />
+                <DemoCard
+                    href='/search?q=Tom%20Misch'
+                    title='Tom Misch search'
+                    description='Search results with Release placeholders for missing data.'
+                />
+            </DemoSection>
+        </section>
+    );
 }
 
 function DemoSection({
-  title,
-  children,
+    title,
+    children,
 }: {
-  title: string;
-  children: ReactNode;
+    title: string;
+    children: ReactNode;
 }) {
-  const id = `demo-${title.toLowerCase().replaceAll(" ", "-")}`;
-  return (
-    <section aria-labelledby={id} className="mt-10">
-      <h2 id={id} className="mb-4">
-        {title}
-      </h2>
-      <ul className="grid gap-3 sm:grid-cols-2">{children}</ul>
-    </section>
-  );
+    const id = `demo-${title.toLowerCase().replaceAll(' ', '-')}`;
+    return (
+        <section aria-labelledby={id} className='mt-10'>
+            <h2 id={id} className='mb-4'>
+                {title}
+            </h2>
+            <ul className='grid gap-3 sm:grid-cols-2'>{children}</ul>
+        </section>
+    );
 }
 
 function DemoCard({
-  href,
-  title,
-  description,
+    href,
+    title,
+    description,
 }: {
-  href: string;
-  title: string;
-  description: string;
+    href: string;
+    title: string;
+    description: string;
 }) {
-  return (
-    <li className="relative rounded-xl border border-border bg-surface p-4 transition-colors focus-within:border-brand hover:border-brand">
-      <Link
-        href={href}
-        className='font-semibold text-brand after:absolute after:inset-0 after:content-[""] hover:underline'
-      >
-        {title}
-      </Link>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-    </li>
-  );
+    return (
+        <li className='relative rounded-xl border border-border bg-surface p-4 transition-colors focus-within:border-brand hover:border-brand'>
+            <Link
+                href={href}
+                className='font-semibold text-brand after:absolute after:inset-0 after:content-[""] hover:underline'
+            >
+                {title}
+            </Link>
+            <p className='mt-1 text-sm text-muted-foreground'>{description}</p>
+        </li>
+    );
 }
