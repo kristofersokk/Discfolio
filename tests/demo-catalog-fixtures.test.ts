@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
+    demoPageArtistIds,
     demoVisualReviewTableMarkers,
     hasPreviewArtwork,
     previewAlbums,
@@ -234,4 +235,21 @@ test('demo catalog uses unique real source identities', () => {
         )?.name,
         'Tom Misch',
     );
+});
+
+test('the demo page links to the Artists whose portraits the demo downloads', () => {
+    const name = (id: string) =>
+        previewArtists.find((artist) => artist.id === id)?.name;
+    const names = demoPageArtistIds.map(name);
+    assert.equal(new Set(demoPageArtistIds).size, demoPageArtistIds.length);
+    assert.ok(names.includes('RAYE'));
+    assert.ok(names.includes('Tom Misch'));
+    for (const album of previewAlbums.filter(
+        (album, index) =>
+            index < 2 ||
+            ['THIS MUSIC MAY CONTAIN HOPE.', 'Full Circle'].includes(
+                album.title,
+            ),
+    ))
+        assert.ok(demoPageArtistIds.includes(album.artistId!), album.title);
 });

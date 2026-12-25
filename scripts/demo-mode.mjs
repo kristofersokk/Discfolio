@@ -44,10 +44,10 @@ writeRecord(
     root,
 );
 const {
+    demoPageArtistIds,
     browsePreviewReleaseGroupsByArtist,
     hasPreviewArtwork,
     previewAlbums,
-    previewArtist,
     previewReleases,
     previewWishlistAlbums,
     browsePreviewReleasesByArtist,
@@ -60,6 +60,10 @@ const {
     searchPreviewReleaseGroups,
     searchPreviewReleases,
 } = await tsImport('../src/demo-mode/fixtures.ts', import.meta.url);
+const { loadVerifiedArtistImage } = await tsImport(
+    '../src/catalog/artist-image.ts',
+    import.meta.url,
+);
 const { seedDemoDatabase } = await tsImport(
     '../src/demo-mode/seed.ts',
     import.meta.url,
@@ -364,13 +368,16 @@ try {
         ...previewReleases
             .filter((release) => hasPreviewArtwork('release', release.id))
             .map((release) => ({ kind: 'release', id: release.id })),
-        { kind: 'artist', id: previewArtist.id },
+        ...demoPageArtistIds.map((id) => ({ kind: 'artist', id })),
     ];
     // Tests set DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0 so they never reach the network.
     if (process.env.DISCFOLIO_DEMO_ARTWORK_DOWNLOAD !== '0')
         void downloadDemoArtwork({
             dir: artworkDirectory,
             items: artworkItems,
+            // The app's own loader: same licence and identity checks, and
+            // MusicBrainz requests at most one per second.
+            loadArtistImage: loadVerifiedArtistImage,
             onProgress: (message) => console.log(message),
         }).catch(() => undefined);
     const result = await appExit;

@@ -22,6 +22,12 @@ export function demoArtworkDirectory(root) {
 }
 
 function existingFile(dir, kind, id) {
+    if (kind === 'artist') {
+        const path = join(dir, kind, `${id}.json`);
+        return existsSync(path)
+            ? { path, contentType: 'application/json' }
+            : null;
+    }
     for (const ext of Object.keys(contentTypes)) {
         const path = join(dir, kind, `${id}.${ext}`);
         if (existsSync(path)) return { path, contentType: contentTypes[ext] };
@@ -31,7 +37,8 @@ function existingFile(dir, kind, id) {
 
 /**
  * The mock artwork service's answer for a path below `/artwork/`: the
- * downloaded image, or a 404 so the app shows its placeholder.
+ * downloaded cover, the Artist's verified image (the app's image JSON, with
+ * its real credit and licence), or a 404 so the app shows its placeholder.
  *
  * @param {string} dir
  * @param {string} artworkPath
@@ -39,7 +46,7 @@ function existingFile(dir, kind, id) {
  */
 export function artworkResponse(dir, artworkPath) {
     const match = new RegExp(
-        `^(?:(release-group|release)/(${idPattern})/front-250|(artist)/(${idPattern})/portrait)$`,
+        `^(?:(release-group|release)/(${idPattern})/front-250|(artist)/(${idPattern})/image)$`,
         'iu',
     ).exec(artworkPath);
     if (!match) return { status: 404 };
@@ -67,52 +74,22 @@ async function getImage(fetcher, url) {
     return bytes.length ? { type, bytes } : null;
 }
 
-async function getJson(fetcher, url) {
-    const response = await fetcher(url);
-    if (!response.ok) return null;
-    return response.json();
-}
-
-async function portraitUrl(fetcher, id) {
-    const artist = await getJson(
-        fetcher,
-        `https://musicbrainz.org/ws/2/artist/${id}?inc=url-rels&fmt=json`,
-    );
-    const wikidata = (artist?.relations ?? []).find(
-        (relation) => relation.type === 'wikidata',
-    )?.url?.resource;
-    const item = /^https:\/\/www\.wikidata\.org\/wiki\/(Q[1-9][0-9]*)$/u.exec(
-        wikidata ?? '',
-    )?.[1];
-    if (!item) return null;
-    const entities = await getJson(
-        fetcher,
-        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${item}&props=claims&format=json`,
-    );
-    const claim = (entities?.entities?.[item]?.claims?.P18 ?? []).find(
-        (value) => value.rank !== 'deprecated',
-    );
-    const name = claim?.mainsnak?.datavalue?.value;
-    return typeof name === 'string'
-        ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}?width=250`
-        : null;
-}
-
 async function download(fetcher, item) {
-    const url =
-        item.kind === 'artist'
-            ? await portraitUrl(fetcher, item.id)
-            : `https://coverartarchive.org/${item.kind}/${item.id}/front-250`;
-    if (!url) return null;
-    return getImage(fetcher, url);
+    return getImage(
+        fetcher,
+        `https://coverartarchive.org/${item.kind}/${item.id}/front-250`,
+    );
 }
 
 /**
  * Downloads each item's image into `dir` unless it is already there. Never
  * throws: an item that cannot be fetched counts as failed and is tried again
- * on the next run.
+ * on the next run. Artist images come from `loadArtistImage`, the app's own
+ * verified loader (licence and identity checks, MusicBrainz rate limit), and
+ * are stored as its JSON. Once it throws (for example MusicBrainz is busy),
+ * the remaining Artists are skipped for this run.
  *
- * @param {{ dir: string, items: readonly { kind: 'release-group' | 'release' | 'artist', id: string }[], fetcher?: (url: string) => Promise<Response>, onProgress?: (message: string) => void }} options
+ * @param {{ dir: string, items: readonly { kind: 'release-group' | 'release' | 'artist', id: string }[], fetcher?: (url: string) => Promise<Response>, loadArtistImage?: (id: string) => Promise<import('../src/catalog/artist-image.ts').VerifiedArtistImage | null>, onProgress?: (message: string) => void }} options
  */
 export async function downloadDemoArtwork({
     dir,
@@ -122,13 +99,39 @@ export async function downloadDemoArtwork({
             headers: { 'User-Agent': userAgent },
             signal: AbortSignal.timeout(15_000),
         }),
+    loadArtistImage,
     onProgress,
 }) {
     const result = { downloaded: 0, skipped: 0, failed: 0 };
+    let artistsRefused = !loadArtistImage;
     for (const item of items) {
         try {
             if (existingFile(dir, item.kind, item.id)) {
                 result.skipped += 1;
+                continue;
+            }
+            if (item.kind === 'artist') {
+                if (artistsRefused) {
+                    result.failed += 1;
+                    continue;
+                }
+                let image;
+                try {
+                    image = await loadArtistImage(item.id);
+                } catch {
+                    artistsRefused = true;
+                    result.failed += 1;
+                    continue;
+                }
+                if (!image) {
+                    result.failed += 1;
+                    continue;
+                }
+                await mkdir(join(dir, item.kind), { recursive: true });
+                const path = join(dir, item.kind, `${item.id}.json`);
+                await writeFile(`${path}.part`, JSON.stringify(image));
+                await rename(`${path}.part`, path);
+                result.downloaded += 1;
                 continue;
             }
             const image = await download(fetcher, item);

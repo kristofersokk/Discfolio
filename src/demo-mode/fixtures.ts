@@ -1054,6 +1054,28 @@ export const previewArtist = previewArtists.find(
     country: 'GB',
 };
 
+/** The Library Albums the demo page features in its search and artist views. */
+export const demoFeaturedAlbums = previewAlbums.filter((album) =>
+    ['THIS MUSIC MAY CONTAIN HOPE.', 'Full Circle'].includes(album.title),
+);
+
+/**
+ * The Artists the demo page links to: its Artist page, the Artists its
+ * searches find and those of the Albums it links to. The demo downloads their
+ * portraits.
+ */
+export const demoPageArtistIds = [
+    ...new Set(
+        [
+            previewArtist.id,
+            previewArtists.find((artist) => artist.name === 'Tom Misch')?.id,
+            ...[...previewAlbums.slice(0, 2), ...demoFeaturedAlbums].map(
+                (album) => album.artistId,
+            ),
+        ].filter((id): id is string => Boolean(id)),
+    ),
+];
+
 export const previewReleaseGroups = allAlbums.map((album) => {
     const releases = releasesByAlbum.get(album.id) ?? [];
     return {

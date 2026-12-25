@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import {
+    demoFeaturedAlbums,
     previewAlbums,
     previewArtist,
     previewReleases,
@@ -54,21 +55,14 @@ export default function DemoPage() {
             </DemoSection>
 
             <DemoSection title='Search and artist views'>
-                {previewAlbums
-                    .filter((album) =>
-                        [
-                            'THIS MUSIC MAY CONTAIN HOPE.',
-                            'Full Circle',
-                        ].includes(album.title),
-                    )
-                    .map((album) => (
-                        <DemoCard
-                            key={album.id}
-                            href={`/albums/${album.id}?returnTo=${returnTo}`}
-                            title={`${album.artistName} — ${album.title}`}
-                            description='Open this Album from the Library.'
-                        />
-                    ))}
+                {demoFeaturedAlbums.map((album) => (
+                    <DemoCard
+                        key={album.id}
+                        href={`/albums/${album.id}?returnTo=${returnTo}`}
+                        title={`${album.artistName} — ${album.title}`}
+                        description='Open this Album from the Library.'
+                    />
+                ))}
                 <DemoCard
                     href='/search?q=RAYE'
                     title='RAYE search'

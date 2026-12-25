@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -143,58 +143,76 @@ test('a non-image or error response is a failure and leaves no file', async () =
     }
 });
 
-test('downloads an Artist portrait through MusicBrainz, Wikidata and Commons', async () => {
+const portrait = {
+    contentType: 'image/jpeg',
+    data: Buffer.from(jpeg).toString('base64'),
+    credit: 'Jane Photographer',
+    license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:John_Lennon_1969.jpg',
+};
+
+test('stores an Artist portrait the app verified, with its real credit and licence', async () => {
     const dir = folder();
     try {
-        const { fetcher } = fakeFetcher({
-            [`https://musicbrainz.org/ws/2/artist/${artistId}?inc=url-rels&fmt=json`]:
-                () =>
-                    Response.json({
-                        relations: [
-                            {
-                                type: 'wikidata',
-                                url: {
-                                    resource:
-                                        'https://www.wikidata.org/wiki/Q1203',
-                                },
-                            },
-                        ],
-                    }),
-            'https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1203&props=claims&format=json':
-                () =>
-                    Response.json({
-                        entities: {
-                            Q1203: {
-                                claims: {
-                                    P18: [
-                                        {
-                                            rank: 'normal',
-                                            mainsnak: {
-                                                datavalue: {
-                                                    value: 'John Lennon 1969.jpg',
-                                                },
-                                            },
-                                        },
-                                    ],
-                                },
-                            },
-                        },
-                    }),
-            'https://commons.wikimedia.org/wiki/Special:FilePath/John%20Lennon%201969.jpg?width=250':
-                () => image(),
-        });
+        const asked: string[] = [];
         const result = await downloadDemoArtwork({
             dir,
             items: [{ kind: 'artist', id: artistId }],
-            fetcher,
+            fetcher: fakeFetcher({}).fetcher,
+            loadArtistImage: async (id: string) => {
+                asked.push(id);
+                return portrait;
+            },
         });
         assert.deepEqual(result, { downloaded: 1, skipped: 0, failed: 0 });
-        const served = artworkResponse(dir, `artist/${artistId}/portrait`);
+        assert.deepEqual(asked, [artistId]);
+        const served = artworkResponse(dir, `artist/${artistId}/image`);
         assert.equal(served.status, 200);
+        assert.equal(served.contentType, 'application/json');
+        assert.deepEqual(JSON.parse(served.body!.toString('utf8')), portrait);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('an Artist with no verified portrait gets no file', async () => {
+    const dir = folder();
+    try {
+        const result = await downloadDemoArtwork({
+            dir,
+            items: [{ kind: 'artist', id: artistId }],
+            fetcher: fakeFetcher({}).fetcher,
+            loadArtistImage: async () => null,
+        });
+        assert.deepEqual(result, { downloaded: 0, skipped: 0, failed: 1 });
         assert.equal(
-            readFileSync(join(dir, 'artist', `${artistId}.jpg`)).length,
-            jpeg.length,
+            artworkResponse(dir, `artist/${artistId}/image`).status,
+            404,
         );
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('stops asking for portraits once the catalog refuses a request', async () => {
+    const dir = folder();
+    try {
+        const asked: string[] = [];
+        const result = await downloadDemoArtwork({
+            dir,
+            items: [
+                { kind: 'artist', id: artistId },
+                { kind: 'artist', id: groupId },
+            ],
+            fetcher: fakeFetcher({}).fetcher,
+            loadArtistImage: async (id: string) => {
+                asked.push(id);
+                throw new Error('MusicBrainz is busy');
+            },
+        });
+        assert.deepEqual(asked, [artistId]);
+        assert.deepEqual(result, { downloaded: 0, skipped: 0, failed: 2 });
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
