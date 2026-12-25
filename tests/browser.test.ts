@@ -2516,7 +2516,7 @@ test(
                             (button) =>
                                 getComputedStyle(button).backgroundColor,
                         ),
-                        'rgb(232, 201, 134)',
+                        'rgb(245, 242, 232)',
                     );
                     await searchButton.focus();
                     assert.equal(
