@@ -1,0 +1,8 @@
+{
+    "url": "/gallery",
+    "selectors": ["main"],
+    "outline": "main h2",
+    "widths": [1280, 390],
+    "height": 1400,
+    "out": ".scratch/shots/component-gallery"
+}

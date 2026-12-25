@@ -93,6 +93,8 @@ npm run shot -- --recipe collection-dialog
 npm run shot -- --recipe collection-dialog --widths 390 --out .scratch/shots/after
 ```
 
+`component-gallery` shows the component gallery at `/gallery`, which lists every shared component in all its variants and states. The route works in `npm run dev` and in demo mode (the demo page links to it) and is not found in production builds.
+
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses
 the configured directory (`DISCFOLIO_CONFIG_DIR`, else `.data`), creates the
