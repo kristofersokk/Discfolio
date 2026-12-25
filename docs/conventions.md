@@ -97,7 +97,8 @@ quality.
   it without switching branches, and remove the worktrees once the epic is
   merged. A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout`
   and `git switch` that change the main folder's branch; file checkouts
-  (`git checkout -- <path>`) and anything in a worktree are allowed.
+  (`git checkout -- <path>`) and anything in a worktree are allowed. Hooks read command text from both Git Bash and PowerShell; see
+  [Agent shells](development.md#agent-shells).
 - The coordinating agent keeps its working directory in the main folder and
   reaches worktrees with `git -C` and absolute paths, which it also gives to
   subagents. The alert-mode flag lives in the shared git folder, so
