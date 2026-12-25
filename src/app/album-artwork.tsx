@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
+import { Button } from '@/components/atoms/button';
 import { Skeleton } from '@/components/atoms/skeleton';
 
 type ArtworkState = {
@@ -311,14 +312,16 @@ export function AlbumArtwork({
                               : 'Artwork could not be loaded. Please retry.'}
                     </span>
                     {result.error !== 'invalid' && (
-                        <button
+                        <Button
                             type='button'
-                            className='button secondary-button'
+                            variant='link'
+                            size='inherit'
+                            className='text-xs'
                             aria-label='Retry artwork'
                             onClick={() => setAttempt((value) => value + 1)}
                         >
                             Retry
-                        </button>
+                        </Button>
                     )}
                 </div>
             ) : missing ? (

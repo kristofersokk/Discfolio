@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { Button } from '@/components/atoms/button';
 import type { ReactNode } from 'react';
 
 type ToastKind = 'success' | 'error';
@@ -169,9 +170,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             </strong>
                             {toast.message}
                         </span>
-                        <button
+                        <Button
                             type='button'
-                            className='toast-dismiss'
+                            variant='outline'
+                            size='sm'
+                            className='pointer-events-auto flex-none'
                             aria-label='Dismiss notification'
                             data-toast-dismiss
                             data-toast-id={toast.id}
@@ -180,7 +183,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             onClick={() => dismiss(toast.id)}
                         >
                             Dismiss
-                        </button>
+                        </Button>
                     </div>
                 ))}
             </div>
