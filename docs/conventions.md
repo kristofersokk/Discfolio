@@ -17,7 +17,8 @@ expect contributors to perform, not checks that are all automated today.
   modules and database access on the server, not in client components.
 - Scripts that start child processes pass `windowsHide: true`, so that no
   console windows open on Windows, especially for detached background
-  processes such as the demo started by `npm run shot`.
+  processes such as the demo started by `npm run shot`. `npm run windowshide:check`
+  (part of `npm run check`) fails on a call in `scripts/` or `tests/` without it.
 - Add dependencies only when they solve a real need; prefer existing platform
   and project tools where practical.
 
@@ -81,8 +82,8 @@ expect contributors to perform, not checks that are all automated today.
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. `npm run check` runs those six and the status
-  check; see [Agent workflow and token use](#agent-workflow-and-token-use).
+  `npm run test:standalone`. `npm run check` runs those six, the status check
+  and the windowsHide check, fast ones first; see [Agent workflow and token use](#agent-workflow-and-token-use).
 
 ## Agent workflow and token use
 
@@ -94,7 +95,9 @@ quality.
   `.claude/worktrees/`. The main repository folder stays on `main`, so the
   user can run `npm run dev` or `npm run demo` there; merge into `main` from
   it without switching branches, and remove the worktrees once the epic is
-  merged.
+  merged. A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout`
+  and `git switch` that change the main folder's branch; file checkouts
+  (`git checkout -- <path>`) and anything in a worktree are allowed.
 - Run implementer subagents one at a time. Start the next ticket when the
   previous one reports, unless the user asks for parallel work.
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
@@ -125,9 +128,15 @@ quality.
   [User flows and visual clarity](#user-flows-and-visual-clarity)), the agent
   that takes the screenshots checks them; the coordinating agent views only
   the ones it presents.
+- After about five rounds of one design round, the coordinating agent starts
+  a fresh prototype agent and hands over the current variant, the shot
+  command that shows it and the decisions so far, instead of resuming the
+  long-running one.
 - Review code once per epic, not per ticket: when the epic's tickets are
   done, one combined Standards and Spec reviewer reviews the whole epic,
   rather than two parallel ones.
+  The reviewer also checks the built CSS for overrides of shared
+  components' look, which only a design round the user approved may change.
 - When a review fix changes what the user sees, such as layout, wording or
   an icon, the coordinating agent runs a design round with two options (see
   [User flows and visual clarity](#user-flows-and-visual-clarity)) before
@@ -282,13 +291,19 @@ These conventions apply when the planned integration is implemented.
   change is built for real:
     1. Prototype two candidates in demo mode as throwaway code, using demo
        data, or hard-coded mock data where the real data does not exist yet.
-       Skip tests, checks and code review while prototyping. Prototype small
+       Skip tests, checks and code review while prototyping. Prototypes reuse
+       shared components, such as `FormatSelector`, `ReleaseArtwork` and the
+       Release row pieces, in their existing look; changing a shared
+       component's look is a design question of its own, shown to the user
+       as a candidate. Prototype small
        visual variants, such as an icon, colour or spacing, by injecting
        them into the running demo page (for example a style or DOM change
        made through Playwright) instead of editing source.
     2. Show each candidate as real screenshots, cropped to the part of the UI
        that changed, with the changes outlined (`npm run shot`; see
-       [Demo mode](development.md#demo-mode)): at desktop width first, and at
+       [Demo mode](development.md#demo-mode); use a named recipe from
+       `scripts/shot-recipes/` with `--recipe <name>` where one fits, and
+       add a recipe when a view will be shot again): at desktop width first, and at
        mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the

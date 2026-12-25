@@ -162,7 +162,7 @@ function runStartup(script: string) {
     return spawnSync(
         process.execPath,
         ['--input-type=module', '--eval', script],
-        { encoding: 'utf8' },
+        { windowsHide: true, encoding: 'utf8' },
     );
 }
 

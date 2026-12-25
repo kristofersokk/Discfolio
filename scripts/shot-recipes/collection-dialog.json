@@ -1,0 +1,16 @@
+{
+    "url": "/albums/e6c09cdc-f128-4c56-a00e-a1a1872947fb",
+    "clicks": [
+        "role=button[name=\"Album actions\"]",
+        "role=menuitem[name=\"Manage Library\"]",
+        "[role=dialog] .edition-switch >> nth=0",
+        "[role=dialog] .edition-switch >> nth=1",
+        "[role=dialog] summary >> nth=0",
+        "[role=dialog] summary >> nth=1"
+    ],
+    "selectors": ["[role=dialog]"],
+    "outline": "[role=dialog] summary",
+    "widths": [1280, 390],
+    "height": 1400,
+    "out": ".scratch/shots/collection-dialog"
+}

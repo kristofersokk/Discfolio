@@ -1,15 +1,34 @@
-import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readRecord, runningDemo } from './demo-record.mjs';
+import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
          [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>]
-         [--click <css> ...] [--timeout <ms>]`;
+         [--click <css> ...] [--timeout <ms>] [--height <px>]
+       npm run shot -- --recipe <name> [any option above, overriding the recipe]
+Recipes are JSON files in scripts/shot-recipes/.`;
+
+const defaultRecipeDir = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    'shot-recipes',
+);
+
+/** Reads scripts/shot-recipes/<name>.json (or `recipeDir`); throws if absent. */
+export function loadRecipe(name, recipeDir = defaultRecipeDir) {
+    if (!/^[a-z0-9][a-z0-9-]*$/u.test(name))
+        throw new Error(
+            `Invalid recipe name "${name}"; use lowercase letters, digits and dashes.\n${usage}`,
+        );
+    const file = resolve(recipeDir, `${name}.json`);
+    if (!existsSync(file))
+        throw new Error(`No recipe "${name}" in ${recipeDir}.\n${usage}`);
+    return JSON.parse(readFileSync(file, 'utf8'));
+}
 
 /** Parses the command line; throws an Error (with usage) on invalid input. */
-export function parseShotArgs(argv) {
+export function parseShotArgs(argv, { recipeDir } = {}) {
     const args = {
         url: undefined,
         selectors: [],
@@ -19,10 +38,13 @@ export function parseShotArgs(argv) {
         wait: undefined,
         clicks: [],
         timeout: 30_000,
+        height: undefined,
     };
     const fail = (message) => {
         throw new Error(`${message}\n${usage}`);
     };
+    // Flags given on the command line replace the recipe's values.
+    const given = new Set();
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
         const value = argv[i + 1];
@@ -30,11 +52,23 @@ export function parseShotArgs(argv) {
         if (value === undefined || value.startsWith('--'))
             fail(`${flag} needs a value.`);
         i++;
+        given.add(flag);
         switch (flag) {
+            case '--recipe':
+                args.recipe = value;
+                break;
+            case '--height': {
+                if (!/^[1-9]\d*$/u.test(value))
+                    fail('--height must be a positive integer in pixels.');
+                args.height = Number(value);
+                break;
+            }
             case '--url':
                 args.url = value;
                 break;
             case '--selector':
+                if (!given.has('--selector-seen')) args.selectors = [];
+                given.add('--selector-seen');
                 args.selectors.push(value);
                 break;
             case '--outline':
@@ -47,6 +81,8 @@ export function parseShotArgs(argv) {
                 args.wait = value;
                 break;
             case '--click':
+                if (!given.has('--click-seen')) args.clicks = [];
+                given.add('--click-seen');
                 args.clicks.push(value);
                 break;
             case '--widths': {
@@ -68,6 +104,23 @@ export function parseShotArgs(argv) {
                 fail(`Unknown option ${flag}.`);
         }
     }
+    if (args.recipe) {
+        const recipe = loadRecipe(args.recipe, recipeDir);
+        const flags = {
+            url: '--url',
+            selectors: '--selector-seen',
+            outline: '--outline',
+            widths: '--widths',
+            out: '--out',
+            wait: '--wait',
+            clicks: '--click-seen',
+            timeout: '--timeout',
+            height: '--height',
+        };
+        for (const [key, flag] of Object.entries(flags))
+            if (recipe[key] !== undefined && !given.has(flag))
+                args[key] = recipe[key];
+    }
     if (!args.url) fail('--url is required.');
     if (args.selectors.length === 0)
         fail('At least one --selector is required.');
@@ -76,13 +129,11 @@ export function parseShotArgs(argv) {
     return args;
 }
 
-async function waitForReady(child) {
+async function waitForReady() {
     const deadline = Date.now() + 180_000;
     while (Date.now() < deadline) {
         const record = readRecord();
         if (record?.url) return record.url;
-        if (child && child.exitCode !== null && !record)
-            throw new Error('The demo exited before it was ready.');
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error('The demo did not become ready within 180 seconds.');
@@ -96,14 +147,8 @@ async function ensureDemo() {
         return waitForReady();
     }
     console.log('No demo is running; starting one in the background...');
-    const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
-        cwd: process.cwd(),
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-    });
-    child.unref();
-    return waitForReady(child);
+    startDetached('scripts/demo-mode.mjs');
+    return waitForReady();
 }
 
 async function resolveUrl(url) {
@@ -123,11 +168,17 @@ async function main() {
             const page = await browser.newPage({
                 viewport: {
                     width,
-                    height: Number(process.env.SHOT_HEIGHT ?? 900),
+                    height:
+                        args.height ?? Number(process.env.SHOT_HEIGHT ?? 900),
                 },
             });
             page.setDefaultTimeout(args.timeout);
             await page.goto(target, { waitUntil: 'networkidle' });
+            // The Next.js dev indicator ("N" badge) covers content; hide it in
+            // the shot browser only, so normal dev browsing keeps it.
+            await page.addStyleTag({
+                content: 'nextjs-portal { display: none !important; }',
+            });
             if (args.wait) await page.waitForSelector(args.wait);
             for (const selector of args.clicks) {
                 await page.click(selector);

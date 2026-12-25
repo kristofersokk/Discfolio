@@ -56,6 +56,7 @@ function Icon({ children }: { children: ReactNode }) {
     return (
         <svg
             aria-hidden='true'
+            data-slot='release-detail-icon'
             className='size-3.5 shrink-0'
             fill='none'
             stroke='currentColor'

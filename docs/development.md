@@ -46,7 +46,10 @@ Once the server is ready, the demo records its URL and process ID in
 `npm run demo` while a recorded demo is still running prints that demo's URL
 instead of starting a second one. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
-process is already gone (and then removes the stale record).
+process is already gone (and then removes the stale record). On start, the
+demo also removes `discfolio-demo-*` temporary folders older than a day, left
+by demos that crashed. A folder whose `demo.pid` names a running process is
+kept, so a long-running demo of another checkout keeps its folder.
 
 `npm run shot` takes cropped, outlined screenshots of the demo for design
 rounds and UI reviews:
@@ -65,10 +68,26 @@ Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
 dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
 captured without a full-page screenshot, so fixed dialogs keep their layout.
-Set `SHOT_HEIGHT` (default 900) for a taller viewport, so a long dialog fits
-the crop. The pointer is moved off the page before the crop, so no hover state
+`--height <px>` (or the `SHOT_HEIGHT` environment variable; default 900) sets a
+taller viewport, so a long dialog fits the crop. The Next.js dev indicator is
+hidden in the shot browser only; the dev server still shows it to people
+browsing. The pointer is moved off the page before the crop, so no hover state
 shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
 rewritten into a Windows path.
+
+`--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
+(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
+`timeout`, `height`); any flag on the command line replaces the recipe's value
+(`--selector` and `--click` replace the whole list). Clicks and `wait` may be
+Playwright selectors such as `role=button[name="Album actions"]`, but
+`selectors` and `outline` must be CSS (they are measured with
+`document.querySelectorAll`). `collection-dialog` shows the Library dialog of the demo
+album with three Editions, two exact Release pickers open:
+
+```sh
+npm run shot -- --recipe collection-dialog
+npm run shot -- --recipe collection-dialog --widths 390 --out .scratch/shots/after
+```
 
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses

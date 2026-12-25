@@ -20,6 +20,7 @@ const script = join(root, 'scripts', 'seed-with-demo-data.mjs');
 
 function runSeedCommand(configDirectory: string) {
     return spawnSync(process.execPath, [script], {
+        windowsHide: true,
         cwd: root,
         env: { ...process.env, DISCFOLIO_CONFIG_DIR: configDirectory },
         encoding: 'utf8',

@@ -36,6 +36,7 @@ test(
             process.execPath,
             ['scripts/browser-test-server.mjs'],
             {
+                windowsHide: true,
                 env: {
                     ...process.env,
                     PORT: String(port),

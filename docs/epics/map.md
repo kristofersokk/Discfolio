@@ -41,7 +41,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                               | 12         | resolved        |
 | [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved        |
 | [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | resolved        |
-| [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | ready-for-agent |
+| [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 16         | ready-for-agent |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | ready-for-agent |
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
@@ -73,5 +73,9 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [11/12: Keep derivation from removing an Edition being saved to](11-derived-editions/issues/12-keep-derivation-from-removing-an-edition-being-saved.md)                                  | needs-triage |
 | [12/05: Remove nested thin borders elsewhere in the app](12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md)                                  | needs-triage |
 | [12/06: Show which Releases the collector moved](12-releases-list-and-shared-format-selector/issues/06-show-which-releases-the-collector-moved.md)                                       | needs-triage |
-| [14/05: Hide console windows for the remaining spawns](14-agent-workflow-and-checks/issues/05-hide-console-windows-for-the-remaining-spawns.md)                                          | needs-triage |
-| [14/06: Select detail chip icons by role, name or data-slot](14-agent-workflow-and-checks/issues/06-select-detail-chip-icons-by-role-or-data-slot.md)                                    | needs-triage |
+| [16/12: Scope page-wide skeleton counts in browser tests](16-retro-findings-checks-and-design-rounds/issues/12-scope-page-wide-skeleton-counts.md)                                       | needs-triage |
+| [16/13: Fail fast when the demo exits before it is ready](16-retro-findings-checks-and-design-rounds/issues/13-fail-fast-when-the-demo-exits-before-ready.md)                            | needs-triage |
+| [16/14: Stop the detached sleeper when its test fails early](16-retro-findings-checks-and-design-rounds/issues/14-stop-the-detached-sleeper-when-its-test-fails.md)                      | needs-triage |
+| [16/15: Guard subshells and env prefixes in the branch guard](16-retro-findings-checks-and-design-rounds/issues/15-guard-subshells-and-env-prefixes.md)                                  | needs-triage |
+| [16/16: Keep the dev indicator hidden after a click navigates](16-retro-findings-checks-and-design-rounds/issues/16-keep-the-dev-indicator-hidden-after-a-click-navigates.md)            | needs-triage |
+| [16/17: Validate recipe values like command-line flags](16-retro-findings-checks-and-design-rounds/issues/17-validate-recipe-values-like-flags.md)                                       | needs-triage |

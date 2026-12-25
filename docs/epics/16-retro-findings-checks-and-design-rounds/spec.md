@@ -1,6 +1,6 @@
 # 16: Retro findings: checks, guardrails and design rounds
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

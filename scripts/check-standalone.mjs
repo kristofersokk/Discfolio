@@ -75,6 +75,7 @@ try {
     }
     async function start() {
         child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
+            windowsHide: true,
             cwd: standalone,
             env: {
                 ...process.env,

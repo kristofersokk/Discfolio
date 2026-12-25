@@ -200,14 +200,20 @@ test(
             const firstRow = await skeletons(picker).first().boundingBox();
             assert.ok(tabs && firstRow && firstRow.y >= tabs.y + tabs.height);
 
+            // Covers load after the rows and show their own skeletons; holding
+            // them keeps those skeletons up, so the check below does not
+            // depend on how fast the covers arrive.
+            const covers = await hold(page, '**/api/releases/*/artwork');
             held.release();
             await picker.getByRole('checkbox').first().waitFor();
-            // Covers load once the picker opens and show their own skeleton.
+            await covers.requested;
+            assert.ok((await skeletons(picker).count()) >= 1);
             assert.equal(
                 await picker.locator('.release-picker-skeleton').count(),
                 0,
             );
             assert.equal(await picker.getAttribute('aria-busy'), null);
+            covers.release();
         }),
 );
 

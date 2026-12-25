@@ -36,6 +36,7 @@ export async function withDemoApp(
         process.execPath,
         [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
         {
+            windowsHide: true,
             cwd: process.cwd(),
             env: {
                 ...process.env,

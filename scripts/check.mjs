@@ -1,16 +1,19 @@
 // Runs the local checks with their output in log files, printing one line per
 // check and, for a failure, only the lines that explain it. Usage:
-//   npm run check                 all seven checks
+//   npm run check                 all eight checks; the fast ones run first,
+//                                 and a failure there skips the slow ones
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
+import { runChecks } from './check-runner.mjs';
 
 const allChecks = [
     'status:check',
     'format:check',
     'lint',
     'typecheck',
+    'windowshide:check',
     'test',
     'build',
     'test:standalone',
@@ -25,7 +28,6 @@ if (unknown.length > 0) {
     console.error(`Known checks: ${allChecks.join(', ')}`);
     process.exit(2);
 }
-const checks = requested.length > 0 ? requested : allChecks;
 mkdirSync(logDirectory, { recursive: true });
 
 function run(name, logPath) {
@@ -65,8 +67,7 @@ function explain(name, logPath) {
     return shown.map((line) => `    ${line}`).join('\n');
 }
 
-let failed = 0;
-for (const name of checks) {
+const results = await runChecks(allChecks, requested, async (name) => {
     const logPath = join(logDirectory, `${name.replace(':', '-')}.log`);
     const started = Date.now();
     const code = await run(name, logPath);
@@ -74,16 +75,22 @@ for (const name of checks) {
     if (code === 0) {
         console.log(`pass  ${name} (${seconds}s)`);
     } else {
-        failed += 1;
         console.log(
             `FAIL  ${name} (${seconds}s, exit ${code}, log ${logPath})`,
         );
         console.log(explain(name, logPath));
     }
-}
+    return code;
+});
+const skipped = results.filter((result) => result.skipped);
+if (skipped.length > 0)
+    console.log(
+        `skip  ${skipped.map((result) => result.name).join(', ')} (a fast check failed)`,
+    );
+const failed = results.filter((result) => result.code).length;
 console.log(
     failed === 0
-        ? `All ${checks.length} checks passed.`
-        : `${failed} of ${checks.length} checks failed.`,
+        ? `All ${results.length - skipped.length} checks passed.`
+        : `${failed} of ${results.length} checks failed${skipped.length > 0 ? `, ${skipped.length} skipped` : ''}.`,
 );
 process.exit(failed === 0 ? 0 : 1);

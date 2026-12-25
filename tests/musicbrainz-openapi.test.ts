@@ -14,9 +14,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 
-const run = promisify(execFile);
+// A promisified execFile cannot pass the windowsHide option, so wrap it here.
+function run(file: string, args: string[]) {
+    return new Promise<{ stdout: string; stderr: string }>((resolve, reject) =>
+        execFile(
+            file,
+            args,
+            { windowsHide: true, encoding: 'utf8' },
+            (error, stdout, stderr) =>
+                error
+                    ? reject(Object.assign(error, { stdout, stderr }))
+                    : resolve({ stdout, stderr }),
+        ),
+    );
+}
 const downloadScript = fileURLToPath(
     new URL('../scripts/download-musicbrainz-openapi.mjs', import.meta.url),
 );

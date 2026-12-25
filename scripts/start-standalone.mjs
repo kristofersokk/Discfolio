@@ -11,7 +11,10 @@ if (!(await migrateDatabaseOnStartup())) {
 }
 
 async function startServer() {
-    const server = spawn(process.execPath, ['server.js'], { stdio: 'inherit' });
+    const server = spawn(process.execPath, ['server.js'], {
+        windowsHide: true,
+        stdio: 'inherit',
+    });
     let shutdownSignal;
     for (const signal of ['SIGINT', 'SIGTERM']) {
         process.on(signal, () => {
