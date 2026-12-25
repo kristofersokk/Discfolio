@@ -7,6 +7,28 @@ import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import { CachedArtistImageEntity } from '@/db/entities';
 
+/** The demo's mock artwork service holds the downloaded portrait, if any. */
+async function demoArtistImage(
+    artistId: string,
+): Promise<VerifiedArtistImage | null> {
+    const base = process.env.DISCFOLIO_ARTWORK_URL;
+    if (!base) return null;
+    const response = await fetch(new URL(`artist/${artistId}/portrait`, base), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+    });
+    const contentType = response.headers.get('content-type');
+    if (!response.ok || !contentType) return null;
+    return {
+        contentType,
+        data: Buffer.from(await response.arrayBuffer()).toString('base64'),
+        credit: 'Demo portrait',
+        license: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        sourceUrl: 'https://commons.wikimedia.org/',
+    };
+}
+
 export async function getArtistImage(
     artistId: string,
 ): Promise<VerifiedArtistImage | null> {
@@ -27,7 +49,10 @@ export async function getArtistImage(
             };
         let image: VerifiedArtistImage | null;
         try {
-            image = await loadVerifiedArtistImage(parsed.data);
+            image =
+                process.env.DISCFOLIO_DEMO_MODE === '1'
+                    ? await demoArtistImage(parsed.data)
+                    : await loadVerifiedArtistImage(parsed.data);
         } catch {
             return null;
         }

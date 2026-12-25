@@ -4,6 +4,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
+import {
+    artworkResponse,
+    demoArtworkDirectory,
+    downloadDemoArtwork,
+} from './demo-artwork.mjs';
 import { demoPidFile, removeOldDemoFolders } from './demo-cleanup.mjs';
 import {
     readRecord,
@@ -14,6 +19,8 @@ import {
 } from './demo-record.mjs';
 
 const root = process.cwd();
+// Outside the per-run temporary folder, so downloads survive restarts.
+const artworkDirectory = demoArtworkDirectory(root);
 
 if (process.argv.includes('--stop')) {
     process.exit((await stopDemo(root)) ? 0 : 1);
@@ -37,6 +44,11 @@ writeRecord(
 );
 const {
     browsePreviewReleaseGroupsByArtist,
+    hasPreviewArtwork,
+    previewAlbums,
+    previewArtist,
+    previewReleases,
+    previewWishlistAlbums,
     browsePreviewReleasesByArtist,
     previewArtistById,
     previewReleaseById,
@@ -119,18 +131,15 @@ function catalogResponse(request, response) {
     const releaseMatch = /^\/ws\/2\/release\/([0-9a-f-]{36})$/iu.exec(path);
 
     if (path.startsWith('/artwork/')) {
-        const artworkPath = path.slice('/artwork/'.length);
-        const artworkMatch =
-            /^(release-group|release)\/([0-9a-f-]{36})\/front-250$/iu.exec(
-                artworkPath,
-            );
-        if (!artworkMatch) {
-            response.writeHead(404, { 'Cache-Control': 'no-store' });
-            response.end();
-            return;
-        }
-        response.writeHead(404, { 'Cache-Control': 'no-store' });
-        response.end();
+        const served = artworkResponse(
+            artworkDirectory,
+            path.slice('/artwork/'.length),
+        );
+        response.writeHead(served.status, {
+            'Cache-Control': 'no-store',
+            ...(served.contentType && { 'Content-Type': served.contentType }),
+        });
+        response.end(served.body);
         return;
     }
 
@@ -346,6 +355,21 @@ try {
         root,
     );
     console.log(`Demo mode is ready at ${previewUrl}`);
+    // In the background: start-up time is unchanged, and offline it only logs.
+    const artworkItems = [
+        ...[...previewAlbums, ...previewWishlistAlbums]
+            .filter((album) => hasPreviewArtwork('release-group', album.id))
+            .map((album) => ({ kind: 'release-group', id: album.id })),
+        ...previewReleases
+            .filter((release) => hasPreviewArtwork('release', release.id))
+            .map((release) => ({ kind: 'release', id: release.id })),
+        { kind: 'artist', id: previewArtist.id },
+    ];
+    void downloadDemoArtwork({
+        dir: artworkDirectory,
+        items: artworkItems,
+        onProgress: (message) => console.log(message),
+    }).catch(() => undefined);
     const result = await appExit;
     if (!stopRequested && result.code !== 0)
         throw new Error(
