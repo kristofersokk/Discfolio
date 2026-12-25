@@ -183,6 +183,11 @@ quality.
   to turn it on, and runs `npm run alerts -- on` if they say yes;
   `npm run alerts -- off` turns it off. `CLAUDE_ATTENTION_SIGNAL=off` blocks it
   entirely.
+- Every hook run, with alert mode on or off, appends one line (time, event,
+  flag found, reason or none) to `alert-hook.log` in the shared git folder
+  beside the flag, keeping the last 300 lines. When an alert is missing, look
+  there first: no line means the hook did not run; `flag=no` means alert mode
+  was off.
 
 ## TypeScript and Next.js
 

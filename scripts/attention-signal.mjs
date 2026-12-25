@@ -13,6 +13,7 @@
 // CLAUDE_ATTENTION_SIGNAL=off to block it entirely. Never fails the hook.
 import { execFileSync, spawn } from 'node:child_process';
 import {
+    appendFileSync,
     existsSync,
     mkdirSync,
     readFileSync,
@@ -33,6 +34,28 @@ export function alertFlagPath(cwd = here) {
         windowsHide: true,
     }).trim();
     return join(resolve(cwd, common), 'alert-mode-on');
+}
+
+// One line per hook run, beside the flag: the first place to look when an
+// alert is missing.
+export function alertLogPath(cwd = here) {
+    return join(dirname(alertFlagPath(cwd)), 'alert-hook.log');
+}
+
+export function logHookRun(
+    log,
+    { event, flagFound, reason },
+    now = new Date(),
+    maxLines = 300,
+) {
+    const text = (reason ?? 'none').replace(/\s+/g, ' ').slice(0, 160);
+    const line = `${now.toISOString()} ${event} flag=${flagFound ? 'yes' : 'no'} reason=${text}\n`;
+    mkdirSync(dirname(log), { recursive: true });
+    appendFileSync(log, line);
+    const lines = readFileSync(log, 'utf8').trimEnd().split('\n');
+    if (lines.length > maxLines) {
+        writeFileSync(log, `${lines.slice(-maxLines).join('\n')}\n`);
+    }
 }
 
 export function setAlertMode(on, flag = alertFlagPath()) {
@@ -151,15 +174,25 @@ async function main() {
         return;
     }
     if (process.env.CLAUDE_ATTENTION_SIGNAL === 'off') return;
-    if (!existsSync(alertFlagPath()) && command !== '--test') return;
+    const flagFound = existsSync(alertFlagPath());
     let raw = '';
     for await (const chunk of process.stdin) raw += chunk;
     const input = raw.trim() ? JSON.parse(raw) : {};
     if (process.argv.includes('--test')) input.hook_event_name ??= 'Test';
-    const reason =
-        input.hook_event_name === 'Test'
-            ? 'This is a test of the attention signal'
-            : reasonFor(input);
+    const event = input.hook_event_name ?? 'unknown';
+    let reason = null;
+    try {
+        if (flagFound || command === '--test') {
+            reason =
+                input.hook_event_name === 'Test'
+                    ? 'This is a test of the attention signal'
+                    : reasonFor(input);
+        }
+    } finally {
+        try {
+            logHookRun(alertLogPath(), { event, flagFound, reason });
+        } catch {}
+    }
     if (reason) signal(reason);
 }
 
