@@ -9,6 +9,7 @@
 - 04: the gallery is `/gallery` (dev and demo mode, not found in production), linked from the demo page; shot recipe `component-gallery` ([04](./issues/04-add-the-component-gallery.md)).
 - 09: the theme holds only the 18/02 tokens, Tailwind's default palette is off, `brand` became `tertiary` and the `library` tokens `secondary` ([09](./issues/09-custom-colour-palette-only.md)).
 - 05: `CollectionAction` (`src/components/molecules`) is the one Library and Wishlist action; phone Release rows have icon-only buttons instead of marks ([05](./issues/05-use-the-shared-collection-actions.md)).
+- 06: the Album page uses `Button` everywhere (Retry, Reload, Close and Cancel are `outline`; ⋯ triggers `ghost`), enforced by `tests/album-page-buttons.test.ts` ([06](./issues/06-move-album-page-buttons-to-button.md)).
 
 ## Issue order
 
@@ -19,7 +20,7 @@
 | [03: Extend the shared Button](./issues/03-extend-the-shared-button.md)                                           | 01, 02, 09 | resolved        |
 | [04: Add the component gallery](./issues/04-add-the-component-gallery.md)                                         | 03         | resolved        |
 | [05: Use the shared collection actions](./issues/05-use-the-shared-collection-actions.md)                         | 03         | resolved        |
-| [06: Move the Album page buttons to Button](./issues/06-move-album-page-buttons-to-button.md)                     | 03, 05     | ready-for-agent |
+| [06: Move the Album page buttons to Button](./issues/06-move-album-page-buttons-to-button.md)                     | 03, 05     | resolved        |
 | [07: Move the remaining buttons to Button](./issues/07-move-remaining-buttons-to-button.md)                       | 03         | ready-for-agent |
 | [08: Forbid raw buttons in lint](./issues/08-forbid-raw-buttons-in-lint.md)                                       | 05, 06, 07 | ready-for-agent |
 | [09: Custom colour palette only](./issues/09-custom-colour-palette-only.md)                                       | 02         | resolved        |

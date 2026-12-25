@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Button } from '@/components/atoms/button';
 import { formatLabels } from '@/library/schemas';
 import type { ReleaseGroup } from '@/library/release-groups';
 
@@ -55,8 +56,10 @@ export function ReleaseGroupSection({
         >
             <div ref={header} className='release-group-header'>
                 <h3 className='release-group-heading' id={headingId}>
-                    <button
+                    <Button
                         type='button'
+                        variant='ghost'
+                        size='inherit'
                         className='release-group-toggle'
                         aria-expanded={expanded}
                         aria-controls={listId}
@@ -76,7 +79,7 @@ export function ReleaseGroupSection({
                             <path d='m6 9 6 6 6-6' />
                         </svg>
                         {name}
-                    </button>
+                    </Button>
                 </h3>
                 <div className='release-group-details' id={detailsId}>
                     {group.trackCount !== null && (

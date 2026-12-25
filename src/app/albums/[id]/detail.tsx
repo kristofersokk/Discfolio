@@ -13,6 +13,7 @@ import {
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { Skeleton } from '@/components/atoms/skeleton';
+import { Button } from '@/components/atoms/button';
 import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
 import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
@@ -294,13 +295,14 @@ export function AlbumDetail({
             ) : error ? (
                 <div className='search-status' role='alert'>
                     <p>{error}</p>
-                    <button
-                        className='button secondary-button mt-4'
+                    <Button
+                        variant='outline'
+                        className='mt-4'
                         type='button'
                         onClick={() => setAttempt((value) => value + 1)}
                     >
                         Retry
-                    </button>
+                    </Button>
                 </div>
             ) : (
                 <div className='album-hero' aria-busy='true'>
