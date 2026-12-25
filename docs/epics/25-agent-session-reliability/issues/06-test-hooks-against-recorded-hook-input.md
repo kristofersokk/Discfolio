@@ -6,7 +6,11 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every hook event and matcher in the settings has a recorded fixture used by a test.
 - [ ] The conventions have the review rule.
+
+## Answer
+
+Fixtures for every hook event and matcher in `.claude/settings.json` are in `tests/fixtures/hook-input/`; `tests/hook-input.test.ts` fails when a settings hook has no fixture, feeds them to `reasonFor` (now exported from `scripts/attention-signal.mjs`) and runs `scripts/branch-guard.mjs` on the Bash and PowerShell ones. Recorded headlessly: Bash, PowerShell, SessionStart startup, Stop. Documented, not recorded (README beside them): Notification permission_prompt, PreToolUse AskUserQuestion, SessionStart clear; recording them is [issue 08](./08-record-hook-input-interactively.md). No hook bugs found. The conventions' reviewer rule covers hook tests.

@@ -1,0 +1,28 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "C:\\Users\\<user>\\.claude\\projects\\C--Users--user--project\\00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "C:\\Users\\<user>\\project",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "Which colour do you prefer?",
+        "header": "Colour",
+        "options": [
+          {
+            "label": "Blue",
+            "description": "The blue one"
+          },
+          {
+            "label": "Green",
+            "description": "The green one"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "tool_use_id": "toolu_00000000"
+}

@@ -107,7 +107,7 @@ function lastAssistantText(transcriptPath) {
     return '';
 }
 
-function reasonFor(input) {
+export function reasonFor(input) {
     const event = input.hook_event_name;
     if (event === 'Notification') return input.message || 'Claude is waiting';
     if (event === 'PreToolUse') return 'Claude has a question for you';
