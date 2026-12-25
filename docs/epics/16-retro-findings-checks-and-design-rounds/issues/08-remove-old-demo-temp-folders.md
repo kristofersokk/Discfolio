@@ -14,4 +14,5 @@
 
 - `scripts/demo-cleanup.mjs` (`removeOldDemoFolders`) deletes `discfolio-demo-*` folders in the temp directory last modified over a day ago, except an optional `keep` folder. `scripts/demo-mode.mjs` calls it at start, after the check for a running demo (so a running demo of this checkout is never reached, and a live one exits earlier).
 - Tested in `tests/demo-cleanup.test.ts` against a temp fixture (old, new, kept and unrelated folders).
-- Limit: a demo running from another checkout for over a day would lose its folder; recorded demos are short-lived, so this is accepted. Documented in `docs/development.md`.
+- Each demo writes its process id to `demo.pid` in its temp folder; cleanup keeps old folders whose `demo.pid` names a running process, so a demo of another checkout running for over a day keeps its folder. Documented in `docs/development.md`.
+- Review fixes: the cross-checkout limit the first Answer described is fixed by `demo.pid` (above), tested in `tests/demo-cleanup.test.ts`.

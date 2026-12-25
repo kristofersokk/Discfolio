@@ -74,3 +74,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [12/05: Remove nested thin borders elsewhere in the app](12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md)                                  | needs-triage |
 | [12/06: Show which Releases the collector moved](12-releases-list-and-shared-format-selector/issues/06-show-which-releases-the-collector-moved.md)                                       | needs-triage |
 | [16/12: Scope page-wide skeleton counts in browser tests](16-retro-findings-checks-and-design-rounds/issues/12-scope-page-wide-skeleton-counts.md)                                       | needs-triage |
+| [16/14: Stop the detached sleeper when its test fails early](16-retro-findings-checks-and-design-rounds/issues/14-stop-the-detached-sleeper-when-its-test-fails.md)                      | needs-triage |
+| [16/15: Guard subshells and env prefixes in the branch guard](16-retro-findings-checks-and-design-rounds/issues/15-guard-subshells-and-env-prefixes.md)                                  | needs-triage |
+| [16/16: Keep the dev indicator hidden after a click navigates](16-retro-findings-checks-and-design-rounds/issues/16-keep-the-dev-indicator-hidden-after-a-click-navigates.md)            | needs-triage |
+| [16/17: Validate recipe values like command-line flags](16-retro-findings-checks-and-design-rounds/issues/17-validate-recipe-values-like-flags.md)                                       | needs-triage |
