@@ -194,16 +194,22 @@ quality.
   agent shows a signal that can be seen from across the room: on Windows a
   full-screen amber window with large text, closed by a click or a key; on
   macOS and Linux a desktop notification.
-- Alert mode is off by default, and every new or cleared chat starts with it
-  off. At the start of an epic implementation the agent asks the user whether
+- Alert mode is off by default and is per repository, not per chat: the
+  flag lives in the shared git folder, so any chat that starts or is cleared
+  anywhere in the repository (a second window, a worktree session, a headless
+  `claude -p` run) turns it off for every chat (see 25/09). At the start of an epic implementation the agent asks the user whether
   to turn it on, and runs `npm run alerts -- on` if they say yes;
   `npm run alerts -- off` turns it off. `CLAUDE_ATTENTION_SIGNAL=off` blocks it
   entirely.
-- Every hook run, with alert mode on or off, appends one line (time, event,
-  flag found, reason or none) to `alert-hook.log` in the shared git folder
-  beside the flag, keeping the last 300 lines. When an alert is missing, look
-  there first: no line means the hook did not run; `flag=no` means alert mode
-  was off.
+- Every run of the script, with alert mode on or off, appends one line
+  (time, event, flag found, reason or none) to `alert-hook.log` in the shared
+  git folder beside the flag, keeping at least the last 300 lines. That
+  includes `npm run alerts -- on|off` (event `alerts`, `reason=turned on`),
+  the SessionStart reset (`reason=reset source=startup|clear`), the
+  `CLAUDE_ATTENTION_SIGNAL=off` opt-out (`reason=disabled-by-env`) and input
+  that is not JSON (`reason=bad-input`). When an alert is missing, look there
+  first: no line means the hook did not run; `flag=no` means alert mode was
+  off, and the latest `alerts` or `reset` line says what turned it off.
 
 ## TypeScript and Next.js
 

@@ -10,16 +10,16 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const { reasonFor } = (await import(
     new URL('../scripts/attention-signal.mjs', import.meta.url).href
 )) as typeof import('../scripts/attention-signal.mjs');
 
 const root = new URL('../', import.meta.url);
-const guardScript = new URL(
-    '../scripts/branch-guard.mjs',
-    import.meta.url,
-).pathname.replace(/^\/([a-z]:)/i, '$1');
+const guardScript = fileURLToPath(
+    new URL('../scripts/branch-guard.mjs', import.meta.url),
+);
 
 type HookInput = Record<string, any>;
 const fixture = (name: string): HookInput =>
