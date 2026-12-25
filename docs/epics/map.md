@@ -42,7 +42,8 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved        |
 | [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | resolved        |
 | [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | resolved        |
-| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 16         | ready-for-agent |
+| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | ready-for-agent |
+| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | ready-for-agent |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | ready-for-agent |
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 19         | ready-for-agent |
@@ -50,7 +51,6 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                       | 21         | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                           | 22         | ready-for-agent |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                       | 23         | ready-for-agent |
-| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
