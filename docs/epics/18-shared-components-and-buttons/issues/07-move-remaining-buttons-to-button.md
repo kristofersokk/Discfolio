@@ -35,7 +35,7 @@ and stay.
 - Removed the CSS those elements used (`.toast-dismiss`, `.back-link`,
   `.album-art-error .button`, `.search-field + .button`, the discography
   `.button` rule).
-- `tests/no-raw-buttons.test.ts` fails on a raw `<button>` or a `button`,
+- (Replaced by the 08 lint rule.) `tests/no-raw-buttons.test.ts` failed on a raw `<button>` or a `button`,
   `secondary-button` or `toast-dismiss` class anywhere under `src`.
 - With 06 merged, the global `.button` and `.secondary-button` rules and their
   states are deleted from `globals.css`. The Button `inherit` size (made for
