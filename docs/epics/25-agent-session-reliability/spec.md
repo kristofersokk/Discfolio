@@ -1,6 +1,6 @@
 # 25: Agent session reliability
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
