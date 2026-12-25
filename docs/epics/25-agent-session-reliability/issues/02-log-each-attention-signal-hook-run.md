@@ -8,8 +8,8 @@
 
 **Status:** resolved
 
-- [ ] A run with alert mode off and one with it on each write a line; the log is trimmed; tested as a module.
-- [ ] The conventions point to the log.
+- [x] A run with alert mode off and one with it on each write a line; the log is trimmed; tested as a module.
+- [x] The conventions point to the log.
 
 ## Answer
 

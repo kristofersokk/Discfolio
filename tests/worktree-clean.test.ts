@@ -53,7 +53,10 @@ test('matchProcesses picks processes whose command line or folder is inside the 
                 commandLine:
                     'bash -c "cd /c/repo/.claude/worktrees/25-03 && npm run demo"',
             },
-            { pid: 9, commandLine: 'node /c/repo/.claude/worktrees/25-031/x.js' },
+            {
+                pid: 9,
+                commandLine: 'node /c/repo/.claude/worktrees/25-031/x.js',
+            },
         ],
         folder,
         7,
@@ -173,7 +176,10 @@ test('keeps an integration branch that is not merged into main', () => {
             git: (args: string[]) => git(root, ...args),
         });
         assert.equal(report.branchDeleted, false);
-        assert.notEqual(git(root, 'branch', '--list', 'integration/9-y').trim(), '');
+        assert.notEqual(
+            git(root, 'branch', '--list', 'integration/9-y').trim(),
+            '',
+        );
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -220,7 +226,9 @@ test('rethrows a removal failure other than "Invalid argument" and keeps the fol
                     kill: () => {},
                     git: (args: string[]) => {
                         if (args[0] === 'worktree' && args[1] === 'remove')
-                            throw new Error('fatal: cannot remove a locked working tree');
+                            throw new Error(
+                                'fatal: cannot remove a locked working tree',
+                            );
                         return git(root, ...args);
                     },
                 }),

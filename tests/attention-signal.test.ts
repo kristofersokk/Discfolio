@@ -13,9 +13,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { alertFlagPath, alertLogPath, logHookRun, runHook, setAlertMode } = (await import(
-    new URL('../scripts/attention-signal.mjs', import.meta.url).href
-)) as typeof import('../scripts/attention-signal.mjs');
+const { alertFlagPath, alertLogPath, logHookRun, runHook, setAlertMode } =
+    (await import(
+        new URL('../scripts/attention-signal.mjs', import.meta.url).href
+    )) as typeof import('../scripts/attention-signal.mjs');
 
 function git(cwd: string, ...args: string[]) {
     execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
@@ -137,7 +138,10 @@ test('a SessionStart reset, the on and off commands and the env opt-out each log
         runHook({ command: 'off', raw: '', env: {}, flag: f.flag, log: f.log });
         const reason = runHook({
             command: undefined,
-            raw: JSON.stringify({ hook_event_name: 'Notification', message: 'x' }),
+            raw: JSON.stringify({
+                hook_event_name: 'Notification',
+                message: 'x',
+            }),
             env: { CLAUDE_ATTENTION_SIGNAL: 'off' },
             flag: f.flag,
             log: f.log,

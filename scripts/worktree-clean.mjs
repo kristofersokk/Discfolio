@@ -46,7 +46,7 @@ function mentionsFolder(text, folder) {
 export function matchProcesses(processes, folder, ownPid = process.pid) {
     const parentOf = new Map(processes.map((p) => [p.pid, p.ppid]));
     const spared = new Set();
-    for (let pid = ownPid; pid !== undefined && !spared.has(pid); ) {
+    for (let pid = ownPid; pid !== undefined && !spared.has(pid);) {
         spared.add(pid);
         pid = parentOf.get(pid);
     }

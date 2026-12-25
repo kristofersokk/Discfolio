@@ -8,7 +8,7 @@
 
 **Status:** resolved
 
-- [ ] The check fails on a fixture with a missing row and passes on the repo; tested as a module.
+- [x] The check fails on a fixture with a missing row and passes on the repo; tested as a module.
 
 ## Answer
 

@@ -8,8 +8,8 @@
 
 **Status:** resolved
 
-- [ ] Every hook event and matcher in the settings has a recorded fixture used by a test.
-- [ ] The conventions have the review rule.
+- [ ] Every hook event and matcher in the settings has a recorded fixture used by a test. Partly met: three fixtures are documented, not recorded (see 08).
+- [x] The conventions have the review rule.
 
 ## Answer
 

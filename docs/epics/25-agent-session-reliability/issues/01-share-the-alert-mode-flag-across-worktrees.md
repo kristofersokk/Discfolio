@@ -8,8 +8,8 @@
 
 **Status:** resolved
 
-- [ ] Alert mode turned on in the main folder is on for the hook run from a worktree, and off again after `--reset`; tested as a module.
-- [ ] The conventions have the working-directory rule.
+- [x] Alert mode turned on in the main folder is on for the hook run from a worktree, and off again after `--reset`; tested as a module.
+- [x] The conventions have the working-directory rule.
 
 ## Answer
 

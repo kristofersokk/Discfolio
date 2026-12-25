@@ -8,7 +8,7 @@
 
 **Status:** resolved
 
-- [ ] `docs/development.md` has the section and the conventions point to it.
+- [x] `docs/development.md` has the section and the conventions point to it.
 
 ## Answer
 
