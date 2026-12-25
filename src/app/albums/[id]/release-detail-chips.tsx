@@ -15,7 +15,7 @@ export function ReleaseDisambiguation({
     if (!disambiguation) return null;
     return (
         <p>
-            <span className='inline-block rounded-sm bg-brand/15 px-2 py-0.5 text-sm text-brand first-letter:uppercase'>
+            <span className='inline-block rounded-sm bg-tertiary/15 px-2 py-0.5 text-sm text-tertiary first-letter:uppercase'>
                 {disambiguation}
             </span>
         </p>

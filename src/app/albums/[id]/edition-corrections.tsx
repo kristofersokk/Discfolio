@@ -337,7 +337,7 @@ const newEditionTarget: MoveTarget = { kind: 'new' };
 const radioRow =
     'flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5';
 const radioClass =
-    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-brand';
+    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-tertiary';
 
 /**
  * A dialog that picks the Edition a Release moves to. Its last option,
@@ -484,13 +484,13 @@ export function MoveReleaseDialog({
                                 {options.map(({ edition, value }) => (
                                     <label
                                         key={edition.id}
-                                        className={`${radioRow} has-[[data-checked]]:bg-brand/15`}
+                                        className={`${radioRow} has-[[data-checked]]:bg-tertiary/15`}
                                     >
                                         <Radio.Root
                                             value={value}
                                             className={radioClass}
                                         >
-                                            <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                                            <Radio.Indicator className='size-2.5 rounded-full bg-tertiary' />
                                         </Radio.Root>
                                         <span className='flex flex-col'>
                                             <span>
@@ -510,13 +510,13 @@ export function MoveReleaseDialog({
                                         </span>
                                     </label>
                                 ))}
-                                <div className='flex flex-col rounded-md has-[[data-checked]]:bg-brand/15'>
+                                <div className='flex flex-col rounded-md has-[[data-checked]]:bg-tertiary/15'>
                                     <label className={radioRow}>
                                         <Radio.Root
                                             value={newEditionTarget}
                                             className={radioClass}
                                         >
-                                            <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                                            <Radio.Indicator className='size-2.5 rounded-full bg-tertiary' />
                                         </Radio.Root>
                                         <span className='flex flex-col'>
                                             <span>New Edition…</span>

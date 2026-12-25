@@ -1,71 +1,52 @@
 :root {
     --background: #171d19;
     --surface: #242d27;
-    --foreground: #f5f2e8;
-    --brand: #e8c986;
-    --muted: var(--surface);
-    --muted-foreground: #b7c2b9;
-    --accent: #415047;
-    --accent-foreground: var(--foreground);
-    --primary: var(--brand);
-    --primary-foreground: var(--background);
-    --secondary: #415047;
-    --secondary-foreground: var(--foreground);
-    --card: var(--surface);
-    --card-foreground: var(--foreground);
-    --popover: var(--surface);
-    --popover-foreground: var(--foreground);
-    --destructive: #7f1d1d;
-    --destructive-foreground: var(--foreground);
-    --error-indicator: #fca5a5;
     --border: #415047;
-    --input: #b7c2b9;
-    --ring: var(--brand);
-    /* The Library (green) and Wishlist (gold) on states: a filled button
-       with its text and hover colours, and the brighter mark colour for
-       icons on the page background. */
-    --library: #2fb86a;
-    --library-foreground: #04210f;
-    --library-hover: #45c87c;
-    --library-mark: #7de3a8;
+    /* The border of form controls and other non-text UI, 3:1 on surface. */
+    --input: #6b7d71;
+    --foreground: #f5f2e8;
+    --muted-foreground: #b7c2b9;
+    /* Primary (ivory) is the one main action per view. Secondary (green) is
+       also the owned colour of the Library. Tertiary (yellow) also marks
+       links, the focus ring and pending. */
+    --primary: #f5f2e8;
+    --primary-foreground: #171d19;
+    --secondary: #2fb86a;
+    --secondary-foreground: #04210f;
+    --tertiary: #e8c986;
+    --tertiary-foreground: #171d19;
+    /* Wishlist (gold) is its own token so its state does not change with
+       tertiary; the mark is the brighter colour for its heart and text. */
     --wishlist: #e0a526;
     --wishlist-foreground: #2a1c00;
-    --wishlist-hover: #ecb53e;
     --wishlist-mark: #f2c660;
+    --destructive: #b83f37;
+    --destructive-foreground: #ffffff;
+    --ring: var(--tertiary);
     --radius: 0.4rem;
 }
 
 @theme inline {
+    /* Only the custom palette exists: no default Tailwind colours. */
+    --color-*: initial;
     --color-background: var(--background);
     --color-surface: var(--surface);
+    --color-border: var(--border);
+    --color-input: var(--input);
     --color-foreground: var(--foreground);
-    --color-brand: var(--brand);
-    --color-muted: var(--muted);
     --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
-    --color-error-indicator: var(--error-indicator);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-library: var(--library);
-    --color-library-foreground: var(--library-foreground);
-    --color-library-hover: var(--library-hover);
-    --color-library-mark: var(--library-mark);
+    --color-tertiary: var(--tertiary);
+    --color-tertiary-foreground: var(--tertiary-foreground);
     --color-wishlist: var(--wishlist);
     --color-wishlist-foreground: var(--wishlist-foreground);
-    --color-wishlist-hover: var(--wishlist-hover);
     --color-wishlist-mark: var(--wishlist-mark);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-ring: var(--ring);
     --font-sans: var(--font-inter);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);

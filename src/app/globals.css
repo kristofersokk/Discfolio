@@ -40,11 +40,11 @@
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    background: var(--color-brand);
+    background: var(--color-tertiary);
 }
 
 :focus-visible {
-    outline: 3px solid var(--color-brand);
+    outline: 3px solid var(--color-tertiary);
     outline-offset: 3px;
 }
 
@@ -78,7 +78,7 @@
     letter-spacing: -0.035em;
 }
 .brand-mark {
-    color: var(--color-brand);
+    color: var(--color-tertiary);
     flex: none;
     height: 2rem;
     width: 2rem;
@@ -123,10 +123,10 @@ nav[aria-label='Main navigation'] svg {
 nav[aria-label='Main navigation'] a:hover,
 nav[aria-label='Main navigation'] a[aria-current='page'] {
     background: var(--color-background);
-    color: var(--color-brand);
+    color: var(--color-tertiary);
 }
 nav[aria-label='Main navigation'] a[aria-current='page'] {
-    box-shadow: inset 0 -3px var(--color-brand);
+    box-shadow: inset 0 -3px var(--color-tertiary);
 }
 .main-content {
     width: 100%;
@@ -144,7 +144,7 @@ h2 {
     font-weight: 600;
 }
 .eyebrow {
-    color: var(--color-brand);
+    color: var(--color-tertiary);
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.12em;
@@ -165,8 +165,8 @@ h2 {
     margin: 0.5rem 0 1.25rem;
 }
 .button {
-    background: var(--color-brand);
-    border: 1px solid var(--color-brand);
+    background: var(--color-tertiary);
+    border: 1px solid var(--color-tertiary);
     border-radius: 0.4rem;
     color: var(--color-background);
     cursor: pointer;
@@ -209,8 +209,8 @@ h2 {
     }
 }
 .secondary-button[aria-pressed='true'] {
-    background: var(--color-brand);
-    border-color: var(--color-brand);
+    background: var(--color-tertiary);
+    border-color: var(--color-tertiary);
     color: var(--color-background);
 }
 .search-form {
@@ -299,7 +299,7 @@ h2 {
 .artist-portrait img,
 .artist-portrait-placeholder {
     aspect-ratio: 1;
-    background: var(--color-muted);
+    background: var(--color-surface);
     border-radius: 0.75rem;
     width: 100%;
 }
@@ -376,7 +376,7 @@ h2 {
 }
 .browse-results .album-card:focus-within,
 .browse-results .album-card:focus-visible {
-    border-color: var(--color-brand);
+    border-color: var(--color-tertiary);
 }
 .browse-badge {
     border: 1px solid var(--color-input);
@@ -446,10 +446,10 @@ h2 {
     position: relative;
 }
 .album-card:hover {
-    border-color: var(--color-brand);
+    border-color: var(--color-tertiary);
 }
 .album-card:focus-within {
-    border-color: var(--color-brand);
+    border-color: var(--color-tertiary);
 }
 .clickable-card {
     cursor: pointer;
@@ -491,15 +491,15 @@ h2 {
     padding: 0.4rem 0.85rem;
 }
 .format-pill:hover {
-    background: var(--color-accent);
+    background: var(--color-border);
 }
 .format-pill[aria-selected='true'] {
-    background: var(--color-brand);
+    background: var(--color-tertiary);
     color: var(--color-background);
     font-weight: 700;
 }
 .format-pill:focus-visible {
-    outline: 3px solid var(--color-brand);
+    outline: 3px solid var(--color-tertiary);
     outline-offset: 2px;
 }
 .collection-browse-fields {
@@ -524,7 +524,7 @@ h2 {
 }
 .collection-browse-fields input:focus-visible,
 .collection-browse-fields select:focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-tertiary);
     outline-offset: 2px;
 }
 .collection-result-count {
@@ -644,7 +644,7 @@ h2 {
     align-items: center;
     background: linear-gradient(
         135deg,
-        color-mix(in srgb, var(--color-brand) 13%, var(--color-surface)),
+        color-mix(in srgb, var(--color-tertiary) 13%, var(--color-surface)),
         var(--color-surface) 72%
     );
     border: 1px solid var(--color-border);
@@ -726,11 +726,11 @@ h2 {
     background: color-mix(in srgb, var(--color-foreground) 10%, transparent);
 }
 .collection-icon-button[aria-pressed='true'] {
-    color: var(--color-brand);
+    color: var(--color-tertiary);
 }
 .collection-icon-button:active,
 .collection-menu-trigger:active {
-    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    background: color-mix(in srgb, var(--color-tertiary) 22%, transparent);
 }
 .collection-icon-button:disabled,
 .collection-menu-trigger:disabled {
@@ -795,7 +795,7 @@ h2 {
 }
 .collection-menu-item:hover,
 .collection-menu-item[data-highlighted] {
-    background: var(--color-accent);
+    background: var(--color-border);
     color: var(--color-foreground);
 }
 .collection-menu-item[aria-disabled='true'] {
@@ -887,7 +887,7 @@ h2 {
     width: 100%;
 }
 .dialog-text-input[aria-invalid='true'] {
-    border-color: var(--color-error-indicator);
+    border-color: var(--color-destructive);
 }
 .dialog-actions {
     align-items: center;
@@ -923,7 +923,7 @@ h2 {
     vertical-align: top;
 }
 .metadata-table a {
-    color: var(--color-brand);
+    color: var(--color-tertiary);
     text-decoration: underline;
 }
 .format-dialog [aria-disabled='true'] {
@@ -931,7 +931,7 @@ h2 {
     opacity: 0.7;
 }
 .back-link {
-    color: var(--color-brand);
+    color: var(--color-tertiary);
 }
 .artist-credit-link {
     text-decoration: underline;
@@ -955,7 +955,7 @@ h2 {
     align-items: center;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-inline-start: 0.3rem solid var(--color-brand);
+    border-inline-start: 0.3rem solid var(--color-tertiary);
     border-radius: 0.6rem;
     box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
     color: var(--color-foreground);
@@ -967,7 +967,7 @@ h2 {
     overflow-wrap: anywhere;
 }
 .toast-error {
-    border-inline-start-color: var(--color-error-indicator);
+    border-inline-start-color: var(--color-destructive);
 }
 .toast-dismiss {
     background: transparent;
@@ -981,7 +981,7 @@ h2 {
     pointer-events: auto;
 }
 .toast-dismiss:hover {
-    background: var(--color-accent);
+    background: var(--color-border);
 }
 .toast-dismiss:focus-visible {
     outline-offset: 2px;
@@ -994,7 +994,7 @@ h2 {
 .edition-cards .edition-editor {
     background: linear-gradient(
         145deg,
-        color-mix(in srgb, var(--color-brand) 7%, var(--color-surface)),
+        color-mix(in srgb, var(--color-tertiary) 7%, var(--color-surface)),
         var(--color-surface) 72%
     );
     border: 1px solid var(--color-border);
@@ -1081,7 +1081,7 @@ h2 {
     white-space: nowrap;
 }
 .segmented-tabs-tab[aria-selected='true'] {
-    background: var(--color-brand);
+    background: var(--color-tertiary);
     color: var(--color-background);
     font-weight: 700;
 }
@@ -1206,7 +1206,7 @@ h2 {
     background: color-mix(in oklab, var(--color-foreground) 4%, transparent);
 }
 .release-row:focus-within {
-    outline: 2px solid var(--color-ring, var(--color-brand));
+    outline: 2px solid var(--color-ring, var(--color-tertiary));
     outline-offset: -2px;
 }
 .release-row :focus {
@@ -1255,7 +1255,7 @@ h2 {
 .release-artwork-placeholder,
 .release-artwork-error {
     align-items: center;
-    background: var(--color-muted);
+    background: var(--color-surface);
     color: var(--color-muted-foreground);
     display: flex;
     font-size: 0.8rem;
@@ -1300,18 +1300,18 @@ h2 {
     gap: 0.4rem;
 }
 .release-collection-button[data-on='true'].release-collection-library {
-    background: var(--color-library);
-    color: var(--color-library-foreground);
+    background: var(--color-secondary);
+    color: var(--color-secondary-foreground);
 }
 .release-collection-button[data-on='true'].release-collection-wishlist {
     background: var(--color-wishlist);
     color: var(--color-wishlist-foreground);
 }
 .release-collection-button[data-on='true'].release-collection-library:hover {
-    background: var(--color-library-hover);
+    background: color-mix(in srgb, var(--color-secondary) 85%, white);
 }
 .release-collection-button[data-on='true'].release-collection-wishlist:hover {
-    background: var(--color-wishlist-hover);
+    background: color-mix(in srgb, var(--color-wishlist) 85%, white);
 }
 /* An owned Release's Wishlist button cannot be used, not just busy. */
 .release-collection-button:disabled:not([data-pending]) {
@@ -1363,7 +1363,7 @@ h2 {
         width: 1rem;
     }
     .release-collection-mark.release-collection-library {
-        color: var(--color-library-mark);
+        color: var(--color-secondary);
     }
     .release-collection-mark.release-collection-wishlist {
         color: var(--color-wishlist-mark);
@@ -1491,7 +1491,7 @@ h2 {
                 transparent 0.62rem
             )
             no-repeat,
-        var(--color-brand);
+        var(--color-tertiary);
 }
 .edition-switch input:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -1509,7 +1509,7 @@ h2 {
     gap: 0.4rem;
 }
 .format-options input {
-    accent-color: var(--color-brand);
+    accent-color: var(--color-tertiary);
     height: 1.2rem;
     width: 1.2rem;
 }
@@ -1601,7 +1601,7 @@ h2 {
     white-space: nowrap;
 }
 .release-pick > input {
-    accent-color: var(--color-brand);
+    accent-color: var(--color-tertiary);
     grid-column: 3;
     grid-row: 1;
     height: 1.4rem;
@@ -1664,7 +1664,7 @@ h2 {
         margin-top: 2rem;
     }
     nav[aria-label='Main navigation'] a[aria-current='page'] {
-        box-shadow: inset 3px 0 var(--color-brand);
+        box-shadow: inset 3px 0 var(--color-tertiary);
     }
     .main-content {
         padding: 3rem;

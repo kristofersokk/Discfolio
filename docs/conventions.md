@@ -361,8 +361,8 @@ These conventions apply when the planned integration is implemented.
 ## Theme and components
 
 - Use the semantic color utilities defined in `src/app/theme.css`, such as
-  `bg-background`, `bg-surface`, `bg-muted`, `text-foreground`,
-  `text-muted-foreground`, `text-brand`, and `border-border`.
+  `bg-background`, `bg-surface`, `text-foreground`,
+  `text-muted-foreground`, `text-tertiary`, and `border-border`.
 - When creating or reworking UI, first consider existing shared components and
   the available Base UI components. Prefer an appropriate, use-case-specific
   component over composing simpler UI parts when it fits the interaction.
