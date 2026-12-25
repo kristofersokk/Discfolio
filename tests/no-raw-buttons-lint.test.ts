@@ -32,7 +32,7 @@ function lintFails(path: string, source: string): boolean {
             '--deny-warnings',
             file,
         ],
-        { encoding: 'utf8', cwd: dir },
+        { encoding: 'utf8', cwd: dir, windowsHide: true },
     );
     return result.status !== 0;
 }
