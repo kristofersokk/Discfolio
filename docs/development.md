@@ -67,10 +67,25 @@ Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
 dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
 captured without a full-page screenshot, so fixed dialogs keep their layout.
-Set `SHOT_HEIGHT` (default 900) for a taller viewport, so a long dialog fits
-the crop. The pointer is moved off the page before the crop, so no hover state
+`--height <px>` (or the `SHOT_HEIGHT` environment variable; default 900) sets a
+taller viewport, so a long dialog fits the crop. The Next.js dev indicator is
+hidden in the shot browser only; the dev server still shows it to people
+browsing. The pointer is moved off the page before the crop, so no hover state
 shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
 rewritten into a Windows path.
+
+`--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
+(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
+`timeout`, `height`); any flag on the command line replaces the recipe's value
+(`--selector` and `--click` replace the whole list). Clicks and selectors may
+be Playwright selectors such as `role=button[name="Album actions"]`, but
+`outline` must be CSS. `collection-dialog` shows the Library dialog of the demo
+album with three Editions, two exact Release pickers open:
+
+```sh
+npm run shot -- --recipe collection-dialog
+npm run shot -- --recipe collection-dialog --widths 390 --out .scratch/shots/after
+```
 
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses

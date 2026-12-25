@@ -301,7 +301,9 @@ These conventions apply when the planned integration is implemented.
        made through Playwright) instead of editing source.
     2. Show each candidate as real screenshots, cropped to the part of the UI
        that changed, with the changes outlined (`npm run shot`; see
-       [Demo mode](development.md#demo-mode)): at desktop width first, and at
+       [Demo mode](development.md#demo-mode); use a named recipe from
+       `scripts/shot-recipes/` with `--recipe <name>` where one fits, and
+       add a recipe when a view will be shot again): at desktop width first, and at
        mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the

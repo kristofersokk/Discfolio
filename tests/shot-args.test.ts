@@ -70,3 +70,76 @@ test('rejects missing required options and bad values', () => {
     );
     assert.throws(() => parseShotArgs([...ok, '--wait']), /needs a value/u);
 });
+
+test('a recipe supplies the options and flags override them', async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'shot-recipes-'));
+    try {
+        writeFileSync(
+            join(dir, 'sample.json'),
+            JSON.stringify({
+                url: '/albums/1',
+                clicks: ['role=button[name="A"]', 'text=B'],
+                selectors: ['[role=dialog]'],
+                outline: '.x',
+                widths: [800],
+                height: 1400,
+                out: '.scratch/shots/sample',
+            }),
+        );
+        const fromRecipe = parseShotArgs(['--recipe', 'sample'], {
+            recipeDir: dir,
+        });
+        assert.equal(fromRecipe.url, '/albums/1');
+        assert.deepEqual(fromRecipe.clicks, [
+            'role=button[name="A"]',
+            'text=B',
+        ]);
+        assert.deepEqual(fromRecipe.selectors, ['[role=dialog]']);
+        assert.equal(fromRecipe.outline, '.x');
+        assert.deepEqual(fromRecipe.widths, [800]);
+        assert.equal(fromRecipe.height, 1400);
+        assert.equal(fromRecipe.out, '.scratch/shots/sample');
+
+        const overridden = parseShotArgs(
+            [
+                '--recipe',
+                'sample',
+                '--widths',
+                '390',
+                '--selector',
+                '.y',
+                '--out',
+                'o',
+                '--click',
+                '.c',
+            ],
+            { recipeDir: dir },
+        );
+        assert.deepEqual(overridden.widths, [390]);
+        assert.deepEqual(overridden.selectors, ['.y']);
+        assert.deepEqual(overridden.clicks, ['.c']);
+        assert.equal(overridden.out, 'o');
+        assert.equal(overridden.outline, '.x');
+        assert.equal(overridden.url, '/albums/1');
+
+        assert.throws(
+            () => parseShotArgs(['--recipe', 'missing'], { recipeDir: dir }),
+            /No recipe "missing"/u,
+        );
+        assert.throws(
+            () => parseShotArgs(['--recipe', '../x'], { recipeDir: dir }),
+            /recipe name/u,
+        );
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('the committed collection-dialog recipe is valid', () => {
+    const args = parseShotArgs(['--recipe', 'collection-dialog']);
+    assert.ok(args.url && args.selectors.length > 0 && args.out);
+    assert.ok(args.clicks.length >= 3);
+});
