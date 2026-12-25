@@ -1,6 +1,6 @@
 # 17: Demo cover art and demo page
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
