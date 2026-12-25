@@ -1,6 +1,6 @@
 # 25: Agent session reliability
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

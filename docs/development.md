@@ -116,6 +116,15 @@ when it differs from what the generator produces.
   writes the formatted schemas with `@hey-api/openapi-ts`. Run it after
   downloading or changing the overlay, and review the diff.
 
+## Agent shells
+
+Agent sessions here run commands through both Git Bash and PowerShell. A hook
+or script that reads command text must handle both shells' syntax (quoting,
+`;` and `&&` separators, `-C <path>` and `Set-Location`) and both path
+forms: `/c/Users/...` and `C:\Users\...` (also `C:/Users/...`). Normalize
+paths before comparing them. The branch guard missed both in 16/03, so test
+a hook against a command written for each shell.
+
 ## Checks and production runs
 
 ```sh

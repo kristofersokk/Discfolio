@@ -97,7 +97,24 @@ quality.
   it without switching branches, and remove the worktrees once the epic is
   merged. A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout`
   and `git switch` that change the main folder's branch; file checkouts
-  (`git checkout -- <path>`) and anything in a worktree are allowed.
+  (`git checkout -- <path>`) and anything in a worktree are allowed. Hooks read command text from both Git Bash and PowerShell; see
+  [Agent shells](development.md#agent-shells).
+- The coordinating agent keeps its working directory in the main folder and
+  reaches worktrees with `git -C` and absolute paths, which it also gives to
+  subagents. The alert-mode flag lives in the shared git folder, so
+  `npm run alerts -- on` in the main folder covers hooks run from a worktree.
+- After each merge, the coordinating agent runs
+  `npm run worktree:clean -- <name>` for the merged worktree
+  (`.claude/worktrees/<name>`). It stops processes whose command line or
+  working folder is inside the worktree (never itself or its ancestors),
+  removes the worktree (deleting the folder itself when `git worktree remove`
+  fails with "Invalid argument", as it can on Windows), prunes it and deletes
+  its branch when merged: an ancestor of `main` or of another local
+  `integration/*` branch. A worktree with uncommitted or untracked files is
+  kept and the files are named; `--discard` throws them away. On Windows a
+  demo started with relative paths is not found yet (see 25/07).
+  Implementers stop every process they start (demo, dev server) before
+  reporting.
 - Run implementer subagents one at a time. Start the next ticket when the
   previous one reports, unless the user asks for parallel work.
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
@@ -135,6 +152,9 @@ quality.
 - Review code once per epic, not per ticket: when the epic's tickets are
   done, one combined Standards and Spec reviewer reviews the whole epic,
   rather than two parallel ones.
+  The reviewer also checks that every hook script is tested against recorded
+  hook input (`tests/fixtures/hook-input/`) for every tool and event its
+  settings entry matches, so a wrong field name fails a test.
   The reviewer also checks the built CSS for overrides of shared
   components' look, which only a design round the user approved may change.
 - When a review fix changes what the user sees, such as layout, wording or
@@ -174,11 +194,22 @@ quality.
   agent shows a signal that can be seen from across the room: on Windows a
   full-screen amber window with large text, closed by a click or a key; on
   macOS and Linux a desktop notification.
-- Alert mode is off by default, and every new or cleared chat starts with it
-  off. At the start of an epic implementation the agent asks the user whether
+- Alert mode is off by default and is per repository, not per chat: the
+  flag lives in the shared git folder, so any chat that starts or is cleared
+  anywhere in the repository (a second window, a worktree session, a headless
+  `claude -p` run) turns it off for every chat (see 25/09). At the start of an epic implementation the agent asks the user whether
   to turn it on, and runs `npm run alerts -- on` if they say yes;
   `npm run alerts -- off` turns it off. `CLAUDE_ATTENTION_SIGNAL=off` blocks it
   entirely.
+- Every run of the script, with alert mode on or off, appends one line
+  (time, event, flag found, reason or none) to `alert-hook.log` in the shared
+  git folder beside the flag, keeping at least the last 300 lines. That
+  includes `npm run alerts -- on|off` (event `alerts`, `reason=turned on`),
+  the SessionStart reset (`reason=reset source=startup|clear`), the
+  `CLAUDE_ATTENTION_SIGNAL=off` opt-out (`reason=disabled-by-env`) and input
+  that is not JSON (`reason=bad-input`). When an alert is missing, look there
+  first: no line means the hook did not run; `flag=no` means alert mode was
+  off, and the latest `alerts` or `reset` line says what turned it off.
 
 ## TypeScript and Next.js
 

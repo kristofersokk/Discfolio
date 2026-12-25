@@ -24,6 +24,7 @@
         "status:check": "node scripts/status.mjs --check",
         "windowshide:check": "node scripts/windowshide-check.mjs",
         "alerts": "node scripts/attention-signal.mjs",
+        "worktree:clean": "node scripts/worktree-clean.mjs",
         "db:destroy": "node scripts/destroy-database.mjs",
         "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",
         "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",

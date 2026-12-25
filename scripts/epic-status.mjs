@@ -139,6 +139,15 @@ export function findMismatches(root) {
                 epic.mapPath,
                 ticket.mapRow?.status,
             );
+            if (
+                !ticket.followUp &&
+                epic.specStatus === 'resolved' &&
+                ticket.status !== null &&
+                !['resolved', 'wontfix'].includes(ticket.status)
+            )
+                problems.push(
+                    `${shown(mainMapPath)} has no row under Open follow-ups for ticket ${epic.number}/${ticket.number} (${ticket.status}) in resolved epic ${epic.number}`,
+                );
             if (ticket.followUp)
                 compare(
                     ticket.path,

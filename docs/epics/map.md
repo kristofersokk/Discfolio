@@ -42,7 +42,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                   | 13         | resolved        |
 | [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | resolved        |
 | [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | resolved        |
-| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | ready-for-agent |
+| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | ready-for-agent |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | ready-for-agent |
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
@@ -80,3 +80,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [16/15: Guard subshells and env prefixes in the branch guard](16-retro-findings-checks-and-design-rounds/issues/15-guard-subshells-and-env-prefixes.md)                                  | needs-triage |
 | [16/16: Keep the dev indicator hidden after a click navigates](16-retro-findings-checks-and-design-rounds/issues/16-keep-the-dev-indicator-hidden-after-a-click-navigates.md)            | needs-triage |
 | [16/17: Validate recipe values like command-line flags](16-retro-findings-checks-and-design-rounds/issues/17-validate-recipe-values-like-flags.md)                                       | needs-triage |
+| [25/07: Find Windows processes by working folder in worktree:clean](25-agent-session-reliability/issues/07-find-windows-processes-by-working-folder.md)                                  | needs-triage |
+| [25/08: Record the remaining hook input in an interactive session](25-agent-session-reliability/issues/08-record-hook-input-interactively.md)                                            | needs-triage |
+| [25/09: Reset alert mode only for the chat that turned it on](25-agent-session-reliability/issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md)                            | needs-triage |

@@ -7,12 +7,16 @@
 // - Notification (permission prompts) and PreToolUse on AskUserQuestion:
 //   always signal.
 //
-// Alert mode is off by default: `npm run alerts -- on` turns it on for the
-// current chat and `npm run alerts -- off` turns it off. The SessionStart hook
-// (`--reset`) turns it off whenever a chat starts or is cleared. Set
-// CLAUDE_ATTENTION_SIGNAL=off to block it entirely. Never fails the hook.
-import { spawn } from 'node:child_process';
+// Alert mode is off by default and is per repository: the flag lives in the
+// shared git folder, so `npm run alerts -- on` turns it on for every chat in
+// the main folder and its worktrees, and `npm run alerts -- off` turns it
+// off. The SessionStart hook (`--reset`) turns it off whenever any chat in
+// the repository starts or is cleared, including one in a worktree or a
+// headless `claude -p` run. Set CLAUDE_ATTENTION_SIGNAL=off to block it
+// entirely. Never fails the hook.
+import { execFileSync, spawn } from 'node:child_process';
 import {
+    appendFileSync,
     existsSync,
     mkdirSync,
     readFileSync,
@@ -20,13 +24,50 @@ import {
     writeFileSync,
 } from 'node:fs';
 import { platform } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const flag = join(here, '..', '.scratch', 'alert-mode-on');
+// The flag lives in the repository's shared git folder, so the main folder
+// and every worktree's copy of this script see the same alert mode.
+export function alertFlagPath(cwd = here) {
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+    }).trim();
+    return join(resolve(cwd, common), 'alert-mode-on');
+}
 
-function setAlertMode(on) {
+// One line per hook run, beside the flag: the first place to look when an
+// alert is missing.
+export function alertLogPath(cwd = here) {
+    return logPathFor(alertFlagPath(cwd));
+}
+
+const logPathFor = (flag) => join(dirname(flag), 'alert-hook.log');
+
+export function logHookRun(
+    log,
+    { event, flagFound, reason },
+    now = new Date(),
+    maxLines = 300,
+) {
+    const text = (reason ?? 'none').replace(/\s+/g, ' ').slice(0, 160);
+    const line = `${now.toISOString()} ${event} flag=${flagFound ? 'yes' : 'no'} reason=${text}\n`;
+    mkdirSync(dirname(log), { recursive: true });
+    appendFileSync(log, line);
+    // Trimming only past twice the limit keeps the rewrite rare, so hooks
+    // running at the same time seldom race on it (a line appended between
+    // one run's read and its write would be lost).
+    const lines = readFileSync(log, 'utf8').trimEnd().split('\n');
+    if (lines.length > 2 * maxLines) {
+        writeFileSync(log, `${lines.slice(-maxLines).join('\n')}\n`);
+    }
+}
+
+export function setAlertMode(on, flag = alertFlagPath()) {
     if (on) {
         mkdirSync(dirname(flag), { recursive: true });
         writeFileSync(flag, `${new Date().toISOString()}\n`);
@@ -75,7 +116,7 @@ function lastAssistantText(transcriptPath) {
     return '';
 }
 
-function reasonFor(input) {
+export function reasonFor(input) {
     const event = input.hook_event_name;
     if (event === 'Notification') return input.message || 'Claude is waiting';
     if (event === 'PreToolUse') return 'Claude has a question for you';
@@ -130,27 +171,69 @@ function signal(reason) {
     child.unref();
 }
 
+/**
+ * One run of the script: `command` is `on`, `off`, `--reset`, `--test` or
+ * none (a hook), `raw` the hook input from stdin. Logs one line and returns
+ * the reason to signal, or null.
+ *
+ * @param {{ command?: string | undefined, raw: string, env?: Record<string, string | undefined>,
+ *   flag: string, log?: string, now?: Date }} run
+ */
+export function runHook({
+    command,
+    raw,
+    env = process.env,
+    flag,
+    log = logPathFor(flag),
+    now = new Date(),
+}) {
+    const flagFound = existsSync(flag);
+    let input = {};
+    let reason = null;
+    let note = null;
+    try {
+        input = raw.trim() ? JSON.parse(raw) : {};
+    } catch {
+        note = 'bad-input';
+    }
+    if (command === '--test') input.hook_event_name ??= 'Test';
+    let event = input.hook_event_name ?? 'unknown';
+    try {
+        if (command === 'on' || command === 'off') {
+            event = 'alerts';
+            setAlertMode(command === 'on', flag);
+            note = `turned ${command}`;
+        } else if (command === '--reset') {
+            event = input.hook_event_name ?? 'SessionStart';
+            setAlertMode(false, flag);
+            note = `reset source=${input.source ?? 'unknown'}`;
+        } else if (env.CLAUDE_ATTENTION_SIGNAL === 'off') {
+            note = 'disabled-by-env';
+        } else if (!note && (flagFound || command === '--test')) {
+            reason =
+                input.hook_event_name === 'Test'
+                    ? 'This is a test of the attention signal'
+                    : reasonFor(input);
+        }
+    } finally {
+        try {
+            logHookRun(log, { event, flagFound, reason: reason ?? note }, now);
+        } catch {}
+    }
+    return reason;
+}
+
 async function main() {
     const [command] = process.argv.slice(2);
-    if (command === 'on' || command === 'off') {
-        setAlertMode(command === 'on');
-        console.log(`Alert mode is ${command}.`);
-        return;
-    }
-    if (command === '--reset') {
-        setAlertMode(false);
-        return;
-    }
-    if (process.env.CLAUDE_ATTENTION_SIGNAL === 'off') return;
-    if (!existsSync(flag) && command !== '--test') return;
     let raw = '';
-    for await (const chunk of process.stdin) raw += chunk;
-    const input = raw.trim() ? JSON.parse(raw) : {};
-    if (process.argv.includes('--test')) input.hook_event_name ??= 'Test';
-    const reason =
-        input.hook_event_name === 'Test'
-            ? 'This is a test of the attention signal'
-            : reasonFor(input);
+    if (command !== 'on' && command !== 'off' && !process.stdin.isTTY) {
+        for await (const chunk of process.stdin) raw += chunk;
+    }
+    const test = process.argv.includes('--test') ? '--test' : command;
+    const reason = runHook({ command: test, raw, flag: alertFlagPath() });
+    if (command === 'on' || command === 'off') {
+        console.log(`Alert mode is ${command}.`);
+    }
     if (reason) signal(reason);
 }
 
