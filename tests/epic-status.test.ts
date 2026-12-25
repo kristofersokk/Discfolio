@@ -90,7 +90,7 @@ test('matching statuses pass', () => {
 
 test('a ticket that differs from its epic map is named with both files', () => {
     withFixture({ ticket: 'resolved' }, (root) => {
-        const [message, ...rest] = findMismatches(root);
+        const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /01-now\.md says resolved/);
         assert.match(message, /01-first\/map\.md says ready-for-agent/);
@@ -99,7 +99,7 @@ test('a ticket that differs from its epic map is named with both files', () => {
 
 test('an epic that differs from the main map is named with both files', () => {
     withFixture({ epic: 'resolved' }, (root) => {
-        const [message, ...rest] = findMismatches(root);
+        const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /01-first\/spec\.md says claimed/);
         assert.match(message, /map\.md says resolved/);
@@ -108,7 +108,7 @@ test('an epic that differs from the main map is named with both files', () => {
 
 test('an open follow-up that differs from its issue is reported', () => {
     withFixture({ followUp: 'wontfix' }, (root) => {
-        const [message, ...rest] = findMismatches(root);
+        const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /02-later\.md says needs-triage/);
         assert.match(message, /map\.md says wontfix/);
@@ -250,7 +250,7 @@ function resolvedWithoutFollowUp(root: string) {
 test('an open ticket in a resolved epic without a follow-up row is named', () => {
     withFixture({}, (root) => {
         resolvedWithoutFollowUp(root);
-        const [message, ...rest] = findMismatches(root);
+        const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /01\/02/);
         assert.match(message, /Open follow-ups/);
