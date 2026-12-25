@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
-import { removeOldDemoFolders } from './demo-cleanup.mjs';
+import { demoPidFile, removeOldDemoFolders } from './demo-cleanup.mjs';
 import {
     readRecord,
     removeRecord,
@@ -27,7 +27,8 @@ if (existing) {
     );
     process.exit(0);
 }
-// No demo is running here, so day-old temp folders are leftovers from crashes.
+// Day-old temp folders are leftovers from crashes unless their demo.pid
+// names a running demo (of this or another checkout).
 removeOldDemoFolders();
 // Recorded at once so a second demo or shot started meanwhile sees this one.
 writeRecord(
@@ -271,6 +272,8 @@ async function waitForApp(url, child, childExit) {
 const temporaryDirectory = await mkdtemp(
     join(tmpdir(), 'discfolio-demo-mode-'),
 );
+// Lets a later demo of any checkout see that this folder is in use.
+await writeFile(join(temporaryDirectory, demoPidFile), String(process.pid));
 const configDirectory = join(temporaryDirectory, 'config');
 const fontMock = join(temporaryDirectory, 'font-mock.cjs');
 writeRecord(

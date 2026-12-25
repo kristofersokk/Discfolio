@@ -82,8 +82,8 @@ expect contributors to perform, not checks that are all automated today.
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. `npm run check` runs those six and the status
-  check; see [Agent workflow and token use](#agent-workflow-and-token-use).
+  `npm run test:standalone`. `npm run check` runs those six, the status check
+  and the windowsHide check, fast ones first; see [Agent workflow and token use](#agent-workflow-and-token-use).
 
 ## Agent workflow and token use
 

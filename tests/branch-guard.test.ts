@@ -93,6 +93,9 @@ test('isMainFolder tells a main folder from a worktree in a real repository', ()
         assert.equal(isMainFolder(worktree), false);
         assert.equal(isMainFolder(root), false);
         assert.equal(checkCommand('git checkout other', main).blocked, true);
+        for (const restore of ['git checkout a.txt', 'git checkout .'])
+            assert.equal(checkCommand(restore, main).blocked, false, restore);
+        assert.equal(checkCommand('git checkout b.txt', main).blocked, true);
         assert.equal(
             checkCommand('git checkout main', worktree).blocked,
             false,
@@ -100,4 +103,61 @@ test('isMainFolder tells a main folder from a worktree in a real repository', ()
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+test(
+    'reads Git Bash drive paths in cd and -C as Windows drive paths',
+    { skip: process.platform !== 'win32' },
+    () => {
+        assert.equal(check('cd /c/repo && git switch x', '/wt').blocked, true);
+        assert.equal(check('git -C /c/repo checkout x', '/wt').blocked, true);
+        assert.equal(check('cd /c/wt && git switch x').blocked, false);
+    },
+);
+
+test('follows PowerShell location changes and separators', () => {
+    for (const command of [
+        'Set-Location /repo; git checkout main',
+        'Set-Location -Path "/repo" && git switch x',
+        'set-location -LiteralPath /repo; git switch x',
+        'Push-Location /repo; git checkout x',
+        'pushd /repo; git switch x',
+        'sl /repo; git switch x',
+        'cd /repo; git checkout x',
+        '& git -C /repo checkout x',
+        'git.exe -C /repo switch x',
+    ]) {
+        assert.equal(check(command, '/wt').blocked, true, command);
+    }
+    assert.equal(check('Set-Location /wt; git checkout main').blocked, false);
+    assert.equal(check('Push-Location -Path /wt; git switch x').blocked, false);
+});
+
+test('allows file restores that can be told apart without --', () => {
+    // Fake files: only src/a.ts and docs exist in /repo.
+    const isPath = (dir: string, arg: string) =>
+        ['src/a.ts', 'docs'].includes(arg) && mainOnly(dir);
+    const guard = (command: string) =>
+        checkCommand(command, '/repo', mainOnly, isPath);
+    for (const command of [
+        'git checkout .',
+        'git checkout HEAD file.txt',
+        'git checkout main src/a.ts docs',
+        'git checkout src/a.ts',
+        'git checkout -p src/a.ts',
+    ]) {
+        assert.equal(guard(command).blocked, false, command);
+    }
+    for (const command of [
+        'git checkout main',
+        'git checkout -',
+        'git checkout -b x',
+        'git checkout -b x main',
+        'git checkout --orphan x',
+        'git checkout --detach HEAD',
+        'git checkout -q dev',
+    ]) {
+        assert.equal(guard(command).blocked, true, command);
+    }
+    assert.match(guard('git checkout missing.ts').reason ?? '', /--/);
 });
