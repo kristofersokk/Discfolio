@@ -1,6 +1,6 @@
 # 17: Demo cover art and demo page
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

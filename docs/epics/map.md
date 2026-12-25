@@ -43,7 +43,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                   | 14         | resolved        |
 | [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | resolved        |
 | [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
-| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | claimed         |
+| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | resolved        |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | ready-for-agent |
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 19         | ready-for-agent |
@@ -83,3 +83,9 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [25/07: Find Windows processes by working folder in worktree:clean](25-agent-session-reliability/issues/07-find-windows-processes-by-working-folder.md)                                  | needs-triage |
 | [25/08: Record the remaining hook input in an interactive session](25-agent-session-reliability/issues/08-record-hook-input-interactively.md)                                            | needs-triage |
 | [25/09: Reset alert mode only for the chat that turned it on](25-agent-session-reliability/issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md)                            | needs-triage |
+| [17/04: Demo-only branch in the real app's Artist image path](17-demo-cover-art-and-demo-page/issues/04-demo-branch-in-the-artist-image-path.md)                                         | needs-triage |
+| [17/05: Demo artwork downloads share one temp name and refetch missing covers](17-demo-cover-art-and-demo-page/issues/05-demo-artwork-temp-files-and-missing-covers.md)                  | needs-triage |
+| [17/06: No size cap on downloaded demo covers](17-demo-cover-art-and-demo-page/issues/06-cap-demo-artwork-download-size.md)                                                              | needs-triage |
+| [17/07: Mock Album search misparses escaped parentheses](17-demo-cover-art-and-demo-page/issues/07-mock-search-escaped-parentheses.md)                                                   | needs-triage |
+| [17/08: Demo page test locators and "shared components" wording](17-demo-cover-art-and-demo-page/issues/08-demo-page-test-locators-and-spec-wording.md)                                  | needs-triage |
+| [17/09: Artist images under CC0 or in the public domain are refused](17-demo-cover-art-and-demo-page/issues/09-accept-public-domain-artist-images.md)                                    | needs-triage |
