@@ -12,6 +12,8 @@
 - Review fixes: `worktree:clean` keeps an unmerged `integration/*` branch and a worktree with uncommitted files (`--discard` overrides), falls back to `rmSync` only on "Invalid argument", matches `/c/...` paths and never stops its own ancestors (dc35eb2); every attention-signal run logs a line, including the reset, on/off, the env opt-out and bad input, and the log is trimmed past twice its size (188551f); 03's Answer and criteria corrected for the demo case (07), the shared-flag reset filed as [issue 09](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md).
 - 02 waits for 01 because both change `scripts/attention-signal.mjs`; 06 waits for 01 and 02 because its fixtures cover that hook. The others touch separate files.
 
+- 10 was found after the epic merged: hook children die with the hook, so the signal starts through WMI ([ticket](./issues/10-keep-the-signal-window-alive-after-the-hook.md)).
+
 ## Issue order
 
 | Ticket                                                                                                                          | Blocked by | Status       |
@@ -25,3 +27,4 @@
 | [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md)       | None       | needs-triage |
 | [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | needs-triage |
 | [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | needs-triage |
+| [10: Keep the signal window alive after the hook exits](./issues/10-keep-the-signal-window-alive-after-the-hook.md)             | None       | resolved     |

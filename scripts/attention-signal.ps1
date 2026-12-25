@@ -1,13 +1,19 @@
 # Full-screen signal for scripts/attention-signal.mjs: a steady amber window
 # with large text, silent. A click or a key closes it, and it closes itself
-# after 30 minutes. Only one shows at a time.
+# after 30 minutes. Only one shows at a time. The reason comes as UTF-8
+# base64 in -ReasonBase64 (see windowsSignalCommand).
+param([string]$ReasonBase64)
+
 $created = $false
 $mutex = [System.Threading.Mutex]::new($true, 'Local\ClaudeAttentionSignal', [ref]$created)
 if (-not $created) { exit }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
-$reason = $env:ATTENTION_REASON
+$reason = $null
+if ($ReasonBase64) {
+    try { $reason = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($ReasonBase64)) } catch {}
+}
 if (-not $reason) { $reason = 'Claude needs your input' }
 
 $amber = [System.Drawing.Color]::FromArgb(255, 245, 180, 0)

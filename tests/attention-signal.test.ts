@@ -13,10 +13,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { alertFlagPath, alertLogPath, logHookRun, runHook, setAlertMode } =
-    (await import(
-        new URL('../scripts/attention-signal.mjs', import.meta.url).href
-    )) as typeof import('../scripts/attention-signal.mjs');
+const {
+    alertFlagPath,
+    alertLogPath,
+    logHookRun,
+    runHook,
+    setAlertMode,
+    windowsSignalCommand,
+} = (await import(
+    new URL('../scripts/attention-signal.mjs', import.meta.url).href
+)) as typeof import('../scripts/attention-signal.mjs');
 
 function git(cwd: string, ...args: string[]) {
     execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
@@ -202,4 +208,26 @@ test('a hook run signals the reason when alert mode is on', () => {
 
 test('the log sits beside the shared flag', () => {
     assert.equal(join(alertLogPath(), '..'), join(alertFlagPath(), '..'));
+});
+
+test('the Windows signal starts outside the hook through WMI and carries the reason as base64', () => {
+    const reason = 'Do you approve "A2"? It\'s 50% done; ünïcode → ok';
+    const script = 'C:\\repo dir\\scripts\\attention-signal.ps1';
+    const command = windowsSignalCommand(reason, script);
+
+    assert.match(
+        command,
+        /Invoke-CimMethod -ClassName Win32_Process -MethodName Create/,
+    );
+    const encoded = /-ReasonBase64 ([A-Za-z0-9+/=]+)/.exec(command)?.[1];
+    assert.ok(encoded, 'the command passes -ReasonBase64');
+    assert.equal(Buffer.from(encoded, 'base64').toString('utf8'), reason);
+    assert.ok(
+        command.includes(`-File "${script}"`),
+        'the script path is quoted',
+    );
+    assert.ok(
+        !command.includes(reason),
+        'the raw reason is not in the command',
+    );
 });

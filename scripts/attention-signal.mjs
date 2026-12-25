@@ -132,25 +132,49 @@ export function reasonFor(input) {
     return null;
 }
 
+/**
+ * The PowerShell command that shows the Windows signal. Claude Code stops a
+ * hook's whole process tree when the hook exits, which takes a detached child
+ * with it, so the window starts through WMI (`Win32_Process.Create`), outside
+ * that tree. WMI passes no environment, so the reason goes as base64.
+ *
+ * @param {string} reason
+ * @param {string} script path of attention-signal.ps1
+ */
+export function windowsSignalCommand(reason, script) {
+    const encoded = Buffer.from(reason, 'utf8').toString('base64');
+    const commandLine = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -ReasonBase64 ${encoded}`;
+    const quoted = `'${commandLine.replaceAll("'", "''")}'`;
+    return [
+        '$startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }',
+        `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${quoted}; ProcessStartupInformation = $startup } | Out-Null`,
+    ].join('; ');
+}
+
 function signal(reason) {
-    const env = { ...process.env, ATTENTION_REASON: reason.slice(0, 160) };
+    const text = reason.slice(0, 160);
     const os = platform();
-    let child;
     if (os === 'win32') {
-        child = spawn(
-            'powershell.exe',
-            [
-                '-NoProfile',
-                '-ExecutionPolicy',
-                'Bypass',
-                '-File',
-                join(here, 'attention-signal.ps1'),
-            ],
-            // PowerShell's own -WindowStyle Hidden would hide the signal
-            // window too; windowsHide hides only the console.
-            { env, detached: true, stdio: 'ignore', windowsHide: true },
-        );
-    } else if (os === 'darwin') {
+        try {
+            execFileSync(
+                'powershell.exe',
+                [
+                    '-NoProfile',
+                    '-ExecutionPolicy',
+                    'Bypass',
+                    '-Command',
+                    windowsSignalCommand(
+                        text,
+                        join(here, 'attention-signal.ps1'),
+                    ),
+                ],
+                { stdio: 'ignore', windowsHide: true, timeout: 8000 },
+            );
+        } catch {}
+        return;
+    }
+    let child;
+    if (os === 'darwin') {
         const quoted = JSON.stringify(reason);
         child = spawn(
             'osascript',
