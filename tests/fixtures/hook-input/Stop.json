@@ -1,20 +1,20 @@
 {
-  "session_id": "00000000-0000-4000-8000-000000000001",
-  "transcript_path": "C:\\Users\\<user>\\.claude\\projects\\C--Users--user--project\\00000000-0000-4000-8000-000000000001.jsonl",
-  "cwd": "C:\\Users\\<user>\\project",
-  "scratchpad_dir": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\<id>\\scratchpad",
-  "prompt_id": "00000000-0000-4000-8000-000000000002",
-  "permission_mode": "bypassPermissions",
-  "effort": {
-    "level": "medium"
-  },
-  "model": "claude-haiku-5-5",
-  "context_window": {
-    "context_window_size": 1000000
-  },
-  "hook_event_name": "Stop",
-  "stop_hook_active": false,
-  "last_assistant_message": "Both commands printed `hi`:\n- Bash `echo hi`: `hi`\n- PowerShell `Write-Output hi`: `hi`\n\nThe AskUserQuestion tool isn't available in this session. It isn't in my tool list, and a search for it returned nothing. So I'm asking in plain text instead. You didn't name the two colours, so I've used blue and green as placeholders:\n\n**Which colour do you prefer: blue or green?** If you want different options, tell me which two.",
-  "background_tasks": [],
-  "session_crons": []
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "transcript_path": "C:\\Users\\<user>\\.claude\\projects\\C--Users--user--project\\00000000-0000-4000-8000-000000000001.jsonl",
+    "cwd": "C:\\Users\\<user>\\project",
+    "scratchpad_dir": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\<id>\\scratchpad",
+    "prompt_id": "00000000-0000-4000-8000-000000000002",
+    "permission_mode": "bypassPermissions",
+    "effort": {
+        "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+        "context_window_size": 1000000
+    },
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "last_assistant_message": "Both commands printed `hi`:\n- Bash `echo hi`: `hi`\n- PowerShell `Write-Output hi`: `hi`\n\nThe AskUserQuestion tool isn't available in this session. It isn't in my tool list, and a search for it returned nothing. So I'm asking in plain text instead. You didn't name the two colours, so I've used blue and green as placeholders:\n\n**Which colour do you prefer: blue or green?** If you want different options, tell me which two.",
+    "background_tasks": [],
+    "session_crons": []
 }
