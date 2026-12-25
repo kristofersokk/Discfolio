@@ -8,9 +8,9 @@
 
 **Status:** resolved
 
-- [ ] Every demo link still opens the same view.
-- [ ] No link text runs into its description; headings are spaced like other pages.
-- [ ] Screenshots at 1280 and 390 wide are attached to the ticket answer.
+- [x] Every demo link still opens the same view.
+- [x] No link text runs into its description; headings are spaced like other pages.
+- [x] Screenshots at 1280 and 390 wide are attached to the ticket answer.
 
 ## Answer
 
