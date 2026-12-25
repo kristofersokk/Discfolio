@@ -11,7 +11,7 @@
 // current chat and `npm run alerts -- off` turns it off. The SessionStart hook
 // (`--reset`) turns it off whenever a chat starts or is cleared. Set
 // CLAUDE_ATTENTION_SIGNAL=off to block it entirely. Never fails the hook.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
     existsSync,
     mkdirSync,
@@ -20,13 +20,22 @@ import {
     writeFileSync,
 } from 'node:fs';
 import { platform } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const flag = join(here, '..', '.scratch', 'alert-mode-on');
+// The flag lives in the repository's shared git folder, so the main folder
+// and every worktree's copy of this script see the same alert mode.
+export function alertFlagPath(cwd = here) {
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
+        cwd,
+        encoding: 'utf8',
+        windowsHide: true,
+    }).trim();
+    return join(resolve(cwd, common), 'alert-mode-on');
+}
 
-function setAlertMode(on) {
+export function setAlertMode(on, flag = alertFlagPath()) {
     if (on) {
         mkdirSync(dirname(flag), { recursive: true });
         writeFileSync(flag, `${new Date().toISOString()}\n`);
@@ -142,7 +151,7 @@ async function main() {
         return;
     }
     if (process.env.CLAUDE_ATTENTION_SIGNAL === 'off') return;
-    if (!existsSync(flag) && command !== '--test') return;
+    if (!existsSync(alertFlagPath()) && command !== '--test') return;
     let raw = '';
     for await (const chunk of process.stdin) raw += chunk;
     const input = raw.trim() ? JSON.parse(raw) : {};

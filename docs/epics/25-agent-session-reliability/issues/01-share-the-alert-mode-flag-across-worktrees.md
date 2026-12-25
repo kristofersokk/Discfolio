@@ -6,7 +6,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Alert mode turned on in the main folder is on for the hook run from a worktree, and off again after `--reset`; tested as a module.
 - [ ] The conventions have the working-directory rule.
+
+## Answer
+
+The flag now lives at `<git-common-dir>/alert-mode-on` (`alertFlagPath`, `setAlertMode` exported from `scripts/attention-signal.mjs`), shared by the main folder and all worktrees. Tested in `tests/attention-signal.test.ts` with a real temporary repo and worktree. The working-directory rule is in `docs/conventions.md` under "Agent workflow and token use".

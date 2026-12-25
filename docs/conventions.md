@@ -98,6 +98,10 @@ quality.
   merged. A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout`
   and `git switch` that change the main folder's branch; file checkouts
   (`git checkout -- <path>`) and anything in a worktree are allowed.
+- The coordinating agent keeps its working directory in the main folder and
+  reaches worktrees with `git -C` and absolute paths, which it also gives to
+  subagents. The alert-mode flag lives in the shared git folder, so
+  `npm run alerts -- on` in the main folder covers hooks run from a worktree.
 - Run implementer subagents one at a time. Start the next ticket when the
   previous one reports, unless the user asks for parallel work.
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
