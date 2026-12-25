@@ -1,88 +1,89 @@
 {
-    "name": "discfolio",
-    "version": "0.1.0",
-    "description": "Helps keep tabs on physical collections, also search for prices of LPs and CDs.",
-    "private": true,
-    "type": "module",
-    "engines": {
-        "node": "26.x"
-    },
-    "scripts": {
-        "dev": "node scripts/run-server.mjs dev",
-        "demo": "node scripts/demo-mode.mjs",
-        "shot": "node scripts/shot.mjs",
-        "build": "next build",
-        "lint": "oxlint --deny-warnings",
-        "lint:fix": "oxlint --fix --deny-warnings",
-        "format": "oxfmt",
-        "format:check": "oxfmt --check",
-        "typecheck": "next typegen && tsc --noEmit",
-        "test": "node --import ./tests/setup/resolve-path-alias.mjs --import ./tests/setup/isolate-local-state.mjs --test --test-concurrency=1",
-        "test:standalone": "node scripts/check-standalone.mjs",
-        "check": "node scripts/check.mjs",
-        "status": "node scripts/status.mjs",
-        "status:check": "node scripts/status.mjs --check",
-        "windowshide:check": "node scripts/windowshide-check.mjs",
-        "alerts": "node scripts/attention-signal.mjs",
-        "db:destroy": "node scripts/destroy-database.mjs",
-        "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",
-        "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
-        "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
-        "musicbrainz:download": "node scripts/download-musicbrainz-openapi.mjs",
-        "musicbrainz:generate": "node scripts/generate-musicbrainz-schemas.mjs",
-        "prestart": "node scripts/prepare-standalone.mjs",
-        "start": "node scripts/run-server.mjs start"
-    },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/kristofersokk/Discfolio.git"
-    },
-    "license": "MIT",
-    "bugs": {
-        "url": "https://github.com/kristofersokk/Discfolio/issues"
-    },
-    "homepage": "https://github.com/kristofersokk/Discfolio#readme",
-    "dependencies": {
-        "@base-ui/react": "^1.9.0",
-        "@formkit/auto-animate": "^0.11.0",
-        "@mikro-orm/core": "^7.2.14",
-        "@mikro-orm/migrations": "^7.2.14",
-        "@mikro-orm/sqlite": "^7.2.14",
-        "class-variance-authority": "^0.7.1",
-        "clsx": "^2.1.1",
-        "next": "^16.5.1",
-        "parse5": "^8.1.1",
-        "react": "^19.3.1",
-        "react-dom": "^19.3.1",
-        "tailwind-merge": "^3.7.3",
-        "zod": "^4.6.7"
-    },
-    "devDependencies": {
-        "@hey-api/openapi-ts": "0.99.0",
-        "@mikro-orm/cli": "^7.2.14",
-        "@tailwindcss/postcss": "^4.3.5",
-        "@types/node": "^26.6.12",
-        "@types/react": "^19.3.4",
-        "@types/react-dom": "^19.3.0",
-        "@typescript/typescript6": "6.0.2",
-        "oxfmt": "^0.83.0",
-        "oxlint": "^1.98.0",
-        "playwright": "^1.66.0",
-        "postcss": "^8.5.35",
-        "tailwindcss": "^4.3.5",
-        "tsx": "^4.23.16",
-        "typescript": "^7.0.2",
-        "yaml": "2.9.1"
-    },
-    "allowScripts": {
-        "better-sqlite3@13.2.0": true,
-        "esbuild@0.28.2": true
-    },
-    "overrides": {
-        "@hey-api/openapi-ts": {
-            "cross-spawn": "^7.1.2",
-            "js-yaml": "^4.3.3",
-            "semver": "^7.8.6"
-        }
+  "name": "discfolio",
+  "version": "0.1.0",
+  "description": "Helps keep tabs on physical collections, also search for prices of LPs and CDs.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "node scripts/run-server.mjs dev",
+    "demo": "node scripts/demo-mode.mjs",
+    "shot": "node scripts/shot.mjs",
+    "build": "next build",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --import ./tests/setup/resolve-path-alias.mjs --import ./tests/setup/isolate-local-state.mjs --test --test-concurrency=1",
+    "test:standalone": "node scripts/check-standalone.mjs",
+    "check": "node scripts/check.mjs",
+    "status": "node scripts/status.mjs",
+    "status:check": "node scripts/status.mjs --check",
+    "windowshide:check": "node scripts/windowshide-check.mjs",
+    "alerts": "node scripts/attention-signal.mjs",
+    "worktree:clean": "node scripts/worktree-clean.mjs",
+    "db:destroy": "node scripts/destroy-database.mjs",
+    "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",
+    "db:migration:create": "mikro-orm migration:create --config src/db/mikro-orm.config.ts",
+    "db:migration:up": "mikro-orm migration:up --config src/db/mikro-orm.config.ts",
+    "musicbrainz:download": "node scripts/download-musicbrainz-openapi.mjs",
+    "musicbrainz:generate": "node scripts/generate-musicbrainz-schemas.mjs",
+    "prestart": "node scripts/prepare-standalone.mjs",
+    "start": "node scripts/run-server.mjs start"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kristofersokk/Discfolio.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/kristofersokk/Discfolio/issues"
+  },
+  "homepage": "https://github.com/kristofersokk/Discfolio#readme",
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@formkit/auto-animate": "^0.11.0",
+    "@mikro-orm/core": "^7.2.14",
+    "@mikro-orm/migrations": "^7.2.14",
+    "@mikro-orm/sqlite": "^7.2.14",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "next": "^16.5.1",
+    "parse5": "^8.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@mikro-orm/cli": "^7.2.14",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/typescript6": "6.0.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.66.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "yaml": "2.9.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true,
+    "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "@hey-api/openapi-ts": {
+      "cross-spawn": "^7.1.2",
+      "js-yaml": "^4.3.3",
+      "semver": "^7.8.6"
     }
+  }
 }

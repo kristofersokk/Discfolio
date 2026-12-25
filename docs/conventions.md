@@ -102,6 +102,14 @@ quality.
   reaches worktrees with `git -C` and absolute paths, which it also gives to
   subagents. The alert-mode flag lives in the shared git folder, so
   `npm run alerts -- on` in the main folder covers hooks run from a worktree.
+- After each merge, the coordinating agent runs
+  `npm run worktree:clean -- <name>` for the merged worktree
+  (`.claude/worktrees/<name>`). It stops processes whose command line or
+  working folder is inside the worktree, removes the worktree (deleting the
+  folder itself when `git worktree remove` fails, as it does on Windows with
+  "Invalid argument"), prunes it and deletes its branch when merged: an
+  ancestor of `main` or of a local `integration/*` branch. Implementers
+  stop every process they start (demo, dev server) before reporting.
 - Run implementer subagents one at a time. Start the next ticket when the
   previous one reports, unless the user asks for parallel work.
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
