@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `docs/development.md` has the section and the conventions point to it.
+
+## Answer
+
+`docs/development.md` has an "Agent shells" section (Git Bash and PowerShell syntax, `/c/Users/...` and `C:\Users\...` path forms, test a hook against both), and the branch-guard bullet in `docs/conventions.md` points to it.

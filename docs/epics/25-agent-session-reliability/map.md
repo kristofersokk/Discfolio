@@ -6,6 +6,8 @@
 - 01: the alert-mode flag lives in the shared git folder (`alertFlagPath` in `scripts/attention-signal.mjs`); see [issue 01](./issues/01-share-the-alert-mode-flag-across-worktrees.md).
 - 02: every attention-signal hook run is logged to `alert-hook.log` beside the flag; see [issue 02](./issues/02-log-each-attention-signal-hook-run.md).
 - 03: `npm run worktree:clean -- <name>` (`scripts/worktree-clean.mjs`); "merged" means ancestor of `main` or `integration/*`; Windows matches by command line only (see [issue 07](./issues/07-find-windows-processes-by-working-folder.md)); see [issue 03](./issues/03-clean-up-a-worktree-and-its-processes.md).
+- 04: the status check also fails on an open ticket in a resolved epic with no Open follow-ups row; see [issue 04](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md).
+- 05: agent shells and path forms are documented in `docs/development.md` (Agent shells); see [issue 05](./issues/05-document-the-agent-shells.md).
 - 02 waits for 01 because both change `scripts/attention-signal.mjs`; 06 waits for 01 and 02 because its fixtures cover that hook. The others touch separate files.
 
 ## Issue order
@@ -15,7 +17,7 @@
 | [01: Share the alert-mode flag across worktrees](./issues/01-share-the-alert-mode-flag-across-worktrees.md)               | None       | resolved        |
 | [02: Log each attention-signal hook run](./issues/02-log-each-attention-signal-hook-run.md)                               | 01         | resolved        |
 | [03: Clean up a worktree and its processes](./issues/03-clean-up-a-worktree-and-its-processes.md)                         | None       | resolved        |
-| [04: Fail the status check on a missing follow-up row](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md)   | None       | ready-for-agent |
-| [05: Document the agent shells](./issues/05-document-the-agent-shells.md)                                                 | None       | ready-for-agent |
+| [04: Fail the status check on a missing follow-up row](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md)   | None       | resolved        |
+| [05: Document the agent shells](./issues/05-document-the-agent-shells.md)                                                 | None       | resolved        |
 | [06: Test hooks against recorded hook input](./issues/06-test-hooks-against-recorded-hook-input.md)                       | 01, 02     | ready-for-agent |
 | [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md) | None       | needs-triage    |
