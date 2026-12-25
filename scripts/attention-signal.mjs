@@ -176,7 +176,7 @@ function signal(reason) {
  * none (a hook), `raw` the hook input from stdin. Logs one line and returns
  * the reason to signal, or null.
  *
- * @param {{ command?: string, raw: string, env?: Record<string, string | undefined>,
+ * @param {{ command?: string | undefined, raw: string, env?: Record<string, string | undefined>,
  *   flag: string, log?: string, now?: Date }} run
  */
 export function runHook({
