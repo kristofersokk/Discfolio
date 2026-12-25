@@ -1,100 +1,103 @@
-import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { test } from "node:test";
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
 
 const { checkCommand, isMainFolder } = (await import(
-  new URL("../scripts/branch-guard.mjs", import.meta.url).href
-)) as typeof import("../scripts/branch-guard.mjs");
+    new URL('../scripts/branch-guard.mjs', import.meta.url).href
+)) as typeof import('../scripts/branch-guard.mjs');
 
 // Fake layout: only /repo is a main folder.
 const mainOnly = (dir: string) =>
-  dir.replace(/^[a-z]:/i, "").replace(/\\/g, "/") === "/repo";
-const check = (command: string, cwd = "/repo") =>
-  checkCommand(command, cwd, mainOnly);
+    dir.replace(/^[a-z]:/i, '').replace(/\\/g, '/') === '/repo';
+const check = (command: string, cwd = '/repo') =>
+    checkCommand(command, cwd, mainOnly);
 
-test("blocks switching branches in the main folder, pointing at the worktree rule", () => {
-  for (const command of [
-    "git checkout main",
-    "git checkout -b feature/x",
-    "git checkout -B x origin/x",
-    "git switch main",
-    "git switch -c x",
-    "git -c core.x=1 checkout dev",
-    "npm run lint && git checkout other",
-    "git -C /repo checkout x",
-    "cd /repo && git switch y",
-  ]) {
-    const result = check(command, "/elsewhere");
-    const direct = check(command);
-    assert.ok(direct.blocked || result.blocked, `should block: ${command}`);
-  }
-  const result = check("git checkout main");
-  assert.equal(result.blocked, true);
-  assert.match(result.reason ?? "", /worktree/);
-  assert.match(result.reason ?? "", /conventions\.md/);
+test('blocks switching branches in the main folder, pointing at the worktree rule', () => {
+    for (const command of [
+        'git checkout main',
+        'git checkout -b feature/x',
+        'git checkout -B x origin/x',
+        'git switch main',
+        'git switch -c x',
+        'git -c core.x=1 checkout dev',
+        'npm run lint && git checkout other',
+        'git -C /repo checkout x',
+        'cd /repo && git switch y',
+    ]) {
+        const result = check(command, '/elsewhere');
+        const direct = check(command);
+        assert.ok(direct.blocked || result.blocked, `should block: ${command}`);
+    }
+    const result = check('git checkout main');
+    assert.equal(result.blocked, true);
+    assert.match(result.reason ?? '', /worktree/);
+    assert.match(result.reason ?? '', /conventions\.md/);
 });
 
-test("allows the same commands in a worktree", () => {
-  assert.equal(
-    check("git checkout -b x", "/repo/.claude/worktrees/a").blocked,
-    false,
-  );
-  assert.equal(check("git switch main", "/wt").blocked, false);
-  assert.equal(check("cd /wt && git checkout main").blocked, false);
-  assert.equal(check("git -C /wt checkout main").blocked, false);
-});
-
-test("follows cd and -C into the main folder from elsewhere", () => {
-  assert.equal(check("cd /repo && git checkout main", "/wt").blocked, true);
-  assert.equal(check("git -C /repo switch x", "/wt").blocked, true);
-  assert.equal(check('git -C "/repo" checkout x', "/wt").blocked, true);
-});
-
-test("allows file checkouts, worktree creation and other commands", () => {
-  for (const command of [
-    "git checkout -- src/a.ts",
-    "git checkout HEAD -- src/a.ts",
-    "git worktree add -b ticket/x /wt2 integration/y",
-    "git status",
-    "git log --oneline",
-    "git branch --list",
-    "echo git checkout main",
-    "npm test",
-  ]) {
-    assert.equal(check(command).blocked, false, command);
-  }
-});
-
-test("isMainFolder tells a main folder from a worktree in a real repository", () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "branch-guard-")));
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", args, { cwd, stdio: "ignore", windowsHide: true });
-  try {
-    const main = join(root, "main");
-    const worktree = join(root, "wt");
-    git(root, "init", "-q", "-b", "main", main);
-    writeFileSync(join(main, "a.txt"), "a");
-    git(main, "add", ".");
-    git(
-      main,
-      "-c",
-      "user.name=t",
-      "-c",
-      "user.email=t@t",
-      "commit",
-      "-qm",
-      "a",
+test('allows the same commands in a worktree', () => {
+    assert.equal(
+        check('git checkout -b x', '/repo/.claude/worktrees/a').blocked,
+        false,
     );
-    git(main, "worktree", "add", "-q", "-b", "other", worktree);
-    assert.equal(isMainFolder(main), true);
-    assert.equal(isMainFolder(worktree), false);
-    assert.equal(isMainFolder(root), false);
-    assert.equal(checkCommand("git checkout other", main).blocked, true);
-    assert.equal(checkCommand("git checkout main", worktree).blocked, false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+    assert.equal(check('git switch main', '/wt').blocked, false);
+    assert.equal(check('cd /wt && git checkout main').blocked, false);
+    assert.equal(check('git -C /wt checkout main').blocked, false);
+});
+
+test('follows cd and -C into the main folder from elsewhere', () => {
+    assert.equal(check('cd /repo && git checkout main', '/wt').blocked, true);
+    assert.equal(check('git -C /repo switch x', '/wt').blocked, true);
+    assert.equal(check('git -C "/repo" checkout x', '/wt').blocked, true);
+});
+
+test('allows file checkouts, worktree creation and other commands', () => {
+    for (const command of [
+        'git checkout -- src/a.ts',
+        'git checkout HEAD -- src/a.ts',
+        'git worktree add -b ticket/x /wt2 integration/y',
+        'git status',
+        'git log --oneline',
+        'git branch --list',
+        'echo git checkout main',
+        'npm test',
+    ]) {
+        assert.equal(check(command).blocked, false, command);
+    }
+});
+
+test('isMainFolder tells a main folder from a worktree in a real repository', () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'branch-guard-')));
+    const git = (cwd: string, ...args: string[]) =>
+        execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
+    try {
+        const main = join(root, 'main');
+        const worktree = join(root, 'wt');
+        git(root, 'init', '-q', '-b', 'main', main);
+        writeFileSync(join(main, 'a.txt'), 'a');
+        git(main, 'add', '.');
+        git(
+            main,
+            '-c',
+            'user.name=t',
+            '-c',
+            'user.email=t@t',
+            'commit',
+            '-qm',
+            'a',
+        );
+        git(main, 'worktree', 'add', '-q', '-b', 'other', worktree);
+        assert.equal(isMainFolder(main), true);
+        assert.equal(isMainFolder(worktree), false);
+        assert.equal(isMainFolder(root), false);
+        assert.equal(checkCommand('git checkout other', main).blocked, true);
+        assert.equal(
+            checkCommand('git checkout main', worktree).blocked,
+            false,
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
 });

@@ -1,78 +1,78 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(npm run lint)",
-      "Bash(npm run lint:fix)",
-      "Bash(npm run format)",
-      "Bash(npm run format:check)",
-      "Bash(npm run typecheck)",
-      "Bash(npm test)",
-      "Bash(npm run test:standalone)",
-      "Bash(npm run build)",
-      "Bash(npm ci)",
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)"
-    ],
-    "deny": ["Read(./.env)", "Read(./.env.*)"]
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
-            "timeout": 10
-          }
+    "permissions": {
+        "allow": [
+            "Bash(npm run lint)",
+            "Bash(npm run lint:fix)",
+            "Bash(npm run format)",
+            "Bash(npm run format:check)",
+            "Bash(npm run typecheck)",
+            "Bash(npm test)",
+            "Bash(npm run test:standalone)",
+            "Bash(npm run build)",
+            "Bash(npm ci)",
+            "Bash(git status:*)",
+            "Bash(git diff:*)",
+            "Bash(git log:*)"
+        ],
+        "deny": ["Read(./.env)", "Read(./.env.*)"]
+    },
+    "hooks": {
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "Notification": [
+            {
+                "matcher": "permission_prompt",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/branch-guard.mjs\"",
+                        "timeout": 10
+                    }
+                ]
+            },
+            {
+                "matcher": "AskUserQuestion",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "SessionStart": [
+            {
+                "matcher": "startup|clear",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\" --reset",
+                        "timeout": 10
+                    }
+                ]
+            }
         ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/branch-guard.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "startup|clear",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\" --reset",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
+    }
 }

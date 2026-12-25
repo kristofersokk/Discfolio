@@ -33,11 +33,11 @@ expect contributors to perform, not checks that are all automated today.
 - The [epic map](epics/map.md) lists every epic with its blockers and status,
   so that an agent can implement several specs one after another. Keep it up
   to date in the same change that causes the update:
-  - add a row when an epic is created;
-  - update the status when a spec is claimed, resolved or re-triaged, keeping
-    it the same as the spec's `Status:` line;
-  - update the blockers when they change;
-  - list open follow-up issues and remove them once they are resolved.
+    - add a row when an epic is created;
+    - update the status when a spec is claimed, resolved or re-triaged, keeping
+      it the same as the spec's `Status:` line;
+    - update the blockers when they change;
+    - list open follow-up issues and remove them once they are resolved.
 - Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
   `NN <status>`) writes a ticket or epic status to its file and its map,
   updates its open follow-up row (removing it once the ticket is `resolved` or
@@ -146,13 +146,13 @@ quality.
   epic docs instead of a long chat history.
 - Run `/mattpocock-skills:retro` on the session at these points, and at no
   others. The agent asks the user to run it, since only the user can:
-  - after an epic is merged into `main`, before the next epic starts or the
-    conversation is cleared;
-  - after a session with a surprise: a flaky or wrongly failing test, a
-    wrong edit or merge, a long search for a file or fact, or an agent that
-    went off course;
-  - after the first run of a new workflow, such as the first design round
-    or the first parallel work.
+    - after an epic is merged into `main`, before the next epic starts or the
+      conversation is cleared;
+    - after a session with a surprise: a flaky or wrongly failing test, a
+      wrong edit or merge, a long search for a file or fact, or an agent that
+      went off course;
+    - after the first run of a new workflow, such as the first design round
+      or the first parallel work.
 - Approved retro findings become tickets in the
   [issue tracker](agents/issue-tracker.md): one ticket per finding, or an
   epic when there are several, so every developer sees and tracks them.
@@ -289,29 +289,29 @@ These conventions apply when the planned integration is implemented.
   `npm run demo`.
 - Choose every visual design change with the user in rounds, before the
   change is built for real:
-  1. Prototype two candidates in demo mode as throwaway code, using demo
-     data, or hard-coded mock data where the real data does not exist yet.
-     Skip tests, checks and code review while prototyping. Prototypes reuse
-     shared components, such as `FormatSelector`, `ReleaseArtwork` and the
-     Release row pieces, in their existing look; changing a shared
-     component's look is a design question of its own, shown to the user
-     as a candidate. Prototype small
-     visual variants, such as an icon, colour or spacing, by injecting
-     them into the running demo page (for example a style or DOM change
-     made through Playwright) instead of editing source.
-  2. Show each candidate as real screenshots, cropped to the part of the UI
-     that changed, with the changes outlined (`npm run shot`; see
-     [Demo mode](development.md#demo-mode)): at desktop width first, and at
-     mobile width too once a direction is chosen.
-     Never use text or ASCII mockups. Let the user choose one and give
-     feedback, revise the prototype, and show it again. Finish only when the
-     user likes the design and has no further suggestions.
-  3. Then build the chosen design properly: with the real data, accessible,
-     covered by tests, passing every check and reviewed. Delete the
-     prototypes.
-  4. Review the built design as the next rule describes, so that changes
-     from real data or accessibility work are confirmed, and record the
-     final choice in the issue.
+    1. Prototype two candidates in demo mode as throwaway code, using demo
+       data, or hard-coded mock data where the real data does not exist yet.
+       Skip tests, checks and code review while prototyping. Prototypes reuse
+       shared components, such as `FormatSelector`, `ReleaseArtwork` and the
+       Release row pieces, in their existing look; changing a shared
+       component's look is a design question of its own, shown to the user
+       as a candidate. Prototype small
+       visual variants, such as an icon, colour or spacing, by injecting
+       them into the running demo page (for example a style or DOM change
+       made through Playwright) instead of editing source.
+    2. Show each candidate as real screenshots, cropped to the part of the UI
+       that changed, with the changes outlined (`npm run shot`; see
+       [Demo mode](development.md#demo-mode)): at desktop width first, and at
+       mobile width too once a direction is chosen.
+       Never use text or ASCII mockups. Let the user choose one and give
+       feedback, revise the prototype, and show it again. Finish only when the
+       user likes the design and has no further suggestions.
+    3. Then build the chosen design properly: with the real data, accessible,
+       covered by tests, passing every check and reviewed. Delete the
+       prototypes.
+    4. Review the built design as the next rule describes, so that changes
+       from real data or accessibility work are confirmed, and record the
+       final choice in the issue.
 - Review every UI change in demo mode before its issue is resolved, whether
   or not it went through a design round: start `npm run demo`, check the
   change at desktop (1280 px wide) and mobile (390 px wide) widths, and attach
@@ -341,14 +341,14 @@ These conventions apply when the planned integration is implemented.
   code. Shared components follow atomic levels: atoms, molecules, organisms
   and templates; pages stay Next.js routes. Decide what to share by meaning,
   using judgement in reviews:
-  - One concept is one component: never duplicate its markup, even within
-    one view.
-  - Atoms, primitives such as buttons, inputs, chips and the image
-    placeholder, are always shared.
-  - A molecule or organism stays next to its view until it is used three
-    times, or twice across views; then it becomes shared.
-  - Templates and the app frame, such as the sidebar, are shared by nature.
-  - Things that only look alike but mean different things stay separate.
+    - One concept is one component: never duplicate its markup, even within
+      one view.
+    - Atoms, primitives such as buttons, inputs, chips and the image
+      placeholder, are always shared.
+    - A molecule or organism stays next to its view until it is used three
+      times, or twice across views; then it becomes shared.
+    - Templates and the app frame, such as the sidebar, are shared by nature.
+    - Things that only look alike but mean different things stay separate.
 - Show shared components in a dev-only gallery page rather than Storybook.
   Revisit Storybook when there are more than about 30 shared components or
   when visual regression tests are wanted.
