@@ -704,7 +704,6 @@ h2 {
     flex-wrap: wrap;
     gap: 0.5rem;
 }
-.collection-icon-button,
 .collection-menu-trigger {
     align-items: center;
     background: transparent;
@@ -720,54 +719,16 @@ h2 {
     position: relative;
     width: 2.75rem;
 }
-.collection-icon-button:hover,
 .collection-menu-trigger:hover,
 .collection-menu-trigger[data-popup-open] {
     background: color-mix(in srgb, var(--color-foreground) 10%, transparent);
 }
-.collection-icon-button[aria-pressed='true'] {
-    color: var(--color-tertiary);
-}
-.collection-icon-button:active,
 .collection-menu-trigger:active {
     background: color-mix(in srgb, var(--color-tertiary) 22%, transparent);
 }
-.collection-icon-button:disabled,
 .collection-menu-trigger:disabled {
     cursor: wait;
     opacity: 0.6;
-}
-.collection-icon {
-    height: 1.35rem;
-    width: 1.35rem;
-}
-.collection-action-tooltip {
-    background: var(--color-foreground);
-    border-radius: 0.35rem;
-    bottom: auto;
-    color: var(--color-background);
-    font-size: 0.8rem;
-    font-weight: 600;
-    left: 50%;
-    max-width: min(14rem, calc(100vw - 1rem));
-    opacity: 0;
-    padding: 0.35rem 0.55rem;
-    pointer-events: none;
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    transform: translate(-50%, -0.2rem);
-    transition:
-        opacity 100ms ease,
-        transform 100ms ease;
-    visibility: hidden;
-    white-space: nowrap;
-    z-index: 2;
-}
-.hero-collection-action:hover .collection-action-tooltip,
-.hero-collection-action:focus .collection-action-tooltip {
-    opacity: 1;
-    transform: translate(-50%, 0);
-    visibility: visible;
 }
 .collection-menu-positioner {
     z-index: 30;
@@ -831,9 +792,6 @@ h2 {
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .collection-action-tooltip {
-        transition: none;
-    }
     .format-dialog-backdrop,
     .format-dialog {
         transition: none;
@@ -1041,11 +999,7 @@ h2 {
     .edition-cards .edition-actions {
         grid-column: 2;
     }
-    /* The name and Formats line start where the Library icon's first bar
-       does: half the button's spare width, plus the bar's inset in its
-       24-unit icon (x 4, less half of the 2 stroke). */
     .edition-cards .edition-card-text {
-        padding-left: calc((2.75rem - 1.35rem) / 2 + 1.35rem * (4 - 1) / 24);
         min-width: 0;
         overflow-wrap: anywhere;
         padding-top: 0.6rem;
@@ -1272,63 +1226,12 @@ h2 {
     font-size: 0.75rem;
     padding: 0.35rem 0.5rem;
 }
-/* A Release row's Library and Wishlist buttons: neutral when off, filled
-   green or gold when the exact Release is in that list. */
+/* A Release row's Library and Wishlist actions (the shared CollectionAction). */
 .release-collection-buttons {
     display: flex;
     flex: none;
     gap: 0.4rem;
     margin-left: auto;
-}
-.release-collection-button {
-    background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
-    border: 0;
-    border-radius: 0.5rem;
-    color: var(--color-foreground);
-    font-size: 0.85rem;
-    height: 2.1rem;
-    /* The pending Button keeps the Spinner's space, which pads the sides. */
-    padding-inline: 0.1rem;
-}
-.release-collection-button:hover {
-    background: color-mix(in oklab, var(--color-foreground) 18%, transparent);
-}
-.release-collection-button .button-pending-content,
-.release-collection-button .button-pending-content > span:last-child {
-    align-items: center;
-    display: flex;
-    gap: 0.4rem;
-}
-.release-collection-button[data-on='true'].release-collection-library {
-    background: var(--color-secondary);
-    color: var(--color-secondary-foreground);
-}
-.release-collection-button[data-on='true'].release-collection-wishlist {
-    background: var(--color-wishlist);
-    color: var(--color-wishlist-foreground);
-}
-.release-collection-button[data-on='true'].release-collection-library:hover {
-    background: color-mix(in srgb, var(--color-secondary) 85%, white);
-}
-.release-collection-button[data-on='true'].release-collection-wishlist:hover {
-    background: color-mix(in srgb, var(--color-wishlist) 85%, white);
-}
-/* An owned Release's Wishlist button cannot be used, not just busy. */
-.release-collection-button:disabled:not([data-pending]) {
-    cursor: not-allowed;
-}
-/* Trims the label to its capitals, so centring it in the button puts the
-   capitals' middle on the icon's drawn centre. */
-.release-collection-label {
-    display: block;
-    line-height: 1;
-    text-box: trim-both cap alphabetic;
-}
-.release-collection-button svg {
-    display: block;
-}
-.release-collection-marks {
-    display: none;
 }
 /* The phone layout's breakpoint, read by `usePhoneLayout`: change it only
    here. */
@@ -1340,35 +1243,6 @@ h2 {
         --phone-layout: 1;
     }
     /* The Edition panels run to the screen edges on phones. */
-    .release-collection-buttons {
-        display: none;
-    }
-    /* Display-only marks beside the title, centred on its first line. */
-    .release-collection-marks {
-        align-items: center;
-        align-self: flex-start;
-        display: inline-flex;
-        flex: none;
-        font-size: 1.05rem;
-        gap: 0.35rem;
-        height: 1lh;
-        margin-right: auto;
-        margin-top: 0.1rem;
-    }
-    .release-collection-mark {
-        display: inline-flex;
-    }
-    .release-collection-mark svg {
-        height: 1rem;
-        width: 1rem;
-    }
-    .release-collection-mark.release-collection-library {
-        color: var(--color-secondary);
-    }
-    .release-collection-mark.release-collection-wishlist {
-        color: var(--color-wishlist-mark);
-    }
-
     .release-group,
     .release-group-header {
         border-radius: 0;
@@ -1491,7 +1365,7 @@ h2 {
                 transparent 0.62rem
             )
             no-repeat,
-        var(--color-tertiary);
+        var(--color-secondary);
 }
 .edition-switch input:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -1676,7 +1550,6 @@ h2 {
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .collection-action-tooltip,
     .format-dialog-backdrop,
     .format-dialog {
         transition: none;

@@ -160,6 +160,37 @@ test(
                 .getByRole('link', { name: 'Link to the demo' })
                 .waitFor();
             assert.equal(await links.getByRole('link').count(), 2);
+
+            // The Collection action molecule in every state, labelled and
+            // icon-only.
+            const actions = page.getByRole('region', {
+                name: 'Collection action',
+            });
+            for (const layout of ['labelled', 'icon only']) {
+                const group = actions.getByRole('region', {
+                    name: `States, ${layout}`,
+                });
+                for (const [state, list] of [
+                    ['Not owned', 'library'],
+                    ['Owned', 'library'],
+                    ['Not wished', 'wishlist'],
+                    ['Wished', 'wishlist'],
+                    ['Pending', 'library'],
+                    ['Disabled', 'wishlist'],
+                ])
+                    await group
+                        .getByRole('button', {
+                            name: `${state} ${list} ${layout}`,
+                            exact: true,
+                        })
+                        .waitFor();
+                assert.equal(
+                    await group.getByRole('button', { disabled: true }).count(),
+                    // Pending and Disabled, at two sizes each.
+                    4,
+                    layout,
+                );
+            }
         } finally {
             await browser?.close();
             await stop(child);

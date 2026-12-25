@@ -240,12 +240,13 @@ test(
             });
             await page.waitForFunction(() => {
                 const button = document.querySelector<HTMLButtonElement>(
-                    '.hero-collection-action',
+                    '.album-hero-actions button',
                 );
                 return button !== null && !button.disabled;
             });
             await libraryAction.focus();
-            await libraryAction.locator('.collection-action-tooltip').waitFor();
+            // The hero actions are labelled, not icon-only.
+            assert.equal(await libraryAction.innerText(), 'Library');
             const albumActions = page.getByRole('button', {
                 name: 'Album actions',
             });

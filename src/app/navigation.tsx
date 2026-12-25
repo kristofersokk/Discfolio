@@ -4,7 +4,7 @@ import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LibraryIcon, WishlistIcon } from './collection-icons';
+import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import {
     readLibrary,
     readLibraryResponse,

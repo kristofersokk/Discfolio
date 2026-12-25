@@ -4,7 +4,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
+import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
     unknownEditionName,
@@ -495,11 +495,13 @@ export function EditionSelections({
                 </span>
             );
         return (
-            <button
-                type='button'
-                className={`collection-icon-button${hero ? ' hero-collection-action' : ''}`}
-                aria-label={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
-                aria-pressed={active}
+            <CollectionAction
+                list={next}
+                on={active}
+                name={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
+                pressed={active}
+                iconOnly={!hero}
+                size={hero ? 'md' : 'sm'}
                 title={
                     hero
                         ? undefined
@@ -511,18 +513,7 @@ export function EditionSelections({
                         ? void remove(next, edition)
                         : open(next, edition?.editionId)
                 }
-            >
-                {next === 'library' ? (
-                    <LibraryIcon className='collection-icon' filled={active} />
-                ) : (
-                    <WishlistIcon className='collection-icon' filled={active} />
-                )}
-                {hero && (
-                    <span className='collection-action-tooltip' aria-hidden>
-                        {active ? 'Remove from' : 'Add to'} {label}
-                    </span>
-                )}
-            </button>
+            />
         );
     }
 
@@ -1920,21 +1911,19 @@ export function EditionSelections({
                             <div className='dialog-actions'>
                                 <Button
                                     type='submit'
-                                    className='button'
-                                    size='inherit'
                                     pending={busy}
                                     disabled={statusUnknown}
                                 >
                                     Save selections
                                 </Button>
-                                <button
+                                <Button
                                     type='button'
-                                    className='button secondary-button'
+                                    variant='outline'
                                     disabled={busy}
                                     onClick={close}
                                 >
                                     Close
-                                </button>
+                                </Button>
                             </div>
                         </form>
                     </Dialog.Popup>

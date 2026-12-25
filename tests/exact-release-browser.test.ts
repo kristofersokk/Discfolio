@@ -299,17 +299,11 @@ test(
                 heading.y < artwork.y + artwork.height,
                 'the name sits beside the artwork, not below it',
             );
-            // The name and Formats line line up with the first sleeve of
-            // the Library icon below them, not with its button box.
+            // The name and Formats line line up with the first action's edge.
             const iconGlyphLeft = await standardCard
-                .locator('.edition-actions [data-slot="collection-icon"]')
+                .locator('.edition-actions button')
                 .first()
-                .evaluate((svg) => {
-                    // The first sleeve's outer edge sits at x = 2 of the
-                    // 24-unit viewBox (x = 3 less half the stroke).
-                    const box = svg.getBoundingClientRect();
-                    return box.left + (2 * box.width) / 24;
-                });
+                .evaluate((button) => button.getBoundingClientRect().left);
             const formatsLine = await standardCard
                 .locator('p', { hasText: 'Formats:' })
                 .boundingBox();
