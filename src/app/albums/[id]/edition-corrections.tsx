@@ -18,7 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { editionFormatsText } from './edition-labels';
 
 type Corrections = {

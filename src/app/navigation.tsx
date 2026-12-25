@@ -10,7 +10,7 @@ import {
     readLibraryResponse,
     readWishlist,
 } from './library-response';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 
 const links = [
     { href: '/', label: 'Library', icon: 'library', list: 'library' },

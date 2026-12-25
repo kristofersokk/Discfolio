@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 
 type ArtworkState = {
     source: string;

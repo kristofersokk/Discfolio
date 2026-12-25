@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 
 /**
  * A skeleton Edition group in the Releases list's layout: a header with its

@@ -6,8 +6,12 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] shadcn generates into the atoms folder.
-- [ ] All imports updated; nothing else changes visually.
-- [ ] The conventions describe the four folders.
+- [x] shadcn generates into the atoms folder.
+- [x] All imports updated; nothing else changes visually.
+- [x] The conventions describe the four folders.
+
+## Answer
+
+`src/components/ui` moved to `src/components/atoms` (git mv; button, skeleton, spinner). Empty `molecules`, `organisms` and `templates` folders exist with `.gitkeep`. `components.json` `ui` alias is now `@/components/atoms`; all imports use `@/components/atoms/...`. The conventions' "Theme and components" section describes the four folders. No visual change; existing tests are the safety net.

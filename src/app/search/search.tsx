@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { albumHref } from '@/app/album-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {

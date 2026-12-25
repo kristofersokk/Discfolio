@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
 
 register();
-const { Skeleton } = await import('@/components/ui/skeleton');
+const { Skeleton } = await import('@/components/atoms/skeleton');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>

@@ -30,7 +30,7 @@ import {
     LoadingStatusText,
     SavedStatusSkeleton,
 } from '@/app/browse-card-skeleton';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';

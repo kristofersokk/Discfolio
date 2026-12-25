@@ -3,13 +3,14 @@
 ## Decisions-so-far
 
 - The [spec](./spec.md) defines the scope.
+- 01: shadcn components live in `src/components/atoms` (was `ui`); `molecules`, `organisms` and `templates` exist empty ([01](./issues/01-add-the-atomic-component-folders.md)).
 - 02 is the design round and can run beside 01. 05, 06 and 07 migrate call sites after 03; 06 waits for 05 because both touch the Album page, and 07 can run beside them; 08 waits for all three.
 
 ## Issue order
 
 | Ticket                                                                                                    | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Add the atomic component folders](./issues/01-add-the-atomic-component-folders.md)                   | None       | ready-for-agent |
+| [01: Add the atomic component folders](./issues/01-add-the-atomic-component-folders.md)                   | None       | resolved        |
 | [02: Design the collection actions and buttons](./issues/02-design-the-collection-actions-and-buttons.md) | None       | ready-for-agent |
 | [03: Extend the shared Button](./issues/03-extend-the-shared-button.md)                                   | 01, 02     | ready-for-agent |
 | [04: Add the component gallery](./issues/04-add-the-component-gallery.md)                                 | 03         | ready-for-agent |

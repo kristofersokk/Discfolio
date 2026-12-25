@@ -2,7 +2,7 @@
 
 import { Menu } from '@base-ui/react/menu';
 import { useId } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
 import { usePhoneLayout } from '@/app/phone-layout';
 import { collectionListLabels } from '@/library/release-collection';

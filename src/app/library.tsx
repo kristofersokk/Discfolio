@@ -9,7 +9,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {

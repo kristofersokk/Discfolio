@@ -26,9 +26,9 @@ import {
     formatFilterOptions,
     type FormatFilter,
 } from '@/app/format-selector';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
+import { Button } from '@/components/atoms/button';
+import { Skeleton } from '@/components/atoms/skeleton';
+import { Spinner } from '@/components/atoms/spinner';
 import {
     EditionCardSkeletons,
     ReleasePickerSkeleton,

@@ -12,7 +12,7 @@ import {
     type RefreshCursor,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
 import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
