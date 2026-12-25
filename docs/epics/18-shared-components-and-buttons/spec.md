@@ -1,6 +1,6 @@
 # 18: Shared components and buttons
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
