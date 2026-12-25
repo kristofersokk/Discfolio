@@ -654,7 +654,9 @@ test(
                 ],
             );
             assert.equal(
-                await newestDetails.locator('svg').count(),
+                await newestDetails
+                    .locator('[data-slot="release-detail-icon"]')
+                    .count(),
                 7,
                 'every chip has its icon',
             );
@@ -688,7 +690,12 @@ test(
                 await unknownChip.getAttribute('title'),
                 'Tracks unknown',
             );
-            assert.equal(await unknownChip.locator('svg').count(), 1);
+            assert.equal(
+                await unknownChip
+                    .locator('[data-slot="release-detail-icon"]')
+                    .count(),
+                1,
+            );
             // A Release shows the Edition derived from its tracklist; nobody
             // assigns it by hand.
             await section
