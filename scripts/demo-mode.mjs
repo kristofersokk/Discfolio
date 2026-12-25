@@ -20,7 +20,8 @@ import {
 
 const root = process.cwd();
 // Outside the per-run temporary folder, so downloads survive restarts.
-const artworkDirectory = demoArtworkDirectory(root);
+const artworkDirectory =
+    process.env.DISCFOLIO_DEMO_ARTWORK_DIR || demoArtworkDirectory(root);
 
 if (process.argv.includes('--stop')) {
     process.exit((await stopDemo(root)) ? 0 : 1);
@@ -365,11 +366,13 @@ try {
             .map((release) => ({ kind: 'release', id: release.id })),
         { kind: 'artist', id: previewArtist.id },
     ];
-    void downloadDemoArtwork({
-        dir: artworkDirectory,
-        items: artworkItems,
-        onProgress: (message) => console.log(message),
-    }).catch(() => undefined);
+    // Tests set DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0 so they never reach the network.
+    if (process.env.DISCFOLIO_DEMO_ARTWORK_DOWNLOAD !== '0')
+        void downloadDemoArtwork({
+            dir: artworkDirectory,
+            items: artworkItems,
+            onProgress: (message) => console.log(message),
+        }).catch(() => undefined);
     const result = await appExit;
     if (!stopRequested && result.code !== 0)
         throw new Error(

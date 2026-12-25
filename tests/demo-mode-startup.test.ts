@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { z } from 'zod';
 
@@ -40,6 +42,11 @@ test(
                 ...process.env,
                 PORT: String(port),
                 NEXT_TELEMETRY_DISABLED: '1',
+                DISCFOLIO_DEMO_ARTWORK_DIR: join(
+                    tmpdir(),
+                    'discfolio-no-demo-artwork',
+                ),
+                DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
             },
             stdio: ['ignore', 'pipe', 'pipe'],
         });
