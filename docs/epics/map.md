@@ -73,4 +73,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [11/12: Keep derivation from removing an Edition being saved to](11-derived-editions/issues/12-keep-derivation-from-removing-an-edition-being-saved.md)                                  | needs-triage |
 | [12/05: Remove nested thin borders elsewhere in the app](12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md)                                  | needs-triage |
 | [12/06: Show which Releases the collector moved](12-releases-list-and-shared-format-selector/issues/06-show-which-releases-the-collector-moved.md)                                       | needs-triage |
-| [14/06: Select detail chip icons by role, name or data-slot](14-agent-workflow-and-checks/issues/06-select-detail-chip-icons-by-role-or-data-slot.md)                                    | needs-triage |
+| [16/12: Scope page-wide skeleton counts in browser tests](16-retro-findings-checks-and-design-rounds/issues/12-scope-page-wide-skeleton-counts.md)                                       | needs-triage |
