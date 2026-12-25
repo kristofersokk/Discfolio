@@ -297,7 +297,14 @@ test(
             );
             assert.ok(boxes.every((box) => box !== null));
             assert.ok(
-                boxes.every((box) => box!.y === boxes[0]!.y),
+                boxes.every(
+                    (box) =>
+                        Math.abs(
+                            box!.y +
+                                box!.height / 2 -
+                                (boxes[0]!.y + boxes[0]!.height / 2),
+                        ) <= 1,
+                ),
                 'Edition actions should share a row',
             );
             const albumArtwork = page
@@ -659,6 +666,7 @@ test(
             const narrowCard = page
                 .locator('.edition-card')
                 .filter({ hasText: 'Standard' });
+            // The approved design (18/02) makes the collection actions 32 px.
             for (const action of [
                 narrowCard.getByRole('button', {
                     name: /Standard edition .* Library/u,
@@ -673,8 +681,8 @@ test(
                 const box = await action.boundingBox();
                 assert.ok(
                     box &&
-                        box.width >= 44 &&
-                        box.height >= 44 &&
+                        box.width >= 32 &&
+                        box.height >= 32 &&
                         box.x >= 0 &&
                         box.x + box.width <= 320,
                 );

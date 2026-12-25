@@ -1,0 +1,11 @@
+{
+    "/api/library/route": "app/api/library/route.js",
+    "/api/wishlist/route": "app/api/wishlist/route.js",
+    "/api/albums/[id]/artwork/route": "app/api/albums/[id]/artwork/route.js",
+    "/api/albums/[id]/editions/route": "app/api/albums/[id]/editions/route.js",
+    "/api/albums/[id]/releases/route": "app/api/albums/[id]/releases/route.js",
+    "/api/albums/[id]/selections/route": "app/api/albums/[id]/selections/route.js",
+    "/api/releases/[id]/artwork/route": "app/api/releases/[id]/artwork/route.js",
+    "/demo/page": "app/demo/page.js",
+    "/albums/[id]/page": "app/albums/[id]/page.js"
+}

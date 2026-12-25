@@ -1230,6 +1230,9 @@ h2 {
 .release-collection-buttons {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
     gap: 0.4rem;
     margin-left: auto;
 }
@@ -1282,9 +1285,14 @@ h2 {
         grid-column: 2;
         margin: 0 0 0.35rem;
     }
+    /* The title shrinks beside the actions down to a few characters; on a
+       narrower line (zoomed text) the actions wrap below it. */
     .release-row-content > .release-row-heading {
         align-items: start;
-        flex-wrap: nowrap;
+    }
+    .release-row-content > .release-row-heading > h4 {
+        flex: 1 1 0;
+        min-width: 3.5rem;
     }
     /* Centres the ⋯ glyph on the title's first line; the target stays. */
     .release-row-heading > .collection-menu-trigger {
