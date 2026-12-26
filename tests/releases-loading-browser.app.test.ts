@@ -320,15 +320,20 @@ test(
                 .first()
                 .boundingBox();
             assert.ok(title);
-            const heading = row.locator('.release-row-heading');
-            const headingBox = await heading.boundingBox();
-            const line = await row
-                .locator('.release-row-content > [data-slot="skeleton"]')
-                .first()
-                .boundingBox();
-            assert.ok(headingBox && line && marks >= 3);
+            // Read in one step, because content that loads above moves the row.
+            const gap = await row.evaluate((element) => {
+                const heading = element.querySelector('.release-row-heading')!;
+                const line = element.querySelector(
+                    '.release-row-content > [data-slot="skeleton"]',
+                )!;
+                return (
+                    line.getBoundingClientRect().top -
+                    heading.getBoundingClientRect().bottom
+                );
+            });
+            assert.ok(marks >= 3);
             // The metadata line sits right under the title.
-            assert.ok(line.y - (headingBox.y + headingBox.height) < 24);
+            assert.ok(gap < 24);
             held.release();
         }),
 );
