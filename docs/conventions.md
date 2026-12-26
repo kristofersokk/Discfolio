@@ -138,8 +138,11 @@ quality.
   and before merging an epic into `main` unless its tip is already a checked
   commit. Do not repeat passing runs for extra stability unless diagnosing a
   flaky test.
-- Run `npm run check` as a background command: the test step can take longer
-  than an agent's 10-minute command limit. After a small fix to a failing
+- **ALWAYS run `npm run check` as a background command**, never in the
+  foreground and never chained after other commands in one foreground call.
+  The test step alone takes about 17 minutes, longer than an agent's
+  10-minute command limit, so a foreground run is cut off or blocks the
+  session. Wait for its completion notice instead of polling. After a small fix to a failing
   test, rerun only that test file, then the full check once.
 - In design rounds (see
   [User flows and visual clarity](#user-flows-and-visual-clarity)), the agent
