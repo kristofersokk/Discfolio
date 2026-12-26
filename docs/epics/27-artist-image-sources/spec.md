@@ -1,6 +1,6 @@
 # 27: Artist image sources
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

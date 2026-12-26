@@ -56,7 +56,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | resolved        |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | resolved        |
 | [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | claimed         |
-| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | ready-for-agent |
+| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | claimed         |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      | 20         | ready-for-agent |
