@@ -5,12 +5,13 @@
 - The [spec](./spec.md) defines the scope.
 - 03 waits for 02 because both change the navigation component.
 - [01](./issues/01-design-the-sidebar-and-phone-navigation.md): Desktop: B1, the quiet floating panel; phone: P1, the floating bottom bar
+- [02](./issues/02-build-the-collapsible-sidebar.md): The sidebar is built from 48rem up; one Navigation feeds the same items to it and to the top bar that 03 replaces
 
 ## Issue order
 
 | Ticket                                                                                                  | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Design the sidebar and phone navigation](./issues/01-design-the-sidebar-and-phone-navigation.md)   | None       | resolved        |
-| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | claimed         |
+| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | resolved        |
 | [03: Build the phone navigation](./issues/03-build-the-phone-navigation.md)                             | 02         | ready-for-agent |
 | [04: Browse controls overlap at tablet widths](./issues/04-browse-controls-overlap-at-tablet-widths.md) | None       | needs-triage    |
