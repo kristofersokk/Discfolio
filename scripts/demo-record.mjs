@@ -2,8 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/**
+ * The record is named after the demo's build, `demo` unless
+ * DISCFOLIO_NEXT_DIST_DIR names another, because a build folder serves one demo
+ * at a time. Tests name their own builds, so they never meet `npm run demo`.
+ */
+export function recordName() {
+    return `.scratch/${process.env.DISCFOLIO_NEXT_DIST_DIR || 'demo'}.json`;
+}
+
 export function recordPath(root = process.cwd()) {
-    return join(root, '.scratch', 'demo.json');
+    return join(root, recordName());
 }
 
 export function readRecord(root = process.cwd()) {
@@ -80,9 +89,7 @@ export async function runningDemo(root = process.cwd()) {
 export async function stopDemo(root = process.cwd()) {
     const record = readRecord(root);
     if (!record) {
-        console.log(
-            'No demo is recorded in .scratch/demo.json; nothing to stop.',
-        );
+        console.log(`No demo is recorded in ${recordName()}; nothing to stop.`);
         return true;
     }
     if (!(await isLive(record))) {

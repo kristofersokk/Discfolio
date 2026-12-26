@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -165,11 +165,6 @@ test(
         await new Promise<void>((resolve, reject) =>
             server.close((error) => (error ? reject(error) : resolve())),
         );
-        const fontMock = join(directory, 'font.cjs');
-        writeFileSync(
-            fontMock,
-            `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }" });`,
-        );
         const child = spawn(
             process.execPath,
             [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
@@ -182,7 +177,6 @@ test(
                     DISCFOLIO_CONFIG_DIR: directory,
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                     DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
-                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
                     TEMP: directory,
                     TMP: directory,
@@ -892,7 +886,7 @@ test(
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByText(/multiple Copies of an exact Release/i)
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();

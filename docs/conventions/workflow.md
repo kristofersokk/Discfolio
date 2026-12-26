@@ -193,6 +193,10 @@ Each level includes the one below it.
   seconds from the last check run at any level. `test-timings.json` has each
   test file's seconds, slowest first, from the last test run; a normal run, or
   a run of only some test files, replaces it with just those.
+- The slowest test file sets the time of a full check, since test files run
+  [several at a time](../development.md#checks-and-production-runs). When a
+  test fails only sometimes, look for a fixed wait in it, or for work left over
+  from an earlier step, instead of lowering `DISCFOLIO_TEST_CONCURRENCY`.
 - The normal level warns when it takes longer than 5 minutes. Look in
   `test-timings.json` for a slow file, such as an unmarked app test.
 
@@ -206,8 +210,9 @@ unless the user says otherwise.
   over-cautious, ask the user instead of skipping it.
 - Each epic has its own integration branch and worktrees, and at most one
   implementer subagent at a time.
-- Run one full check at a time across all epics: the test step is long and
-  heavy, and overlapping runs slow each other and cause false timeouts.
+- Run one full check at a time across all epics: its test step already runs
+  several test files at once, and overlapping runs slow each other and cause
+  false timeouts.
 - Merge epics into `main` one by one. When `main` has moved since an epic's
   last full check, merge `main` into its integration branch and rerun the
   full check there before merging the epic.

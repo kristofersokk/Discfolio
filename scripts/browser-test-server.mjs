@@ -1,5 +1,8 @@
+// Serves the app for tests and demo mode. By default it serves the production
+// build that `npm test` made in `.builds/test`; with --dev it runs `next dev`
+// in the build folder that DISCFOLIO_NEXT_DIST_DIR names, for the dev-only
+// features (demo mode and the component gallery).
 import { createServer } from 'node:http';
-import next from 'next';
 
 if (
     !process.env.DISCFOLIO_CONFIG_DIR ||
@@ -32,14 +35,37 @@ for (const endpoint of [
     }
 }
 
-// Build outside `.next` so this server can run alongside `npm run dev`.
-process.env.DISCFOLIO_NEXT_DIST_DIR ||= '.next-test';
+const testBuild = 'test';
+const dev = process.argv.includes('--dev');
+if (dev) {
+    // Each dev server needs a folder of its own, outside `.next`, so it can run
+    // alongside `npm run dev` and never replaces the test build.
+    const name = process.env.DISCFOLIO_NEXT_DIST_DIR;
+    if (!name || name === testBuild) {
+        console.error(
+            `A dev server needs a build name of its own in DISCFOLIO_NEXT_DIST_DIR, other than "${testBuild}".`,
+        );
+        process.exit(1);
+    }
+} else {
+    // Set by tests/setup/build-test-app.mjs, so a stale build is never served.
+    if (process.env.DISCFOLIO_TEST_BUILD !== '1') {
+        console.error(
+            'App tests need the test build of their own run. Run them with: npm test -- <file>',
+        );
+        process.exit(1);
+    }
+    process.env.DISCFOLIO_NEXT_DIST_DIR = testBuild;
+}
+process.env.NODE_ENV = dev ? 'development' : 'production';
 
 const port = Number(process.env.PORT);
 const hostname = '127.0.0.1';
+// Imported here because Next.js and React read NODE_ENV as they load.
+const { default: next } = await import('next');
 const app = next({
-    dev: true,
-    webpack: true,
+    dev,
+    ...(dev && { webpack: true }),
     dir: process.cwd(),
     hostname,
     port,

@@ -11,6 +11,11 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('releases-list-browser', async (base, page) => {
+            // No covers: a cover that fails to load adds a Retry button to
+            // its Release, which Tab would reach first.
+            await page.route('**/api/releases/*/artwork*', (route) =>
+                route.fulfill({ status: 404 }),
+            );
             await page.goto(`${base}/albums/${noJacketRequired}`);
             const releases = page.getByRole('region', {
                 name: 'Releases',

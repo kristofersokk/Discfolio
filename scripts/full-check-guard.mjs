@@ -1,12 +1,13 @@
 // Claude Code PreToolUse hook (Bash and PowerShell): blocks a full
-// `npm run check` in the foreground, which outlasts the command time limit.
+// `npm run check` in the foreground, where it blocks the session for minutes and
+// can outlast the command time limit.
 // See docs/conventions/always.md. Exit code 2 blocks with the reason on
 // stderr. Any failure to decide allows the command.
 import { fileURLToPath } from 'node:url';
 import { shellCommands } from './shell-commands.mjs';
 
 export const reason =
-    'Run the full `npm run check` as a background command: set `run_in_background` to true on this call, on its own, and wait for the completion notice. In the foreground it outlasts the 10-minute command limit (see docs/conventions/always.md). `npm run check:quick`, `npm run check:normal` and named checks (`npm run check -- lint test`) may run in the foreground.';
+    'Run the full `npm run check` as a background command: set `run_in_background` to true on this call, on its own, and wait for the completion notice. In the foreground it blocks the session for minutes and can outlast the command time limit (see docs/conventions/always.md). `npm run check:quick`, `npm run check:normal` and named checks (`npm run check -- lint test`) may run in the foreground.';
 
 /** The file name of a program, without folder or Windows extension. */
 const programName = (word) =>

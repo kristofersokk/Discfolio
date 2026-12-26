@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { fitsWindow } from './support/fits-window.ts';
 
 async function holdGetRequest(page: Page, url: string) {
     let releaseRequest: (() => void) | undefined;
@@ -107,11 +108,6 @@ test(
         await new Promise<void>((resolve, reject) =>
             portServer.close((error) => (error ? reject(error) : resolve())),
         );
-        const fontMock = join(directory, 'font.cjs');
-        writeFileSync(
-            fontMock,
-            `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }" });`,
-        );
         const child = spawn(
             process.execPath,
             [join(process.cwd(), 'scripts', 'browser-test-server.mjs')],
@@ -124,7 +120,6 @@ test(
                     DISCFOLIO_CONFIG_DIR: directory,
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                     DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
-                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
                     TEMP: directory,
                     TMP: directory,
@@ -276,14 +271,7 @@ test(
             );
             for (const width of [320, 768, 1280]) {
                 await page.setViewportSize({ width, height: 844 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 assert.equal(
                     await albumHero.evaluate(
                         (element) =>
@@ -526,7 +514,6 @@ test(
                 await page.keyboard.press('Escape');
                 await manageWishlist.waitFor({
                     state: 'hidden',
-                    timeout: 2_000,
                 });
                 assert.equal(
                     await albumActions.evaluate(
@@ -598,7 +585,7 @@ test(
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
                 .check();
@@ -704,7 +691,7 @@ test(
             await dialog
                 .getByRole('alert')
                 .filter({ hasText: /could not be confirmed.*reload/i })
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             assert.equal(
                 await dialog
                     .getByRole('button', { name: 'Save selections' })

@@ -62,6 +62,27 @@ script that reads command text must handle both agent shells; see
   when an app test lacks the ending, when a file with the ending starts none of
   these, when a test file does not end in `.test.ts`, and when the name of a
   tracked file outside `tests/` makes `npm test` run it as a test.
+- `npm test` builds the app once into `.builds/test` before any test file starts,
+  and app tests start a production server on that build with
+  `scripts/browser-test-server.mjs`, each with its own port, config directory
+  and mock catalog and artwork URLs. These are read at runtime: a setting that
+  the build would fix cannot differ between tests. Do not copy the app or
+  build it in a test. Run one app test with `npm test -- <file>`, which makes the
+  build first, and other test files with `npm run test:files -- <file>`, which
+  does not. Two `npm test` runs in one worktree share `.builds/test`, so run
+  only one at a time.
+- Test files run several at a time, so a test shares nothing with another file:
+  no fixed port, and no fixed file or folder name that a second file uses.
+- A browser test waits for the state it needs, such as a result, a request or a
+  closed dialog, never for a fixed time before it acts. It holds a response
+  with a promise instead of a delay, and measures a debounce on the page's own
+  clock (`tests/support/request-delay.ts`). A click that must not scroll the page
+  waits for a view transition to end first (`tests/support/transition-done.ts`).
+- An app test uses `next dev` only to test what exists only in dev mode: demo
+  mode and the component gallery. It starts `scripts/demo-mode.mjs` with a build
+  name of its own in `DISCFOLIO_NEXT_DIST_DIR`, never `test`. A test that only
+  needs demo data seeds it and uses the test build (`withDemoApp` in
+  `tests/support/demo-app.ts`).
 - Requests to a fake MusicBrainz catalog wait a second between each other, as
   real ones do. A test that calls the catalog in its own process imports
   `tests/support/no-request-spacing.ts` first to skip that wait, unless it

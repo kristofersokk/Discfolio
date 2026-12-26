@@ -42,6 +42,7 @@ test(
                 ...process.env,
                 PORT: String(port),
                 NEXT_TELEMETRY_DISABLED: '1',
+                DISCFOLIO_NEXT_DIST_DIR: 'demo-startup',
                 DISCFOLIO_DEMO_ARTWORK_DIR: join(
                     tmpdir(),
                     'discfolio-no-demo-artwork',

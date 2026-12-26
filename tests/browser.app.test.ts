@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,6 +14,9 @@ import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
+import { fitsWindow } from './support/fits-window.ts';
+import { nextFrames } from './support/next-frames.ts';
+import { requestDelay } from './support/request-delay.ts';
 
 register();
 const { Skeleton } = await import('@/components/atoms/skeleton');
@@ -171,6 +174,14 @@ async function assertVisuallyHidden(text: Locator) {
     assert.ok(box === null || (box.width <= 1 && box.height <= 1));
 }
 
+/** Waits until both halves of a search have their results. */
+async function searchesDone(page: Page) {
+    await page.waitForFunction(
+        () =>
+            !document.querySelector('.search-result-section[aria-busy="true"]'),
+    );
+}
+
 async function openAlbumActions(page: Page) {
     await page.getByLabel('Album actions').click();
 }
@@ -259,37 +270,10 @@ test(
     { timeout: 90_000 },
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-grid-'));
-        const project = join(directory, 'app');
         let child: ChildProcess | undefined;
         let browser: Browser | undefined;
         let logs = '';
         try {
-            await cp(join(root, 'src'), join(project, 'src'), {
-                recursive: true,
-            });
-            await cp(join(root, 'public'), join(project, 'public'), {
-                recursive: true,
-            });
-            for (const name of [
-                'package.json',
-                'package-lock.json',
-                'next.config.ts',
-                'postcss.config.mjs',
-                'tsconfig.json',
-                'tsconfig.isolated.json',
-            ]) {
-                await cp(join(root, name), join(project, name));
-            }
-            await symlink(
-                join(root, 'node_modules'),
-                join(project, 'node_modules'),
-                'junction',
-            );
-            const fontMock = join(directory, 'font-mock.cjs');
-            await writeFile(
-                fontMock,
-                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            );
             const port = await freePort();
             const base = `http://127.0.0.1:${port}`;
             child = spawn(
@@ -297,14 +281,13 @@ test(
                 [join(root, 'scripts', 'browser-test-server.mjs')],
                 {
                     windowsHide: true,
-                    cwd: project,
+                    cwd: root,
                     env: {
                         ...process.env,
                         PORT: String(port),
                         DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
                         DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                         DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
-                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
                     stdio: ['ignore', 'pipe', 'pipe'],
@@ -507,14 +490,7 @@ test(
                         true,
                     );
                 }
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
             }
             const contrast = await navigation
                 .getByRole('link', { name: 'Wishlist' })
@@ -548,14 +524,7 @@ test(
             await page.evaluate(() => {
                 document.body.style.zoom = '2';
             });
-            assert.equal(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth,
-                ),
-                true,
-            );
+            assert.equal(await fitsWindow(page), true);
             await page.evaluate(() => {
                 document.body.style.zoom = '';
             });
@@ -725,26 +694,12 @@ test(
                     assert.ok(first && second);
                     assert.equal(first.y, second.y);
                     assert.ok(second.x > first.x);
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                 }
                 await page.evaluate(() => {
                     document.body.style.zoom = '2';
                 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 await page.evaluate(() => {
                     document.body.style.zoom = '';
                 });
@@ -1242,14 +1197,7 @@ test(
             const libraryDialog = page.getByRole('dialog');
             for (const width of [320, 768, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 const bounds = await libraryDialog.boundingBox();
                 assert.ok(
                     bounds && bounds.x >= 0 && bounds.x + bounds.width <= width,
@@ -1259,14 +1207,7 @@ test(
             await page.evaluate(() => {
                 document.body.style.zoom = '2';
             });
-            assert.equal(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth,
-                ),
-                true,
-            );
+            assert.equal(await fitsWindow(page), true);
             const zoomedBounds = await libraryDialog.boundingBox();
             assert.ok(
                 zoomedBounds &&
@@ -1465,12 +1406,13 @@ test(
     { timeout: 360_000 },
     async (t) => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-browser-'));
-        const project = join(directory, 'app');
         const config = join(directory, 'config');
         let browser: Browser | undefined;
         let child: ChildProcess | undefined;
         let logs = '';
         let failures = 0;
+        // Only requests to a path with this ending take a failure.
+        let failingPath = '';
         let failureStatus = 500;
         let artworkOffline = false;
         let releaseArtworkAvailable = false;
@@ -1531,7 +1473,7 @@ test(
                     generation,
                 });
             }
-            if (failures > 0) {
+            if (failures > 0 && url.pathname.endsWith(failingPath)) {
                 failures -= 1;
                 response.writeHead(failureStatus).end('{}');
                 return;
@@ -1717,32 +1659,6 @@ test(
         const catalogPort = await listen(catalog);
 
         try {
-            await cp(join(root, 'src'), join(project, 'src'), {
-                recursive: true,
-            });
-            await cp(join(root, 'public'), join(project, 'public'), {
-                recursive: true,
-            });
-            for (const name of [
-                'package.json',
-                'package-lock.json',
-                'next.config.ts',
-                'postcss.config.mjs',
-                'tsconfig.json',
-                'tsconfig.isolated.json',
-            ]) {
-                await cp(join(root, name), join(project, name));
-            }
-            await symlink(
-                join(root, 'node_modules'),
-                join(project, 'node_modules'),
-                'junction',
-            );
-            const fontMock = join(directory, 'font-mock.cjs');
-            await writeFile(
-                fontMock,
-                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            );
             const port = await freePort();
             const base = `http://127.0.0.1:${port}`;
             const orm = await MikroORM.init({
@@ -1769,14 +1685,13 @@ test(
                     [join(root, 'scripts', 'browser-test-server.mjs')],
                     {
                         windowsHide: true,
-                        cwd: project,
+                        cwd: root,
                         env: {
                             ...process.env,
                             PORT: String(port),
                             DISCFOLIO_CONFIG_DIR: config,
                             DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
                             DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
-                            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                             NEXT_TELEMETRY_DISABLED: '1',
                         },
                         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1883,14 +1798,7 @@ test(
                         document.body.style.zoom = '';
                     });
                     await page.setViewportSize({ width: 768, height: 1024 });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await page.setViewportSize({ width: 1280, height: 900 });
                 },
             );
@@ -2252,13 +2160,14 @@ test(
                         .getByText('Recovered album', { exact: true })
                         .waitFor();
 
-                    const beforeDebounce = received.length;
-                    await input.fill('debounced');
-                    await page.waitForTimeout(700);
-                    assert.equal(received.length, beforeDebounce);
-                    await page
-                        .getByText('No artists found.')
-                        .waitFor({ timeout: 5000 });
+                    const delay = await requestDelay(
+                        page,
+                        'input',
+                        '/search?q=debounced',
+                        () => input.fill('debounced'),
+                    );
+                    assert.ok(delay >= 950, `searched after ${delay} ms`);
+                    await page.getByText('No artists found.').waitFor();
                     assert.deepEqual(
                         received
                             .filter(({ query }) => query === 'debounced')
@@ -2544,13 +2453,13 @@ test(
                             throw new Error('Search input is unavailable.');
                         element.setSelectionRange(3, 5);
                     });
-                    const submittedAt = Date.now();
-                    const submitted = page.waitForRequest((request) =>
-                        request.url().includes('/api/albums/search?'),
+                    const delay = await requestDelay(
+                        page,
+                        'keydown',
+                        '/api/albums/search?',
+                        () => input.press('Enter'),
                     );
-                    await input.press('Enter');
-                    await submitted;
-                    assert.ok(Date.now() - submittedAt < 1000);
+                    assert.ok(delay < 950, `searched after ${delay} ms`);
                     await page
                         .getByRole('link', {
                             name: 'Kid A Radiohead · 2000',
@@ -2620,6 +2529,7 @@ test(
                             .at(-1)?.agent ?? '',
                         /Discfolio\/0\.1\.0/u,
                     );
+                    await searchesDone(page);
                     const requestCount = requests.length;
                     await page.waitForTimeout(1200);
                     assert.equal(requests.length, requestCount);
@@ -2776,12 +2686,14 @@ test(
                 'typing debounce and reversed combined query words',
                 async () => {
                     await page.goto(`${base}/search`);
-                    await page.waitForTimeout(1200);
-                    const before = requests.length;
                     const input = page.getByLabel('Artist or album');
-                    await input.fill('kid radio');
-                    await page.waitForTimeout(700);
-                    assert.equal(requests.length, before);
+                    const delay = await requestDelay(
+                        page,
+                        'input',
+                        '/search?q=kid',
+                        () => input.fill('kid radio'),
+                    );
+                    assert.ok(delay >= 950, `searched after ${delay} ms`);
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
@@ -2807,7 +2719,8 @@ test(
                                 input.includes('q=older')
                             ) {
                                 return new Promise((resolveResponse) =>
-                                    setTimeout(
+                                    window.addEventListener(
+                                        'release-stale-search',
                                         () =>
                                             resolveResponse(
                                                 new Response(
@@ -2830,7 +2743,6 @@ test(
                                                     },
                                                 ),
                                             ),
-                                        4000,
                                     ),
                                 );
                             }
@@ -2848,7 +2760,10 @@ test(
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
-                    await page.waitForTimeout(4500);
+                    await page.evaluate(() =>
+                        window.dispatchEvent(new Event('release-stale-search')),
+                    );
+                    await nextFrames(page);
                     assert.equal(
                         await page
                             .getByText('Stale album', { exact: true })
@@ -2867,7 +2782,11 @@ test(
             await t.test(
                 'errors and rate limits are clear and retryable',
                 async () => {
+                    // No request of the last search may take the failure, nor
+                    // the album search that starts with the artist search.
+                    await searchesDone(page);
                     failures = 1;
+                    failingPath = '/artist';
                     failureStatus = 500;
                     const input = page.getByLabel('Artist or album');
                     await input.fill('fault');
@@ -2878,6 +2797,7 @@ test(
                     await (
                         await visible(page, 'button', 'Retry artist search')
                     ).click();
+                    failingPath = '';
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
@@ -2939,14 +2859,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await owned.getByLabel('Vinyl/LP').focus();
                     await page.keyboard.press('Space');
                     assert.equal(
@@ -3105,14 +3018,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await wish.getByLabel('Digital').focus();
                     await page.keyboard.press('Space');
                     assert.equal(
@@ -3359,27 +3265,13 @@ test(
                     for (const width of [390, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
                         assert.equal(await removeWish.isVisible(), true);
-                        assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
-                            true,
-                        );
+                        assert.equal(await fitsWindow(page), true);
                     }
                     await page.setViewportSize({ width: 390, height: 844 });
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .focus();
@@ -3850,14 +3742,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await page.getByLabel('Album actions').focus();
                     await page.keyboard.press('Enter');
                     const refreshMetadata = page.getByRole('menuitem', {
@@ -3871,11 +3756,7 @@ test(
                     for (const width of [320, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
                         assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
+                            await fitsWindow(page),
                             true,
                             'Album detail should fit at ' + width + 'px',
                         );

@@ -2,13 +2,7 @@
     "extends": "./tsconfig.json",
     "include": [
         "next-env.d.ts",
-        ".next-demo/types/**/*.ts",
-        ".next-demo/dev/types/**/*.ts",
-        ".next-test/types/**/*.ts",
-        ".next-test/dev/types/**/*.ts",
-        ".next-gallery/types/**/*.ts",
-        ".next-gallery/dev/types/**/*.ts",
-        ".next-prod/types/**/*.ts",
+        ".builds/*/types/**/*.ts",
         "src/**/*.ts",
         "src/**/*.tsx"
     ]

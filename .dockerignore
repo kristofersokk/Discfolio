@@ -1,9 +1,6 @@
 .git
 .next
-.next-demo
-.next-test
-.next-gallery
-.next-prod
+.builds
 .scratch
 .data
 node_modules

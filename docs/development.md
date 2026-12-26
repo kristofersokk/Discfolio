@@ -47,11 +47,13 @@ when source data is unavailable. The first start downloads cover art and the
 linked Artist's portrait into `.scratch/demo-artwork/` in the background
 (gitignored, reused on later starts, retried when missing). Tests point
 `DISCFOLIO_DEMO_ARTWORK_DIR` at an empty folder and set
-`DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.next-demo` instead of
+`DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
 Once the server is ready, the demo records its URL and process ID in
-`.scratch/demo.json` and removes the file on every exit. Starting
+`.scratch/demo.json` and removes the file on every exit. A demo with another
+build name in `DISCFOLIO_NEXT_DIST_DIR`, as tests start, uses
+`.scratch/<name>.json` instead, so the two do not see each other. Starting
 `npm run demo` while a recorded demo is still running prints that demo's URL
 instead of starting a second one. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
@@ -153,8 +155,8 @@ npm start
 
 Three commands run these checks together, each including the one before it:
 `npm run check:quick` (the fast checks, in seconds), `npm run check:normal`
-(also the build and every test but the app tests, in about 3 minutes) and
-`npm run check` (everything CI runs). See
+(also the build and every test but the app tests, in about a minute) and
+`npm run check` (everything CI runs, in about 2 minutes). See
 [Check levels](conventions/workflow.md#check-levels).
 
 `npm start` prepares the standalone output, applies pending migrations like
@@ -171,8 +173,16 @@ database and mocked catalog and artwork services. `npm test` preloads
 `tests/setup/`, which resolves the `tsconfig.json` path aliases (`@/*` and
 `@migrations/*`) and points
 `DISCFOLIO_CONFIG_DIR` at a throwaway directory, so tests never use the local
-`.data` database; browser tests build into `.next-test`, so they can run
-alongside `npm run dev`. `npm run typecheck` runs `next typegen` first because
+`.data` database. It first builds the app once into `.builds/test`, where the
+browser tests start production servers, so they can run alongside
+`npm run dev`. `npm run test:files -- <file>` runs test files without that
+build, for tests that do not start the app, and refuses a named app test. Both run several test files at a
+time: half the cores, at most six, so that other work still has room.
+`DISCFOLIO_TEST_CONCURRENCY` sets another number, for example 1 to debug one
+file after another. Each test process has a throwaway config directory of its
+own. Every Next build other than `.next` lives under
+`.builds/<name>`: `DISCFOLIO_NEXT_DIST_DIR` takes the name (lowercase letters
+and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may
 also require system libraries; `npx playwright install --with-deps chromium`
 installs them.

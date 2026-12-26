@@ -1,6 +1,6 @@
 # 29: Faster full check
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
@@ -8,7 +8,7 @@ The full `npm run check` takes about 16 minutes, almost all of it `npm test` (93
 
 ## Solution
 
-The full check finishes in under 5 minutes on the user's machine. `npm test` builds the app once into a shared test build, and app tests run against it with a production server each, instead of compiling the app per file. Test files then run in parallel, up to half the cores by default. Every Next build other than `.next` lives under one `.builds/` folder.
+The full check finishes in under 5 minutes on the user's machine. `npm test` builds the app once into a shared test build, and app tests run against it with a production server each, instead of compiling the app per file. Test files then run in parallel, up to half the cores and at most six by default. Every Next build other than `.next` lives under one `.builds/` folder.
 
 ## User Stories
 
@@ -20,7 +20,7 @@ The full check finishes in under 5 minutes on the user's machine. `npm test` bui
 6. As a developer, I want the tests that need dev mode (the component gallery and demo mode) to keep running on `next dev`, so that dev-only features stay tested.
 7. As a developer, I want test files to run in parallel, so that the remaining time overlaps.
 8. As a developer, I want each test process to get its own config directory, so that parallel files never share a database.
-9. As the user, I want parallel tests limited to half the cores by default, so that `npm run dev`, a demo or another worktree's check still has room.
+9. As the user, I want parallel tests limited to half the cores and at most six by default, so that `npm run dev`, a demo or another worktree's check still has room.
 10. As an agent, I want to change the limit with an environment variable, so that I can run tests one at a time to debug or use more cores when nothing else runs.
 11. As an agent running the normal check level, I want it to skip the test build, so that it stays at a few minutes.
 12. As an agent, I want CI to keep running the same `npm test`, so that local and CI results agree.
@@ -42,7 +42,7 @@ The full check finishes in under 5 minutes on the user's machine. `npm test` bui
     - The normal check level (epic 28) runs its tests without the global setup.
     - Losing React's dev-only warnings in app tests is accepted: the standalone check and `build` cover the production path.
 - Parallel test files:
-    - `npm test` runs test files in parallel, up to half the available cores by default (at least 1). `DISCFOLIO_TEST_CONCURRENCY` overrides it. The normal level uses the same limit.
+    - `npm test` runs test files in parallel, up to half the available cores by default (at least 1, at most 6: on 16 cores, 8 and 12 files at once were no faster than 6, see the [03 Answer](issues/03-run-test-files-in-parallel.md#answer)). `DISCFOLIO_TEST_CONCURRENCY` overrides it. The normal level uses the same limit.
     - Each test process creates its own temporary config directory, instead of inheriting one from the runner.
 - Not done: one app server shared by all app tests. It would make every file share one database and one set of mock catalog URLs.
 

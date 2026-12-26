@@ -52,6 +52,40 @@ test('browser test server refuses nonlocal catalog endpoints', () => {
     }
 });
 
+// Starts the server with valid storage and catalog settings.
+function startWith(args: string[], settings: Record<string, string>) {
+    return spawnSync(
+        process.execPath,
+        ['scripts/browser-test-server.mjs', ...args],
+        {
+            windowsHide: true,
+            env: {
+                ...process.env,
+                DISCFOLIO_CONFIG_DIR: '.scratch',
+                DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
+                ...settings,
+            },
+            encoding: 'utf8',
+            timeout: 5000,
+        },
+    );
+}
+
+test('browser test server refuses a test build that this run did not make', () => {
+    const result = startWith([], { DISCFOLIO_TEST_BUILD: '' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm test/u);
+});
+
+test('a dev server refuses to build over the shared test build', () => {
+    for (const name of ['', 'test']) {
+        const result = startWith(['--dev'], { DISCFOLIO_NEXT_DIST_DIR: name });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /build name of its own/u);
+    }
+});
+
 test('browser test servers do not rebuild when a test database in .scratch changes', async () => {
     // Webpack watches what the Tailwind stylesheet depends on. A test
     // database in .scratch must not be among them, or each write rebuilds the
