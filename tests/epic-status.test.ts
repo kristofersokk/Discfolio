@@ -663,3 +663,117 @@ test('a mismatch the sync can fix names it, and a missing row does not', () => {
         assert.doesNotMatch(message, /--sync/);
     });
 });
+
+test('a new follow-up row has its status in the last of the columns', async () => {
+    const main = `${epicTable}
+## Open follow-ups
+
+| Issue | Found by | Status |
+| --- | --- | --- |
+| [01/10: Last](01-first/issues/10-last.md) | review | claimed |
+`;
+    await withSync({ main }, async (root) => {
+        await syncMaps(root);
+        assert.match(
+            read(root, 'map.md'),
+            /02-later\.md\) +\| +\| needs-triage \|\n/u,
+        );
+        assert.deepEqual(findMismatches(root), []);
+        assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+    });
+});
+
+test('a table whose Status is not the last column is named by the check and the sync', async () => {
+    const first = `# 01: First map
+
+| Ticket                            | Status       | Blocked by |
+| --------------------------------- | ------------ | ---------- |
+| [01: Now](./issues/01-now.md)     | claimed      | None       |
+| [02: Later](./issues/02-later.md) | needs-triage | None       |
+| [03: Never](./issues/03-never.md) | wontfix      | None       |
+| [10: Last](./issues/10-last.md)   | claimed      | None       |
+`;
+    const swapped =
+        /01-first\/map\.md: .*\| Ticket \| Status \| Blocked by \|/u;
+    await withSync({ main: epicTable + followUps, first }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        for (const messages of [findMismatches(root), notes]) {
+            assert.equal(messages.length, 1, messages.join('\n'));
+            assert.match(messages[0] ?? '', swapped);
+            assert.match(messages[0] ?? '', /last column/u);
+            assert.doesNotMatch(messages[0] ?? '', /--sync|no row/u);
+        }
+        assert.deepEqual(changes, []);
+
+        const warnings: string[] = [];
+        setStatus(root, '01/01', 'ready-for-agent', (message) =>
+            warnings.push(message),
+        );
+        assert.equal(read(root, '01-first/map.md'), first);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0] ?? '', swapped);
+    });
+});
+
+test('a follow-ups table whose Status is not the last column gets no second table', async () => {
+    const main = `${epicTable}
+## Open follow-ups
+
+| Status       | Issue                                       |
+| ------------ | ------------------------------------------- |
+| needs-triage | [01/02: Later](01-first/issues/02-later.md) |
+`;
+    await withSync({ main }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(changes, []);
+        for (const messages of [findMismatches(root), notes]) {
+            assert.equal(messages.length, 1, messages.join('\n'));
+            assert.match(messages[0] ?? '', /\| Status \| Issue \|/u);
+        }
+        assert.equal(read(root, 'map.md'), main);
+    });
+});
+
+test('a table without a Status column is not read as statuses', async () => {
+    const main = `# Epic map
+
+| Epic                            | Why   |
+| ------------------------------- | ----- |
+| [02: Second](02-second/spec.md) | Later |
+${epicTable.replace('# Epic map\n', '')}${followUps}`;
+    await withSync({ main }, async (root) => {
+        assert.deepEqual(findMismatches(root), []);
+        assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+    });
+});
+
+test('a second follow-ups table left by a conflict is merged into the first', async () => {
+    const table = followUps.replace('\n## Open follow-ups\n', '');
+    const rows = table.trimEnd().split('\n');
+    const one = [...rows.slice(0, 3), rows[3]].join('\n');
+    const two = [...rows.slice(0, 3), rows[4]].join('\n');
+    const main = `${epicTable}\n## Open follow-ups\n${one}\n${two}\n`;
+    await withSync({ main }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(notes, []);
+        assert.equal(changes.length, 1);
+        assert.match(changes[0] ?? '', /second/u);
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+    });
+});
+
+test('follow-ups tables with different columns are kept and named', async () => {
+    const main = `${epicTable}${followUps}
+| Issue                                       | Found by | Status       |
+| ------------------------------------------- | -------- | ------------ |
+| [01/02: Later](01-first/issues/02-later.md) | review   | needs-triage |
+`;
+    await withSync({ main }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(changes, []);
+        assert.equal(notes.length, 2);
+        assert.match(notes[1] ?? '', /2 rows for 01\/02/u);
+        assert.match(notes[0] ?? '', /\| Issue \| Found by \| Status \|/u);
+        assert.equal(read(root, 'map.md'), main);
+    });
+});

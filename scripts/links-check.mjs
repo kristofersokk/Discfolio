@@ -1,75 +1,144 @@
 // Fails when a relative link in a tracked Markdown file names a file that does
-// not exist, or a `#anchor` that no heading in its target has. Web addresses and
+// not exist or that Git ignores, or a `#anchor` that no heading in its target has. Web addresses and
 // code are ignored, and nothing is fetched. Usage: npm run links:check
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FENCE = /^(`{3,}(?=[^`]*$)|~{3,})/u;
-const QUOTE = /^(?: {0,3}> ?)+/u;
-const LIST_ITEM = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+)/u;
-const HEADING = /^ {0,3}#{1,6}(?:[ \t]+|$)/u;
-const SETEXT = /^ {0,3}(?:=+|-+)\s*$/u;
+const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/u;
+const FENCE_END = /^ {0,3}(`{3,}|~{3,}) *$/u;
+const QUOTE = /^ {0,3}> ?/u;
+const LIST_ITEM = /^ {0,3}(?:[-*+]|(\d{1,9})[.)])(?: +|$)/u;
+const HEADING = /^ {0,3}#{1,6}(?: +|$)/u;
+const SETEXT = /^ {0,3}(?:=+|-+) *$/u;
+const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/u;
+const INDENTED = /^ {4}/u;
+
+/** @param {string} line */
+function expandTabs(line) {
+    let text = line;
+    for (let at = text.indexOf('\t'); at >= 0; at = text.indexOf('\t'))
+        text = `${text.slice(0, at)}${' '.repeat(4 - (at % 4))}${text.slice(at + 1)}`;
+    return text;
+}
+
+// How much of `text` is the mark or indent of the block quote or list item that
+// it goes on in, or undefined when it is outside that quote or item. A list item
+// is given by the indent of its content.
+/**
+ * @param {'quote' | number} container
+ * @param {string} text
+ */
+function continuation(container, text) {
+    if (container === 'quote') return QUOTE.exec(text)?.[0].length;
+    if (text.trim() === '') return text.length;
+    return text.startsWith(' '.repeat(container)) ? container : undefined;
+}
 
 // The text as blocks, each a run of lines that inline code and links may span:
-// a paragraph, a list item, a heading or a table row. Front matter and code
-// blocks are left out.
+// a paragraph, a heading or a table row, without the marks of the quotes and
+// list items around it. Front matter and code blocks are left out.
 /** @param {string} text */
 function blocks(text) {
     const lines = text.split(/\r?\n/u);
     /** @type {{ line: number, lines: string[], heading?: boolean }[]} */
     const found = [];
+    // The paragraph or table row that the next line may go on with.
     /** @type {(typeof found)[number] | undefined} */
     let block;
+    // The open quotes and list items, from the outside in.
+    /** @type {('quote' | number)[]} */
+    let containers = [];
     let fence = '';
-    let listIndent = 0;
-    let blank = true;
-    let indentedCode = false;
     let start = 0;
     if (lines[0] === '---') start = lines.indexOf('---', 1) + 1;
     for (let index = start; index < lines.length; index += 1) {
-        const line = (lines[index] ?? '').replace(QUOTE, '');
-        const trimmed = line.trimStart();
-        const indent = line.length - trimmed.length;
-        if (fence) {
-            if (trimmed.startsWith(fence) && /^[`~]+\s*$/u.test(trimmed))
-                fence = '';
+        let rest = expandTabs(lines[index] ?? '');
+        let depth = 0;
+        for (const container of containers) {
+            const length = continuation(container, rest);
+            if (length === undefined) break;
+            rest = rest.slice(length);
+            depth += 1;
+        }
+        // A fence ends with the quote or list item it is in, closed or not.
+        if (fence && depth === containers.length) {
+            if (FENCE_END.exec(rest)?.[1]?.startsWith(fence)) fence = '';
             continue;
         }
-        if (trimmed === '') {
+        fence = '';
+
+        // Outside the last quote or item, unless this line turns out to go on
+        // with the paragraph there, which needs no marks.
+        let outside = depth < containers.length;
+        const leave = () => {
+            if (outside) containers = containers.slice(0, depth);
+            outside = false;
             block = undefined;
-            blank = true;
+        };
+        const underlines = () => block && !outside && SETEXT.test(rest);
+        while (!INDENTED.test(rest) && !underlines() && !RULE.test(rest)) {
+            const quote = QUOTE.exec(rest);
+            const item = LIST_ITEM.exec(rest);
+            if (quote) {
+                leave();
+                containers.push('quote');
+                rest = rest.slice(quote[0].length);
+                continue;
+            }
+            if (!item) break;
+            const [mark, number] = item;
+            const content = rest.slice(mark.length);
+            // Only such an item can come right after a line of text.
+            if (
+                block &&
+                !outside &&
+                (content === '' ||
+                    (number !== undefined && Number(number) !== 1))
+            )
+                break;
+            leave();
+            // Five spaces or more are one, and then indented code.
+            const width = mark.trimEnd().length;
+            const indent =
+                content === '' || mark.length - width > 4
+                    ? width + 1
+                    : mark.length;
+            containers.push(indent);
+            rest = rest.slice(indent);
+        }
+
+        if (rest.trim() === '') {
+            leave();
             continue;
         }
-        if ((blank || indentedCode) && indent >= listIndent + 4) {
-            indentedCode = true;
+        if (INDENTED.test(rest) && !block) {
+            leave();
             continue;
         }
-        indentedCode = false;
-        const opening = FENCE.exec(trimmed);
+        const opening = FENCE.exec(rest);
         if (opening) {
+            leave();
             fence = opening[1] ?? '';
-            block = undefined;
-            blank = false;
             continue;
         }
-        const item = LIST_ITEM.exec(line);
-        if (item) listIndent = item[1]?.length ?? 0;
-        else if (blank && indent === 0) listIndent = 0;
-        blank = false;
-        const last = found.at(-1);
-        if (SETEXT.test(line) && block && last === block) {
+        if (block && underlines()) {
             block.heading = true;
             block = undefined;
             continue;
         }
-        const heading = HEADING.test(line);
-        if (!block || item || heading || trimmed.startsWith('|')) {
+        if (RULE.test(rest)) {
+            leave();
+            continue;
+        }
+        const heading = HEADING.test(rest);
+        if (!block || heading || rest.trimStart().startsWith('|')) {
+            leave();
             block = { line: index + 1, lines: [], heading };
             found.push(block);
         }
-        block.lines.push(line);
+        block.lines.push(rest);
         if (heading) block = undefined;
     }
     return found;
@@ -196,33 +265,48 @@ function decode(text) {
     }
 }
 
-// Whether the path exists with this spelling, so that Windows finds what Linux
-// would.
-/**
- * @param {string} root
- * @param {string} path relative to the root, with forward slashes
- */
-function exists(root, path) {
-    let directory = root;
-    for (const part of path.split('/')) {
-        if (part === '' || part === '.') continue;
-        if (part === '..') return false;
-        if (!existsSync(directory) || !statSync(directory).isDirectory())
-            return false;
-        if (!readdirSync(directory).includes(part)) return false;
-        directory = join(directory, part);
-    }
-    return true;
+// The files that Git tracks or would add, relative to `root`. An ignored file is
+// left out, because only this checkout has it.
+/** @param {string} root */
+export function repositoryFiles(root) {
+    const list = execFileSync(
+        'git',
+        ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+        {
+            cwd: root,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+            windowsHide: true,
+        },
+    );
+    // A file deleted but not yet staged is still listed.
+    return list
+        .split('\0')
+        .filter((file) => file !== '' && existsSync(join(root, file)));
+}
+
+// Every folder that holds one of the files, the root itself as `.`.
+/** @param {string[]} files */
+function foldersOf(files) {
+    const folders = new Set(['.']);
+    for (const file of files)
+        for (
+            let folder = posix.dirname(file);
+            !folders.has(folder);
+            folder = posix.dirname(folder)
+        )
+            folders.add(folder);
+    return folders;
 }
 
 // Why the link in `file` is broken, if it is.
 /**
- * @param {string} root
+ * @param {{ files: Set<string>, folders: Set<string> }} known
  * @param {string} file
  * @param {string} link
  * @param {(path: string) => Set<string>} anchorsOf
  */
-function fault(root, file, link, anchorsOf) {
+function fault({ files, folders }, file, link, anchorsOf) {
     if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/iu.test(link)) return undefined;
     const hash = link.indexOf('#');
     const address = hash < 0 ? link : link.slice(0, hash);
@@ -230,28 +314,33 @@ function fault(root, file, link, anchorsOf) {
     let path = file;
     const named = decode(address.replace(/\?.*$/u, ''));
     if (named !== '')
-        path = posix.normalize(
-            named.startsWith('/')
-                ? named.slice(1)
-                : posix.join(dirname(file).replaceAll('\\', '/'), named),
-        );
-    if (!exists(root, path)) return 'no such file';
+        path = posix
+            .normalize(
+                named.startsWith('/')
+                    ? named.slice(1)
+                    : posix.join(dirname(file).replaceAll('\\', '/'), named),
+            )
+            .replace(/\/$/u, '');
+    if (!files.has(path) && !folders.has(path)) return 'no such file';
     if (anchor === '') return undefined;
     // GitHub shows a folder's README under the folder.
-    if (statSync(join(root, path)).isDirectory())
-        path = posix.join(path, 'README.md');
+    if (folders.has(path)) path = posix.join(path, 'README.md');
     if (extname(path).toLowerCase() !== '.md')
-        return /^L\d+(?:-L\d+)?$/u.test(anchor) && exists(root, path)
+        return /^L\d+(?:-L\d+)?$/u.test(anchor) && files.has(path)
             ? undefined
             : 'no such heading';
-    return exists(root, path) && anchorsOf(path).has(anchor)
+    return files.has(path) && anchorsOf(path).has(anchor)
         ? undefined
         : 'no such heading';
 }
 
+/** @param {string} file */
+const isMarkdown = (file) => file.endsWith('.md');
+
 /**
  * @param {string} root
- * @param {string[]} files Markdown files, relative to the root
+ * @param {string[]} files every file a link may name, relative to the root; the
+ *   Markdown files among them are checked
  */
 export function findBrokenLinks(root, files) {
     /** @type {Map<string, Set<string>>} */
@@ -263,28 +352,25 @@ export function findBrokenLinks(root, files) {
         anchors.set(path, known);
         return known;
     };
+    const known = { files: new Set(files), folders: foldersOf(files) };
     const problems = [];
-    for (const file of files)
+    for (const file of files.filter(isMarkdown))
         for (const { line, link } of links(
             readFileSync(join(root, file), 'utf8'),
         )) {
-            const why = fault(root, file, link, anchorsOf);
+            const why = fault(known, file, link, anchorsOf);
             if (why) problems.push(`${file}:${line}: ${link} (${why})`);
         }
     return problems;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const files = execFileSync('git', ['ls-files', '-z', '--', '*.md'], {
-        encoding: 'utf8',
-        windowsHide: true,
-    })
-        .split('\0')
-        // A file deleted but not yet staged is still listed.
-        .filter((file) => file !== '' && existsSync(file));
+    const files = repositoryFiles('.');
     const problems = findBrokenLinks('.', files);
     for (const problem of problems) console.error(problem);
     if (problems.length === 0)
-        console.log(`Every link in ${files.length} Markdown files works.`);
+        console.log(
+            `Every link in ${files.filter(isMarkdown).length} Markdown files works.`,
+        );
     process.exit(problems.length === 0 ? 0 : 1);
 }

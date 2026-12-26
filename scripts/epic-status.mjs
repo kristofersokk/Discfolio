@@ -61,30 +61,89 @@ function cellsOf(row) {
     return row.split(/(?<!\\)\|/u);
 }
 
-// Table rows, or numbered list items ending `- status`, that link to a ticket
-// or spec; a table row has its status in the last cell.
-// `target` is the epic-relative link target, e.g. `./issues/01-x.md`.
+const separatorRow = /^\|(?:\s*:?-+:?\s*\|)+\s*$/u;
+
+// The tables in `lines`: the header line, unless the rows were cut off from it,
+// the indexes of the rows, and which column is Status, counted from the end:
+// -1 for the last one, the only place where a status is read or written.
+function tablesOf(lines) {
+    const tables = [];
+    let index = 0;
+    while (index < lines.length) {
+        const start = index;
+        while (lines[index]?.startsWith('|')) index += 1;
+        if (index > start) {
+            const hasHeader = separatorRow.test(lines[start + 1] ?? '');
+            const names = cellsOf(lines[start])
+                .slice(1, -1)
+                .map((name) => name.trim());
+            const status = names.lastIndexOf('Status');
+            const first = start + (hasHeader ? 2 : 0);
+            tables.push({
+                start,
+                header: hasHeader ? lines[start] : undefined,
+                rows: Array.from(
+                    { length: index - first },
+                    (_, row) => first + row,
+                ),
+                statusColumn: hasHeader
+                    ? status === -1
+                        ? undefined
+                        : status - names.length
+                    : -1,
+            });
+        }
+        index = Math.max(index, start + 1);
+    }
+    return tables;
+}
+
+function isMisplaced(table) {
+    return table.statusColumn !== undefined && table.statusColumn !== -1;
+}
+
+function misplacedMessage(mapPath, header) {
+    return `${shown(mapPath)}: Status is not the last column of the table ${compact(header)}: move it there, because statuses are only read and written in the last column`;
+}
+
+// Rows of tables with a Status column, or numbered list items ending
+// `- status`, that link to a ticket or spec. `target` is the epic-relative link
+// target, e.g. `./issues/01-x.md`; `misplacedIn` is the header of the row's
+// table when Status is not its last column.
 function tableRows(text) {
     const rows = [];
-    text.split(/\r?\n/u).forEach((line, index) => {
+    const lines = text.split(/\r?\n/u);
+    lines.forEach((line, index) => {
         const item = /^\d+\. .*\]\(([^)]+)\) - (\S+)\s*$/u.exec(line);
-        if (item && validStatuses.includes(item[2])) {
+        if (item && validStatuses.includes(item[2]))
             rows.push({
                 line: index,
                 target: item[1],
                 status: item[2],
                 list: true,
             });
-            return;
-        }
-        if (!line.startsWith('|')) return;
-        const cells = cellsOf(line);
-        const link = /\]\(([^)]+)\)/u.exec(cells[1] ?? '');
-        if (!link) return;
-        const status = cells.at(-2)?.trim() ?? '';
-        rows.push({ line: index, target: link[1], status });
     });
+    for (const table of tablesOf(lines)) {
+        if (table.statusColumn === undefined) continue;
+        for (const index of table.rows) {
+            const cells = cellsOf(lines[index]);
+            const link = /\]\(([^)]+)\)/u.exec(cells[1] ?? '');
+            if (!link) continue;
+            rows.push({
+                line: index,
+                target: link[1],
+                status: cells.at(table.statusColumn - 1)?.trim() ?? '',
+                misplacedIn: isMisplaced(table) ? table.header : undefined,
+            });
+        }
+    }
     return rows;
+}
+
+// The row that `matches`, first of all one whose status can be written.
+function findRow(rows, matches) {
+    const found = rows.filter(matches);
+    return found.find((row) => !row.misplacedIn) ?? found[0];
 }
 
 const ticketTarget = /(?:^|\/)(\d+)-[^/]*\.md$/u;
@@ -109,12 +168,13 @@ export function loadEpics(root) {
                 number: ticketNumber,
                 path,
                 status: fileStatus(path),
-                mapRow: mapRows.find(
+                mapRow: findRow(
+                    mapRows,
                     (row) =>
                         row.target.endsWith(`issues/${file}`) &&
                         ticketTarget.test(row.target),
                 ),
-                followUp: mainRows.find((row) =>
+                followUp: findRow(mainRows, (row) =>
                     row.target.endsWith(`${name}/issues/${file}`),
                 ),
             };
@@ -127,7 +187,7 @@ export function loadEpics(root) {
             specPath,
             specStatus: existsSync(specPath) ? fileStatus(specPath) : null,
             mapPath,
-            mainRow: mainRows.find((row) =>
+            mainRow: findRow(mainRows, (row) =>
                 row.target.endsWith(`${name}/spec.md`),
             ),
             tickets,
@@ -141,6 +201,10 @@ export function findMismatches(root) {
     const { epics, mainMapPath } = loadEpics(root);
     const problems = [];
     const compare = (path, status, mapPath, row) => {
+        if (row?.misplacedIn) {
+            problems.push(misplacedMessage(mapPath, row.misplacedIn));
+            return;
+        }
         if (status === row?.status) return;
         const says = `${shown(path)} says ${status ?? 'nothing'}`;
         if (!row)
@@ -152,13 +216,19 @@ export function findMismatches(root) {
                 `${says} but ${shown(mapPath)} says ${row.status}${status === null ? '' : `: run \`${syncCommand}\``}`,
             );
     };
+    const { section } = existsSync(mainMapPath)
+        ? splitFollowUps(read(mainMapPath).split(/\r?\n/u))
+        : { section: null };
+    const misplaced = tablesOf(section ?? []).find(isMisplaced);
     for (const epic of epics) {
         compare(epic.specPath, epic.specStatus, mainMapPath, epic.mainRow);
         for (const ticket of epic.tickets) {
             compare(ticket.path, ticket.status, epic.mapPath, ticket.mapRow);
             if (!ticket.followUp && needsFollowUpRow(epic, ticket))
                 problems.push(
-                    `${shown(mainMapPath)} has no row under Open follow-ups for ticket ${epic.number}/${ticket.number} (${ticket.status}) in resolved epic ${epic.number}: run \`${syncCommand}\``,
+                    misplaced
+                        ? misplacedMessage(mainMapPath, misplaced.header)
+                        : `${shown(mainMapPath)} has no row under Open follow-ups for ticket ${epic.number}/${ticket.number} (${ticket.status}) in resolved epic ${epic.number}: run \`${syncCommand}\``,
                 );
             if (ticket.followUp)
                 compare(
@@ -169,7 +239,7 @@ export function findMismatches(root) {
                 );
         }
     }
-    return problems;
+    return [...new Set(problems)];
 }
 
 // Messages for the `integration/NN-*` branches whose epic `mainMap`, the text of
@@ -180,7 +250,7 @@ export function findUnclaimedEpics(mainMap, branches) {
     for (const branch of branches) {
         const number = /^integration\/(\d+)-/u.exec(branch)?.[1];
         if (!number) continue;
-        const status = rows.find((row) => {
+        const status = findRow(rows, (row) => {
             const epic = /(?:^|\/)(\d+)-[^/]*\/spec\.md$/u.exec(row.target);
             return Number(epic?.[1]) === Number(number);
         })?.status;
@@ -265,6 +335,10 @@ export function setStatus(root, reference, status, warn = () => {}) {
             if (what) warn(`warning: ${shown(path)} has no row for ${what}`);
             return;
         }
+        if (row.misplacedIn) {
+            warn(`warning: ${misplacedMessage(path, row.misplacedIn)}`);
+            return;
+        }
         editFile(path, (lines) => setRowStatus(lines, row.line, status));
         changed.push(path);
     };
@@ -285,7 +359,7 @@ export function setStatus(root, reference, status, warn = () => {}) {
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
     updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
-    if (closedStatuses.includes(status)) {
+    if (closedStatuses.includes(status) && !ticket.followUp?.misplacedIn) {
         if (ticket.followUp) {
             editFile(mainMapPath, (lines) =>
                 removeRow(lines, ticket.followUp.line),
@@ -299,7 +373,6 @@ export function setStatus(root, reference, status, warn = () => {}) {
 }
 
 const conflictMarker = /^(?:<{7}|\|{7}|={7}|>{7})(?=\s|$)/mu;
-const separatorRow = /^\|(?:\s*:?-+:?\s*\|)+\s*$/u;
 
 // Lays out a map as `npm run format` does.
 async function formatMap(path, text) {
@@ -320,21 +393,9 @@ async function formatMap(path, text) {
 // The indexes of the rows, without headers, of every table in `lines` whose
 // last column is Status. Rows cut off from their header count too.
 function statusRowIndexes(lines) {
-    const indexes = [];
-    let index = 0;
-    while (index < lines.length) {
-        const start = index;
-        while (lines[index]?.startsWith('|')) index += 1;
-        const hasHeader = separatorRow.test(lines[start + 1] ?? '');
-        if (
-            index > start &&
-            (!hasHeader || cellsOf(lines[start]).at(-2)?.trim() === 'Status')
-        )
-            for (let row = start + (hasHeader ? 2 : 0); row < index; row += 1)
-                indexes.push(row);
-        index = Math.max(index, start + 1);
-    }
-    return indexes;
+    return tablesOf(lines)
+        .filter((table) => table.statusColumn === -1)
+        .flatMap((table) => table.rows);
 }
 
 function withStatus(row, status) {
@@ -396,11 +457,13 @@ function refuseConflicts(paths) {
         );
 }
 
-function newFollowUpRow(root, item) {
+// `columns` is the number of columns of the table that gets the row.
+function newFollowUpRow(root, item, columns) {
     const heading = /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(item.path))?.[1];
     const title = (heading ?? item.name).replaceAll('|', '\\|');
     const target = relative(root, item.path).replaceAll('\\', '/');
-    return `| [${item.name}: ${title}](${target}) | ${item.status} |`;
+    const between = '  |'.repeat(Math.max(columns - 2, 0));
+    return `| [${item.name}: ${title}](${target}) |${between} ${item.status} |`;
 }
 
 // Sets every status cell in the epic map and the epics' own maps from the
@@ -506,6 +569,34 @@ export async function syncMaps(root) {
         );
 
     const syncFollowUps = (section) => {
+        const tables = tablesOf(section);
+        const headed = tables.filter(
+            (table) => table.header && table.statusColumn === -1,
+        );
+        const misplaced = tables.filter(isMisplaced);
+        for (const { header } of misplaced)
+            notes.push(misplacedMessage(mainMapPath, header));
+        const other = headed.find(
+            ({ header }) => compact(header) !== compact(headed[0].header),
+        );
+        if (other)
+            notes.push(
+                `${shown(mainMapPath)}: the tables under Open follow-ups have different columns, so they are not rebuilt: move the rows of ${compact(other.header)} to the first table`,
+            );
+        if (other || (misplaced.length > 0 && headed.length === 0)) {
+            const lines = [...section];
+            syncCells(mainMapPath, lines);
+            return lines;
+        }
+        // The rows of a second table, left by a conflict, go to the first.
+        const extraHeaders = headed
+            .slice(1)
+            .flatMap(({ start }) => [start, start + 1]);
+        if (extraHeaders.length > 0)
+            changes.push(
+                `${shown(mainMapPath)}: merged a second Open follow-ups table into the first`,
+            );
+        const columns = headed[0] ? cellsOf(headed[0].header).length - 2 : 2;
         const indexes = statusRowIndexes(section);
         const matched = [];
         // Rows without a ticket stay at their place in the table.
@@ -555,7 +646,7 @@ export async function syncMaps(root) {
             if (!item.known || !needsFollowUpRow(item.epic, item.ticket))
                 continue;
             if (matched.some((entry) => entry.item === item)) continue;
-            matched.push({ item, row: newFollowUpRow(root, item) });
+            matched.push({ item, row: newFollowUpRow(root, item, columns) });
             changes.push(
                 `${shown(mainMapPath)}: added a follow-up row for ${item.name} (${item.status})`,
             );
@@ -565,7 +656,10 @@ export async function syncMaps(root) {
             .map(({ row }) => row);
         for (const { place, row } of unmatched) rows.splice(place, 0, row);
 
-        const rest = section.filter((_, index) => !indexes.includes(index));
+        const rest = section.filter(
+            (_, index) =>
+                !indexes.includes(index) && !extraHeaders.includes(index),
+        );
         const separator = rest.findIndex(
             (line, index) =>
                 separatorRow.test(line) &&
@@ -609,10 +703,16 @@ export async function syncMaps(root) {
             const expected = item.ticket
                 ? item.epic.mapPath === mapPath
                 : mapPath === mainMapPath;
-            if (expected && !found.includes(item))
-                notes.push(
-                    `${shown(mapPath)}: no row for ${item.name}, ${shown(item.path)}: add it`,
-                );
+            if (!expected || found.includes(item)) continue;
+            const misplacedIn = tableRows(result.join('\n')).find(
+                (row) =>
+                    row.misplacedIn && linkedItem(mapPath, row.target) === item,
+            )?.misplacedIn;
+            notes.push(
+                misplacedIn
+                    ? misplacedMessage(mapPath, misplacedIn)
+                    : `${shown(mapPath)}: no row for ${item.name}, ${shown(item.path)}: add it`,
+            );
         }
         const synced = await formatMap(mapPath, result.join('\n'));
         if (synced === text) continue;
@@ -621,5 +721,5 @@ export async function syncMaps(root) {
         writes.push([mapPath, synced]);
     }
     for (const [path, text] of writes) writeFileSync(path, text);
-    return { changes, notes };
+    return { changes, notes: [...new Set(notes)] };
 }

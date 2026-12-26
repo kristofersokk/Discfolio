@@ -16,6 +16,9 @@ import { test } from 'node:test';
 const { cleanWorktree, matchProcesses } = (await import(
     new URL('../scripts/worktree-clean.mjs', import.meta.url).href
 )) as typeof import('../scripts/worktree-clean.mjs');
+const { pidAlive } = (await import(
+    new URL('../scripts/demo-record.mjs', import.meta.url).href
+)) as typeof import('../scripts/demo-record.mjs');
 
 function git(cwd: string, ...args: string[]) {
     return execFileSync('git', args, {
@@ -425,41 +428,131 @@ test(
     { timeout: 60_000 },
     async () => {
         const root = setup();
-        // Its own command line names no folder, like the real demo's.
-        const demo = spawn(
-            process.execPath,
-            [
-                '-e',
-                `const s = require('node:http').createServer((q, r) => r.end('ok'));
-             s.listen(0, '127.0.0.1', () => console.log(s.address().port));`,
-            ],
-            { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+        // Like the real demo's, its command line names no folder.
+        const scripts = join(root, 'scripts');
+        mkdirSync(scripts);
+        writeFileSync(
+            join(scripts, 'demo-mode.mjs'),
+            `console.log('started'); setInterval(() => {}, 1000);`,
         );
+        const demo = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
+            cwd: root,
+            stdio: ['ignore', 'pipe', 'inherit'],
+            windowsHide: true,
+        });
         const exited = once(demo, 'exit');
         try {
             const folder = addWorktree(root, 't10', '9/10-t10');
-            const [port] = (await once(demo.stdout, 'data')) as [Buffer];
-            writeFileSync(join(root, '.git', 'info', 'exclude'), '.scratch\n');
-            mkdirSync(join(folder, '.scratch'));
-            writeFileSync(
-                join(folder, '.scratch', 'demo.json'),
-                JSON.stringify({
-                    status: 'ready',
-                    pid: demo.pid,
-                    url: `http://127.0.0.1:${String(port).trim()}/`,
-                }),
-            );
+            await once(demo.stdout, 'data');
+            recordDemo(root, folder, demo.pid ?? 0);
             await cleanWorktree({
                 repo: root,
                 name: 't10',
-                listProcesses: noProcesses,
                 git: (args: string[]) => git(root, ...args),
             });
-            await exited;
+            assert.equal(pidAlive(demo.pid ?? 0), false);
             assert.equal(existsSync(folder), false);
         } finally {
             demo.kill();
+            await exited;
             rmSync(root, { recursive: true, force: true });
         }
     },
 );
+
+function recordDemo(root: string, folder: string, pid: number) {
+    writeFileSync(join(root, '.git', 'info', 'exclude'), '.scratch\n');
+    mkdirSync(join(folder, '.scratch'));
+    writeFileSync(
+        join(folder, '.scratch', 'demo.json'),
+        JSON.stringify({ status: 'ready', pid, url: 'http://127.0.0.1:1/' }),
+    );
+}
+
+test('a demo that cannot be stopped keeps the worktree and its record', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't11', '9/11-t11');
+        recordDemo(root, folder, 4245);
+        await assert.rejects(
+            cleanWorktree({
+                repo: root,
+                name: 't11',
+                listProcesses: noProcesses,
+                stopDemo: async () => false,
+                git: (args: string[]) => git(root, ...args),
+            }),
+            /demo/u,
+        );
+        assert.ok(existsSync(join(folder, '.scratch', 'demo.json')));
+        assert.match(git(root, 'worktree', 'list'), /t11/u);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a folder Git does not list is kept and its contents named, unless told to discard', async () => {
+    const root = setup();
+    try {
+        const folder = join(root, '.claude', 'worktrees', 't12');
+        mkdirSync(join(folder, 'notes'), { recursive: true });
+        writeFileSync(join(folder, 'only-copy.txt'), 'x');
+        const killed: number[] = [];
+        const run = (discard: boolean) =>
+            cleanWorktree({
+                repo: root,
+                name: 't12',
+                discard,
+                listProcesses: () => [
+                    { pid: 4246, commandLine: `node ${folder}/server.js` },
+                ],
+                kill: (pid: number) => killed.push(pid),
+                git: (args: string[]) => git(root, ...args),
+            });
+        await assert.rejects(run(false), (error: Error) => {
+            assert.match(error.message, /--discard/u);
+            assert.match(error.message, /notes\//u);
+            assert.match(error.message, /only-copy\.txt/u);
+            return true;
+        });
+        assert.ok(existsSync(join(folder, 'only-copy.txt')));
+        assert.deepEqual(killed, []);
+
+        await run(true);
+        assert.equal(existsSync(folder), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a rerun also finishes a worktree that had no branch', async () => {
+    const root = setup();
+    try {
+        const folder = join(root, '.claude', 'worktrees', 't13');
+        git(root, 'worktree', 'add', '-q', '--detach', folder, 'main');
+        const options = {
+            repo: root,
+            name: 't13',
+            listProcesses: noProcesses,
+            wait: async () => {},
+        };
+        await assert.rejects(
+            cleanWorktree({
+                ...options,
+                git: gitThatLeavesTheFolder(root, folder),
+                removeFolder: () => {
+                    throw failure('EBUSY');
+                },
+            }),
+            /EBUSY/u,
+        );
+        const report = await cleanWorktree({
+            ...options,
+            git: (args: string[]) => git(root, ...args),
+        });
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branch, undefined);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
