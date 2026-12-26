@@ -6,13 +6,14 @@
 - 02, 05 and 06 change `scripts/shot.mjs` and run in that order; 11 waits for 10 because both change `scripts/demo-artwork.mjs`; 09 records the hooks 08 adds. The rest can run in any order.
 - 04 moved to 34/01 and 07 to 31/06 on 2026-12-26, from the retro of epics 29 and 30.
 - [08](./issues/08-per-session-alert-mode.md#answer): `alert-mode-on` lists session ids, a PreToolUse hook changes it, and the alerts command reports whether that worked.
+- [02](./issues/02-fail-fast-when-the-demo-exits-before-ready.md#answer): `shot` watches the demo's process and prints the end of `.scratch/demo.log` when it exits early.
 
 ## Issue order
 
 | Ticket                                                                                                                               | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
 | [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | ready-for-agent |
-| [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | claimed         |
+| [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | resolved        |
 | [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
 | [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | resolved        |
 | [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | ready-for-agent |
