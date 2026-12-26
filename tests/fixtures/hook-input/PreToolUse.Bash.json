@@ -4,7 +4,7 @@
     "cwd": "C:\\Users\\<user>\\project",
     "scratchpad_dir": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\<id>\\scratchpad",
     "prompt_id": "00000000-0000-4000-8000-000000000002",
-    "permission_mode": "bypassPermissions",
+    "permission_mode": "default",
     "effort": {
         "level": "medium"
     },
@@ -15,8 +15,8 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-        "command": "echo hi",
-        "description": "Print hi with echo"
+        "command": "echo hook-recording",
+        "description": "Print hook-recording"
     },
     "tool_use_id": "toolu_00000000"
 }

@@ -4,7 +4,7 @@
     "cwd": "C:\\Users\\<user>\\project",
     "scratchpad_dir": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\<id>\\scratchpad",
     "prompt_id": "00000000-0000-4000-8000-000000000002",
-    "permission_mode": "bypassPermissions",
+    "permission_mode": "default",
     "effort": {
         "level": "medium"
     },
@@ -14,7 +14,7 @@
     },
     "hook_event_name": "Stop",
     "stop_hook_active": false,
-    "last_assistant_message": "Both commands printed `hi`:\n- Bash `echo hi`: `hi`\n- PowerShell `Write-Output hi`: `hi`\n\nThe AskUserQuestion tool isn't available in this session. It isn't in my tool list, and a search for it returned nothing. So I'm asking in plain text instead. You didn't name the two colours, so I've used blue and green as placeholders:\n\n**Which colour do you prefer: blue or green?** If you want different options, tell me which two.",
+    "last_assistant_message": "Done",
     "background_tasks": [],
     "session_crons": []
 }
