@@ -59,7 +59,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | resolved        |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | resolved        |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | claimed         |
-| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | claimed         |
+| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved        |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
@@ -70,10 +70,13 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                    | Status       |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                           | needs-triage |
-| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                 | needs-triage |
-| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                | needs-triage |
-| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md) | needs-triage |
-| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                           | needs-triage |
+| Issue                                                                                                                                         | Status       |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [21/04: Browse controls overlap at tablet widths](21-collapsible-sidebar/issues/04-browse-controls-overlap-at-tablet-widths.md)               | needs-triage |
+| [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)            | needs-triage |
+| [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md) | needs-triage |
+| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                | needs-triage |
+| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                      | needs-triage |
+| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                     | needs-triage |
+| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md)      | needs-triage |
+| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                                | needs-triage |
