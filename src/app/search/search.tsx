@@ -53,6 +53,8 @@ type SearchPage<T> = {
     nextOffset: number | null;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
+    /** Fresh results were asked for but failed: this is the saved page. */
+    refreshFailed?: boolean;
 };
 
 type SearchPageRequest<T> = (
@@ -104,6 +106,18 @@ function useCatalogSearch<T extends { id: string }>(
                     refresh,
                 );
                 if (requestId !== sequence.current) return;
+                if (page.refreshFailed) {
+                    // Results on the page stay; without any, the saved ones
+                    // show. The request is kept for Retry.
+                    setResults((previous) => ({
+                        ...(previous.loaded
+                            ? previous
+                            : mergeSearchPage(previous, page, offset)),
+                        status: 'error',
+                        request: { action, offset },
+                    }));
+                    return;
+                }
                 setResults((previous) =>
                     mergeSearchPage(previous, page, offset),
                 );
@@ -179,6 +193,7 @@ async function requestArtistPage(
         nextOffset: page.nextOffset,
         ...(page.cacheState ? { cacheState: page.cacheState } : {}),
         ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
+        ...(page.refreshFailed ? { refreshFailed: true } : {}),
     };
 }
 
@@ -209,6 +224,7 @@ async function requestAlbumPage(
         nextOffset: page.nextOffset,
         ...(page.cacheState ? { cacheState: page.cacheState } : {}),
         ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
+        ...(page.refreshFailed ? { refreshFailed: true } : {}),
     };
 }
 

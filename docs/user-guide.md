@@ -8,7 +8,8 @@ pagination are independent. Completed pages are saved across restarts. Pages
 remain fresh for 24 hours; stale pages can be reused for up to 30 days while
 the app refreshes them. The line above the results says when saved results were
 saved. Press **Search** to fetch fresh results, also for an unchanged query. If
-a refresh fails, the results stay and the line offers **Retry**. Open an Album
+a refresh fails, for example because MusicBrainz is down, the page shows the
+saved results, if there are any, and the line offers **Retry**. Open an Album
 result and choose Editions before saving Library or Wishlist selections.
 Editions are derived from the Releases' tracklists: the Standard edition holds
 the Releases with the original tracklist, and the Unknown edition holds every

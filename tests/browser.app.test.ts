@@ -2669,6 +2669,66 @@ test(
             );
 
             await t.test(
+                'a failed submit falls back to saved results',
+                async (fallbackTest) => {
+                    await page.goto(`${base}/search`);
+                    let offline = true;
+                    const unroute = await routeSearches(
+                        async ({ kind, refresh }) => {
+                            assert.equal(refresh, true);
+                            // Nothing is saved for the Albums.
+                            if (kind === 'album')
+                                return {
+                                    status: 503,
+                                    json: { error: 'Offline.' },
+                                };
+                            return {
+                                json: {
+                                    artists: [savedArtist],
+                                    nextOffset: null,
+                                    ...(offline
+                                        ? {
+                                              cacheState: 'stale',
+                                              cachedAt: new Date(
+                                                  Date.now() -
+                                                      2 * 24 * 60 * 60 * 1000,
+                                              ).toISOString(),
+                                              refreshFailed: true,
+                                          }
+                                        : { cacheState: 'live' }),
+                                },
+                            };
+                        },
+                    );
+                    fallbackTest.after(unroute);
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('fallback');
+                    await input.press('Enter');
+                    await artistsRegion
+                        .getByText(
+                            '1 artist found · Saved results from 2 days ago · Could not refresh Retry',
+                            { exact: true },
+                        )
+                        .waitFor({ timeout: 5000 });
+                    await artistsRegion
+                        .getByText('Line artist', { exact: true })
+                        .waitFor();
+                    await page
+                        .getByRole('button', { name: 'Retry album search' })
+                        .waitFor();
+                    offline = false;
+                    await artistsRegion
+                        .getByRole('button', {
+                            name: 'Retry refreshing artists',
+                        })
+                        .click();
+                    await artistsRegion
+                        .getByText('1 artist found', { exact: true })
+                        .waitFor();
+                },
+            );
+
+            await t.test(
                 'combined search, eligibility, artwork, paging and detail navigation',
                 async () => {
                     await page.goto(`${base}/search`);

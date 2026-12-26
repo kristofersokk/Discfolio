@@ -23,6 +23,7 @@ const artistPageSchema = z.object({
     nextOffset: z.number().int().nonnegative().nullable(),
     cacheState: z.enum(['live', 'fresh', 'stale']).optional(),
     cachedAt: z.string().datetime().optional(),
+    refreshFailed: z.boolean().optional(),
 });
 
 export function readArtistPage(value: unknown) {
@@ -82,7 +83,9 @@ export function readAlbum(value: unknown) {
     return result.data;
 }
 
-export function readAlbumPage(value: unknown): AlbumSearchPage {
+export function readAlbumPage(
+    value: unknown,
+): AlbumSearchPage & { refreshFailed?: boolean } {
     if (
         !isRecord(value) ||
         !Array.isArray(value.albums) ||
@@ -110,6 +113,9 @@ export function readAlbumPage(value: unknown): AlbumSearchPage {
             : {}),
         ...('cachedAt' in value && typeof value.cachedAt === 'string'
             ? { cachedAt: value.cachedAt }
+            : {}),
+        ...('refreshFailed' in value && value.refreshFailed === true
+            ? { refreshFailed: true }
             : {}),
     };
 }

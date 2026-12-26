@@ -120,7 +120,13 @@ async function searchWithCache<T extends SearchPage>(
     values: object,
     refresh: boolean,
     fetchPage: () => Promise<T>,
-): Promise<T & { cacheState: 'fresh' | 'stale' | 'live'; cachedAt?: string }> {
+): Promise<
+    T & {
+        cacheState: 'fresh' | 'stale' | 'live';
+        cachedAt?: string;
+        refreshFailed?: boolean;
+    }
+> {
     let cached: { page: SearchPage; completedAt: string } | null;
     try {
         cached = await loadCachedPage(kind, values);
@@ -129,11 +135,24 @@ async function searchWithCache<T extends SearchPage>(
         return fetchAndCache(kind, values, fetchPage);
     }
     const age = cached ? Date.now() - Date.parse(cached.completedAt) : Infinity;
-    if (cached && !refresh && age >= 0 && age < FRESH_FOR)
-        return cachedResponse(cached.page as T, 'fresh', cached.completedAt);
-    if (cached && !refresh && age < RETAIN_FOR)
-        return cachedResponse(cached.page as T, 'stale', cached.completedAt);
-    return fetchAndCache(kind, values, fetchPage);
+    const saved =
+        cached && age < RETAIN_FOR
+            ? cachedResponse(
+                  cached.page as T,
+                  age >= 0 && age < FRESH_FOR ? 'fresh' : 'stale',
+                  cached.completedAt,
+              )
+            : null;
+    if (saved && !refresh) return saved;
+    try {
+        return await fetchAndCache(kind, values, fetchPage);
+    } catch (error) {
+        if (!saved) throw error;
+        // The saved page hides the error from the route, which logs these.
+        if (!(error instanceof CatalogError))
+            console.error(`Refreshing the ${kind} search failed:`, error);
+        return { ...saved, refreshFailed: true };
+    }
 }
 
 export async function searchArtistPage(input: unknown, refresh = false) {

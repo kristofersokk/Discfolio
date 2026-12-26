@@ -158,7 +158,13 @@ test('Artist and Album search pages persist independently and refresh without lo
         assert.equal(staleDuringFailure.status, 200);
         assert.equal((await staleDuringFailure.json()).cacheState, 'stale');
         const failedRefresh = await albumRequest(true);
-        assert.equal(failedRefresh.status, 502);
+        // A failed refresh answers with the saved page and says so.
+        assert.equal(failedRefresh.status, 200);
+        const fallback = await failedRefresh.json();
+        assert.equal(fallback.refreshFailed, true);
+        assert.equal(fallback.cacheState, 'stale');
+        assert.equal(fallback.albums[0].title, 'Refreshed album');
+        assert.equal(Date.parse(fallback.cachedAt), now - 24 * 60 * 60 * 1000);
         const retainedStale = await albumRequest();
         assert.equal(retainedStale.status, 200);
         assert.equal(
@@ -169,6 +175,8 @@ test('Artist and Album search pages persist independently and refresh without lo
         now += 29 * 24 * 60 * 60 * 1000;
         const expiredOffline = await albumRequest();
         assert.equal(expiredOffline.status, 502);
+        const expiredRefresh = await albumRequest(true);
+        assert.equal(expiredRefresh.status, 502);
         offline = false;
         incomplete = true;
         const incompletePage = await albumRequest();
