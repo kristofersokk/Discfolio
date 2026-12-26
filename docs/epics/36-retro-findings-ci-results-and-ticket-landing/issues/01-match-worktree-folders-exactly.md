@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] In a command line, the folder matches only at the start or after whitespace, a quote, `=` or a similar delimiter: `/mnt/backup/repo/.claude/worktrees/25-03/x` does not match `/repo/.claude/worktrees/25-03`.
 - [ ] A working folder matches only when it is the folder or inside it, after Linux's ` (deleted)` suffix is removed: `25-03 (copy)` does not match `25-03`.

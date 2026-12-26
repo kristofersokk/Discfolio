@@ -31,27 +31,50 @@ const mostEntriesNamed = 20;
 // What Windows reports while a process still holds a file or folder.
 const heldCodes = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY']);
 
+// What can stand before a path in a command line. A colon is left out, because
+// `host:/repo` is a folder of another machine.
+const delimiter = /[\s"'`=,;|&<>()[\]{}]/u.source;
+const drivePath = new RegExp(String.raw`(^|${delimiter})/([a-z])/`, 'gu');
+// The start of a path: also after `file://`, `file:///` (before a drive) and
+// `\\?\`, which `normalize` writes with forward slashes.
+const pathStart = new RegExp(
+    String.raw`(?:^|${delimiter}|file:///?|//\?/)$`,
+    'u',
+);
+
 // Lowercases, unifies slashes and turns Git Bash drive paths (`/c/...`) at
-// the start or after a space, quote or `=` into `c:/...`.
+// the start or after a delimiter into `c:/...`.
 const normalize = (path) =>
     path
         .replaceAll('\\', '/')
         .replace(/\/+$/u, '')
         .toLowerCase()
-        .replace(/(^|[\s"'=])\/([a-z])\//gu, '$1$2:/');
+        .replace(drivePath, '$1$2:/');
 
-/** True when `text` contains `folder` as a whole path prefix. */
-function mentionsFolder(text, folder) {
-    const haystack = normalize(text);
+/** True when `commandLine` names `folder` or a path inside it. */
+function mentionsFolder(commandLine, folder) {
+    const haystack = normalize(commandLine);
     const needle = normalize(folder);
     let from = 0;
     for (;;) {
         const at = haystack.indexOf(needle, from);
         if (at === -1) return false;
         const next = haystack[at + needle.length];
-        if (next === undefined || !/[\w.-]/u.test(next)) return true;
+        if (
+            pathStart.test(haystack.slice(0, at)) &&
+            (next === undefined || !/[\w.-]/u.test(next))
+        )
+            return true;
         from = at + 1;
     }
+}
+
+/** True when the working folder `cwd` is `folder` or inside it. */
+function isInsideFolder(cwd, folder) {
+    // Linux appends this when the working folder no longer exists.
+    const path = normalize(cwd.replace(/ \(deleted\)$/u, ''));
+    const parent = normalize(folder);
+    return path === parent || path.startsWith(`${parent}/`);
 }
 
 /**
@@ -73,7 +96,7 @@ export function matchProcesses(processes, folder, ownPid = process.pid) {
         (p) =>
             !spared.has(p.pid) &&
             (mentionsFolder(p.commandLine ?? '', folder) ||
-                mentionsFolder(p.cwd ?? '', folder)),
+                isInsideFolder(p.cwd ?? '', folder)),
     );
 }
 

@@ -68,6 +68,67 @@ test('matchProcesses picks processes whose command line or folder is inside the 
     assert.deepEqual(matched, [1, 2, 5, 8]);
 });
 
+test('matchProcesses ignores a folder whose path only ends like the worktree', () => {
+    const folder = '/repo/.claude/worktrees/25-03';
+    const matches = (commandLine: string, of = folder) =>
+        matchProcesses([{ pid: 1, commandLine }], of, 0).length === 1;
+    for (const other of [
+        '/mnt/backup/repo/.claude/worktrees/25-03/x',
+        'node /mnt/backup/repo/.claude/worktrees/25-03/x',
+        'rsync host:/repo/.claude/worktrees/25-03/x',
+    ])
+        assert.equal(matches(other), false, other);
+    for (const own of [
+        '/repo/.claude/worktrees/25-03/x',
+        'node /repo/.claude/worktrees/25-03/x',
+        'node "/repo/.claude/worktrees/25-03/x"',
+        "node '/repo/.claude/worktrees/25-03'",
+        'node --dir=/repo/.claude/worktrees/25-03 x',
+        'bash -c (/repo/.claude/worktrees/25-03/x)',
+        'node --import file:///repo/.claude/worktrees/25-03/x.mjs',
+        // The first mention is another folder, the second is this one.
+        'cp /mnt/repo/.claude/worktrees/25-03/x /repo/.claude/worktrees/25-03/x',
+    ])
+        assert.equal(matches(own), true, own);
+    const windowsFolder = String.raw`C:\repo\.claude\worktrees\25-03`;
+    for (const own of [
+        'node --import file:///C:/repo/.claude/worktrees/25-03/x.mjs',
+        String.raw`\\?\C:\repo\.claude\worktrees\25-03\x.exe`,
+        'bash -c "(/c/repo/.claude/worktrees/25-03/x)"',
+    ])
+        assert.equal(matches(own, windowsFolder), true, own);
+});
+
+test('matchProcesses compares a working folder as a whole path', () => {
+    const folder = '/repo/.claude/worktrees/25-03';
+    const matches = (cwd: string, of = folder) =>
+        matchProcesses([{ pid: 1, commandLine: 'node', cwd }], of, 0).length ===
+        1;
+    for (const other of [
+        `${folder} (copy)`,
+        `${folder} (copy)/src`,
+        `${folder} (copy) (deleted)`,
+        `/mnt/backup${folder}`,
+        `/mnt/my backup ${folder}`,
+    ])
+        assert.equal(matches(other), false, other);
+    for (const own of [
+        folder,
+        `${folder}/`,
+        `${folder}/src`,
+        `${folder} (deleted)`,
+        `${folder}/src (deleted)`,
+    ])
+        assert.equal(matches(own), true, own);
+    assert.equal(
+        matches(
+            '/c/repo/.claude/worktrees/25-03/src',
+            String.raw`C:\repo\.claude\worktrees\25-03`,
+        ),
+        true,
+    );
+});
+
 test('matchProcesses leaves out the ancestors of the current process', () => {
     const folder = 'C:\\repo\\.claude\\worktrees\\25-03';
     const matched = matchProcesses(
