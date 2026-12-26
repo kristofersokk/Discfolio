@@ -1,10 +1,12 @@
 // Fails when a test file that starts a browser, the app, a demo or a build does
 // not end in .app.test.ts, and when one that does starts none of them, so that
 // the name says which tests are slow (docs/epics/28-check-levels/spec.md).
-// Also fails on a file that `npm test` runs but the normal level does not.
+// Also fails on a file that `npm test` runs but the normal level does not, and
+// on a tracked file outside tests/ that `npm test` runs as a test.
 // Usage: npm run apptest:check
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, posix, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, matchesGlob, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const browserTestServer = 'the app (browser test server)';
@@ -74,9 +76,14 @@ const refusalOnly = new Map([
     ['tests/browser-test-server.test.ts', browserTestServer],
 ]);
 
-// The files `npm test` runs: Node's default test patterns.
-const runByNode =
-    /(?:[.\-_]test|\/test|\/test-[^/]*)\.[cm]?[jt]s$|\/test\/.*\.[cm]?[jt]s$/u;
+// The files `npm test` runs without arguments: Node's default test patterns
+// (kDefaultPattern in lib/internal/test_runner/utils.js), which leave out
+// node_modules folders.
+const defaultPattern =
+    '**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}';
+const runByNode = (path) =>
+    !path.split('/').includes('node_modules') &&
+    matchesGlob(path, defaultPattern);
 const extensions = ['', '.ts', '.tsx', '.mts', '.cts', '.mjs', '.cjs', '.js'];
 
 // The text of a file followed by the helpers it imports from among the files.
@@ -102,7 +109,7 @@ export function findMisnamedAppTests(files) {
     for (const path of files.keys()) {
         // The normal level runs only *.test.ts.
         if (!path.endsWith('.test.ts')) {
-            if (runByNode.test(path))
+            if (runByNode(path))
                 problems.push(
                     `${path}: npm test runs it but the normal level does not, since it does not end in .test.ts`,
                 );
@@ -147,12 +154,33 @@ export function scanTests(root) {
     return findMisnamedAppTests(files).sort();
 }
 
+// The tracked files outside tests/ that `npm test` runs by their name.
+export function scanOutsideTests(root) {
+    return execFileSync('git', ['ls-files', '-z'], {
+        cwd: root,
+        encoding: 'utf8',
+        windowsHide: true,
+    })
+        .split('\0')
+        .filter(
+            (path) =>
+                !path.startsWith('tests/') &&
+                runByNode(path) &&
+                existsSync(join(root, path)),
+        )
+        .sort()
+        .map(
+            (path) =>
+                `${path}: npm test runs it as a test, since its name matches Node's test patterns; rename it`,
+        );
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const problems = scanTests('.');
+    const problems = [...scanTests('.'), ...scanOutsideTests('.')];
     for (const problem of problems) console.error(problem);
     if (problems.length === 0)
         console.log(
-            'Every app test, and only app tests, ends in .app.test.ts.',
+            'Every app test, and only app tests, ends in .app.test.ts, and no file outside tests/ runs as a test.',
         );
     process.exit(problems.length === 0 ? 0 : 1);
 }

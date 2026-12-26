@@ -6,9 +6,25 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Workflow says to commit the epic's claim to `main` before making its integration branch.
-- [ ] `status:check` fails on an integration branch for an epic shown as `ready-for-agent`, naming the epic and the fix.
-- [ ] `status:check` passes for claimed and resolved epics with integration branches.
-- [ ] Tested through the status script's exported functions with a fixture epic tree and given branch names.
+- [x] Workflow says to commit the epic's claim to `main` before making its integration branch.
+- [x] `status:check` fails on an integration branch for an epic shown as `ready-for-agent`, naming the epic and the fix.
+- [x] `status:check` passes for claimed and resolved epics with integration branches.
+- [x] Tested through the status script's exported functions with a fixture epic tree and given branch names.
+
+## Answer
+
+[Workflow](../../../conventions/workflow.md#issue-tracking) says to claim an
+epic on `main` before making its integration branch. `npm run status:check`
+reads the epic map from `main` itself (`git show`), so it works from a
+worktree on another branch. With `main` checked out it reads the working tree,
+so the pre-commit hook accepts the commit that makes the claim. It fails for
+every local `integration/NN-*` branch whose epic that map does not show as
+`claimed` or `resolved`, giving the command that fixes it. Without Git, a repository, a `main` branch or a
+map on it, the claim check reports nothing.
+
+The rule is `findUnclaimedEpics(mainMap, branches)` in
+`scripts/epic-status.mjs`; `scripts/status.mjs` reads Git. Tests in
+`tests/epic-status.test.ts` cover both, the second with a temporary
+repository and worktree. A real shallow CI checkout was not tried.

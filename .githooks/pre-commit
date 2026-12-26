@@ -1,0 +1,17 @@
+#!/bin/sh
+# Refuses a commit while the quick check fails, checking the whole working tree
+# and not only the staged files. `npm ci` sets this up through core.hooksPath
+# (scripts/set-up-git-hooks.mjs).
+
+# Git sets GIT_DIR, GIT_INDEX_FILE and others for hooks, which would point the
+# Git calls in the checks, and in their tests' own repositories, at this commit.
+unset $(git rev-parse --local-env-vars)
+
+# npm writes this file when an install finishes. Without the check, a worktree
+# inside the main folder would borrow the main folder's node_modules.
+if [ ! -f node_modules/.package-lock.json ]; then
+    echo "Commit refused: dependencies are not installed here. Run npm ci, then commit again." >&2
+    exit 1
+fi
+
+exec npm run --silent check:quick

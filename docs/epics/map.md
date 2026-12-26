@@ -50,7 +50,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [19: External image caching](19-external-image-caching/spec.md)                                                                | 18         | resolved        |
 | [28: Check levels](28-check-levels/spec.md)                                                                                    | 19         | resolved        |
 | [29: Faster full check](29-faster-full-check/spec.md)                                                                          | 28         | claimed         |
-| [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | claimed         |
+| [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | resolved        |
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 30         | ready-for-agent |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |
@@ -68,5 +68,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                                                     | Status       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [30/07: Check merge commits, rebases and cherry-picks](30-retro-findings-claims-and-check-hook/issues/07-check-merge-commits-rebases-and-cherry-picks.md) | needs-triage |

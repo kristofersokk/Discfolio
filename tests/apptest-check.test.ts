@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
     mkdirSync,
     mkdtempSync,
@@ -7,10 +8,10 @@ import {
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-const { findMisnamedAppTests, scanTests } = (await import(
+const { findMisnamedAppTests, scanOutsideTests, scanTests } = (await import(
     new URL('../scripts/apptest-check.mjs', import.meta.url).href
 )) as typeof import('../scripts/apptest-check.mjs');
 
@@ -208,4 +209,66 @@ test('scanTests reads the test files and helpers of a directory', () => {
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+// A git repository in a temporary folder with these files, all of them tracked
+// but the ignored ones.
+function withRepository(names: string[], run: (root: string) => void) {
+    const root = mkdtempSync(join(tmpdir(), 'apptest-'));
+    try {
+        const git = (...args: string[]) =>
+            execFileSync('git', args, { cwd: root, windowsHide: true });
+        git('init', '--quiet');
+        writeFileSync(join(root, '.gitignore'), 'node_modules/\n.next/\n');
+        for (const name of names) {
+            mkdirSync(dirname(join(root, name)), { recursive: true });
+            writeFileSync(join(root, name), '');
+        }
+        git('add', '.');
+        run(root);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+}
+
+const runAsTest = (path: string) =>
+    `${path}: npm test runs it as a test, since its name matches Node's test patterns; rename it`;
+
+test('a file outside tests/ that npm test would run is reported', () => {
+    const names = [
+        'scripts/test-example.mjs',
+        'scripts/test.js',
+        'src/a-test.cjs',
+        'src/a.test.ts',
+        'src/a_test.mts',
+        'test/deep/helper.cts',
+    ];
+    withRepository(names, (root) =>
+        assert.deepEqual(scanOutsideTests(root), names.map(runAsTest)),
+    );
+});
+
+test('other names, ignored folders and tests/ are not reported outside', () => {
+    withRepository(
+        [
+            'scripts/timings-reporter.mjs',
+            'scripts/latest.mjs',
+            'src/a.spec.ts',
+            'src/test-page.tsx',
+            'docs/test-plan.md',
+            '.hidden/a.test.mjs',
+            'node_modules/package/test.js',
+            '.next/server/test.js',
+            'tests/x.test.ts',
+        ],
+        (root) => assert.deepEqual(scanOutsideTests(root), []),
+    );
+});
+
+test('only tracked files that are still there are reported', () => {
+    withRepository(['scripts/test-old.mjs'], (root) => {
+        writeFileSync(join(root, 'scripts', 'test-untracked.mjs'), '');
+        rmSync(join(root, 'scripts', 'test-old.mjs'));
+        assert.deepEqual(scanOutsideTests(root), []);
+    });
 });
