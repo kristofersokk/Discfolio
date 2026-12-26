@@ -8,8 +8,6 @@ Reviews of epics 16, 17, 18 and 25 left gaps in the agent tooling and the tests:
 
 - **Tests.** Some browser tests count every skeleton on the page, so cover art that loads on its own schedule can make them flaky. A failing `start-detached` test can leave its detached sleeper running.
 - **Shot and demo scripts.** `npm run shot` waits the full 180 seconds when the demo crashes on start. A `--click` that loads a new page shows the Next.js dev indicator again. Recipe values skip the checks that the matching flags get.
-- **Branch guard.** It misses branch switches inside subshells and after env prefixes.
-- **worktree:clean.** It cannot stop a demo running in the worktree, so the removal fails with EPERM.
 - **Alert mode.** It is one flag for the whole repository, so a new chat or a `/clear` anywhere turns it off for every chat.
 - **Hook fixtures.** Three hook inputs in the fixtures were taken from the docs, not recorded from a real session.
 - **Demo artwork.** Downloads share one temp file name, fetch covers that are missing at the source again on every start, and have no size limit.
@@ -22,8 +20,6 @@ Fix each gap where it lives:
 
 - Scope the skeleton checks to the region being tested.
 - Have `shot` notice a demo that died on start, keep the dev indicator hidden on every page, and check recipe values the same way as flags.
-- Strip subshells and env prefixes before the branch guard reads a command.
-- Have `worktree:clean` stop the worktree's demo along with its child processes.
 - Make alert mode per session: each chat turns alerts on and off for itself, and starting or clearing a chat resets only that chat.
 - Record the remaining hook inputs in an interactive session.
 - Give demo artwork downloads unique temp names, retry missing covers once a week, and cap each download at 5 MiB.
@@ -35,8 +31,8 @@ Fix each gap where it lives:
 2. As an agent, I want `npm run shot` to fail within seconds when the demo crashes on start, naming the cause, so that I do not wait three minutes.
 3. As the user, I want shot crops free of the dev indicator after a click navigates, so that screenshots show only the app.
 4. As an agent, I want a bad recipe value to fail with the same message as the matching flag, so that the error is clear.
-5. As the user, I want every branch switch in the main folder blocked, however the command is wrapped, so that my running app never changes branch.
-6. As an agent, I want `npm run worktree:clean` to stop a demo running in the worktree, so that the removal succeeds.
+5. Moved to epic 34.
+6. Moved to epic 31.
 7. As the user, I want each chat to keep its own alert mode, so that a second chat, a worktree session or a `/clear` elsewhere never silences the chat I am waiting on.
 8. As a developer, I want every hook fixture recorded from a real session, so that the hooks are tested against what Claude Code really sends.
 9. As an agent, I want two demos started from the same checkout to download artwork without breaking each other's files, so that covers are not lost.
@@ -51,13 +47,13 @@ Fix each gap where it lives:
 - 01: The browser tests' "no skeletons left" checks count only `[data-slot="skeleton"]` inside the loading region they test, or hold the artwork responses, as 16/04 did (16/12).
 - 02: `npm run shot` fails within seconds when no demo process is running and the demo record never appears, or when the demo writes a failure record; the message names the cause (16/13).
 - 03: The `start-detached` test always stops its sleeper: `finally` waits briefly for `pid.txt`, or the sleeper exits on its own after a short time (16/14).
-- 04: `scripts/branch-guard.mjs` strips leading `(`, `env` and `NAME=value` words from each segment before reading it (16/15).
+- 04: Moved to 34/01.
 - 05: `scripts/shot.mjs` adds the style that hides the dev indicator with `page.addInitScript`, so every page the shot browser loads gets it (16/16).
 - 06: `parseShotArgs` runs a recipe's `widths`, `height` and `timeout` through the same checks as the flags (16/17).
-- 07: Before removing a worktree, `npm run worktree:clean` stops the demo listed in that worktree's `.scratch/demo.json` record, along with its child processes. If the removal still fails with EPERM, it fails with a message that names the processes it found and says that a process started with relative paths may still be holding the folder. It does not read other processes' working folders with native calls (25/07). A rerun after a removal that failed halfway finishes the job, including deleting the merged branch (retro of epic 28).
+- 07: Moved to 31/06.
 - 08: Alert mode is per session:
     - The flag becomes a list of session ids, each with the time it was added.
-    - A PreToolUse hook on Bash and PowerShell sees `npm run alerts -- on` or `off` and adds or removes the calling session's `session_id`. It reads the command text the same way as the branch guard, after 04.
+    - A PreToolUse hook on Bash and PowerShell sees `npm run alerts -- on` or `off` and adds or removes the calling session's `session_id`. It reads the command text the same way as the branch guard, through `scripts/shell-commands.mjs`.
     - The Stop, Notification and AskUserQuestion hooks signal only for sessions in the list.
     - SessionStart `startup` or `clear` removes only that session's own entry, and so does a new SessionEnd hook. Entries older than 7 days are dropped on every hook run.
     - `npm run alerts -- off --all` clears every session.
@@ -74,7 +70,6 @@ Fix each gap where it lives:
 ## Testing Decisions
 
 - Each script change is tested through the script's exported functions with fixtures, as the existing `tests/branch-guard.test.ts`, `tests/start-detached.test.ts`, `tests/demo-artwork.test.ts` and `tests/attention-signal.test.ts` do.
-- 07 is also checked by hand: run `npm run worktree:clean` on a worktree with `npm run demo` running. This also meets 25/03's open demo criterion.
 - 08 gets tests for two sessions, where one turns alerts on, the other starts or clears, and the first still gets its signal; for `off` and `off --all`; and for dropping entries older than 7 days.
 - 12 gets a unit test of `searchPreviewReleaseGroups` with the exact strings `searchAlbums` builds, including the `artist` and `album` fields.
 - 14 adds a fixture for each new form to `tests/no-raw-buttons-lint.test.ts`.
@@ -82,8 +77,9 @@ Fix each gap where it lives:
 ## Out of Scope
 
 - A unit test of the Button press guard (18/10, won't fix: browser tests cover it, and the test runner has no DOM environment).
-- Reading another Windows process's working folder.
 
 ## Further Notes
 
-Decided in the follow-up triage grilling on 2026-12-26. Replaces follow-ups 16/12–16/17, 25/07–25/09, 17/05–17/08 and 18/12; the follow-ups were resolved at triage. The retro on 2026-12-26 added 25/11's removal retry to 07 and resolved 25/11. 02, 05 and 06 all change `scripts/shot.mjs`, 10 and 11 both change `scripts/demo-artwork.mjs`, 08 reuses 04's command reading, and 09 records the hooks that 08 adds, so those run in order. Runs after epic 19, so that 19's in-progress work is not interrupted.
+Decided in the follow-up triage grilling on 2026-12-26. Replaces follow-ups 16/12–16/17, 25/07–25/09, 17/05–17/08 and 18/12; the follow-ups were resolved at triage. The retro on 2026-12-26 added 25/11's removal retry to 07 and resolved 25/11. 02, 05 and 06 all change `scripts/shot.mjs`, 10 and 11 both change `scripts/demo-artwork.mjs`, and 09 records the hooks that 08 adds, so those run in order. Runs after epic 19, so that 19's in-progress work is not interrupted.
+
+The retro of epics 29 and 30 on 2026-12-26 moved 04 to [34/01](../34-retro-findings-one-check-and-agent-conventions/issues/01-run-the-full-check-on-every-ticket.md) and 07 to [31/06](../31-retro-findings-hooks-maps-and-shells/issues/06-finish-worktree-clean-on-windows.md).

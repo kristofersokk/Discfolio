@@ -4,13 +4,14 @@ Status: ready-for-agent
 
 ## Problem Statement
 
-The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found five gaps:
+The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found the first five gaps, and the retro of epics 29 and 30 the same day added the sixth:
 
 - **Hooks lose their child processes.** Claude Code kills a hook's whole process tree when the hook exits. The alert window was started as a detached child of the hook, so it never showed during epics 25 and 17, although the hook log showed it firing with a reason. 25/10 fixed it by starting the window through WMI, but no doc says why, and the unit test checks only the command it builds. The next hook that starts a process will repeat the mistake.
 - **Map files conflict on almost every parallel merge.** Parallel ticket branches, epic branches and triage on `main` all edit the same status cells in the epic maps. The conflicts were resolved by hand three times in that session, and epic 19's merge into `main` took a long resolution. Epic 30's claim rule covers only the missing claim.
 - **Two full checks at once fail sound tests.** With parallel tickets, several full checks ran together, and `artist-browser.app.test.ts` timed out under the load, then passed alone. Each false failure cost a diagnosis and a rerun. Epic 28 makes full checks rarer but still lets two overlap.
 - **The coordinator's shell drifts into worktrees.** A bare `cd` in the Bash tool persists, so commands meant for the main folder ran in a worktree several times. Agent shells in the development docs covers command syntax, not this.
 - **Agents leave background commands running.** The coordinator had to stop several background commands after their agents had reported. The rule names only the demos and dev servers implementers start.
+- **`worktree:clean` stops halfway.** It failed with EPERM in 4 of 12 cleanups in epics 29 and 30, and left merged branches behind.
 
 ## Solution
 
@@ -19,6 +20,7 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found fi
 - A run that includes the full `test` check waits for any other such run on the machine, saying which worktree it waits for.
 - The workflow says the coordinator stays in the main folder, using `git -C` and subshells.
 - The workflow says implementers stop every process and background command they start before reporting.
+- `npm run worktree:clean` stops the worktree's demo, waits out a brief hold on the folder, and finishes a removal that stopped halfway.
 
 ## User Stories
 
@@ -34,9 +36,10 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found fi
 10. As an agent running the full check, I want a second full run on the machine to wait for the first, so that neither fails tests under load.
 11. As an agent whose check waits, I want a line naming the worktree it waits for, so that I know why it has not started.
 12. As an agent, I want a lock left by a run that died to be taken over, so that one crash does not block every later check.
-13. As an agent, I want the quick and normal levels and named fast checks to skip the lock, so that only the load-heavy runs queue.
+13. As an agent, I want the quick level and named fast checks to skip the lock, so that only the load-heavy runs queue.
 14. As a coordinating agent, I want the workflow to say I stay in the main folder and reach worktrees through `git -C` and subshells, so that my commands do not run in the wrong checkout.
 15. As a coordinating agent, I want implementers to stop every background command they start before reporting, so that I do not have to find and stop them.
+16. As a coordinating agent, I want one `worktree:clean` call to remove the worktree and its merged branch, so that I do not finish the cleanup by hand.
 
 ## Implementation Decisions
 
@@ -45,6 +48,8 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found fi
 - 03: The check runner takes a lock file in the git common directory for any run that includes the `test` check (the full level, or `test` named). The lock records the process id and the worktree path. A run that finds a live lock prints one line naming that worktree and waits, checking every few seconds; a lock whose process no longer runs is taken over. The lock is removed when the run ends, also on failure or interrupt. Other runs ignore it.
 - 04: [Workflow](../../conventions/workflow.md)'s worktree part says the coordinating agent keeps its shell in the main folder: `git -C <path>` for git, and `( cd <path> && … )` for other commands in a worktree.
 - 05: [Workflow](../../conventions/workflow.md)'s rule "Implementers stop every process they start (demo, dev server) before reporting" becomes "every process and background command they start".
+- 06: `npm run worktree:clean` stops the demo in the worktree's `.scratch/demo.json` record with its child processes, retries a removal that fails with EPERM or EBUSY for longer than today, and names the processes found when it still fails. A rerun finishes a removal that stopped halfway, including the merged branch. It does not read other processes' working folders with native calls.
+- The workflow rules of 01, 02, 04 and 05 go into the file of the agent they are for, once [34/02](../34-retro-findings-one-check-and-agent-conventions/issues/02-split-the-conventions-by-agent.md) has split the workflow conventions.
 
 ## Testing Decisions
 
@@ -52,14 +57,16 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found fi
 - 02 is tested through the sync function with a fixture epic tree, as the existing status tests do: a stale status cell is fixed, a missing follow-up row is added, a resolved follow-up's row is removed, and an unmatched row is kept and named.
 - 03 is tested through the check runner's exported functions with a lock directory in the test's temp folder: a live lock makes a run wait and print the worktree, a stale lock is taken over, a run without `test` ignores the lock, and the lock is removed after a failing run.
 - 01, 04 and 05 change docs only and need no tests.
+- 06 is tested with fixtures, as the existing worktree tests do, and tried by hand on a worktree with a running demo.
 
 ## Out of Scope
 
 - A git merge driver for map files: it needs per-clone git config, and the sync gives the same result by hand.
 - Running the full check's test files in parallel, which is [epic 29](../29-faster-full-check/spec.md).
-- Retrying worktree removal on EPERM, which moved into [26/07](../26-tooling-and-test-hardening/issues/07-stop-a-worktrees-demo-in-worktree-clean.md) at this triage.
+- Reading another Windows process's working folder.
 
 ## Further Notes
 
 - Written from the retro on 2026-12-26. Its sixth finding, that 25/11 and 26/07 fix the same EPERM failure, was handled by adding 25/11's retry to 26/07 and resolving 25/11 at triage.
-- Runs after [epic 30](../30-retro-findings-claims-and-check-hook/spec.md): 02 changes the status script that 30/01 changes, and 03 relies on epic 28's level names.
+- The retro of epics 29 and 30 moved 26/07, with that retry, here as 06, because the failure slows every epic.
+- Runs after [epic 34](../34-retro-findings-one-check-and-agent-conventions/spec.md), which removes the normal check level and splits the workflow conventions by agent.
