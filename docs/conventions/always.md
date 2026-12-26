@@ -11,7 +11,7 @@ are listed in the [conventions index](../conventions.md).
   Agents have reached for Prettier several times.
 - The checks have two levels: `npm run check:quick` (seconds) and
   `npm run check`, the full level (about 2 minutes). Which one to run
-  when is in [Check levels](workflow.md#check-levels).
+  when is in [Check levels](implementer.md#check-levels).
   `npm run format` and `npm run lint:fix` fix most failures.
 - The full check may run in the foreground, with a 10-minute timeout, or in
   the background. In the background, wait for its completion notice instead of
@@ -20,7 +20,15 @@ are listed in the [conventions index](../conventions.md).
   main repository folder stays on `main`, so the user can run `npm run dev` or
   `npm run demo` there; merge into `main` from it without switching branches.
   The rest of the worktree workflow is in
-  [Agent workflow and token use](workflow.md#agent-workflow-and-token-use).
+  [Worktrees](coordinator.md#worktrees).
+- Start each commit subject with the work's number: `NN/MM: ` for work on
+  ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
+  `NN: ` for work on the epic as a whole, such as claiming or resolving it or
+  its review. A merge commit takes the number of the branch it lands in.
+  Commits that belong to no epic, such as tooling or convention changes, have
+  no prefix.
+- Keep command output short, for example with `npm ci --silent` and quiet git
+  options.
 - Never read, open, inspect, copy, or print `.env` files or their contents
   (also denied in `.claude/settings.json`). Do not infer, display, log, or
   commit secret values. For an authenticated request explicitly authorized by
@@ -44,4 +52,4 @@ are listed in the [conventions index](../conventions.md).
 - At the start of an epic implementation, ask the user whether to turn on
   alert mode, and run `npm run alerts -- on` if they say yes;
   `npm run alerts -- off` turns it off. How it works and how to debug it is in
-  [Alert mode](workflow.md#alert-mode).
+  [Alert mode](coordinator.md#alert-mode).

@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `docs/conventions/` has `coordinator.md`, `implementer.md`, `reviewer.md` and `planner.md`, and `workflow.md` is removed.
 - [ ] An implementer needs only `always.md`, `implementer.md` and the ticket's own links to finish a ticket; `code.md` and `ui.md` are read when the ticket touches code or UI.

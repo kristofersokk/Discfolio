@@ -1,7 +1,8 @@
 # Issue tracker: Local Markdown
 
 Issues and specs live under `docs/epics/`. `.scratch/` is gitignored and
-holds only temporary local files, such as test databases.
+holds only temporary local files, such as test databases, never epics. See
+[ADR 0003](../adr/0003-epics-as-local-markdown.md).
 
 ## Conventions
 
@@ -14,8 +15,14 @@ holds only temporary local files, such as test databases.
   `docs/epics/<NN>-<feature-slug>/issues/<NN>-<slug>.md`, starting at `01`
   independently within each epic.
 - `docs/epics/map.md` lists every epic in implementation order with its
-  blockers and status. Add a row when creating an epic, and keep its status in
-  step with the spec's `Status:` line.
+  blockers and status, so that an agent can implement several specs, together
+  where the blockers allow it. Keep it up to date in the same change that
+  causes the update:
+    - add a row when an epic is created;
+    - update the status when a spec is claimed, resolved or re-triaged, keeping
+      it the same as the spec's `Status:` line;
+    - update the blockers when they change;
+    - list open follow-up issues and remove them once they are resolved.
 - Every issue list has a `docs/epics/<NN>-<feature-slug>/map.md` linking its
   issues and recording their order, blockers, and status. Keep the map current.
 - Record triage state in a `Status:` line near the top of each issue or spec,
@@ -45,33 +52,30 @@ follow-up's work moves into an epic when it is triaged:
 
 ## Implementing an issue
 
-1. Implement the issue and its acceptance criteria.
-2. Run the applicable checks in [workflow conventions](../conventions/workflow.md)
-   and ensure they pass.
-3. Record issues, recommendations, or technical debt found during development
-   as separate local issues with `Status: needs-triage`.
-4. Resolve the issue once these steps are complete.
-
-Code review happens once per epic, not per issue: one combined Standards and
-Spec reviewer looks at the whole epic, as the
-[workflow conventions](../conventions/workflow.md#agent-workflow-and-token-use) describe. Its
-findings are fixed, and recorded as `needs-triage` issues when out of scope,
-before the epic is resolved.
+Follow the steps in
+[Building a ticket](../conventions/implementer.md#building-a-ticket), from the
+claim to the report. Code review happens once per epic, not per issue; see
+[Review](../conventions/coordinator.md#review).
 
 ## Wayfinding
 
-Statuses are written by `npm run status`; `npm run status:check` (part of
-`npm run check`) fails when the files disagree.
+Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
+`NN <status>`) writes a ticket or epic status to its file and its map,
+updates its open follow-up row (removing it once the ticket is `resolved` or
+`wontfix`), warns about a missing map row, and refuses unknown statuses.
+`npm run status:check`, part of `npm run check`, fails when a status differs
+between files, or when a local `integration/NN-*` branch exists for an epic
+that `main`'s map does not show as `claimed` or `resolved`.
 
 - To find the next spec to implement, use `docs/epics/map.md`: the first epic
   that is `ready-for-agent` with every blocker `resolved`. Claim it with
-  `npm run status -- NN claimed`, which sets it in the epic map and in the
-  spec. Resolve it the same way (`npm run status -- NN resolved`) once it is
-  implemented and every check that the [workflow conventions](../conventions/workflow.md) list
-  passes locally. When asked to implement several specs, work on every ready
-  and unblocked epic at the same time, as
-  [Several epics at a time](../conventions/workflow.md#several-epics-at-a-time)
-  describes, and repeat until none is left.
+  `npm run status -- NN claimed`, as
+  [Starting an epic](../conventions/coordinator.md#starting-an-epic) describes,
+  and resolve it with `npm run status -- NN resolved` once it meets
+  [Landing an epic](../conventions/coordinator.md#landing-an-epic). When asked
+  to implement several specs, follow
+  [Several epics at a time](../conventions/coordinator.md#several-epics-at-a-time)
+  and repeat until none is left.
 
 - The map is `docs/epics/<NN>-<feature-slug>/map.md`; child tickets are separate
   numbered files under its `issues/` directory. Identify a child by its epic
@@ -79,9 +83,7 @@ Statuses are written by `npm run status`; `npm run status:check` (part of
 - Record a child's type in `Type:` and its claim/resolution state in `Status:`.
 - Record blockers in `Blocked by: NN, NN`; a ticket is unblocked when every
   listed blocker is resolved.
-- Choose the first open, unblocked, unclaimed ticket in map order. Claim it
-  with `npm run status -- NN/MM claimed`, which updates the ticket, the epic
-  map and any open follow-up row.
-- Resolve it by appending an `## Answer`, running
-  `npm run status -- NN/MM resolved`, and adding a context pointer to the
-  map's Decisions-so-far.
+- Choose the first open, unblocked, unclaimed ticket in map order. Claim
+  and resolve it as
+  [Building a ticket](../conventions/implementer.md#building-a-ticket)
+  describes.

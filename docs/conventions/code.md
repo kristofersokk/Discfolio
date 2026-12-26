@@ -2,11 +2,8 @@
 
 Read before writing or changing code. The hard rules for every session are in
 [Always](always.md); the other parts are listed in the
-[conventions index](../conventions.md). Rules for Node.js modules, child
-processes and dependencies are in
-[Node.js and dependencies](workflow.md#nodejs-and-dependencies). A hook or
-script that reads command text must handle both agent shells; see
-[Agent shells](../development.md#agent-shells).
+[conventions index](../conventions.md). Rules for the Node.js version and for
+adding dependencies are in [Dependencies](implementer.md#dependencies).
 
 ## TypeScript and Next.js
 
@@ -33,6 +30,17 @@ script that reads command text must handle both agent shells; see
 - Check the installed Next.js documentation when using its APIs and
   conventions; this project may use a newer version than familiar examples.
 
+## Node.js modules and scripts
+
+- Use ES modules and `node:` imports for Node.js built-ins. Keep Node-only
+  modules and database access on the server, not in client components.
+- Scripts that start child processes pass `windowsHide: true`, so that no
+  console windows open on Windows, especially for detached background
+  processes such as the demo started by `npm run shot`. `npm run windowshide:check`
+  (part of `npm run check`) fails on a call in `scripts/` or `tests/` without it.
+- A hook or script that reads command text must handle both agent shells, Git
+  Bash and PowerShell; see [Agent shells](../development.md#agent-shells).
+
 ## Linting and formatting
 
 - Format with Oxfmt only, as [Always](always.md) requires.
@@ -53,7 +61,7 @@ script that reads command text must handle both agent shells; see
   Do not depend on a developer's real collection or network services.
 - Name test files for Node's test discovery (for example `*.test.ts`) so
   `npm test` runs them. When to run which checks is in
-  [Check levels](workflow.md#check-levels).
+  [Check levels](implementer.md#check-levels).
 - An **app test** is a test file that starts the real app, a demo, a browser or
   a build. Name it `*.app.test.ts`, for example
   `releases-list-browser.app.test.ts`. App tests are slow and need the

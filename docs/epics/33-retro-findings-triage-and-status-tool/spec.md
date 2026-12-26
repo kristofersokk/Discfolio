@@ -32,7 +32,7 @@ Triage and retro sessions write their agreed epics and tickets themselves; only 
 
 - 01, triage and retro hand-off:
     - [Always](../../conventions/always.md) says: a grilling session never writes an epic, spec, map or ticket, and ends by telling the user to run `/plan-epic` or `/deliver-epic`. Triage and retro sessions write the epics and tickets the user agreed to, without `/plan-epic`.
-    - [Workflow](../../conventions/workflow.md)'s grilling paragraph and the issue tracker's Triaging follow-ups section say the same, and the triage section says a triage session writes the ticket and resolves the follow-up in one go.
+    - [Planner](../../conventions/planner.md)'s grilling paragraph and the issue tracker's Triaging follow-ups section say the same, and the triage section says a triage session writes the ticket and resolves the follow-up in one go.
     - The follow-up resolution template in the issue tracker workflow starts with the triage disclaimer, as every triage comment does.
     - The memory note about retro findings is updated to match.
 - 02, status list:

@@ -17,7 +17,7 @@ npx playwright install chromium
 
 `npm ci` also points Git's `core.hooksPath` at `.githooks/`, so that every
 commit runs the quick check; see
-[Check levels](conventions/workflow.md#check-levels). It leaves a different
+[Check levels](conventions/implementer.md#check-levels). It leaves a different
 `core.hooksPath` that you have set alone and says so.
 
 Start the development server:
@@ -156,7 +156,7 @@ npm start
 
 Two commands run these checks together: `npm run check:quick` (the fast
 checks, in seconds) and `npm run check` (everything CI runs, in about 2
-minutes). See [Check levels](conventions/workflow.md#check-levels).
+minutes). See [Check levels](conventions/implementer.md#check-levels).
 
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.

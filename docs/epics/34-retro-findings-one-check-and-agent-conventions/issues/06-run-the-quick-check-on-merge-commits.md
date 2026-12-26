@@ -12,4 +12,4 @@
 - [ ] After a refused merge, fixing the problem and running `git commit` finishes the merge.
 - [ ] A merge in a checkout without installed dependencies is refused with the message naming `npm ci`.
 - [ ] The hook tests cover `pre-merge-commit` as they do `pre-commit`, and the file is executable in Git.
-- [ ] The rule about what the commit hook covers, in the file 02 moved it to, says that merges run the quick check, that rebases, cherry-picks and fast-forwards do not, how to finish a refused merge, and not to skip the hook with `--no-verify`.
+- [ ] The rule about what the commit hook covers, in [Check levels](../../../conventions/implementer.md#check-levels), says that merges run the quick check, that rebases, cherry-picks and fast-forwards do not, how to finish a refused merge, and not to skip the hook with `--no-verify`.

@@ -63,8 +63,9 @@ parts are listed in the [conventions index](../conventions.md).
   step 2).
 - The agent never picks a design on the user's behalf; when the work runs in
   subagents, the orchestrating agent shows the candidates and relays the
-  feedback. How agents split design-round work is in
-  [Agent workflow and token use](workflow.md#agent-workflow-and-token-use).
+  feedback. The agent that takes the screenshots checks them; the
+  orchestrating agent views only the ones it presents. Its other rules for
+  design rounds are in [Design rounds](coordinator.md#design-rounds).
 - See the research on [modern UI, accessibility, and UX](../research/modern-web-ui-style-trends-accessibility-and-ux-re.md),
   [decluttering](../research/ui-decluttering-guidance.md), and
   [task flows, visual clarity, and action priority](../research/task-flows-visual-clarity-and-action-prioritization.md).

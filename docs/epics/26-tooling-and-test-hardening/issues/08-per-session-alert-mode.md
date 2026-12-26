@@ -9,7 +9,7 @@
 - **Signals.** The Stop, Notification and AskUserQuestion hooks signal only for sessions in the list.
 - **Resets.** SessionStart `startup` or `clear` removes only that session's own entry, and so does a new SessionEnd hook. Entries older than 7 days are dropped on every hook run.
 - **Subagents** run in their parent's session, so a coordinator's alerts still cover its subagents in worktrees.
-- **Log and docs.** Each `alert-hook.log` line names its session. Rewrite the alert-mode sections of `docs/conventions.md` (worktrees, alert mode, the log) and the comments in `scripts/attention-signal.mjs` to match.
+- **Log and docs.** Each `alert-hook.log` line names its session. Rewrite the alert-mode parts of `docs/conventions/always.md` and `coordinator.md` (alert mode, the log) and the comments in `scripts/attention-signal.mjs` to match.
 
 **Blocked by:** None
 

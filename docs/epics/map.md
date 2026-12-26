@@ -11,13 +11,12 @@ status. It is the place to find the next spec to implement. Each epic's own
   from the [issue tracker workflow](../agents/issue-tracker.md).
 - The next epic to implement is the first one in this table that is
   `ready-for-agent` and whose blockers are all `resolved`.
-- Claim it by setting `claimed` here and in its spec's `Status:` line. When it
-  is implemented and every check that the
-  [conventions](../conventions.md) list passes locally, set `resolved` in both
-  places.
+- Claim it as [Starting an epic](../conventions/coordinator.md#starting-an-epic)
+  describes, and set it to `resolved` once it meets
+  [Landing an epic](../conventions/coordinator.md#landing-an-epic).
 - An agent asked to implement several specs works on every ready epic at the
   same time, as the
-  [workflow conventions](../conventions/workflow.md#several-epics-at-a-time)
+  [coordinator conventions](../conventions/coordinator.md#several-epics-at-a-time)
   describe, until no epic is ready and unblocked. It stops and reports when an epic is blocked by one
   that is not `resolved`, or when an epic's status is `needs-info` or
   `ready-for-human`.
