@@ -82,9 +82,13 @@ unless the user says otherwise.
   when `git worktree remove` cannot, and retrying for 30 seconds while
   something holds it), prunes it and deletes
   its branch when merged: an ancestor of `main` or of another local
-  `integration/*` branch. A worktree with uncommitted or untracked files is
-  kept and the files are named, and so is a folder that Git does not list and
-  no earlier run left behind; `--discard` throws them away. When a
+  `integration/*` branch. It stops and removes nothing, says why and fails
+  for a worktree whose branch is not merged (or, without a branch, whose
+  commit is not), one with uncommitted or untracked files, and a folder that
+  Git does not list and no earlier run left behind. After an unmerged branch,
+  look at the merge first: it may have stopped on a conflict. `--discard`
+  removes the worktree anyway, with the files Git ignores, and still keeps an
+  unmerged branch. When a
   hold outlasts the retries, it fails and names what may cause it; stop that
   and run the command again, which finishes the rest, branch included.
 

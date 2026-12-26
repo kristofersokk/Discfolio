@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] With a branch that is not merged into `main` or another `integration/*` branch, the command changes and stops nothing, says why and exits with an error.
 - [ ] `--discard` removes such a worktree and still keeps its branch.

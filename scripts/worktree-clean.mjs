@@ -6,10 +6,12 @@
 // ancestor of `main` or of any other local `integration/*` branch, because
 // `git branch -d` only checks the current branch and calls work merged into an
 // integration branch "not fully merged".
-// A worktree with uncommitted or untracked files is kept, with the files
-// named, unless `--discard` is given; so is a folder that Git does not list and
-// no earlier run left behind. The current process and its ancestors (the shell,
-// the agent session, an editor hosting it) are never stopped.
+// A worktree whose branch is not merged is kept, before anything is stopped or
+// deleted, unless `--discard` is given, which still keeps the branch. So is one
+// with uncommitted or untracked files, which are named, and a folder that Git
+// does not list and no earlier run left behind. The current process and its
+// ancestors (the shell, the agent session, an editor hosting it) are never
+// stopped.
 import { execFileSync } from 'node:child_process';
 import {
     existsSync,
@@ -142,6 +144,73 @@ async function removeHeldFolder({ folder, removeFolder, wait, log, found }) {
 }
 
 /**
+ * True when `commit` (a full ref or a hash) is an ancestor of `main` or of an
+ * `integration/*` branch other than itself.
+ */
+function isMerged(git, commit) {
+    const refs = [
+        'refs/heads/main',
+        ...git([
+            'for-each-ref',
+            '--format=%(refname)',
+            'refs/heads/integration',
+        ])
+            .split(/\r?\n/u)
+            .filter(Boolean),
+    ];
+    return refs.some((ref) => {
+        if (ref === commit) return false;
+        try {
+            git(['merge-base', '--is-ancestor', commit, ref]);
+            return true;
+        } catch {
+            return false;
+        }
+    });
+}
+
+/**
+ * Why the worktree in `folder` must be kept, one text per reason.
+ *
+ * @param {{
+ *   git: (args: string[]) => string,
+ *   folder: string,
+ *   branch?: string,
+ *   head: string,
+ *   resumed: boolean,
+ * }} options `resumed` when an earlier run had begun to remove it.
+ */
+function reasonsToKeep({ git, folder, branch, head, resumed }) {
+    if (!existsSync(join(folder, '.git'))) {
+        // Git would answer for the main folder here. An earlier run that was
+        // killed while deleting has already made these checks.
+        return resumed
+            ? []
+            : [
+                  `its .git file is missing, so Git cannot tell what is uncommitted. ${contentsOf(folder)}`,
+              ];
+    }
+    const reasons = [];
+    if (!isMerged(git, branch ? `refs/heads/${branch}` : head))
+        reasons.push(
+            branch
+                ? `its branch ${branch} is not merged into main or another integration/* branch. ` +
+                      'Merge it first; --discard keeps the branch, but not the files Git ignores'
+                : `it has no branch, and its commit ${head} is not merged into main or an integration/* branch. ` +
+                      'Give it a branch first; --discard loses the commits that no branch has',
+        );
+    const dirty = git(['-C', folder, 'status', '--porcelain'])
+        .split(/\r?\n/u)
+        // Files that the earlier run had deleted when it stopped.
+        .filter((line) => line && !(resumed && line.startsWith(' D ')));
+    if (dirty.length > 0)
+        reasons.push(
+            `it has uncommitted or untracked files:\n${dirty.join('\n')}`,
+        );
+    return reasons;
+}
+
+/**
  * @param {{
  *   repo: string,
  *   name: string,
@@ -154,8 +223,8 @@ async function removeHeldFolder({ folder, removeFolder, wait, log, found }) {
  *   git: (args: string[]) => string,
  *   log?: (message: string) => void,
  * }} options `repo` is the main folder; `discard` removes a worktree with
- *   uncommitted or untracked files, or a folder Git does not list, instead of
- *   stopping.
+ *   an unmerged branch (which stays) or uncommitted or untracked files, or a
+ *   folder Git does not list, instead of stopping.
  */
 export async function cleanWorktree({
     repo,
@@ -175,6 +244,7 @@ export async function cleanWorktree({
 
     const normalizedFolder = normalize(folder);
     let branch;
+    let head = '';
     let registered = false;
     const checkedOut = new Set();
     for (const block of git(['worktree', 'list', '--porcelain']).split(
@@ -187,6 +257,7 @@ export async function cleanWorktree({
         if (path && normalize(path) === normalizedFolder) {
             registered = true;
             branch = checkedOutBranch;
+            head = /^HEAD (.+)$/mu.exec(block)?.[1] ?? '';
         } else if (checkedOutBranch) checkedOut.add(checkedOutBranch);
     }
 
@@ -197,8 +268,10 @@ export async function cleanWorktree({
         'worktree-clean',
         name,
     );
-    if (!registered && existsSync(branchNote)) {
-        const noted = readFileSync(branchNote, 'utf8').trim();
+    const noted = existsSync(branchNote)
+        ? readFileSync(branchNote, 'utf8').trim()
+        : undefined;
+    if (!registered && noted !== undefined) {
         if (noted && git(['branch', '--list', noted]).trim()) branch = noted;
     } else if (!registered && existsSync(folder)) {
         if (!discard)
@@ -211,14 +284,19 @@ export async function cleanWorktree({
         );
     }
 
+    // A note of another branch is of an older worktree of this name.
+    const resumed = registered && noted === (branch ?? '');
     if (registered && !discard && existsSync(folder)) {
-        const dirty = git(['-C', folder, 'status', '--porcelain'])
-            .split(/\r?\n/u)
-            .filter(Boolean);
-        if (dirty.length > 0)
+        const reasons = reasonsToKeep({
+            git,
+            folder,
+            branch,
+            head,
+            resumed,
+        });
+        if (reasons.length > 0)
             throw new Error(
-                `Kept ${folder}: it has uncommitted or untracked files ` +
-                    `(rerun with --discard to throw them away):\n${dirty.join('\n')}`,
+                `Kept ${folder} (rerun with --discard to remove it anyway):\n${reasons.join('\n')}`,
             );
     }
 
@@ -252,16 +330,18 @@ export async function cleanWorktree({
             git([
                 'worktree',
                 'remove',
-                ...(discard ? ['--force'] : []),
+                // Git calls files that the earlier run deleted modified.
+                ...(discard || resumed ? ['--force'] : []),
                 folder,
             ]);
         } catch (error) {
             // On Windows this can fail to delete the folder, often with
             // "Invalid argument" and nothing holding it; deleting it
-            // ourselves works. Any other failure (a locked worktree, say)
-            // stops here, with the worktree still listed.
+            // ourselves works. It also refuses a worktree whose `.git` file is
+            // gone, as a killed removal leaves it. Any other failure (a locked
+            // worktree, say) stops here, with the worktree still listed.
             if (
-                !/Invalid argument|failed to delete/u.test(
+                !/Invalid argument|failed to delete|\.git' does not exist/u.test(
                     String(error.message),
                 )
             ) {
@@ -289,25 +369,7 @@ export async function cleanWorktree({
     if (branch && checkedOut.has(branch)) {
         log(`kept branch ${branch}: checked out in another worktree`);
     } else if (branch) {
-        const refs = [
-            'main',
-            ...git([
-                'for-each-ref',
-                '--format=%(refname:short)',
-                'refs/heads/integration',
-            ])
-                .split(/\r?\n/u)
-                .filter(Boolean),
-        ].filter((ref) => ref !== branch);
-        const merged = refs.some((ref) => {
-            try {
-                git(['merge-base', '--is-ancestor', branch, ref]);
-                return true;
-            } catch {
-                return false;
-            }
-        });
-        if (merged) {
+        if (isMerged(git, `refs/heads/${branch}`)) {
             git(['branch', '-D', branch]);
             branchDeleted = true;
         } else {

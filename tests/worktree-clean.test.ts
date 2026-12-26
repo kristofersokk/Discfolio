@@ -5,6 +5,7 @@ import {
     existsSync,
     mkdirSync,
     mkdtempSync,
+    readFileSync,
     realpathSync,
     rmSync,
     writeFileSync,
@@ -200,51 +201,186 @@ test('removes the worktree, falls back to deleting the folder when git fails, an
     }
 });
 
-test('keeps a branch that is not merged anywhere', async () => {
+test('keeps a worktree whose branch is not merged, unless told to discard, and then still keeps the branch', async () => {
     const root = setup();
     try {
-        const folder = addWorktree(root, 't2', '9/02-t2');
-        writeFileSync(join(folder, 'c.txt'), 'c');
-        git(folder, 'add', '.');
-        git(folder, 'commit', '-qm', 'unmerged');
-        const report = await cleanWorktree({
-            repo: root,
-            name: 't2',
-            listProcesses: noProcesses,
-            kill: () => {},
-            git: (args: string[]) => git(root, ...args),
-        });
-        assert.equal(existsSync(folder), false);
-        assert.equal(report.usedFallback, false);
-        assert.equal(report.branchDeleted, false);
-        assert.equal(
-            git(root, 'branch', '--list', '9/02-t2').trim() !== '',
-            true,
+        for (const [name, branch] of [
+            ['t2', '9/02-t2'],
+            ['integration-9', 'integration/9-y'],
+        ] as const) {
+            const folder = addWorktree(root, name, branch);
+            recordDemo(root, folder, 4247);
+            git(folder, 'commit', '-q', '--allow-empty', '-m', 'unmerged');
+            // A tag of the same name must not be taken for the branch.
+            git(root, 'tag', branch, 'main');
+            const stopped: (number | string)[] = [];
+            const run = (discard: boolean) =>
+                cleanWorktree({
+                    repo: root,
+                    name,
+                    discard,
+                    listProcesses: () => [
+                        { pid: 4248, commandLine: `node ${folder}/server.js` },
+                    ],
+                    kill: (pid: number) => stopped.push(pid),
+                    stopDemo: async () => {
+                        stopped.push('demo');
+                        return true;
+                    },
+                    git: (args: string[]) => git(root, ...args),
+                });
+            await assert.rejects(run(false), (error: Error) => {
+                assert.match(error.message, /not merged into main/u);
+                assert.ok(error.message.includes(branch));
+                assert.match(error.message, /--discard/u);
+                return true;
+            });
+            assert.ok(existsSync(join(folder, '.scratch', 'demo.json')));
+            assert.match(git(folder, 'status', '-sb'), /^## /u);
+            assert.deepEqual(stopped, []);
+
+            const report = await run(true);
+            assert.deepEqual(stopped, ['demo', 4248]);
+            assert.equal(existsSync(folder), false);
+            assert.equal(report.branchDeleted, false);
+            assert.notEqual(git(root, 'branch', '--list', branch).trim(), '');
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('names the uncommitted files of an unmerged worktree too', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't14', '9/14-t14');
+        git(folder, 'commit', '-q', '--allow-empty', '-m', 'unmerged');
+        writeFileSync(join(folder, 'loose.txt'), 'x');
+        await assert.rejects(
+            cleanWorktree({
+                repo: root,
+                name: 't14',
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            }),
+            /not merged.*loose\.txt/su,
         );
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 });
 
-test('keeps an integration branch that is not merged into main', async () => {
+test('keeps a worktree without a branch whose commits are not merged', async () => {
     const root = setup();
     try {
-        const folder = addWorktree(root, 'integration-9', 'integration/9-y');
-        writeFileSync(join(folder, 'd.txt'), 'd');
-        git(folder, 'add', '.');
-        git(folder, 'commit', '-qm', 'epic work');
-        const report = await cleanWorktree({
-            repo: root,
-            name: 'integration-9',
-            listProcesses: noProcesses,
-            kill: () => {},
-            git: (args: string[]) => git(root, ...args),
-        });
-        assert.equal(report.branchDeleted, false);
-        assert.notEqual(
-            git(root, 'branch', '--list', 'integration/9-y').trim(),
-            '',
+        const folder = join(root, '.claude', 'worktrees', 't15');
+        git(root, 'worktree', 'add', '-q', '--detach', folder, 'main');
+        git(folder, 'commit', '-q', '--allow-empty', '-m', 'unmerged');
+        await assert.rejects(
+            cleanWorktree({
+                repo: root,
+                name: 't15',
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            }),
+            /not merged/u,
         );
+        assert.ok(existsSync(folder));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+/** Stops a cleanup inside `git worktree remove`, as a killed command does. */
+async function stopHalfway(
+    root: string,
+    name: string,
+    discard: boolean,
+    deleteSome: () => void,
+) {
+    // The note of the branch is only deleted when Git refuses, so it is put
+    // back as a killed run leaves it.
+    const note = join(root, '.git', 'worktree-clean', name);
+    let noted = '';
+    await assert.rejects(
+        cleanWorktree({
+            repo: root,
+            name,
+            discard,
+            listProcesses: noProcesses,
+            git: (args: string[]) => {
+                if (args[0] !== 'worktree' || args[1] !== 'remove')
+                    return git(root, ...args);
+                noted = readFileSync(note, 'utf8');
+                deleteSome();
+                throw new Error('killed');
+            },
+        }),
+        /killed/u,
+    );
+    writeFileSync(note, noted);
+}
+
+test('a rerun finishes a removal that was killed while Git deleted the files', async () => {
+    const root = setup();
+    try {
+        for (const [name, merged, gone] of [
+            ['t16', true, '.git'],
+            ['t17', false, '.git'],
+            ['t18', true, 'a.txt'],
+        ] as const) {
+            const branch = `9/${name}`;
+            const folder = addWorktree(root, name, branch);
+            if (!merged)
+                git(folder, 'commit', '-q', '--allow-empty', '-m', 'more');
+            await stopHalfway(root, name, !merged, () =>
+                rmSync(join(folder, gone)),
+            );
+            const report = await cleanWorktree({
+                repo: root,
+                name,
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            });
+            assert.equal(existsSync(folder), false);
+            assert.ok(!git(root, 'worktree', 'list').includes(name));
+            assert.equal(report.branchDeleted, merged);
+            assert.equal(
+                git(root, 'branch', '--list', branch).trim() === '',
+                merged,
+            );
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a worktree without its .git file that no earlier run left is kept, unless told to discard', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't19', '9/19-t19');
+        writeFileSync(join(folder, 'only-copy.txt'), 'x');
+        rmSync(join(folder, '.git'));
+        const run = (discard: boolean) =>
+            cleanWorktree({
+                repo: root,
+                name: 't19',
+                discard,
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            });
+        // Left by a worktree that had the same name before.
+        mkdirSync(join(root, '.git', 'worktree-clean'));
+        writeFileSync(
+            join(root, '.git', 'worktree-clean', 't19'),
+            'other-branch\n',
+        );
+        await assert.rejects(run(false), /\.git.*only-copy\.txt/su);
+        assert.ok(existsSync(join(folder, 'only-copy.txt')));
+
+        await run(true);
+        assert.equal(existsSync(folder), false);
+        assert.doesNotMatch(git(root, 'worktree', 'list'), /t19/u);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
