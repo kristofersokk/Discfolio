@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+    chmodSync,
     cpSync,
     mkdirSync,
     mkdtempSync,
@@ -13,10 +14,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const { findMismatches, findUnclaimedEpics, setStatus, syncMaps } =
-    (await import(
-        new URL('../scripts/epic-status.mjs', import.meta.url).href
-    )) as typeof import('../scripts/epic-status.mjs');
+const {
+    addEpic,
+    findMismatches,
+    findUnclaimedEpics,
+    listByStatus,
+    setBlockers,
+    setStatus,
+    setStatusWithNote,
+    syncMaps,
+} = (await import(
+    new URL('../scripts/epic-status.mjs', import.meta.url).href
+)) as typeof import('../scripts/epic-status.mjs');
 
 function write(root: string, path: string, text: string) {
     const full = join(root, path);
@@ -301,8 +310,8 @@ test('claimed and resolved epics with integration branches pass', () => {
         });
 });
 
-// Runs `status.mjs --check` in `cwd`, without the Git variables a hook sets.
-function runCheck(cwd: string) {
+// Runs `status.mjs` in `cwd`, without the Git variables a hook sets.
+function runStatus(cwd: string, ...args: string[]) {
     const env: NodeJS.ProcessEnv = {
         ...process.env,
         GIT_CEILING_DIRECTORIES: tmpdir(),
@@ -313,12 +322,16 @@ function runCheck(cwd: string) {
     const script = fileURLToPath(
         new URL('../scripts/status.mjs', import.meta.url),
     );
-    return spawnSync(process.execPath, [script, '--check'], {
+    return spawnSync(process.execPath, [script, ...args], {
         cwd,
         env,
         encoding: 'utf8',
         windowsHide: true,
     });
+}
+
+function runCheck(cwd: string) {
+    return runStatus(cwd, '--check');
 }
 
 function git(cwd: string, ...args: string[]) {
@@ -775,5 +788,463 @@ test('follow-ups tables with different columns are kept and named', async () => 
         assert.match(notes[1] ?? '', /2 rows for 01\/02/u);
         assert.match(notes[0] ?? '', /\| Issue \| Found by \| Status \|/u);
         assert.equal(read(root, 'map.md'), main);
+    });
+});
+
+test('the list has specs and tickets of both status forms in epic map order', async () => {
+    const [first = '', second = ''] = epicTable.trimEnd().split('\n').slice(-2);
+    const main = epicTable.replace(
+        `${first}\n${second}`,
+        `${second}\n${first}`,
+    );
+    await withSync({ main: main + followUps }, async (root) => {
+        write(
+            root,
+            '01-first/issues/03-never.md',
+            '# 03: Never\n\nStatus: ready-for-agent\n',
+        );
+        const listed = listByStatus(root, [
+            'resolved',
+            'claimed',
+            'ready-for-agent',
+        ]);
+        assert.deepEqual(
+            listed.map(({ number, status, title }) => [number, status, title]),
+            [
+                ['02', 'claimed', 'Second'],
+                ['02/01', 'ready-for-agent', 'Open'],
+                ['01', 'resolved', 'First'],
+                ['01/01', 'resolved', 'Now'],
+                ['01/03', 'ready-for-agent', 'Never'],
+                ['01/10', 'claimed', 'Read a | b'],
+            ],
+        );
+        assert.equal(listed[0]?.path, join(root, '02-second/spec.md'));
+        assert.equal(
+            listed[1]?.path,
+            join(root, '02-second/issues/01-open.md'),
+        );
+    });
+});
+
+test('listing an unknown status, or none, is refused with the valid ones', () => {
+    withFixture({}, (root) => {
+        assert.throws(
+            () => listByStatus(root, ['claimed', 'done']),
+            /Unknown status "done".*needs-triage.*resolved/u,
+        );
+        assert.throws(() => listByStatus(root, []), /needs-triage.*resolved/u);
+    });
+});
+
+test('the list command prints one line per item, and nothing without a match', () => {
+    withProject('claimed', (project) => {
+        const some = runStatus(project, '--list', 'needs-triage', 'claimed');
+        assert.equal(some.status, 0, some.stderr);
+        assert.equal(
+            some.stdout,
+            `01  claimed  First  docs/epics/01-first/spec.md
+01/02  needs-triage  Later  docs/epics/01-first/issues/02-later.md
+`,
+        );
+        const none = runStatus(project, '--list', 'wontfix');
+        assert.deepEqual([none.status, none.stdout, none.stderr], [0, '', '']);
+        const unknown = runStatus(project, '--list', 'done');
+        assert.equal(unknown.status, 2);
+        assert.match(unknown.stderr, /Unknown status "done"/u);
+    });
+});
+
+// The sync fixture with a third epic, `03-third`, that has no row yet.
+async function withNewEpic(body: (root: string) => Promise<void>) {
+    await withSync({ main: epicTable + followUps }, async (root) => {
+        write(
+            root,
+            '03-third/spec.md',
+            '# 03: Third, with a much longer title | and a bar\n\nStatus: ready-for-agent\n',
+        );
+        await body(root);
+    });
+}
+
+test('a new epic gets a row right after the named one, in a formatted table', async () => {
+    await withNewEpic(async (root) => {
+        assert.deepEqual(
+            await addEpic(root, '03', { after: '01', blockedBy: ['2', '01'] }),
+            [join(root, 'map.md')],
+        );
+        assert.equal(
+            read(root, 'map.md'),
+            `# Epic map
+
+| Epic                                                                 | Blocked by | Status          |
+| -------------------------------------------------------------------- | ---------- | --------------- |
+| [01: First](01-first/spec.md)                                        |            | resolved        |
+| [03: Third, with a much longer title \\| and a bar](03-third/spec.md) | 02, 01     | ready-for-agent |
+| [02: Second](02-second/spec.md)                                      | 01         | claimed         |
+${followUps}`,
+        );
+        assert.deepEqual(findMismatches(root), []);
+        assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+    });
+});
+
+test('adding an epic is refused, and nothing is written, for each wrong input', async () => {
+    await withNewEpic(async (root) => {
+        write(root, '04-fourth/map.md', '# 04: Fourth map\n');
+        write(root, '05-fifth/spec.md', '# 05: Fifth\n');
+        const before = read(root, 'map.md');
+        const refused = async (
+            number: string,
+            options: Parameters<typeof addEpic>[2],
+            message: RegExp,
+        ) => {
+            await assert.rejects(addEpic(root, number, options), { message });
+            assert.equal(read(root, 'map.md'), before);
+        };
+        await refused('09', { after: '01' }, /No epic 09/u);
+        await refused('03/01', { after: '01' }, /Expected NN, got "03\/01"/u);
+        await refused(
+            '04',
+            { after: '01' },
+            /04-fourth\/spec\.md .*not exist/u,
+        );
+        await refused('05', { after: '01' }, /05-fifth\/spec\.md .*Status/u);
+        await refused('03', { after: '09' }, /No epic 09/u);
+        await refused('03', { after: '05' }, /no row for epic 05/u);
+        await refused(
+            '03',
+            { after: '01', blockedBy: ['01', '09'] },
+            /No epic 09/u,
+        );
+        await refused(
+            '03',
+            { after: '01', blockedBy: ['03'] },
+            /03 cannot block itself/u,
+        );
+        await refused('02', { after: '01' }, /already has a row for epic 02/u);
+    });
+});
+
+test('an epic is not added to a map with conflict markers or without the needed columns', async () => {
+    await withNewEpic(async (root) => {
+        const conflicted = `${epicTable}<<<<<<< HEAD\n=======\n>>>>>>> other\n`;
+        write(root, 'map.md', conflicted);
+        await assert.rejects(addEpic(root, '03', { after: '01' }), {
+            message: /conflict markers/u,
+        });
+        assert.equal(read(root, 'map.md'), conflicted);
+
+        const renamed = epicTable.replace('Blocked by', 'Waits for ');
+        write(root, 'map.md', renamed);
+        await assert.rejects(addEpic(root, '03', { after: '01' }), {
+            message: /no "Blocked by" column/u,
+        });
+        assert.equal(read(root, 'map.md'), renamed);
+    });
+});
+
+test("setting an epic's blockers changes only its row", async () => {
+    await withSync({ main: epicTable + followUps }, async (root) => {
+        const second = '| [02: Second](02-second/spec.md) | 01         |';
+        assert.deepEqual(await setBlockers(root, '02', []), [
+            join(root, 'map.md'),
+        ]);
+        assert.equal(
+            read(root, 'map.md'),
+            (epicTable + followUps).replace(
+                second,
+                '| [02: Second](02-second/spec.md) |            |',
+            ),
+        );
+        await setBlockers(root, '2', ['1', '01']);
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+    });
+});
+
+test('setting blockers is refused, and nothing is written, for each wrong input', async () => {
+    await withNewEpic(async (root) => {
+        const refused = async (
+            number: string,
+            blockedBy: string[],
+            message: RegExp,
+        ) => {
+            await assert.rejects(setBlockers(root, number, blockedBy), {
+                message,
+            });
+            assert.equal(read(root, 'map.md'), epicTable + followUps);
+        };
+        await refused('02', ['01', '09'], /No epic 09/u);
+        await refused('02', ['02'], /02 cannot block itself/u);
+        await refused('09', ['01'], /No epic 09/u);
+        await refused('01/01', ['02'], /Expected NN, got "01\/01"/u);
+        await refused('03', ['01'], /no row for epic 03/u);
+    });
+});
+
+test('the commands add an epic and set its blockers', () => {
+    withProject('claimed', (project) => {
+        write(
+            project,
+            'docs/epics/02-second/spec.md',
+            '# 02: Second\n\nStatus: needs-info\n',
+        );
+        const row = () =>
+            /^\| \[02: .*$/mu
+                .exec(read(project, 'docs/epics/map.md'))?.[0]
+                .replace(/ +/gu, ' ');
+        const link = '[02: Second](02-second/spec.md)';
+        const run = (...args: string[]) => {
+            const result = runStatus(project, ...args);
+            assert.equal(result.status, 0, result.stderr);
+            assert.equal(result.stdout, 'updated docs/epics/map.md\n');
+        };
+        run('--add-epic', '02', '--after', '01', '--blocked-by', '01');
+        assert.equal(row(), `| ${link} | 01 | needs-info |`);
+        run('02', '--blocked-by', 'none');
+        assert.equal(row(), `| ${link} | | needs-info |`);
+        run('02', '--blocked-by', '01,01');
+        assert.equal(row(), `| ${link} | 01 | needs-info |`);
+
+        for (const args of [
+            ['--add-epic', '02'],
+            ['02', '--blocked-by', ''],
+            ['02', 'claimed', '--blocked-by', '01'],
+            ['02', 'claimed', '--after', '01'],
+        ]) {
+            const wrong = runStatus(project, ...args);
+            assert.equal(wrong.status, 2, args.join(' '));
+            assert.equal(wrong.stdout, '');
+        }
+        assert.equal(row(), `| ${link} | 01 | needs-info |`);
+    });
+});
+
+const decisions = `# 01: First map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope, and this line goes on
+  over a second one.
+
+## Issue order
+`;
+
+const decisionsMap = firstMap.replace('# 01: First map\n', decisions);
+
+test('resolving with a note adds it at the end of the decisions, in a formatted map', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const changed = await setStatusWithNote(
+            root,
+            '01/02',
+            'resolved',
+            ' Later is\nnow, see `npm run status`. ',
+        );
+        assert.deepEqual(changed, [
+            join(root, '01-first/issues/02-later.md'),
+            join(root, '01-first/map.md'),
+            join(root, 'map.md'),
+        ]);
+        assert.equal(
+            read(root, '01-first/map.md'),
+            `# 01: First map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope, and this line goes on
+  over a second one.
+- [02](./issues/02-later.md): Later is now, see \`npm run status\`.
+
+## Issue order
+
+| Ticket                            | Blocked by | Status   |
+| --------------------------------- | ---------- | -------- |
+| [01: Now](./issues/01-now.md)     | None       | resolved |
+| [02: Later](./issues/02-later.md) | None       | resolved |
+| [03: Never](./issues/03-never.md) | None       | wontfix  |
+| [10: Last](./issues/10-last.md)   | None       | claimed  |
+`,
+        );
+        assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+test('the first decision goes into an empty section, or below its text', async () => {
+    const item = '- [02](./issues/02-later.md): Done.';
+    for (const [section, expected] of [
+        ['## Decisions-so-far\n', `## Decisions-so-far\n\n${item}\n`],
+        [
+            '## Decisions-so-far\n\nNone yet.\n\n## Notes\n',
+            `## Decisions-so-far\n\nNone yet.\n\n${item}\n\n## Notes\n`,
+        ],
+    ] as const) {
+        const maps = {
+            main: epicTable + followUps,
+            first: `${firstMap}\n${section}`,
+        };
+        await withSync(maps, async (root) => {
+            await setStatusWithNote(root, '01/02', 'resolved', 'Done.');
+            const map = read(root, '01-first/map.md');
+            assert.equal(map.slice(map.indexOf('## Dec')), expected);
+        });
+    }
+});
+
+test('a note for a ticket without a map row returns the changed map too', async () => {
+    const first = decisionsMap.replace(/^\| \[02: .*\n/mu, '');
+    assert.notEqual(first, decisionsMap);
+    await withSync({ main: epicTable + followUps, first }, async (root) => {
+        const warnings: string[] = [];
+        const changed = await setStatusWithNote(
+            root,
+            '01/02',
+            'resolved',
+            'Done.',
+            (message) => warnings.push(message),
+        );
+        assert.deepEqual(changed.toSorted(), [
+            join(root, '01-first/issues/02-later.md'),
+            join(root, '01-first/map.md'),
+            join(root, 'map.md'),
+        ]);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0] ?? '', /no row for ticket 01\/02/u);
+    });
+});
+
+test('a second note replaces the decision with its continuation lines, in place', async () => {
+    const first = decisionsMap.replace(
+        '\n## Issue order',
+        `- [02](./issues/02-later.md): Old decision that goes on
+  over a second line.
+
+    - And a nested point.
+
+  And a second paragraph.
+- [03](./issues/03-never.md): Kept, see [02](./issues/02-later.md): there.
+  Kept too.
+
+## Issue order`,
+    );
+    assert.notEqual(first, decisionsMap);
+    await withSync({ main: epicTable + followUps, first }, async (root) => {
+        const decided = () => {
+            const map = read(root, '01-first/map.md');
+            const start = map.indexOf('- [02](');
+            return map
+                .slice(start, map.indexOf('## Issue order'))
+                .replace(/\n+/gu, '\n');
+        };
+        for (const note of ['New.', 'Newer.']) {
+            await setStatusWithNote(root, '01/02', 'resolved', note);
+            assert.equal(
+                decided(),
+                `- [02](./issues/02-later.md): ${note}
+- [03](./issues/03-never.md): Kept, see [02](./issues/02-later.md): there.
+  Kept too.
+`,
+            );
+        }
+    });
+});
+
+test('a note can be given again after writing the status failed', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const ticket = join(root, '01-first/issues/02-later.md');
+        const resolveIt = () =>
+            setStatusWithNote(root, '01/02', 'resolved', 'Done.');
+        const decisionLines = () =>
+            read(root, '01-first/map.md')
+                .split('\n')
+                .filter((line) => line.startsWith('- [02]('));
+        chmodSync(ticket, 0o444);
+        try {
+            await assert.rejects(resolveIt());
+        } finally {
+            chmodSync(ticket, 0o644);
+        }
+        // The half-done state that the retry starts from.
+        assert.equal(decisionLines().length, 1);
+        assert.doesNotMatch(readFileSync(ticket, 'utf8'), /resolved/u);
+
+        await resolveIt();
+        assert.deepEqual(decisionLines(), [
+            '- [02](./issues/02-later.md): Done.',
+        ]);
+        assert.match(readFileSync(ticket, 'utf8'), /resolved/u);
+        assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+test('a note is refused, and nothing is written, for each wrong input', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const files = [
+            'map.md',
+            '01-first/map.md',
+            '01-first/spec.md',
+            '01-first/issues/02-later.md',
+            '02-second/map.md',
+            '02-second/issues/01-open.md',
+        ];
+        const refused = async (
+            reference: string,
+            status: string,
+            note: string,
+            message: RegExp,
+        ) => {
+            const before = files.map((path) => read(root, path));
+            await assert.rejects(
+                setStatusWithNote(root, reference, status, note),
+                { message },
+            );
+            assert.deepEqual(
+                files.map((path) => read(root, path)),
+                before,
+            );
+        };
+        await refused('01', 'resolved', 'Done.', /ticket, NN\/MM, got "01"/u);
+        await refused('01/02', 'claimed', 'Done.', /only .*resolved/u);
+        await refused('01/02', 'wontfix', 'Done.', /only .*resolved/u);
+        await refused('01/02', 'resolved', ' \n', /note is empty/u);
+        await refused('01/09', 'resolved', 'Done.', /No ticket 01\/09/u);
+        await refused(
+            '02/01',
+            'resolved',
+            'Done.',
+            /02-second\/map\.md has no "Decisions-so-far" section/u,
+        );
+        write(
+            root,
+            '01-first/map.md',
+            `${decisionsMap}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
+        );
+        await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
+        rmSync(join(root, '01-first/map.md'));
+        files.splice(1, 1);
+        await refused('01/02', 'resolved', 'Done.', /map\.md does not exist/u);
+    });
+});
+
+test('the command records the note of a resolved ticket', () => {
+    withProject('claimed', (project) => {
+        const map = 'docs/epics/01-first/map.md';
+        write(
+            project,
+            map,
+            `${read(project, map)}\n## Decisions-so-far\n\n- One.\n`,
+        );
+        const noted = ['01/01', 'resolved', '--note', 'Two, "quoted".'];
+        const result = runStatus(project, ...noted);
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(
+            read(project, map),
+            /- One\.\n- \[01\]\(\.\/issues\/01-now\.md\): Two, "quoted"\.\n$/u,
+        );
+        const empty = runStatus(project, '01/02', 'resolved', '--note', '');
+        assert.equal(empty.status, 2);
+        assert.match(empty.stderr, /note is empty/u);
     });
 });

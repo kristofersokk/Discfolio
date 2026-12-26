@@ -10,7 +10,11 @@ are in the [issue tracker](../agents/issue-tracker.md).
 
 - Use `/mattpocock-skills:grill-with-docs` for discussion and convention
   updates only, not for writing a spec or implementing it. When any grilling
-  session ends, hand over as [Always](always.md) says.
+  session ends, hand over as [Always](always.md) says. Triage and retro
+  sessions do not hand over: they write the agreed work themselves, and a
+  triage session writes a follow-up's ticket and
+  [resolves the follow-up](../agents/issue-tracker.md#triaging-follow-ups) in
+  one go.
 - The user invokes `/mattpocock-skills:to-spec`,
   `/mattpocock-skills:to-tickets`, and `/mattpocock-skills:implement-spec` when
   wanted, or the project skills that chain them: `/plan-epic` (spec, then
@@ -41,5 +45,6 @@ are in the [issue tracker](../agents/issue-tracker.md).
 
 Approved retro findings become tickets in the
 [issue tracker](../agents/issue-tracker.md): one ticket per finding, or an
-epic when there are several, so every developer sees and tracks them.
+epic when there are several, so every developer sees and tracks them. The retro
+session writes them itself once the user approves them, without `/plan-epic`.
 They are not kept in notes or agent memory.

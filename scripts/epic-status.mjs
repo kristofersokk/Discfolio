@@ -2,7 +2,7 @@
 // an epic spec's `Status:` line, and their rows in the epic maps. Used by
 // `npm run status` and by the status check in `npm run check`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // triage-labels.md plus `claimed` and `resolved` from issue-tracker.md.
@@ -15,6 +15,13 @@ export const validStatuses = [
     'claimed',
     'resolved',
 ];
+
+function requireValidStatus(status) {
+    if (!validStatuses.includes(status))
+        throw new Error(
+            `Unknown status "${status}". Use one of: ${validStatuses.join(', ')}`,
+        );
+}
 
 // An issue with any other status, `claimed` included, is still open work.
 const closedStatuses = ['resolved', 'wontfix'];
@@ -51,6 +58,11 @@ function markdownFiles(path) {
 
 function fileStatus(path) {
     return statusLine.exec(read(path))?.[2] ?? null;
+}
+
+// The heading without its number, or `fallback` for a file without a heading.
+function titleOf(path, fallback) {
+    return /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(path))?.[1] ?? fallback;
 }
 
 function shown(path) {
@@ -262,6 +274,41 @@ export function findUnclaimedEpics(mainMap, branches) {
     return problems;
 }
 
+// The specs and tickets whose status is one of `statuses`, in the order of the
+// epic map: each spec before its tickets, and epics without a row last. Throws
+// an Error with a plain message when a status is unknown or none is given.
+/**
+ * @param {string} root
+ * @param {string[]} statuses
+ */
+export function listByStatus(root, statuses) {
+    if (statuses.length === 0)
+        throw new Error(
+            `Name the statuses to list, one or more of: ${validStatuses.join(', ')}`,
+        );
+    for (const status of statuses) requireValidStatus(status);
+    const byNumber = (a, b) => Number(a.number) - Number(b.number);
+    const mapLine = (epic) => epic.mainRow?.line ?? Number.MAX_SAFE_INTEGER;
+    const epics = loadEpics(root).epics.sort(
+        (a, b) => mapLine(a) - mapLine(b) || byNumber(a, b),
+    );
+    return epics
+        .flatMap((epic) => [
+            {
+                number: epic.number,
+                status: epic.specStatus,
+                path: epic.specPath,
+            },
+            ...epic.tickets.sort(byNumber).map((ticket) => ({
+                number: `${epic.number}/${ticket.number}`,
+                status: ticket.status,
+                path: ticket.path,
+            })),
+        ])
+        .filter((item) => statuses.includes(item.status))
+        .map((item) => ({ ...item, title: titleOf(item.path, item.number) }));
+}
+
 // Replaces the status in table row `lineIndex`, keeping the column width. When
 // the new status is wider than its column, widens the column in the whole table.
 function setRowStatus(lines, lineIndex, status) {
@@ -320,15 +367,12 @@ function removeRow(lines, lineIndex) {
 // Throws an Error with a plain message when the input is wrong.
 /** @param {(message: string) => void} [warn] */
 export function setStatus(root, reference, status, warn = () => {}) {
-    if (!validStatuses.includes(status))
-        throw new Error(
-            `Unknown status "${status}". Use one of: ${validStatuses.join(', ')}`,
-        );
+    requireValidStatus(status);
     const match = /^(\d+)(?:\/(\d+))?$/u.exec(reference);
     if (!match) throw new Error(`Expected NN or NN/MM, got "${reference}"`);
-    const { epics, mainMapPath } = loadEpics(root);
-    const epic = epics.find((item) => Number(item.number) === Number(match[1]));
-    if (!epic) throw new Error(`No epic ${match[1]} under ${root}`);
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, match[1]);
     const changed = [];
     const updateRow = (path, row, what) => {
         if (!row) {
@@ -350,12 +394,7 @@ export function setStatus(root, reference, status, warn = () => {}) {
         updateRow(mainMapPath, epic.mainRow, `epic ${epic.number}`);
         return changed;
     }
-    const ticket = epic.tickets.find(
-        (item) => Number(item.number) === Number(match[2]),
-    );
-    if (!ticket) throw new Error(`No ticket ${reference} under ${root}`);
-    if (ticket.status === null)
-        throw new Error(`${ticket.path} has no Status line`);
+    const { ticket } = requireTicket(loaded, reference);
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
     updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
@@ -459,8 +498,7 @@ function refuseConflicts(paths) {
 
 // `columns` is the number of columns of the table that gets the row.
 function newFollowUpRow(root, item, columns) {
-    const heading = /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(item.path))?.[1];
-    const title = (heading ?? item.name).replaceAll('|', '\\|');
+    const title = titleOf(item.path, item.name).replaceAll('|', '\\|');
     const target = relative(root, item.path).replaceAll('\\', '/');
     const between = '  |'.repeat(Math.max(columns - 2, 0));
     return `| [${item.name}: ${title}](${target}) |${between} ${item.status} |`;
@@ -722,4 +760,191 @@ export async function syncMaps(root) {
     }
     for (const [path, text] of writes) writeFileSync(path, text);
     return { changes, notes: [...new Set(notes)] };
+}
+
+function requireEpic({ epics, root }, number) {
+    if (!/^\d+$/u.test(number)) throw new Error(`Expected NN, got "${number}"`);
+    const epic = epics.find((item) => Number(item.number) === Number(number));
+    if (!epic) throw new Error(`No epic ${number} under ${shown(root)}`);
+    return epic;
+}
+
+// The epic and ticket that `reference`, `NN/MM`, names.
+function requireTicket(loaded, reference) {
+    const [epicNumber, ticketNumber] = reference.split('/');
+    const epic = requireEpic(loaded, epicNumber);
+    const ticket = epic.tickets.find(
+        (item) => Number(item.number) === Number(ticketNumber),
+    );
+    if (!ticket)
+        throw new Error(`No ticket ${reference} under ${shown(loaded.root)}`);
+    if (ticket.status === null)
+        throw new Error(`${shown(ticket.path)} has no Status line`);
+    return { epic, ticket };
+}
+
+// The lines of the epic map, the index of the row of `epic` and the names of
+// the columns of its table.
+function epicMapRow({ mainMapPath }, epic) {
+    refuseConflicts([mainMapPath]);
+    const row = epic.mainRow;
+    if (!row)
+        throw new Error(
+            `${shown(mainMapPath)} has no row for epic ${epic.number}`,
+        );
+    if (row.misplacedIn)
+        throw new Error(misplacedMessage(mainMapPath, row.misplacedIn));
+    const lines = read(mainMapPath).split(/\r?\n/u);
+    const table = tablesOf(lines).find((item) => item.rows.includes(row.line));
+    const columns = cellsOf(table?.header ?? '')
+        .slice(1, -1)
+        .map((name) => name.trim());
+    if (!columns.includes('Blocked by'))
+        throw new Error(
+            `${shown(mainMapPath)}: the table with epic ${epic.number} has no "Blocked by" column`,
+        );
+    return { lines, line: row.line, columns };
+}
+
+function blockersCell(loaded, epic, blockedBy) {
+    const numbers = blockedBy.map(
+        (number) => requireEpic(loaded, number).number,
+    );
+    if (numbers.includes(epic.number))
+        throw new Error(`Epic ${epic.number} cannot block itself`);
+    return [...new Set(numbers)].join(', ');
+}
+
+// Adds a row for epic `number` to the epic map, right after the row of epic
+// `after`, with the spec's title and status and the epics in `blockedBy` as its
+// blockers. Changes no other epic's blockers. Returns the files changed. Throws
+// an Error with a plain message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} number
+ * @param {{ after: string, blockedBy?: string[] }} options
+ */
+export async function addEpic(root, number, { after, blockedBy = [] }) {
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, number);
+    if (!existsSync(epic.specPath))
+        throw new Error(`${shown(epic.specPath)} does not exist`);
+    if (epic.specStatus === null)
+        throw new Error(`${shown(epic.specPath)} has no Status line`);
+    requireValidStatus(epic.specStatus);
+    if (epic.mainRow)
+        throw new Error(
+            `${shown(mainMapPath)} already has a row for epic ${epic.number}`,
+        );
+    const { lines, line, columns } = epicMapRow(
+        loaded,
+        requireEpic(loaded, after),
+    );
+    const blockers = blockersCell(loaded, epic, blockedBy);
+    const title = titleOf(epic.specPath, epic.name).replaceAll('|', '\\|');
+    const cells = columns.map((name, index) => {
+        if (index === 0)
+            return `[${epic.number}: ${title}](${epic.name}/spec.md)`;
+        if (name === 'Blocked by') return blockers;
+        return name === 'Status' ? epic.specStatus : '';
+    });
+    lines.splice(line + 1, 0, `| ${cells.join(' | ')} |`);
+    writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
+    return [mainMapPath];
+}
+
+// Sets the blockers of epic `number` in the epic map to the epics in
+// `blockedBy`, and changes no other row's. Returns the files changed. Throws an
+// Error with a plain message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} number
+ * @param {string[]} blockedBy
+ */
+export async function setBlockers(root, number, blockedBy) {
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, number);
+    const { lines, line, columns } = epicMapRow(loaded, epic);
+    const cells = cellsOf(lines[line]);
+    cells[columns.indexOf('Blocked by') + 1] =
+        ` ${blockersCell(loaded, epic, blockedBy)} `;
+    lines[line] = cells.join('|');
+    writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
+    return [mainMapPath];
+}
+
+// Writes the decision `text` under the map's Decisions-so-far heading: in place
+// of the list item that starts with `prefix`, with its continuation lines, or
+// else at the end of the list. Expects lines that Oxfmt has formatted, so that
+// the continuation lines of an item are indented.
+function writeDecision(mapPath, lines, prefix, text) {
+    const item = `${prefix} ${text}`;
+    const heading = lines.findIndex((line) =>
+        /^## Decisions-so-far\s*$/u.test(line),
+    );
+    if (heading === -1)
+        throw new Error(
+            `${shown(mapPath)} has no "Decisions-so-far" section for the note`,
+        );
+    const next = lines.findIndex(
+        (line, index) => index > heading && /^#{1,2} /u.test(line),
+    );
+    const end = next === -1 ? lines.length : next;
+    const existing = lines.findIndex(
+        (line, index) =>
+            index > heading && index < end && line.startsWith(prefix),
+    );
+    if (existing !== -1) {
+        let after = existing + 1;
+        // A blank line belongs to the item only when an indented one follows.
+        for (let i = after; i < end && /^(?:\s|$)/u.test(lines[i]); i += 1)
+            if (lines[i].trim() !== '') after = i + 1;
+        lines.splice(existing, after - existing, item);
+        return;
+    }
+    let last = end - 1;
+    while (lines[last].trim() === '') last -= 1;
+    const inList = /^(?:- |\s)/u.test(lines[last]);
+    lines.splice(last + 1, 0, ...(inList ? [item] : ['', item, '']));
+}
+
+// Sets a ticket to `resolved` as `setStatus` does, and records `note` as its
+// decision in the epic's map, replacing an earlier one. The map is written first;
+// when a later write fails, the same call can be made again. Returns the files
+// changed. Throws an Error with a plain message, before writing, when the input
+// is wrong.
+/**
+ * @param {string} root
+ * @param {string} reference
+ * @param {string} status
+ * @param {string} note
+ * @param {(message: string) => void} [warn]
+ */
+export async function setStatusWithNote(root, reference, status, note, warn) {
+    if (!/^\d+\/\d+$/u.test(reference))
+        throw new Error(`A note needs a ticket, NN/MM, got "${reference}"`);
+    if (status !== 'resolved')
+        throw new Error(
+            `A note goes only with the status resolved, got "${status}"`,
+        );
+    const text = note.trim().replace(/\s+/gu, ' ');
+    if (text === '') throw new Error('The note is empty');
+    const { epic, ticket } = requireTicket(loadEpics(root), reference);
+    const { mapPath } = epic;
+    if (!existsSync(mapPath))
+        throw new Error(`${shown(mapPath)} does not exist`);
+    refuseConflicts([mapPath]);
+    const lines = (await formatMap(mapPath, read(mapPath))).split('\n');
+    writeDecision(
+        mapPath,
+        lines,
+        `- [${ticket.number}](./issues/${basename(ticket.path)}):`,
+        text,
+    );
+    writeFileSync(mapPath, await formatMap(mapPath, lines.join('\n')));
+    const changed = setStatus(root, reference, status, warn);
+    // Without a row for the ticket, `setStatus` leaves the map alone.
+    return changed.includes(mapPath) ? changed : [...changed, mapPath];
 }
