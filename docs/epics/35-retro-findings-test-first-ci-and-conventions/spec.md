@@ -58,3 +58,18 @@ The retro of the session that ran epic 31 on 2026-12-26 read the transcripts of 
 
 - Written from the retro on 2026-12-26 with the user's approval of all six findings.
 - Needs only epic 31, which is resolved. Epics 33 and 26 change other parts of the same conventions files, so this epic can run beside them.
+
+## Comments
+
+### Review, 2026-12-26
+
+Fixed:
+
+- **The process listing** has `ps` print start times in UTC and reads them as UTC, so a start in the hour repeated when daylight saving ends is no longer read up to an hour early. A process whose command line contains a carriage return or a line separator is listed too.
+- **A test title** in `tests/processes.test.ts` says that a process without a readable start time is never matched by its command line, instead of never stopped: it can still match by its working folder.
+- **[Implementer](../../conventions/implementer.md#building-a-ticket)** says which steps a subagent with several small docs-only tickets repeats for each.
+
+Recorded for triage:
+
+- [07](./issues/07-match-worktree-folders-exactly.md): `worktree:clean` can stop a process of another folder whose path contains the worktree's.
+- [08](./issues/08-name-failing-tests-of-a-review-fix.md): nothing records which tests of a review fix were seen failing first.

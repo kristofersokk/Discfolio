@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 const { listProcesses, parsePsOutput } = (await import(
     new URL('../scripts/processes.mjs', import.meta.url).href
@@ -10,13 +10,26 @@ const { matchProcesses } = (await import(
     new URL('../scripts/worktree-clean.mjs', import.meta.url).href
 )) as typeof import('../scripts/worktree-clean.mjs');
 
-// `ps` prints local time, so the expected times are local too.
+// `listProcesses` has `ps` print UTC.
 const at = (...time: [number, number, number, number, number, number]) =>
-    new Date(...time).getTime();
+    Date.UTC(...time);
+
+/** Sets environment variables until the test ends. */
+function setEnv(context: TestContext, values: Record<string, string>) {
+    for (const [name, value] of Object.entries(values)) {
+        const before = process.env[name];
+        context.after(() => {
+            if (before === undefined) delete process.env[name];
+            else process.env[name] = before;
+        });
+        process.env[name] = value;
+    }
+}
 
 // Recorded on Ubuntu 20.04 (procps-ng 3.3.17, under WSL 2) on 2026-12-26 with
 // `LC_ALL=C ps -ww -eo pid=,ppid=,lstart=,args=`. Lines were left out, none
-// was changed. Process 741 has a line break in its command line, followed by
+// was changed. The times were local when recorded; the tests read them as UTC,
+// which `ps` prints in the same form. Process 741 has a line break in its command line, followed by
 // text that looks like a process; `ps` prints the break as a space.
 const linux = `    1     0 Mon Dec 21 15:34:24 2026 /init
    47    11 Mon Dec 21 15:34:24 2026 /usr/bin/dbus-daemon --system
@@ -114,6 +127,19 @@ test('reads the padded start times of macOS and command lines with spaces', () =
     ]);
 });
 
+test('reads start times as UTC, also in the hour repeated when daylight saving ends', (context) => {
+    // Clocks there go back at 01:00 UTC on 25 October 2026.
+    setEnv(context, { TZ: 'Europe/Tallinn' });
+    assert.deepEqual(
+        parsePsOutput(
+            `    5     1 Sun Oct 25 00:30:00 2026 node a.js
+    6     1 Sun Oct 25 01:30:00 2026 node b.js
+`,
+        ).map((p) => p.startedAt),
+        [at(2026, 9, 25, 0, 30, 0), at(2026, 9, 25, 1, 30, 0)],
+    );
+});
+
 test('leaves out a line that does not start with two process ids', () => {
     const [first] = linux.split('\n');
     assert.deepEqual(
@@ -121,6 +147,22 @@ test('leaves out a line that does not start with two process ids', () => {
             `  PID  PPID                  STARTED COMMAND\nps: some warning\n\n${first}\n`,
         ).map((p) => p.pid),
         [1],
+    );
+});
+
+test('keeps a process whose command line contains a carriage return or line separator', () => {
+    assert.deepEqual(
+        parsePsOutput(
+            `    5     1 Sat Dec 26 20:32:15 2026 node a.js one\rtwo
+    6     1 Sat Dec 26 20:32:15 2026 node b.js one\u2028two
+    7     1 - node c.js one\rtwo
+`,
+        ).map((p) => [p.pid, p.commandLine]),
+        [
+            [5, 'node a.js one\rtwo'],
+            [6, 'node b.js one\u2028two'],
+            [7, ''],
+        ],
     );
 });
 
@@ -138,7 +180,7 @@ test('leaves a start time undefined when it is not a date', () => {
     );
 });
 
-test('a process whose line has no readable start time is never stopped, but still spares its ancestors', () => {
+test('a process whose line has no readable start time is never matched by its command line, but still spares its ancestors', () => {
     const folder = '/repo/.claude/worktrees/25-03';
     // Without the start time, where the command line begins is a guess.
     const processes = parsePsOutput(
@@ -164,7 +206,6 @@ test(
     'lists whole command lines, whatever the width of the terminal',
     { skip: process.platform === 'win32' && 'needs ps' },
     async (context) => {
-        const columns = process.env.COLUMNS;
         const long = `/repo/${'long/'.repeat(100)}25-031`;
         const child = spawn(
             process.execPath,
@@ -173,13 +214,12 @@ test(
         );
         const exited = once(child, 'exit');
         context.after(async () => {
-            if (columns === undefined) delete process.env.COLUMNS;
-            else process.env.COLUMNS = columns;
             child.kill();
             await exited;
         });
         await once(child.stdout, 'data');
-        process.env.COLUMNS = '60';
+        // The zone shows whether the start time is read in the one `ps` prints.
+        setEnv(context, { COLUMNS: '60', TZ: 'Asia/Tokyo' });
         const found = listProcesses().find((p) => p.pid === child.pid);
         assert.ok(found?.commandLine?.endsWith(long), found?.commandLine);
         assert.ok(Math.abs((found?.startedAt ?? 0) - Date.now()) < 60_000);

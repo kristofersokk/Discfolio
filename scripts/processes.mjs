@@ -44,9 +44,10 @@ export function listProcesses() {
     }
     // Without `-ww`, `ps` cuts command lines to the width of the terminal, and on
     // macOS to 79 characters without one. A cut path can name another folder.
+    // `lstart` names no time zone, so it is printed in UTC.
     const out = execFileSync('ps', ['-ww', '-eo', 'pid=,ppid=,lstart=,args='], {
         encoding: 'utf8',
-        env: { ...process.env, LC_ALL: 'C' },
+        env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
         maxBuffer: 64 * 1024 * 1024,
         windowsHide: true,
     });
@@ -62,13 +63,14 @@ export function listProcesses() {
 }
 
 // A process id, its parent's, and the rest of the line.
-const psLine = /^\s*(\d+)\s+(\d+)\s+(.*)$/u;
+const psLine = /^\s*(\d+)\s+(\d+)\s+(.*)$/su;
 // `lstart`, such as "Sat Dec  5 19:54:43 2026", and the command line.
 const psStartAndCommand =
-    /^([A-Z][a-z]{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\s+(.*)$/u;
+    /^([A-Z][a-z]{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\s+(.*)$/su;
 
 /**
- * The processes in the output of `ps -eo pid=,ppid=,lstart=,args=`.
+ * The processes in the output of `ps -eo pid=,ppid=,lstart=,args=`, run with
+ * `TZ=UTC`.
  *
  * Where a line has no start time in the expected form, it is unknown where the
  * command line begins, and that stays empty, so that no caller stops the
@@ -86,7 +88,7 @@ export function parsePsOutput(output) {
         .map(([, pid, ppid, rest = '']) => {
             const [, started = '', commandLine = ''] =
                 psStartAndCommand.exec(rest) ?? [];
-            const startedAt = Date.parse(started);
+            const startedAt = Date.parse(`${started} UTC`);
             return {
                 pid: Number(pid),
                 ppid: Number(ppid),
