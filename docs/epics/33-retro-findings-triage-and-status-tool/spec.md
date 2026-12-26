@@ -1,6 +1,6 @@
 # 33: Retro findings: triage hand-off and the status tool
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
