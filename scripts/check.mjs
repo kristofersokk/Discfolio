@@ -5,14 +5,17 @@
 //                                 run first, and a failure skips the rest
 //   npm run check:quick           only the fast checks
 //   npm run check -- lint test    only the named checks
-import { spawn } from 'node:child_process';
+// A run that includes the tests waits for any other such run on the machine.
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import {
     failureExtract,
     levelChecks,
+    planRun,
     runChecks,
     slowWarning,
+    takeTurn,
     writeSummary,
 } from './check-runner.mjs';
 
@@ -48,6 +51,23 @@ function run(name, logPath) {
         child.on('close', (code) => log.end(() => resolve(code ?? 1)));
     });
 }
+
+function gitPath(option) {
+    return execFileSync(
+        'git',
+        ['rev-parse', '--path-format=absolute', option],
+        { encoding: 'utf8', windowsHide: true },
+    ).trim();
+}
+
+const plan = planRun(levelChecks(level), requested);
+if (plan.includes('test'))
+    // Every worktree shares the common directory. The turn ends with the process.
+    await takeTurn(plan, {
+        directory: gitPath('--git-common-dir'),
+        worktree: gitPath('--show-toplevel'),
+        print: (line) => console.log(line),
+    });
 
 const runStarted = Date.now();
 const results = await runChecks(levelChecks(level), requested, async (name) => {

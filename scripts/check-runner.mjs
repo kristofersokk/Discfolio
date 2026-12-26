@@ -3,8 +3,11 @@
 // fails, the slow checks are skipped. A failed check's log is cut to a short
 // extract.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { constants } from 'node:os';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
+import { lockText, tryLock, unlock } from './lock-file.mjs';
 
 export const fastChecks = [
     'status:check',
@@ -21,6 +24,9 @@ const levels = {
     full: [...fastChecks, 'test', 'build', 'test:standalone'],
 };
 const FULL_LIMIT_SECONDS = 5 * 60;
+const LOCK_NAME = 'full-check.lock';
+const LOCK_POLL_MS = 2000;
+const LOCK_REFUSED_LIMIT_MS = 30_000;
 const MOST_LINES = 20;
 const LONGEST_LINE = 200;
 const INDENT = '    ';
@@ -52,6 +58,59 @@ export function planRun(allChecks, requested) {
         ...allChecks.filter((name) => fastChecks.includes(name)),
         ...allChecks.filter((name) => !fastChecks.includes(name)),
     ];
+}
+
+// Waits until no other run on this machine is running the tests, and takes the
+// turn with a lock file in `directory`, because the tests of two runs at once
+// time out under the load. Prints the worktree it waits for. Returns a function
+// that ends the turn; the turn also ends when the process exits or is
+// interrupted. A run without the tests needs no turn.
+/**
+ * @param {string[]} names the checks of the run
+ * @param {{ directory: string, worktree: string, print: (line: string) => void, pollMs?: number }} options
+ * @returns {Promise<() => void>}
+ */
+export async function takeTurn(
+    names,
+    { directory, worktree, print, pollMs = LOCK_POLL_MS },
+) {
+    if (!names.includes('test')) return () => {};
+    const path = join(directory, LOCK_NAME);
+    const text = lockText({ worktree });
+    let waitingFor;
+    let refusedSince;
+    while (true) {
+        try {
+            const { taken, holder } = tryLock(path, text);
+            if (taken) break;
+            refusedSince = undefined;
+            if (holder && holder.worktree !== waitingFor) {
+                waitingFor = holder.worktree;
+                print(
+                    `wait  for the checks running in ${waitingFor} (process ${holder.pid})`,
+                );
+            }
+        } catch (error) {
+            // Windows refuses access for a moment while another run handles
+            // the lock. A refusal that lasts is a real problem.
+            refusedSince ??= Date.now();
+            if (Date.now() - refusedSince > LOCK_REFUSED_LIMIT_MS) throw error;
+        }
+        await sleep(pollMs);
+    }
+
+    const signals = /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP']);
+    const release = () => {
+        unlock(path, text);
+        process.off('exit', release);
+        for (const signal of signals) process.off(signal, interrupt);
+    };
+    // A signal ends the process without its exit handlers unless it is handled.
+    const interrupt = (/** @type {NodeJS.Signals} */ signal) =>
+        process.exit(128 + constants.signals[signal]);
+    process.on('exit', release);
+    for (const signal of signals) process.on(signal, interrupt);
+    return release;
 }
 
 // Runs the planned checks with `run(name)` resolving to an exit code. Returns

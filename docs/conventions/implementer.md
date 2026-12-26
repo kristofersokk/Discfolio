@@ -61,6 +61,15 @@ The full level includes the quick one.
 - App tests are defined in [Testing](code.md#testing).
 - The full check may run in the foreground or the background; see
   [Always](always.md).
+- Only one run that includes the `test` check goes at a time on the machine,
+  because overlapping ones cause false timeouts. A second one prints
+  `wait  for the checks running in <worktree> (process <id>)` and starts when
+  the first ends; let it wait. The lock is `full-check.lock` in the shared git
+  folder, and the next run takes over the lock of a process that has died.
+  Delete it by hand only when the named process is alive but is not a check,
+  which happens when the system reuses a dead check's id. The quick level and
+  named checks without `test` do not wait, and a plain `npm test` does not
+  queue.
 - Fast-forwarding a branch to a checked commit needs no rerun. For merging a
   moved `main`, see
   [Several epics at a time](coordinator.md#several-epics-at-a-time). Do not

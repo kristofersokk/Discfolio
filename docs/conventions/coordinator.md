@@ -29,13 +29,9 @@ unless the user says otherwise.
   over-cautious, ask the user instead of skipping it.
 - Each epic has its own integration branch and worktrees, and at most one
   implementer subagent at a time.
-- Run one full check at a time across all epics: its test step already runs
-  several test files at once, and overlapping runs slow each other and cause
-  false timeouts. Implementers cannot see each other, so until
-  [31/03](../epics/31-retro-findings-hooks-maps-and-shells/issues/03-queue-overlapping-full-checks.md)
-  queues the checks, arrange the turns in their prompts: tell every implementer
-  that works beside another epic to report before its full check and wait, and
-  resume one at a time when no other full check runs.
+- Full checks need no arranging between agents: they
+  [queue by themselves](implementer.md#check-levels) across all worktrees. A
+  plain `npm test` does not queue, so do not run one beside a full check.
 - Merge epics into `main` one by one. When `main` has moved since an epic's
   last full check, merge `main` into its integration branch and rerun the
   full check there before merging the epic.
