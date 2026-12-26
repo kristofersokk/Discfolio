@@ -9,16 +9,16 @@ are listed in the [conventions index](../conventions.md).
   even with `--check`: it formats Markdown and tables differently, so its
   warnings are wrong for this project and its writes undo Oxfmt's formatting.
   Agents have reached for Prettier several times.
-- **ALWAYS run `npm run check` as a background command**, never in the
-  foreground and never chained after other commands in one foreground call.
-  The test step alone takes about 17 minutes, longer than an agent's
-  10-minute command limit, so a foreground run is cut off or blocks the
-  session. Wait for its completion notice instead of polling. It runs the six
-  CI checks and the status, windowsHide and app-test checks, fast ones first, and
-  skips the slow ones when a fast one fails; `npm run check -- lint test` runs
-  some of them. `npm run format` and `npm run lint:fix` fix most failures.
-  When to run and rerun it is in
-  [Agent workflow and token use](workflow.md#agent-workflow-and-token-use).
+- The checks have three levels: `npm run check:quick` (seconds),
+  `npm run check:normal` (about 3 minutes) and `npm run check`, the full
+  level. Which one to run when is in [Check levels](workflow.md#check-levels).
+  `npm run format` and `npm run lint:fix` fix most failures.
+- **ALWAYS run the full `npm run check` as a background command**, never in
+  the foreground and never chained after other commands in one foreground
+  call. Its app tests make it take longer than an agent's 10-minute command
+  limit, so a foreground run is cut off or blocks the session. Wait for its
+  completion notice instead of polling. `check:quick` and `check:normal` may
+  run in the foreground; give `check:normal` a 10-minute timeout.
 - Do epic and ticket work in git worktrees under `.claude/worktrees/`. The
   main repository folder stays on `main`, so the user can run `npm run dev` or
   `npm run demo` there; merge into `main` from it without switching branches.

@@ -67,10 +67,9 @@ session are in [Always](always.md); the other parts are listed in the
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. `npm run check` runs those six and the status,
-  windowsHide and app-test checks, fast ones first, in the background as
-  [Always](always.md) requires; see
-  [Agent workflow and token use](#agent-workflow-and-token-use).
+  `npm run test:standalone`. The full check, `npm run check`, runs those six
+  and the status, windowsHide and app-test checks; see
+  [Check levels](#check-levels).
 
 ## Agent workflow and token use
 
@@ -113,24 +112,8 @@ quality.
   Keep the most capable model for hard bugs, data and derivation logic, and
   code review.
 - Keep command output short. Use `npm ci --silent` and quiet git options.
-  During test-driven work, run only the test files being changed. Run the
-  full checks with `npm run check`, or `npm run check -- lint test` for some
-  of them. It writes each check's output to `.scratch/check-logs/`, prints
-  one line per check, and for a failure prints only the lines that explain
-  it, such as the failing tests. Open a log only when those lines are not
-  enough, and never read a passing check's log.
-- For timings, read the two JSON files in `.scratch/check-logs/`, not the logs
-  or their modification times. `summary.json` has each check's exit code and
-  seconds from the last `npm run check`. `test-timings.json` has each test
-  file's seconds, slowest first, from the last test run; a run of only some
-  test files replaces it with just those.
-- Run the checks once per ticket, after merging the integration branch into
-  the ticket branch. Fast-forwarding the integration branch to that
-  checked commit needs no rerun. Rerun when a merge combines separate work,
-  and before merging an epic into `main` unless its tip is already a checked
-  commit. Do not repeat passing runs for extra stability unless diagnosing a
-  flaky test. After a small fix to a failing test, rerun only that test file,
-  then the full check once.
+  During test-driven work, run only the test files being changed. When to run
+  the checks is in [Check levels](#check-levels).
 - In design rounds (see
   [User flows and visual clarity](ui.md#user-flows-and-visual-clarity)), the
   agent that takes the screenshots checks them; the coordinating agent views
@@ -168,6 +151,37 @@ quality.
   [issue tracker](../agents/issue-tracker.md): one ticket per finding, or an
   epic when there are several, so every developer sees and tracks them.
   They are not kept in notes or agent memory.
+
+### Check levels
+
+Each level includes the one below it.
+
+| Level  | Command                | Runs                                                                | When                                                                                                            |
+| ------ | ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| quick  | `npm run check:quick`  | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                    |
+| normal | `npm run check:normal` | quick, every test but the app tests, `build`, `test:standalone`     | once per ticket, after merging the integration branch into the ticket branch                                    |
+| full   | `npm run check`        | quick, every test, `build`, `test:standalone`                       | once per epic, before merging into `main`; and after a merge that combines separate tickets that touched the UI |
+
+- App tests are defined in [Testing](code.md#testing). A ticket that adds or
+  changes one runs that file as well, because the normal level leaves it out.
+- Fast-forwarding a branch to a checked commit needs no rerun. Rerun the
+  normal level when a merge combines separate work that did not touch the UI.
+  Do not repeat passing runs for extra stability unless diagnosing a flaky
+  test. After a small fix to a failing test, rerun only that test file, then
+  the level that failed once.
+- A failing fast check skips the slower ones. `npm run check -- lint test`
+  runs only the named checks.
+- Each check's output goes to `.scratch/check-logs/`. A run prints one line per
+  check, and for a failure only the lines that explain it, such as the failing
+  tests. Open a log only when those lines are not enough, and never read a
+  passing check's log.
+- For timings, read the two JSON files in `.scratch/check-logs/`, not the logs
+  or their modification times. `summary.json` has each check's exit code and
+  seconds from the last check run at any level. `test-timings.json` has each
+  test file's seconds, slowest first, from the last test run; a normal run, or
+  a run of only some test files, replaces it with just those.
+- The normal level warns when it takes longer than 5 minutes. Look in
+  `test-timings.json` for a slow file, such as an unmarked app test.
 
 ### Several epics at a time
 
