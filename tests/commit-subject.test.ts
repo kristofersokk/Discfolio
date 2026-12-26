@@ -45,6 +45,43 @@ test('one of several changed epics is enough, and a refusal names them all', () 
     assert.match(refusal, /"36: "/u);
 });
 
+test('a list or range of epics is accepted when it has a changed epic', () => {
+    for (const subject of [
+        '28, 36: Add the retro findings as tickets',
+        '36, 28: Add the retro findings as tickets',
+        '30-31, 36: Triage',
+        '35-37: Triage',
+        '36-38: Triage',
+        '16-18, 23, 34-36: Triage',
+        'fixup! 28, 36: Triage',
+    ])
+        assert.equal(checkSubject(subject, inEpic36), undefined, subject);
+    assert.equal(
+        checkSubject('01-15: Triage', ['docs/epics/09-search/map.md']),
+        undefined,
+    );
+});
+
+test('a list or range without a changed epic, or in another form, is refused', () => {
+    for (const subject of [
+        '28, 30: Triage',
+        '30-35, 37: Triage',
+        '37-35: A range backwards',
+        '28,36: No space after the comma',
+        '28 36: No comma',
+        '28, 36, : A comma too many',
+        '28, 36/06: A ticket in a list',
+        '35-: No end',
+        '28, 36:No space',
+        '28, 36: ',
+    ])
+        assert.match(
+            checkSubject(subject, inEpic36) ?? '',
+            /"36: ".*"36\/MM: ".*list.*"28, 30: ".*"21-22, 24: "/u,
+            subject,
+        );
+});
+
 test('a commit that changes no epic folder is not checked', () => {
     for (const files of [
         [],

@@ -9,7 +9,7 @@
 - [03](./issues/03-land-a-ticket-with-one-command.md): `npm run ticket:land` checks everything before it changes anything; `--into` names the integration branch when `ticket/NN-MM` does not settle it
 - [04](./issues/04-report-ci-results-to-agents.md): CI annotates each failing test, at most 10 in all, and `npm run ci:status` waits for the pushed commit's run through the public API; annotations on a real failed run are still to be seen
 - [05](./issues/05-run-tests-on-linux.md): Git in WSL checks the worktree's files out into a folder in /tmp, as CI does, and the run takes the full check's turn; Node.js and Chromium stay in ~/.cache/discfolio-linux-tests
-- [06](./issues/06-check-commit-subjects.md): A `commit-msg` hook asks for the number of one changed epic, skips merges by `MERGE_HEAD`, and reads the subject inside `fixup!` and `Revert "…"`; lists such as `28, 30: ` are refused
+- [06](./issues/06-check-commit-subjects.md): A `commit-msg` hook asks for the number of one changed epic, skips merges by `MERGE_HEAD`, and reads the subject inside `fixup!` and `Revert "…"`; lists such as `28, 30: ` and `21-22, 24: ` are accepted by the user's decision on 2026-12-27
 - [07](./issues/07-make-the-tdd-skill-optional.md): Step 3 leaves the tdd skill optional; a review fix's report names the tests seen failing
 
 ## Issue order

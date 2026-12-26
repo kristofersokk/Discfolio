@@ -81,8 +81,9 @@ The full level includes the quick one.
   hooks up through `core.hooksPath`, which every worktree shares; a checkout
   without the folder has no hooks. Do not skip them with `--no-verify`.
 - A third hook, `.githooks/commit-msg`, refuses a commit that changes
-  `docs/epics/NN-*/` unless its subject starts with `NN: ` or `NN/MM: `; the
-  number of one changed epic is enough. It does not check merge commits, and
+  `docs/epics/NN-*/` unless its subject starts with `NN: `, `NN/MM: `, or a list
+  of epics and ranges such as `28, 30: ` or `21-22, 24: `; the number of one
+  changed epic is enough. It does not check merge commits, and
   reads the subject inside Git's own `fixup!` and `Revert "…"`.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.

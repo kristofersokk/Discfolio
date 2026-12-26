@@ -1,13 +1,32 @@
 // The commit-msg hook: a commit that changes an epic's folder has that epic's
-// number in its subject. `.githooks/commit-msg` runs it from the root of the
-// checkout, with the variables Git sets for the commit.
+// number in its subject, alone, with a ticket, or in a list of epics.
+// `.githooks/commit-msg` runs it from the root of the checkout, with the
+// variables Git sets for the commit.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const EPIC_FOLDER = /^docs\/epics\/(\d+)-[^/]*\//u;
-const PREFIX = /^(\d+)(?:\/\d+)?: \S/u;
+const TICKET = /^(\d+)\/\d+: \S/u;
+// One epic, or a list of epics and ranges of them, such as `21-22, 24: `.
+const EPICS = /^(\d+(?:-\d+)?(?:, \d+(?:-\d+)?)*): \S/u;
 // What Git puts before the subject of another commit.
 const GIT_PREFIX = /^(?:(?:fixup|squash|amend)! |(?:Revert|Reapply) ")/u;
+
+/**
+ * Whether the subject starts with the number of `epic`.
+ *
+ * @param {string} subject
+ * @param {string} epic
+ */
+function names(subject, epic) {
+    if (TICKET.exec(subject)?.[1] === epic) return true;
+    const items = EPICS.exec(subject)?.[1]?.split(', ') ?? [];
+    return items.some((item) => {
+        const [first, last] = item.split('-');
+        if (last === undefined) return first === epic;
+        return Number(first) <= Number(epic) && Number(epic) <= Number(last);
+    });
+}
 
 /**
  * @param {string} message the commit message, without comment lines
@@ -21,10 +40,9 @@ export function checkSubject(message, files) {
     if (epics.length === 0) return undefined;
     let subject = message.trimStart().split('\n')[0] ?? '';
     while (GIT_PREFIX.test(subject)) subject = subject.replace(GIT_PREFIX, '');
-    const number = PREFIX.exec(subject)?.[1];
-    if (number !== undefined && epics.includes(number)) return undefined;
+    if (epics.some((epic) => names(subject, epic))) return undefined;
     const forms = epics.map((epic) => `"${epic}: " or "${epic}/MM: "`);
-    return `Commit refused: it changes the folder of epic ${epics.join(', ')}, so its subject must start with ${forms.join(', or ')} (MM is the ticket).`;
+    return `Commit refused: it changes the folder of epic ${epics.join(', ')}, so its subject must start with ${forms.join(', or ')} (MM is the ticket), or with a list that has a changed epic, like "28, 30: " or "21-22, 24: ".`;
 }
 
 /** @param {string} messageFile */
