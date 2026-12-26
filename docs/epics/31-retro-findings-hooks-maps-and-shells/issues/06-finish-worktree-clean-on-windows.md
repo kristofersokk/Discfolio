@@ -11,12 +11,12 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] On a worktree with `npm run demo` running, the command stops the demo and removes the worktree (also meets 25/03's open demo criterion).
-- [ ] An EPERM or EBUSY on the first attempts is retried, and the folder and the merged branch are removed; tested against a fixture.
-- [ ] An EPERM that remains after the retries fails with a message naming the processes found and the two likely causes.
-- [ ] After a removal that stopped halfway, running the command again removes the rest and deletes the merged branch; tested against a fixture.
+- [x] On a worktree with `npm run demo` running, the command stops the demo and removes the worktree (also meets 25/03's open demo criterion).
+- [x] An EPERM or EBUSY on the first attempts is retried, and the folder and the merged branch are removed; tested against a fixture.
+- [x] An EPERM that remains after the retries fails with a message naming the processes found and the two likely causes.
+- [x] After a removal that stopped halfway, running the command again removes the rest and deletes the merged branch; tested against a fixture.
 - [ ] A cleanup run right after a subagent reports is tried for real, and the Answer records the result.
 
 ## Comments
@@ -31,3 +31,24 @@ held it was not found.
 (34-01, 34-04, 34-05, 34-06 and 34-review), all right after the worktree's agent
 had reported. A second call removed the folder each time but left the merged
 branch, which was deleted by hand.
+
+## Answer
+
+`npm run worktree:clean` (`scripts/worktree-clean.mjs`) now does this:
+
+- It stops the demo in `.scratch/demo.json` with `stopDemo` from `scripts/demo-record.mjs`, which also removes the demo's temporary folder.
+- It retries a folder removal that fails with EPERM, EBUSY, EACCES or ENOTEMPTY every half second for 30 seconds, instead of 4.5 seconds in all.
+- It deletes the folder itself after any "failed to delete" from Git, not only "Invalid argument". With a real process holding the folder, Git said "Permission denied", which the old script passed on without trying itself.
+- It notes the branch in `worktree-clean/<name>` in the shared git folder before removing, and deletes the note when finished. A rerun reads it, because Git drops the worktree, and with it the branch name, even when the folder stays. The rerun still deletes only a branch that is merged and not checked out elsewhere. A folder left without a note is removed, with a line saying to delete its branch by hand.
+
+Tried for real on 2026-12-26, from the main folder with this branch's script:
+
+- A scratch worktree with `npm run demo` running on its own port: the demo stopped, and one call removed the folder, worktree and branch.
+- A process started with a relative path in a scratch worktree: the command failed after 30 seconds with the message. The rerun waited until the process ended, then removed the folder and the branch.
+- The halfway worktree 31-03: one call removed the folder and its branch. The old script had left no note, so it was written by hand first.
+
+**What held the folders is still not known.** Git's fsmonitor daemon does not explain it: three scratch worktrees with installed dependencies were removed at the first try while their daemon ran, the same as three whose daemon was stopped first. So the command does not stop daemons. The removal of 31-03 had stopped in `node_modules/@tailwindcss/oxide-win32-x64-msvc`, which holds a native addon, but by the time of this ticket nothing held it.
+
+The trial right after a subagent reports is the coordinator's: it runs the command on this ticket's own worktree and records the result here. That criterion stays open until then.
+
+The full check also failed once on a race in `tests/artwork-transition-browser.app.test.ts`, which read a closing dialog's style after the dialog could be gone. It now finds and reads it in one step.
