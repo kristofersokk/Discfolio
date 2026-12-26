@@ -131,7 +131,7 @@ test(
             assert.equal(
                 await page
                     .getByRole('button', {
-                        name: /^(Add|Remove) .* (to|from) /,
+                        name: /^(Add|Remove) .* (to|from) |^(In|On) \w+: remove /,
                     })
                     .count(),
                 0,
@@ -142,7 +142,7 @@ test(
             held.release();
             await page
                 .getByRole('button', {
-                    name: /^(Add|Remove) Album (to|from) Library$/,
+                    name: /^(Add Album to Library|In Library: remove Album)$/,
                 })
                 .waitFor();
             assert.equal(await editions.getAttribute('aria-busy'), 'false');
@@ -152,7 +152,7 @@ test(
                 .waitFor({ state: 'attached' });
             await page
                 .getByRole('button', {
-                    name: /^(Add|Remove) Album (to|from) Wishlist$/,
+                    name: /^(Add Album to Wishlist|On Wishlist: remove Album)$/,
                 })
                 .waitFor();
         }),
