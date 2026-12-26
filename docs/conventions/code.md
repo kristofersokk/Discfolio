@@ -70,6 +70,13 @@ script that reads command text must handle both agent shells; see
   build it in a test. Run one app test with `npm test -- <file>`, which makes the
   build first, and other test files with `npm run test:files -- <file>`, which
   does not.
+- Test files run several at a time, so a test shares nothing with another file:
+  no fixed port, and no fixed file or folder name that a second file uses.
+- A browser test waits for the state it needs, such as a result, a request or a
+  closed dialog, never for a fixed time before it acts. It holds a response
+  with a promise instead of a delay, and measures a debounce on the page's own
+  clock (`tests/support/request-delay.ts`). A click that must not scroll the page
+  waits for a view transition to end first (`tests/support/transition-done.ts`).
 - An app test uses `next dev` only to test what exists only in dev mode: demo
   mode and the component gallery. It starts `scripts/demo-mode.mjs` with a build
   name of its own in `DISCFOLIO_NEXT_DIST_DIR`, never `test`. A test that only

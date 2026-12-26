@@ -155,8 +155,8 @@ npm start
 
 Three commands run these checks together, each including the one before it:
 `npm run check:quick` (the fast checks, in seconds), `npm run check:normal`
-(also the build and every test but the app tests, in about 3 minutes) and
-`npm run check` (everything CI runs). See
+(also the build and every test but the app tests, in about a minute) and
+`npm run check` (everything CI runs, in about 2 minutes). See
 [Check levels](conventions/workflow.md#check-levels).
 
 `npm start` prepares the standalone output, applies pending migrations like

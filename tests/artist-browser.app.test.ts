@@ -14,6 +14,7 @@ import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
+import { transitionDone } from './support/transition-done.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -947,11 +948,15 @@ test(
                     .filter({ hasText: 'Earlier collaboration' })
                     .locator('.album-art')
                     .evaluate((artwork) => artwork.getBoundingClientRect().top);
-                await albums
-                    .getByRole('listitem')
-                    .filter({ hasText: 'Earlier collaboration' })
-                    .locator('.album-art')
-                    .click();
+                const openCard = async () => {
+                    await transitionDone(page);
+                    await albums
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Earlier collaboration' })
+                        .locator('.album-art')
+                        .click();
+                };
+                await openCard();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor({ timeout: 15_000 });
@@ -1004,11 +1009,7 @@ test(
                 // Clicking the card's link scrolls its centre, below the
                 // viewport, into view first, so the page would remember a
                 // different position.
-                await albums
-                    .getByRole('listitem')
-                    .filter({ hasText: 'Earlier collaboration' })
-                    .locator('.album-art')
-                    .click();
+                await openCard();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor();
@@ -1063,10 +1064,8 @@ test(
                         'Unknown',
                     ],
                 );
-                await page
-                    .getByRole('list', { name: 'Discography' })
-                    .getByRole('link', { name: /Earlier collaboration/u })
-                    .click();
+                // The artwork again: the link's click would scroll first.
+                await openCard();
                 await page
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor();
