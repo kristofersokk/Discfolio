@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] `npm run check:quick` runs only the fast checks and passes in seconds.
 - [x] `npm run check:normal` runs quick, the non-app tests, `build` and `test:standalone`; its real time is recorded in the Answer.
