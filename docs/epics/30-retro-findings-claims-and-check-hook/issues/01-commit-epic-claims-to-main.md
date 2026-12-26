@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Workflow says to commit the epic's claim to `main` before making its integration branch.
 - [ ] `status:check` fails on an integration branch for an epic shown as `ready-for-agent`, naming the epic and the fix.

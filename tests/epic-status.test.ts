@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
+    cpSync,
     mkdirSync,
     mkdtempSync,
     readFileSync,
@@ -9,8 +11,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const { findMismatches, setStatus } = (await import(
+const { findMismatches, findUnclaimedEpics, setStatus } = (await import(
     new URL('../scripts/epic-status.mjs', import.meta.url).href
 )) as typeof import('../scripts/epic-status.mjs');
 
@@ -270,5 +273,111 @@ test('an open ticket in an unresolved epic needs no follow-up row', () => {
         const main = read(root, 'map.md').replace(/^\| \[01\/02.*\n/mu, '');
         write(root, 'map.md', main);
         assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+const integration = 'integration/01-first';
+
+test('an integration branch for an epic main shows as ready-for-agent is named with the fix', () => {
+    withFixture({ epic: 'ready-for-agent' }, (root) => {
+        const mainMap = read(root, 'map.md');
+        const [message = '', ...rest] = findUnclaimedEpics(mainMap, [
+            integration,
+        ]);
+        assert.equal(rest.length, 0);
+        assert.match(message, /epic 01 /);
+        assert.match(message, /ready-for-agent/);
+        assert.match(message, /integration\/01-first/);
+        assert.match(message, /npm run status -- 01 claimed/);
+    });
+});
+
+test('claimed and resolved epics with integration branches pass', () => {
+    for (const epic of ['claimed', 'resolved'])
+        withFixture({ epic }, (root) => {
+            const mainMap = read(root, 'map.md');
+            assert.deepEqual(findUnclaimedEpics(mainMap, [integration]), []);
+        });
+});
+
+// Runs `status.mjs --check` in `cwd`, without the Git variables a hook sets.
+function runCheck(cwd: string) {
+    const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        GIT_CEILING_DIRECTORIES: tmpdir(),
+    };
+    for (const key of Object.keys(env))
+        if (key.startsWith('GIT_') && key !== 'GIT_CEILING_DIRECTORIES')
+            delete env[key];
+    const script = fileURLToPath(
+        new URL('../scripts/status.mjs', import.meta.url),
+    );
+    return spawnSync(process.execPath, [script, '--check'], {
+        cwd,
+        env,
+        encoding: 'utf8',
+        windowsHide: true,
+    });
+}
+
+function git(cwd: string, ...args: string[]) {
+    execFileSync(
+        'git',
+        ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
+        { cwd, stdio: 'ignore', windowsHide: true },
+    );
+}
+
+// A project folder holding the fixture epic tree, with epic 01 and its spec
+// showing `status`.
+function withProject(status: string, body: (project: string) => void) {
+    const project = mkdtempSync(join(tmpdir(), 'discfolio-claims-'));
+    const root = fixture({ epic: status });
+    try {
+        cpSync(root, join(project, 'docs/epics'), { recursive: true });
+        write(
+            project,
+            'docs/epics/01-first/spec.md',
+            `# 01: First\n\nStatus: ${status}\n`,
+        );
+        body(project);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(project, { recursive: true, force: true });
+    }
+}
+
+test('the check reads the epic map on main, also from a worktree on another branch', () => {
+    withProject('ready-for-agent', (project) => {
+        git(project, 'init', '--initial-branch=main');
+        git(project, 'add', '.');
+        git(project, 'commit', '-m', 'Plan');
+        const worktree = join(project, 'worktree');
+        git(project, 'worktree', 'add', '-b', integration, worktree);
+        // The claim is only on the integration branch.
+        setStatus(join(worktree, 'docs/epics'), '01', 'claimed');
+        git(worktree, 'commit', '-am', 'Claim');
+
+        const missed = runCheck(worktree);
+        assert.equal(missed.status, 1);
+        assert.match(missed.stderr, /epic 01 as ready-for-agent/);
+
+        setStatus(join(project, 'docs/epics'), '01', 'claimed');
+        git(project, 'commit', '-am', 'Claim');
+        const claimed = runCheck(worktree);
+        assert.equal(claimed.status, 0, claimed.stderr);
+    });
+});
+
+test('the check passes without a main branch or a Git repository', () => {
+    withProject('ready-for-agent', (project) => {
+        const noRepository = runCheck(project);
+        assert.equal(noRepository.status, 0, noRepository.stderr);
+
+        git(project, 'init', `--initial-branch=${integration}`);
+        git(project, 'add', '.');
+        git(project, 'commit', '-m', 'Plan');
+        const noMain = runCheck(project);
+        assert.equal(noMain.status, 0, noMain.stderr);
     });
 });

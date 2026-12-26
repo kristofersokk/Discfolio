@@ -20,11 +20,16 @@ session are in [Always](always.md); the other parts are listed in the
       it the same as the spec's `Status:` line;
     - update the blockers when they change;
     - list open follow-up issues and remove them once they are resolved.
+- Claim an epic on `main` before making its integration branch: run
+  `npm run status -- NN claimed` in the main folder and commit it there, so
+  that `main`'s epic map shows every epic in progress.
 - Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
   `NN <status>`) writes a ticket or epic status to its file and its map,
   updates its open follow-up row (removing it once the ticket is `resolved` or
   `wontfix`), warns about a missing map row, and refuses unknown statuses. `npm run status:check`,
-  part of `npm run check`, fails when a status differs between files.
+  part of `npm run check`, fails when a status differs between files, or when
+  a local `integration/NN-*` branch exists for an epic that `main`'s map does
+  not show as `claimed` or `resolved`.
 - Start each commit subject with the work's number: `NN/MM: ` for work on
   ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
   `NN: ` for work on the epic as a whole, such as claiming or resolving it or
