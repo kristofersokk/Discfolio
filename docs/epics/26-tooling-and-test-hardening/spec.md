@@ -54,7 +54,7 @@ Fix each gap where it lives:
 - 04: `scripts/branch-guard.mjs` strips leading `(`, `env` and `NAME=value` words from each segment before reading it (16/15).
 - 05: `scripts/shot.mjs` adds the style that hides the dev indicator with `page.addInitScript`, so every page the shot browser loads gets it (16/16).
 - 06: `parseShotArgs` runs a recipe's `widths`, `height` and `timeout` through the same checks as the flags (16/17).
-- 07: Before removing a worktree, `npm run worktree:clean` stops the demo listed in that worktree's `.scratch/demo.json` record, along with its child processes. If the removal still fails with EPERM, it fails with a message that names the processes it found and says that a process started with relative paths may still be holding the folder. It does not read other processes' working folders with native calls (25/07).
+- 07: Before removing a worktree, `npm run worktree:clean` stops the demo listed in that worktree's `.scratch/demo.json` record, along with its child processes. If the removal still fails with EPERM, it fails with a message that names the processes it found and says that a process started with relative paths may still be holding the folder. It does not read other processes' working folders with native calls (25/07). A rerun after a removal that failed halfway finishes the job, including deleting the merged branch (retro of epic 28).
 - 08: Alert mode is per session:
     - The flag becomes a list of session ids, each with the time it was added.
     - A PreToolUse hook on Bash and PowerShell sees `npm run alerts -- on` or `off` and adds or removes the calling session's `session_id`. It reads the command text the same way as the branch guard, after 04.

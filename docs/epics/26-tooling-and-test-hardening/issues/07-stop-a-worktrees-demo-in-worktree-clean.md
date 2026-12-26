@@ -11,3 +11,11 @@
 - [ ] `npm run worktree:clean` on a worktree with `npm run demo` running stops the demo and removes the worktree (also meets 25/03's open demo criterion).
 - [ ] An EPERM or EBUSY on the first removal attempt is retried, and the folder is removed; tested against a fixture.
 - [ ] An EPERM that remains after the retries fails with a message naming the processes found.
+- [ ] After a removal that failed halfway, running the command again removes the rest of the folder and deletes the merged branch, although Git no longer lists the worktree; tested against a fixture.
+
+## Comments
+
+2026-12-26, from the retro of epic 28: `worktree:clean -- 28-02` failed with
+EPERM after Git had dropped the worktree, leaving part of the folder and its
+merged branch. The command reads the branch from `git worktree list`, so a
+rerun would have left the branch behind. What held the file was not found.
