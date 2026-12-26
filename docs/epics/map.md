@@ -69,6 +69,5 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                                     | Status       |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [30/07: Check merge commits, rebases and cherry-picks](30-retro-findings-claims-and-check-hook/issues/07-check-merge-commits-rebases-and-cherry-picks.md) | needs-triage |
+| Issue | Status |
+| ----- | ------ |

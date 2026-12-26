@@ -11,6 +11,7 @@ The retro of the session that ran epics 29 and 30 on 2026-12-26 found gaps in th
 - **App tests hide races behind fixed waits.** Faster and parallel tests exposed races that a 4.5 s and a 200 ms wait had hidden, the review found a response held for 900 ms, and epic 28 had a 500 ms wait. The rule against them is only prose, and 25 timed waits remain in the app tests, at least ten of them copies of the same 250 ms loop.
 - **A failing quick check floods the chat.** Leftover build folders made format and lint print about 110 long lines.
 - **Deletes through shell variables are refused.** Claude Code's safety check refused commands like `rm $M/$p` three times, for three agents.
+- **Merge commits skip the quick check.** The pre-commit hook from 30/04 does not run for a merge without conflicts, so two branches that each pass can put a failing commit on `main`. CI finds it only after a push.
 - **The branch guard still misses prefixes.** `X=1 git switch foo` and `env X=1 git switch foo` pass, although the full-check guard already reads past them.
 
 ## Solution
@@ -21,6 +22,7 @@ The retro of the session that ran epics 29 and 30 on 2026-12-26 found gaps in th
 - A failing check prints a short extract, and the rest stays in its log.
 - The development docs say how to write a delete that the safety check accepts.
 - The branch guard reads past environment prefixes.
+- A merge without conflicts runs the quick check before it is committed.
 
 ## User Stories
 
@@ -37,6 +39,7 @@ The retro of the session that ran epics 29 and 30 on 2026-12-26 found gaps in th
 11. As a developer, I want the app tests to share one way of waiting for a server to start, so that the same loop is not copied into every file.
 12. As an agent, I want a failing check to print a short extract, so that one mistake does not fill my context.
 13. As an agent, I want to know how to write a delete that the safety check accepts, so that I do not lose a command to a refusal.
+14. As the user, I want a merge whose result fails the quick check to be refused, so that `main` does not get a failing commit from two passing branches.
 
 ## Implementation Decisions
 
@@ -57,6 +60,7 @@ The retro of the session that ran epics 29 and 30 on 2026-12-26 found gaps in th
 - 03, timed waits: a rule in `scripts/lint/discfolio-plugin.mjs`, on for `tests/**/*.app.test.ts`, refuses `waitForTimeout` and a promise that only waits on `setTimeout`, including the `node:timers/promises` form. An exception needs a disable comment with a reason. Loops that wait for a server to start move to one helper in `tests/support/`.
 - 04, short failures: the check runner limits both the number and the length of the lines it prints for a failing check, and says how many it left out and in which log they are.
 - 05, deletes: the Agent shells section of the development docs says to delete by a literal path or with `"${VAR:?}"`, and that the safety check refuses a target that could expand to a root folder.
+- 06, merge commits: `.githooks/pre-merge-commit` runs the same script as `pre-commit`, so the two cannot drift apart. A refused merge stays in progress, and `git commit` finishes it through `pre-commit`.
 
 ## Testing Decisions
 
@@ -66,15 +70,18 @@ The retro of the session that ran epics 29 and 30 on 2026-12-26 found gaps in th
 - 03: fixtures for each refused form, a disable with a reason and a disable without one, as `tests/no-raw-buttons-lint.test.ts` does.
 - 04: a long output with long lines, tested through the check runner's exported functions.
 - 05 needs no test.
+- 06: the Git hook tests cover the merge hook in a throwaway repository, as they do `pre-commit`.
 
 ## Out of Scope
 
 - Queueing overlapping full checks, which is 31/03.
 - Timed waits in tests that are not app tests.
 - Splitting `browser.app.test.ts`, the slowest test file.
+- The quick check on rebases, cherry-picks and fast-forwards: Git has no hook that checks each result before it is made, and the workflow merges instead.
 
 ## Further Notes
 
 - From the retro of epics 29 and 30 on 2026-12-26. The user approved all its findings, chose to remove the normal level and the guard, and chose to split the conventions by agent.
 - The retro also moved 26/07 to 31/06, with new evidence, and took 26/04 into 01.
+- 06 was added at triage on 2026-12-26 and replaces the follow-up [30/07](../30-retro-findings-claims-and-check-hook/issues/07-check-merge-commits-rebases-and-cherry-picks.md).
 - Runs before [epic 31](../31-retro-findings-hooks-maps-and-shells/spec.md), whose tickets add rules to the files that 02 creates and whose 03 queues the full checks that 01 makes more common.

@@ -24,12 +24,12 @@
 
 ## Issue order
 
-| Ticket                                                                                                           | Blocked by | Status       |
-| ---------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md)            | None       | resolved     |
-| [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                                | None       | resolved     |
-| [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)                     | None       | resolved     |
-| [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md)            | None       | resolved     |
-| [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                              | None       | resolved     |
-| [06: Compare paths in one spelling in tests](./issues/06-compare-paths-in-one-spelling-in-tests.md)              | None       | resolved     |
-| [07: Check merge commits, rebases and cherry-picks](./issues/07-check-merge-commits-rebases-and-cherry-picks.md) | None       | needs-triage |
+| Ticket                                                                                                           | Blocked by | Status   |
+| ---------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md)            | None       | resolved |
+| [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                                | None       | resolved |
+| [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)                     | None       | resolved |
+| [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md)            | None       | resolved |
+| [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                              | None       | resolved |
+| [06: Compare paths in one spelling in tests](./issues/06-compare-paths-in-one-spelling-in-tests.md)              | None       | resolved |
+| [07: Check merge commits, rebases and cherry-picks](./issues/07-check-merge-commits-rebases-and-cherry-picks.md) | None       | resolved |
