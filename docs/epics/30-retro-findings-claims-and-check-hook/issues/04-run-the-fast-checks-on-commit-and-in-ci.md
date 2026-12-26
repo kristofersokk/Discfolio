@@ -6,10 +6,28 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] A commit that breaks a fast check, such as a misnamed app test, is refused with the check's output; tried in the main folder and in a worktree.
-- [ ] A commit in a checkout without `node_modules` is refused with a message naming `npm ci`.
-- [ ] `npm ci` sets the hook up, and still succeeds where there is no Git repository.
-- [ ] `.github/workflows/ci.yml` runs all the fast checks; a test fails when a check in `fastChecks` is missing from it.
-- [ ] Workflow's Check levels section says that commits run the quick level.
+- [x] A commit that breaks a fast check, such as a misnamed app test, is refused with the check's output; tried in the main folder and in a worktree.
+- [x] A commit in a checkout without `node_modules` is refused with a message naming `npm ci`.
+- [x] `npm ci` sets the hook up, and still succeeds where there is no Git repository.
+- [x] `.github/workflows/ci.yml` runs all the fast checks; a test fails when a check in `fastChecks` is missing from it.
+- [x] Workflow's Check levels section says that commits run the quick level.
+
+## Answer
+
+`.githooks/pre-commit` runs `npm run check:quick`. It clears Git's hook
+variables first and refuses a checkout without
+`node_modules/.package-lock.json`, so a worktree does not borrow the main
+folder's dependencies. The package's `prepare` script runs
+`scripts/set-up-git-hooks.mjs`, which sets the relative `core.hooksPath` when
+the package folder is a repository root; it leaves a different value alone with
+a message, and does nothing where the script, Git or a repository is missing.
+CI now runs `status:check`, `windowshide:check` and `apptest:check`, and
+`tests/ci-workflow.test.ts` compares it with `fastChecks`.
+
+The hook was tried with real commits in a throwaway clone and in a worktree of
+that clone, from Git Bash and PowerShell, because the main folder stays on
+`main` and does not have the hook yet. The clone stood in for the main folder.
+`npm ci` was also run with only the two package files, as the Dockerfile's
+dependency stage has them. The CI workflow has not run on GitHub yet.
