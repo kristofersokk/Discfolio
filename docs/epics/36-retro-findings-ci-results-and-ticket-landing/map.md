@@ -18,16 +18,17 @@
 
 ## Issue order
 
-| Ticket                                                                                                                      | Blocked by | Status   |
-| --------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | resolved |
-| [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | resolved |
-| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | resolved |
-| [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | resolved |
-| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | resolved |
-| [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | resolved |
-| [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | resolved |
-| [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | resolved |
-| [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | resolved |
-| [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | resolved |
-| [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | resolved |
+| Ticket                                                                                                                      | Blocked by | Status       |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | resolved     |
+| [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | resolved     |
+| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | resolved     |
+| [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | resolved     |
+| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | resolved     |
+| [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | resolved     |
+| [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | resolved     |
+| [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | resolved     |
+| [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | resolved     |
+| [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | resolved     |
+| [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | resolved     |
+| [12: Keep a ticket worktree that has no commits yet](./issues/12-keep-a-ticket-worktree-without-commits.md)                 | None       | needs-triage |

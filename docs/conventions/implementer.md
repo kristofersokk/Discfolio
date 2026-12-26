@@ -115,7 +115,7 @@ The full level includes the quick one.
   reading the file after each in case the run broke off, until it has the result.
   `test:linux` never prints `checks passed`: wait for its closing `ℹ fail` count
   (`grep -q '^ℹ fail '`) or its completion notice. A `checks passed` from a
-  commit or merge hook is not this run's result. If you give up, stop it as the
+  Git hook is not this run's result. If you give up, stop it as the
   next bullet says.
 - Stop a check of yours with its whole process tree. Killed alone, it frees the
   queue while its tests run on, and the next run's tests then overlap with
