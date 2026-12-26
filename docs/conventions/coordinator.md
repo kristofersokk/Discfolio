@@ -17,7 +17,8 @@ quality.
   history.
 - Claim an epic on `main` before making its integration branch: run
   `npm run status -- NN claimed` in the main folder and commit it there, so
-  that `main`'s epic map shows every epic in progress.
+  that `main`'s epic map shows every epic in progress. Claim each epic in a
+  commit of its own, `NN: Claim epic NN`.
 
 ## Several epics at a time
 

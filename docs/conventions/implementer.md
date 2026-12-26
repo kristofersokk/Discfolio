@@ -78,6 +78,10 @@ The full level includes the quick one.
   Rebases, cherry-picks and fast-forwards do not run it. `npm ci` sets the
   hooks up through `core.hooksPath`, which every worktree shares; a checkout
   without the folder has no hooks. Do not skip them with `--no-verify`.
+- A third hook, `.githooks/commit-msg`, refuses a commit that changes
+  `docs/epics/NN-*/` unless its subject starts with `NN: ` or `NN/MM: `; the
+  number of one changed epic is enough. It does not check merge commits, and
+  reads the subject inside Git's own `fixup!` and `Revert "…"`.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).

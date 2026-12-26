@@ -27,7 +27,8 @@ are listed in the [conventions index](../conventions.md).
   `NN: ` for work on the epic as a whole, such as claiming or resolving it or
   its review. A merge commit takes the number of the branch it lands in.
   Commits that belong to no epic, such as tooling or convention changes, have
-  no prefix.
+  no prefix. A `commit-msg` hook refuses a commit that changes an epic's folder
+  without its number.
 - Delete by a literal path or `"${VAR:?}"` ([why](../development.md#agent-shells)).
 - Keep command output short, for example with `npm ci --silent` and quiet git
   options.

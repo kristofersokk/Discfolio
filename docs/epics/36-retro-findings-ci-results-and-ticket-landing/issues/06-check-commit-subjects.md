@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] When the staged files include `docs/epics/NN-*/`, the subject must start with `NN: ` or `NN/MM: ` for one of those epics. The message names the expected form.
 - [ ] A commit that changes no epic folder, and a merge commit, is not checked.
