@@ -327,7 +327,7 @@ try {
             DISCFOLIO_DEMO_MODE: '1',
             DISCFOLIO_CONFIG_DIR: configDirectory,
             DISCFOLIO_NEXT_DIST_DIR:
-                process.env.DISCFOLIO_NEXT_DIST_DIR || '.next-demo',
+                process.env.DISCFOLIO_NEXT_DIST_DIR || 'demo',
             DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
             DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
             NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,

@@ -273,6 +273,7 @@ test(
             for (const name of [
                 'package.json',
                 'package-lock.json',
+                '.gitignore',
                 'next.config.ts',
                 'postcss.config.mjs',
                 'tsconfig.json',
@@ -1726,6 +1727,7 @@ test(
             for (const name of [
                 'package.json',
                 'package-lock.json',
+                '.gitignore',
                 'next.config.ts',
                 'postcss.config.mjs',
                 'tsconfig.json',

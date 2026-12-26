@@ -42,7 +42,7 @@ when source data is unavailable. The first start downloads cover art and the
 linked Artist's portrait into `.scratch/demo-artwork/` in the background
 (gitignored, reused on later starts, retried when missing). Tests point
 `DISCFOLIO_DEMO_ARTWORK_DIR` at an empty folder and set
-`DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.next-demo` instead of
+`DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
 Once the server is ready, the demo records its URL and process ID in
@@ -163,8 +163,10 @@ database and mocked catalog and artwork services. `npm test` preloads
 `tests/setup/`, which resolves the `tsconfig.json` path aliases (`@/*` and
 `@migrations/*`) and points
 `DISCFOLIO_CONFIG_DIR` at a throwaway directory, so tests never use the local
-`.data` database; browser tests build into `.next-test`, so they can run
-alongside `npm run dev`. `npm run typecheck` runs `next typegen` first because
+`.data` database; browser tests build into `.builds/test`, so they can run
+alongside `npm run dev`. Every Next build other than `.next` lives under
+`.builds/<name>`: `DISCFOLIO_NEXT_DIST_DIR` takes the name (lowercase letters
+and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may
 also require system libraries; `npx playwright install --with-deps chromium`
 installs them.

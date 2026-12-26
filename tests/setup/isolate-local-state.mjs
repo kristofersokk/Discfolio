@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-process.env.DISCFOLIO_NEXT_DIST_DIR = '.next-test';
+process.env.DISCFOLIO_NEXT_DIST_DIR = 'test';
 
 // Test processes inherit the runner's directory; only the runner creates one.
 // The runner always overrides DISCFOLIO_CONFIG_DIR, even when the shell sets

@@ -62,7 +62,7 @@ test(
                 ...process.env,
                 PORT: String(port),
                 NEXT_TELEMETRY_DISABLED: '1',
-                DISCFOLIO_NEXT_DIST_DIR: '.next-gallery',
+                DISCFOLIO_NEXT_DIST_DIR: 'gallery',
                 DISCFOLIO_DEMO_ARTWORK_DIR: join(
                     tmpdir(),
                     'discfolio-no-demo-artwork',
@@ -226,7 +226,7 @@ test(
         const env = {
             ...process.env,
             NEXT_TELEMETRY_DISABLED: '1',
-            DISCFOLIO_NEXT_DIST_DIR: '.next-prod',
+            DISCFOLIO_NEXT_DIST_DIR: 'prod',
             NODE_ENV: 'production' as const,
         };
         const build = spawn(
