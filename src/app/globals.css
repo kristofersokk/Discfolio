@@ -201,6 +201,7 @@ h2 {
 }
 .artist-portrait,
 .artist-portrait-placeholder,
+.artist-portrait-error,
 .artist-portrait-loading {
     margin: 1rem 0;
     max-width: 20rem;
@@ -208,6 +209,7 @@ h2 {
 
 .artist-portrait img,
 .artist-portrait-placeholder,
+.artist-portrait-error,
 .artist-portrait-loading {
     aspect-ratio: 1;
     background: var(--color-surface);
@@ -1045,7 +1047,8 @@ h2 {
     object-fit: cover;
 }
 .release-artwork-placeholder,
-.release-artwork-error {
+.release-artwork-error,
+.artist-portrait-error {
     align-items: center;
     background: var(--color-surface);
     color: var(--color-muted-foreground);
@@ -1059,7 +1062,8 @@ h2 {
 .release-artwork-placeholder {
     padding: 0;
 }
-.release-artwork-error {
+.release-artwork-error,
+.artist-portrait-error {
     flex-direction: column;
     gap: 0.5rem;
 }

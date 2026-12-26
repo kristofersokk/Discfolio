@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
-import { artistImageRelationships } from './musicbrainz.ts';
+import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const WIKIDATA_URL = 'https://www.wikidata.org/';
@@ -40,6 +40,9 @@ const commonsResponse = z.object({
             }),
         ),
     }),
+});
+const mediaWikiError = z.object({
+    error: z.object({ code: z.unknown().optional() }),
 });
 const claim = z.object({
     rank: z.string(),
@@ -190,6 +193,50 @@ async function imageBytes(response: Response): Promise<Buffer | null> {
     return size ? Buffer.concat(chunks, size) : null;
 }
 
+/**
+ * The response, or null when the service does not have what was asked for.
+ * Throws when the service failed.
+ */
+async function request(
+    url: URL,
+    headers?: Record<string, string>,
+): Promise<Response | null> {
+    const response = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+        ...(headers && { headers }),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok)
+        throw new Error(`${url.hostname} returned HTTP ${response.status}.`);
+    return response;
+}
+
+/**
+ * The JSON answer of a MediaWiki API, or null when it does not have what was
+ * asked for. Throws when the service failed.
+ */
+async function askMediaWiki(
+    base: string,
+    parameters: Record<string, string>,
+): Promise<unknown> {
+    const api = mediaWikiApi(base);
+    api.search = new URLSearchParams(parameters).toString();
+    const response = await request(api, {
+        'User-Agent':
+            'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
+    });
+    if (!response) return null;
+    const body: unknown = await response.json();
+    // MediaWiki sends its errors, such as `ratelimited`, with status 200.
+    const failure = mediaWikiError.safeParse(body);
+    if (!failure.success) return body;
+    const { code } = failure.data.error;
+    if (code === 'no-such-entity') return null;
+    throw new Error(`${api.hostname} answered with the error ${String(code)}.`);
+}
+
+/** The images a Wikidata item names. Throws when Wikidata failed. */
 async function wikidataImages(
     resource: string,
     artistId: string,
@@ -212,24 +259,15 @@ async function wikidataImages(
     )
         return [];
     const item = url.pathname.slice('/wiki/'.length);
-    const api = mediaWikiApi(
+    const answer = await askMediaWiki(
         process.env.DISCFOLIO_WIKIDATA_URL ?? WIKIDATA_URL,
-    );
-    api.search = new URLSearchParams({
-        action: 'wbgetentities',
-        ids: item,
-        props: 'claims',
-        format: 'json',
-    }).toString();
-    const response = await fetch(api, {
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-        headers: {
-            'User-Agent':
-                'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
+        {
+            action: 'wbgetentities',
+            ids: item,
+            props: 'claims',
+            format: 'json',
         },
-    });
-    if (!response.ok) return [];
+    );
     const parsed = z
         .object({
             entities: z.record(
@@ -243,7 +281,7 @@ async function wikidataImages(
                 }),
             ),
         })
-        .safeParse(await response.json());
+        .safeParse(answer);
     if (!parsed.success) return [];
     const entity = parsed.data.entities[item];
     if (!entity || entity.id !== item) return [];
@@ -268,96 +306,125 @@ async function wikidataImages(
     );
 }
 
-export async function loadVerifiedArtistImage(
-    id: string,
+/**
+ * The image of a Commons file page, or null when there is none with an
+ * accepted licence. Throws when Commons failed.
+ */
+async function commonsImage(
+    resource: string,
 ): Promise<VerifiedArtistImage | null> {
-    const relationships = await artistImageRelationships(id);
-    const resources: string[] = [];
-    for (const relation of relationships) {
-        if (relation.type === 'image') resources.push(relation.resource);
-        else resources.push(...(await wikidataImages(relation.resource, id)));
-    }
-    for (const resource of resources) {
-        const title = commonsTitle(resource);
-        if (!title) continue;
-        const api = mediaWikiApi(
-            process.env.DISCFOLIO_COMMONS_URL ?? COMMONS_URL,
-        );
-        api.search = new URLSearchParams({
+    const title = commonsTitle(resource);
+    if (!title) return null;
+    const answer = await askMediaWiki(
+        process.env.DISCFOLIO_COMMONS_URL ?? COMMONS_URL,
+        {
             action: 'query',
             format: 'json',
             formatversion: '2',
             prop: 'imageinfo',
             iiprop: 'url|mime|extmetadata',
             titles: title,
-        }).toString();
-        const response = await fetch(api, {
-            signal: AbortSignal.timeout(8000),
-            redirect: 'error',
-            headers: {
-                'User-Agent':
-                    'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
-            },
-        });
-        if (!response.ok) continue;
-        const parsed = commonsResponse.safeParse(await response.json());
-        if (!parsed.success) continue;
-        const page = parsed.data.query.pages[0];
-        if (page?.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
-            continue;
-        const info = page.imageinfo?.[0];
-        if (!info) continue;
-        const creditHtml =
-            info.extmetadata.Attribution?.value ??
-            info.extmetadata.Artist?.value;
-        const credit = creditHtml ? plainCredit(creditHtml) : '';
-        const accepted = acceptedLicense(
-            info.extmetadata.LicenseShortName?.value,
-            info.extmetadata.LicenseUrl?.value,
+        },
+    );
+    const parsed = commonsResponse.safeParse(answer);
+    if (!parsed.success) return null;
+    const page = parsed.data.query.pages[0];
+    if (page?.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
+        return null;
+    const info = page.imageinfo?.[0];
+    if (!info) return null;
+    const creditHtml =
+        info.extmetadata.Attribution?.value ?? info.extmetadata.Artist?.value;
+    const credit = creditHtml ? plainCredit(creditHtml) : '';
+    const accepted = acceptedLicense(
+        info.extmetadata.LicenseShortName?.value,
+        info.extmetadata.LicenseUrl?.value,
+    );
+    if (!accepted) return null;
+    const { license, licenseUrl, needsAuthor } = accepted;
+    const authorKnown =
+        credit !== '' &&
+        !/^(?:unknown(?: author| photographer| artist)?|anonymous)$/iu.test(
+            credit,
         );
-        if (!accepted) continue;
-        const { license, licenseUrl, needsAuthor } = accepted;
-        const authorKnown =
-            credit !== '' &&
-            !/^(?:unknown(?: author| photographer| artist)?|anonymous)$/iu.test(
-                credit,
-            );
-        if (
-            (needsAuthor && !credit) ||
-            credit.length > 1000 ||
-            !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(
-                info.mime,
-            )
+    if (
+        (needsAuthor && !credit) ||
+        credit.length > 1000 ||
+        !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(
+            info.mime,
         )
-            continue;
-        let imageUrl: URL;
-        try {
-            imageUrl = new URL(info.url);
-        } catch {
+    )
+        return null;
+    let imageUrl: URL;
+    try {
+        imageUrl = new URL(info.url);
+    } catch {
+        return null;
+    }
+    if (!isCommonsFile(imageUrl)) return null;
+    const image = await request(imageUrl);
+    if (!image) return null;
+    if (
+        image.headers.get('content-type')?.split(';')[0]?.trim() !==
+            info.mime ||
+        Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES
+    )
+        return null;
+    const data = await imageBytes(image);
+    if (!data) return null;
+    return {
+        contentType: info.mime,
+        data: data.toString('base64'),
+        credit: needsAuthor || authorKnown ? credit : null,
+        license,
+        licenseUrl,
+        sourceUrl: resource,
+    };
+}
+
+/**
+ * The Artist's first image with an accepted licence, or null when it has none.
+ * A source that fails, by an error status or a MediaWiki error, a network
+ * error, a timeout or an unreadable answer, does not stop the others from
+ * being tried. Throws when MusicBrainz failed, or when another source failed
+ * and none had an image.
+ */
+export async function loadVerifiedArtistImage(
+    id: string,
+): Promise<VerifiedArtistImage | null> {
+    let relationships;
+    try {
+        relationships = await artistImageRelationships(id);
+    } catch (error) {
+        // MusicBrainz does not have this Artist, so there is no image either.
+        if (error instanceof CatalogError && error.sourceStatus === 404)
+            return null;
+        throw error;
+    }
+    const failures: unknown[] = [];
+    const resources: string[] = [];
+    for (const relation of relationships) {
+        if (relation.type === 'image') {
+            resources.push(relation.resource);
             continue;
         }
-        if (!isCommonsFile(imageUrl)) continue;
-        const image = await fetch(imageUrl, {
-            signal: AbortSignal.timeout(8000),
-            redirect: 'error',
-        });
-        if (
-            !image.ok ||
-            image.headers.get('content-type')?.split(';')[0]?.trim() !==
-                info.mime ||
-            Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES
-        )
-            continue;
-        const data = await imageBytes(image);
-        if (!data) continue;
-        return {
-            contentType: info.mime,
-            data: data.toString('base64'),
-            credit: needsAuthor || authorKnown ? credit : null,
-            license,
-            licenseUrl,
-            sourceUrl: resource,
-        };
+        try {
+            resources.push(...(await wikidataImages(relation.resource, id)));
+        } catch (error) {
+            failures.push(error);
+        }
     }
+    for (const resource of resources) {
+        try {
+            const image = await commonsImage(resource);
+            if (image) return image;
+        } catch (error) {
+            failures.push(error);
+        }
+    }
+    if (failures.length)
+        throw new Error('Artist image could not be loaded.', {
+            cause: failures[0],
+        });
     return null;
 }

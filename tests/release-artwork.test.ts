@@ -1,120 +1,208 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { MikroORM } from '@mikro-orm/sqlite';
+import { GET as getAlbumCover } from '@/app/api/albums/[id]/artwork/route';
 import { GET } from '@/app/api/releases/[id]/artwork/route';
+import { createDatabaseConfig } from '@/db/config';
+import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
-test('exact Release artwork distinguishes missing covers from retrieval failures', async () => {
-    const releaseId = '00000000-0000-4000-8000-000000000001';
-    const image = Buffer.from('release-front-cover');
-    let mode: 'found' | 'missing' | 'failed' = 'found';
-    const paths: string[] = [];
+const releaseId = '00000000-0000-4000-8000-00000000000a';
+const image = Buffer.from('release-front-cover');
+// The revision is a hash of the image bytes.
+const revision = createHash('sha256').update(image).digest('hex');
+const current = `/api/releases/${releaseId}/artwork?v=${revision}`;
+
+type CoverArtArchive = {
+    mode: 'found' | 'missing' | 'failed';
+    paths: string[];
+    /** Runs while a cover is being downloaded, before it is answered. */
+    duringDownload?: () => void;
+};
+
+/** Requests the Release's cover, with the `?v=` hash when one is given. */
+function requestCover(hash?: string, id = releaseId) {
+    const url = new URL(`http://localhost/api/releases/${id}/artwork`);
+    if (hash) url.searchParams.set('v', hash);
+    return GET(new Request(url), { params: Promise.resolve({ id }) });
+}
+
+/** Runs with an empty database and a mock Cover Art Archive. */
+async function withArchive(run: (archive: CoverArtArchive) => Promise<void>) {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-release-artwork-'));
+    const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
+    const previousArtwork = process.env.DISCFOLIO_ARTWORK_URL;
+    const archive: CoverArtArchive = { mode: 'found', paths: [] };
     const server = createServer((request, response) => {
-        paths.push(request.url ?? '');
-        if (mode === 'missing') {
-            response.writeHead(404).end();
-            return;
-        }
-        if (mode === 'failed') {
-            response.writeHead(503).end();
-            return;
-        }
-        response.writeHead(200, { 'Content-Type': 'image/png' }).end(image);
+        archive.paths.push(request.url ?? '');
+        archive.duringDownload?.();
+        if (archive.mode === 'missing') response.writeHead(404).end();
+        else if (archive.mode === 'failed') response.writeHead(503).end();
+        else
+            response.writeHead(200, { 'Content-Type': 'image/png' }).end(image);
     });
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
-    const previous = process.env.DISCFOLIO_ARTWORK_URL;
-    process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
-    const context = { params: Promise.resolve({ id: releaseId }) };
     try {
-        const base = `http://localhost/api/releases/${releaseId}/artwork`;
-        // The revision is a hash of the image bytes.
-        const revision = createHash('sha256').update(image).digest('hex');
-        const redirect = await GET(new Request(base), context);
-        assert.equal(redirect.status, 307);
-        assert.equal(redirect.headers.get('cache-control'), 'no-store');
-        assert.equal(
-            redirect.headers.get('location'),
-            `/api/releases/${releaseId}/artwork?v=${revision}`,
-        );
-        const found = await GET(new Request(`${base}?v=${revision}`), context);
-        assert.equal(found.status, 200);
-        assert.deepEqual(Buffer.from(await found.arrayBuffer()), image);
-        assert.equal(found.headers.get('content-type'), 'image/png');
-        assert.equal(
-            found.headers.get('cache-control'),
-            'public, max-age=604800, immutable',
-        );
-        // The redirect's follow-up reuses the image it was hashed from.
-        assert.deepEqual(paths, [`/release/${releaseId}/front-250`]);
-
-        const stale = await GET(
-            new Request(`${base}?v=${'0'.repeat(64)}`),
-            context,
-        );
-        assert.equal(stale.status, 307);
-        assert.equal(stale.headers.get('cache-control'), 'no-store');
-        assert.equal(
-            stale.headers.get('location'),
-            `/api/releases/${releaseId}/artwork?v=${revision}`,
-        );
-        assert.equal(
-            (await GET(new Request(`${base}?v=nope`), context)).status,
-            400,
-        );
-
-        mode = 'missing';
-        assert.equal(
-            (
-                await GET(
-                    new Request(
-                        `http://localhost/api/releases/${releaseId}/artwork`,
-                    ),
-                    context,
-                )
-            ).status,
-            404,
-        );
-        const missing = await GET(
-            new Request(`${base}?v=${revision}`),
-            context,
-        );
-        assert.equal(missing.status, 404);
-        assert.equal(missing.headers.get('cache-control'), 'no-store');
-        mode = 'failed';
-        assert.equal(
-            (
-                await GET(
-                    new Request(
-                        `http://localhost/api/releases/${releaseId}/artwork`,
-                    ),
-                    context,
-                )
-            ).status,
-            503,
-        );
-        const failed = await GET(new Request(`${base}?v=${revision}`), context);
-        assert.equal(failed.status, 503);
-        assert.equal(failed.headers.get('cache-control'), 'no-store');
-        assert.equal(
-            (
-                await GET(
-                    new Request(
-                        'http://localhost/api/releases/not-a-uuid/artwork',
-                    ),
-                    { params: Promise.resolve({ id: 'not-a-uuid' }) },
-                )
-            ).status,
-            400,
-        );
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const address = server.address();
+        assert.ok(address && typeof address !== 'string');
+        process.env.DISCFOLIO_CONFIG_DIR = directory;
+        process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
+        const orm = await MikroORM.init({
+            ...createDatabaseConfig(directory),
+            migrations: {
+                snapshot: false,
+                migrationsList: [
+                    {
+                        name: '001-create-schema',
+                        class: Migration001CreateSchema,
+                    },
+                ],
+            },
+        });
+        try {
+            await orm.migrator.up();
+        } finally {
+            await orm.close();
+        }
+        await run(archive);
     } finally {
-        if (previous === undefined) delete process.env.DISCFOLIO_ARTWORK_URL;
-        else process.env.DISCFOLIO_ARTWORK_URL = previous;
-        await new Promise<void>((resolve, reject) =>
-            server.close((error) => (error ? reject(error) : resolve())),
-        );
+        if (previousDirectory === undefined)
+            delete process.env.DISCFOLIO_CONFIG_DIR;
+        else process.env.DISCFOLIO_CONFIG_DIR = previousDirectory;
+        if (previousArtwork === undefined)
+            delete process.env.DISCFOLIO_ARTWORK_URL;
+        else process.env.DISCFOLIO_ARTWORK_URL = previousArtwork;
+        try {
+            if (server.listening)
+                await new Promise<void>((resolve, reject) =>
+                    server.close((error) =>
+                        error ? reject(error) : resolve(),
+                    ),
+                );
+        } finally {
+            rmSync(directory, { recursive: true, force: true });
+        }
     }
+}
+
+function assertRedirect(response: Response) {
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('location'), current);
+}
+
+async function assertImage(response: Response) {
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), image);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    assert.equal(
+        response.headers.get('cache-control'),
+        'public, max-age=604800, immutable',
+    );
+}
+
+test('a Release cover fetched once is answered from storage, also while Cover Art Archive is down', () =>
+    withArchive(async (archive) => {
+        assertRedirect(await requestCover());
+        assert.deepEqual(archive.paths, [`/release/${releaseId}/front-250`]);
+
+        for (const mode of ['found', 'failed', 'missing'] as const) {
+            archive.mode = mode;
+            assertRedirect(await requestCover());
+            await assertImage(await requestCover(revision));
+            await assertImage(await requestCover(revision));
+            // An ID in capitals names the same stored cover.
+            const capitals = await requestCover(
+                revision,
+                releaseId.toUpperCase(),
+            );
+            await assertImage(capitals);
+            // A stale hash redirects to the current one.
+            assertRedirect(await requestCover('0'.repeat(64)));
+        }
+        assert.equal(archive.paths.length, 1);
+    }));
+
+test('a Release cover first requested with its hash is stored', () =>
+    withArchive(async (archive) => {
+        await assertImage(await requestCover(revision));
+        archive.mode = 'failed';
+        await assertImage(await requestCover(revision));
+        assert.equal(archive.paths.length, 1);
+    }));
+
+test('a cover that a refresh stores during a first download is kept and answered', () =>
+    withArchive(async (archive) => {
+        const newer = Buffer.from('newer-front-cover');
+        const newerRevision = createHash('sha256').update(newer).digest('hex');
+        const requestAlbumCover = () =>
+            getAlbumCover(
+                new Request(`http://localhost/api/albums/${releaseId}/artwork`),
+                { params: Promise.resolve({ id: releaseId }) },
+            );
+        for (const [source, request] of [
+            [`release:${releaseId}`, () => requestCover()],
+            [`group:${releaseId}`, requestAlbumCover],
+        ] as const) {
+            archive.duringDownload = () => {
+                const database = new DatabaseSync(
+                    join(process.env.DISCFOLIO_CONFIG_DIR!, 'discfolio.sqlite'),
+                );
+                try {
+                    database
+                        .prepare(
+                            'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
+                        )
+                        .run(source, 'image/png', newer.toString('base64'));
+                } finally {
+                    database.close();
+                }
+            };
+            // The first request downloads the older cover, the second reads
+            // the stored one.
+            for (let count = 0; count < 2; count += 1) {
+                const response = await request();
+                assert.equal(response.status, 307);
+                assert.equal(
+                    new URL(
+                        response.headers.get('location')!,
+                        'http://localhost',
+                    ).searchParams.get('v'),
+                    newerRevision,
+                    source,
+                );
+            }
+        }
+        assert.equal(archive.paths.length, 2);
+    }));
+
+test('missing and failed Release covers stay distinct and are not stored', () =>
+    withArchive(async (archive) => {
+        for (const [mode, status] of [
+            ['missing', 404],
+            ['failed', 503],
+        ] as const) {
+            archive.mode = mode;
+            for (const hash of [undefined, revision]) {
+                const response = await requestCover(hash);
+                assert.equal(response.status, status);
+                assert.equal(response.headers.get('cache-control'), 'no-store');
+            }
+        }
+        assert.equal(archive.paths.length, 4);
+        archive.mode = 'found';
+        assertRedirect(await requestCover());
+        assert.equal(archive.paths.length, 5);
+    }));
+
+test('Release artwork requests reject an invalid Release ID and hash', async () => {
+    assert.equal((await requestCover(undefined, 'not-a-uuid')).status, 400);
+    assert.equal((await requestCover('nope')).status, 400);
 });

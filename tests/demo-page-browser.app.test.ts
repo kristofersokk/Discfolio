@@ -7,7 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { demoPageArtistIds, previewArtists } from '@/demo-mode/fixtures';
+import {
+    demoPageArtistIds,
+    failedImageArtist,
+    previewArtists,
+} from '@/demo-mode/fixtures';
 import { waitForServer } from './support/wait-for-server.ts';
 
 /** What the demo's downloader stores for an Artist image it verified. */
@@ -52,7 +56,11 @@ test(
         mkdirSync(join(artwork, 'artist'));
         const [cc0ArtistId, publicDomainArtistId] = previewArtists
             .map((artist) => artist.id)
-            .filter((id) => !demoPageArtistIds.includes(id));
+            .filter(
+                (id) =>
+                    !demoPageArtistIds.includes(id) &&
+                    id !== failedImageArtist.id,
+            );
         assert.ok(cc0ArtistId && publicDomainArtistId);
         for (const [id, image] of [
             ...demoPageArtistIds.map((id) => [id, storedImage] as const),
@@ -110,7 +118,7 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 10);
+            assert.equal(hrefs.length, 11);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
@@ -122,7 +130,7 @@ test(
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,
-                1,
+                2,
             );
             // Each card has a title link and a separate description.
             for (const card of await cards.all()) {
@@ -151,6 +159,24 @@ test(
                     .getAttribute('href'),
                 storedImage.sourceUrl,
             );
+            // The other Artist's image fails, and so does a retry.
+            await page.goto(`${base}/demo`);
+            await page
+                .getByRole('link', { name: 'Artist image that fails to load' })
+                .click();
+            await page.waitForURL(`${base}/artists/${failedImageArtist.id}`);
+            const failure = page.getByText('Artist image could not be loaded.');
+            await failure.waitFor();
+            const retried = page.waitForResponse((response) =>
+                response
+                    .url()
+                    .endsWith(`/api/artists/${failedImageArtist.id}/image`),
+            );
+            await page
+                .getByRole('button', { name: 'Retry Artist image' })
+                .click();
+            assert.equal((await retried).status(), 503);
+            await failure.waitFor();
             // CC0 and public-domain captions show only the parts there are.
             for (const [id, image, caption] of [
                 [

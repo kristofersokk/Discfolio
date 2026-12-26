@@ -308,6 +308,198 @@ test('a Wikidata identity linked to the artist can identify its Commons image', 
     }
 });
 
+test('a failing Commons is an error, while a file it does not have is a missing image', async () => {
+    const provider = providerResponses('Photographer');
+    for (const host of ['commons.wikimedia.org', 'upload.wikimedia.org']) {
+        for (const status of [429, 503, 404]) {
+            mock.method(
+                globalThis,
+                'fetch',
+                async (input: string | URL | Request) =>
+                    new URL(String(input)).hostname === host
+                        ? new Response(null, { status })
+                        : provider(input),
+            );
+            try {
+                if (status === 404)
+                    assert.equal(await loadVerifiedArtistImage(artistId), null);
+                else
+                    await assert.rejects(
+                        loadVerifiedArtistImage(artistId),
+                        /Artist image could not be loaded/u,
+                    );
+            } finally {
+                mock.restoreAll();
+            }
+        }
+    }
+});
+
+test('a failing Wikidata is an error unless another source has the image', async () => {
+    const provider = providerResponses('Photographer');
+    for (const withImage of [false, true]) {
+        mock.method(
+            globalThis,
+            'fetch',
+            async (input: string | URL | Request) => {
+                const { hostname } = new URL(String(input));
+                if (hostname === 'www.wikidata.org')
+                    return new Response(null, { status: 503 });
+                if (hostname !== 'musicbrainz.org') return provider(input);
+                const relation = (type: string, resource: string) => ({
+                    type,
+                    'target-type': 'url',
+                    url: { resource },
+                });
+                return Response.json({
+                    id: artistId,
+                    relations: [
+                        relation(
+                            'wikidata',
+                            'https://www.wikidata.org/wiki/Q42',
+                        ),
+                        ...(withImage
+                            ? [
+                                  relation(
+                                      'image',
+                                      'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                                  ),
+                              ]
+                            : []),
+                    ],
+                });
+            },
+        );
+        try {
+            if (withImage)
+                assert.equal(
+                    (await loadVerifiedArtistImage(artistId))?.credit,
+                    'Photographer',
+                );
+            else
+                await assert.rejects(
+                    loadVerifiedArtistImage(artistId),
+                    /Artist image could not be loaded/u,
+                );
+        } finally {
+            mock.restoreAll();
+        }
+    }
+});
+
+/**
+ * Loads the image of an Artist whose first source, Wikidata or a file at
+ * Commons, is answered by `answer`, with a working second source or without.
+ */
+async function loadWithFirstSource(
+    first: 'wikidata' | 'commons' | 'file',
+    answer: () => Response,
+    withSecond: boolean,
+) {
+    const provider = providerResponses('Photographer');
+    const relation = (type: string, resource: string) => ({
+        type,
+        'target-type': 'url',
+        url: { resource },
+    });
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        if (url.hostname === 'musicbrainz.org')
+            return Response.json({
+                id: artistId,
+                relations: [
+                    first === 'wikidata'
+                        ? relation(
+                              'wikidata',
+                              'https://www.wikidata.org/wiki/Q42',
+                          )
+                        : relation(
+                              'image',
+                              'https://commons.wikimedia.org/wiki/File:First.png',
+                          ),
+                    ...(withSecond
+                        ? [
+                              relation(
+                                  'image',
+                                  'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                              ),
+                          ]
+                        : []),
+                ],
+            });
+        if (url.hostname === 'www.wikidata.org') return answer();
+        if (url.pathname === '/first.png') return answer();
+        if (url.searchParams.get('titles') !== 'File:First.png')
+            return provider(input);
+        if (first === 'commons') return answer();
+        const body = await (await provider(input)).text();
+        return new Response(
+            body
+                .replace('File:Portrait.png', 'File:First.png')
+                .replace('/portrait.png', '/first.png'),
+        );
+    });
+    try {
+        return await loadVerifiedArtistImage(artistId);
+    } finally {
+        mock.restoreAll();
+    }
+}
+
+const networkError = () => {
+    throw new TypeError('fetch failed');
+};
+/** An answer whose connection breaks while its body is read. */
+const brokenBody = () =>
+    new Response(
+        new ReadableStream({
+            start: (controller) => controller.error(new Error('terminated')),
+        }),
+        { headers: { 'Content-Type': 'image/png' } },
+    );
+/** A MediaWiki error, which is sent with status 200. */
+const mediaWikiError = (code: string) => () =>
+    Response.json({ error: { code, info: 'An error.' } });
+
+for (const [first, failure, answer] of [
+    ['wikidata', 'a network error', networkError],
+    ['wikidata', 'a broken body', brokenBody],
+    ['wikidata', 'a body that is not JSON', () => new Response('<html>')],
+    ['wikidata', 'a MediaWiki error', mediaWikiError('ratelimited')],
+    ['commons', 'a network error', networkError],
+    ['commons', 'a broken body', brokenBody],
+    ['commons', 'a body that is not JSON', () => new Response('<html>')],
+    ['commons', 'a MediaWiki error', mediaWikiError('ratelimited')],
+    ['file', 'a network error', networkError],
+    ['file', 'a broken body', brokenBody],
+] as const)
+    test(`${failure} at the first source (${first}) is an error unless another source has the image`, async () => {
+        const image = await loadWithFirstSource(first, answer, true);
+        assert.equal(
+            image?.sourceUrl,
+            'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        );
+        await assert.rejects(
+            loadWithFirstSource(first, answer, false),
+            /Artist image could not be loaded/u,
+        );
+    });
+
+test('an answer that Wikidata has no such item, or without the expected values, is a missing image', async () => {
+    for (const answer of [
+        mediaWikiError('no-such-entity'),
+        () => Response.json({ entities: { Q42: { id: 'Q42', missing: '' } } }),
+    ])
+        assert.equal(
+            await loadWithFirstSource('wikidata', answer, false),
+            null,
+        );
+    assert.equal(
+        await loadWithFirstSource('commons', () => Response.json({}), false),
+        null,
+    );
+});
+
 /** Creates the app's database in a configuration directory. */
 async function createDatabase(directory: string) {
     const orm = await MikroORM.init(createDatabaseConfig(directory));

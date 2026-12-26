@@ -135,14 +135,16 @@ function escapeHtml(text) {
 
 /**
  * The relationships the mock MusicBrainz gives an Artist: a link to Wikidata
- * when the Artist's image is downloaded, and none otherwise.
+ * when the Artist's image is downloaded or meant to fail, and none otherwise.
  *
  * @param {string} dir
  * @param {string} artistId
+ * @param {{ failingArtistId?: string }} [options] The Artist whose image
+ * fails to load, as `artistImageResponse` takes it.
  */
-export function artistRelations(dir, artistId) {
+export function artistRelations(dir, artistId, { failingArtistId } = {}) {
     const id = artistId.toLowerCase();
-    if (!storedArtistImage(dir, id)) return [];
+    if (id !== failingArtistId && !storedArtistImage(dir, id)) return [];
     return [
         {
             type: 'wikidata',
@@ -221,9 +223,11 @@ function commonsImageInfo(dir, title, origin) {
  *
  * @param {string} dir
  * @param {URL} url The whole request URL; image links use its origin.
+ * @param {{ failingArtistId?: string }} [options] The Artist whose Wikidata
+ * item is answered with a 503, to show an Artist image that failed to load.
  * @returns {{ status: number, contentType?: string, body?: Buffer | string } | undefined}
  */
-export function artistImageResponse(dir, url) {
+export function artistImageResponse(dir, url, { failingArtistId } = {}) {
     if (!/^\/(?:wikidata|commons)\//u.test(url.pathname)) return undefined;
     const file = new RegExp(`^/commons/files/(${idPattern})$`, 'u').exec(
         url.pathname,
@@ -238,9 +242,12 @@ export function artistImageResponse(dir, url) {
         };
     }
     let value = null;
-    if (url.pathname === '/wikidata/w/api.php')
-        value = wikidataEntities(dir, url.searchParams.get('ids') ?? '');
-    else if (url.pathname === '/commons/w/api.php')
+    if (url.pathname === '/wikidata/w/api.php') {
+        const item = url.searchParams.get('ids') ?? '';
+        if (failingArtistId && item === wikidataItem(failingArtistId))
+            return { status: 503 };
+        value = wikidataEntities(dir, item);
+    } else if (url.pathname === '/commons/w/api.php')
         value = commonsImageInfo(
             dir,
             url.searchParams.get('titles') ?? '',

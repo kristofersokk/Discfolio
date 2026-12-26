@@ -8,38 +8,6 @@ export const dynamic = 'force-dynamic';
 const revisionSchema = z.string().regex(/^[0-9a-f]{64}$/iu);
 const noCache = { 'Cache-Control': 'no-store' };
 
-/**
- * Release covers are not stored on the server, so the image a redirect was
- * hashed from is kept briefly for the hashed request that follows it. Each
- * is used once, so Cover Art Archive is asked once per cover view.
- */
-const redirected = new Map<
-    string,
-    { revision: string; artwork: Artwork; until: number }
->();
-const REDIRECTED_MS = 60_000;
-const REDIRECTED_LIMIT = 200;
-
-function remember(id: string, revision: string, artwork: Artwork) {
-    const now = Date.now();
-    for (const [key, entry] of redirected)
-        if (entry.until <= now) redirected.delete(key);
-    redirected.delete(id);
-    redirected.set(id, { revision, artwork, until: now + REDIRECTED_MS });
-    const oldest = redirected.keys().next().value;
-    if (redirected.size > REDIRECTED_LIMIT && oldest !== undefined)
-        redirected.delete(oldest);
-}
-
-function takeRedirected(id: string, revision: string | undefined) {
-    const entry = redirected.get(id);
-    if (!entry || !revision) return null;
-    redirected.delete(id);
-    return entry.until > Date.now() && entry.revision === revision.toLowerCase()
-        ? entry.artwork
-        : null;
-}
-
 function imageResponse(artwork: Artwork): Response {
     return new Response(Buffer.from(artwork.data, 'base64'), {
         headers: {
@@ -72,10 +40,7 @@ export async function GET(
         );
 
     try {
-        const kept = takeRedirected(id.data, requested.data);
-        if (kept) return imageResponse(kept);
         const result = await exactReleaseArtwork(id.data);
-        if (result.status !== 'found') redirected.delete(id.data);
         if (result.status === 'missing')
             return new Response(null, { status: 404, headers: noCache });
         if (result.status !== 'found')
@@ -86,7 +51,7 @@ export async function GET(
         const revision = imageRevision(result.artwork.data);
         if (requested.data?.toLowerCase() === revision)
             return imageResponse(result.artwork);
-        remember(id.data, revision, result.artwork);
+        // No hash, or a stale one: send the browser to the current one.
         return redirectToRevision(url, revision);
     } catch (error) {
         console.error('Release artwork request failed:', error);

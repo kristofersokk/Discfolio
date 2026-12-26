@@ -39,6 +39,7 @@ async function withDatabase(
         credit: string | null;
         licenseUrl: string | null;
     } = image,
+    catalogStatus = 404,
 ) {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
     const saved = {
@@ -46,7 +47,7 @@ async function withDatabase(
         catalog: process.env.DISCFOLIO_MUSICBRAINZ_URL,
     };
     const server = createServer((_request, response) =>
-        response.writeHead(404).end(),
+        response.writeHead(catalogStatus).end(),
     );
     try {
         server.listen(0, '127.0.0.1');
@@ -216,4 +217,20 @@ test('a failed artist portrait lookup is not cached', async () => {
         assert.equal(response.status, 503);
         assert.equal(response.headers.get('Cache-Control'), 'no-store');
     });
+});
+
+test('an Artist image whose service cannot be reached is a failure, not a missing image', async () => {
+    await withDatabase(
+        true,
+        async (GET) => {
+            const response = await GET(
+                new Request(`http://localhost/api/artists/${otherId}/image`),
+                context(otherId),
+            );
+            assert.equal(response.status, 503);
+            assert.equal(response.headers.get('Cache-Control'), 'no-store');
+        },
+        image,
+        500,
+    );
 });

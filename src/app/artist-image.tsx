@@ -3,8 +3,14 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { ArtistPortrait } from './artist-portrait';
+import { Button } from '@/components/atoms/button';
+import { MissingImage } from '@/components/atoms/missing-image';
 import { Skeleton } from '@/components/atoms/skeleton';
-import { imageCache, type CachedImage } from '@/lib/image-cache';
+import {
+    imageCache,
+    type CachedImage,
+    type ImageCredit,
+} from '@/lib/image-cache';
 
 const creditSchema = z.object({
     credit: z.string().nullable(),
@@ -16,93 +22,146 @@ const creditSchema = z.object({
     sourceUrl: z.url().startsWith('https://commons.wikimedia.org/wiki/File:'),
 });
 
-function portraitOf(entry: CachedImage | null) {
-    return entry?.url && entry.credit
-        ? { url: entry.url, credit: entry.credit }
-        : null;
+type ReadyImage = CachedImage & { url: string; credit: ImageCredit };
+
+type ArtistImageState =
+    | { status: 'loading' }
+    | { status: 'missing' }
+    | { status: 'failed' }
+    | { status: 'ready'; image: ReadyImage };
+
+function isReady(entry: CachedImage | undefined): entry is ReadyImage {
+    return Boolean(entry?.url && entry.credit);
 }
 
-async function fetchPortrait(
+function cachedState(key: string): ArtistImageState | null {
+    const cached = imageCache.get(key);
+    return isReady(cached) ? { status: 'ready', image: cached } : null;
+}
+
+/** The Artist's image, or null when it has none. Throws when it failed to load. */
+async function fetchArtistImage(
     source: string,
     signal: AbortSignal,
-): Promise<CachedImage | null> {
+): Promise<ReadyImage | null> {
     const response = await fetch(source, { signal });
-    if (!response.ok) return null;
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error('Artist image request failed.');
     if (!(response.headers.get('content-type') ?? '').startsWith('image/'))
-        return null;
-    const credit = creditSchema.safeParse(
+        throw new Error('Artist image response was not an image.');
+    const credit = creditSchema.parse(
         JSON.parse(
             decodeURIComponent(
                 response.headers.get('X-Artist-Image-Credit') ?? '',
             ),
         ),
     );
-    if (!credit.success) return null;
     return {
         source,
         revision: 0,
         url: URL.createObjectURL(await response.blob()),
         error: null,
-        credit: credit.data,
+        credit,
     };
 }
 
 export function ArtistImage({ id, name }: { id: string; name: string }) {
     const source = `/api/artists/${encodeURIComponent(id)}/image`;
     const key = `${source}\u0000portrait`;
+    const [attempt, setAttempt] = useState(0);
     // Remember which Artist the image belongs to, so a previous Artist's image
-    // is never shown while the next one loads. `null` is a missing image.
+    // is never shown while the next one loads.
     const [loaded, setLoaded] = useState<{
         key: string;
-        entry: CachedImage | null;
+        state: ArtistImageState;
     } | null>(null);
-    const cached = imageCache.get(key);
-    const entry: CachedImage | null | undefined = cached?.url
-        ? cached
-        : loaded?.key === key
-          ? loaded.entry
-          : undefined;
+    const state: ArtistImageState =
+        cachedState(key) ??
+        (loaded?.key === key ? loaded.state : { status: 'loading' });
+    const shown = state.status === 'ready' ? state.image : null;
     useEffect(() => {
-        if (imageCache.get(key)) return;
+        if (cachedState(key)) return;
         const controller = new AbortController();
-        void fetchPortrait(source, controller.signal)
-            .catch(() => null)
-            .then((result) => {
+        void (async () => {
+            try {
+                const image = await fetchArtistImage(source, controller.signal);
                 if (controller.signal.aborted) {
-                    if (result?.url) URL.revokeObjectURL(result.url);
+                    if (image) URL.revokeObjectURL(image.url);
                     return;
                 }
+                if (!image) {
+                    setLoaded({ key, state: { status: 'missing' } });
+                    return;
+                }
+                // Another component may have cached this key meanwhile; both
+                // then show the same image.
+                const cached = imageCache.add(key, image);
                 setLoaded({
                     key,
-                    entry: result ? imageCache.add(key, result) : null,
+                    state: {
+                        status: 'ready',
+                        image: isReady(cached) ? cached : image,
+                    },
                 });
-            });
+            } catch {
+                if (!controller.signal.aborted)
+                    setLoaded({ key, state: { status: 'failed' } });
+            }
+        })();
         return () => controller.abort();
-    }, [key, source]);
+    }, [attempt, key, source]);
     useEffect(() => {
-        if (!entry?.url) return;
-        imageCache.retain(key, entry);
-        return () => imageCache.release(key, entry);
-    }, [key, entry]);
-    if (entry === undefined)
+        if (!shown) return;
+        imageCache.retain(key, shown);
+        return () => imageCache.release(key, shown);
+    }, [key, shown]);
+    if (state.status === 'ready')
         return (
-            <div className='artist-portrait-loading' aria-busy='true'>
-                <p className='sr-only' role='status'>
-                    Loading Artist image...
-                </p>
-                <Skeleton className='artist-portrait-skeleton' />
+            <ArtistPortrait
+                key={key}
+                name={name}
+                image={state.image}
+                onError={() => {
+                    // An image that cannot be decoded is not kept, so Retry
+                    // fetches it again.
+                    imageCache.forget(key, state.image);
+                    setLoaded({ key, state: { status: 'failed' } });
+                }}
+            />
+        );
+    if (state.status === 'missing')
+        return (
+            <MissingImage
+                kind='artist'
+                className='artist-portrait-placeholder'
+            />
+        );
+    if (state.status === 'failed')
+        return (
+            <div
+                className='artist-portrait-error'
+                role='group'
+                aria-label={`${name} Artist image`}
+            >
+                <span role='status'>Artist image could not be loaded.</span>
+                <Button
+                    variant='outline'
+                    type='button'
+                    onClick={() => {
+                        setLoaded(null);
+                        setAttempt((current) => current + 1);
+                    }}
+                >
+                    Retry Artist image
+                </Button>
             </div>
         );
     return (
-        <ArtistPortrait
-            key={key}
-            name={name}
-            image={portraitOf(entry)}
-            onError={() => {
-                // A portrait that cannot be decoded is fetched again next time.
-                if (entry) imageCache.forget(key, entry);
-                setLoaded({ key, entry: null });
-            }}
-        />
+        <div className='artist-portrait-loading' aria-busy='true'>
+            <p className='sr-only' role='status'>
+                Loading Artist image...
+            </p>
+            <Skeleton className='artist-portrait-skeleton' />
+        </div>
     );
 }
