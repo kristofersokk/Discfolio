@@ -1,6 +1,6 @@
 # 28: Check levels
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
