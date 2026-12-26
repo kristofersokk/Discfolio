@@ -1,16 +1,31 @@
 // Usage: npm run worktree:clean -- <name> [--discard]
-// Stops the processes running from `.claude/worktrees/<name>` (such as a demo
-// an agent left running), removes the worktree and deletes its branch when
-// that is merged. "Merged" means an ancestor of `main` or of any other local
+// Stops the demo recorded in `.claude/worktrees/<name>` and the processes
+// running from it, removes the worktree and deletes its branch when that is
+// merged. A folder that something still holds is retried for a while; when that
+// is not enough, a rerun finishes the rest, branch included. "Merged" means an ancestor of `main` or of any other local
 // `integration/*` branch, because `git branch -d` only checks the current
 // branch and calls work merged into an integration branch "not fully merged".
 // A worktree with uncommitted or untracked files is kept, with the files
 // named, unless `--discard` is given. The current process and its ancestors
 // (the shell, the agent session, an editor hosting it) are never stopped.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readlinkSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    readlinkSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { readRecord, stopDemo as stopRecordedDemo } from './demo-record.mjs';
+
+const retryDelayMs = 500;
+const retryForMs = 30_000;
+// What Windows reports while a process still holds a file or folder.
+const heldCodes = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY']);
 
 // Lowercases, unifies slashes and turns Git Bash drive paths (`/c/...`) at
 // the start or after a space, quote or `=` into `c:/...`.
@@ -115,6 +130,37 @@ export function killProcess(pid) {
     }
 }
 
+/** Deletes `folder`, trying again while something holds it. */
+async function removeHeldFolder({ folder, removeFolder, wait, log, found }) {
+    for (let waited = 0; ; waited += retryDelayMs) {
+        try {
+            removeFolder(folder);
+            return;
+        } catch (error) {
+            if (!heldCodes.has(error?.code)) throw error;
+            if (waited >= retryForMs) {
+                const processes = found();
+                throw new Error(
+                    `Could not remove ${folder} after ${retryForMs / 1000} seconds of retries: ${error.message}\n` +
+                        (processes.length > 0
+                            ? `Processes found for this worktree:\n${processes
+                                  .map((p) => `  ${p.pid}: ${p.commandLine}`)
+                                  .join('\n')}\n`
+                            : 'No process names this worktree in its command line.\n') +
+                        'A process started with relative paths, or a shell whose working folder is the worktree, may hold the folder. ' +
+                        'Stop it and run the command again to finish, branch included.',
+                    { cause: error },
+                );
+            }
+            if (waited === 0)
+                log(
+                    `${folder} is held (${error.code}); retrying for up to ${retryForMs / 1000} seconds`,
+                );
+            await wait(retryDelayMs);
+        }
+    }
+}
+
 /**
  * @param {{
  *   repo: string,
@@ -122,17 +168,23 @@ export function killProcess(pid) {
  *   discard?: boolean,
  *   listProcesses?: () => { pid: number, commandLine?: string, cwd?: string }[],
  *   kill?: (pid: number) => void,
+ *   stopDemo?: (folder: string) => Promise<boolean>,
+ *   removeFolder?: (folder: string) => void,
+ *   wait?: (ms: number) => Promise<unknown>,
  *   git: (args: string[]) => string,
  *   log?: (message: string) => void,
  * }} options `repo` is the main folder; `discard` removes a worktree with
  *   uncommitted or untracked files instead of stopping.
  */
-export function cleanWorktree({
+export async function cleanWorktree({
     repo,
     name,
     discard = false,
     listProcesses: list = listProcesses,
     kill = killProcess,
+    stopDemo = stopRecordedDemo,
+    removeFolder = (path) => rmSync(path, { recursive: true, force: true }),
+    wait = sleep,
     git,
     log = () => {},
 }) {
@@ -143,14 +195,34 @@ export function cleanWorktree({
     const normalizedFolder = normalize(folder);
     let branch;
     let registered = false;
+    const checkedOut = new Set();
     for (const block of git(['worktree', 'list', '--porcelain']).split(
         /\r?\n\r?\n/u,
     )) {
         const path = /^worktree (.+)$/mu.exec(block)?.[1];
+        const checkedOutBranch = /^branch refs\/heads\/(.+)$/mu.exec(
+            block,
+        )?.[1];
         if (path && normalize(path) === normalizedFolder) {
             registered = true;
-            branch = /^branch refs\/heads\/(.+)$/mu.exec(block)?.[1];
-        }
+            branch = checkedOutBranch;
+        } else if (checkedOutBranch) checkedOut.add(checkedOutBranch);
+    }
+
+    // Git can drop the worktree and still leave its folder, and then no longer
+    // knows the branch, so it is noted here until the cleanup is finished.
+    const branchNote = join(
+        resolve(repo, git(['rev-parse', '--git-common-dir']).trim()),
+        'worktree-clean',
+        name,
+    );
+    if (!registered && existsSync(branchNote)) {
+        const noted = readFileSync(branchNote, 'utf8').trim();
+        if (git(['branch', '--list', noted]).trim()) branch = noted;
+    } else if (!registered && existsSync(folder)) {
+        log(
+            `Git no longer lists ${folder} and its branch was not noted; delete the branch by hand if it is merged`,
+        );
     }
 
     if (registered && !discard && existsSync(folder)) {
@@ -163,6 +235,8 @@ export function cleanWorktree({
                     `(rerun with --discard to throw them away):\n${dirty.join('\n')}`,
             );
     }
+
+    if (readRecord(folder)) await stopDemo(folder);
 
     const stopped = [];
     for (const p of matchProcesses(list(), folder)) {
@@ -178,6 +252,10 @@ export function cleanWorktree({
 
     let usedFallback = false;
     if (registered) {
+        if (branch) {
+            mkdirSync(dirname(branchNote), { recursive: true });
+            writeFileSync(branchNote, `${branch}\n`);
+        } else rmSync(branchNote, { force: true });
         try {
             git([
                 'worktree',
@@ -186,10 +264,18 @@ export function cleanWorktree({
                 folder,
             ]);
         } catch (error) {
-            // On Windows this can fail with "Invalid argument" with nothing
-            // holding the folder; deleting it ourselves works. Any other
-            // failure (a locked worktree, say) stops here.
-            if (!/Invalid argument/u.test(String(error.message))) throw error;
+            // On Windows this can fail to delete the folder, often with
+            // "Invalid argument" and nothing holding it; deleting it
+            // ourselves works. Any other failure (a locked worktree, say)
+            // stops here, with the worktree still listed.
+            if (
+                !/Invalid argument|failed to delete/u.test(
+                    String(error.message),
+                )
+            ) {
+                rmSync(branchNote, { force: true });
+                throw error;
+            }
             usedFallback = true;
             log(`git worktree remove failed (${error.message.trim()})`);
         }
@@ -197,17 +283,20 @@ export function cleanWorktree({
     // Also deletes a leftover folder git no longer lists as a worktree.
     if (existsSync(folder)) {
         usedFallback = true;
-        rmSync(folder, {
-            recursive: true,
-            force: true,
-            maxRetries: 5,
-            retryDelay: 300,
+        await removeHeldFolder({
+            folder,
+            removeFolder,
+            wait,
+            log,
+            found: () => matchProcesses(list(), folder),
         });
     }
     git(['worktree', 'prune']);
 
     let branchDeleted = false;
-    if (branch) {
+    if (branch && checkedOut.has(branch)) {
+        log(`kept branch ${branch}: checked out in another worktree`);
+    } else if (branch) {
         const refs = [
             'main',
             ...git([
@@ -233,10 +322,11 @@ export function cleanWorktree({
             log(`kept branch ${branch}: not merged into main or integration/*`);
         }
     }
+    rmSync(branchNote, { force: true });
     return { folder, branch, stopped, usedFallback, branchDeleted };
 }
 
-function main() {
+async function main() {
     const args = process.argv.slice(2);
     const discard = args.includes('--discard');
     const names = args.filter((a) => a !== '--discard');
@@ -255,7 +345,7 @@ function main() {
     const common = run(process.cwd())(['rev-parse', '--git-common-dir']).trim();
     const repo = dirname(resolve(process.cwd(), common));
     try {
-        const report = cleanWorktree({
+        const report = await cleanWorktree({
             repo,
             name,
             discard,
@@ -274,4 +364,4 @@ function main() {
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

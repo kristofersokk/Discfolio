@@ -418,12 +418,17 @@ test(
                 '0s',
                 'dialog backdrop should transition',
             );
+            // Found and read in one step, started before the click: the closing
+            // dialog can be gone before a second step reads it.
+            const exitDuration = page.waitForFunction(() => {
+                const closing = document.querySelector(
+                    '.format-dialog[data-ending-style]',
+                );
+                return closing && getComputedStyle(closing).transitionDuration;
+            });
             await dialog.getByRole('button', { name: 'Close' }).click();
-            await page.locator('.format-dialog[data-ending-style]').waitFor();
             assert.notEqual(
-                await dialog.evaluate(
-                    (element) => getComputedStyle(element).transitionDuration,
-                ),
+                await (await exitDuration).jsonValue(),
                 '0s',
                 'dialog exit should transition',
             );

@@ -66,14 +66,16 @@ unless the user says otherwise.
   subagents.
 - After each merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
-  merged. It stops processes whose command line or
-  working folder is inside the worktree (never itself or its ancestors),
-  removes the worktree (deleting the folder itself when `git worktree remove`
-  fails with "Invalid argument", as it can on Windows), prunes it and deletes
+  merged. It stops the demo in the worktree's `.scratch/demo.json` record and
+  processes whose command line or working folder is inside the worktree (never
+  itself or its ancestors), removes the worktree (deleting the folder itself
+  when `git worktree remove` cannot, and retrying for 30 seconds while
+  something holds it), prunes it and deletes
   its branch when merged: an ancestor of `main` or of another local
   `integration/*` branch. A worktree with uncommitted or untracked files is
-  kept and the files are named; `--discard` throws them away. On Windows a
-  demo started with relative paths is not found yet (see 25/07).
+  kept and the files are named; `--discard` throws them away. When a
+  hold outlasts the retries, it fails and names what may cause it; stop that
+  and run the command again, which finishes the rest, branch included.
 
 ## Design rounds
 
