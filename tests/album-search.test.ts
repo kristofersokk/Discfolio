@@ -314,13 +314,17 @@ test('album search uses MusicBrainz safely and handles paging, eligibility, and 
         busyResponses = 1;
         retryAfter = '60';
         const limited = await GET(
-            new Request('http://localhost/api/albums/search?q=radio&refresh=1'),
+            new Request(
+                'http://localhost/api/albums/search?q=unsaved&refresh=1',
+            ),
         );
         assert.equal(limited.status, 503);
         assert.match((await limited.json()).error, /retry/i);
         const requestCount = requests.length;
         const premature = await GET(
-            new Request('http://localhost/api/albums/search?q=radio&refresh=1'),
+            new Request(
+                'http://localhost/api/albums/search?q=unsaved&refresh=1',
+            ),
         );
         assert.equal(premature.status, 503);
         assert.equal(requests.length, requestCount);
