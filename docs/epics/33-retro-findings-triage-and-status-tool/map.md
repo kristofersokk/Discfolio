@@ -15,5 +15,5 @@
 | ------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Let triage and retro write their tickets](./issues/01-let-triage-and-retro-write-their-tickets.md) | None       | resolved        |
 | [02: List issues by status](./issues/02-list-issues-by-status.md)                                       | None       | resolved        |
-| [03: Add epic rows and set blockers](./issues/03-add-epic-rows-and-set-blockers.md)                     | 02         | ready-for-agent |
+| [03: Add epic rows and set blockers](./issues/03-add-epic-rows-and-set-blockers.md)                     | 02         | claimed         |
 | [04: Record a decision when resolving a ticket](./issues/04-record-a-decision-when-resolving.md)        | 03         | ready-for-agent |

@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A row is added after the named epic with title, blockers and status, and the table stays Oxfmt-formatted.
 - [ ] Setting blockers changes only the named epic's row.

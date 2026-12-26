@@ -18,10 +18,16 @@ holds only temporary local files, such as test databases, never epics. See
   blockers and status, so that an agent can implement several specs, together
   where the blockers allow it. Keep it up to date in the same change that
   causes the update:
-    - add a row when an epic is created;
+    - add a row when an epic is created, with
+      `npm run status -- --add-epic NN --after MM --blocked-by AA,BB`, which
+      takes the title and status from the spec;
     - update the status when a spec is claimed, resolved or re-triaged, keeping
       it the same as the spec's `Status:` line;
-    - update the blockers when they change;
+    - update the blockers when they change, with
+      `npm run status -- NN --blocked-by AA,BB` (or `none`). Neither command
+      changes another epic's blockers, and an epic is not always blocked by
+      the one above it: decide each epic's blockers yourself, also those of the
+      epic after a new one;
     - list open follow-up issues and remove them once they are resolved.
 - Every issue list has a `docs/epics/<NN>-<feature-slug>/map.md` linking its
   issues and recording their order, blockers, and status. Keep the map current.

@@ -370,9 +370,9 @@ export function setStatus(root, reference, status, warn = () => {}) {
     requireValidStatus(status);
     const match = /^(\d+)(?:\/(\d+))?$/u.exec(reference);
     if (!match) throw new Error(`Expected NN or NN/MM, got "${reference}"`);
-    const { epics, mainMapPath } = loadEpics(root);
-    const epic = epics.find((item) => Number(item.number) === Number(match[1]));
-    if (!epic) throw new Error(`No epic ${match[1]} under ${root}`);
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, match[1]);
     const changed = [];
     const updateRow = (path, row, what) => {
         if (!row) {
@@ -765,4 +765,103 @@ export async function syncMaps(root) {
     }
     for (const [path, text] of writes) writeFileSync(path, text);
     return { changes, notes: [...new Set(notes)] };
+}
+
+function requireEpic({ epics, root }, number) {
+    if (!/^\d+$/u.test(number)) throw new Error(`Expected NN, got "${number}"`);
+    const epic = epics.find((item) => Number(item.number) === Number(number));
+    if (!epic) throw new Error(`No epic ${number} under ${shown(root)}`);
+    return epic;
+}
+
+// The lines of the epic map, the index of the row of `epic` and the names of
+// the columns of its table.
+function epicMapRow({ mainMapPath }, epic) {
+    refuseConflicts([mainMapPath]);
+    const row = epic.mainRow;
+    if (!row)
+        throw new Error(
+            `${shown(mainMapPath)} has no row for epic ${epic.number}`,
+        );
+    if (row.misplacedIn)
+        throw new Error(misplacedMessage(mainMapPath, row.misplacedIn));
+    const lines = read(mainMapPath).split(/\r?\n/u);
+    const table = tablesOf(lines).find((item) => item.rows.includes(row.line));
+    const columns = cellsOf(table?.header ?? '')
+        .slice(1, -1)
+        .map((name) => name.trim());
+    if (!columns.includes('Blocked by'))
+        throw new Error(
+            `${shown(mainMapPath)}: the table with epic ${epic.number} has no "Blocked by" column`,
+        );
+    return { lines, line: row.line, columns };
+}
+
+function blockersCell(loaded, epic, blockedBy) {
+    const numbers = blockedBy.map(
+        (number) => requireEpic(loaded, number).number,
+    );
+    if (numbers.includes(epic.number))
+        throw new Error(`Epic ${epic.number} cannot block itself`);
+    return [...new Set(numbers)].join(', ');
+}
+
+// Adds a row for epic `number` to the epic map, right after the row of epic
+// `after`, with the spec's title and status and the epics in `blockedBy` as its
+// blockers. Changes no other epic's blockers. Returns the files changed. Throws
+// an Error with a plain message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} number
+ * @param {{ after: string, blockedBy?: string[] }} options
+ */
+export async function addEpic(root, number, { after, blockedBy = [] }) {
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, number);
+    if (!existsSync(epic.specPath))
+        throw new Error(`${shown(epic.specPath)} does not exist`);
+    if (epic.specStatus === null)
+        throw new Error(`${shown(epic.specPath)} has no Status line`);
+    requireValidStatus(epic.specStatus);
+    if (epic.mainRow)
+        throw new Error(
+            `${shown(mainMapPath)} already has a row for epic ${epic.number}`,
+        );
+    const { lines, line, columns } = epicMapRow(
+        loaded,
+        requireEpic(loaded, after),
+    );
+    const blockers = blockersCell(loaded, epic, blockedBy);
+    const title = titleOf(epic.specPath, epic.name).replaceAll('|', '\\|');
+    const cells = columns.map((name, index) => {
+        if (index === 0)
+            return `[${epic.number}: ${title}](${epic.name}/spec.md)`;
+        if (name === 'Blocked by') return blockers;
+        return name === 'Status' ? epic.specStatus : '';
+    });
+    lines.splice(line + 1, 0, `| ${cells.join(' | ')} |`);
+    writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
+    return [mainMapPath];
+}
+
+// Sets the blockers of epic `number` in the epic map to the epics in
+// `blockedBy`, and changes no other row's. Returns the files changed. Throws an
+// Error with a plain message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} number
+ * @param {string[]} blockedBy
+ */
+export async function setBlockers(root, number, blockedBy) {
+    const loaded = loadEpics(root);
+    const { mainMapPath } = loaded;
+    const epic = requireEpic(loaded, number);
+    const { lines, line, columns } = epicMapRow(loaded, epic);
+    const cells = cellsOf(lines[line]);
+    cells[columns.indexOf('Blocked by') + 1] =
+        ` ${blockersCell(loaded, epic, blockedBy)} `;
+    lines[line] = cells.join('|');
+    writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
+    return [mainMapPath];
 }
