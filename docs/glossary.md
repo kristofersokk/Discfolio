@@ -2,7 +2,9 @@
 
 This glossary holds agreed terms for music collections and pricing.
 Use the terms consistently in conversation, documentation, and code, and
-update them as understanding evolves.
+update them as understanding evolves. It holds only music-collection terms;
+development terms, such as check levels and app tests, are defined in the
+[conventions](conventions.md) part where they apply.
 
 ## Language
 

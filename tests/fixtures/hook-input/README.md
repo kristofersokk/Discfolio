@@ -2,8 +2,8 @@
 
 JSON that Claude Code sends on stdin to the hooks in `.claude/settings.json`,
 one file per event and matcher (`<Event>.<matcher>.json`). Tests feed these to
-`scripts/attention-signal.mjs` and `scripts/branch-guard.mjs`
-(`tests/hook-input.test.ts`), and fail when a hook in the settings has no
+`scripts/attention-signal.mjs`, `scripts/branch-guard.mjs` and
+`scripts/full-check-guard.mjs` (`tests/hook-input.test.ts`), and fail when a hook in the settings has no
 fixture. Session ids, prompt ids, tool-use ids, user names and paths are
 replaced by placeholders; field names and structure are as recorded.
 
@@ -16,6 +16,12 @@ whose settings wired a recorder script to the same events and matchers:
 - `PreToolUse.PowerShell.json`
 - `SessionStart.startup.json`
 - `Stop.json`
+
+Recorded the same way (Claude Code 2.1.358), with the call's
+`run_in_background` set; `<Event>.<matcher>.background.json`:
+
+- `PreToolUse.Bash.background.json`
+- `PreToolUse.PowerShell.background.json`
 
 ## Documented, not recorded
 

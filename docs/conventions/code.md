@@ -60,7 +60,8 @@ script that reads command text must handle both agent shells; see
   `npm test` and the full check. A test that only spawns a small script, git or
   node is a normal test. `npm run apptest:check`, one of the fast checks, fails
   when an app test lacks the ending, when a file with the ending starts none of
-  these, and when a test file does not end in `.test.ts`.
+  these, when a test file does not end in `.test.ts`, and when the name of a
+  tracked file outside `tests/` makes `npm test` run it as a test.
 - `npm test` builds the app once into `.builds/test` before any test file starts,
   and app tests start a production server on that build with
   `scripts/browser-test-server.mjs`, each with its own port, config directory
@@ -78,6 +79,9 @@ script that reads command text must handle both agent shells; see
   real ones do. A test that calls the catalog in its own process imports
   `tests/support/no-request-spacing.ts` first to skip that wait, unless it
   asserts spacing, retries, timeouts or time budgets.
+- A test that compares paths passes each one through `realpathSync.native`
+  first. On Windows a shell may spell the drive `c:` or `C:`, so a comparison
+  of the paths as plain text passes or fails by how the test was started.
 - There is no coverage threshold; prefer meaningful tests over tests written
   solely to increase a percentage.
 - Test a UI ticket through browser tests that hold the app's API responses

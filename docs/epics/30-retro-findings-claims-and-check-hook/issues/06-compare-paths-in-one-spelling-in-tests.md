@@ -6,8 +6,19 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] [Code](../../../conventions/code.md)'s testing rules state the rule, the reason and `realpathSync.native`.
-- [ ] [Agent shells](../../../development.md#agent-shells) keeps the rule for hooks and scripts that read command text, and links to the testing rule.
-- [ ] The normal tests pass when started from a `c:` path and from a `C:` path; any test that does not is fixed.
+- [x] [Code](../../../conventions/code.md)'s testing rules state the rule, the reason and `realpathSync.native`.
+- [x] [Agent shells](../../../development.md#agent-shells) keeps the rule for hooks and scripts that read command text, and links to the testing rule.
+- [x] The normal tests pass when started from a `c:` path and from a `C:` path; any test that does not is fixed.
+
+## Answer
+
+The testing rules in [Code](../../../conventions/code.md#testing) say to pass
+paths through `realpathSync.native` before comparing them, and
+[Agent shells](../../../development.md#agent-shells) links there for tests.
+
+On 2026-12-26 all 344 normal tests passed with `process.cwd()` spelled `c:`
+(`npm run test:normal`) and `C:` (`npm run check:normal`), as logged in every
+test file's process, so no test needed a fix. The `c:` run was started through
+`cmd /c 'cd /d c:\...'`; PowerShell's `Set-Location` turned `c:` into `C:`.
