@@ -526,7 +526,9 @@ test(
                 const albumResults = page.getByRole('list', {
                     name: 'Album results',
                 });
-                await albumResults.getByRole('img', { name: 'Album cover missing' }).waitFor();
+                await albumResults
+                    .getByRole('img', { name: 'Album cover missing' })
+                    .waitFor();
                 await checkReflow('Album results');
                 const albumLink = albumResults.getByRole('link', {
                     name: new RegExp(`Album${longName}`),

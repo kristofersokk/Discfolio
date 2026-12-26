@@ -519,7 +519,9 @@ test(
                 .locator('article')
                 .filter({ hasText: 'Standard edition' });
             await standardCard.scrollIntoViewIfNeeded();
-            await standardCard.getByRole('img', { name: 'Album cover missing' }).waitFor();
+            await standardCard
+                .getByRole('img', { name: 'Album cover missing' })
+                .waitFor();
             cacheReady = true;
             assert.ok(continueCache);
             continueCache();
@@ -847,7 +849,9 @@ test(
                     .waitFor();
             await page.keyboard.press('Escape');
             await yearOnlyMetadata.waitFor({ state: 'hidden' });
-            await newestCard.getByRole('img', { name: 'Release cover missing' }).waitFor();
+            await newestCard
+                .getByRole('img', { name: 'Release cover missing' })
+                .waitFor();
             // While the exact cover is held, a busy Skeleton of the cover's
             // size stands in for it, announced only to screen readers.
             // Rows stay mounted across tabs, so remount this one by filtering
