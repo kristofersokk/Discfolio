@@ -6,7 +6,13 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `docs/glossary.md`'s introduction says where development terms go.
-- [ ] `docs/agents/domain.md` says the same, in one line.
+- [x] `docs/glossary.md`'s introduction says where development terms go.
+- [x] `docs/agents/domain.md` says the same, in one line.
+
+## Answer
+
+`docs/glossary.md`'s introduction and `docs/agents/domain.md` say that the glossary
+holds only music-collection terms and that development terms are defined in the
+[conventions](../../../conventions.md).

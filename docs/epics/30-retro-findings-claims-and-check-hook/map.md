@@ -11,6 +11,8 @@
 - [02](./issues/02-block-a-foreground-full-check.md): `scripts/full-check-guard.mjs`
   denies a full check that is not a background call, reading the command with
   the branch guard's `segments`.
+- [03](./issues/03-say-where-development-terms-go.md): development terms belong
+  in the conventions; the glossary and domain docs say so.
 
 ## Issue order
 
@@ -18,7 +20,7 @@
 | ----------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md) | None       | resolved        |
 | [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                     | None       | resolved        |
-| [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)          | None       | ready-for-agent |
+| [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)          | None       | resolved        |
 | [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md) | None       | ready-for-agent |
 | [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                   | None       | ready-for-agent |
 | [06: Compare paths in one spelling in tests](./issues/06-compare-paths-in-one-spelling-in-tests.md)   | None       | ready-for-agent |
