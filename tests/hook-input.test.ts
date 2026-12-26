@@ -123,6 +123,41 @@ test('attention signal reads the reason from each fixture it is wired to', () =>
     assert.equal(reasonFor(stop), 'Pick a colour');
 });
 
+test('the recorded PowerShell call, startup and /exit change alerts for their chat', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'reset-fixture-'));
+    try {
+        const run = (input: HookInput, command?: string) =>
+            runHook({
+                command,
+                raw: JSON.stringify(input),
+                env: {},
+                flag: join(dir, 'alert-mode-on'),
+            });
+        for (const name of ['SessionStart.startup', 'SessionEnd']) {
+            const reset = fixture(name);
+            const prompt = {
+                ...fixture('Notification.permission_prompt'),
+                session_id: reset.session_id,
+            };
+            const shell = {
+                ...fixture('PreToolUse.PowerShell'),
+                session_id: reset.session_id,
+            };
+            const turnOn: HookInput = structuredClone(shell);
+            turnOn.tool_input.command = 'npm run alerts -- on';
+
+            run(shell);
+            assert.equal(run(prompt), null, name);
+            run(turnOn);
+            assert.notEqual(run(prompt), null, name);
+            run(reset, '--reset');
+            assert.equal(run(prompt), null, name);
+        }
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test('a recorded /clear turns alerts off for the chat, which goes on under a new id', () => {
     const dir = mkdtempSync(join(tmpdir(), 'clear-fixture-'));
     try {

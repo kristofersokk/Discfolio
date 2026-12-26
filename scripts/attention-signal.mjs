@@ -19,9 +19,9 @@
 import { execFileSync, spawn } from 'node:child_process';
 import {
     appendFileSync,
-    existsSync,
     mkdirSync,
     readFileSync,
+    renameSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -79,6 +79,31 @@ export function logHookRun(
 }
 
 /**
+ * Runs a file operation again for up to half a second while Windows refuses it
+ * because another hook has the file open.
+ *
+ * @template T
+ * @param {() => T} operation
+ * @returns {T}
+ */
+function whileFileBusy(operation) {
+    const deadline = Date.now() + 500;
+    while (true) {
+        try {
+            return operation();
+        } catch (error) {
+            if (
+                !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) ||
+                Date.now() >= deadline
+            )
+                throw error;
+        }
+        // Hooks run synchronously, so this blocks instead of awaiting a timer.
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+}
+
+/**
  * The chats that have alert mode on: each session id with the time it was
  * added. The file has one `<time> <session id>` line for each. Lines older
  * than 7 days are removed from it, and so is the lone time that the file held
@@ -90,26 +115,51 @@ export function logHookRun(
  */
 function readSessions(flag, now) {
     const sessions = new Map();
-    if (!existsSync(flag)) return sessions;
-    const lines = readFileSync(flag, 'utf8').trim().split('\n');
-    for (const line of lines) {
+    let text;
+    try {
+        text = whileFileBusy(() => readFileSync(flag, 'utf8'));
+    } catch (error) {
+        if (error?.code === 'ENOENT') return sessions;
+        throw error;
+    }
+    let outdated = false;
+    for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
         const [time, session] = line.trim().split(' ');
         if (session && now.getTime() - Date.parse(time) <= maxAge)
             sessions.set(session, time);
+        else outdated = true;
     }
-    if (sessions.size !== lines.length) writeSessions(flag, sessions);
+    if (outdated) {
+        try {
+            writeSessions(flag, sessions);
+        } catch {
+            // The next hook run cleans up; this one still has to signal.
+        }
+    }
     return sessions;
 }
 
 /**
+ * Replaces the list in one step, so that a hook reading it at the same time
+ * finds the old list or the new one, never an empty or partly written file.
+ *
  * @param {string} flag
  * @param {Map<string, string>} sessions
  */
 function writeSessions(flag, sessions) {
-    if (!sessions.size) return rmSync(flag, { force: true });
+    if (!sessions.size)
+        return whileFileBusy(() => rmSync(flag, { force: true }));
     mkdirSync(dirname(flag), { recursive: true });
     const lines = [...sessions].map(([session, time]) => `${time} ${session}`);
-    writeFileSync(flag, `${lines.join('\n')}\n`);
+    const temporary = `${flag}.${process.pid}.tmp`;
+    try {
+        writeFileSync(temporary, `${lines.join('\n')}\n`);
+        whileFileBusy(() => renameSync(temporary, flag));
+    } catch (error) {
+        rmSync(temporary, { force: true });
+        throw error;
+    }
 }
 
 /**
@@ -292,6 +342,14 @@ export function runHook({
     let logged = true;
     try {
         const sessions = readSessions(flag, now);
+        const save = () => {
+            try {
+                writeSessions(flag, sessions);
+            } catch (error) {
+                note = `list not changed: ${error?.code ?? error}`;
+                throw error;
+            }
+        };
         flagFound = sessions.has(session);
         if (event === 'PreToolUse' && shellTools.has(input.tool_name)) {
             const commands = alertCommands(
@@ -312,9 +370,9 @@ export function runHook({
                     note = `turned ${wanted}`;
                 }
             }
-            if (logged) writeSessions(flag, sessions);
+            if (logged) save();
         } else if (command === '--reset') {
-            if (sessions.delete(session)) writeSessions(flag, sessions);
+            if (sessions.delete(session)) save();
             note = `reset source=${input.source ?? input.reason ?? 'unknown'}`;
         } else if (env.CLAUDE_ATTENTION_SIGNAL === 'off') {
             note = 'disabled-by-env';

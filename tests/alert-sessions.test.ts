@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
+    closeSync,
     cpSync,
     existsSync,
     mkdirSync,
     mkdtempSync,
+    openSync,
+    readdirSync,
     readFileSync,
     realpathSync,
     rmSync,
@@ -123,6 +127,70 @@ test('a flag file of the old format counts for no chat and is cleaned up', (t) =
     shell('one', 'npm run alerts -- on');
     assert.equal(signals('one'), true);
     assert.equal(signals('two'), false);
+});
+
+test('a hook run leaves an empty flag file alone', (t) => {
+    const { flag, signals } = chats(t);
+    writeFileSync(flag, '');
+    assert.equal(signals('one'), false);
+    assert.ok(existsSync(flag));
+});
+
+test('a change never empties the list under a hook that is reading it', (t) => {
+    const { flag, log, shell, signals } = chats(t);
+    shell('one', 'npm run alerts -- on');
+    const before = readFileSync(flag, 'utf8');
+    const reader = openSync(flag, 'r');
+    try {
+        // Windows refuses to replace a file that is open, so there the change
+        // gives up in the end.
+        if (process.platform === 'win32') {
+            assert.throws(() => shell('two', 'npm run alerts -- on'));
+            assert.match(readFileSync(log, 'utf8'), /list not changed: EPERM/);
+        } else shell('two', 'npm run alerts -- on');
+        assert.equal(readFileSync(reader, 'utf8'), before);
+    } finally {
+        closeSync(reader);
+    }
+    assert.deepEqual(readdirSync(join(flag, '..')).sort(), [
+        'alert-hook.log',
+        'alert-mode-on',
+    ]);
+    assert.equal(signals('one'), true);
+});
+
+test('a hook that cannot drop an old chat from the list still signals', (t) => {
+    const { flag, shell, signals } = chats(t);
+    shell('old', 'npm run alerts -- on');
+    shell('new', 'npm run alerts -- on', 'Bash', daysLater(1));
+    const reader = openSync(flag, 'r');
+    try {
+        assert.equal(signals('new', daysLater(7.1)), true);
+    } finally {
+        closeSync(reader);
+    }
+});
+
+test('a change waits for another program that has the list open briefly', async (t) => {
+    const { flag, shell, signals } = chats(t);
+    shell('one', 'npm run alerts -- on');
+    const reader = spawn(
+        process.execPath,
+        [
+            '-e',
+            `require('node:fs').openSync(process.argv[1], 'r');
+console.log('open');
+setTimeout(() => {}, 100);`,
+            flag,
+        ],
+        { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+    );
+    const exited = once(reader, 'exit');
+    await once(reader.stdout, 'data');
+    shell('two', 'npm run alerts -- on');
+    assert.equal(signals('one'), true);
+    assert.equal(signals('two'), true);
+    await exited;
 });
 
 test('alerts commands are read in the syntax of either shell', (t) => {

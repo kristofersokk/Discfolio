@@ -28,7 +28,7 @@
 - **Resets.** SessionStart `startup|clear` and SessionEnd (every reason) run `--reset`, which removes only their own `session_id`. A chat that ended and is resumed has to turn alerts on again.
 - **Old flag file.** Its lone time names no chat, so it counts for none and the next hook run removes it. A chat with alerts on when this lands has to turn them on again.
 - **Log.** Each line has `session=<id>`. A Bash or PowerShell call without an alerts command logs nothing, since those would push the useful lines out of the log.
-- **Known limit.** The list is read and written without a lock, so two chats that change it in the same instant could lose one change.
+- **Known limit.** The list is read and written without a lock, so when two chats change it in the same instant, or one changes it while another hook run drops an old entry, one change can be lost. A run that only reads never loses anything: the list is replaced in one step, so a reader finds the old or the new one (fixed in the [review](../spec.md#review-2026-12-26)).
 
 Tests seen failing first, in `tests/alert-sessions.test.ts` unless noted:
 

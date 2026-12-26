@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+    closeSync,
+    existsSync,
+    mkdirSync,
+    openSync,
+    readFileSync,
+} from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -176,21 +182,44 @@ function demoLog() {
 }
 
 /**
+ * Whether the log belongs to a demo that another `shot` started. On Windows the
+ * `cmd` that writes a demo's log keeps others from writing to it, so a second
+ * shot's `cmd` ends without starting its demo. Elsewhere nothing is locked, and
+ * the second demo itself runs.
+ */
+function logInUse(log) {
+    if (process.platform !== 'win32' || !log) return false;
+    try {
+        closeSync(openSync(log, 'r+'));
+        return false;
+    } catch (error) {
+        return ['EBUSY', 'EPERM', 'EACCES'].includes(error?.code);
+    }
+}
+
+/**
  * Waits for the demo's URL. Process `pid` runs until the demo ends; `log` has
  * the demo's output if `shot` started it.
  */
 async function waitForReady(pid, log) {
     const deadline = Date.now() + 180_000;
+    // A demo records itself within seconds of its start.
+    const recordDeadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
         const alive = pidAlive(pid);
         const record = readRecord();
         if (record?.url) return record.url;
         if (!alive) {
             // A demo ends at once when another one was started just before it.
-            if (!record || record.pid === pid || !pidAlive(record.pid))
+            if (record && record.pid !== pid && pidAlive(record.pid)) {
+                console.log(
+                    'Another demo is already starting; waiting for it...',
+                );
+                return waitForReady(record.pid);
+            }
+            // That one may not have recorded itself yet.
+            if (Date.now() >= recordDeadline || !logInUse(log))
                 throw exitedEarly(pid, log);
-            console.log('Another demo is already starting; waiting for it...');
-            return waitForReady(record.pid);
         }
         await new Promise((resolve) => setTimeout(resolve, 500));
     }

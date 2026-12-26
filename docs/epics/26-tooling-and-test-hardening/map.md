@@ -40,3 +40,4 @@
 | [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | resolved     |
 | [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | resolved     |
 | [16: Keep a leaving result card inside a narrower window](./issues/16-keep-a-leaving-card-inside-a-narrower-window.md)               | None       | needs-triage |
+| [17: Start only one demo at a time](./issues/17-start-only-one-demo-at-a-time.md)                                                    | None       | needs-triage |

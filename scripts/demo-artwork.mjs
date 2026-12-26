@@ -213,10 +213,11 @@ async function download(fetcher, item) {
  * Downloads each item's image into `dir` unless it is already there. Never
  * throws: an item that cannot be fetched counts as failed and is tried again
  * on the next run. A cover the source answers 404 for counts as missing and is
- * tried again 7 days later; `missing.json` in `dir` remembers it. Artist images come from `loadArtistImage`, the app's own
- * verified loader (licence and identity checks, MusicBrainz rate limit), and
- * are stored as its JSON. Once it throws (for example MusicBrainz is busy),
- * the remaining Artists are skipped for this run.
+ * tried again 7 days later; `missing.json` in `dir` remembers it. Artist
+ * images come from `loadArtistImage`, the app's own verified loader (licence
+ * and identity checks, MusicBrainz rate limit), and are stored as its JSON.
+ * Once it throws (for example MusicBrainz is busy), the remaining Artists are
+ * skipped for this run.
  *
  * @param {{ dir: string, items: readonly { kind: 'release-group' | 'release' | 'artist', id: string }[], fetcher?: (url: string) => Promise<Response>, loadArtistImage?: (id: string) => Promise<import('../src/catalog/artist-image.ts').VerifiedArtistImage | null>, onProgress?: (message: string) => void, now?: () => number }} options
  */

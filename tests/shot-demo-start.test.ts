@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -143,3 +149,40 @@ copyFileSync('other-demo.json', '.scratch/demo.json');`,
         new RegExp(`already starting \\(process ${other.pid}\\) exited`, 'u'),
     );
 });
+
+test(
+    'a shot started before the first one has its demo recorded waits for that demo',
+    { skip: process.platform !== 'win32' && 'only Windows locks the log' },
+    async (context) => {
+        const { root } = checkoutWithDemo(
+            context,
+            // Records itself late, as on a busy machine, and ends when told to,
+            // or after a while, should the test fail before that.
+            `import { existsSync, writeFileSync } from 'node:fs';
+writeFileSync('demo-started', '');
+setTimeout(() => {
+    writeFileSync('.scratch/demo.json', JSON.stringify({ status: 'starting', pid: process.pid }));
+    setInterval(() => existsSync('demo-stop') && process.exit(), 50);
+}, 3000);
+setTimeout(() => process.exit(), 20_000);`,
+        );
+        const first = startShot(root);
+        await first.printed(/starting one in the background/u);
+        const deadline = Date.now() + 15_000;
+        while (!existsSync(join(root, 'demo-started'))) {
+            assert.ok(Date.now() < deadline, 'the first demo did not start');
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        const second = startShot(root);
+        try {
+            await second.printed(/already starting|still starting/u);
+        } finally {
+            writeFileSync(join(root, 'demo-stop'), '');
+            await Promise.all([first.ended, second.ended]);
+        }
+        assert.match(
+            (await second.ended).stderr,
+            /already starting \(process \d+\) exited/u,
+        );
+    },
+);
