@@ -68,8 +68,10 @@ Statuses are written by `npm run status`; `npm run status:check` (part of
   `npm run status -- NN claimed`, which sets it in the epic map and in the
   spec. Resolve it the same way (`npm run status -- NN resolved`) once it is
   implemented and every check that the [workflow conventions](../conventions/workflow.md) list
-  passes locally. When asked to implement several specs, repeat until no epic
-  is ready and unblocked.
+  passes locally. When asked to implement several specs, work on every ready
+  and unblocked epic at the same time, as
+  [Several epics at a time](../conventions/workflow.md#several-epics-at-a-time)
+  describes, and repeat until none is left.
 
 - The map is `docs/epics/<NN>-<feature-slug>/map.md`; child tickets are separate
   numbered files under its `issues/` directory. Identify a child by its epic

@@ -13,7 +13,7 @@ session are in [Always](always.md); the other parts are listed in the
 - Number epic directories in creation order, starting at `01`, and keep their
   numbers stable. Number issues separately within each epic.
 - The [epic map](../epics/map.md) lists every epic with its blockers and
-  status, so that an agent can implement several specs one after another.
+  status, so that an agent can implement several specs, together where the blockers allow it.
   Keep it up to date in the same change that causes the update:
     - add a row when an epic is created;
     - update the status when a spec is claimed, resolved or re-triaged, keeping
@@ -47,8 +47,8 @@ session are in [Always](always.md); the other parts are listed in the
   updates only, not for writing a spec or implementing it. The user invokes
   `/mattpocock-skills:to-spec`, `/mattpocock-skills:to-tickets`, and
   `/mattpocock-skills:implement-spec` when wanted, or the project skills that
-  chain them: `/plan-epic` (spec, then tickets) and `/deliver-epic` (spec,
-  tickets, then implementation).
+  chain them: `/plan-epic` (spec, then tickets), `/implement-epic`
+  (implementation of planned epics) and `/deliver-epic` (all three).
 - When any grilling session ends, such as `/mattpocock-skills:grill-with-docs`
   or `/mattpocock-skills:grilling`, follow the rule in [Always](always.md):
   do not write the epic, tell the user to run `/plan-epic` or
@@ -100,8 +100,10 @@ quality.
   demo started with relative paths is not found yet (see 25/07).
   Implementers stop every process they start (demo, dev server) before
   reporting.
-- Run implementer subagents one at a time. Start the next ticket when the
-  previous one reports, unless the user asks for parallel work.
+- Within an epic, run implementer subagents one at a time. Start the next
+  ticket when the previous one reports, unless the user asks for parallel
+  tickets. Separate epics can run together; see
+  [Several epics at a time](#several-epics-at-a-time).
 - Start a fresh subagent for each unrelated ticket, and give it pointers to
   the spec, ticket and earlier commits instead of reusing a long-running
   agent. Resume an existing agent only for quick follow-ups on the same work,
@@ -145,12 +147,13 @@ quality.
   [User flows and visual clarity](ui.md#user-flows-and-visual-clarity))
   before the fix agent builds it. Fixes with one sensible answer, such as an
   accessible name or a missing focus style, stay with the fix agent.
-- Start a fresh conversation for each new epic, and hand over through the
-  epic docs instead of a long chat history.
+- Start a fresh conversation for each implementation run, which may cover
+  several epics, and hand over through the epic docs instead of a long chat
+  history.
 - Run `/mattpocock-skills:retro` on the session at these points, and at no
   others. The agent asks the user to run it, since only the user can:
-    - after an epic is merged into `main`, before the next epic starts or the
-      conversation is cleared;
+    - after the last epic of an implementation run is merged into `main`,
+      before the conversation is cleared;
     - after a session with a surprise: a flaky or wrongly failing test, a
       wrong edit or merge, a long search for a file or fact, or an agent that
       went off course;
@@ -160,6 +163,22 @@ quality.
   [issue tracker](../agents/issue-tracker.md): one ticket per finding, or an
   epic when there are several, so every developer sees and tracks them.
   They are not kept in notes or agent memory.
+
+### Several epics at a time
+
+An agent asked to implement epics works on every ready one at the same time,
+unless the user says otherwise.
+
+- An epic starts only when every epic in its Blocked by column in the
+  [epic map](../epics/map.md) is `resolved` on `main`. When a blocker looks
+  over-cautious, ask the user instead of skipping it.
+- Each epic has its own integration branch and worktrees, and at most one
+  implementer subagent at a time.
+- Run one full check at a time across all epics: the test step is long and
+  heavy, and overlapping runs slow each other and cause false timeouts.
+- Merge epics into `main` one by one. When `main` has moved since an epic's
+  last full check, merge `main` into its integration branch and rerun the
+  full check there before merging the epic.
 
 ## Alert mode
 

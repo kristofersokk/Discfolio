@@ -15,8 +15,10 @@ status. It is the place to find the next spec to implement. Each epic's own
   is implemented and every check that the
   [conventions](../conventions.md) list passes locally, set `resolved` in both
   places.
-- An agent asked to implement several specs repeats this until no epic is
-  ready and unblocked. It stops and reports when an epic is blocked by one
+- An agent asked to implement several specs works on every ready epic at the
+  same time, as the
+  [workflow conventions](../conventions/workflow.md#several-epics-at-a-time)
+  describe, until no epic is ready and unblocked. It stops and reports when an epic is blocked by one
   that is not `resolved`, or when an epic's status is `needs-info` or
   `ready-for-human`.
 - Follow-up issues left open in a resolved epic are listed under
