@@ -31,6 +31,8 @@ holds only temporary local files, such as test databases, never epics. See
 
 ## Triaging follow-ups
 
+Find what waits for triage with `npm run status -- --list needs-triage`.
+
 Agents find work through the epic map, never through open follow-ups, so a
 follow-up's work moves into an epic when it is triaged. The triage session
 writes the ticket the user agreed to, without `/plan-epic`, and resolves the
@@ -81,6 +83,10 @@ status but `resolved` or `wontfix` counts as open there, `claimed` included.
 between files, or when a local `integration/NN-*` branch exists for an epic
 that `main`'s map does not show as `claimed` or `resolved`.
 
+- To find work by status, for example to triage, run
+  `npm run status -- --list needs-triage needs-info`: it prints the number,
+  status, title and path of every spec and ticket with one of the statuses
+  named, in epic map order.
 - To find the next spec to implement, use `docs/epics/map.md`: the first epic
   that is `ready-for-agent` with every blocker `resolved`. Claim it with
   `npm run status -- NN claimed`, as

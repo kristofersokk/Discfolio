@@ -13,10 +13,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const { findMismatches, findUnclaimedEpics, setStatus, syncMaps } =
-    (await import(
-        new URL('../scripts/epic-status.mjs', import.meta.url).href
-    )) as typeof import('../scripts/epic-status.mjs');
+const {
+    findMismatches,
+    findUnclaimedEpics,
+    listByStatus,
+    setStatus,
+    syncMaps,
+} = (await import(
+    new URL('../scripts/epic-status.mjs', import.meta.url).href
+)) as typeof import('../scripts/epic-status.mjs');
 
 function write(root: string, path: string, text: string) {
     const full = join(root, path);
@@ -301,8 +306,8 @@ test('claimed and resolved epics with integration branches pass', () => {
         });
 });
 
-// Runs `status.mjs --check` in `cwd`, without the Git variables a hook sets.
-function runCheck(cwd: string) {
+// Runs `status.mjs` in `cwd`, without the Git variables a hook sets.
+function runStatus(cwd: string, ...args: string[]) {
     const env: NodeJS.ProcessEnv = {
         ...process.env,
         GIT_CEILING_DIRECTORIES: tmpdir(),
@@ -313,12 +318,16 @@ function runCheck(cwd: string) {
     const script = fileURLToPath(
         new URL('../scripts/status.mjs', import.meta.url),
     );
-    return spawnSync(process.execPath, [script, '--check'], {
+    return spawnSync(process.execPath, [script, ...args], {
         cwd,
         env,
         encoding: 'utf8',
         windowsHide: true,
     });
+}
+
+function runCheck(cwd: string) {
+    return runStatus(cwd, '--check');
 }
 
 function git(cwd: string, ...args: string[]) {
@@ -775,5 +784,69 @@ test('follow-ups tables with different columns are kept and named', async () => 
         assert.match(notes[1] ?? '', /2 rows for 01\/02/u);
         assert.match(notes[0] ?? '', /\| Issue \| Found by \| Status \|/u);
         assert.equal(read(root, 'map.md'), main);
+    });
+});
+
+test('the list has specs and tickets of both status forms in epic map order', async () => {
+    const [first = '', second = ''] = epicTable.trimEnd().split('\n').slice(-2);
+    const main = epicTable.replace(
+        `${first}\n${second}`,
+        `${second}\n${first}`,
+    );
+    await withSync({ main: main + followUps }, async (root) => {
+        write(
+            root,
+            '01-first/issues/03-never.md',
+            '# 03: Never\n\nStatus: ready-for-agent\n',
+        );
+        const listed = listByStatus(root, [
+            'resolved',
+            'claimed',
+            'ready-for-agent',
+        ]);
+        assert.deepEqual(
+            listed.map(({ number, status, title }) => [number, status, title]),
+            [
+                ['02', 'claimed', 'Second'],
+                ['02/01', 'ready-for-agent', 'Open'],
+                ['01', 'resolved', 'First'],
+                ['01/01', 'resolved', 'Now'],
+                ['01/03', 'ready-for-agent', 'Never'],
+                ['01/10', 'claimed', 'Read a | b'],
+            ],
+        );
+        assert.equal(listed[0]?.path, join(root, '02-second/spec.md'));
+        assert.equal(
+            listed[1]?.path,
+            join(root, '02-second/issues/01-open.md'),
+        );
+    });
+});
+
+test('listing an unknown status, or none, is refused with the valid ones', () => {
+    withFixture({}, (root) => {
+        assert.throws(
+            () => listByStatus(root, ['claimed', 'done']),
+            /Unknown status "done".*needs-triage.*resolved/u,
+        );
+        assert.throws(() => listByStatus(root, []), /needs-triage.*resolved/u);
+    });
+});
+
+test('the list command prints one line per item, and nothing without a match', () => {
+    withProject('claimed', (project) => {
+        const some = runStatus(project, '--list', 'needs-triage', 'claimed');
+        assert.equal(some.status, 0, some.stderr);
+        assert.equal(
+            some.stdout,
+            `01  claimed  First  docs/epics/01-first/spec.md
+01/02  needs-triage  Later  docs/epics/01-first/issues/02-later.md
+`,
+        );
+        const none = runStatus(project, '--list', 'wontfix');
+        assert.deepEqual([none.status, none.stdout, none.stderr], [0, '', '']);
+        const unknown = runStatus(project, '--list', 'done');
+        assert.equal(unknown.status, 2);
+        assert.match(unknown.stderr, /Unknown status "done"/u);
     });
 });

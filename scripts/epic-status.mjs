@@ -16,6 +16,13 @@ export const validStatuses = [
     'resolved',
 ];
 
+function requireValidStatus(status) {
+    if (!validStatuses.includes(status))
+        throw new Error(
+            `Unknown status "${status}". Use one of: ${validStatuses.join(', ')}`,
+        );
+}
+
 // An issue with any other status, `claimed` included, is still open work.
 const closedStatuses = ['resolved', 'wontfix'];
 
@@ -51,6 +58,11 @@ function markdownFiles(path) {
 
 function fileStatus(path) {
     return statusLine.exec(read(path))?.[2] ?? null;
+}
+
+// The heading without its number, or `fallback` for a file without a heading.
+function titleOf(path, fallback) {
+    return /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(path))?.[1] ?? fallback;
 }
 
 function shown(path) {
@@ -262,6 +274,41 @@ export function findUnclaimedEpics(mainMap, branches) {
     return problems;
 }
 
+// The specs and tickets whose status is one of `statuses`, in the order of the
+// epic map: each spec before its tickets, and epics without a row last. Throws
+// an Error with a plain message when a status is unknown or none is given.
+/**
+ * @param {string} root
+ * @param {string[]} statuses
+ */
+export function listByStatus(root, statuses) {
+    if (statuses.length === 0)
+        throw new Error(
+            `Name the statuses to list, one or more of: ${validStatuses.join(', ')}`,
+        );
+    for (const status of statuses) requireValidStatus(status);
+    const byNumber = (a, b) => Number(a.number) - Number(b.number);
+    const mapLine = (epic) => epic.mainRow?.line ?? Number.MAX_SAFE_INTEGER;
+    const epics = loadEpics(root).epics.sort(
+        (a, b) => mapLine(a) - mapLine(b) || byNumber(a, b),
+    );
+    return epics
+        .flatMap((epic) => [
+            {
+                number: epic.number,
+                status: epic.specStatus,
+                path: epic.specPath,
+            },
+            ...epic.tickets.sort(byNumber).map((ticket) => ({
+                number: `${epic.number}/${ticket.number}`,
+                status: ticket.status,
+                path: ticket.path,
+            })),
+        ])
+        .filter((item) => statuses.includes(item.status))
+        .map((item) => ({ ...item, title: titleOf(item.path, item.number) }));
+}
+
 // Replaces the status in table row `lineIndex`, keeping the column width. When
 // the new status is wider than its column, widens the column in the whole table.
 function setRowStatus(lines, lineIndex, status) {
@@ -320,10 +367,7 @@ function removeRow(lines, lineIndex) {
 // Throws an Error with a plain message when the input is wrong.
 /** @param {(message: string) => void} [warn] */
 export function setStatus(root, reference, status, warn = () => {}) {
-    if (!validStatuses.includes(status))
-        throw new Error(
-            `Unknown status "${status}". Use one of: ${validStatuses.join(', ')}`,
-        );
+    requireValidStatus(status);
     const match = /^(\d+)(?:\/(\d+))?$/u.exec(reference);
     if (!match) throw new Error(`Expected NN or NN/MM, got "${reference}"`);
     const { epics, mainMapPath } = loadEpics(root);
@@ -459,8 +503,7 @@ function refuseConflicts(paths) {
 
 // `columns` is the number of columns of the table that gets the row.
 function newFollowUpRow(root, item, columns) {
-    const heading = /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(item.path))?.[1];
-    const title = (heading ?? item.name).replaceAll('|', '\\|');
+    const title = titleOf(item.path, item.name).replaceAll('|', '\\|');
     const target = relative(root, item.path).replaceAll('\\', '/');
     const between = '  |'.repeat(Math.max(columns - 2, 0));
     return `| [${item.name}: ${title}](${target}) |${between} ${item.status} |`;

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Specs and tickets in both status forms are listed; nothing else is.
 - [ ] Order follows the epic map, each spec before its tickets, tickets by number.

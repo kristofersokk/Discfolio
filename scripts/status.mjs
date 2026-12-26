@@ -1,6 +1,9 @@
 // Usage:
 //   npm run status -- 12/03 resolved   set a ticket's status everywhere
 //   npm run status -- 14 claimed       set an epic's status everywhere
+//   npm run status -- --list needs-triage needs-info
+//                                      list the specs and tickets with one of
+//                                      these statuses, in epic map order
 //   npm run status -- --sync           set every map's statuses and the Open
 //                                      follow-ups table from the spec and
 //                                      ticket files, as after a map conflict
@@ -13,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import {
     findMismatches,
     findUnclaimedEpics,
+    listByStatus,
     setStatus,
     syncMaps,
     validStatuses,
@@ -50,37 +54,46 @@ function unclaimedEpics() {
     }
 }
 
-const args = process.argv.slice(2);
+const usage = `Usage: npm run status -- NN/MM <status> | NN <status> | --list <status>... | --sync | --check
+Statuses: ${validStatuses.join(', ')}`;
 
-if (args[0] === '--check') {
+function check() {
     const problems = [...findMismatches(root), ...unclaimedEpics()];
     for (const problem of problems) console.error(problem);
     if (problems.length === 0) console.log('Statuses are consistent.');
-    process.exit(problems.length === 0 ? 0 : 1);
+    else process.exitCode = 1;
 }
-if (args[0] === '--sync' && args.length === 1) {
-    try {
-        const { changes, notes } = await syncMaps(root);
-        for (const change of changes) console.log(change);
-        for (const note of notes) console.warn(`warning: ${note}`);
-        if (changes.length === 0) console.log('The maps match their files.');
-        process.exit(0);
-    } catch (error) {
-        console.error(error.message);
-        process.exit(2);
-    }
+
+async function sync() {
+    const { changes, notes } = await syncMaps(root);
+    for (const change of changes) console.log(change);
+    for (const note of notes) console.warn(`warning: ${note}`);
+    if (changes.length === 0) console.log('The maps match their files.');
 }
-if (args.length !== 2) {
-    console.error(
-        'Usage: npm run status -- NN/MM <status> | NN <status> | --sync | --check',
-    );
-    console.error(`Statuses: ${validStatuses.join(', ')}`);
-    process.exit(2);
+
+function list(statuses) {
+    for (const { number, status, title, path } of listByStatus(root, statuses))
+        console.log(
+            [number, status, title, path.replaceAll('\\', '/')].join('  '),
+        );
 }
-try {
-    for (const path of setStatus(root, args[0], args[1], console.warn))
+
+function set(reference, status) {
+    for (const path of setStatus(root, reference, status, console.warn))
         console.log(`updated ${path.replaceAll('\\', '/')}`);
+}
+
+async function run(args) {
+    if (args[0] === '--check') check();
+    else if (args[0] === '--sync' && args.length === 1) await sync();
+    else if (args[0] === '--list') list(args.slice(1));
+    else if (args.length === 2) set(args[0], args[1]);
+    else throw new Error(usage);
+}
+
+try {
+    await run(process.argv.slice(2));
 } catch (error) {
     console.error(error.message);
-    process.exit(2);
+    process.exitCode = 2;
 }
