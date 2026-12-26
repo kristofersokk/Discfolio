@@ -49,6 +49,10 @@ unless the user says otherwise.
 - Start a fresh subagent for each unrelated ticket, and give it pointers
   instead of reusing a long-running agent. Resume an existing agent only for
   quick follow-ups on the same work, such as another design round.
+- The exception is small docs tickets: one subagent takes all of an epic's
+  small, unblocked [docs-only](implementer.md#check-levels) tickets, in a row on
+  one branch. Each ticket keeps its own claim, commit and Answer, and the quick
+  check runs once at the end.
 - Use a smaller model, such as Sonnet, for routine subagent work: prototype and
   screenshot rounds, small style changes, docs edits and resolving tickets.
   Keep the most capable model for hard bugs, data and derivation logic, and
