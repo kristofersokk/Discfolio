@@ -14,11 +14,11 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                | Blocked by | Status       |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Let triage and retro write their tickets](./issues/01-let-triage-and-retro-write-their-tickets.md)                               | None       | resolved     |
-| [02: List issues by status](./issues/02-list-issues-by-status.md)                                                                     | None       | resolved     |
-| [03: Add epic rows and set blockers](./issues/03-add-epic-rows-and-set-blockers.md)                                                   | 02         | resolved     |
-| [04: Record a decision when resolving a ticket](./issues/04-record-a-decision-when-resolving.md)                                      | 03         | resolved     |
-| [05: Keep the epic map formatted when a follow-up is removed](./issues/05-keep-the-epic-map-formatted-when-a-follow-up-is-removed.md) | None       | needs-triage |
-| [06: Refuse a blocker cycle](./issues/06-refuse-a-blocker-cycle.md)                                                                   | None       | needs-triage |
+| Ticket                                                                                                                                | Blocked by | Status   |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Let triage and retro write their tickets](./issues/01-let-triage-and-retro-write-their-tickets.md)                               | None       | resolved |
+| [02: List issues by status](./issues/02-list-issues-by-status.md)                                                                     | None       | resolved |
+| [03: Add epic rows and set blockers](./issues/03-add-epic-rows-and-set-blockers.md)                                                   | 02         | resolved |
+| [04: Record a decision when resolving a ticket](./issues/04-record-a-decision-when-resolving.md)                                      | 03         | resolved |
+| [05: Keep the epic map formatted when a follow-up is removed](./issues/05-keep-the-epic-map-formatted-when-a-follow-up-is-removed.md) | None       | resolved |
+| [06: Refuse a blocker cycle](./issues/06-refuse-a-blocker-cycle.md)                                                                   | None       | resolved |

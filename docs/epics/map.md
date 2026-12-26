@@ -70,13 +70,5 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                                                           | Status       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [26/16: Keep a leaving result card inside a narrower window](26-tooling-and-test-hardening/issues/16-keep-a-leaving-card-inside-a-narrower-window.md)                           | needs-triage |
-| [26/17: Start only one demo at a time](26-tooling-and-test-hardening/issues/17-start-only-one-demo-at-a-time.md)                                                                | needs-triage |
-| [33/05: Keep the epic map formatted when a follow-up is removed](33-retro-findings-triage-and-status-tool/issues/05-keep-the-epic-map-formatted-when-a-follow-up-is-removed.md) | needs-triage |
-| [33/06: Refuse a blocker cycle](33-retro-findings-triage-and-status-tool/issues/06-refuse-a-blocker-cycle.md)                                                                   | needs-triage |
-| [34/07: Tell a file restore from a bare double dash](34-retro-findings-one-check-and-agent-conventions/issues/07-tell-a-file-restore-from-a-bare-double-dash.md)                | needs-triage |
-| [34/08: Close the older gaps of the branch guard](34-retro-findings-one-check-and-agent-conventions/issues/08-close-the-older-gaps-of-the-branch-guard.md)                      | needs-triage |
-| [34/09: Check that installed dependencies match the lockfile](34-retro-findings-one-check-and-agent-conventions/issues/09-check-that-dependencies-match-the-lockfile.md)        | needs-triage |
-| [35/08: Name the failing tests of a review fix](35-retro-findings-test-first-ci-and-conventions/issues/08-name-failing-tests-of-a-review-fix.md)                                | needs-triage |
+| Issue | Status |
+| ----- | ------ |

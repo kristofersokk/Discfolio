@@ -7,12 +7,16 @@
 
 ## Issue order
 
-| Ticket                                                                                                | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md) | None       | ready-for-agent |
-| [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md) | 01         | ready-for-agent |
-| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                   | 02         | ready-for-agent |
-| [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                         | None       | ready-for-agent |
-| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                              | None       | ready-for-agent |
-| [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                     | None       | ready-for-agent |
-| [07: Make the tdd skill optional](./issues/07-make-the-tdd-skill-optional.md)                         | None       | ready-for-agent |
+| Ticket                                                                                                                      | Blocked by | Status          |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | ready-for-agent |
+| [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | ready-for-agent |
+| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | ready-for-agent |
+| [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | ready-for-agent |
+| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | ready-for-agent |
+| [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | ready-for-agent |
+| [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | ready-for-agent |
+| [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | ready-for-agent |
+| [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | ready-for-agent |
+| [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | ready-for-agent |
+| [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | ready-for-agent |
