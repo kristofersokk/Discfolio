@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
-import { artistImageRelationships } from './musicbrainz.ts';
+import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const WIKIDATA_URL = 'https://www.wikidata.org/';
@@ -190,10 +190,16 @@ async function imageBytes(response: Response): Promise<Buffer | null> {
     return size ? Buffer.concat(chunks, size) : null;
 }
 
+/** Whether a service failed, rather than answering that it has nothing. */
+function serviceFailed(response: Response): boolean {
+    return !response.ok && response.status !== 404;
+}
+
+/** The images a Wikidata item names, or null when Wikidata failed. */
 async function wikidataImages(
     resource: string,
     artistId: string,
-): Promise<string[]> {
+): Promise<string[] | null> {
     let url: URL;
     try {
         url = new URL(resource);
@@ -229,7 +235,7 @@ async function wikidataImages(
                 'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
         },
     });
-    if (!response.ok) return [];
+    if (!response.ok) return serviceFailed(response) ? null : [];
     const parsed = z
         .object({
             entities: z.record(
@@ -268,14 +274,31 @@ async function wikidataImages(
     );
 }
 
+/**
+ * The Artist's first image with an accepted licence, or null when it has none.
+ * Throws when a service failed and no other source had an image.
+ */
 export async function loadVerifiedArtistImage(
     id: string,
 ): Promise<VerifiedArtistImage | null> {
-    const relationships = await artistImageRelationships(id);
+    let relationships;
+    try {
+        relationships = await artistImageRelationships(id);
+    } catch (error) {
+        // MusicBrainz does not have this Artist, so there is no image either.
+        if (error instanceof CatalogError && error.sourceStatus === 404)
+            return null;
+        throw error;
+    }
+    let failed = false;
     const resources: string[] = [];
     for (const relation of relationships) {
         if (relation.type === 'image') resources.push(relation.resource);
-        else resources.push(...(await wikidataImages(relation.resource, id)));
+        else {
+            const images = await wikidataImages(relation.resource, id);
+            if (images) resources.push(...images);
+            else failed = true;
+        }
     }
     for (const resource of resources) {
         const title = commonsTitle(resource);
@@ -299,7 +322,10 @@ export async function loadVerifiedArtistImage(
                     'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
             },
         });
-        if (!response.ok) continue;
+        if (!response.ok) {
+            failed ||= serviceFailed(response);
+            continue;
+        }
         const parsed = commonsResponse.safeParse(await response.json());
         if (!parsed.success) continue;
         const page = parsed.data.query.pages[0];
@@ -341,8 +367,11 @@ export async function loadVerifiedArtistImage(
             signal: AbortSignal.timeout(8000),
             redirect: 'error',
         });
+        if (!image.ok) {
+            failed ||= serviceFailed(image);
+            continue;
+        }
         if (
-            !image.ok ||
             image.headers.get('content-type')?.split(';')[0]?.trim() !==
                 info.mime ||
             Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES
@@ -359,5 +388,6 @@ export async function loadVerifiedArtistImage(
             sourceUrl: resource,
         };
     }
+    if (failed) throw new Error('Artist image could not be loaded.');
     return null;
 }

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, type Route } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
@@ -1674,6 +1674,142 @@ test(
                     );
                 } finally {
                     await loading.close();
+                }
+                const portrait = await browser.newPage();
+                try {
+                    // A failed Artist image offers Retry; a missing one keeps
+                    // the placeholder.
+                    const portraitArtistId = albumId(98);
+                    const credit = encodeURIComponent(
+                        JSON.stringify({
+                            credit: null,
+                            license: 'Public domain',
+                            licenseUrl: null,
+                            sourceUrl:
+                                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                        }),
+                    );
+                    const found = {
+                        contentType: 'image/png',
+                        headers: { 'X-Artist-Image-Credit': credit },
+                        body: pixel,
+                    };
+                    let answer: Parameters<Route['fulfill']>[0] | 'offline' = {
+                        status: 503,
+                    };
+                    let imageRequests = 0;
+                    const images = heldRequests();
+                    await portrait.route(
+                        '**/api/artists/*/image',
+                        async (route) => {
+                            imageRequests += 1;
+                            await images.hold();
+                            if (answer === 'offline') await route.abort();
+                            else await route.fulfill(answer);
+                        },
+                    );
+                    await portrait.route(
+                        `**/api/artists/${portraitArtistId}`,
+                        (route) =>
+                            route.fulfill({
+                                json: {
+                                    id: portraitArtistId,
+                                    name: 'Portrait artist',
+                                    disambiguation: null,
+                                    type: 'Person',
+                                    country: null,
+                                },
+                            }),
+                    );
+                    await portrait.route(
+                        `**/api/artists/${portraitArtistId}/eligibility`,
+                        (route) =>
+                            route.fulfill({
+                                json: { ineligibleIds: [], eligibleIds: [] },
+                            }),
+                    );
+                    await portrait.route(
+                        `**/api/artists/${portraitArtistId}/albums?*`,
+                        (route) =>
+                            route.fulfill({
+                                json: {
+                                    albums: [],
+                                    ineligibleIds: [],
+                                    nextOffset: null,
+                                    total: 0,
+                                },
+                            }),
+                    );
+                    const error = portrait
+                        .getByRole('status')
+                        .getByText('Artist image could not be loaded.');
+                    const retry = portrait.getByRole('button', {
+                        name: 'Retry Artist image',
+                    });
+                    const placeholder = portrait.getByRole('img', {
+                        name: 'Artist image missing',
+                    });
+                    const loadingImage = portrait.getByText(
+                        'Loading Artist image...',
+                    );
+                    const image = portrait.getByAltText('Portrait artist');
+
+                    await portrait.goto(`${base}/artists/${portraitArtistId}`);
+                    await images.held();
+                    images.releaseNext();
+                    await error.waitFor();
+                    for (const next of [
+                        { status: 500 },
+                        'offline',
+                        { ...found, contentType: 'text/html' },
+                        { ...found, headers: {} },
+                        {
+                            ...found,
+                            headers: { 'X-Artist-Image-Credit': '%7B%7D' },
+                        },
+                        { ...found, body: 'not a picture' },
+                    ] as const) {
+                        answer = next;
+                        await retry.click();
+                        // The Skeleton replaces the error until the answer.
+                        await images.held();
+                        await loadingImage.waitFor({ state: 'attached' });
+                        assert.equal(await error.count(), 0);
+                        images.releaseNext();
+                        await error.waitFor();
+                        assert.equal(await placeholder.count(), 0);
+                    }
+                    answer = found;
+                    await retry.click();
+                    await images.held();
+                    images.releaseNext();
+                    await image.waitFor();
+                    await portrait
+                        .getByRole('figure')
+                        .getByText('Public domain')
+                        .waitFor();
+                    assert.equal(await error.count(), 0);
+                    assert.equal(await retry.count(), 0);
+
+                    // The ready image is kept: coming back asks for nothing.
+                    const requestsWhenReady = imageRequests;
+                    await portrait
+                        .getByRole('link', { name: 'Back to search' })
+                        .click();
+                    await image.waitFor({ state: 'detached' });
+                    await portrait.goBack();
+                    await image.waitFor();
+                    assert.equal(imageRequests, requestsWhenReady);
+
+                    answer = { status: 404 };
+                    await portrait.reload();
+                    await images.held();
+                    images.releaseNext();
+                    await placeholder.waitFor();
+                    assert.equal(await error.count(), 0);
+                    assert.equal(await retry.count(), 0);
+                } finally {
+                    await portrait.close();
                 }
             } finally {
                 await browser.close();

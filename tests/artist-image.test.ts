@@ -308,6 +308,85 @@ test('a Wikidata identity linked to the artist can identify its Commons image', 
     }
 });
 
+test('a failing Commons is an error, while a file it does not have is a missing image', async () => {
+    const provider = providerResponses('Photographer');
+    for (const host of ['commons.wikimedia.org', 'upload.wikimedia.org']) {
+        for (const status of [429, 503, 404]) {
+            mock.method(
+                globalThis,
+                'fetch',
+                async (input: string | URL | Request) =>
+                    new URL(String(input)).hostname === host
+                        ? new Response(null, { status })
+                        : provider(input),
+            );
+            try {
+                if (status === 404)
+                    assert.equal(await loadVerifiedArtistImage(artistId), null);
+                else
+                    await assert.rejects(
+                        loadVerifiedArtistImage(artistId),
+                        /Artist image could not be loaded/u,
+                    );
+            } finally {
+                mock.restoreAll();
+            }
+        }
+    }
+});
+
+test('a failing Wikidata is an error unless another source has the image', async () => {
+    const provider = providerResponses('Photographer');
+    for (const withImage of [false, true]) {
+        mock.method(
+            globalThis,
+            'fetch',
+            async (input: string | URL | Request) => {
+                const { hostname } = new URL(String(input));
+                if (hostname === 'www.wikidata.org')
+                    return new Response(null, { status: 503 });
+                if (hostname !== 'musicbrainz.org') return provider(input);
+                const relation = (type: string, resource: string) => ({
+                    type,
+                    'target-type': 'url',
+                    url: { resource },
+                });
+                return Response.json({
+                    id: artistId,
+                    relations: [
+                        relation(
+                            'wikidata',
+                            'https://www.wikidata.org/wiki/Q42',
+                        ),
+                        ...(withImage
+                            ? [
+                                  relation(
+                                      'image',
+                                      'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                                  ),
+                              ]
+                            : []),
+                    ],
+                });
+            },
+        );
+        try {
+            if (withImage)
+                assert.equal(
+                    (await loadVerifiedArtistImage(artistId))?.credit,
+                    'Photographer',
+                );
+            else
+                await assert.rejects(
+                    loadVerifiedArtistImage(artistId),
+                    /Artist image could not be loaded/u,
+                );
+        } finally {
+            mock.restoreAll();
+        }
+    }
+});
+
 /** Creates the app's database in a configuration directory. */
 async function createDatabase(directory: string) {
     const orm = await MikroORM.init(createDatabaseConfig(directory));

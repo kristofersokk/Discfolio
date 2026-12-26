@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A 503, another failed response, a response that is not an image or lacks a valid credit, a network error, or an image that cannot be decoded shows the error and a shared `Button` to retry.
 - [ ] Retry after the service recovers shows the image with its credit.
