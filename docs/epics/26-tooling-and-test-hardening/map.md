@@ -9,6 +9,7 @@
 - [02](./issues/02-fail-fast-when-the-demo-exits-before-ready.md#answer): `shot` watches the demo's process and prints the end of `.scratch/demo.log` when it exits early.
 - [05](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md#answer): an init script hides the dev indicator on every page the shot browser loads.
 - [06](./issues/06-validate-recipe-values-like-flags.md#answer): a recipe's `widths`, `height` and `timeout` go through the same checks as the flags.
+- 15 was added on 2026-12-26, with the user's approval, after the CI run of epic 35 failed.
 
 ## Issue order
 
@@ -28,3 +29,4 @@
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
 | [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | ready-for-agent |
 | [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | ready-for-agent |
+| [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | ready-for-agent |
