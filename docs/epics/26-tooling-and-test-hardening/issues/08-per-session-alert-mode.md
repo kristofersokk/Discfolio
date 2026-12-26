@@ -13,7 +13,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Tests: with two sessions, one turns alerts on and the other starts or clears, and the first still gets its signal.
 - [ ] Tests: `off` clears only the calling session, `off --all` clears every session, and entries older than 7 days are dropped.

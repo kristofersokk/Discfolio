@@ -17,7 +17,7 @@
 | [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | ready-for-agent |
 | [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | ready-for-agent |
 | [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | resolved        |
-| [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | ready-for-agent |
+| [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | claimed         |
 | [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | ready-for-agent |
 | [10: Unique demo artwork temp files and weekly retries of missing covers](./issues/10-demo-artwork-temp-files-and-missing-covers.md) | None       | ready-for-agent |
 | [11: Cap demo artwork download size](./issues/11-cap-demo-artwork-download-size.md)                                                  | 10         | ready-for-agent |

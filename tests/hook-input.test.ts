@@ -66,6 +66,34 @@ test('every hook event and matcher in the settings has a recorded fixture', () =
     }
 });
 
+test('the settings wire the attention signal to every event it handles', () => {
+    const settings = JSON.parse(
+        readFileSync(new URL('.claude/settings.json', root), 'utf8'),
+    );
+    const wired = Object.entries<any[]>(settings.hooks).flatMap(
+        ([event, groups]) =>
+            groups.flatMap((group) =>
+                group.hooks
+                    .map((hook: { command: string }) =>
+                        /attention-signal\.mjs"(.*)$/.exec(hook.command),
+                    )
+                    .filter(Boolean)
+                    .map(
+                        (found: RegExpExecArray) =>
+                            `${event}(${group.matcher ?? ''})${found[1]}`,
+                    ),
+            ),
+    );
+    assert.deepEqual(wired.sort(), [
+        'Notification(permission_prompt)',
+        'PreToolUse(AskUserQuestion)',
+        'PreToolUse(Bash|PowerShell)',
+        'SessionEnd() --reset',
+        'SessionStart(startup|clear) --reset',
+        'Stop()',
+    ]);
+});
+
 test('attention signal reads the reason from each fixture it is wired to', () => {
     assert.equal(
         reasonFor(fixture('Notification.permission_prompt')),

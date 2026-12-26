@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-    existsSync,
     readFileSync,
     mkdirSync,
     mkdtempSync,
@@ -18,7 +17,6 @@ const {
     alertLogPath,
     logHookRun,
     runHook,
-    setAlertMode,
     windowsSignalCommand,
 } = (await import(
     new URL('../scripts/attention-signal.mjs', import.meta.url).href
@@ -28,7 +26,7 @@ function git(cwd: string, ...args: string[]) {
     execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
 }
 
-test('alert mode set in the main folder is on in a worktree and off after reset', () => {
+test('the main folder and its worktrees share one flag file', () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'alert-flag-')));
     try {
         const main = join(root, 'main');
@@ -52,12 +50,6 @@ test('alert mode set in the main folder is on in a worktree and off after reset'
         const mainFlag = alertFlagPath(main);
         const treeFlag = alertFlagPath(tree);
         assert.equal(treeFlag, mainFlag);
-
-        setAlertMode(true, mainFlag);
-        assert.ok(existsSync(treeFlag));
-
-        setAlertMode(false, treeFlag);
-        assert.ok(!existsSync(mainFlag));
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -69,17 +61,22 @@ test('each hook run appends a line, with alert mode off or on, and the log is tr
         const log = join(root, 'sub', 'alert-hook.log');
         logHookRun(
             log,
-            { event: 'Stop', flagFound: false, reason: null },
+            { event: 'Stop', session: 's1', flagFound: false, reason: null },
             new Date('2026-01-02T03:04:05.000Z'),
         );
         logHookRun(
             log,
-            { event: 'Notification', flagFound: true, reason: 'Needs you' },
+            {
+                event: 'Notification',
+                session: 's2',
+                flagFound: true,
+                reason: 'Needs you',
+            },
             new Date('2026-01-02T03:04:06.000Z'),
         );
         assert.deepEqual(readFileSync(log, 'utf8').trimEnd().split('\n'), [
-            '2026-01-02T03:04:05.000Z Stop flag=no reason=none',
-            '2026-01-02T03:04:06.000Z Notification flag=yes reason=Needs you',
+            '2026-01-02T03:04:05.000Z Stop session=s1 flag=no reason=none',
+            '2026-01-02T03:04:06.000Z Notification session=s2 flag=yes reason=Needs you',
         ]);
 
         const events = () =>
@@ -90,7 +87,12 @@ test('each hook run appends a line, with alert mode off or on, and the log is tr
         for (let i = 0; i < 6; i++) {
             logHookRun(
                 log,
-                { event: `E${i}`, flagFound: true, reason: 'a\nb' },
+                {
+                    event: `E${i}`,
+                    session: 's1',
+                    flagFound: true,
+                    reason: 'a\nb',
+                },
                 new Date('2026-01-02T03:04:07.000Z'),
                 4,
             );
@@ -99,7 +101,7 @@ test('each hook run appends a line, with alert mode off or on, and the log is tr
         assert.equal(events().length, 8);
         logHookRun(
             log,
-            { event: 'E6', flagFound: true, reason: 'a\nb' },
+            { event: 'E6', session: 's1', flagFound: true, reason: 'a\nb' },
             new Date('2026-01-02T03:04:07.000Z'),
             4,
         );
@@ -124,27 +126,14 @@ function hookFolder() {
     };
 }
 
-test('a SessionStart reset, the on and off commands and the env opt-out each log a line', () => {
+test('the env opt-out signals nothing and logs a line', () => {
     const f = hookFolder();
     try {
-        runHook({ command: 'on', raw: '', env: {}, flag: f.flag, log: f.log });
-        assert.ok(existsSync(f.flag));
-        runHook({
-            command: '--reset',
-            raw: JSON.stringify({
-                hook_event_name: 'SessionStart',
-                source: 'clear',
-            }),
-            env: {},
-            flag: f.flag,
-            log: f.log,
-        });
-        assert.ok(!existsSync(f.flag));
-        runHook({ command: 'on', raw: '', env: {}, flag: f.flag, log: f.log });
-        runHook({ command: 'off', raw: '', env: {}, flag: f.flag, log: f.log });
+        writeFileSync(f.flag, `${new Date().toISOString()} s1\n`);
         const reason = runHook({
             command: undefined,
             raw: JSON.stringify({
+                session_id: 's1',
                 hook_event_name: 'Notification',
                 message: 'x',
             }),
@@ -154,11 +143,7 @@ test('a SessionStart reset, the on and off commands and the env opt-out each log
         });
         assert.equal(reason, null);
         assert.deepEqual(f.lines(), [
-            'alerts flag=no reason=turned on',
-            'SessionStart flag=yes reason=reset source=clear',
-            'alerts flag=no reason=turned on',
-            'alerts flag=yes reason=turned off',
-            'Notification flag=no reason=disabled-by-env',
+            'Notification session=s1 flag=yes reason=disabled-by-env',
         ]);
     } finally {
         rmSync(f.root, { recursive: true, force: true });
@@ -168,7 +153,7 @@ test('a SessionStart reset, the on and off commands and the env opt-out each log
 test('bad hook input still logs a line and signals nothing', () => {
     const f = hookFolder();
     try {
-        writeFileSync(f.flag, 'x');
+        writeFileSync(f.flag, `${new Date().toISOString()} s1\n`);
         const reason = runHook({
             command: undefined,
             raw: '{not json',
@@ -177,7 +162,9 @@ test('bad hook input still logs a line and signals nothing', () => {
             log: f.log,
         });
         assert.equal(reason, null);
-        assert.deepEqual(f.lines(), ['unknown flag=yes reason=bad-input']);
+        assert.deepEqual(f.lines(), [
+            'unknown session=unknown flag=no reason=bad-input',
+        ]);
     } finally {
         rmSync(f.root, { recursive: true, force: true });
     }
@@ -186,10 +173,11 @@ test('bad hook input still logs a line and signals nothing', () => {
 test('a hook run signals the reason when alert mode is on', () => {
     const f = hookFolder();
     try {
-        writeFileSync(f.flag, 'x');
+        writeFileSync(f.flag, `${new Date().toISOString()} s1\n`);
         const reason = runHook({
             command: undefined,
             raw: JSON.stringify({
+                session_id: 's1',
                 hook_event_name: 'Notification',
                 notification_type: 'permission_prompt',
                 message: 'Claude needs your permission to use Bash',
@@ -200,7 +188,10 @@ test('a hook run signals the reason when alert mode is on', () => {
         });
         assert.ok(reason);
         assert.equal(f.lines().length, 1);
-        assert.match(f.lines()[0] ?? '', /^Notification flag=yes reason=/u);
+        assert.match(
+            f.lines()[0] ?? '',
+            /^Notification session=s1 flag=yes reason=/u,
+        );
     } finally {
         rmSync(f.root, { recursive: true, force: true });
     }

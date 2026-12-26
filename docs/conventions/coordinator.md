@@ -142,18 +142,30 @@ start are in [Always](always.md).
   agent shows a signal that can be seen from across the room: on Windows a
   full-screen amber window with large text, closed by a click or a key; on
   macOS and Linux a desktop notification.
-- Alert mode is off by default and is per repository, not per chat: the
-  flag lives in the shared git folder, so `npm run alerts -- on` in the main
-  folder covers hooks run from a worktree, and any chat that starts or is
-  cleared anywhere in the repository (a second window, a worktree session, a
-  headless `claude -p` run) turns it off for every chat (see 25/09).
-  `CLAUDE_ATTENTION_SIGNAL=off` blocks it entirely.
-- Every run of the script, with alert mode on or off, appends one line
-  (time, event, flag found, reason or none) to `alert-hook.log` in the shared
-  git folder beside the flag, keeping at least the last 300 lines. That
-  includes `npm run alerts -- on|off` (event `alerts`, `reason=turned on`),
-  the SessionStart reset (`reason=reset source=startup|clear`), the
-  `CLAUDE_ATTENTION_SIGNAL=off` opt-out (`reason=disabled-by-env`) and input
-  that is not JSON (`reason=bad-input`). When an alert is missing, look there
-  first: no line means the hook did not run; `flag=no` means alert mode was
-  off, and the latest `alerts` or `reset` line says what turned it off.
+- Alert mode is off by default and is per chat. `npm run alerts -- on` and
+  `npm run alerts -- off` change only the chat whose agent runs them, so run
+  them from the agent's shell, not in a terminal: a PreToolUse hook sees the
+  command and adds the chat's session id to the list in `alert-mode-on` in the
+  shared git folder, or removes it. The command then prints whether the chat is
+  on the list, and fails when the hook did not see it.
+  `npm run alerts -- off --all` turns it off for every chat and works in a
+  terminal too.
+- Subagents run in their parent's session, so a coordinator's alert mode covers
+  its subagents, in worktrees too; a subagent never turns it on or off.
+- A chat loses alert mode when it ends or is cleared, and 7 days after it was
+  turned on. Starting, clearing or ending another chat changes nothing. Turn
+  it on again after a `/clear` or after resuming a chat that had ended.
+- `CLAUDE_ATTENTION_SIGNAL=off` blocks the signal entirely.
+- Every run of the script, with alert mode on or off, appends one line (time,
+  event, session, whether that session is on the list, reason or none) to
+  `alert-hook.log` in the shared git folder beside the list, keeping at least
+  the last 300 lines. The exception is a Bash or PowerShell call without an
+  alerts command, which logs nothing. Reasons other than a signal's text are
+  `turned on`, `turned off` and `turned off for every chat` (event
+  `PreToolUse`), the result of the command itself (event `alerts`),
+  `reset source=...` (SessionStart or SessionEnd), `disabled-by-env` and
+  `bad-input`. When an alert is missing, look there first, at the lines with
+  the chat's session id (`echo $CLAUDE_CODE_SESSION_ID` in its shell): no line
+  means the hook did not run; `flag=no` means alert mode was off for that chat,
+  and its latest `turned off` or `reset` line, or a `turned off for every chat`
+  from any chat, says why. With neither, the 7 days had passed.

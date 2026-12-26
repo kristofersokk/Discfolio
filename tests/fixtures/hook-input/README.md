@@ -19,11 +19,13 @@ whose settings wired a recorder script to the same events and matchers:
 
 ## Documented, not recorded
 
-Shaped from Claude Code's hook documentation, because the event does not fire
-in a headless session (no permission prompt; `AskUserQuestion` is not
-available; no `/clear`). Record them in an interactive session (ticket
-25/08) and replace the files:
+Shaped from Claude Code's hook documentation: the first three because the event
+does not fire in a headless session (no permission prompt; `AskUserQuestion` is
+not available; no `/clear`), and `SessionEnd` because its hook is newer than
+the recordings. Record them in an interactive session (ticket 26/09) and
+replace the files:
 
 - `Notification.permission_prompt.json`
 - `PreToolUse.AskUserQuestion.json`
 - `SessionStart.clear.json`
+- `SessionEnd.json`
