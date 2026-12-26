@@ -13,11 +13,11 @@
 
 ## Issue order
 
-| Ticket                                                                                                  | Blocked by | Status       |
-| ------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Share one client image cache](./issues/01-share-one-client-image-cache.md)                         | None       | resolved     |
-| [02: Cache Release covers](./issues/02-cache-release-covers.md)                                         | 01         | resolved     |
-| [03: Serve Artist portraits from their route](./issues/03-serve-artist-portraits-from-their-route.md)   | 01         | resolved     |
-| [04: Use one missing-image placeholder](./issues/04-use-one-missing-image-placeholder.md)               | 02, 03     | resolved     |
-| [05: Store Release covers on the server](./issues/05-store-release-covers-on-the-server.md)             | None       | needs-triage |
-| [06: Retry an Artist portrait that failed to load](./issues/06-retry-a-portrait-that-failed-to-load.md) | None       | needs-triage |
+| Ticket                                                                                                  | Blocked by | Status   |
+| ------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Share one client image cache](./issues/01-share-one-client-image-cache.md)                         | None       | resolved |
+| [02: Cache Release covers](./issues/02-cache-release-covers.md)                                         | 01         | resolved |
+| [03: Serve Artist portraits from their route](./issues/03-serve-artist-portraits-from-their-route.md)   | 01         | resolved |
+| [04: Use one missing-image placeholder](./issues/04-use-one-missing-image-placeholder.md)               | 02, 03     | resolved |
+| [05: Store Release covers on the server](./issues/05-store-release-covers-on-the-server.md)             | None       | resolved |
+| [06: Retry an Artist portrait that failed to load](./issues/06-retry-a-portrait-that-failed-to-load.md) | None       | resolved |

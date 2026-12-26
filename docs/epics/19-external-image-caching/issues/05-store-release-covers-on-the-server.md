@@ -15,7 +15,11 @@ in place for every image.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide how to store exact Release covers (the cached artwork table, or a new one) and when to refresh them.
 - [ ] The un-hashed route answers from storage without contacting Cover Art Archive.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [32/01](../../32-image-caching-follow-ups/issues/01-store-release-covers-on-the-server.md). Covers use the cached artwork table under `release:<id>`, which the Album metadata refresh already refreshes. Resolved at triage.

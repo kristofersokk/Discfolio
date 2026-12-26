@@ -10,6 +10,10 @@ in this case. It already behaved this way before the epic.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] A 503 shows an error with a Retry button instead of the missing-image placeholder.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [32/02](../../32-image-caching-follow-ups/issues/02-retry-an-artist-image-that-failed-to-load.md). Resolved at triage.

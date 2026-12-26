@@ -52,7 +52,8 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 30         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | ready-for-agent |
-| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 27         | ready-for-agent |
+| [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
+| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      | 20         | ready-for-agent |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 21         | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
@@ -64,7 +65,5 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                              | Status       |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [19/05: Store Release covers on the server](19-external-image-caching/issues/05-store-release-covers-on-the-server.md)             | needs-triage |
-| [19/06: Retry an Artist portrait that failed to load](19-external-image-caching/issues/06-retry-a-portrait-that-failed-to-load.md) | needs-triage |
+| Issue | Status |
+| ----- | ------ |
