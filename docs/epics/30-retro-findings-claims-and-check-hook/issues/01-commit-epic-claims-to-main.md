@@ -15,7 +15,7 @@
 
 ## Answer
 
-[Workflow](../../../conventions/workflow.md#issue-tracking) says to claim an
+[Workflow](../../../conventions/coordinator.md#starting-an-epic) says to claim an
 epic on `main` before making its integration branch. `npm run status:check`
 reads the epic map from `main` itself (`git show`), so it works from a
 worktree on another branch. With `main` checked out it reads the working tree,

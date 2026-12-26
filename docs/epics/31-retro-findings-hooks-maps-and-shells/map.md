@@ -19,7 +19,7 @@
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | ready-for-agent |
 | [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | ready-for-agent |
 | [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)                             | None       | resolved        |
-| [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | ready-for-agent |
+| [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | claimed         |
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | ready-for-agent |
 | [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | ready-for-agent |
 | [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | ready-for-agent |

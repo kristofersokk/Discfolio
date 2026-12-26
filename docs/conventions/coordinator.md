@@ -103,7 +103,7 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
   `npm run test:standalone`. The full check, `npm run check`, runs those six
-  and the status, windowsHide and app-test checks. When to run it, and when an
+  and the status, windowsHide, app-test and link checks. When to run it, and when an
   earlier run still counts, is in [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.

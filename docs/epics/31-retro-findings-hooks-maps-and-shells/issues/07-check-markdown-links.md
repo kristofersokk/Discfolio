@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `npm run links:check` fails on a relative link whose file does not exist and on a `#anchor` that no heading in its target has, naming the file, line and link.
 - [ ] It covers every tracked Markdown file, ignores web addresses, code blocks and inline code, and makes no network requests.
