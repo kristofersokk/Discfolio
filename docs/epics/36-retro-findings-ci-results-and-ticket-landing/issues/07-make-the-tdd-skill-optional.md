@@ -8,7 +8,7 @@ This ticket also does the work of [35/08](../../35-retro-findings-test-first-ci-
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Step 3 keeps "Build test-first" and its condition that every new or changed behavior has a test seen failing for the expected reason.
 - [ ] The skill is named as optional help, in at most one clause.

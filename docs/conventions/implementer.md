@@ -25,8 +25,8 @@ the last ticket is resolved.
    command and edit. The main folder and its branch stay as they are.
 2. **Install and claim.** Run `npm ci --silent`, then
    `npm run status -- NN/MM claimed`.
-3. **Build test-first** with the `mattpocock-skills:tdd` skill. This step is
-   done when every acceptance criterion is met and every new or changed
+3. **Build test-first**; the `mattpocock-skills:tdd` skill can help. This step
+   is done when every acceptance criterion is met and every new or changed
    behavior has a test that you saw fail for the expected reason. Run only the
    test files being changed, with the quick check.
 4. **Record what is out of scope.** An issue, recommendation or technical debt
@@ -56,6 +56,8 @@ the last ticket is resolved.
    merges your branch into the integration branch and removes the worktree.
 9. **Report briefly**: the commits, the result of the check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
+   The report of a review fix also names the tests seen failing in step 3 and
+   their failure, with the exemptions of step 7.
 
 ## Check levels
 
