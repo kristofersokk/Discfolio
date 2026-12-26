@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Tests for both cases in 11/05: two of a kind, and a whole-Edition Copy whose Standard group becomes Unknown.
 - [ ] A test that a Copy naming a vanished Release keeps its Edition with the note.

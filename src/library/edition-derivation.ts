@@ -10,6 +10,7 @@ import {
 } from '@/db/entities';
 import { countryName } from './release-region.ts';
 import {
+    ownedFormats,
     standardEditionName,
     unknownEditionName,
     type EditionKind,
@@ -17,6 +18,7 @@ import {
 
 type Release = InferEntity<typeof CatalogReleaseEntity>;
 type Edition = InferEntity<typeof EditionEntity>;
+type Wish = InferEntity<typeof WishlistSelectionEntity>;
 type Group = {
     kind: EditionKind;
     name: string;
@@ -353,6 +355,53 @@ function matchStoredEditions(
 }
 
 /**
+ * Joins whole-Edition wishes that following their kind brought to one
+ * Edition, which has at most one: the joined wish is for the Formats of
+ * each, or for any Format if one of them is, and has the latest date.
+ */
+function joinWishes(em: EntityManager, wishes: Wish[]): void {
+    const wholeEdition = wishes.filter((wish) => !wish.release);
+    for (const [kept, ...others] of Map.groupBy(
+        wholeEdition,
+        (wish) => wish.edition.id,
+    ).values()) {
+        if (!kept) continue;
+        for (const other of others) {
+            kept.formats =
+                kept.formats.length && other.formats.length
+                    ? ownedFormats.filter(
+                          (format) =>
+                              kept.formats.includes(format) ||
+                              other.formats.includes(format),
+                      )
+                    : [];
+            if ((other.dateAdded ?? '') > (kept.dateAdded ?? ''))
+                kept.dateAdded = other.dateAdded;
+            em.remove(other);
+        }
+    }
+}
+
+/**
+ * Numbers the derived names of Editions that no group holds but that are
+ * still used, when another derived Edition has the name: "Standard edition
+ * 2". Such an Edition may have no Release to tell it apart by. A name that
+ * is unique, as after an earlier numbering, is kept.
+ */
+function tellApartFromGroups(groupless: Edition[], held: Edition[]): void {
+    const taken = new Set(held.map((edition) => edition.name));
+    for (const edition of groupless.toSorted((a, b) =>
+        a.id.localeCompare(b.id),
+    )) {
+        const [, base = edition.name, details = ''] =
+            /^(.*?)(?: \d+)?( \(.*\))?$/u.exec(edition.name) ?? [];
+        for (let number = 2; taken.has(edition.name); number += 1)
+            edition.name = `${base} ${number}${details}`;
+        taken.add(edition.name);
+    }
+}
+
+/**
  * Removes the Album's derived Editions that no Release, Copy or wish uses.
  * One statement both checks and deletes, so an Edition that another request
  * saves a Copy or wish to in the meantime is kept. It reads the database, so
@@ -382,13 +431,16 @@ async function removeUnusedEditions(
  * Renames are kept on the Edition apart from its derived name, so they
  * play no part here. A collector-made Edition is never matched, renamed
  * or removed here; it holds only the Releases moved into it. Copies and
- * wishes naming a Release follow it to its Edition. A derived Edition left
+ * wishes naming a Release follow it to its Edition, and stay where they are
+ * when the Album no longer has the Release. A whole-Edition Copy or wish of
+ * the Standard or Unknown edition follows that kind to the Edition whose
+ * group has it now. A derived Edition left
  * without Releases is kept while a Copy or wish references it, and removed
  * otherwise. A derived Edition that keeps only Releases moved into it has
  * no group of its own, so its derived name, kind and track count stay
  * those of the group it last held; deriving them from the moved Releases
  * would let corrections drive derivation. A later group takes it again by
- * the identity rules. Runs on Release discovery, catalog refresh and
+ * the identity rules. No two derived Editions keep the same name. Runs on Release discovery, catalog refresh and
  * correction changes, never on render.
  */
 export async function deriveEditions(
@@ -412,6 +464,11 @@ export async function deriveEditions(
         releases,
         new Set(moves.keys()),
     );
+    // What a whole-Edition Copy or wish means is the kind its Edition had.
+    const previousKinds = new Map(
+        stored.map((edition) => [edition.id, edition.kind]),
+    );
+    const held = new Map<Edition, EditionKind>();
     for (const group of groups) {
         let edition = matched.get(group);
         const kept = group.releases.filter(
@@ -434,6 +491,7 @@ export async function deriveEditions(
         edition.kind = group.kind;
         edition.name = group.name;
         edition.trackCount = group.trackCount;
+        held.set(edition, group.kind);
         for (const release of kept) {
             release.edition = edition;
             const move = moves.get(release.id);
@@ -456,19 +514,32 @@ export async function deriveEditions(
         ),
     ];
 
-    const entries = [
-        ...(await em.find(CopyEntity, { album })),
-        ...(await em.find(WishlistSelectionEntity, { album })),
-    ];
+    const wishes = await em.find(WishlistSelectionEntity, { album });
+    const entries = [...(await em.find(CopyEntity, { album })), ...wishes];
     const releaseEditions = new Map(
         releases.map((release) => [release.id, release.edition]),
     );
+    const kindHolders = new Map(
+        [...held]
+            .filter(([, kind]) => kind === 'standard' || kind === 'unknown')
+            .map(([edition, kind]) => [kind, edition]),
+    );
     for (const entry of entries) {
+        const kind = previousKinds.get(entry.edition.id);
         const edition = entry.release
             ? releaseEditions.get(entry.release.id)
-            : undefined;
+            : kind && kindHolders.get(kind);
         if (edition) entry.edition = edition;
     }
+    joinWishes(em, wishes);
+    const used = new Set([
+        ...releases.map((release) => release.edition?.id),
+        ...entries.map((entry) => entry.edition.id),
+    ]);
+    tellApartFromGroups(
+        derived.filter((edition) => !held.has(edition) && used.has(edition.id)),
+        [...held.keys()].filter((edition) => used.has(edition.id)),
+    );
     await em.flush();
     await removeUnusedEditions(em, album.id);
 }

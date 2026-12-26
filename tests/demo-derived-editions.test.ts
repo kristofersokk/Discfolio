@@ -9,6 +9,7 @@ import { seedDemoDatabase } from '@/demo-mode/seed';
 const fullCircle = 'e6c09cdc-f128-4c56-a00e-a1a1872947fb';
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
 const ten = '3d22d747-fada-49f5-b649-ca1901beb3f2';
+const mcCartneyIII = '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8';
 const utgard = 'c3975843-f064-4778-b341-cce2bad5c4be';
 
 type EditionsResponse = {
@@ -97,10 +98,15 @@ test('Utgard shows one Standard edition across its Formats', async () => {
 });
 
 type SelectionsResponse = {
-    editions: { name: string; libraryCount: number; wishlistCount: number }[];
+    editions: {
+        name: string;
+        libraryCount: number;
+        wishlistCount: number;
+        releasesUnlisted: boolean;
+    }[];
 };
 
-async function collectedEditions(albumId: string) {
+async function selectionsOf(albumId: string) {
     const { GET } = await import('@/app/api/albums/[id]/selections/route');
     const response = await GET(
         new Request(`http://localhost/api/albums/${albumId}/selections`),
@@ -108,7 +114,11 @@ async function collectedEditions(albumId: string) {
     );
     assert.equal(response.status, 200);
     const body: SelectionsResponse = await response.json();
-    return body.editions
+    return body.editions;
+}
+
+async function collectedEditions(albumId: string) {
+    return (await selectionsOf(albumId))
         .filter(
             ({ libraryCount, wishlistCount }) => libraryCount + wishlistCount,
         )
@@ -140,4 +150,28 @@ test('demo Copies and wishes sit in derived Editions, not only Standard ones', a
             wishlistCount: 1,
         },
     ]);
+});
+
+test('McCartney III has a Copy in an Edition whose Releases are no longer listed', async () => {
+    assert.deepEqual(
+        (await selectionsOf(mcCartneyIII)).map(
+            ({ name, libraryCount, releasesUnlisted }) => ({
+                name,
+                libraryCount,
+                releasesUnlisted,
+            }),
+        ),
+        [
+            {
+                name: 'Standard edition',
+                libraryCount: 1,
+                releasesUnlisted: true,
+            },
+            {
+                name: 'Unknown edition',
+                libraryCount: 0,
+                releasesUnlisted: false,
+            },
+        ],
+    );
 });

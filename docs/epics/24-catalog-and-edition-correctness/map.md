@@ -23,7 +23,7 @@
 | [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                               | 02         | resolved        |
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved        |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | resolved        |
-| [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | ready-for-agent |
+| [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | claimed         |
 | [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | ready-for-agent |
 | [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | ready-for-agent |
 | [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | ready-for-agent |
@@ -31,3 +31,4 @@
 | [13: Retry busy MusicBrainz answers longer](./issues/13-retry-busy-musicbrainz-answers-longer.md)                               | 04         | needs-triage    |
 | [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | needs-triage    |
 | [15: Keep a save from failing on a locked database](./issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | 07         | needs-triage    |
+| [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | needs-triage    |

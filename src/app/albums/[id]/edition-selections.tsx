@@ -993,9 +993,15 @@ export function EditionSelections({
                                             {selected.derivedName}
                                         </p>
                                     )}
-                                    <EditionFormatLine
-                                        formats={selected?.formats ?? []}
-                                    />
+                                    {selected?.releasesUnlisted ? (
+                                        <p className='muted m-0'>
+                                            Its Releases are no longer listed.
+                                        </p>
+                                    ) : (
+                                        <EditionFormatLine
+                                            formats={selected?.formats ?? []}
+                                        />
+                                    )}
                                     {cardErrors.map((message) => (
                                         <p
                                             key={message}

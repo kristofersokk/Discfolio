@@ -103,6 +103,17 @@ export async function listEditionSelections(albumId: string) {
                     name: editionDisplayName(edition),
                     derivedName: edition.name,
                     formats: editionFormats(releases, edition.id),
+                    // A Copy or wish names a Release that the Album
+                    // no longer has, and no other Release is in it.
+                    releasesUnlisted:
+                        !releases.some(
+                            (release) => release.edition?.id === edition.id,
+                        ) &&
+                        [...allCopies, ...allWishes].some(
+                            (entry) =>
+                                entry.release != null &&
+                                entry.edition.id === edition.id,
+                        ),
                     libraryFormats: owned.length
                         ? [
                               ...new Set(

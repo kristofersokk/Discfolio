@@ -24,7 +24,9 @@ most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
 Releases, such as the Unknown edition a selection created before discovery. A
-derived Edition that no Release, Copy or wish uses is removed. Collector corrections are stored apart
+derived Edition that no Release, Copy or wish uses is removed. One that no
+group holds but that is still used is numbered, such as "Standard edition 2",
+when another has its name. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
 an Edition's nullable `corrected_name` wins over its derived `name`, and a
 `release_moves` row puts a Release in another Edition of its Album. Moves
@@ -38,7 +40,9 @@ final selection does not delete catalog metadata or cached artwork.
 
 Owned Copies and Wishlist selections always refer to an Edition and may also
 name a specific catalog Release; one that names a Release follows it to its
-derived Edition. Catalog Release Formats remain independent of owned Copies.
+derived Edition, and keeps its Edition when the Album no longer has the
+Release. One for a whole Standard or Unknown edition follows that kind when
+another Edition takes it; two wishes that meet there become one. Catalog Release Formats remain independent of owned Copies.
 Cached artwork is stored independently of saved Albums, so it remains
 available after collection removal. Copies and Wishlist selections have
 nullable addition dates; an undated entry stays undated.

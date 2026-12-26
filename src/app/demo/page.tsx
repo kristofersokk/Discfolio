@@ -7,6 +7,7 @@ import {
     previewArtist,
     previewReleases,
     previewWishlistAlbums,
+    unlistedRelease,
 } from '@/demo-mode/fixtures';
 
 const returnTo = encodeURIComponent('/demo');
@@ -51,6 +52,11 @@ export default function DemoPage() {
                     href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
                     title={`${previewAlbums[1]?.title ?? 'Second featured'} album details`}
                     description='Open the second Library Album and compare its Editions and Releases.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedRelease.albumId}?returnTo=${returnTo}`}
+                    title='Edition without listed Releases'
+                    description='Open an Album with a Copy of a Release that MusicBrainz no longer lists for it.'
                 />
             </DemoSection>
 
