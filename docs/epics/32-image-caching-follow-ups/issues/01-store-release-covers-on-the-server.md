@@ -6,10 +6,24 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] A Release cover fetched once is answered from storage, with and without a hash, without another request to Cover Art Archive, also while it is down.
-- [ ] A stale hash still redirects to the current one.
-- [ ] A missing cover is still a 404 and a failed download still a 503; neither is stored.
-- [ ] The Album metadata refresh still refreshes stored Release covers of saved Albums.
-- [ ] The in-memory redirected-cover map is removed from the route.
+- [x] A Release cover fetched once is answered from storage, with and without a hash, without another request to Cover Art Archive, also while it is down.
+- [x] A stale hash still redirects to the current one.
+- [x] A missing cover is still a 404 and a failed download still a 503; neither is stored.
+- [x] The Album metadata refresh still refreshes stored Release covers of saved Albums.
+- [x] The in-memory redirected-cover map is removed from the route.
+
+## Answer
+
+The exact Release artwork lookup reads the cover stored under `release:<id>`
+first and stores a downloaded one before returning it. The route's in-memory
+map is gone. If storing fails, the route answers 503, as for a failed download.
+The user guide and roadmap now say that Release covers are stored.
+
+Seen failing first, in `tests/release-artwork.test.ts`: "a Release cover fetched
+once is answered from storage, also while Cover Art Archive is down" (503
+instead of 307) and "a Release cover first requested with its hash is stored"
+(503 instead of 200). In `tests/artwork.test.ts`, the added steps on refreshing
+a saved Album failed because the Release route served the new cover from the
+source instead of the stored one before the refresh.
