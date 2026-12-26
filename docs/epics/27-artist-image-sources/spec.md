@@ -1,6 +1,6 @@
 # 27: Artist image sources
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

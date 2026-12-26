@@ -8,7 +8,7 @@ import {
     stat,
     writeFile,
 } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const extensions = {
@@ -69,8 +69,7 @@ function existingFile(dir, kind, id) {
 
 /**
  * The mock artwork service's answer for a path below `/artwork/`: the
- * downloaded cover, the Artist's verified image (the app's image JSON, with
- * its real credit and licence), or a 404 so the app shows its placeholder.
+ * downloaded cover, or a 404 so the app shows its placeholder.
  *
  * @param {string} dir
  * @param {string} artworkPath
@@ -78,18 +77,180 @@ function existingFile(dir, kind, id) {
  */
 export function artworkResponse(dir, artworkPath) {
     const match = new RegExp(
-        `^(?:(release-group|release)/(${idPattern})/front-250|(artist)/(${idPattern})/image)$`,
+        `^(release-group|release)/(${idPattern})/front-250$`,
         'iu',
     ).exec(artworkPath);
     if (!match) return { status: 404 };
-    const kind = match[1] ?? match[3];
-    const id = (match[2] ?? match[4]).toLowerCase();
-    const file = existingFile(dir, kind, id);
+    const file = existingFile(dir, match[1], match[2].toLowerCase());
     if (!file) return { status: 404 };
     return {
         status: 200,
         contentType: file.contentType,
         body: readFileSync(file.path),
+    };
+}
+
+/**
+ * The Artist image the downloader stored with its Commons title, such as
+ * `File:A.jpg`, or null when there is none or its file is unreadable.
+ *
+ * @returns {import('../src/catalog/artist-image.ts').VerifiedArtistImage & { title: string } | null}
+ */
+function storedArtistImage(dir, id) {
+    try {
+        const image = JSON.parse(
+            readFileSync(join(dir, 'artist', `${id}.json`), 'utf8'),
+        );
+        const { pathname } = new URL(image.sourceUrl);
+        const title = decodeURIComponent(pathname.slice('/wiki/'.length));
+        return { ...image, title };
+    } catch {
+        return null;
+    }
+}
+
+/** The ids of the Artists whose image is downloaded. */
+function storedArtistIds(dir) {
+    const name = new RegExp(`^(${idPattern})\\.json$`, 'u');
+    try {
+        return readdirSync(join(dir, 'artist')).flatMap(
+            (entry) => name.exec(entry)?.[1] ?? [],
+        );
+    } catch {
+        return [];
+    }
+}
+
+/** A made-up Wikidata item for an Artist: the stored image does not name one. */
+function wikidataItem(artistId) {
+    return `Q${Number.parseInt(artistId.slice(0, 8), 16) + 1}`;
+}
+
+function escapeHtml(text) {
+    return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+}
+
+/**
+ * The relationships the mock MusicBrainz gives an Artist: a link to Wikidata
+ * when the Artist's image is downloaded, and none otherwise.
+ *
+ * @param {string} dir
+ * @param {string} artistId
+ */
+export function artistRelations(dir, artistId) {
+    const id = artistId.toLowerCase();
+    if (!storedArtistImage(dir, id)) return [];
+    return [
+        {
+            type: 'wikidata',
+            'target-type': 'url',
+            url: {
+                resource: `https://www.wikidata.org/wiki/${wikidataItem(id)}`,
+            },
+        },
+    ];
+}
+
+function wikidataEntities(dir, item) {
+    const id = storedArtistIds(dir).find((id) => wikidataItem(id) === item);
+    const image = id && storedArtistImage(dir, id);
+    if (!image) return null;
+    const statement = (value) => ({
+        rank: 'normal',
+        mainsnak: {
+            snaktype: 'value',
+            datavalue: { type: 'string', value },
+        },
+    });
+    return {
+        entities: {
+            [item]: {
+                id: item,
+                claims: {
+                    // The MusicBrainz artist ID, and the image.
+                    P434: [statement(id)],
+                    P18: [statement(image.title.slice('File:'.length))],
+                },
+            },
+        },
+    };
+}
+
+function commonsImageInfo(dir, title, origin) {
+    for (const id of storedArtistIds(dir)) {
+        const image = storedArtistImage(dir, id);
+        if (image?.title !== title) continue;
+        return {
+            query: {
+                pages: [
+                    {
+                        title,
+                        imageinfo: [
+                            {
+                                url: `${origin}/commons/files/${id}`,
+                                mime: image.contentType,
+                                extmetadata: {
+                                    // Commons leaves out what it does not know.
+                                    ...(image.credit && {
+                                        Artist: {
+                                            value: escapeHtml(image.credit),
+                                        },
+                                    }),
+                                    LicenseShortName: { value: image.license },
+                                    ...(image.licenseUrl && {
+                                        LicenseUrl: { value: image.licenseUrl },
+                                    }),
+                                },
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+    }
+    return null;
+}
+
+/**
+ * The answer of the mock Wikidata (`/wikidata/`) and Commons (`/commons/`)
+ * services, made from the downloaded Artist images, so that the app's own
+ * loader runs in the demo. Undefined for a path of another service.
+ *
+ * @param {string} dir
+ * @param {URL} url The whole request URL; image links use its origin.
+ * @returns {{ status: number, contentType?: string, body?: Buffer | string } | undefined}
+ */
+export function artistImageResponse(dir, url) {
+    if (!/^\/(?:wikidata|commons)\//u.test(url.pathname)) return undefined;
+    const file = new RegExp(`^/commons/files/(${idPattern})$`, 'u').exec(
+        url.pathname,
+    );
+    if (file) {
+        const image = storedArtistImage(dir, file[1]);
+        if (!image) return { status: 404 };
+        return {
+            status: 200,
+            contentType: image.contentType,
+            body: Buffer.from(image.data, 'base64'),
+        };
+    }
+    let value = null;
+    if (url.pathname === '/wikidata/w/api.php')
+        value = wikidataEntities(dir, url.searchParams.get('ids') ?? '');
+    else if (url.pathname === '/commons/w/api.php')
+        value = commonsImageInfo(
+            dir,
+            url.searchParams.get('titles') ?? '',
+            url.origin,
+        );
+    if (!value) return { status: 404 };
+    return {
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(value),
     };
 }
 

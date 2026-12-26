@@ -30,6 +30,57 @@ test('artist portraits display the required credit alongside the image', () => {
     assert.match(markup, /creativecommons\.org\/licenses\/by\/4\.0/u);
 });
 
+/** The caption's markup for a credit. */
+function caption(credit: {
+    credit: string | null;
+    license: string;
+    licenseUrl: string | null;
+}) {
+    const markup = renderToStaticMarkup(
+        createElement(ArtistPortrait, {
+            name: 'Example Artist',
+            image: {
+                url: '/api/artists/a/image?v=1',
+                credit: {
+                    ...credit,
+                    sourceUrl:
+                        'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                },
+            },
+        }),
+    );
+    return /<figcaption>(.*)<\/figcaption>/u
+        .exec(markup)?.[1]
+        ?.replaceAll('<!-- -->', '');
+}
+
+const commonsLink =
+    '<a href="https://commons.wikimedia.org/wiki/File:Portrait.png">Wikimedia Commons</a>';
+
+test('the caption shows only the author and licence link that are known', () => {
+    const cc0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+    assert.equal(
+        caption({ credit: 'Someone', license: 'CC0', licenseUrl: cc0 }),
+        `Someone · ${commonsLink} · <a href="${cc0}">CC0</a>`,
+    );
+    assert.equal(
+        caption({ credit: null, license: 'CC0', licenseUrl: cc0 }),
+        `${commonsLink} · <a href="${cc0}">CC0</a>`,
+    );
+    assert.equal(
+        caption({
+            credit: 'Someone',
+            license: 'Public domain',
+            licenseUrl: null,
+        }),
+        `Someone · ${commonsLink} · Public domain`,
+    );
+    assert.equal(
+        caption({ credit: null, license: 'Public domain', licenseUrl: null }),
+        `${commonsLink} · Public domain`,
+    );
+});
+
 test('an Artist image that is still loading shows a Skeleton, not a missing image', async () => {
     const { ArtistImage } = await import('@/app/artist-image');
     const markup = renderToStaticMarkup(

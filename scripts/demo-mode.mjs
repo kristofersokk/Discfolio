@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
 import {
+    artistImageResponse,
+    artistRelations,
     artworkResponse,
     demoArtworkDirectory,
     downloadDemoArtwork,
@@ -129,18 +131,20 @@ function releasePayload(release) {
 }
 
 function catalogResponse(request, response) {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    const url = new URL(
+        request.url ?? '/',
+        `http://${request.headers.host ?? '127.0.0.1'}`,
+    );
     const path = url.pathname;
     const releaseGroupMatch =
         /^\/ws\/2\/release-group\/([0-9a-f-]{36})$/iu.exec(path);
     const artistMatch = /^\/ws\/2\/artist\/([0-9a-f-]{36})$/iu.exec(path);
     const releaseMatch = /^\/ws\/2\/release\/([0-9a-f-]{36})$/iu.exec(path);
 
-    if (path.startsWith('/artwork/')) {
-        const served = artworkResponse(
-            artworkDirectory,
-            path.slice('/artwork/'.length),
-        );
+    const served = path.startsWith('/artwork/')
+        ? artworkResponse(artworkDirectory, path.slice('/artwork/'.length))
+        : artistImageResponse(artworkDirectory, url);
+    if (served) {
         response.writeHead(served.status, {
             'Cache-Control': 'no-store',
             ...(served.contentType && { 'Content-Type': served.contentType }),
@@ -164,7 +168,10 @@ function catalogResponse(request, response) {
             json(response, 404, { error: 'Preview artist not found.' });
             return;
         }
-        json(response, 200, { ...artist, relations: [] });
+        json(response, 200, {
+            ...artist,
+            relations: artistRelations(artworkDirectory, artist.id),
+        });
         return;
     }
     if (path === '/ws/2/release-group') {
@@ -334,6 +341,8 @@ try {
                     process.env.DISCFOLIO_NEXT_DIST_DIR || 'demo',
                 DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
                 DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
+                DISCFOLIO_WIKIDATA_URL: `http://127.0.0.1:${catalogPort}/wikidata/`,
+                DISCFOLIO_COMMONS_URL: `http://127.0.0.1:${catalogPort}/commons/`,
                 NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                 NEXT_TELEMETRY_DISABLED: '1',
             },

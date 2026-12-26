@@ -1,8 +1,10 @@
 /** The credit and licence an image must be shown with. */
 export type ImageCredit = {
-    credit: string;
+    /** The author, or null when unknown and not required. */
+    credit: string | null;
     license: string;
-    licenseUrl: string;
+    /** Null when the licence has no link, as for some public-domain images. */
+    licenseUrl: string | null;
     sourceUrl: string;
 };
 
