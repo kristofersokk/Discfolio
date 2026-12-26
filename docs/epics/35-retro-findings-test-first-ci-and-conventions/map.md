@@ -4,12 +4,13 @@
 
 - The [spec](./spec.md) defines the scope.
 - The tickets can run in any order. 01, 03, 05 and 06 are small docs tickets, so one subagent can do them together, as 06 asks.
+- [01](./issues/01-show-that-new-tests-failed-first.md): a code ticket's Answer names the tests seen failing and their failure; docs-only tickets and changes to tests alone are exempt.
 
 ## Issue order
 
 | Ticket                                                                                                | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Show that new tests failed first](./issues/01-show-that-new-tests-failed-first.md)               | None       | ready-for-agent |
+| [01: Show that new tests failed first](./issues/01-show-that-new-tests-failed-first.md)               | None       | resolved        |
 | [02: Test the ps process listing](./issues/02-test-the-ps-process-listing.md)                         | None       | ready-for-agent |
 | [03: Review scripts that can do damage](./issues/03-review-scripts-that-can-do-damage.md)             | None       | ready-for-agent |
 | [04: Run the full check in CI](./issues/04-run-the-full-check-in-ci.md)                               | None       | ready-for-agent |

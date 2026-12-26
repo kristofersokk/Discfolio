@@ -20,8 +20,9 @@ its commit subjects start with the epic alone, `NN: `.
    command and edit. The main folder and its branch stay as they are.
 2. **Install and claim.** Run `npm ci --silent`, then
    `npm run status -- NN/MM claimed`.
-3. **Build test-first** with the `mattpocock-skills:tdd` skill, until every
-   acceptance criterion is met. Run only the test files being changed, with
+3. **Build test-first** with the `mattpocock-skills:tdd` skill. This step is
+   done when every acceptance criterion is met and every new or changed
+   behavior has a test that you saw fail for the expected reason. Run only the test files being changed, with
    the quick check.
 4. **Record what is out of scope.** An issue, recommendation or technical debt
    you find becomes a separate issue instead of a fix in this ticket: the next
@@ -44,8 +45,10 @@ its commit subjects start with the epic alone, `NN: `.
    `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
    and reading the file after each in case the run broke off. If you give up
    on it, stop it [with its whole process tree](#check-levels).
-7. **Resolve.** Tick the acceptance criteria that are met, append an
-   `## Answer` to the ticket, add a line that points to it under
+7. **Resolve.** Tick the acceptance criteria that are met and append an
+   `## Answer` to the ticket. For a code ticket, the Answer names the tests
+   seen failing in step 3 and their failure in a line or two; docs-only
+   tickets and changes to tests alone are exempt. Add a line that points to it under
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
 8. **Leave nothing behind.** Stop every process and background command you
    started (demo, dev server), and leave no uncommitted file. The coordinator
