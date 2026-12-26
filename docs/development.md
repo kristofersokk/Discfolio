@@ -210,3 +210,24 @@ and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may
 also require system libraries; `npx playwright install --with-deps chromium`
 installs them.
+
+### Tests on Linux from Windows
+
+`npm run test:linux -- <test files>` runs test files in WSL, as CI runs them on
+Linux. It needs WSL with a default distribution that has Bash; the login shell
+does not matter. An app test gets the test build and Chromium.
+
+- It copies the tracked and new files of the worktree, never a `.env` file, into
+  a new folder in `/tmp`, with the line endings and file modes that a checkout on
+  Linux has. The copy is removed at the end, also when the tests fail or the
+  command is stopped, together with any process still working in it.
+- Node.js in the version of `.nvmrc`, Playwright's Chromium and npm's cache are in
+  `~/.cache/discfolio-linux-tests` in WSL. The first run downloads them. A
+  Node.js that fits `.nvmrc` stays in use; delete `node` in that folder to get
+  the newest release.
+- It installs nothing for the whole system. When system packages are missing, it
+  names them and runs no test; install them in WSL yourself. Missing fonts stop
+  nothing, so text can be a little wider or narrower than in CI, which installs
+  the fonts Playwright recommends.
+- It takes its turn with [full checks](conventions/implementer.md#check-levels):
+  it prints `wait` and starts when the running one ends.

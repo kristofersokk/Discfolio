@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The worktree's tracked and new files are copied into a folder of its own in the WSL file system, never a `.env` file, and the copy is removed afterwards, also when the tests fail.
 - [ ] Node.js in the version of `.nvmrc` and Playwright's Chromium come from a cache folder in the WSL home. Nothing is installed system-wide, and missing system packages are named, not installed.

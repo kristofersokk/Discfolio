@@ -21,6 +21,7 @@
         "test": "npm run test:files -- --test-global-setup=./tests/setup/build-test-app.mjs",
         "test:files": "node scripts/run-tests.mjs",
         "test:standalone": "node scripts/check-standalone.mjs",
+        "test:linux": "node scripts/linux-tests.mjs",
         "check": "node scripts/check.mjs",
         "check:quick": "node scripts/check.mjs --quick",
         "ci:status": "node scripts/ci-status.mjs",

@@ -81,6 +81,12 @@ The full level includes the quick one.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).
+- Code or tests that behave differently on Linux, such as with paths, processes,
+  signals or file modes, also run there before the ticket's full check:
+  `npm run test:linux -- <test files>`, described in
+  [Tests on Linux from Windows](../development.md#tests-on-linux-from-windows).
+  It waits for a full check and a full check waits for it, so run it in the
+  foreground with a 10-minute timeout too, and not beside a plain `npm test`.
 - Implementers run the full check as [step 6](#building-a-ticket) says; other
   sessions may run it either way [Always](always.md) allows.
 - Only one run that includes the `test` check goes at a time on the machine,

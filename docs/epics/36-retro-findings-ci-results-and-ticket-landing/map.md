@@ -17,7 +17,7 @@
 | [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | resolved        |
 | [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | resolved        |
 | [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | resolved        |
-| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | ready-for-agent |
+| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | claimed         |
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | ready-for-agent |
 | [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | ready-for-agent |
 | [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | ready-for-agent |
