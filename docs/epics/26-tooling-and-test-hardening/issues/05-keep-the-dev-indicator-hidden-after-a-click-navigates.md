@@ -16,4 +16,4 @@
 
 In a real demo, the indicator's `display` was `none` on `/demo` and still `none` after a full page load of `/gallery`. That was a one-off Playwright script with the same init script, not a `shot` run.
 
-Test seen failing first: `a shot hides the dev indicator, also after a click loads another page` in `tests/shot-dev-indicator-browser.app.test.ts`. It crops a square together with an `nextjs-portal` element, so a visible indicator makes the picture larger. The shot without a click passed, and the one with a click was 366 by 366 pixels instead of 116 by 116.
+Test seen failing first: `a shot hides the dev indicator, also after a click loads another page` in `tests/shot-dev-indicator-browser.app.test.ts`. It crops a square together with a `nextjs-portal` element, so a visible indicator makes the picture larger. The shot without a click passed, and the one with a click was 366 by 366 pixels instead of 116 by 116.

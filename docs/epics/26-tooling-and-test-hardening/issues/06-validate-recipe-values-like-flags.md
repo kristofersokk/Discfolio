@@ -6,6 +6,6 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A recipe with an invalid width, height or timeout fails with the same message as the matching flag.

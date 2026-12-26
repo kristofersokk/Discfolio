@@ -48,6 +48,32 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     const fail = (message) => {
         throw new Error(`${message}\n${usage}`);
     };
+    const positiveInteger = (value, message) => {
+        if (!/^[1-9]\d*$/u.test(value)) fail(message);
+        return Number(value);
+    };
+    // Read the text of a flag, or a recipe's value turned into that text.
+    const numbers = {
+        widths: (value) =>
+            value
+                .split(',')
+                .map((part) =>
+                    positiveInteger(
+                        part.trim(),
+                        '--widths must be comma-separated positive integers.',
+                    ),
+                ),
+        height: (value) =>
+            positiveInteger(
+                value,
+                '--height must be a positive integer in pixels.',
+            ),
+        timeout: (value) =>
+            positiveInteger(
+                value,
+                '--timeout must be a positive integer in milliseconds.',
+            ),
+    };
     // Flags given on the command line replace the recipe's values.
     const given = new Set();
     for (let i = 0; i < argv.length; i++) {
@@ -62,12 +88,9 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
             case '--recipe':
                 args.recipe = value;
                 break;
-            case '--height': {
-                if (!/^[1-9]\d*$/u.test(value))
-                    fail('--height must be a positive integer in pixels.');
-                args.height = Number(value);
+            case '--height':
+                args.height = numbers.height(value);
                 break;
-            }
             case '--url':
                 args.url = value;
                 break;
@@ -90,21 +113,12 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 given.add('--click-seen');
                 args.clicks.push(value);
                 break;
-            case '--widths': {
-                const widths = value.split(',').map((part) => part.trim());
-                if (!widths.every((part) => /^[1-9]\d*$/u.test(part)))
-                    fail('--widths must be comma-separated positive integers.');
-                args.widths = widths.map(Number);
+            case '--widths':
+                args.widths = numbers.widths(value);
                 break;
-            }
-            case '--timeout': {
-                if (!/^[1-9]\d*$/u.test(value))
-                    fail(
-                        '--timeout must be a positive integer in milliseconds.',
-                    );
-                args.timeout = Number(value);
+            case '--timeout':
+                args.timeout = numbers.timeout(value);
                 break;
-            }
             default:
                 fail(`Unknown option ${flag}.`);
         }
@@ -124,7 +138,9 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
         };
         for (const [key, flag] of Object.entries(flags))
             if (recipe[key] !== undefined && !given.has(flag))
-                args[key] = recipe[key];
+                args[key] = numbers[key]
+                    ? numbers[key](String(recipe[key]))
+                    : recipe[key];
     }
     if (!args.url) fail('--url is required.');
     if (args.selectors.length === 0)
