@@ -75,7 +75,9 @@ npm run shot -- --url /demo --selector "h2" --selector ".sidebar" \
 It writes `<out>-<width>.png` per width and prints the paths. A relative
 `--url` is resolved against the running demo; if none is running, `shot`
 starts one in the background and leaves it running for later shots (stop it
-with `npm run demo -- --stop`). The crop is the union of all `--selector`
+with `npm run demo -- --stop`). That demo writes its output to
+`.scratch/demo.log`; if it exits before it is ready, `shot` fails at once and
+prints the end of it. The crop is the union of all `--selector`
 matches plus padding; `--outline` (default: the selectors) gets a red outline.
 Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
@@ -83,10 +85,10 @@ dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
 captured without a full-page screenshot, so fixed dialogs keep their layout.
 `--height <px>` (or the `SHOT_HEIGHT` environment variable; default 900) sets a
 taller viewport, so a long dialog fits the crop. The Next.js dev indicator is
-hidden in the shot browser only; the dev server still shows it to people
-browsing. The pointer is moved off the page before the crop, so no hover state
-shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a leading `/` in `--url` is
-rewritten into a Windows path.
+hidden in the shot browser only, on every page a click loads too; the dev server
+still shows it to people browsing. The pointer is moved off the page before the
+crop, so no hover state shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a
+leading `/` in `--url` is rewritten into a Windows path.
 
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
 (keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,

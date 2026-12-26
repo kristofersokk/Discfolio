@@ -143,3 +143,42 @@ test('the committed collection-dialog recipe is valid', () => {
     assert.ok(args.url && args.selectors.length > 0 && args.out);
     assert.ok(args.clicks.length >= 3);
 });
+
+test('a recipe with a bad width, height or timeout fails like the matching flag', async (context) => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const recipeDir = mkdtempSync(join(tmpdir(), 'shot-recipes-'));
+    context.after(() => rmSync(recipeDir, { recursive: true, force: true }));
+    const recipe = { url: '/d', selectors: ['a'], out: 'o' };
+    const ok = ['--url', '/d', '--selector', 'a', '--out', 'o'];
+    const message = (run: () => unknown) => {
+        try {
+            run();
+        } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+        }
+        return 'no error';
+    };
+    for (const [key, value, flag, flagValue] of [
+        ['widths', [800, 0], '--widths', '800,0'],
+        ['widths', [], '--widths', ''],
+        ['widths', 'wide', '--widths', 'wide'],
+        ['height', -5, '--height', '-5'],
+        ['height', 1.5, '--height', '1.5'],
+        ['timeout', 'soon', '--timeout', 'soon'],
+        ['timeout', null, '--timeout', 'null'],
+    ] as const) {
+        writeFileSync(
+            join(recipeDir, 'bad.json'),
+            JSON.stringify({ ...recipe, [key]: value }),
+        );
+        const expected = message(() => parseShotArgs([...ok, flag, flagValue]));
+        assert.match(expected, new RegExp(`^${flag} must be`, 'u'));
+        assert.equal(
+            message(() => parseShotArgs(['--recipe', 'bad'], { recipeDir })),
+            expected,
+            `${key}: ${JSON.stringify(value)}`,
+        );
+    }
+});
