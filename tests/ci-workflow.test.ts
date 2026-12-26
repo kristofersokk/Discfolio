@@ -3,22 +3,44 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-const { fastChecks } = (await import(
+const { levelChecks } = (await import(
     new URL('../scripts/check-runner.mjs', import.meta.url).href
 )) as typeof import('../scripts/check-runner.mjs');
 
-test('CI runs every fast check', () => {
-    const workflow = parse(
-        readFileSync(
-            new URL('../.github/workflows/ci.yml', import.meta.url),
-            'utf8',
+type Step = {
+    run?: string;
+    uses?: string;
+    if?: string;
+    with?: Record<string, unknown>;
+};
+
+const workflow = parse(
+    readFileSync(
+        new URL('../.github/workflows/ci.yml', import.meta.url),
+        'utf8',
+    ),
+) as { jobs: Record<string, { steps: Step[] }> };
+const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+
+// The runner's list is the only list of checks.
+test('CI runs the full check instead of listing the checks', () => {
+    const commands = steps.map((step) => step.run);
+    assert.ok(commands.includes('npm run check'), 'runs npm run check');
+    const listed = levelChecks('full').filter((name) =>
+        commands.some(
+            (command) =>
+                command === `npm run ${name}` || command === `npm ${name}`,
         ),
-    ) as { jobs: Record<string, { steps: { run?: string }[] }> };
-    const commands = Object.values(workflow.jobs).flatMap((job) =>
-        job.steps.map((step) => step.run),
     );
-    const missing = fastChecks.filter(
-        (name) => !commands.includes(`npm run ${name}`),
+    assert.deepEqual(listed, []);
+});
+
+test('CI uploads the check logs when a check fails', () => {
+    const upload = steps.find((step) =>
+        step.uses?.startsWith('actions/upload-artifact@'),
     );
-    assert.deepEqual(missing, []);
+    assert.equal(upload?.if, 'failure()');
+    assert.equal(upload?.with?.path, '.scratch/check-logs/');
+    // .scratch starts with a dot, so the action leaves it out by default.
+    assert.equal(upload?.with?.['include-hidden-files'], true);
 });

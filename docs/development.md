@@ -178,8 +178,10 @@ Oxlint checks JavaScript and TypeScript, including React and Next.js rules.
 Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
 fixes. Both run independently of the Next.js build.
 
-GitHub Actions runs formatting, linting, type checking, tests, and a production
-build on pushes and pull requests. `npm test` discovers tests automatically,
+GitHub Actions runs `npm run check` on pushes and pull requests, and uploads
+`.scratch/check-logs/` as the `check-logs` artifact when a check fails.
+
+`npm test` discovers tests automatically,
 including browser tests that start an isolated application with a temporary
 database and mocked catalog and artwork services. `npm test` preloads
 `tests/setup/`, which resolves the `tsconfig.json` path aliases (`@/*` and

@@ -6,6 +6,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] [Checks only a review makes](../../../conventions/reviewer.md#checks-only-a-review-makes) says that a new or changed script that stops processes or deletes files is tried on scratch fixtures against a reused process id, a file or folder that is not its own, and a rerun after it stopped halfway.
+- [x] [Checks only a review makes](../../../conventions/reviewer.md#checks-only-a-review-makes) says that a new or changed script that stops processes or deletes files is tried on scratch fixtures against a reused process id, a file or folder that is not its own, and a rerun after it stopped halfway.
+
+## Answer
+
+Checks only a review makes has the reviewer try each new or changed script that
+stops processes or deletes files against the three damaging cases.
