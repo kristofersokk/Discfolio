@@ -15,7 +15,8 @@ are listed in the [conventions index](../conventions.md).
   `npm run format` and `npm run lint:fix` fix most failures.
 - The full check may run in the foreground, with a 10-minute timeout, or in
   the background. In the background, wait for its completion notice instead of
-  polling.
+  polling. Implementers follow
+  [step 6 of Building a ticket](implementer.md#building-a-ticket).
 - Do epic and ticket work in git worktrees under `.claude/worktrees/`. The
   main repository folder stays on `main`, so the user can run `npm run dev` or
   `npm run demo` there; merge into `main` from it without switching branches.

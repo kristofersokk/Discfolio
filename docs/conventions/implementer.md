@@ -29,7 +29,17 @@ its commit subjects start with the epic alone, `NN: `.
    in the epic's `map.md`.
 5. **Commit**, with the subject [Always](always.md) asks for.
 6. **Merge the integration branch** tip into your branch, then run the full
-   check once. Fix every failure, including one that was there before you.
+   check once, in the foreground with a 10-minute timeout: a subagent that
+   waits for a background check stops, which wakes the coordinator with an
+   empty report. Fix every failure, including one that was there before you.
+   A check still [queued](#check-levels) at the timeout is not cut off but
+   moved to the background, where it goes on waiting. Start no second one and
+   do not end your turn: wait in the foreground until its output file says
+   `checks passed` or `checks failed`, repeating a loop that ends before the
+   timeout, such as
+   `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
+   and reading the file after each in case the run broke off. If you give up
+   on it, stop it by its id.
 7. **Resolve.** Tick the acceptance criteria that are met, append an
    `## Answer` to the ticket, add a line that points to it under
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
@@ -59,8 +69,8 @@ The full level includes the quick one.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).
-- The full check may run in the foreground or the background; see
-  [Always](always.md).
+- Implementers run the full check as [step 6](#building-a-ticket) says; other
+  sessions may run it either way [Always](always.md) allows.
 - Only one run that includes the `test` check goes at a time on the machine,
   because overlapping ones cause false timeouts. A second one prints
   `wait  for the checks running in <worktree> (process <id>)` and starts when
