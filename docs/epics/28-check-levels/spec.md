@@ -1,6 +1,6 @@
 # 28: Check levels
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
