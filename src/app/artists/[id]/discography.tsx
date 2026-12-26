@@ -36,7 +36,8 @@ import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
 import { useListAnimation } from '@/app/list-animation';
-import { CatalogSourceMenu } from '@/app/catalog-source-menu';
+import { CatalogSourceMenu, RefreshMenuItem } from '@/app/catalog-source-menu';
+import { useToasts } from '@/app/toasts';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import {
     readLibrary,
@@ -101,6 +102,7 @@ function initial(id: string): Discography {
 export function ArtistDiscography({ id }: { id: string }) {
     const router = useRouter();
     const pathname = usePathname();
+    const notify = useToasts();
     const [data, setData] = useState<Discography>(() => initial(id));
     const [error, setError] = useState('');
     const [eligibilityError, setEligibilityError] = useState('');
@@ -127,6 +129,8 @@ export function ArtistDiscography({ id }: { id: string }) {
     const scrollToRestore = useRef<number | null>(data.scroll || null);
     const previousPathname = useRef(pathname);
     const resumeOffset = useRef<number | null>(null);
+    // Set until a refresh ends, across loads that another action restarts.
+    const refreshToReport = useRef(false);
     const listRef = useListAnimation<HTMLUListElement>();
 
     const resumeIncompleteDiscovery = useCallback(() => {
@@ -433,18 +437,26 @@ export function ArtistDiscography({ id }: { id: string }) {
                     cache.set(id, current);
                     setData(current);
                 }
+                if (refreshToReport.current && !controller.signal.aborted) {
+                    refreshToReport.current = false;
+                    notify('Discography refreshed.');
+                }
             } catch (caught) {
-                if (!controller.signal.aborted)
-                    setError(
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Discography could not be loaded. Please retry.',
-                    );
+                if (controller.signal.aborted) return;
+                setError(
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Discography could not be loaded. Please retry.',
+                );
+                if (refreshToReport.current) {
+                    refreshToReport.current = false;
+                    notify('Discography refresh failed.', 'error');
+                }
             }
         }
         void load();
         return () => controller.abort();
-    }, [id, attempt]);
+    }, [id, attempt, notify]);
 
     // A refresh runs until the catalog is complete again or a request fails.
     if (refreshing && (data.complete || error)) setRefreshing(false);
@@ -493,6 +505,11 @@ export function ArtistDiscography({ id }: { id: string }) {
             !eligibilityError &&
             !albums.length &&
             savedPending);
+    const refreshText = !(refreshing && loadingCatalog)
+        ? null
+        : data.total === null
+          ? 'Refreshing discography...'
+          : `Refreshing discography: ${data.offset} of ${data.total} catalog entries loaded...`;
 
     function refreshDiscography() {
         const current = cache.get(id) ?? data;
@@ -518,12 +535,21 @@ export function ArtistDiscography({ id }: { id: string }) {
         // so it must not see the previous one.
         setError('');
         setRefreshing(true);
+        refreshToReport.current = true;
         setAttempt((value) => value + 1);
     }
 
     function rememberScrollPosition() {
         cache.set(id, { ...data, scroll: window.scrollY });
     }
+
+    const refreshItem = (
+        <RefreshMenuItem
+            label='Refresh discography'
+            refreshing={loadingCatalog}
+            onClick={refreshDiscography}
+        />
+    );
 
     return (
         <section ref={sectionRef} className='browse-page artist-discography'>
@@ -581,7 +607,9 @@ export function ArtistDiscography({ id }: { id: string }) {
                                     ),
                                 },
                             ]}
-                        />
+                        >
+                            {refreshItem}
+                        </CatalogSourceMenu>
                     </div>
                     <p className='muted'>
                         {[
@@ -604,12 +632,16 @@ export function ArtistDiscography({ id }: { id: string }) {
                             values: { Name: { unknown: savedArtistName } },
                         }}
                         actions={[]}
-                    />
+                    >
+                        {refreshItem}
+                    </CatalogSourceMenu>
                 </div>
             )}
             <h2>Discography</h2>
             <p className='search-status' role='status' aria-live='polite'>
-                {statusLoading ? (
+                {refreshText ? (
+                    refreshText
+                ) : statusLoading ? (
                     <LoadingStatusText>{statusText}</LoadingStatusText>
                 ) : (
                     statusText
@@ -648,15 +680,6 @@ export function ArtistDiscography({ id }: { id: string }) {
                         <option value='title'>Title A–Z</option>
                     </select>
                 </label>
-                <Button
-                    type='button'
-                    variant='outline'
-                    className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2 justify-self-start'
-                    pending={refreshing}
-                    onClick={refreshDiscography}
-                >
-                    Refresh discography
-                </Button>
             </div>
             {error && (
                 <div role='alert'>

@@ -10,4 +10,4 @@
 | Ticket                                                                                    | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Search without cache controls](./issues/01-search-without-cache-controls.md)         | None       | ready-for-agent |
-| [02: Move Artist refresh into its menu](./issues/02-move-artist-refresh-into-its-menu.md) | None       | ready-for-agent |
+| [02: Move Artist refresh into its menu](./issues/02-move-artist-refresh-into-its-menu.md) | None       | claimed         |

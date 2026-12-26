@@ -83,8 +83,8 @@ The Artist tab searches names and aliases. Open an artist or an identifiable
 album credit to browse their album-level discography. Discographies load
 automatically, indicate when results are incomplete or a request fails, and
 default to newest year first with unknown years last. Filter by Album or Artist
-text, sort by newest year, oldest year, or title, and refresh the catalog
-deliberately. Filtering and sorting remain available while more pages load;
+text and sort by newest year, oldest year, or title. **Refresh discography** in
+the Artist actions menu loads the catalog again. Filtering and sorting remain available while more pages load;
 returning to an Artist restores its completed catalog and position or resumes
 an incomplete catalog from saved progress. Saved-only Albums are identified
 only after catalog discovery completes.

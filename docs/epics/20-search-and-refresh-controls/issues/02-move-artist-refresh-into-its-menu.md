@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A browser test refreshes the discography from the menu.
 - [ ] The filter row holds only the filter and sort fields.
