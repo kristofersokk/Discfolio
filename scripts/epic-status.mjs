@@ -2,7 +2,8 @@
 // an epic spec's `Status:` line, and their rows in the epic maps. Used by
 // `npm run status` and by the status check in `npm run check`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // triage-labels.md plus `claimed` and `resolved` from issue-tracker.md.
 export const validStatuses = [
@@ -14,6 +15,19 @@ export const validStatuses = [
     'claimed',
     'resolved',
 ];
+
+// An issue with any other status, `claimed` included, is still open work.
+const closedStatuses = ['resolved', 'wontfix'];
+
+function needsFollowUpRow(epic, ticket) {
+    return (
+        epic.specStatus === 'resolved' &&
+        ticket.status !== null &&
+        !closedStatuses.includes(ticket.status)
+    );
+}
+
+const syncCommand = 'npm run status -- --sync';
 
 const statusLine = /^(\*\*Status:\*\*|Status:)[ \t]*(.*?)[ \t]*$/mu;
 
@@ -39,6 +53,14 @@ function fileStatus(path) {
     return statusLine.exec(read(path))?.[2] ?? null;
 }
 
+function shown(path) {
+    return relative(process.cwd(), path).replaceAll('\\', '/');
+}
+
+function cellsOf(row) {
+    return row.split(/(?<!\\)\|/u);
+}
+
 // Table rows, or numbered list items ending `- status`, that link to a ticket
 // or spec; a table row has its status in the last cell.
 // `target` is the epic-relative link target, e.g. `./issues/01-x.md`.
@@ -56,7 +78,7 @@ function tableRows(text) {
             return;
         }
         if (!line.startsWith('|')) return;
-        const cells = line.split('|');
+        const cells = cellsOf(line);
         const link = /\]\(([^)]+)\)/u.exec(cells[1] ?? '');
         if (!link) return;
         const status = cells.at(-2)?.trim() ?? '';
@@ -117,43 +139,33 @@ export function loadEpics(root) {
 // Messages naming both files and both statuses for every disagreement.
 export function findMismatches(root) {
     const { epics, mainMapPath } = loadEpics(root);
-    const shown = (path) => relative(process.cwd(), path).replaceAll('\\', '/');
     const problems = [];
-    const compare = (aPath, aStatus, bPath, bStatus) => {
-        if (aStatus !== bStatus)
+    const compare = (path, status, mapPath, row) => {
+        if (status === row?.status) return;
+        const says = `${shown(path)} says ${status ?? 'nothing'}`;
+        if (!row)
             problems.push(
-                `${shown(aPath)} says ${aStatus ?? 'nothing'} but ${shown(bPath)} says ${bStatus ?? 'nothing'}`,
+                `${says} but ${shown(mapPath)} has no row for it: add one`,
+            );
+        else
+            problems.push(
+                `${says} but ${shown(mapPath)} says ${row.status}${status === null ? '' : `: run \`${syncCommand}\``}`,
             );
     };
     for (const epic of epics) {
-        compare(
-            epic.specPath,
-            epic.specStatus,
-            mainMapPath,
-            epic.mainRow?.status,
-        );
+        compare(epic.specPath, epic.specStatus, mainMapPath, epic.mainRow);
         for (const ticket of epic.tickets) {
-            compare(
-                ticket.path,
-                ticket.status,
-                epic.mapPath,
-                ticket.mapRow?.status,
-            );
-            if (
-                !ticket.followUp &&
-                epic.specStatus === 'resolved' &&
-                ticket.status !== null &&
-                !['resolved', 'wontfix'].includes(ticket.status)
-            )
+            compare(ticket.path, ticket.status, epic.mapPath, ticket.mapRow);
+            if (!ticket.followUp && needsFollowUpRow(epic, ticket))
                 problems.push(
-                    `${shown(mainMapPath)} has no row under Open follow-ups for ticket ${epic.number}/${ticket.number} (${ticket.status}) in resolved epic ${epic.number}`,
+                    `${shown(mainMapPath)} has no row under Open follow-ups for ticket ${epic.number}/${ticket.number} (${ticket.status}) in resolved epic ${epic.number}: run \`${syncCommand}\``,
                 );
             if (ticket.followUp)
                 compare(
                     ticket.path,
                     ticket.status,
                     mainMapPath,
-                    ticket.followUp.status,
+                    ticket.followUp,
                 );
         }
     }
@@ -248,7 +260,6 @@ export function setStatus(root, reference, status, warn = () => {}) {
     const epic = epics.find((item) => Number(item.number) === Number(match[1]));
     if (!epic) throw new Error(`No epic ${match[1]} under ${root}`);
     const changed = [];
-    const shown = (path) => relative(process.cwd(), path).replaceAll('\\', '/');
     const updateRow = (path, row, what) => {
         if (!row) {
             if (what) warn(`warning: ${shown(path)} has no row for ${what}`);
@@ -274,7 +285,7 @@ export function setStatus(root, reference, status, warn = () => {}) {
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
     updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
-    if (status === 'resolved' || status === 'wontfix') {
+    if (closedStatuses.includes(status)) {
         if (ticket.followUp) {
             editFile(mainMapPath, (lines) =>
                 removeRow(lines, ticket.followUp.line),
@@ -285,4 +296,330 @@ export function setStatus(root, reference, status, warn = () => {}) {
         updateRow(mainMapPath, ticket.followUp);
     }
     return changed;
+}
+
+const conflictMarker = /^(?:<{7}|\|{7}|={7}|>{7})(?=\s|$)/mu;
+const separatorRow = /^\|(?:\s*:?-+:?\s*\|)+\s*$/u;
+
+// Lays out a map as `npm run format` does.
+async function formatMap(path, text) {
+    const { format } = await import('oxfmt');
+    const config = JSON.parse(
+        read(fileURLToPath(new URL('../.oxfmtrc.json', import.meta.url))),
+    );
+    delete config.$schema;
+    delete config.ignorePatterns;
+    const result = await format(path, text, config);
+    if (result.errors.length > 0)
+        throw new Error(
+            `Formatting ${shown(path)} failed: ${result.errors.map((error) => error.message).join('; ')}`,
+        );
+    return result.code;
+}
+
+// The indexes of the rows, without headers, of every table in `lines` whose
+// last column is Status. Rows cut off from their header count too.
+function statusRowIndexes(lines) {
+    const indexes = [];
+    let index = 0;
+    while (index < lines.length) {
+        const start = index;
+        while (lines[index]?.startsWith('|')) index += 1;
+        const hasHeader = separatorRow.test(lines[start + 1] ?? '');
+        if (
+            index > start &&
+            (!hasHeader || cellsOf(lines[start]).at(-2)?.trim() === 'Status')
+        )
+            for (let row = start + (hasHeader ? 2 : 0); row < index; row += 1)
+                indexes.push(row);
+        index = Math.max(index, start + 1);
+    }
+    return indexes;
+}
+
+function withStatus(row, status) {
+    const cells = cellsOf(row);
+    cells[cells.length - 2] = ` ${status} `;
+    return cells.join('|');
+}
+
+// A row as one short line for a message.
+function compact(row) {
+    return row.replace(/ {2,}/gu, ' ').trim();
+}
+
+// Splits the epic map around the lines under its Open follow-ups heading.
+function splitFollowUps(lines) {
+    const start =
+        lines.findIndex((line) => /^## Open follow-ups\s*$/u.test(line)) + 1;
+    if (start === 0) return { before: lines, section: null, after: [] };
+    const next = lines.findIndex(
+        (line, index) => index >= start && /^#{1,2} /u.test(line),
+    );
+    const end = next === -1 ? lines.length : next;
+    return {
+        before: lines.slice(0, start),
+        section: lines.slice(start, end),
+        after: lines.slice(end),
+    };
+}
+
+// Every spec and ticket by its full path, with whether its status is one that
+// can be copied to a map.
+function linkableItems(epics) {
+    const items = new Map();
+    const add = (path, item) =>
+        items.set(resolve(path), {
+            ...item,
+            path,
+            known: validStatuses.includes(item.status),
+        });
+    for (const epic of epics) {
+        if (existsSync(epic.specPath))
+            add(epic.specPath, { name: epic.number, status: epic.specStatus });
+        for (const ticket of epic.tickets)
+            add(ticket.path, {
+                name: `${epic.number}/${ticket.number}`,
+                status: ticket.status,
+                epic,
+                ticket,
+            });
+    }
+    return items;
+}
+
+function refuseConflicts(paths) {
+    const conflicted = paths.filter((path) => conflictMarker.test(read(path)));
+    if (conflicted.length > 0)
+        throw new Error(
+            `Remove the conflict markers first, keeping the rows of both sides once each: ${conflicted.map(shown).join(', ')}`,
+        );
+}
+
+function newFollowUpRow(root, item) {
+    const heading = /^# (?:\d+: )?(.*?)\s*$/mu.exec(read(item.path))?.[1];
+    const title = (heading ?? item.name).replaceAll('|', '\\|');
+    const target = relative(root, item.path).replaceAll('\\', '/');
+    return `| [${item.name}: ${title}](${target}) | ${item.status} |`;
+}
+
+// Sets every status cell in the epic map and the epics' own maps from the
+// `Status:` line of the spec or ticket its row links, and rebuilds the epic
+// map's Open follow-ups table from the open tickets of resolved epics. `changes`
+// has a message for each change; `notes` one for each row or file that needs a
+// look: rows that link no spec or ticket and duplicates are kept. The maps are
+// left as Oxfmt formats them. Throws, before writing anything, when a file
+// still has conflict markers.
+/**
+ * @param {string} root
+ * @returns {Promise<{ changes: string[], notes: string[] }>}
+ */
+export async function syncMaps(root) {
+    const { epics, mainMapPath } = loadEpics(root);
+    if (!existsSync(mainMapPath))
+        throw new Error(`${shown(mainMapPath)} does not exist`);
+    const changes = [];
+    const notes = [];
+
+    const items = linkableItems(epics);
+    const mapPaths = [mainMapPath, ...epics.map((epic) => epic.mapPath)].filter(
+        (path) => existsSync(path),
+    );
+    refuseConflicts([
+        ...mapPaths,
+        ...[...items.values()].map((item) => item.path),
+    ]);
+
+    for (const item of items.values()) {
+        if (!item.known)
+            notes.push(
+                item.status === null
+                    ? `${shown(item.path)} has no Status line: its rows are left as they are`
+                    : `${shown(item.path)} has the unknown status "${item.status}": its rows are left as they are`,
+            );
+    }
+
+    const linkedItem = (mapPath, target) =>
+        items.get(resolve(dirname(mapPath), target.replace(/#.*$/u, '')));
+    const rowItem = (mapPath, row) => {
+        const target = /\]\(([^)]+)\)/u.exec(cellsOf(row)[1] ?? '')?.[1];
+        return target === undefined ? undefined : linkedItem(mapPath, target);
+    };
+    const noteUnmatched = (mapPath, row) =>
+        notes.push(
+            `${shown(mapPath)}: kept a row that links no spec or ticket: ${compact(row)}`,
+        );
+    const noteDuplicates = (mapPath, found) => {
+        for (const item of new Set(found)) {
+            const count = found.filter((other) => other === item).length;
+            if (count > 1)
+                notes.push(
+                    `${shown(mapPath)}: ${count} rows for ${item.name}: remove all but one`,
+                );
+        }
+    };
+    const updated = (mapPath, row, item) => {
+        const old = cellsOf(row).at(-2)?.trim();
+        if (!item.known || old === item.status) return row;
+        changes.push(
+            `${shown(mapPath)}: ${item.name} ${old || 'nothing'} -> ${item.status}`,
+        );
+        return withStatus(row, item.status);
+    };
+
+    // Updates `lines` in place and returns the items that have a row.
+    const syncCells = (mapPath, lines) => {
+        const found = [];
+        for (const index of statusRowIndexes(lines)) {
+            const item = rowItem(mapPath, lines[index]);
+            if (!item) {
+                noteUnmatched(mapPath, lines[index]);
+                continue;
+            }
+            found.push(item);
+            lines[index] = updated(mapPath, lines[index], item);
+        }
+        for (const row of tableRows(lines.join('\n'))) {
+            if (!row.list) continue;
+            const item = linkedItem(mapPath, row.target);
+            if (!item) {
+                noteUnmatched(mapPath, lines[row.line]);
+                continue;
+            }
+            found.push(item);
+            if (!item.known || row.status === item.status) continue;
+            changes.push(
+                `${shown(mapPath)}: ${item.name} ${row.status} -> ${item.status}`,
+            );
+            setRowStatus(lines, row.line, item.status);
+        }
+        noteDuplicates(mapPath, found);
+        return found;
+    };
+
+    const order = [...items.values()]
+        .filter((item) => item.ticket)
+        .sort(
+            (a, b) =>
+                Number(a.epic.number) - Number(b.epic.number) ||
+                Number(a.ticket.number) - Number(b.ticket.number),
+        );
+
+    const syncFollowUps = (section) => {
+        const indexes = statusRowIndexes(section);
+        const matched = [];
+        // Rows without a ticket stay at their place in the table.
+        const unmatched = [];
+        for (const index of indexes) {
+            const row = section[index];
+            const item = rowItem(mainMapPath, row);
+            if (!item?.ticket) {
+                noteUnmatched(mainMapPath, row);
+                unmatched.push({
+                    place: matched.length + unmatched.length,
+                    row,
+                });
+                continue;
+            }
+            const epicItem = items.get(resolve(item.epic.specPath));
+            if (
+                item.known &&
+                epicItem?.known &&
+                !needsFollowUpRow(item.epic, item.ticket)
+            ) {
+                const reason = closedStatuses.includes(item.status)
+                    ? item.status
+                    : `epic ${item.epic.number} is ${epicItem.status}`;
+                changes.push(
+                    `${shown(mainMapPath)}: removed the follow-up row of ${item.name} (${reason}): ${compact(row)}`,
+                );
+                continue;
+            }
+            matched.push({ item, row: updated(mainMapPath, row, item) });
+        }
+        noteDuplicates(
+            mainMapPath,
+            matched.map(({ item }) => item),
+        );
+        const position = ({ item }) => order.indexOf(item);
+        if (
+            matched.some(
+                (entry, index) =>
+                    index > 0 && position(matched[index - 1]) > position(entry),
+            )
+        )
+            changes.push(
+                `${shown(mainMapPath)}: reordered the follow-up rows by ticket`,
+            );
+        for (const item of order) {
+            if (!item.known || !needsFollowUpRow(item.epic, item.ticket))
+                continue;
+            if (matched.some((entry) => entry.item === item)) continue;
+            matched.push({ item, row: newFollowUpRow(root, item) });
+            changes.push(
+                `${shown(mainMapPath)}: added a follow-up row for ${item.name} (${item.status})`,
+            );
+        }
+        const rows = matched
+            .toSorted((a, b) => position(a) - position(b))
+            .map(({ row }) => row);
+        for (const { place, row } of unmatched) rows.splice(place, 0, row);
+
+        const rest = section.filter((_, index) => !indexes.includes(index));
+        const separator = rest.findIndex(
+            (line, index) =>
+                separatorRow.test(line) &&
+                cellsOf(rest[index - 1] ?? '')
+                    .at(-2)
+                    ?.trim() === 'Status',
+        );
+        if (separator !== -1) return rest.toSpliced(separator + 1, 0, ...rows);
+        if (rows.length === 0) return section;
+        return [
+            ...rest,
+            '',
+            '| Issue | Status |',
+            '| --- | --- |',
+            ...rows,
+            '',
+        ];
+    };
+
+    const writes = [];
+    for (const mapPath of mapPaths) {
+        const text = read(mapPath);
+        const changesBefore = changes.length;
+        const lines = (await formatMap(mapPath, text)).split('\n');
+        let result = lines;
+        let found;
+        if (mapPath === mainMapPath) {
+            const { before, section, after } = splitFollowUps(lines);
+            found = [
+                ...syncCells(mapPath, before),
+                ...syncCells(mapPath, after),
+            ];
+            const followUps = syncFollowUps(section ?? []);
+            const heading =
+                section === null && followUps.length > 0
+                    ? ['', '## Open follow-ups']
+                    : [];
+            result = [...before, ...heading, ...followUps, ...after];
+        } else found = syncCells(mapPath, lines);
+        for (const item of items.values()) {
+            const expected = item.ticket
+                ? item.epic.mapPath === mapPath
+                : mapPath === mainMapPath;
+            if (expected && !found.includes(item))
+                notes.push(
+                    `${shown(mapPath)}: no row for ${item.name}, ${shown(item.path)}: add it`,
+                );
+        }
+        const synced = await formatMap(mapPath, result.join('\n'));
+        if (synced === text) continue;
+        if (changes.length === changesBefore)
+            changes.push(`${shown(mapPath)}: formatted`);
+        writes.push([mapPath, synced]);
+    }
+    for (const [path, text] of writes) writeFileSync(path, text);
+    return { changes, notes };
 }

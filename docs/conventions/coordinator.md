@@ -65,6 +65,12 @@ unless the user says otherwise.
   in the Bash tool persists into the next call. It reaches worktrees with
   `git -C <path>` for git and `( cd <path> && … )` for other commands, and
   gives subagents absolute paths.
+- When a merge conflicts in a map file (`docs/epics/map.md` or an epic's
+  `map.md`), remove the markers and keep the rows from both sides once each,
+  whatever their status or column width. Then run `npm run status -- --sync`,
+  which sets the statuses from the spec and ticket files, rebuilds the Open
+  follow-ups table and formats the maps. Fix the rows its warnings name, such
+  as a duplicate or a lost row, and run it again.
 - After each merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and
