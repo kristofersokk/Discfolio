@@ -1,6 +1,6 @@
 # 30: Retro findings: claims on main, check hook and term placement
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

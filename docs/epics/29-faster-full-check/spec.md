@@ -1,6 +1,6 @@
 # 29: Faster full check
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
