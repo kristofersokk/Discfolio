@@ -1446,10 +1446,11 @@ test(
                             .count(),
                         0,
                     );
-                    assert.match(
-                        await offline.getByRole('status').innerText(),
-                        /incomplete/iu,
-                    );
+                    // The portrait's loading status may also be there.
+                    await offline
+                        .getByRole('status')
+                        .filter({ hasText: /incomplete/iu })
+                        .waitFor();
                     const row = offline
                         .getByRole('listitem')
                         .filter({ hasText: 'Saved collaboration' });
