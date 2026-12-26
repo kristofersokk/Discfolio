@@ -3,16 +3,23 @@
 ## Decisions-so-far
 
 - The [spec](./spec.md) defines the scope.
-- The tickets are independent and can run in any order. 01, 02, 04 and 05 each edit a different paragraph of the conventions.
+- 08 waits for 03, and 11 for 07 and 08, for the reasons in the spec. The other tickets can run in any order. 01, 02, 04 and 05 each edit a different paragraph of the conventions.
 - 06 took over 26/07 on 2026-12-26, from the retro of epics 29 and 30.
+- 07 to 12 were added on 2026-12-26 from the retro of epic 34.
 
 ## Issue order
 
-| Ticket                                                                                                    | Blocked by | Status          |
-| --------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)   | None       | ready-for-agent |
-| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)               | None       | ready-for-agent |
-| [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                         | None       | ready-for-agent |
-| [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)     | None       | ready-for-agent |
-| [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md) | None       | ready-for-agent |
-| [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)              | None       | ready-for-agent |
+| Ticket                                                                                                                   | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
+| [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)                  | None       | ready-for-agent |
+| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | ready-for-agent |
+| [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                                        | None       | ready-for-agent |
+| [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | ready-for-agent |
+| [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | ready-for-agent |
+| [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)                             | None       | ready-for-agent |
+| [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | ready-for-agent |
+| [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | ready-for-agent |
+| [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | ready-for-agent |
+| [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | ready-for-agent |
+| [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | ready-for-agent |
+| [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | ready-for-agent |

@@ -26,3 +26,8 @@
 reported. No agent ever worked in 30-check-a, where only a test run had finished
 minutes earlier. A second call shortly after always removed the folder. What
 held it was not found.
+
+2026-12-26, from the retro of epic 34: 5 of 8 cleanups stopped with EPERM
+(34-01, 34-04, 34-05, 34-06 and 34-review), all right after the worktree's agent
+had reported. A second call removed the folder each time but left the merged
+branch, which was deleted by hand.

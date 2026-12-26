@@ -4,14 +4,20 @@ Status: ready-for-agent
 
 ## Problem Statement
 
-The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found the first five gaps, and the retro of epics 29 and 30 the same day added the sixth:
+The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found the first five gaps, and the retro of epics 29 and 30 the same day added the sixth. The retro of epic 34, also that day, added the rest:
 
 - **Hooks lose their child processes.** Claude Code kills a hook's whole process tree when the hook exits. The alert window was started as a detached child of the hook, so it never showed during epics 25 and 17, although the hook log showed it firing with a reason. 25/10 fixed it by starting the window through WMI, but no doc says why, and the unit test checks only the command it builds. The next hook that starts a process will repeat the mistake.
 - **Map files conflict on almost every parallel merge.** Parallel ticket branches, epic branches and triage on `main` all edit the same status cells in the epic maps. The conflicts were resolved by hand three times in that session, and epic 19's merge into `main` took a long resolution. Epic 30's claim rule covers only the missing claim.
 - **Two full checks at once fail sound tests.** With parallel tickets, several full checks ran together, and `artist-browser.app.test.ts` timed out under the load, then passed alone. Each false failure cost a diagnosis and a rerun. Epic 28 makes full checks rarer but still lets two overlap.
 - **The coordinator's shell drifts into worktrees.** A bare `cd` in the Bash tool persists, so commands meant for the main folder ran in a worktree several times. Agent shells in the development docs covers command syntax, not this.
 - **Agents leave background commands running.** The coordinator had to stop several background commands after their agents had reported. The rule names only the demos and dev servers implementers start.
-- **`worktree:clean` stops halfway.** It failed with EPERM in 4 of 12 cleanups in epics 29 and 30, and left merged branches behind.
+- **`worktree:clean` stops halfway.** It failed with EPERM in 4 of 12 cleanups in epics 29 and 30, and left merged branches behind. In epic 34 it was 5 of 8.
+- **Broken links go unnoticed.** No check covers Markdown links. Two agents in epic 34 wrote throwaway checkers, and 11 file links are dead.
+- **Background full checks wake the coordinator for nothing.** A subagent that waits for one stops with an empty report, nine times in epic 34.
+- **Browser tests compare positions read in separate steps.** The page can move in between, which failed a full check in 34/01. At least three more places do it.
+- **The safe-delete rule reaches only implementers.** The one refused delete in epic 34 was the reviewer's.
+- **Docs-only tickets run the whole test suite**, although the epic's last full check covers them.
+- **A bare disable comment hides every lint rule**, the project's own included.
 
 ## Solution
 
@@ -21,6 +27,10 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found th
 - The workflow says the coordinator stays in the main folder, using `git -C` and subshells.
 - The workflow says implementers stop every process and background command they start before reporting.
 - `npm run worktree:clean` stops the worktree's demo, waits out a brief hold on the folder, and finishes a removal that stopped halfway.
+- A fast check fails on broken Markdown links, and another on lint disable comments that name no rule.
+- Implementers run the full check in the foreground, and a ticket that changes only Markdown ends with the quick check.
+- Browser tests read compared positions in one step, and the testing rules say so.
+- Always points every agent to the safe-delete rule.
 
 ## User Stories
 
@@ -40,6 +50,12 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found th
 14. As a coordinating agent, I want the workflow to say I stay in the main folder and reach worktrees through `git -C` and subshells, so that my commands do not run in the wrong checkout.
 15. As a coordinating agent, I want implementers to stop every background command they start before reporting, so that I do not have to find and stop them.
 16. As a coordinating agent, I want one `worktree:clean` call to remove the worktree and its merged branch, so that I do not finish the cleanup by hand.
+17. As an agent moving or removing a doc, I want the quick check to name every link I broke, so that I do not write my own checker.
+18. As a coordinating agent, I want a subagent to report only when it is done, so that I spend no turns on empty reports.
+19. As an agent, I want browser tests that pass however the page moves while loading, so that a full check fails only for a real problem.
+20. As a reviewer, I want to know how to write a delete that the safety check accepts, so that my cleanup is not refused.
+21. As an agent on a docs-only ticket, I want to finish with the quick check, so that a few lines of text do not cost a run of every test.
+22. As the user, I want every disabled lint rule named, so that no file silently escapes the project's rules.
 
 ## Implementation Decisions
 
@@ -49,15 +65,23 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found th
 - 04: [Coordinator](../../conventions/coordinator.md)'s Worktrees section says the coordinating agent keeps its shell in the main folder: `git -C <path>` for git, and `( cd <path> && … )` for other commands in a worktree.
 - 05: [Implementer](../../conventions/implementer.md)'s step "Stop every process you started (demo, dev server)" becomes "every process and background command you started".
 - 06: `npm run worktree:clean` stops the demo in the worktree's `.scratch/demo.json` record with its child processes, retries a removal that fails with EPERM or EBUSY for longer than today, and names the processes found when it still fails. A rerun finishes a removal that stopped halfway, including the merged branch. It does not read other processes' working folders with native calls.
-- The rules of 01, 02, 04 and 05 go into the file of the agent they are for, since [34/02](../34-retro-findings-one-check-and-agent-conventions/issues/02-split-the-conventions-by-agent.md) split the conventions by agent.
+- 07: `npm run links:check`, a script like `scripts/windowshide-check.mjs`, checks relative links and anchors in tracked Markdown files, without network requests. It joins the quick level and CI. The dead links are repaired in the same ticket, in resolved epics too.
+- 08: [Implementer](../../conventions/implementer.md) says to run the full check in the foreground with a 10-minute timeout. It waits for 03, because a queued check can outlast that timeout.
+- 09: Compared positions are read in one `evaluate`. The rule goes into the testing rules, not into lint, because whether two reads are compared is a judgement.
+- 10: The pointer to the safe-delete rule moves from the implementer conventions to [Always](../../conventions/always.md); the rule and its reason stay in the development docs.
+- 11: A ticket whose whole diff is Markdown ends with the quick check. The full check before the merge into `main` stays. It waits for 07, which makes the quick check cover links, and for 08, which edits the same step.
+- 12: A fast check of its own, outside Oxlint, refuses disable comments without rule names, because a bare one switches off any lint rule that would report it.
+- The rules of 01, 02, 04, 05, 08, 10 and 11 go into the file of the agent they are for, since [34/02](../34-retro-findings-one-check-and-agent-conventions/issues/02-split-the-conventions-by-agent.md) split the conventions by agent.
 
 ## Testing Decisions
 
 - A good test here checks what a command decides and prints through exported functions, not how it is built.
 - 02 is tested through the sync function with a fixture epic tree, as the existing status tests do: a stale status cell is fixed, a missing follow-up row is added, a resolved follow-up's row is removed, and an unmatched row is kept and named.
 - 03 is tested through the check runner's exported functions with a lock directory in the test's temp folder: a live lock makes a run wait and print the worktree, a stale lock is taken over, a run without `test` ignores the lock, and the lock is removed after a failing run.
-- 01, 04 and 05 change docs only and need no tests.
+- 01, 04, 05, 08, 10 and 11 change docs only and need no tests.
 - 06 is tested with fixtures, as the existing worktree tests do, and tried by hand on a worktree with a running demo.
+- 07 and 12 are tested through exported functions with fixtures, as the windowsHide check is.
+- 09 changes tests; each changed file passes on its own and in the full check.
 
 ## Out of Scope
 
@@ -69,4 +93,5 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found th
 
 - Written from the retro on 2026-12-26. Its sixth finding, that 25/11 and 26/07 fix the same EPERM failure, was handled by adding 25/11's retry to 26/07 and resolving 25/11 at triage.
 - The retro of epics 29 and 30 moved 26/07, with that retry, here as 06, because the failure slows every epic.
+- The retro of epic 34 added 07 to 12 on 2026-12-26, with the user's approval, including the docs-only exception in 11.
 - Runs after [epic 34](../34-retro-findings-one-check-and-agent-conventions/spec.md), which removes the normal check level and splits the workflow conventions by agent.
