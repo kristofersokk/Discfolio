@@ -57,6 +57,91 @@ test('starting the app, a demo or a build counts', () => {
         assert.ok(reported(text), text);
 });
 
+test('dev, demo, build and start count through npm, npx and next', () => {
+    for (const text of [
+        "spawnSync('npm', ['run', 'build'], { windowsHide: true });",
+        "spawn('npm', ['run', 'demo'], { windowsHide: true });",
+        "spawn('npm.cmd', [\n    'run',\n    'dev',\n], { windowsHide: true });",
+        "spawn('npm', ['start'], { windowsHide: true });",
+        "spawn('npx', ['next', 'dev'], { windowsHide: true });",
+        "execFileSync('next', ['build'], { windowsHide: true });",
+        "execSync('npm run demo', { windowsHide: true });",
+        "execSync('npm run dev', { windowsHide: true });",
+        "execSync('npm start', { windowsHide: true });",
+        "exec('npx next start -p 3000', { windowsHide: true });",
+        'execSync(`next build`, { windowsHide: true });',
+    ])
+        assert.ok(reported(text), text);
+});
+
+test('spawning a script that starts the app counts, importing shot.mjs does not', () => {
+    for (const text of [
+        "spawnSync(process.execPath, ['scripts/check-standalone.mjs'], { windowsHide: true });",
+        "spawn(process.execPath, ['scripts/shot.mjs', '/demo'], { windowsHide: true });",
+        "execFileSync(process.execPath, [join(root, 'scripts', 'shot.mjs')], { windowsHide: true });",
+    ])
+        assert.ok(reported(text), text);
+    assert.ok(
+        !reported(
+            "const shot = await import(\n    new URL('../scripts/shot.mjs', import.meta.url).href\n);",
+        ),
+    );
+});
+
+test('a command that a test only quotes as data does not count', () => {
+    for (const text of [
+        "const commands = ['npm run dev', 'npm run demo', 'npm start'];",
+        "check('npm run build');",
+        "const row = { commandLine: 'npx next dev' };",
+        "guard({ command: 'npm run lint && npm run build' });",
+        "spawnSync('npm', ['run', 'lint'], { windowsHide: true });",
+        "execSync('npm run build:types', { windowsHide: true });",
+    ])
+        assert.ok(!reported(text), text);
+});
+
+test('either Playwright package counts, but a type-only import does not', () => {
+    assert.ok(reported("import { test } from '@playwright/test';"));
+    assert.ok(reported("import { type Page, chromium } from 'playwright';"));
+    for (const text of [
+        "import { type Page } from 'playwright';",
+        "import {\n    type Browser,\n    type Page,\n} from 'playwright';",
+        "import type { Page } from '@playwright/test';",
+        "let page: typeof import('playwright');",
+    ])
+        assert.ok(!reported(text), text);
+});
+
+test('a test file the normal level would skip is reported', () => {
+    for (const name of [
+        'x.test.mjs',
+        'x.test.js',
+        'x.test.mts',
+        'x.test.cts',
+        'x.test.cjs',
+        'x-test.ts',
+        'x_test.ts',
+        'test-x.ts',
+        'test.mjs',
+        'test/x.ts',
+    ])
+        assert.deepEqual(
+            findMisnamedAppTests(new Map([[`tests/${name}`, '']])),
+            [
+                `tests/${name}: npm test runs it but the normal level does not, since it does not end in .test.ts`,
+            ],
+        );
+    for (const name of [
+        'setup/isolate-local-state.mjs',
+        'support/demo-app.ts',
+        'support/latest.ts',
+    ])
+        assert.deepEqual(
+            findMisnamedAppTests(new Map([[`tests/${name}`, '']])),
+            [],
+        );
+});
+
 test('small scripts, git, node and mentions of starters stay normal tests', () => {
     for (const text of [
         "spawnSync(process.execPath, ['scripts/prepare-standalone.mjs'], { windowsHide: true });",
@@ -80,6 +165,14 @@ test('a test starts what its support helpers start', () => {
     assert.deepEqual(findMisnamedAppTests(files), [
         'tests/x.test.ts: starts a browser (Playwright) but does not end in .app.test.ts',
     ]);
+});
+
+test('a helper imported for its side effects counts', () => {
+    const files = new Map([
+        ['tests/support/page.ts', playwright],
+        ['tests/x.test.ts', "import './support/page.ts';\n"],
+    ]);
+    assert.equal(findMisnamedAppTests(files).length, 1);
 });
 
 test('running the browser test server only to see it refuse is allowed', () => {
@@ -110,6 +203,8 @@ test('scanTests reads the test files and helpers of a directory', () => {
             join(root, 'tests', 'x.app.test.ts'),
         );
         assert.deepEqual(scanTests(root), []);
+        writeFileSync(join(root, 'tests', 'y.test.mts'), '');
+        assert.equal(scanTests(root).length, 1);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

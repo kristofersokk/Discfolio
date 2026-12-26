@@ -59,8 +59,8 @@ script that reads command text must handle both agent shells; see
   `releases-list-browser.app.test.ts`. App tests are slow, so they run only in
   `npm test` and the full check. A test that only spawns a small script, git or
   node is a normal test. `npm run apptest:check`, one of the fast checks, fails
-  when an app test lacks the ending and when a file with the ending starts none
-  of these.
+  when an app test lacks the ending, when a file with the ending starts none of
+  these, and when a test file does not end in `.test.ts`.
 - Requests to a fake MusicBrainz catalog wait a second between each other, as
   real ones do. A test that calls the catalog in its own process imports
   `tests/support/no-request-spacing.ts` first to skip that wait, unless it
