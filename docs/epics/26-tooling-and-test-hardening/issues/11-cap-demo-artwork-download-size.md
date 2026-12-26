@@ -6,6 +6,6 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A cover over 5 MiB, by `content-length` or while streaming, counts as failed and is not saved.
