@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterAndSortReleases } from '@/library/release-order';
-import {
-    releaseDetailChips,
-    releaseFormatTextDetails,
-} from '@/library/release-presentation';
+import { releaseDetailChips } from '@/library/release-presentation';
 import { releaseRegionName } from '@/library/release-region';
 import type { CatalogRelease } from '@/library/schemas';
 
@@ -181,29 +178,6 @@ test('Album-group classifications precede distinct Release classifications', () 
     assert.deepEqual(chipLabels(item).slice(-2), ['Album', 'Single']);
 });
 
-test('release format details preserve source descriptions and separate packaging', () => {
-    const descriptions = [
-        'Vinyl, 2xLP, Reissue, Gatefold Sleeve',
-        'CD, Album, Digipak',
-    ];
-
-    assert.deepEqual(releaseFormatTextDetails(descriptions), {
-        descriptions,
-        packaging: ['Gatefold Sleeve', 'Digipak'],
-    });
-});
-
-test('release format details suggest no Editions from format descriptors', () => {
-    const descriptions = [
-        'Vinyl, LP, Deluxe Edition, Limited Edition, Anniversary Edition',
-    ];
-
-    assert.deepEqual(releaseFormatTextDetails(descriptions), {
-        descriptions,
-        packaging: [],
-    });
-});
-
 test('Release card chips show the disc count, disc formats, tracks and Packaging, or name them unknown', () => {
     const disc = (format: string | null, trackCount: number | null = 9) => ({
         position: null,
@@ -271,11 +245,23 @@ test('Release card chips show the disc count, disc formats, tracks and Packaging
     );
     // Without discs, the released formats show.
     assert.deepEqual(chips(null).slice(0, 2), ['? Discs unknown', 'Vinyl']);
-    // Packaging named in a format description stands in for a missing one.
-    assert.equal(
-        chips(null, null, {
+});
+
+test('Release card chips show only the Packaging MusicBrainz lists, and none for Packaging None', () => {
+    const packagingChips = (details: Partial<CatalogRelease>) =>
+        releaseDetailChips({
+            ...release('10', 'Hope', null, null, ['digital']),
+            ...details,
+        }).filter(({ kind }) => kind === 'packaging');
+
+    assert.deepEqual(packagingChips({ packaging: 'None' }), []);
+    // Packaging named in a format description does not stand in for a
+    // missing one.
+    assert.deepEqual(
+        packagingChips({
+            packaging: null,
             formatDescriptions: ['Vinyl, LP, Album, Gatefold'],
-        })[3],
-        'Gatefold',
+        }),
+        [{ kind: 'packaging', label: 'Packaging unknown', known: false }],
     );
 });

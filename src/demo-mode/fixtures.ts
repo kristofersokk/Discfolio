@@ -51,7 +51,8 @@ export type PreviewRelease = {
     identification?: {
         packaging: string;
         disambiguation: string;
-        barcode: string;
+        /** Empty when the Release has none; null while unknown. */
+        barcode: string | null;
         labels: {
             id: string;
             name: string;
@@ -351,7 +352,7 @@ export const previewReleases: PreviewRelease[] = [
         identification: {
             packaging: '',
             disambiguation: '',
-            barcode: '',
+            barcode: null,
             labels: [
                 {
                     id: '9cb71385-b33b-465b-bec6-72de85b6a7e1',
@@ -831,6 +832,19 @@ export const previewReleases: PreviewRelease[] = [
         date: '2020-10-01',
         country: 'US',
         formats: ['12" Vinyl'],
+        identification: {
+            packaging: 'Cardboard/Paper Sleeve',
+            disambiguation: 'test pressing',
+            barcode: '',
+            labels: [
+                {
+                    id: '98e0c44a-239f-4981-8a1f-d8b14c043f23',
+                    name: 'Capitol Music Group',
+                    catalogNumber: 'none',
+                },
+            ],
+            quality: 'normal',
+        },
         case: 'limited-placeholder',
         sourceUrl:
             'https://musicbrainz.org/release/93b4391e-5036-470d-8b3e-b319c11c116a',

@@ -81,7 +81,7 @@ export const CatalogReleaseEntity = defineEntity({
         packaging: p.string().nullable(),
         /** The displayed disambiguation; null while the Release has none. */
         disambiguation: p.string().nullable(),
-        /** The displayed barcode; null while unknown. */
+        /** The displayed barcode; empty when the Release has none, null while unknown. */
         barcode: p.string().nullable(),
         /** The displayed labels with catalog numbers; null while unknown. */
         labels: p.json<ReleaseLabel[]>().nullable(),

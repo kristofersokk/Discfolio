@@ -654,7 +654,8 @@ function knownText(value: string | null | undefined): string | null {
 /**
  * Packaging, disambiguation, barcode, labels, release events and data
  * quality as MusicBrainz lists them. Empty values and empty lists are
- * unknown, because MusicBrainz sends them for details nobody entered.
+ * unknown, because MusicBrainz sends them for details nobody entered, apart
+ * from an empty barcode, which says that the Release has none.
  */
 export function releaseIdentification(
     release: ReleaseIdentificationSource,
@@ -671,7 +672,7 @@ export function releaseIdentification(
     return {
         packaging: knownText(release.packaging),
         disambiguation: knownText(release.disambiguation),
-        barcode: knownText(release.barcode),
+        barcode: release.barcode?.trim() ?? null,
         labels: labels.length > 0 ? labels : null,
         releaseEvents: releaseEvents.length > 0 ? releaseEvents : null,
         quality: release.quality ?? null,

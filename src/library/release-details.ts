@@ -6,6 +6,14 @@ import { z } from 'zod';
  * responses. Unknown values are null.
  */
 
+/**
+ * How MusicBrainz says that a Release has no barcode, Packaging or catalog
+ * number, stored as it comes and apart from an unknown one, which is null.
+ */
+export const NO_BARCODE = '';
+export const NO_PACKAGING = 'None';
+export const NO_CATALOG_NUMBER = '[none]';
+
 /** A Disc (MusicBrainz medium) of a Release. */
 export const releaseDiscSchema = z.object({
     position: z.number().int().nonnegative().nullable(),

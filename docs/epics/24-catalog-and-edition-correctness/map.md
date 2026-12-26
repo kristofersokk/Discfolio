@@ -17,7 +17,7 @@
 | [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | resolved        |
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | resolved        |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | resolved        |
-| [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | ready-for-agent |
+| [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | claimed         |
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)               | 03         | ready-for-agent |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md) | None       | ready-for-agent |
 | [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)         | 07         | ready-for-agent |

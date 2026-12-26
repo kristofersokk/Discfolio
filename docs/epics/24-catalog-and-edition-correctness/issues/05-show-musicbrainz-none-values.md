@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Tests cover an empty, a missing and a present barcode, `[none]`, and Packaging `None`.
 - [ ] No Release card shows a Packaging that MusicBrainz does not list.

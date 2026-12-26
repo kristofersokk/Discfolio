@@ -727,6 +727,61 @@ test('a Release without identification details has them unknown', async (t) => {
     }
 });
 
+test('an empty barcode is stored as no barcode, apart from a missing one', async (t) => {
+    const withBarcode = (id: string, barcode: string | null | undefined) => ({
+        ...hopeRelease(id),
+        barcode,
+    });
+    let releases: Json[] = [
+        withBarcode(marigoldVinyl, ''),
+        withBarcode(hopeCd, null),
+    ];
+    const catalog = await withCatalog(t, () => browse(releases));
+    await saveAlbum(catalog.albumId);
+    const refreshedBarcodes = async () => {
+        await refreshReleases(catalog.albumId);
+        const stored = await cachedReleases(catalog);
+        return [marigoldVinyl, hopeCd].map((id) => {
+            const { barcode, metadataSources } = byId(stored, id);
+            return [barcode, (metadataSources as Json).barcode];
+        });
+    };
+    assert.deepEqual(await refreshedBarcodes(), [
+        ['', 'musicbrainz'],
+        [null, undefined],
+    ]);
+
+    // An unknown barcode becomes "no barcode" at the next refresh, a missing
+    // one keeps what is stored, and an entered one replaces it.
+    releases = [withBarcode(marigoldVinyl, undefined), withBarcode(hopeCd, '')];
+    assert.deepEqual(await refreshedBarcodes(), [
+        ['', 'musicbrainz'],
+        ['', 'musicbrainz'],
+    ]);
+    releases = [
+        withBarcode(marigoldVinyl, '199806983331'),
+        withBarcode(hopeCd, null),
+    ];
+    assert.deepEqual(await refreshedBarcodes(), [
+        ['199806983331', 'musicbrainz'],
+        ['', 'musicbrainz'],
+    ]);
+});
+
+test('Packaging None and a catalog number of [none] are stored as MusicBrainz lists them', async (t) => {
+    const cd = hopeRelease(hopeCd);
+    cd.packaging = 'None';
+    cd['label-info'] = [{ 'catalog-number': '[none]', label: null }];
+    const catalog = await withCatalog(t, () => browse([cd]));
+    await saveAlbum(catalog.albumId);
+    await refreshReleases(catalog.albumId);
+    const stored = byId(await cachedReleases(catalog), hopeCd);
+    assert.equal(stored.packaging, 'None');
+    assert.deepEqual(stored.labels, [
+        { id: null, name: null, catalogNumber: '[none]' },
+    ]);
+});
+
 test('a dropped Release still counts towards the next Release page offset', async (t) => {
     t.mock.method(console, 'warn', () => undefined);
     const catalog = await withCatalog(t, () => ({

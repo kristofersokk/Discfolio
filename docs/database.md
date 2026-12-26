@@ -59,7 +59,10 @@ Packaging, disambiguation, barcode, labels with catalog numbers (JSON), every
 release event as a country code and date (JSON), and MusicBrainz's data
 quality (low, normal or high; another stored value reads as unknown), with
 provenance in `metadata_values` in the same way. Empty values and
-empty lists from MusicBrainz are stored as unknown (null). A refresh writes
+empty lists from MusicBrainz are stored as unknown (null), except an empty
+barcode: it means that the Release has no barcode and is stored as an empty
+string. Packaging `None` and a catalog number of `[none]` mean the same for
+those details and are stored as they come. A refresh writes
 only known values, so a missing detail keeps the stored one.
 Completed Artist and Album search pages are cached independently, with
 timestamps for freshness and expiration. Expired pages are removed during

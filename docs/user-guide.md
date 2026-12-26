@@ -71,7 +71,9 @@ count. Cards also show the Release's Packaging, such as Gatefold Cover, and
 its disambiguation, such as marigold yellow vinyl. The metadata table lists the
 barcode, labels with catalog numbers, every release country and date, the
 status and MusicBrainz's data quality, each with its origin. Details
-MusicBrainz does not list are shown as unknown.
+MusicBrainz does not list are shown as unknown. A Release that MusicBrainz
+lists as having none shows "No barcode", "No packaging" or "no catalog number"
+there instead, and its card has no Packaging chip when it has no Packaging.
 
 Discfolio does not analyze images to infer vinyl color. When a catalog source
 provides color text, it remains source-provided; missing color information
