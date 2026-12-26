@@ -50,8 +50,9 @@ session are in [Always](always.md); the other parts are listed in the
   chain them: `/plan-epic` (spec, then tickets) and `/deliver-epic` (spec,
   tickets, then implementation).
 - When any grilling session ends, such as `/mattpocock-skills:grill-with-docs`
-  or `/mattpocock-skills:grilling`, recommend `/plan-epic` and
-  `/deliver-epic` to the user as the next step.
+  or `/mattpocock-skills:grilling`, follow the rule in [Always](always.md):
+  do not write the epic, tell the user to run `/plan-epic` or
+  `/deliver-epic`.
 - Use `/mattpocock-skills:to-spec` to create a new spec in a new epic
   directory unless the user explicitly requests otherwise. Do not update an
   existing spec by default. When the agreed work covers unrelated concerns
