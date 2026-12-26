@@ -50,6 +50,9 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
 - Follow the checked-in Oxlint and Oxfmt configuration rather than maintaining
   a separate set of manual formatting rules. Avoid disabling rules unless
   necessary; explain a narrow exception where it is used.
+- A lint disable comment names the rules it disables. `npm run disables:check`,
+  one of the fast checks, fails on one that names none, which would switch off
+  every rule, the project's own included.
 
 ## Testing
 

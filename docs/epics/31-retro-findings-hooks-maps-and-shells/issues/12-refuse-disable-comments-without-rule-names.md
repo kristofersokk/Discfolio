@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A fast check fails on `oxlint-disable`, `oxlint-disable-line` and `oxlint-disable-next-line` comments without a rule name, and on their `eslint-` forms, which Oxlint also reads, naming the file and line.
 - [ ] It covers every tracked file that Oxlint checks. A comment that names its rules passes, and so does one with a reason after `--`.

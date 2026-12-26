@@ -55,10 +55,10 @@ its commit subjects start with the epic alone, `NN: `.
 
 The full level includes the quick one.
 
-| Level | Command               | Runs                                                                       | When                                                                                                                                                                                                           |
-| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
-| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+| Level | Command               | Runs                                                                                         | When                                                                                                                                                                                                           |
+| ----- | --------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links, disable comments | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                                                | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
 - A ticket whose whole diff against the integration branch is Markdown files
   is docs-only: it ends with the quick check, after merging the integration
