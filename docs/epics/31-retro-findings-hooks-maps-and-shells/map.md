@@ -11,12 +11,13 @@
 - [07](./issues/07-check-markdown-links.md): `npm run links:check` is a fast check and a CI step; see the answer for what it reads.
 - [08](./issues/08-run-an-implementers-full-check-in-the-foreground.md): implementers run the full check in the foreground. A foreground timeout moves a queued check to the background instead of killing it, so step 6 says how to wait for it.
 - [11](./issues/11-end-docs-only-tickets-with-the-quick-check.md): a ticket whose whole diff is Markdown ends with the quick check; the rule is in Check levels of the implementer conventions.
+- [01](./issues/01-document-that-hooks-lose-their-processes.md): a hook's processes die with it; see Agent shells in the development docs, and the reviewer's real-session check.
 
 ## Issue order
 
 | Ticket                                                                                                                   | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
-| [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)                  | None       | ready-for-agent |
+| [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)                  | None       | resolved        |
 | [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | ready-for-agent |
 | [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                                        | None       | resolved        |
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | ready-for-agent |

@@ -6,7 +6,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The development docs say a hook's processes die with it, including detached ones, and point to the WMI launch.
-- [ ] The reviewer conventions ask for a real-session trial of any hook that starts a process.
+- [x] The development docs say a hook's processes die with it, including detached ones, and point to the WMI launch.
+- [x] The reviewer conventions ask for a real-session trial of any hook that starts a process.
+
+## Answer
+
+Agent shells in the development docs says a hook's processes die with it and points to the WMI launch; the reviewer conventions ask for a real-session trial of a hook that starts a process.
