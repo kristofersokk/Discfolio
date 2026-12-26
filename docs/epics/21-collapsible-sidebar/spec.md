@@ -1,6 +1,6 @@
 # 21: Collapsible sidebar
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

@@ -3,7 +3,13 @@ import type { ReactNode } from 'react';
 import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
+import { Tooltip } from '@/components/atoms/tooltip';
+import { Brand } from '@/components/molecules/brand';
 import { CollectionAction } from '@/components/molecules/collection-action';
+import {
+    NavigationLink,
+    type NavigationCount,
+} from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
 
 const variants = [
@@ -25,6 +31,22 @@ const states = [
     { state: 'Disabled', list: 'wishlist', on: false, disabled: true },
 ] as const;
 const iconSizes = ['icon-sm', 'icon', 'icon-lg'] as const;
+const navigationCounts: (NavigationCount | null)[] = [
+    { status: 'loaded', count: 12 },
+    { status: 'loading' },
+    { status: 'unavailable' },
+    null,
+];
+/** Each layout in the widths its navigation gives it. */
+const navigationLayouts = [
+    { layout: 'row', title: 'Row', className: 'grid w-56 gap-2' },
+    { layout: 'icon', title: 'Icon', className: 'flex flex-wrap gap-2' },
+    {
+        layout: 'bar',
+        title: 'Bar',
+        className: 'grid max-w-md grid-cols-4 gap-1',
+    },
+] as const;
 
 export default function GalleryPage() {
     if (!isGalleryAvailable()) notFound();
@@ -129,6 +151,65 @@ export default function GalleryPage() {
                             )),
                     )}
                 </Group>
+            </Component>
+
+            <Component title='Tooltip'>
+                <Group scope='tooltip' title='Sides' row>
+                    {(['top', 'right', 'bottom', 'left'] as const).map(
+                        (side) => (
+                            <Tooltip
+                                key={side}
+                                side={side}
+                                content={`Tooltip on the ${side}`}
+                            >
+                                <Button variant='outline'>{side}</Button>
+                            </Tooltip>
+                        ),
+                    )}
+                </Group>
+            </Component>
+
+            <Component title='Brand'>
+                <Group scope='brand' title='With and without the name' row>
+                    <Brand />
+                    <Brand markOnly />
+                </Group>
+            </Component>
+
+            <Component title='Navigation link'>
+                {navigationLayouts.map(({ layout, title, className }) => (
+                    <Group key={layout} scope='navigation-link' title={title}>
+                        {/* Active above inactive, each with every count. */}
+                        {[true, false].map((active) => (
+                            <div
+                                key={String(active)}
+                                className={`${className} rounded-[1.25rem] bg-surface p-2`}
+                            >
+                                {navigationCounts.map((count) => {
+                                    const state = count?.status ?? 'uncounted';
+                                    return (
+                                        <NavigationLink
+                                            key={state}
+                                            layout={layout}
+                                            idPrefix={`gallery-${layout}-${active}-${state}`}
+                                            item={{
+                                                href: count ? '/' : '/search',
+                                                label: count
+                                                    ? 'Library'
+                                                    : 'Search',
+                                                icon: count
+                                                    ? 'library'
+                                                    : 'search',
+                                                active,
+                                                count,
+                                            }}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        ))}
+                    </Group>
+                ))}
             </Component>
 
             <Component title='Collection action'>
