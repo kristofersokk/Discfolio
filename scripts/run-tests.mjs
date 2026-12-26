@@ -31,7 +31,25 @@ export function testConcurrency(env, cores) {
     return Number(setting);
 }
 
+/**
+ * The app test files named in the arguments of a run that makes no test build.
+ * A pattern such as `!(*.app).test.ts` names none.
+ *
+ * @param {string[]} args
+ */
+export function appTestsWithoutBuild(args) {
+    if (args.some((arg) => arg.startsWith('--test-global-setup'))) return [];
+    return args.filter((arg) => arg.endsWith('.app.test.ts'));
+}
+
 function main() {
+    const appTests = appTestsWithoutBuild(process.argv.slice(2));
+    if (appTests.length > 0) {
+        console.error(
+            `App tests need the test build of their own run. Run them with: npm test -- ${appTests.join(' ')}`,
+        );
+        process.exit(1);
+    }
     let concurrency;
     try {
         concurrency = testConcurrency(process.env, availableParallelism());

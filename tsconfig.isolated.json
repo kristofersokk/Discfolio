@@ -2,7 +2,7 @@
     "extends": "./tsconfig.json",
     "include": [
         "next-env.d.ts",
-        ".builds/**/types/**/*.ts",
+        ".builds/*/types/**/*.ts",
         "src/**/*.ts",
         "src/**/*.tsx"
     ]

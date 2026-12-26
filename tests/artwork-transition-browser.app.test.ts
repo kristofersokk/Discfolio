@@ -101,6 +101,8 @@ test(
             const firstEdition = '00000000-0000-4000-8000-000000000091';
             const secondEdition = '00000000-0000-4000-8000-000000000092';
             let artworkRefreshAttempt = 0;
+            // Holds the first replacement artwork until the test releases it.
+            const replacement = Promise.withResolvers<void>();
             const albumArtworkQueries: string[] = [];
             await page.route('**/*', (route) =>
                 new URL(route.request().url()).origin === base
@@ -123,7 +125,7 @@ test(
                         artworkRefreshAttempt === 1 &&
                         route.request().resourceType() !== 'other'
                     )
-                        await new Promise((done) => setTimeout(done, 900));
+                        await replacement.promise;
                     if (
                         artworkRefreshAttempt === 2 &&
                         route.request().resourceType() === 'fetch'
@@ -359,6 +361,7 @@ test(
                 previousImage,
                 'the currently displayed artwork must remain while a replacement is delayed',
             );
+            replacement.resolve();
             await page.waitForFunction((previous) => {
                 const images = [
                     ...document.querySelectorAll<HTMLImageElement>(

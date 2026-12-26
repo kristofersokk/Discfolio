@@ -176,7 +176,7 @@ database and mocked catalog and artwork services. `npm test` preloads
 `.data` database. It first builds the app once into `.builds/test`, where the
 browser tests start production servers, so they can run alongside
 `npm run dev`. `npm run test:files -- <file>` runs test files without that
-build, for tests that do not start the app. Both run several test files at a
+build, for tests that do not start the app, and refuses a named app test. Both run several test files at a
 time: half the cores, at most six, so that other work still has room.
 `DISCFOLIO_TEST_CONCURRENCY` sets another number, for example 1 to debug one
 file after another. Each test process has a throwaway config directory of its

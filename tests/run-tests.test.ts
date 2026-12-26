@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
-const { testConcurrency } = (await import(
+const { appTestsWithoutBuild, testConcurrency } = (await import(
     new URL('../scripts/run-tests.mjs', import.meta.url).href
 )) as typeof import('../scripts/run-tests.mjs');
 
@@ -31,6 +31,28 @@ test('a limit that is not a whole number of at least 1 is refused', () => {
             /DISCFOLIO_TEST_CONCURRENCY/u,
             value,
         );
+});
+
+test('app test files named for a run without the test build are found', () => {
+    const app = 'tests/browser.app.test.ts';
+    assert.deepEqual(appTestsWithoutBuild(['tests/health.test.ts', app]), [
+        app,
+    ]);
+    assert.deepEqual(appTestsWithoutBuild(['tests/**/!(*.app).test.ts']), []);
+    assert.deepEqual(
+        appTestsWithoutBuild(['--test-global-setup=./setup.mjs', app]),
+        [],
+    );
+});
+
+test('a run of an app test without the test build is refused at once', () => {
+    const result = spawnSync(
+        process.execPath,
+        ['scripts/run-tests.mjs', 'tests/browser.app.test.ts'],
+        { windowsHide: true, encoding: 'utf8', timeout: 30_000 },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm test -- tests\/browser\.app\.test\.ts/u);
 });
 
 test('each test process has a config directory of its own, removed when it exits', () => {

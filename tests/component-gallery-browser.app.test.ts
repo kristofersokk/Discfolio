@@ -34,8 +34,9 @@ async function waitFor(base: string, path: string, child: ChildProcess) {
 }
 
 async function stop(child: ChildProcess) {
-    if (child.exitCode === null && child.signalCode === null)
-        child.kill('SIGTERM');
+    // An exited child never emits `exit` again.
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill('SIGTERM');
     await once(child, 'exit').catch(() => undefined);
 }
 
