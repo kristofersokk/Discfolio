@@ -19,7 +19,7 @@
 
 | Ticket                                                                                                                               | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
-| [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | ready-for-agent |
+| [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | claimed         |
 | [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | resolved        |
 | [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
 | [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | resolved        |

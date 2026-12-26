@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] No browser test asserts zero skeletons over a scope where artwork loads on its own timing.
