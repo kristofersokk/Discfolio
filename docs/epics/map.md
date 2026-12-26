@@ -48,7 +48,8 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
 | [28: Check levels](28-check-levels/spec.md)                                                                             | 19         | ready-for-agent |
 | [29: Faster full check](29-faster-full-check/spec.md)                                                                   | 28         | needs-info      |
-| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                 | 28         | ready-for-agent |
+| [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)    | 28         | ready-for-agent |
+| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                 | 30         | ready-for-agent |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                             | 26         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 27         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                               | 20         | ready-for-agent |
