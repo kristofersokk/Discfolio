@@ -6,6 +6,14 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] [Agent shells](../../../development.md#agent-shells) states the rule and the reason.
+- [x] [Agent shells](../../../development.md#agent-shells) states the rule and the reason.
+
+## Answer
+
+[Agent shells](../../../development.md#agent-shells) says to delete by a literal
+path, or with `"${VAR:?}"` in Bash, and why: the safety check refuses a target
+that could expand to a root folder, with the whole command. Step 8 of the
+[implementer conventions](../../../conventions/implementer.md#building-a-ticket)
+points to it.
