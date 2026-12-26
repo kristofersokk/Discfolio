@@ -6,7 +6,11 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] [Always](../../../conventions/always.md) has one line that says to delete by a literal path or `"${VAR:?}"` and links to [Agent shells](../../../development.md#agent-shells) for the reason.
-- [ ] The pointer in the implementer conventions is removed, so that the rule has one pointer.
+- [x] [Always](../../../conventions/always.md) has one line that says to delete by a literal path or `"${VAR:?}"` and links to [Agent shells](../../../development.md#agent-shells) for the reason.
+- [x] The pointer in the implementer conventions is removed, so that the rule has one pointer.
+
+## Answer
+
+Always has the one-line safe-delete rule with a link to Agent shells; the pointer in the implementer conventions is gone.

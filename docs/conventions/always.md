@@ -28,6 +28,7 @@ are listed in the [conventions index](../conventions.md).
   its review. A merge commit takes the number of the branch it lands in.
   Commits that belong to no epic, such as tooling or convention changes, have
   no prefix.
+- Delete by a literal path or `"${VAR:?}"` ([why](../development.md#agent-shells)).
 - Keep command output short, for example with `npm ci --silent` and quiet git
   options.
 - Never read, open, inspect, copy, or print `.env` files or their contents

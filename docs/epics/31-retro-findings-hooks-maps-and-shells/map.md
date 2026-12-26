@@ -14,6 +14,7 @@
 - [01](./issues/01-document-that-hooks-lose-their-processes.md): a hook's processes die with it; see Agent shells in the development docs, and the reviewer's real-session check.
 - [04](./issues/04-keep-the-coordinator-in-the-main-folder.md): the coordinator keeps its shell in the main folder; see Worktrees in the coordinator conventions.
 - [05](./issues/05-stop-background-commands-before-reporting.md): implementers stop background commands too before reporting.
+- [10](./issues/10-point-every-agent-to-the-safe-delete-rule.md): the safe-delete pointer is in Always, for every agent.
 
 ## Issue order
 
@@ -28,6 +29,6 @@
 | [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | resolved        |
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | resolved        |
 | [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | ready-for-agent |
-| [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | ready-for-agent |
+| [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | resolved        |
 | [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | resolved        |
 | [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | ready-for-agent |
