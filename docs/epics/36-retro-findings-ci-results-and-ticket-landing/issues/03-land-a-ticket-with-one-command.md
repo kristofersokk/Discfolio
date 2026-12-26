@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The integration branch is fast-forwarded to the ticket's branch, whether or not a worktree has it checked out, and then `worktree:clean` runs.
 - [ ] It finds the integration branch from the ticket's branch or takes it as an option, and refuses when that is unclear.

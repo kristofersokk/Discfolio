@@ -30,6 +30,7 @@
         "links:check": "node scripts/links-check.mjs",
         "disables:check": "node scripts/disable-comments-check.mjs",
         "alerts": "node scripts/attention-signal.mjs",
+        "ticket:land": "node scripts/ticket-land.mjs",
         "worktree:clean": "node scripts/worktree-clean.mjs",
         "db:destroy": "node scripts/destroy-database.mjs",
         "db:seed-with-demo-data": "node scripts/seed-with-demo-data.mjs",

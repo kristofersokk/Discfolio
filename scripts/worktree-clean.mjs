@@ -143,6 +143,49 @@ async function removeHeldFolder({ folder, removeFolder, wait, log, found }) {
     }
 }
 
+/** True when two spellings name the same folder. */
+export const isSameFolder = (a, b) => normalize(a) === normalize(b);
+
+/** Refuses a worktree name that could lead outside `.claude/worktrees`. */
+export function assertWorktreeName(name) {
+    if (!/^[\w][\w.-]*$/u.test(name))
+        throw new Error(`Not a plain worktree name: ${name}`);
+}
+
+/**
+ * The worktrees Git lists, the main folder included. One on no branch has no
+ * `branch`.
+ *
+ * @param {(args: string[]) => string} git
+ */
+export function listWorktrees(git) {
+    return git(['worktree', 'list', '--porcelain'])
+        .split(/\r?\n\r?\n/u)
+        .flatMap((block) => {
+            const path = /^worktree (.+)$/mu.exec(block)?.[1];
+            if (!path) return [];
+            return {
+                path,
+                branch: /^branch refs\/heads\/(.+)$/mu.exec(block)?.[1],
+                head: /^HEAD (.+)$/mu.exec(block)?.[1] ?? '',
+            };
+        });
+}
+
+/** The main folder of the current checkout, and a function to run Git in it. */
+export function openMainFolder() {
+    const run = (cwd) => (args) =>
+        execFileSync('git', args, {
+            cwd,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            windowsHide: true,
+        });
+    const common = run(process.cwd())(['rev-parse', '--git-common-dir']).trim();
+    const repo = dirname(resolve(process.cwd(), common));
+    return { repo, git: run(repo) };
+}
+
 /**
  * True when `commit` (a full ref or a hash) is an ancestor of `main` or of an
  * `integration/*` branch other than itself.
@@ -238,28 +281,17 @@ export async function cleanWorktree({
     git,
     log = () => {},
 }) {
-    if (!/^[\w][\w.-]*$/u.test(name))
-        throw new Error(`Not a plain worktree name: ${name}`);
+    assertWorktreeName(name);
     const folder = join(repo, '.claude', 'worktrees', name);
 
-    const normalizedFolder = normalize(folder);
-    let branch;
-    let head = '';
-    let registered = false;
-    const checkedOut = new Set();
-    for (const block of git(['worktree', 'list', '--porcelain']).split(
-        /\r?\n\r?\n/u,
-    )) {
-        const path = /^worktree (.+)$/mu.exec(block)?.[1];
-        const checkedOutBranch = /^branch refs\/heads\/(.+)$/mu.exec(
-            block,
-        )?.[1];
-        if (path && normalize(path) === normalizedFolder) {
-            registered = true;
-            branch = checkedOutBranch;
-            head = /^HEAD (.+)$/mu.exec(block)?.[1] ?? '';
-        } else if (checkedOutBranch) checkedOut.add(checkedOutBranch);
-    }
+    const worktrees = listWorktrees(git);
+    const listed = worktrees.find(({ path }) => isSameFolder(path, folder));
+    const registered = listed !== undefined;
+    let branch = listed?.branch;
+    const head = listed?.head ?? '';
+    const checkedOut = new Set(
+        worktrees.filter((w) => w !== listed).map((w) => w.branch),
+    );
 
     // Git can drop the worktree and still leave its folder, and then no longer
     // knows the branch, so it is noted here until the cleanup is finished.
@@ -389,21 +421,13 @@ async function main() {
         console.error('Usage: npm run worktree:clean -- <name> [--discard]');
         process.exit(2);
     }
-    const run = (cwd) => (args) =>
-        execFileSync('git', args, {
-            cwd,
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'pipe'],
-            windowsHide: true,
-        });
-    const common = run(process.cwd())(['rev-parse', '--git-common-dir']).trim();
-    const repo = dirname(resolve(process.cwd(), common));
+    const { repo, git } = openMainFolder();
     try {
         const report = await cleanWorktree({
             repo,
             name,
             discard,
-            git: run(repo),
+            git,
             log: (m) => console.log(m),
         });
         console.log(

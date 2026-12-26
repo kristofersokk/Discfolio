@@ -13,7 +13,7 @@
 | --------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | resolved        |
 | [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | resolved        |
-| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | ready-for-agent |
+| [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | claimed         |
 | [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | ready-for-agent |
 | [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | ready-for-agent |
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | ready-for-agent |

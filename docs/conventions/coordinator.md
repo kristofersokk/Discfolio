@@ -74,7 +74,19 @@ unless the user says otherwise.
   which sets the statuses from the spec and ticket files, rebuilds the Open
   follow-ups table and formats the maps. Fix the rows its warnings name, such
   as a duplicate or a lost row, and run it again.
-- After each merge, run `npm run worktree:clean -- <name>` for the merged
+- Land a finished ticket from the main folder with
+  `npm run ticket:land -- <worktree> --next <name> <branch>`, such as
+  `npm run ticket:land -- 12-04 --next 12-05 ticket/12-05`. It fast-forwards
+  the ticket's integration branch to the ticket's branch, whether or not a
+  worktree has it checked out, runs `worktree:clean` on the worktree, and
+  creates the next worktree and branch at the new tip; leave out `--next` when
+  no ticket follows. The integration branch of `ticket/NN-MM` is the only
+  `integration/NN-*`; for another branch name, or when there are several, add
+  `--into <branch>`. It changes nothing when the worktree has uncommitted
+  files or the integration branch has moved on, in which case the ticket's
+  branch merges it first. A failed step stops the rest, and the message says
+  how to finish.
+- After any other merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and
   processes whose command line or working folder is inside the worktree (never
