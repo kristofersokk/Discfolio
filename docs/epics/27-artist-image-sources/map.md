@@ -9,5 +9,5 @@
 
 | Ticket                                                                                                            | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Run the real Artist image loader in demo mode](./issues/01-run-the-real-artist-image-loader-in-demo-mode.md) | None       | ready-for-agent |
+| [01: Run the real Artist image loader in demo mode](./issues/01-run-the-real-artist-image-loader-in-demo-mode.md) | None       | claimed         |
 | [02: Accept CC0 and public-domain Artist images](./issues/02-accept-cc0-and-public-domain-artist-images.md)       | 01         | ready-for-agent |

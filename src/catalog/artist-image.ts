@@ -3,6 +3,9 @@ import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { artistImageRelationships } from './musicbrainz.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const WIKIDATA_URL = 'https://www.wikidata.org/';
+const COMMONS_URL = 'https://commons.wikimedia.org/';
+const COMMONS_FILES_HOST = 'upload.wikimedia.org';
 const commonsResponse = z.object({
     query: z.object({
         pages: z.array(
@@ -99,6 +102,26 @@ function hasControlCharacter(value: string): boolean {
     return false;
 }
 
+/** The MediaWiki API of a service, at its configured or its public root. */
+function mediaWikiApi(base: string): URL {
+    return new URL('w/api.php', base.endsWith('/') ? base : `${base}/`);
+}
+
+/** Whether an image file is at Wikimedia or at the configured Commons service. */
+function isCommonsFile(url: URL): boolean {
+    if (url.username || url.password) return false;
+    if (
+        url.protocol === 'https:' &&
+        url.hostname === COMMONS_FILES_HOST &&
+        !url.port
+    )
+        return true;
+    const configured = process.env.DISCFOLIO_COMMONS_URL;
+    return (
+        configured !== undefined && url.origin === new URL(configured).origin
+    );
+}
+
 async function imageBytes(response: Response): Promise<Buffer | null> {
     if (!response.body) return null;
     const reader = response.body.getReader();
@@ -139,7 +162,9 @@ async function wikidataImages(
     )
         return [];
     const item = url.pathname.slice('/wiki/'.length);
-    const api = new URL('https://www.wikidata.org/w/api.php');
+    const api = mediaWikiApi(
+        process.env.DISCFOLIO_WIKIDATA_URL ?? WIKIDATA_URL,
+    );
     api.search = new URLSearchParams({
         action: 'wbgetentities',
         ids: item,
@@ -205,7 +230,9 @@ export async function loadVerifiedArtistImage(
     for (const resource of resources) {
         const title = commonsTitle(resource);
         if (!title) continue;
-        const api = new URL('https://commons.wikimedia.org/w/api.php');
+        const api = mediaWikiApi(
+            process.env.DISCFOLIO_COMMONS_URL ?? COMMONS_URL,
+        );
         api.search = new URLSearchParams({
             action: 'query',
             format: 'json',
@@ -260,14 +287,7 @@ export async function loadVerifiedArtistImage(
         } catch {
             continue;
         }
-        if (
-            imageUrl.protocol !== 'https:' ||
-            imageUrl.hostname !== 'upload.wikimedia.org' ||
-            imageUrl.username ||
-            imageUrl.password ||
-            imageUrl.port
-        )
-            continue;
+        if (!isCommonsFile(imageUrl)) continue;
         const image = await fetch(imageUrl, {
             signal: AbortSignal.timeout(8000),
             redirect: 'error',

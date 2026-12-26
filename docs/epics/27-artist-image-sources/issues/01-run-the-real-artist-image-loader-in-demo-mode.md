@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Nothing in `src/` branches on `DISCFOLIO_DEMO_MODE` for Artist images.
 - [ ] The demo's Artist pages show images loaded by `loadVerifiedArtistImage` from the mock services.

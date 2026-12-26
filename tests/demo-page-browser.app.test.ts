@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { demoPageArtistIds } from '@/demo-mode/fixtures';
 import { waitForServer } from './support/wait-for-server.ts';
+
+/** What the demo's downloader stores for an Artist image it verified. */
+const storedImage = {
+    contentType: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    credit: 'Demo Photographer',
+    license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_portrait.png',
+};
 
 test(
     'every demo page link opens its view, as a card with title and description',
@@ -21,6 +33,13 @@ test(
         await new Promise<void>((resolve, reject) =>
             server.close((error) => (error ? reject(error) : resolve())),
         );
+        const artwork = mkdtempSync(join(tmpdir(), 'discfolio-demo-page-'));
+        mkdirSync(join(artwork, 'artist'));
+        for (const id of demoPageArtistIds)
+            writeFileSync(
+                join(artwork, 'artist', `${id}.json`),
+                JSON.stringify(storedImage),
+            );
         const base = `http://127.0.0.1:${port}`;
         const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
             windowsHide: true,
@@ -30,10 +49,7 @@ test(
                 PORT: String(port),
                 NEXT_TELEMETRY_DISABLED: '1',
                 DISCFOLIO_NEXT_DIST_DIR: 'demo-page',
-                DISCFOLIO_DEMO_ARTWORK_DIR: join(
-                    tmpdir(),
-                    'discfolio-no-demo-artwork',
-                ),
+                DISCFOLIO_DEMO_ARTWORK_DIR: artwork,
                 DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
             },
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -99,6 +115,19 @@ test(
                 const response = await page.goto(`${base}${href}`);
                 assert.ok(response?.ok(), String(href));
             }
+            // The Artist page's image comes from the mock services.
+            const artistHref = hrefs.find((h) => h?.startsWith('/artists/'));
+            await page.goto(`${base}${artistHref}`);
+            const portrait = page
+                .getByRole('figure')
+                .filter({ hasText: storedImage.credit });
+            await portrait.waitFor();
+            assert.equal(
+                await portrait
+                    .getByRole('link', { name: 'Wikimedia Commons' })
+                    .getAttribute('href'),
+                storedImage.sourceUrl,
+            );
         } catch (error) {
             throw new Error(`${String(error)}\n${logs}`, { cause: error });
         } finally {
@@ -106,6 +135,7 @@ test(
             if (child.exitCode === null && child.signalCode === null)
                 child.kill('SIGTERM');
             await once(child, 'exit').catch(() => undefined);
+            rmSync(artwork, { recursive: true, force: true });
         }
     },
 );

@@ -1,5 +1,8 @@
+import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -226,12 +229,142 @@ test('a permitted image survives provider failure and database reopening', async
     }
 });
 
-test('the demo serves its downloaded Artist image in the form the Artist page accepts', async () => {
-    const { downloadDemoArtwork, artworkResponse } = (await import(
-        new URL('../scripts/demo-artwork.mjs', import.meta.url).href
-    )) as typeof import('../scripts/demo-artwork.mjs');
-    const { verifiedArtistImageSchema } =
-        await import('@/catalog/artist-image-schema');
+/** Sets environment variables for one test and returns what restores them. */
+function setEnvironment(values: Record<string, string>) {
+    const previous = Object.keys(values).map(
+        (name) => [name, process.env[name]] as const,
+    );
+    Object.assign(process.env, values);
+    return () => {
+        for (const [name, value] of previous) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+    };
+}
+
+test('configured Wikidata and Commons services are asked instead of the public ones', async () => {
+    const restore = setEnvironment({
+        DISCFOLIO_WIKIDATA_URL: 'http://127.0.0.1:9/wikidata',
+        DISCFOLIO_COMMONS_URL: 'http://127.0.0.1:9/commons/',
+    });
+    let imageUrl = 'http://127.0.0.1:9/files/portrait.png';
+    const asked: string[] = [];
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        asked.push(url.origin + url.pathname);
+        if (url.hostname === 'musicbrainz.org')
+            return Response.json({
+                id: artistId,
+                relations: [
+                    {
+                        type: 'wikidata',
+                        'target-type': 'url',
+                        url: { resource: 'https://www.wikidata.org/wiki/Q42' },
+                    },
+                ],
+            });
+        const statement = (value: string) => ({
+            rank: 'normal',
+            mainsnak: {
+                snaktype: 'value',
+                datavalue: { type: 'string', value },
+            },
+        });
+        if (url.pathname === '/wikidata/w/api.php')
+            return Response.json({
+                entities: {
+                    Q42: {
+                        id: 'Q42',
+                        claims: {
+                            P434: [statement(artistId)],
+                            P18: [statement('Portrait.png')],
+                        },
+                    },
+                },
+            });
+        if (url.pathname === '/commons/w/api.php')
+            return Response.json({
+                query: {
+                    pages: [
+                        {
+                            title: 'File:Portrait.png',
+                            imageinfo: [
+                                {
+                                    url: imageUrl,
+                                    mime: 'image/png',
+                                    extmetadata: {
+                                        Artist: { value: 'Photographer' },
+                                        LicenseShortName: {
+                                            value: 'CC BY 4.0',
+                                        },
+                                        LicenseUrl: {
+                                            value: 'https://creativecommons.org/licenses/by/4.0/',
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            });
+        return new Response(pixel, {
+            headers: { 'Content-Type': 'image/png' },
+        });
+    });
+    try {
+        const image = await loadVerifiedArtistImage(artistId);
+        assert.equal(image?.data, pixel.toString('base64'));
+        assert.equal(
+            image?.sourceUrl,
+            'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        );
+        assert.deepEqual(asked.slice(1), [
+            'http://127.0.0.1:9/wikidata/w/api.php',
+            'http://127.0.0.1:9/commons/w/api.php',
+            'http://127.0.0.1:9/files/portrait.png',
+        ]);
+        // Only the configured service itself may name its image files.
+        for (const refused of [
+            'http://127.0.0.1:10/files/portrait.png',
+            'http://upload.wikimedia.org/portrait.png',
+            'http://user@127.0.0.1:9/files/portrait.png',
+        ]) {
+            imageUrl = refused;
+            assert.equal(await loadVerifiedArtistImage(artistId), null);
+        }
+    } finally {
+        mock.restoreAll();
+        restore();
+    }
+});
+
+test('an image file outside Wikimedia is refused when no Commons service is configured', async () => {
+    const provider = providerResponses('Photographer');
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+        const response = await provider(input);
+        if (new URL(String(input)).hostname !== 'commons.wikimedia.org')
+            return response;
+        const body = await response.text();
+        return new Response(
+            body.replace(
+                'https://upload.wikimedia.org/',
+                'http://127.0.0.1:9/',
+            ),
+        );
+    });
+    try {
+        assert.equal(await loadVerifiedArtistImage(artistId), null);
+    } finally {
+        mock.restoreAll();
+    }
+});
+
+test('demo mode loads its downloaded Artist image through the mock services', async () => {
+    const { artistImageResponse, artistRelations, downloadDemoArtwork } =
+        (await import(
+            new URL('../scripts/demo-artwork.mjs', import.meta.url).href
+        )) as typeof import('../scripts/demo-artwork.mjs');
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-demo-image-'));
     const artwork = join(directory, 'artwork');
     const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
@@ -242,20 +375,49 @@ test('the demo serves its downloaded Artist image in the form the Artist page ac
     const portrait = {
         contentType: 'image/png',
         data: pixel.toString('base64'),
-        credit: 'Photographer',
+        credit: 'A & B <studio>',
         license: 'CC BY 2.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
-        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        sourceUrl:
+            'https://commons.wikimedia.org/wiki/File:Portr%C3%A4t%201.png',
     };
-    const previous = {
-        config: process.env.DISCFOLIO_CONFIG_DIR,
-        demo: process.env.DISCFOLIO_DEMO_MODE,
-        artwork: process.env.DISCFOLIO_ARTWORK_URL,
-    };
-    process.env.DISCFOLIO_CONFIG_DIR = directory;
-    process.env.DISCFOLIO_DEMO_MODE = '1';
-    process.env.DISCFOLIO_ARTWORK_URL = 'http://127.0.0.1:9/artwork/';
+    const otherId = '00000001-0000-4000-8000-000000000002';
+    const server = createServer((request, response) => {
+        const url = new URL(
+            request.url ?? '/',
+            `http://${request.headers.host}`,
+        );
+        const id = /^\/ws\/2\/artist\/(.+)$/u.exec(url.pathname)?.[1];
+        const served = id
+            ? {
+                  status: 200,
+                  contentType: 'application/json',
+                  body: JSON.stringify({
+                      id,
+                      relations: artistRelations(artwork, id),
+                  }),
+              }
+            : (artistImageResponse(artwork, url) ?? { status: 404 });
+        response.writeHead(served.status, {
+            ...(served.contentType && { 'Content-Type': served.contentType }),
+        });
+        response.end(served.body);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const base = `http://127.0.0.1:${address.port}`;
+    const restore = setEnvironment({
+        DISCFOLIO_CONFIG_DIR: directory,
+        DISCFOLIO_DEMO_MODE: '1',
+        DISCFOLIO_MUSICBRAINZ_URL: `${base}/ws/2/`,
+        DISCFOLIO_WIKIDATA_URL: `${base}/wikidata/`,
+        DISCFOLIO_COMMONS_URL: `${base}/commons/`,
+        DISCFOLIO_ARTWORK_URL: `${base}/artwork/`,
+    });
     try {
+        assert.equal(await getArtistImage(artistId), null);
         await downloadDemoArtwork({
             dir: artwork,
             items: [{ kind: 'artist', id: artistId }],
@@ -264,35 +426,12 @@ test('the demo serves its downloaded Artist image in the form the Artist page ac
             },
             loadArtistImage: async () => portrait,
         });
-        mock.method(globalThis, 'fetch', async (input: string | URL) => {
-            const url = new URL(String(input));
-            const served = artworkResponse(
-                artwork,
-                url.pathname.slice('/artwork/'.length),
-            );
-            return new Response(
-                served.body ? new Uint8Array(served.body) : null,
-                {
-                    status: served.status,
-                    headers: served.contentType
-                        ? { 'content-type': served.contentType }
-                        : {},
-                },
-            );
-        });
-        const image = await getArtistImage(artistId);
-        assert.deepEqual(image, portrait);
-        assert.equal(verifiedArtistImageSchema.safeParse(image).success, true);
+        assert.deepEqual(await getArtistImage(artistId), portrait);
+        assert.equal(await getArtistImage(otherId), null);
     } finally {
-        mock.restoreAll();
-        for (const [name, value] of [
-            ['DISCFOLIO_CONFIG_DIR', previous.config],
-            ['DISCFOLIO_DEMO_MODE', previous.demo],
-            ['DISCFOLIO_ARTWORK_URL', previous.artwork],
-        ] as const) {
-            if (value === undefined) delete process.env[name];
-            else process.env[name] = value;
-        }
+        restore();
+        server.closeAllConnections();
+        server.close();
         rmSync(directory, { recursive: true, force: true });
     }
 });

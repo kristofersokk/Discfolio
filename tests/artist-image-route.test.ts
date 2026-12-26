@@ -1,3 +1,4 @@
+import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -38,8 +39,7 @@ async function withDatabase(
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
     const saved = {
         directory: process.env.DISCFOLIO_CONFIG_DIR,
-        demo: process.env.DISCFOLIO_DEMO_MODE,
-        artwork: process.env.DISCFOLIO_ARTWORK_URL,
+        catalog: process.env.DISCFOLIO_MUSICBRAINZ_URL,
     };
     const server = createServer((_request, response) =>
         response.writeHead(404).end(),
@@ -50,8 +50,7 @@ async function withDatabase(
         const address = server.address();
         assert.ok(address && typeof address !== 'string');
         process.env.DISCFOLIO_CONFIG_DIR = directory;
-        process.env.DISCFOLIO_DEMO_MODE = '1';
-        process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
+        process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
         if (migrate) {
             const orm = await MikroORM.init({
                 ...createDatabaseConfig(directory),
@@ -80,8 +79,7 @@ async function withDatabase(
         server.close();
         for (const [name, value] of [
             ['DISCFOLIO_CONFIG_DIR', saved.directory],
-            ['DISCFOLIO_DEMO_MODE', saved.demo],
-            ['DISCFOLIO_ARTWORK_URL', saved.artwork],
+            ['DISCFOLIO_MUSICBRAINZ_URL', saved.catalog],
         ] as const) {
             if (value === undefined) delete process.env[name];
             else process.env[name] = value;
