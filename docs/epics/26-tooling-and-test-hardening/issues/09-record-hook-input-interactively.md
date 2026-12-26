@@ -6,7 +6,7 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Every fixture in `tests/fixtures/hook-input/` is recorded input with personal values scrubbed, and the README says so.
 - [ ] The hook tests pass against the recorded input.
