@@ -20,6 +20,9 @@ const editionRoute =
 const editionNameRoute =
     await import('@/app/api/albums/[id]/editions/[editionId]/name/route');
 const { createDatabaseConfig } = await import('@/db/config');
+const { AlbumEntity, CopyEntity, WishlistSelectionEntity } =
+    await import('@/db/entities');
+const { deriveEditions } = await import('@/library/edition-derivation');
 const { refreshSavedAlbum } = await import('@/library/refresh');
 
 type Json = Record<string, unknown>;
@@ -548,6 +551,81 @@ test('an emptied Edition is kept while a wish references it and removed otherwis
         ['standard'],
     );
 });
+
+for (const list of ['library', 'wishlist'] as const)
+    test(`an emptied Edition is kept when a ${list} entry is saved to it after derivation loaded the entries`, async (t) => {
+        const catalog = await withCatalog(t, [
+            hopeRelease(cd),
+            withoutTracks(hopeRelease(marigoldVinyl)),
+        ]);
+        await catalog.discover();
+        const discovered = await catalog.editions();
+        const unknown = editionOf(discovered, marigoldVinyl);
+        await catalog.select({
+            list: 'wishlist',
+            selections: [{ editionId: unknown.id, formats: [] }],
+        });
+        // The wish keeps the Unknown edition when it empties, then moves to
+        // the Standard edition, so nothing references the Unknown one.
+        catalog.state.releases = [hopeRelease(cd), hopeRelease(marigoldVinyl)];
+        await catalog.discover();
+        await catalog.select({
+            list: 'wishlist',
+            selections: [
+                { editionId: editionOf(discovered, cd).id, formats: [] },
+            ],
+        });
+
+        const other = await MikroORM.init(createDatabaseConfig());
+        const entry = {
+            id: '00000000-0000-4000-b000-000000000001',
+            album: hopeId,
+            edition: unknown.id,
+        };
+        let saved = false;
+        const orm = await MikroORM.init({
+            ...createDatabaseConfig(),
+            subscribers: [
+                {
+                    // Wishes are the last thing derivation loads.
+                    getSubscribedEntities: () => [WishlistSelectionEntity],
+                    async onLoad() {
+                        if (saved) return;
+                        saved = true;
+                        const em = other.em.fork();
+                        if (list === 'library')
+                            em.create(CopyEntity, { ...entry, format: 'cd' });
+                        else
+                            em.create(WishlistSelectionEntity, {
+                                ...entry,
+                                formats: [],
+                            });
+                        await em.flush();
+                    },
+                },
+            ],
+        });
+        try {
+            const em = orm.em.fork();
+            await deriveEditions(
+                em,
+                await em.findOneOrFail(AlbumEntity, { id: hopeId }),
+            );
+        } finally {
+            await orm.close();
+            await other.close();
+        }
+
+        assert.ok(saved);
+        const { editions } = await catalog.selections();
+        assert.deepEqual(
+            editions.map((edition: Json) => [edition.id, edition.libraryCount]),
+            [
+                [editionOf(discovered, cd).id, 0],
+                [unknown.id, list === 'library' ? 1 : 0],
+            ],
+        );
+    });
 
 test('offline, the stored Editions are served unchanged', async (t) => {
     const catalog = await withCatalog(t, fiveReleases());

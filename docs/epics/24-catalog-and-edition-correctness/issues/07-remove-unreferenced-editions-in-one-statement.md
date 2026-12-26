@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test adds a Copy to an empty Edition after derivation loads, and derivation keeps the Edition without an error.

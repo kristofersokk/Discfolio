@@ -353,6 +353,27 @@ function matchStoredEditions(
 }
 
 /**
+ * Removes the Album's derived Editions that no Release, Copy or wish uses.
+ * One statement both checks and deletes, so an Edition that another request
+ * saves a Copy or wish to in the meantime is kept. It reads the database, so
+ * changes must be flushed first.
+ */
+async function removeUnusedEditions(
+    em: EntityManager,
+    albumId: string,
+): Promise<void> {
+    await em.execute(
+        `delete from editions
+         where album_id = ? and kind <> 'collector'
+           and not exists (select 1 from catalog_releases where edition_id = editions.id)
+           and not exists (select 1 from copies where edition_id = editions.id)
+           and not exists (select 1 from wishlist_selections where edition_id = editions.id)`,
+        [albumId],
+        'run',
+    );
+}
+
+/**
  * Derives the Album's Editions from its stored Releases (ADR 0005). Each
  * group keeps the identity of the stored Edition it shares the most
  * Releases with; a group without one creates an Edition. The collector's
@@ -427,11 +448,6 @@ export async function deriveEditions(
         const release = byId.get(move.release.id);
         if (release) release.edition = move.edition;
     }
-    const current = new Set(
-        releases.flatMap((release) =>
-            release.edition ? [release.edition.id] : [],
-        ),
-    );
     album.catalogFormats = [
         ...new Set(
             releases
@@ -447,16 +463,12 @@ export async function deriveEditions(
     const releaseEditions = new Map(
         releases.map((release) => [release.id, release.edition]),
     );
-    const referenced = new Set<string>();
     for (const entry of entries) {
         const edition = entry.release
             ? releaseEditions.get(entry.release.id)
             : undefined;
         if (edition) entry.edition = edition;
-        referenced.add(entry.edition.id);
     }
-    for (const edition of derived)
-        if (!current.has(edition.id) && !referenced.has(edition.id))
-            em.remove(edition);
     await em.flush();
+    await removeUnusedEditions(em, album.id);
 }
