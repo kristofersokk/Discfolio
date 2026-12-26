@@ -19,6 +19,7 @@ import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
 import { heldRequests } from './support/held-requests.ts';
 import { readUntil } from './support/read-until.ts';
+import { readBoxes } from './support/read-boxes.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 register();
@@ -666,8 +667,10 @@ test(
                 assert.ok(Math.abs(image.width - image.height) < 1);
                 for (const width of [1280, 768, 320]) {
                     await page.setViewportSize({ width, height: 900 });
-                    const first = await cards.nth(0).boundingBox();
-                    const second = await cards.nth(1).boundingBox();
+                    const [first, second] = await readBoxes(
+                        cards.nth(0),
+                        cards.nth(1),
+                    );
                     assert.ok(first && second);
                     assert.equal(first.y, second.y);
                     assert.ok(second.x > first.x);
@@ -1001,8 +1004,10 @@ test(
                 '[data-slot="skeleton"]',
             );
             assert.equal(await artworkSkeleton.isVisible(), true);
-            const frameBox = await firstArtwork.boundingBox();
-            const skeletonBox = await artworkSkeleton.boundingBox();
+            const [frameBox, skeletonBox] = await readBoxes(
+                firstArtwork,
+                artworkSkeleton,
+            );
             assert.ok(frameBox && skeletonBox);
             assert.ok(Math.abs(frameBox.width - skeletonBox.width) <= 2);
             assert.ok(Math.abs(frameBox.height - skeletonBox.height) <= 2);

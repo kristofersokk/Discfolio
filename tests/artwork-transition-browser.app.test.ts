@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
+import { readBoxes } from './support/read-boxes.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
@@ -285,10 +286,8 @@ test(
                 editionCard.getByRole('button', {
                     name: 'Standard edition actions',
                 }),
-            ];
-            const boxes = await Promise.all(
-                editionActions.map((action) => action.boundingBox()),
-            );
+            ] as const;
+            const boxes = await readBoxes(...editionActions);
             assert.ok(boxes.every((box) => box !== null));
             assert.ok(
                 boxes.every(

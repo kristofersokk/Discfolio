@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
+import { readBoxes } from './support/read-boxes.ts';
 
 // A demo Library Album whose Releases fall into three Editions.
 const albumId = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -194,10 +195,10 @@ test(
             assert.ok((await skeletons(picker).count()) >= 3);
             assert.equal(await picker.getByRole('checkbox').count(), 0);
             // The rows load where the Releases go: below the format tabs.
-            const tabs = await picker
-                .getByRole('tablist', { name: 'Release formats' })
-                .boundingBox();
-            const firstRow = await skeletons(picker).first().boundingBox();
+            const [tabs, firstRow] = await readBoxes(
+                picker.getByRole('tablist', { name: 'Release formats' }),
+                skeletons(picker).first(),
+            );
             assert.ok(tabs && firstRow && firstRow.y >= tabs.y + tabs.height);
 
             // Covers load after the rows and show their own skeletons; holding
