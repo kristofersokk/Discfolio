@@ -8,9 +8,9 @@ import { test } from 'node:test';
 const moduleUrl = new URL('../scripts/start-detached.mjs', import.meta.url)
     .href;
 
-function readPid(dir: string) {
+function readPid(file: string) {
     try {
-        return Number(readFileSync(join(dir, 'pid.txt'), 'utf8'));
+        return Number(readFileSync(file, 'utf8'));
     } catch {
         return undefined;
     }
@@ -19,21 +19,27 @@ function readPid(dir: string) {
 test('a command that starts a detached program returns, even through a pipe, while the program keeps running', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'start-detached-'));
     let launcher: ReturnType<typeof spawn> | undefined;
+    // The id the program writes itself, and the one `startDetached` returns.
+    const pidFile = join(dir, 'pid.txt');
+    const startedFile = join(dir, 'started.txt');
     try {
-        // Stands in for the demo: runs until killed and records its pid.
+        // Stands in for the demo: records its pid and runs until killed, or for
+        // a minute, should the test be cut off before it can kill it.
         writeFileSync(
             join(dir, 'sleeper.mjs'),
             `import { writeFileSync } from 'node:fs';
 writeFileSync('pid.txt', String(process.pid));
-setInterval(() => {}, 1000);
+setTimeout(() => {}, 60_000);
 `,
         );
         // Stands in for `npm run shot`: starts it, prints, and ends.
         const script = join(dir, 'launcher.mjs');
         writeFileSync(
             script,
-            `import { startDetached } from ${JSON.stringify(moduleUrl)};
-startDetached('sleeper.mjs', ${JSON.stringify(dir)});
+            `import { writeFileSync } from 'node:fs';
+import { startDetached } from ${JSON.stringify(moduleUrl)};
+const pid = startDetached('sleeper.mjs', ${JSON.stringify(dir)});
+writeFileSync(${JSON.stringify(startedFile)}, String(pid));
 console.log('done');
 `,
         );
@@ -75,16 +81,26 @@ console.log('done');
         assert.equal(closed, true, 'the command did not return');
         assert.match(output, /done/u);
         const deadline = Date.now() + 15_000;
-        while (!readPid(dir) && Date.now() < deadline)
+        while (!readPid(pidFile) && Date.now() < deadline)
             await new Promise((resolve) => setTimeout(resolve, 200));
-        const pid = readPid(dir);
+        const pid = readPid(pidFile);
         assert.ok(pid, 'the detached program did not start');
         process.kill(pid, 0); // still running
     } finally {
+        // A test that failed early may be ahead of the launcher, or of the
+        // program's own `pid.txt`, so wait for the id the launcher is given.
+        const deadline = Date.now() + 15_000;
+        while (
+            launcher?.exitCode === null &&
+            launcher.signalCode === null &&
+            !readPid(startedFile) &&
+            Date.now() < deadline
+        )
+            await new Promise((resolve) => setTimeout(resolve, 100));
         launcher?.stdout?.destroy();
         launcher?.stderr?.destroy();
         launcher?.kill();
-        const pid = readPid(dir);
+        const pid = readPid(startedFile);
         if (pid) {
             try {
                 process.kill(pid);

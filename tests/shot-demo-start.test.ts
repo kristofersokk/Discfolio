@@ -15,7 +15,11 @@ const shotScript = fileURLToPath(
     new URL('../scripts/shot.mjs', import.meta.url),
 );
 
-/** A checkout whose demo script is `demo`, so no real demo is started. */
+/**
+ * A checkout whose demo script is `demo`, so no real demo is started. The shot
+ * starts `demo` detached, where a failing test cannot stop it, so it has to end
+ * on its own.
+ */
 function checkoutWithDemo(context: TestContext, demo: string) {
     const root = mkdtempSync(join(tmpdir(), 'discfolio-shot-'));
     const stops: (() => Promise<void>)[] = [];
@@ -28,8 +32,8 @@ function checkoutWithDemo(context: TestContext, demo: string) {
     return {
         root,
         /** Starts a program that runs until it is stopped. */
-        startProgram(script: string) {
-            const child = spawn(process.execPath, [script], {
+        startProgram(script: string, ...args: string[]) {
+            const child = spawn(process.execPath, [script, ...args], {
                 cwd: root,
                 stdio: 'ignore',
                 windowsHide: true,
@@ -71,7 +75,12 @@ function startShot(root: string) {
         ended,
         /** Waits until the shot has printed `text`, or has ended. */
         async printed(text: RegExp) {
-            while (!text.test(output.stdout) && child.exitCode === null)
+            // A shot that runs into the time limit has a signal, not a code.
+            while (
+                !text.test(output.stdout) &&
+                child.exitCode === null &&
+                child.signalCode === null
+            )
                 await Promise.race([once(child.stdout, 'data'), ended]);
             assert.match(output.stdout, text);
         },
@@ -92,9 +101,10 @@ test('a demo that exits during start fails the shot and names the cause', async 
 test('a demo started elsewhere that exits while the shot waits fails the shot', async (context) => {
     const { root, startProgram } = checkoutWithDemo(
         context,
-        `setInterval(() => {}, 1000);`,
+        // Keeps running only as the demo started here, not as one of the shot's.
+        `if (process.argv[2] === 'stay') setInterval(() => {}, 1000);`,
     );
-    const demo = startProgram('scripts/demo-mode.mjs');
+    const demo = startProgram('scripts/demo-mode.mjs', 'stay');
     writeRecord({ status: 'starting', pid: demo.pid }, root);
     const shot = startShot(root);
     await shot.printed(/still starting/u);
