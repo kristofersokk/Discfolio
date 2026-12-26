@@ -8,6 +8,7 @@
 - [01](./issues/01-run-the-full-check-on-every-ticket.md): the levels are quick and full. The branch guard reads past prefixes and into nested shells with `withoutPrefixes` and `nestedCommand` from `scripts/shell-commands.mjs`.
 - [02](./issues/02-split-the-conventions-by-agent.md): each agent role has its own conventions file, listed in the [index](../../conventions.md). Commit subjects are in Always, `windowsHide` in Code, and the status and epic map rules in the issue tracker.
 - [06](./issues/06-run-the-quick-check-on-merge-commits.md): merges without conflicts run the quick check through `.githooks/pre-merge-commit`, which calls `pre-commit`.
+- [04](./issues/04-print-short-extracts-of-failing-checks.md): a failed check prints at most 20 lines of 200 characters, made by `failureExtract` in `scripts/check-runner.mjs`, with failing tests' names first.
 
 ## Issue order
 
@@ -16,6 +17,6 @@
 | [01: Run the full check on every ticket](./issues/01-run-the-full-check-on-every-ticket.md)         | None       | resolved        |
 | [02: Split the conventions by agent](./issues/02-split-the-conventions-by-agent.md)                 | 01         | resolved        |
 | [03: Refuse unexplained timed waits in app tests](./issues/03-refuse-unexplained-timed-waits.md)    | None       | ready-for-agent |
-| [04: Print short extracts of failing checks](./issues/04-print-short-extracts-of-failing-checks.md) | 01         | claimed         |
+| [04: Print short extracts of failing checks](./issues/04-print-short-extracts-of-failing-checks.md) | 01         | resolved        |
 | [05: Say how to write a safe delete](./issues/05-say-how-to-write-a-safe-delete.md)                 | None       | ready-for-agent |
 | [06: Run the quick check on merge commits](./issues/06-run-the-quick-check-on-merge-commits.md)     | 02         | resolved        |
