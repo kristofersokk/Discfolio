@@ -1,5 +1,6 @@
-// Decides which checks run and in what order for scripts/check.mjs. The fast
-// checks run first; when one fails, the slow checks are skipped.
+// Decides which checks run and in what order for scripts/check.mjs. Each level
+// (quick, normal, full) has its checks. The fast checks run first; when one
+// fails, the slow checks are skipped.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -11,6 +12,30 @@ export const fastChecks = [
     'windowshide:check',
     'apptest:check',
 ];
+
+// The checks of each level, quick being part of normal and normal of full. The
+// full level's `test` runs what `test:normal` does and the app tests besides.
+const levels = {
+    quick: fastChecks,
+    normal: [...fastChecks, 'test:normal', 'build', 'test:standalone'],
+    full: [...fastChecks, 'test', 'build', 'test:standalone'],
+};
+const NORMAL_LIMIT_SECONDS = 5 * 60;
+
+/** @param {keyof typeof levels} level */
+export function levelChecks(level) {
+    return [...levels[level]];
+}
+
+// The warning for a normal run that took too long, if it did.
+/**
+ * @param {keyof typeof levels} level
+ * @param {number} seconds
+ */
+export function slowWarning(level, seconds) {
+    if (level !== 'normal' || seconds <= NORMAL_LIMIT_SECONDS) return undefined;
+    return `warn  The normal check took ${Math.round(seconds)}s, over 5 minutes. A likely cause is an app test whose name does not end in .app.test.ts.`;
+}
 
 // The order to run in: the fast checks first, the rest after. Named checks
 // run in the order given.

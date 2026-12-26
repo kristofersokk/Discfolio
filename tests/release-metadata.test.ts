@@ -1,3 +1,4 @@
+import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
