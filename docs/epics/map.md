@@ -72,7 +72,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 | Issue                                                                                                                                         | Status       |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [21/04: Browse controls overlap at tablet widths](21-collapsible-sidebar/issues/04-browse-controls-overlap-at-tablet-widths.md)               | needs-triage |
 | [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)            | needs-triage |
 | [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md) | needs-triage |
 | [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                | needs-triage |

@@ -28,6 +28,7 @@ One shared back link, one filter-field molecule, the same card details and chips
 14. As a phone user, I want Release group panels inset like the rest of the page, so that the layout is even.
 15. As a phone user, I want group headers to wrap the same way, so that the Edition groups look alike.
 16. As a phone user, I want the format tabs to scroll with an edge fade, so that I can see there are more formats.
+17. As a tablet user, I want the Library and Wishlist controls to fit at any width, so that I can search and sort with the sidebar open.
 
 ## Implementation Decisions
 
@@ -52,4 +53,4 @@ One shared back link, one filter-field molecule, the same card details and chips
 
 ## Further Notes
 
-Decided in the grilling session on 2026-12-25 after a demo walkthrough of every view. Findings F5 to F11 and F14 to F19; decisions D18 to D21 and D23 to D26. Follow-ups 12/05 and 10/11 touch the same pages and can be picked up alongside if convenient.
+Decided in the grilling session on 2026-12-25 after a demo walkthrough of every view. Findings F5 to F11 and F14 to F19; decisions D18 to D21 and D23 to D26. Follow-ups 12/05 and 10/11 touch the same pages and can be picked up alongside if convenient. Ticket 06 was added on 2026-12-27 with the user and replaces follow-up 21/04.
