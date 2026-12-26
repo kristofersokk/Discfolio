@@ -19,7 +19,7 @@
   `writeSummary` in `scripts/check-runner.mjs`:
   `{ "checks": [{ "name", "exitCode", "seconds" } | { "name", "skipped": true }] }`.
   It is emptied when a run starts, so an interrupted run leaves no old results.
-- `npm test` also runs `scripts/test-timings-reporter.mjs`, which writes
+- `npm test` also runs `scripts/timings-reporter.mjs`, which writes
   `.scratch/check-logs/test-timings.json`:
   `[{ "file", "seconds", "passed" }]`, slowest first, rewritten after each
   file. The seconds cover the file's whole process. The spec reporter still

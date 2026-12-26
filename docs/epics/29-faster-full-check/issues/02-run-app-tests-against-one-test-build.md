@@ -16,3 +16,11 @@ Before building, compare epic 28's per-file timings (28/04) with the 5-minute ta
 - [ ] The component gallery and demo mode tests still run on `next dev`, each with its own build name.
 - [ ] The code conventions' app test rules say that app tests use the shared test build, and when a test may use `next dev` instead.
 - [ ] The Answer records `npm test`'s time against epic 28's baseline.
+
+## Comments
+
+2026-12-26, from the epic 28 review: `test:normal` is `npm test -- <pattern>`
+and `tests/check-runner.test.ts` requires that form, so the global setup build
+would also run in the normal level unless the script and that test change with
+it. The app-test guard's starters (`scripts/apptest-check.mjs`) may need the
+new way of starting the server.

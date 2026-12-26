@@ -164,11 +164,12 @@ Each level includes the one below it.
 
 - App tests are defined in [Testing](code.md#testing). A ticket that adds or
   changes one runs that file as well, because the normal level leaves it out.
-- Fast-forwarding a branch to a checked commit needs no rerun. Rerun the
-  normal level when a merge combines separate work that did not touch the UI.
-  Do not repeat passing runs for extra stability unless diagnosing a flaky
-  test. After a small fix to a failing test, rerun only that test file, then
-  the level that failed once.
+- Fast-forwarding a branch to a checked commit needs no rerun. Within an epic,
+  rerun the normal level when a merge combines separate tickets that did not
+  touch the UI; for merging a moved `main`, see
+  [Several epics at a time](#several-epics-at-a-time). Do not repeat passing
+  runs for extra stability unless diagnosing a flaky test. After a small fix to
+  a failing test, rerun only that test file, then the level that failed once.
 - A failing fast check skips the slower ones. `npm run check -- lint test`
   runs only the named checks.
 - Each check's output goes to `.scratch/check-logs/`. A run prints one line per
