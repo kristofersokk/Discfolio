@@ -1744,6 +1744,15 @@ test(
                             .count(),
                         0,
                     );
+                    const failedStatus =
+                        'Discography incomplete. The last request failed.';
+                    assert.equal(
+                        await loading
+                            .getByRole('status')
+                            .filter({ hasText: failedStatus })
+                            .textContent(),
+                        failedStatus,
+                    );
                     await card(96).waitFor();
                     await card(97).waitFor();
 

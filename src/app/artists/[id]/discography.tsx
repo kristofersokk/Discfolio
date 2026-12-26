@@ -491,7 +491,7 @@ export function ArtistDiscography({ id }: { id: string }) {
     const visibleAlbums = filterDiscography(albums, filter);
     const savedPending = library.pending || wishlist.pending;
     const statusText = error
-        ? `Discography incomplete. The last request failed. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`
+        ? `Discography incomplete. The last request failed.${data.total === null ? '' : ` Loaded ${data.offset} of ${data.total} catalog entries.`}`
         : data.complete && eligibilityChecking
           ? 'Catalog complete. Checking saved album eligibility...'
           : data.complete && eligibilityError
