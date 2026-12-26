@@ -1,6 +1,6 @@
 # 19: External image caching
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
@@ -39,7 +39,7 @@ Every externally sourced image (Album covers, Release covers and Artist portrait
 
 ## Out of Scope
 
-- Server-side storage of images (already in place).
+- Server-side storage of images. It is in place for Album covers and Artist portraits, but not for exact Release covers (the review found this; follow-up [05](./issues/05-store-release-covers-on-the-server.md)).
 - Changes to which images are fetched or how artwork is chosen.
 
 ## Further Notes

@@ -12,6 +12,7 @@ import {
     type RefreshCursor,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { imageCache } from '@/lib/image-cache';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Button } from '@/components/atoms/button';
 import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
@@ -43,10 +44,27 @@ export function AlbumDetail({
     const [releaseRefreshRequest, setReleaseRefreshRequest] = useState(0);
     const [refreshError, setRefreshError] = useState('');
     const refreshCursor = useRef<RefreshCursor | undefined>(undefined);
-    const artworkChanged = useCallback(
-        () => setArtworkRevision((value) => value + 1),
-        [],
-    );
+    const releasesRef = useRef(releases);
+    useEffect(() => {
+        releasesRef.current = releases;
+    }, [releases]);
+    // A new revision re-keys the covers on this page. The cached ones are
+    // also forgotten, because the next mount (on any page) starts at
+    // revision 0 again and must not find the old covers.
+    const artworkChanged = useCallback(() => {
+        const releaseSources = new Set(
+            releasesRef.current.map(
+                (release) =>
+                    `/api/releases/${encodeURIComponent(release.id)}/artwork`,
+            ),
+        );
+        const albumSource = `/api/albums/${encodeURIComponent(id)}/artwork?`;
+        imageCache.forgetWhere((key) => {
+            const source = key.slice(0, key.indexOf('\u0000'));
+            return source.startsWith(albumSource) || releaseSources.has(source);
+        });
+        setArtworkRevision((value) => value + 1);
+    }, [id]);
     // Each Editions update takes a number, and a response is shown only if
     // no later update started, so a slow fetch cannot undo a newer one.
     const editionsUpdate = useRef(0);
@@ -289,6 +307,7 @@ export function AlbumDetail({
                             onReleasesChanged={setReleases}
                             refreshRequest={releaseRefreshRequest}
                             onBusyChange={setReleasesRefreshing}
+                            artworkRevision={artworkRevision}
                         />
                     </EditionSelections>
                 </EditionCorrections>

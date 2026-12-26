@@ -1,33 +1,45 @@
 'use client';
 
 import { useState } from 'react';
-import type { VerifiedArtistImage } from '@/catalog/artist-image';
+import { MissingImage } from '@/components/atoms/missing-image';
+import type { ImageCredit } from '@/lib/image-cache';
+
+export type ArtistPortraitCredit = ImageCredit;
 
 export function ArtistPortrait({
     name,
     image,
+    onError,
 }: {
     name: string;
-    image: VerifiedArtistImage | null;
+    image: { url: string; credit: ArtistPortraitCredit } | null;
+    /** Called when the image cannot be decoded. */
+    onError?: () => void;
 }) {
     const [failed, setFailed] = useState(false);
     if (!image || failed)
         return (
-            <div className='artist-portrait-placeholder'>
-                No verified artist image available
-            </div>
+            <MissingImage
+                kind='artist'
+                className='artist-portrait-placeholder'
+            />
         );
+    const { credit } = image;
     return (
         <figure className='artist-portrait'>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-                src={`data:${image.contentType};base64,${image.data}`}
+                src={image.url}
                 alt={name}
-                onError={() => setFailed(true)}
+                onError={() => {
+                    setFailed(true);
+                    onError?.();
+                }}
             />
             <figcaption>
-                {image.credit} · <a href={image.sourceUrl}>Wikimedia Commons</a>{' '}
-                · <a href={image.licenseUrl}>{image.license}</a>
+                {credit.credit} ·{' '}
+                <a href={credit.sourceUrl}>Wikimedia Commons</a> ·{' '}
+                <a href={credit.licenseUrl}>{credit.license}</a>
             </figcaption>
         </figure>
     );

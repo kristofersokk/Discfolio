@@ -4,58 +4,16 @@ import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { Skeleton } from '@/components/atoms/skeleton';
+import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
+import { imageCache, type CachedImage } from '@/lib/image-cache';
 
-type ArtworkState = {
-    source: string;
-    revision: number;
-    url: string | null;
-    error: 'invalid' | 'missing' | 'storage' | 'network' | null;
-};
+type ArtworkState = CachedImage;
 
-const artworkCache = new Map<string, ArtworkState>();
-const artworkReferences = new Map<string, number>();
+const artworkCache = imageCache;
 
 function artworkKey(artwork: ArtworkState): string {
     return `${artwork.source}\u0000${artwork.revision}`;
-}
-
-function revokeArtwork(artwork: ArtworkState): void {
-    if (artwork.url?.startsWith('blob:')) URL.revokeObjectURL(artwork.url);
-}
-
-function revokeIfUnused(key: string, artwork: ArtworkState): void {
-    if (!artworkReferences.has(key)) revokeArtwork(artwork);
-}
-
-function cachedArtwork(key: string): ArtworkState | undefined {
-    const artwork = artworkCache.get(key);
-    if (!artwork) return undefined;
-    artworkCache.delete(key);
-    artworkCache.set(key, artwork);
-    return artwork;
-}
-
-function cacheArtwork(artwork: ArtworkState): void {
-    const key = artworkKey(artwork);
-    const replaced = artworkCache.get(key);
-    artworkCache.delete(key);
-    artworkCache.set(key, artwork);
-    if (replaced && replaced.url !== artwork.url) revokeIfUnused(key, replaced);
-    if (artworkCache.size > 64) {
-        const oldestKey = artworkCache.keys().next().value;
-        if (oldestKey) {
-            const oldest = artworkCache.get(oldestKey);
-            artworkCache.delete(oldestKey);
-            if (oldest) revokeIfUnused(oldestKey, oldest);
-        }
-    }
-}
-
-function forgetArtwork(artwork: ArtworkState): void {
-    const key = artworkKey(artwork);
-    if (artworkCache.get(key)?.url === artwork.url) artworkCache.delete(key);
-    revokeIfUnused(key, artwork);
 }
 
 const editionSchema = z.union([z.literal('standard'), z.uuid()]);
@@ -82,7 +40,7 @@ export function AlbumArtwork({
     const activeKey = `${source}\u0000${revision}`;
     const activeKeyRef = useRef(activeKey);
     const [displayed, setDisplayed] = useState<ArtworkState | null>(
-        () => cachedArtwork(activeKey) ?? null,
+        () => artworkCache.get(activeKey) ?? null,
     );
     const [artwork, setArtwork] = useState<ArtworkState | null>(displayed);
     const [previous, setPrevious] = useState<ArtworkState | null>(null);
@@ -102,21 +60,11 @@ export function AlbumArtwork({
         const retained = [displayed, previous].filter(
             (item): item is ArtworkState => item !== null && item.url !== null,
         );
-        for (const item of retained) {
-            const key = artworkKey(item);
-            artworkReferences.set(key, (artworkReferences.get(key) ?? 0) + 1);
-        }
+        for (const item of retained)
+            artworkCache.retain(artworkKey(item), item);
         return () => {
-            for (const item of retained) {
-                const key = artworkKey(item);
-                const remaining = (artworkReferences.get(key) ?? 1) - 1;
-                if (remaining > 0) artworkReferences.set(key, remaining);
-                else {
-                    artworkReferences.delete(key);
-                    if (artworkCache.get(key)?.url !== item.url)
-                        revokeArtwork(item);
-                }
-            }
+            for (const item of retained)
+                artworkCache.release(artworkKey(item), item);
         };
     }, [displayed, previous]);
 
@@ -141,7 +89,7 @@ export function AlbumArtwork({
 
         void (async () => {
             const key = `${source}\u0000${revision}`;
-            const cached = cachedArtwork(key);
+            const cached = artworkCache.get(key);
             if (cached) {
                 setArtwork(cached);
                 return;
@@ -192,12 +140,11 @@ export function AlbumArtwork({
         })();
         return () => {
             controller.abort();
-            if (
-                fetchedArtwork &&
-                artworkCache.get(artworkKey(fetchedArtwork))?.url !==
-                    fetchedArtwork.url
-            )
-                revokeIfUnused(artworkKey(fetchedArtwork), fetchedArtwork);
+            if (fetchedArtwork)
+                artworkCache.discard(
+                    artworkKey(fetchedArtwork),
+                    fetchedArtwork,
+                );
         };
     }, [attempt, id, identifiersValid, revision, source]);
 
@@ -285,12 +232,12 @@ export function AlbumArtwork({
                                 : null,
                         );
                         setDisplayed(candidate);
-                        cacheArtwork(candidate);
+                        artworkCache.set(artworkKey(candidate), candidate);
                     }}
                     onError={() => {
                         if (activeKeyRef.current !== artworkKey(candidate))
                             return;
-                        forgetArtwork(candidate);
+                        artworkCache.forget(artworkKey(candidate), candidate);
                         setDisplayed(null);
                         setPrevious(null);
                         setArtwork({
@@ -323,7 +270,7 @@ export function AlbumArtwork({
                     )}
                 </div>
             ) : missing ? (
-                <span aria-hidden='true'>No artwork</span>
+                <MissingImage kind='album' />
             ) : (
                 loading && <Skeleton className='album-art-skeleton' />
             )}

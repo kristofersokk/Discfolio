@@ -426,16 +426,20 @@ test(
                 await page.route('**/api/artists/*/image', async (route) => {
                     await artistImageGate;
                     await route.fulfill({
-                        json: {
-                            contentType: 'image/png',
-                            data: pixel.toString('base64'),
-                            credit: 'Portrait photographer',
-                            license: 'CC BY 4.0',
-                            licenseUrl:
-                                'https://creativecommons.org/licenses/by/4.0/',
-                            sourceUrl:
-                                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                        contentType: 'image/png',
+                        headers: {
+                            'X-Artist-Image-Credit': encodeURIComponent(
+                                JSON.stringify({
+                                    credit: 'Portrait photographer',
+                                    license: 'CC BY 4.0',
+                                    licenseUrl:
+                                        'https://creativecommons.org/licenses/by/4.0/',
+                                    sourceUrl:
+                                        'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                                }),
+                            ),
                         },
+                        body: pixel,
                     });
                 });
                 // Saving to the Unknown edition: these Albums have no
@@ -522,7 +526,9 @@ test(
                 const albumResults = page.getByRole('list', {
                     name: 'Album results',
                 });
-                await albumResults.getByText('No artwork').waitFor();
+                await albumResults
+                    .getByRole('img', { name: 'Album cover missing' })
+                    .waitFor();
                 await checkReflow('Album results');
                 const albumLink = albumResults.getByRole('link', {
                     name: new RegExp(`Album${longName}`),
@@ -614,7 +620,7 @@ test(
                 await page.getByRole('heading', { name: longName }).waitFor();
                 await page
                     .getByRole('list', { name: 'Discography' })
-                    .getByText('No artwork')
+                    .getByRole('img', { name: 'Album cover missing' })
                     .waitFor();
                 await checkReflow('Discography');
                 assert.equal(
@@ -1440,10 +1446,11 @@ test(
                             .count(),
                         0,
                     );
-                    assert.match(
-                        await offline.getByRole('status').innerText(),
-                        /incomplete/iu,
-                    );
+                    // The portrait's loading status may also be there.
+                    await offline
+                        .getByRole('status')
+                        .filter({ hasText: /incomplete/iu })
+                        .waitFor();
                     const row = offline
                         .getByRole('listitem')
                         .filter({ hasText: 'Saved collaboration' });
@@ -1560,7 +1567,7 @@ test(
                     });
                     let failNextPage = false;
                     await loading.route('**/api/artists/*/image', (route) =>
-                        route.fulfill({ status: 404, json: {} }),
+                        route.fulfill({ status: 404 }),
                     );
                     await loading.route('**/api/albums/*/artwork?*', (route) =>
                         route.fulfill({ status: 404 }),

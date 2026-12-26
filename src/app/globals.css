@@ -256,31 +256,30 @@ h2 {
     margin: 0;
 }
 .artist-portrait,
-.artist-portrait-placeholder {
+.artist-portrait-placeholder,
+.artist-portrait-loading {
     margin: 1rem 0;
     max-width: 20rem;
 }
 
 .artist-portrait img,
-.artist-portrait-placeholder {
+.artist-portrait-placeholder,
+.artist-portrait-loading {
     aspect-ratio: 1;
     background: var(--color-surface);
     border-radius: 0.75rem;
     width: 100%;
 }
 
+.artist-portrait-skeleton {
+    border-radius: inherit;
+    height: 100%;
+    width: 100%;
+}
+
 .artist-portrait img {
     display: block;
     object-fit: cover;
-}
-
-.artist-portrait-placeholder {
-    align-items: center;
-    color: var(--color-muted-foreground);
-    display: flex;
-    justify-content: center;
-    padding: 1rem;
-    text-align: center;
 }
 
 .artist-portrait figcaption {
@@ -1072,9 +1071,6 @@ h2 {
     border-radius: 0.5rem;
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
 }
-.release-row > .release-artwork-placeholder {
-    background: var(--color-background);
-}
 .release-row-content {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -1115,6 +1111,9 @@ h2 {
     overflow-wrap: anywhere;
     padding: 0.5rem;
     text-align: center;
+}
+.release-artwork-placeholder {
+    padding: 0;
 }
 .release-artwork-error {
     flex-direction: column;
@@ -1376,7 +1375,8 @@ h2 {
     object-fit: cover;
     width: 4rem;
 }
-.release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+/* Only the error: the missing-image placeholder keeps its shared look. */
+.release-pick > .release-artwork-error {
     background: var(--color-background);
     font-size: 0.65rem;
     overflow: auto;
@@ -1439,7 +1439,7 @@ h2 {
         min-width: 3rem;
         width: 3rem;
     }
-    .release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+    .release-pick > .release-artwork-error {
         font-size: 0.625rem;
         padding: 0.15rem;
     }
@@ -1818,4 +1818,31 @@ h2 {
         height: 3rem;
         width: 3rem;
     }
+}
+
+/* The one placeholder for a missing image: it fills its box, with a glyph
+   about 34% of the box (16-72px). */
+.missing-image {
+    align-items: center;
+    background: var(--color-surface);
+    color: var(--color-muted-foreground);
+    container-type: size;
+    display: flex;
+    height: 100%;
+    justify-content: center;
+    width: 100%;
+}
+.missing-image-glyph {
+    flex: none;
+    height: clamp(16px, 34cqmin, 72px);
+    width: clamp(16px, 34cqmin, 72px);
+}
+.album-art > .missing-image {
+    inset: 0;
+    position: absolute;
+}
+/* These keep their own square (aspect-ratio) instead of the parent's height. */
+.missing-image.release-artwork-placeholder,
+.missing-image.artist-portrait-placeholder {
+    height: auto;
 }

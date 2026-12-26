@@ -16,15 +16,16 @@
 
 ## Issue order
 
-| Ticket                                                                                                                          | Blocked by | Status   |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [01: Share the alert-mode flag across worktrees](./issues/01-share-the-alert-mode-flag-across-worktrees.md)                     | None       | resolved |
-| [02: Log each attention-signal hook run](./issues/02-log-each-attention-signal-hook-run.md)                                     | 01         | resolved |
-| [03: Clean up a worktree and its processes](./issues/03-clean-up-a-worktree-and-its-processes.md)                               | None       | resolved |
-| [04: Fail the status check on a missing follow-up row](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md)         | None       | resolved |
-| [05: Document the agent shells](./issues/05-document-the-agent-shells.md)                                                       | None       | resolved |
-| [06: Test hooks against recorded hook input](./issues/06-test-hooks-against-recorded-hook-input.md)                             | 01, 02     | resolved |
-| [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md)       | None       | resolved |
-| [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | resolved |
-| [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | resolved |
-| [10: Keep the signal window alive after the hook exits](./issues/10-keep-the-signal-window-alive-after-the-hook.md)             | None       | resolved |
+| Ticket                                                                                                                          | Blocked by | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Share the alert-mode flag across worktrees](./issues/01-share-the-alert-mode-flag-across-worktrees.md)                     | None       | resolved     |
+| [02: Log each attention-signal hook run](./issues/02-log-each-attention-signal-hook-run.md)                                     | 01         | resolved     |
+| [03: Clean up a worktree and its processes](./issues/03-clean-up-a-worktree-and-its-processes.md)                               | None       | resolved     |
+| [04: Fail the status check on a missing follow-up row](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md)         | None       | resolved     |
+| [05: Document the agent shells](./issues/05-document-the-agent-shells.md)                                                       | None       | resolved     |
+| [06: Test hooks against recorded hook input](./issues/06-test-hooks-against-recorded-hook-input.md)                             | 01, 02     | resolved     |
+| [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md)       | None       | resolved     |
+| [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | resolved     |
+| [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | resolved     |
+| [10: Keep the signal window alive after the hook exits](./issues/10-keep-the-signal-window-alive-after-the-hook.md)             | None       | resolved     |
+| [11: Retry worktree removal on EPERM](./issues/11-retry-worktree-removal-on-eperm.md)                                           | None       | needs-triage |

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
@@ -29,14 +30,41 @@ test('exact Release artwork distinguishes missing covers from retrieval failures
     process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
     const context = { params: Promise.resolve({ id: releaseId }) };
     try {
-        const found = await GET(
-            new Request(`http://localhost/api/releases/${releaseId}/artwork`),
-            context,
+        const base = `http://localhost/api/releases/${releaseId}/artwork`;
+        // The revision is a hash of the image bytes.
+        const revision = createHash('sha256').update(image).digest('hex');
+        const redirect = await GET(new Request(base), context);
+        assert.equal(redirect.status, 307);
+        assert.equal(redirect.headers.get('cache-control'), 'no-store');
+        assert.equal(
+            redirect.headers.get('location'),
+            `/api/releases/${releaseId}/artwork?v=${revision}`,
         );
+        const found = await GET(new Request(`${base}?v=${revision}`), context);
         assert.equal(found.status, 200);
         assert.deepEqual(Buffer.from(await found.arrayBuffer()), image);
         assert.equal(found.headers.get('content-type'), 'image/png');
+        assert.equal(
+            found.headers.get('cache-control'),
+            'public, max-age=604800, immutable',
+        );
+        // The redirect's follow-up reuses the image it was hashed from.
         assert.deepEqual(paths, [`/release/${releaseId}/front-250`]);
+
+        const stale = await GET(
+            new Request(`${base}?v=${'0'.repeat(64)}`),
+            context,
+        );
+        assert.equal(stale.status, 307);
+        assert.equal(stale.headers.get('cache-control'), 'no-store');
+        assert.equal(
+            stale.headers.get('location'),
+            `/api/releases/${releaseId}/artwork?v=${revision}`,
+        );
+        assert.equal(
+            (await GET(new Request(`${base}?v=nope`), context)).status,
+            400,
+        );
 
         mode = 'missing';
         assert.equal(
@@ -50,6 +78,12 @@ test('exact Release artwork distinguishes missing covers from retrieval failures
             ).status,
             404,
         );
+        const missing = await GET(
+            new Request(`${base}?v=${revision}`),
+            context,
+        );
+        assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get('cache-control'), 'no-store');
         mode = 'failed';
         assert.equal(
             (
@@ -62,6 +96,9 @@ test('exact Release artwork distinguishes missing covers from retrieval failures
             ).status,
             503,
         );
+        const failed = await GET(new Request(`${base}?v=${revision}`), context);
+        assert.equal(failed.status, 503);
+        assert.equal(failed.headers.get('cache-control'), 'no-store');
         assert.equal(
             (
                 await GET(

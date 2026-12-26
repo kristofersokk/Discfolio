@@ -45,7 +45,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | resolved        |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | resolved        |
-| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | claimed         |
+| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | resolved        |
 | [28: Check levels](28-check-levels/spec.md)                                                                             | 19         | ready-for-agent |
 | [29: Faster full check](29-faster-full-check/spec.md)                                                                   | 28         | needs-info      |
 | [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)    | 28         | ready-for-agent |
@@ -63,5 +63,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                              | Status       |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [19/05: Store Release covers on the server](19-external-image-caching/issues/05-store-release-covers-on-the-server.md)             | needs-triage |
+| [19/06: Retry an Artist portrait that failed to load](19-external-image-caching/issues/06-retry-a-portrait-that-failed-to-load.md) | needs-triage |
+| [25/11: Retry worktree removal on EPERM](25-agent-session-reliability/issues/11-retry-worktree-removal-on-eperm.md)                | needs-triage |

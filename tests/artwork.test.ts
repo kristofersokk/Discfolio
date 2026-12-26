@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -390,6 +391,27 @@ test('saved album artwork is available after the artwork service goes offline', 
             return new URL(location, 'http://localhost').searchParams.get('v');
         };
         const initialVersion = await artworkVersion();
+        // The revision is a hash of the image bytes.
+        assert.equal(
+            initialVersion,
+            createHash('sha256').update(pixel).digest('hex'),
+        );
+        // A stale hash redirects to the current one instead of failing.
+        const stale = await GET(
+            new Request(
+                `http://localhost/api/albums/${id}/artwork?v=${'0'.repeat(64)}`,
+            ),
+            context,
+        );
+        assert.equal(stale.status, 307);
+        assert.equal(stale.headers.get('Cache-Control'), 'no-store');
+        assert.equal(
+            new URL(
+                stale.headers.get('Location')!,
+                'http://localhost',
+            ).searchParams.get('v'),
+            initialVersion,
+        );
         assert.equal((await image()).status, 200);
         const saved = await saveSelection(id, 'library', ['cd']);
         assert.equal(saved.status, 200);

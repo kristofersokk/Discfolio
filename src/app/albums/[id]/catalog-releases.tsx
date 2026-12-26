@@ -45,6 +45,7 @@ export function CatalogReleases({
     onReleasesChanged,
     refreshRequest,
     onBusyChange,
+    artworkRevision,
 }: {
     albumId: string;
     editions: Edition[];
@@ -52,6 +53,7 @@ export function CatalogReleases({
     onReleasesChanged: (releases: CatalogRelease[]) => void;
     refreshRequest: number;
     onBusyChange: (busy: boolean) => void;
+    artworkRevision: number;
 }) {
     const notify = useToasts();
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
@@ -313,11 +315,7 @@ export function CatalogReleases({
                                         {emptyReleasesMessage(format, filter)}
                                     </p>
                                 )}
-                            <div
-                                className='release-groups'
-                                key={format}
-                                ref={releasesRef}
-                            >
+                            <div className='release-groups' ref={releasesRef}>
                                 {groups.map((group) => {
                                     const groupKey =
                                         group.edition?.id ?? 'ungrouped';
@@ -345,6 +343,9 @@ export function CatalogReleases({
                                                 <ReleaseRow
                                                     key={release.id}
                                                     release={release}
+                                                    artworkRevision={
+                                                        artworkRevision
+                                                    }
                                                     edition={group.edition}
                                                     date={dates.get(release.id)}
                                                     menuTriggerRef={menuTriggerRef(
