@@ -214,9 +214,9 @@ export const CachedArtistImageEntity = defineEntity({
         artistId: p.string().primary(),
         contentType: p.string(),
         data: p.text(),
-        credit: p.text(),
+        credit: p.text().nullable(),
         license: p.string(),
-        licenseUrl: p.string(),
+        licenseUrl: p.string().nullable(),
         sourceUrl: p.string(),
     },
 });

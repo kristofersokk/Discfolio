@@ -1,6 +1,6 @@
 # 20: Search and refresh controls
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

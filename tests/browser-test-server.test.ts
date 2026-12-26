@@ -52,6 +52,17 @@ test('browser test server refuses nonlocal catalog endpoints', () => {
     }
 });
 
+test('browser test server refuses nonlocal Artist image services', () => {
+    for (const name of ['DISCFOLIO_WIKIDATA_URL', 'DISCFOLIO_COMMONS_URL']) {
+        const result = startWith([], {
+            DISCFOLIO_TEST_BUILD: '',
+            [name]: 'https://example.invalid/',
+        });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /local catalog/i);
+    }
+});
+
 // Starts the server with valid storage and catalog settings.
 function startWith(args: string[], settings: Record<string, string>) {
     return spawnSync(

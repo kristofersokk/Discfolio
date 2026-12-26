@@ -1,12 +1,43 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import {
+    demoPageArtistIds,
+    failedImageArtist,
+    previewArtists,
+} from '@/demo-mode/fixtures';
 import { waitForServer } from './support/wait-for-server.ts';
+
+/** What the demo's downloader stores for an Artist image it verified. */
+const storedImage = {
+    contentType: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    credit: 'Demo Photographer',
+    license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_portrait.png',
+};
+
+const cc0Image = {
+    ...storedImage,
+    credit: 'Demo dedicator',
+    license: 'CC0',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_CC0.png',
+};
+const publicDomainImage = {
+    ...storedImage,
+    credit: null,
+    license: 'Public domain',
+    licenseUrl: null,
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_PD.png',
+};
 
 test(
     'every demo page link opens its view, as a card with title and description',
@@ -21,6 +52,25 @@ test(
         await new Promise<void>((resolve, reject) =>
             server.close((error) => (error ? reject(error) : resolve())),
         );
+        const artwork = mkdtempSync(join(tmpdir(), 'discfolio-demo-page-'));
+        mkdirSync(join(artwork, 'artist'));
+        const [cc0ArtistId, publicDomainArtistId] = previewArtists
+            .map((artist) => artist.id)
+            .filter(
+                (id) =>
+                    !demoPageArtistIds.includes(id) &&
+                    id !== failedImageArtist.id,
+            );
+        assert.ok(cc0ArtistId && publicDomainArtistId);
+        for (const [id, image] of [
+            ...demoPageArtistIds.map((id) => [id, storedImage] as const),
+            [cc0ArtistId, cc0Image] as const,
+            [publicDomainArtistId, publicDomainImage] as const,
+        ])
+            writeFileSync(
+                join(artwork, 'artist', `${id}.json`),
+                JSON.stringify(image),
+            );
         const base = `http://127.0.0.1:${port}`;
         const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
             windowsHide: true,
@@ -30,10 +80,7 @@ test(
                 PORT: String(port),
                 NEXT_TELEMETRY_DISABLED: '1',
                 DISCFOLIO_NEXT_DIST_DIR: 'demo-page',
-                DISCFOLIO_DEMO_ARTWORK_DIR: join(
-                    tmpdir(),
-                    'discfolio-no-demo-artwork',
-                ),
+                DISCFOLIO_DEMO_ARTWORK_DIR: artwork,
                 DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
             },
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -71,7 +118,7 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 10);
+            assert.equal(hrefs.length, 11);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
@@ -83,7 +130,7 @@ test(
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,
-                1,
+                2,
             );
             // Each card has a title link and a separate description.
             for (const card of await cards.all()) {
@@ -99,6 +146,65 @@ test(
                 const response = await page.goto(`${base}${href}`);
                 assert.ok(response?.ok(), String(href));
             }
+            // The Artist page's image comes from the mock services.
+            const artistHref = hrefs.find((h) => h?.startsWith('/artists/'));
+            await page.goto(`${base}${artistHref}`);
+            const portrait = page
+                .getByRole('figure')
+                .filter({ hasText: storedImage.credit });
+            await portrait.waitFor();
+            assert.equal(
+                await portrait
+                    .getByRole('link', { name: 'Wikimedia Commons' })
+                    .getAttribute('href'),
+                storedImage.sourceUrl,
+            );
+            // The other Artist's image fails, and so does a retry.
+            await page.goto(`${base}/demo`);
+            await page
+                .getByRole('link', { name: 'Artist image that fails to load' })
+                .click();
+            await page.waitForURL(`${base}/artists/${failedImageArtist.id}`);
+            const failure = page.getByText('Artist image could not be loaded.');
+            await failure.waitFor();
+            const retried = page.waitForResponse((response) =>
+                response
+                    .url()
+                    .endsWith(`/api/artists/${failedImageArtist.id}/image`),
+            );
+            await page
+                .getByRole('button', { name: 'Retry Artist image' })
+                .click();
+            assert.equal((await retried).status(), 503);
+            await failure.waitFor();
+            // CC0 and public-domain captions show only the parts there are.
+            for (const [id, image, caption] of [
+                [
+                    cc0ArtistId,
+                    cc0Image,
+                    'Demo dedicator · Wikimedia Commons · CC0',
+                ],
+                [
+                    publicDomainArtistId,
+                    publicDomainImage,
+                    'Wikimedia Commons · Public domain',
+                ],
+            ] as const) {
+                await page.goto(`${base}/artists/${id}`);
+                const figure = page.getByRole('figure');
+                await figure.waitFor();
+                assert.equal((await figure.innerText()).trim(), caption);
+                assert.deepEqual(
+                    await figure
+                        .getByRole('link')
+                        .evaluateAll((links) =>
+                            links.map((link) => link.getAttribute('href')),
+                        ),
+                    image.licenseUrl
+                        ? [image.sourceUrl, image.licenseUrl]
+                        : [image.sourceUrl],
+                );
+            }
         } catch (error) {
             throw new Error(`${String(error)}\n${logs}`, { cause: error });
         } finally {
@@ -106,6 +212,7 @@ test(
             if (child.exitCode === null && child.signalCode === null)
                 child.kill('SIGTERM');
             await once(child, 'exit').catch(() => undefined);
+            rmSync(artwork, { recursive: true, force: true });
         }
     },
 );

@@ -1,6 +1,6 @@
 # 21: Collapsible sidebar
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

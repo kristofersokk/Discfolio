@@ -179,9 +179,9 @@ export class Migration001CreateSchema extends Migration {
                 \`artist_id\` text not null primary key,
                 \`content_type\` text not null,
                 \`data\` text not null,
-                \`credit\` text not null,
+                \`credit\` text null,
                 \`license\` text not null,
-                \`license_url\` text not null,
+                \`license_url\` text null,
                 \`source_url\` text not null
             );`,
         );

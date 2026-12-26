@@ -30,17 +30,50 @@ export class ArtworkUnavailableError extends Error {
     }
 }
 
+/**
+ * The Release's own front cover: the stored one, or else the one at Cover Art
+ * Archive, which is stored before it is returned.
+ */
 export async function exactReleaseArtwork(
     releaseId: string,
 ): Promise<
     { status: 'found'; artwork: Artwork } | { status: 'missing' | 'failed' }
 > {
-    const result = await fetchArtwork(
-        `release/${releaseId}`,
-        AbortSignal.timeout(8000),
-    );
-    if (result.artwork) return { status: 'found', artwork: result.artwork };
-    return { status: result.failed ? 'failed' : 'missing' };
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const source = {
+            key: `release:${releaseId}`,
+            path: `release/${releaseId}`,
+        };
+        const stored = await readCachedArtwork(orm.em.fork(), [source]);
+        if (stored) return { status: 'found', artwork: stored };
+        const { artwork, failed } = await fetchArtwork(
+            source.path,
+            AbortSignal.timeout(8000),
+        );
+        if (!artwork) return { status: failed ? 'failed' : 'missing' };
+        return { status: 'found', artwork: await storeFirst(orm, artwork) };
+    } finally {
+        await orm.close();
+    }
+}
+
+/**
+ * Stores a cover that was not stored when its download started. One that a
+ * refresh stored meanwhile is newer, so it is kept and returned instead.
+ */
+async function storeFirst(orm: MikroORM, artwork: Artwork): Promise<Artwork> {
+    await orm.em
+        .fork()
+        .upsert(CachedArtworkEntity, artwork, { onConflictAction: 'ignore' });
+    const stored = await orm.em
+        .fork()
+        .findOneOrFail(CachedArtworkEntity, { source: artwork.source });
+    return {
+        contentType: stored.contentType,
+        data: stored.data,
+        source: stored.source,
+    };
 }
 
 async function readImage(response: Response): Promise<Buffer | null> {
@@ -210,14 +243,30 @@ export async function albumArtwork(
             );
             failed ||= sourceFailed;
             if (!artwork) continue;
-            await orm.em.fork().upsert(CachedArtworkEntity, artwork);
-            return artwork;
+            return await storeFirst(orm, artwork);
         }
         if (failed) throw new ArtworkUnavailableError();
         return null;
     } finally {
         await orm.close();
     }
+}
+
+/** The Album's Releases whose own cover is stored. */
+async function storedReleaseCovers(
+    em: ReturnType<MikroORM['em']['fork']>,
+    albumId: string,
+): Promise<string[]> {
+    const releases = await em
+        .getRepository(CatalogReleaseEntity)
+        .find({ album: albumId }, { fields: ['id'] });
+    const covers = await em
+        .getRepository(CachedArtworkEntity)
+        .find(
+            { source: { $in: releases.map(({ id }) => `release:${id}`) } },
+            { fields: ['source'] },
+        );
+    return covers.map(({ source }) => source.slice('release:'.length));
 }
 
 export async function refreshArtwork(
@@ -233,8 +282,12 @@ export async function refreshArtwork(
         const releases = await em.getRepository(CatalogReleaseEntity).find(
             {
                 album: id,
-                // Releases of the Unknown edition are not refreshed.
-                edition: { kind: { $ne: 'unknown' } },
+                // Releases of the Unknown edition are refreshed only when
+                // their cover is stored.
+                $or: [
+                    { edition: { kind: { $ne: 'unknown' } } },
+                    { id: { $in: await storedReleaseCovers(em, id) } },
+                ],
                 ...(after && after !== 'group' ? { id: { $gt: after } } : {}),
             },
             { orderBy: { id: 'asc' }, limit: 2 },

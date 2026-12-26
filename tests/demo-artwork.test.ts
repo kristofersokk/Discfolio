@@ -4,6 +4,7 @@ import {
     mkdirSync,
     mkdtempSync,
     readdirSync,
+    readFileSync,
     rmSync,
     utimesSync,
     writeFileSync,
@@ -12,7 +13,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { artworkResponse, downloadDemoArtwork } = (await import(
+const {
+    artistImageResponse,
+    artistRelations,
+    artworkResponse,
+    downloadDemoArtwork,
+} = (await import(
     new URL('../scripts/demo-artwork.mjs', import.meta.url).href
 )) as typeof import('../scripts/demo-artwork.mjs');
 
@@ -205,10 +211,12 @@ test('stores an Artist portrait the app verified, with its real credit and licen
             failed: 0,
         });
         assert.deepEqual(asked, [artistId]);
-        const served = artworkResponse(dir, `artist/${artistId}/image`);
-        assert.equal(served.status, 200);
-        assert.equal(served.contentType, 'application/json');
-        assert.deepEqual(JSON.parse(served.body!.toString('utf8')), portrait);
+        assert.deepEqual(
+            JSON.parse(
+                readFileSync(join(dir, 'artist', `${artistId}.json`), 'utf8'),
+            ),
+            portrait,
+        );
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -229,10 +237,53 @@ test('an Artist with no verified portrait gets no file', async () => {
             missing: 0,
             failed: 1,
         });
-        assert.equal(
-            artworkResponse(dir, `artist/${artistId}/image`).status,
-            404,
+        assert.deepEqual(artistRelations(dir, artistId), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('the mock image services answer nothing for an Artist image that is absent or unreadable', () => {
+    const dir = folder();
+    try {
+        const status = (path: string) =>
+            artistImageResponse(dir, new URL(path, 'http://127.0.0.1:9'))
+                ?.status;
+        const paths = [
+            '/wikidata/w/api.php?action=wbgetentities&ids=Q1',
+            '/commons/w/api.php?action=query&titles=File:John_Lennon_1969.jpg',
+            `/commons/files/${artistId}`,
+            '/commons/files/..%2F..%2Fpackage',
+        ];
+        for (const path of paths) assert.equal(status(path), 404, path);
+        mkdirSync(join(dir, 'artist'));
+        for (const content of ['{ "data', 'null', '{}']) {
+            writeFileSync(join(dir, 'artist', `${artistId}.json`), content);
+            assert.deepEqual(artistRelations(dir, artistId), []);
+            for (const path of paths) assert.equal(status(path), 404, path);
+        }
+        // Paths of the other mock services are left to them.
+        assert.equal(status('/ws/2/artist'), undefined);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('the mock Wikidata fails for the Artist whose image is meant to fail', () => {
+    const dir = folder();
+    try {
+        const failing = { failingArtistId: artistId };
+        const [relation] = artistRelations(dir, artistId, failing);
+        assert.equal(relation?.type, 'wikidata');
+        const item = relation?.url.resource.split('/').at(-1);
+        const url = new URL(
+            `/wikidata/w/api.php?action=wbgetentities&ids=${item}`,
+            'http://127.0.0.1:9',
         );
+        assert.equal(artistImageResponse(dir, url, failing)?.status, 503);
+        assert.equal(artistImageResponse(dir, url)?.status, 404);
+        // Other Artists are left alone.
+        assert.deepEqual(artistRelations(dir, groupId, failing), []);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

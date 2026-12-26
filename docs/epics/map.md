@@ -56,13 +56,13 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | resolved        |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | resolved        |
 | [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | claimed         |
-| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | claimed         |
-| [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
-| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
-| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      | 20         | ready-for-agent |
-| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 21         | ready-for-agent |
+| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | resolved        |
+| [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | resolved        |
+| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | claimed         |
+| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | claimed         |
+| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
-| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 23         | ready-for-agent |
+| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
@@ -70,5 +70,10 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                                    | Status       |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                           | needs-triage |
+| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                 | needs-triage |
+| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                | needs-triage |
+| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md) | needs-triage |
+| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                           | needs-triage |

@@ -1,3 +1,4 @@
+import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -34,15 +35,19 @@ async function withDatabase(
     run: (
         GET: typeof import('@/app/api/artists/[id]/image/route').GET,
     ) => Promise<void>,
+    stored: Omit<typeof image, 'credit' | 'licenseUrl'> & {
+        credit: string | null;
+        licenseUrl: string | null;
+    } = image,
+    catalogStatus = 404,
 ) {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
     const saved = {
         directory: process.env.DISCFOLIO_CONFIG_DIR,
-        demo: process.env.DISCFOLIO_DEMO_MODE,
-        artwork: process.env.DISCFOLIO_ARTWORK_URL,
+        catalog: process.env.DISCFOLIO_MUSICBRAINZ_URL,
     };
     const server = createServer((_request, response) =>
-        response.writeHead(404).end(),
+        response.writeHead(catalogStatus).end(),
     );
     try {
         server.listen(0, '127.0.0.1');
@@ -50,8 +55,7 @@ async function withDatabase(
         const address = server.address();
         assert.ok(address && typeof address !== 'string');
         process.env.DISCFOLIO_CONFIG_DIR = directory;
-        process.env.DISCFOLIO_DEMO_MODE = '1';
-        process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
+        process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
         if (migrate) {
             const orm = await MikroORM.init({
                 ...createDatabaseConfig(directory),
@@ -69,7 +73,7 @@ async function withDatabase(
                 await orm.migrator.up();
                 await orm.em
                     .getRepository(CachedArtistImageEntity)
-                    .upsert({ artistId, ...image });
+                    .upsert({ artistId, ...stored });
             } finally {
                 await orm.close();
             }
@@ -80,8 +84,7 @@ async function withDatabase(
         server.close();
         for (const [name, value] of [
             ['DISCFOLIO_CONFIG_DIR', saved.directory],
-            ['DISCFOLIO_DEMO_MODE', saved.demo],
-            ['DISCFOLIO_ARTWORK_URL', saved.artwork],
+            ['DISCFOLIO_MUSICBRAINZ_URL', saved.catalog],
         ] as const) {
             if (value === undefined) delete process.env[name];
             else process.env[name] = value;
@@ -143,6 +146,36 @@ test('a hashed artist portrait URL is public, immutable and carries its credit',
     });
 });
 
+test('a public-domain image is stored and credited without author or licence link', async () => {
+    const credit = {
+        credit: null,
+        license: 'Public domain',
+        licenseUrl: null,
+        sourceUrl: image.sourceUrl,
+    };
+    await withDatabase(
+        true,
+        async (GET) => {
+            const response = await GET(
+                new Request(
+                    `http://localhost/api/artists/${artistId}/image?v=${revision}`,
+                ),
+                context(artistId),
+            );
+            assert.equal(response.status, 200);
+            assert.deepEqual(
+                JSON.parse(
+                    decodeURIComponent(
+                        response.headers.get('X-Artist-Image-Credit') ?? '',
+                    ),
+                ),
+                credit,
+            );
+        },
+        { ...image, ...credit },
+    );
+});
+
 test('a stale artist portrait hash redirects to the current one, uncached', async () => {
     await withDatabase(true, async (GET) => {
         const response = await GET(
@@ -184,4 +217,20 @@ test('a failed artist portrait lookup is not cached', async () => {
         assert.equal(response.status, 503);
         assert.equal(response.headers.get('Cache-Control'), 'no-store');
     });
+});
+
+test('an Artist image whose service cannot be reached is a failure, not a missing image', async () => {
+    await withDatabase(
+        true,
+        async (GET) => {
+            const response = await GET(
+                new Request(`http://localhost/api/artists/${otherId}/image`),
+                context(otherId),
+            );
+            assert.equal(response.status, 503);
+            assert.equal(response.headers.get('Cache-Control'), 'no-store');
+        },
+        image,
+        500,
+    );
 });
