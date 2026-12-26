@@ -12,6 +12,8 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { fitsWindow } from './support/fits-window.ts';
+import { nextFrames } from './support/next-frames.ts';
+import { requestDelay } from './support/request-delay.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -626,6 +628,9 @@ test(
                     document.body.style.zoom = '';
                 });
                 let fault = true;
+                const staleSearch = Promise.withResolvers<void>();
+                const staleRelease = Promise.withResolvers<void>();
+                const staleAnswered = Promise.withResolvers<void>();
                 await page.route('**/api/artists/search?*', async (route) => {
                     const query = new URL(
                         route.request().url(),
@@ -645,7 +650,8 @@ test(
                             });
                         }
                     } else if (query === 'stale') {
-                        await new Promise((done) => setTimeout(done, 2500));
+                        staleSearch.resolve();
+                        await staleRelease.promise;
                         await route
                             .fulfill({
                                 json: {
@@ -662,24 +668,21 @@ test(
                                 },
                             })
                             .catch(() => {});
+                        staleAnswered.resolve();
                     } else if (query === 'debounce') {
                         await route.fulfill({
                             json: { artists: [], nextOffset: null },
                         });
                     } else await route.continue();
                 });
-                let debouncedRequest = false;
-                page.on('request', (request) => {
-                    if (request.url().includes('q=debounce'))
-                        debouncedRequest = true;
-                });
-                await page.getByLabel('Artist or album').fill('debounce');
-                await page.waitForTimeout(700);
-                assert.equal(debouncedRequest, false);
-                await page
-                    .getByText('No artists found.')
-                    .waitFor({ timeout: 5000 });
-                assert.equal(debouncedRequest, true);
+                const debounced = await requestDelay(
+                    page,
+                    'input',
+                    '/api/artists/search?q=debounce',
+                    () => page.getByLabel('Artist or album').fill('debounce'),
+                );
+                assert.ok(debounced >= 950, `searched after ${debounced} ms`);
+                await page.getByText('No artists found.').waitFor();
                 await page.getByLabel('Artist or album').fill('fault');
                 await page.getByLabel('Artist or album').press('Enter');
                 await page
@@ -691,6 +694,7 @@ test(
                 await page.getByText('No artists found.').waitFor();
                 await page.getByLabel('Artist or album').fill('stale');
                 await page.getByLabel('Artist or album').press('Enter');
+                await staleSearch.promise;
                 await page.getByLabel('Artist or album').fill('radio');
                 await page.getByLabel('Artist or album').press('Enter');
                 await page
@@ -698,7 +702,9 @@ test(
                         name: /Thom Yorke.*Radiohead singer/u,
                     })
                     .waitFor({ timeout: 15_000 });
-                await page.waitForTimeout(3000);
+                staleRelease.resolve();
+                await staleAnswered.promise;
+                await nextFrames(page);
                 assert.equal(await page.getByText('Stale artist').count(), 0);
                 await page.unroute('**/api/artists/search?*');
                 assert.equal(
@@ -974,19 +980,22 @@ test(
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor({ state: 'hidden' });
-                await page.waitForFunction((top) => {
-                    const link = [...document.querySelectorAll('a')].find(
-                        (element) =>
-                            element.textContent === 'Earlier collaboration',
-                    );
-                    const art = link
-                        ?.closest('.album-card')
-                        ?.querySelector('.album-art');
-                    return (
-                        art &&
-                        Math.abs(art.getBoundingClientRect().top - top) < 2
-                    );
-                }, oldCardTop);
+                /** Waits until the opened card is where it was before leaving. */
+                const cardIsBack = () =>
+                    page.waitForFunction((top) => {
+                        const link = [...document.querySelectorAll('a')].find(
+                            (element) =>
+                                element.textContent === 'Earlier collaboration',
+                        );
+                        const art = link
+                            ?.closest('.album-card')
+                            ?.querySelector('.album-art');
+                        return (
+                            art &&
+                            Math.abs(art.getBoundingClientRect().top - top) < 2
+                        );
+                    }, oldCardTop);
+                await cardIsBack();
                 assert.equal(
                     artistDiscographyOffsets.length,
                     completedPageRequestCount,
@@ -1029,23 +1038,11 @@ test(
                 await page
                     .getByText('Checking saved album status...')
                     .waitFor({ state: 'hidden' });
-                // Let any restore that follows saved album status run first.
-                await page.waitForTimeout(200);
+                // The restore that follows saved album status comes first.
+                await cardIsBack();
                 releaseArtistImage();
                 await page.locator('.artist-portrait').waitFor();
-                await page.waitForFunction((top) => {
-                    const link = [...document.querySelectorAll('a')].find(
-                        (element) =>
-                            element.textContent === 'Earlier collaboration',
-                    );
-                    const art = link
-                        ?.closest('.album-card')
-                        ?.querySelector('.album-art');
-                    return (
-                        art &&
-                        Math.abs(art.getBoundingClientRect().top - top) < 2
-                    );
-                }, oldCardTop);
+                await cardIsBack();
                 assert.equal(
                     artistDiscographyOffsets.length,
                     completedPageRequestCount,

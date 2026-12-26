@@ -514,7 +514,6 @@ test(
                 await page.keyboard.press('Escape');
                 await manageWishlist.waitFor({
                     state: 'hidden',
-                    timeout: 2_000,
                 });
                 assert.equal(
                     await albumActions.evaluate(
@@ -586,7 +585,7 @@ test(
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
                 .check();
@@ -692,7 +691,7 @@ test(
             await dialog
                 .getByRole('alert')
                 .filter({ hasText: /could not be confirmed.*reload/i })
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             assert.equal(
                 await dialog
                     .getByRole('button', { name: 'Save selections' })

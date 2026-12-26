@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { nextFrames } from './next-frames.ts';
 
 /**
  * Whether the page is no wider than the window. After a new window size or
@@ -6,9 +7,8 @@ import type { Page } from 'playwright';
  * this measures after two frames.
  */
 export async function fitsWindow(page: Page) {
-    return page.evaluate(async () => {
-        for (let frame = 0; frame < 2; frame++)
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-        return document.documentElement.scrollWidth <= window.innerWidth;
-    });
+    await nextFrames(page);
+    return page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
 }

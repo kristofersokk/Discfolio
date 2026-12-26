@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The concurrency default and the `DISCFOLIO_TEST_CONCURRENCY` override are tested through an exported function with injected core counts and environment.
 - [ ] Two test processes get different config directories, and each is removed when its process exits.

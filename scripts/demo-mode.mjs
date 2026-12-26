@@ -12,6 +12,7 @@ import {
 import { demoPidFile, removeOldDemoFolders } from './demo-cleanup.mjs';
 import {
     readRecord,
+    recordName,
     removeRecord,
     runningDemo,
     stopDemo,
@@ -31,7 +32,7 @@ if (existing) {
     console.log(
         existing.url
             ? `A demo is already running at ${existing.url} (process ${existing.pid}). Stop it with: npm run demo -- --stop`
-            : `A demo is still starting (process ${existing.pid}); wait for it, then use the URL in .scratch/demo.json. Stop it with: npm run demo -- --stop`,
+            : `A demo is still starting (process ${existing.pid}); wait for it, then use the URL in ${recordName()}. Stop it with: npm run demo -- --stop`,
     );
     process.exit(0);
 }

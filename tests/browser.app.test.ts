@@ -15,6 +15,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
 import { fitsWindow } from './support/fits-window.ts';
+import { nextFrames } from './support/next-frames.ts';
+import { requestDelay } from './support/request-delay.ts';
 
 register();
 const { Skeleton } = await import('@/components/atoms/skeleton');
@@ -170,6 +172,14 @@ async function imageLoads(image: Locator, timeout = 10_000): Promise<boolean> {
 async function assertVisuallyHidden(text: Locator) {
     const box = await text.boundingBox();
     assert.ok(box === null || (box.width <= 1 && box.height <= 1));
+}
+
+/** Waits until both halves of a search have their results. */
+async function searchesDone(page: Page) {
+    await page.waitForFunction(
+        () =>
+            !document.querySelector('.search-result-section[aria-busy="true"]'),
+    );
 }
 
 async function openAlbumActions(page: Page) {
@@ -1401,6 +1411,8 @@ test(
         let child: ChildProcess | undefined;
         let logs = '';
         let failures = 0;
+        // Only requests to a path with this ending take a failure.
+        let failingPath = '';
         let failureStatus = 500;
         let artworkOffline = false;
         let releaseArtworkAvailable = false;
@@ -1461,7 +1473,7 @@ test(
                     generation,
                 });
             }
-            if (failures > 0) {
+            if (failures > 0 && url.pathname.endsWith(failingPath)) {
                 failures -= 1;
                 response.writeHead(failureStatus).end('{}');
                 return;
@@ -2148,13 +2160,14 @@ test(
                         .getByText('Recovered album', { exact: true })
                         .waitFor();
 
-                    const beforeDebounce = received.length;
-                    await input.fill('debounced');
-                    await page.waitForTimeout(700);
-                    assert.equal(received.length, beforeDebounce);
-                    await page
-                        .getByText('No artists found.')
-                        .waitFor({ timeout: 5000 });
+                    const delay = await requestDelay(
+                        page,
+                        'input',
+                        '/search?q=debounced',
+                        () => input.fill('debounced'),
+                    );
+                    assert.ok(delay >= 950, `searched after ${delay} ms`);
+                    await page.getByText('No artists found.').waitFor();
                     assert.deepEqual(
                         received
                             .filter(({ query }) => query === 'debounced')
@@ -2440,13 +2453,13 @@ test(
                             throw new Error('Search input is unavailable.');
                         element.setSelectionRange(3, 5);
                     });
-                    const submittedAt = Date.now();
-                    const submitted = page.waitForRequest((request) =>
-                        request.url().includes('/api/albums/search?'),
+                    const delay = await requestDelay(
+                        page,
+                        'keydown',
+                        '/api/albums/search?',
+                        () => input.press('Enter'),
                     );
-                    await input.press('Enter');
-                    await submitted;
-                    assert.ok(Date.now() - submittedAt < 1000);
+                    assert.ok(delay < 950, `searched after ${delay} ms`);
                     await page
                         .getByRole('link', {
                             name: 'Kid A Radiohead · 2000',
@@ -2516,6 +2529,7 @@ test(
                             .at(-1)?.agent ?? '',
                         /Discfolio\/0\.1\.0/u,
                     );
+                    await searchesDone(page);
                     const requestCount = requests.length;
                     await page.waitForTimeout(1200);
                     assert.equal(requests.length, requestCount);
@@ -2672,12 +2686,14 @@ test(
                 'typing debounce and reversed combined query words',
                 async () => {
                     await page.goto(`${base}/search`);
-                    await page.waitForTimeout(1200);
-                    const before = requests.length;
                     const input = page.getByLabel('Artist or album');
-                    await input.fill('kid radio');
-                    await page.waitForTimeout(700);
-                    assert.equal(requests.length, before);
+                    const delay = await requestDelay(
+                        page,
+                        'input',
+                        '/search?q=kid',
+                        () => input.fill('kid radio'),
+                    );
+                    assert.ok(delay >= 950, `searched after ${delay} ms`);
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
@@ -2703,7 +2719,8 @@ test(
                                 input.includes('q=older')
                             ) {
                                 return new Promise((resolveResponse) =>
-                                    setTimeout(
+                                    window.addEventListener(
+                                        'release-stale-search',
                                         () =>
                                             resolveResponse(
                                                 new Response(
@@ -2726,7 +2743,6 @@ test(
                                                     },
                                                 ),
                                             ),
-                                        4000,
                                     ),
                                 );
                             }
@@ -2744,7 +2760,10 @@ test(
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });
-                    await page.waitForTimeout(4500);
+                    await page.evaluate(() =>
+                        window.dispatchEvent(new Event('release-stale-search')),
+                    );
+                    await nextFrames(page);
                     assert.equal(
                         await page
                             .getByText('Stale album', { exact: true })
@@ -2763,7 +2782,11 @@ test(
             await t.test(
                 'errors and rate limits are clear and retryable',
                 async () => {
+                    // No request of the last search may take the failure, nor
+                    // the album search that starts with the artist search.
+                    await searchesDone(page);
                     failures = 1;
+                    failingPath = '/artist';
                     failureStatus = 500;
                     const input = page.getByLabel('Artist or album');
                     await input.fill('fault');
@@ -2774,6 +2797,7 @@ test(
                     await (
                         await visible(page, 'button', 'Retry artist search')
                     ).click();
+                    failingPath = '';
                     await page
                         .getByText('Live album', { exact: true })
                         .waitFor({ timeout: 10_000 });

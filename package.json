@@ -19,7 +19,7 @@
         "format:check": "oxfmt --check",
         "typecheck": "next typegen && tsc --noEmit",
         "test": "npm run test:files -- --test-global-setup=./tests/setup/build-test-app.mjs",
-        "test:files": "node --import ./tests/setup/resolve-path-alias.mjs --import ./tests/setup/isolate-local-state.mjs --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/timings-reporter.mjs --test-reporter-destination=stdout",
+        "test:files": "node scripts/run-tests.mjs",
         "test:normal": "npm run test:files -- \"tests/**/!(*.app).test.ts\"",
         "test:standalone": "node scripts/check-standalone.mjs",
         "check": "node scripts/check.mjs",

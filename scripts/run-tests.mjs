@@ -1,0 +1,65 @@
+// Runs test files with the project's test setup and reporters, several files at
+// a time. Arguments are passed on to `node --test`. Usage:
+//   npm test                          every test file, on a fresh test build
+//   npm run test:files -- <file>      the named files, without the build
+// DISCFOLIO_TEST_CONCURRENCY sets how many test files run at once; 1 runs them
+// one after another.
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+// More files at once save no time: the slowest file then takes as long as the
+// whole run. Measured in docs/epics/29-faster-full-check, ticket 03.
+const MOST_BY_DEFAULT = 6;
+
+/**
+ * How many test files run at once: half the cores, at most six, unless
+ * DISCFOLIO_TEST_CONCURRENCY says otherwise, so that `npm run dev`, a demo or
+ * other work still has room.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @param {number} cores
+ */
+export function testConcurrency(env, cores) {
+    const setting = env.DISCFOLIO_TEST_CONCURRENCY;
+    if (!setting)
+        return Math.min(MOST_BY_DEFAULT, Math.max(1, Math.floor(cores / 2)));
+    if (!/^[1-9]\d*$/u.test(setting))
+        throw new Error(
+            `DISCFOLIO_TEST_CONCURRENCY must be a whole number of at least 1, not "${setting}".`,
+        );
+    return Number(setting);
+}
+
+function main() {
+    let concurrency;
+    try {
+        concurrency = testConcurrency(process.env, availableParallelism());
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+        process.exit(1);
+    }
+    const tests = spawn(
+        process.execPath,
+        [
+            '--import',
+            './tests/setup/resolve-path-alias.mjs',
+            '--import',
+            './tests/setup/isolate-local-state.mjs',
+            '--test',
+            `--test-concurrency=${concurrency}`,
+            '--test-reporter=spec',
+            '--test-reporter-destination=stdout',
+            '--test-reporter=./scripts/timings-reporter.mjs',
+            '--test-reporter-destination=stdout',
+            ...process.argv.slice(2),
+        ],
+        { stdio: 'inherit', windowsHide: true },
+    );
+    // Ctrl+C reaches the tests too; wait for them to clean up.
+    process.on('SIGINT', () => {});
+    process.on('SIGTERM', () => tests.kill('SIGTERM'));
+    tests.on('exit', (code) => process.exit(code ?? 1));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

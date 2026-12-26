@@ -10,8 +10,8 @@
 
 ## Issue order
 
-| Ticket                                                                                          | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Keep extra builds under .builds](./issues/01-keep-extra-builds-under-builds.md)            | None       | resolved        |
-| [02: Run app tests against one test build](./issues/02-run-app-tests-against-one-test-build.md) | 01         | resolved        |
-| [03: Run test files in parallel](./issues/03-run-test-files-in-parallel.md)                     | 02         | ready-for-agent |
+| Ticket                                                                                          | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Keep extra builds under .builds](./issues/01-keep-extra-builds-under-builds.md)            | None       | resolved |
+| [02: Run app tests against one test build](./issues/02-run-app-tests-against-one-test-build.md) | 01         | resolved |
+| [03: Run test files in parallel](./issues/03-run-test-files-in-parallel.md)                     | 02         | claimed  |

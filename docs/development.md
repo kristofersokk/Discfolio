@@ -51,7 +51,9 @@ linked Artist's portrait into `.scratch/demo-artwork/` in the background
 `.next`, so it can run alongside `npm run dev`.
 
 Once the server is ready, the demo records its URL and process ID in
-`.scratch/demo.json` and removes the file on every exit. Starting
+`.scratch/demo.json` and removes the file on every exit. A demo with another
+build name in `DISCFOLIO_NEXT_DIST_DIR`, as tests start, uses
+`.scratch/<name>.json` instead, so the two do not see each other. Starting
 `npm run demo` while a recorded demo is still running prints that demo's URL
 instead of starting a second one. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
@@ -174,7 +176,11 @@ database and mocked catalog and artwork services. `npm test` preloads
 `.data` database. It first builds the app once into `.builds/test`, where the
 browser tests start production servers, so they can run alongside
 `npm run dev`. `npm run test:files -- <file>` runs test files without that
-build, for tests that do not start the app. Every Next build other than `.next` lives under
+build, for tests that do not start the app. Both run several test files at a
+time: half the cores, at most six, so that other work still has room.
+`DISCFOLIO_TEST_CONCURRENCY` sets another number, for example 1 to debug one
+file after another. Each test process has a throwaway config directory of its
+own. Every Next build other than `.next` lives under
 `.builds/<name>`: `DISCFOLIO_NEXT_DIST_DIR` takes the name (lowercase letters
 and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may

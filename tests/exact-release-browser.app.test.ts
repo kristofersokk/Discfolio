@@ -886,7 +886,7 @@ test(
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByText(/multiple Copies of an exact Release/i)
-                .waitFor({ timeout: 2_000 });
+                .waitFor();
             await standard
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
