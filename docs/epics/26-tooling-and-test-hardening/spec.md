@@ -1,6 +1,6 @@
 # 26: Tooling and test hardening
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

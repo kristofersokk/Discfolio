@@ -1,6 +1,6 @@
 # 35: Retro findings: test-first proof, CI and shorter conventions
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
