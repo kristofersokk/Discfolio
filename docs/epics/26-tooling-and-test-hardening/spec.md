@@ -86,4 +86,4 @@ Fix each gap where it lives:
 
 ## Further Notes
 
-Decided in the follow-up triage grilling on 2026-12-26. Replaces follow-ups 16/12–16/17, 25/07–25/09, 17/05–17/08 and 18/12; the follow-ups were resolved at triage. 02, 05 and 06 all change `scripts/shot.mjs`, 10 and 11 both change `scripts/demo-artwork.mjs`, 08 reuses 04's command reading, and 09 records the hooks that 08 adds, so those run in order. Runs after epic 19, so that 19's in-progress work is not interrupted.
+Decided in the follow-up triage grilling on 2026-12-26. Replaces follow-ups 16/12–16/17, 25/07–25/09, 17/05–17/08 and 18/12; the follow-ups were resolved at triage. The retro on 2026-12-26 added 25/11's removal retry to 07 and resolved 25/11. 02, 05 and 06 all change `scripts/shot.mjs`, 10 and 11 both change `scripts/demo-artwork.mjs`, 08 reuses 04's command reading, and 09 records the hooks that 08 adds, so those run in order. Runs after epic 19, so that 19's in-progress work is not interrupted.

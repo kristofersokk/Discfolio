@@ -6,8 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] An EPERM on the first removal attempt is retried and the folder is removed; tested against a fixture.
 
 ## Comments
+
+2026-12-26: Decided in the retro triage; replaced by [26/07](../../26-tooling-and-test-hardening/issues/07-stop-a-worktrees-demo-in-worktree-clean.md). Resolved at triage.
