@@ -6,6 +6,6 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test for each of the three cases.

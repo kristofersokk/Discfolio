@@ -51,7 +51,11 @@ test('a bounded Release browse outlasts its turn, two busy answers and the slowe
                   Response.json({ 'release-count': 0, releases: [] }),
               ),
     );
-    assert.deepEqual(outcome, { releases: [], nextOffset: null });
+    assert.deepEqual(outcome, {
+        releases: [],
+        nextOffset: null,
+        incomplete: false,
+    });
     assert.equal(urls.length, 3);
     assert.equal(urls[0]?.searchParams.get('limit'), '100');
     assert.ok(elapsed < 8_000, `took ${elapsed} ms`);

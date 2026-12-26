@@ -797,6 +797,103 @@ test('a dropped Release still counts towards the next Release page offset', asyn
     assert.equal((await response.json()).nextOffset, 2);
 });
 
+test('a Release dropped from a page marks discovery incomplete until a complete one', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const invalidId = { ...hopeRelease(hopeCd), id: 'not an MBID' };
+    let dropped: Json | null = null;
+    let catalogOffset = 0;
+    const catalog = await withCatalog(t, () => ({
+        'release-count': 3,
+        'release-offset': catalogOffset,
+        releases:
+            catalogOffset === 0
+                ? [hopeRelease(marigoldVinyl), dropped]
+                : [hopeReleases.releases.find((item) => item.id !== hopeCd)],
+    }));
+    const discover = async () => {
+        catalogOffset = 0;
+        const first = await PUT(
+            new Request(catalog.url, { method: 'PUT' }),
+            catalog.context,
+        );
+        assert.equal(first.status, 200, await first.clone().text());
+        const firstPage = await first.json();
+        assert.equal(firstPage.nextOffset, 2);
+        catalogOffset = 2;
+        const last = await PUT(
+            new Request(
+                `${catalog.url}?offset=2&token=${firstPage.discoveryToken}`,
+                { method: 'PUT' },
+            ),
+            catalog.context,
+        );
+        assert.equal(last.status, 200, await last.clone().text());
+        const cached = await GET(new Request(catalog.url), catalog.context);
+        return {
+            first: firstPage.incomplete,
+            last: (await last.json()).incomplete,
+            fresh: (await cached.json()).fresh,
+        };
+    };
+    const partial = { first: true, last: true, fresh: false };
+    assert.deepEqual(await discover(), partial, 'null');
+    dropped = invalidId;
+    assert.deepEqual(await discover(), partial, 'invalid ID');
+    // Both pages are shorter than their limit, which alone says nothing.
+    dropped = hopeRelease(hopeCd);
+    assert.deepEqual(await discover(), {
+        first: false,
+        last: false,
+        fresh: true,
+    });
+});
+
+test('a label or release event list with a dropped item is unknown and keeps the stored one', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const complete = hopeRelease(marigoldVinyl);
+    let release = complete;
+    const catalog = await withCatalog(t, () => browse([release]));
+    await saveAlbum(catalog.albumId);
+    const stored = async () => {
+        const { incomplete } = await refreshReleases(catalog.albumId);
+        const { labels, releaseEvents } = byId(
+            await cachedReleases(catalog),
+            marigoldVinyl,
+        );
+        return { incomplete, labels, releaseEvents };
+    };
+    const partialLabels = {
+        ...complete,
+        'label-info': [
+            null,
+            { 'catalog-number': 'PARTIAL', label: { name: 'Partial' } },
+        ],
+    };
+    const partialEvents = {
+        ...complete,
+        'release-events': [{ date: '1999', area: null }, null],
+    };
+
+    release = { ...partialLabels, 'release-events': [null] };
+    assert.deepEqual(await stored(), {
+        incomplete: true,
+        labels: null,
+        releaseEvents: null,
+    });
+    release = complete;
+    const before = await stored();
+    assert.equal(before.incomplete, false);
+    assert.equal((before.labels as Json[]).length, 1);
+    assert.equal((before.releaseEvents as Json[]).length, 1);
+    for (const [name, partial] of [
+        ['labels', partialLabels],
+        ['release events', partialEvents],
+    ] as const) {
+        release = partial;
+        assert.deepEqual(await stored(), { ...before, incomplete: true }, name);
+    }
+});
+
 test('a Release with a dropped disc has unknown discs, track counts, fingerprint and formats', async (t) => {
     t.mock.method(console, 'warn', () => undefined);
     const vinyl = hopeRelease(marigoldVinyl);

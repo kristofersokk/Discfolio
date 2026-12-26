@@ -21,6 +21,7 @@ import {
 } from './musicbrainz-schemas.gen.ts';
 import {
     droppedFields,
+    lostItems,
     parseMusicBrainzResponse,
     receivedCount,
 } from './musicbrainz-response.ts';
@@ -137,6 +138,11 @@ export type CatalogReleasePage = {
         tracklistFingerprint: string[] | null;
     })[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped a Release, or a label or release event of one.
+     * A page with fewer Releases than its limit is not incomplete.
+     */
+    incomplete: boolean;
 };
 
 export class CatalogError extends Error {
@@ -655,7 +661,8 @@ function knownText(value: string | null | undefined): string | null {
  * Packaging, disambiguation, barcode, labels, release events and data
  * quality as MusicBrainz lists them. Empty values and empty lists are
  * unknown, because MusicBrainz sends them for details nobody entered, apart
- * from an empty barcode, which says that the Release has none.
+ * from an empty barcode, which says that the Release has none. A list that
+ * lost an item is unknown too, so that it never replaces a complete one.
  */
 export function releaseIdentification(
     release: ReleaseIdentificationSource,
@@ -673,8 +680,14 @@ export function releaseIdentification(
         packaging: knownText(release.packaging),
         disambiguation: knownText(release.disambiguation),
         barcode: release.barcode?.trim() ?? null,
-        labels: labels.length > 0 ? labels : null,
-        releaseEvents: releaseEvents.length > 0 ? releaseEvents : null,
+        labels:
+            labels.length > 0 && !lostItems(release['label-info'])
+                ? labels
+                : null,
+        releaseEvents:
+            releaseEvents.length > 0 && !lostItems(release['release-events'])
+                ? releaseEvents
+                : null,
         quality: release.quality ?? null,
     };
 }
@@ -754,6 +767,14 @@ export async function browseReleases(
     return {
         releases,
         nextOffset: received > 0 && next < data['release-count'] ? next : null,
+        incomplete:
+            lostItems(data.releases) ||
+            data.releases.some(
+                (release) =>
+                    lostItems(release['label-info']) ||
+                    lostItems(release['release-events']) ||
+                    droppedFields(release).has('release-events'),
+            ),
     };
 }
 
@@ -840,7 +861,9 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
         artistSearch,
     );
     const received = receivedCount(data.artists);
-    if (received === 0 && offset < data.count)
+    // A search page cannot say that it lost items, so one that lost them all
+    // is an error instead of an empty page.
+    if (data.artists.length === 0 && offset < data.count)
         throw new CatalogError(artistSearch.invalid, 502);
     const next = offset + received;
     return {
@@ -1109,7 +1132,7 @@ export async function browseDiscography(
     );
     const groups = data['release-groups'];
     const received = receivedCount(groups);
-    if (received === 0 && offset < data['release-group-count'])
+    if (groups.length === 0 && offset < data['release-group-count'])
         throw new CatalogError(discographyBrowse.invalid, 502);
     const hasAlbumGroups = groups.some(
         (group) => group['primary-type'] === 'Album',
@@ -1215,7 +1238,7 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     );
     const groups = data['release-groups'];
     const received = receivedCount(groups);
-    if (received === 0 && search.offset < data.count) {
+    if (groups.length === 0 && search.offset < data.count) {
         throw new CatalogError(
             'MusicBrainz returned an incomplete search page. Please retry.',
             502,

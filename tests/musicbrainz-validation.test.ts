@@ -163,8 +163,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
 });
 
 test('only lowercase MBIDs are accepted as IDs', async (t) => {
-    const errors = t.mock.method(console, 'error', () => undefined);
-    t.mock.method(console, 'warn', () => undefined);
+    const logged = warnings(t);
     let id = albumId;
     const search = async () =>
         (
@@ -198,7 +197,11 @@ test('only lowercase MBIDs are accepted as IDs', async (t) => {
                 );
         },
     );
-    assert.equal(errors.mock.callCount(), 2);
+    assert.equal(
+        logged().filter((message) => message.includes('release-groups.0.id'))
+            .length,
+        2,
+    );
 });
 
 test('a response missing a field that its include returns is an error', async (t) => {

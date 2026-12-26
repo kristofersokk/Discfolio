@@ -341,9 +341,12 @@ export async function listCatalogReleases(
                     catalogReleaseResult(release, moved),
                 ),
                 nextOffset: page.nextOffset,
-                incomplete: page.releases.some(
-                    (release) => !release.formatsKnown || !release.title.trim(),
-                ),
+                incomplete:
+                    page.incomplete ||
+                    page.releases.some(
+                        (release) =>
+                            !release.formatsKnown || !release.title.trim(),
+                    ),
             };
         }),
     );
