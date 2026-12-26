@@ -11,6 +11,7 @@ import { join, matchesGlob, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const browserTestServer = 'the app (browser test server)';
+const demo = 'a demo';
 
 const quote = `['"\`]`;
 const processCall = String.raw`\b(?:spawn|exec|execFile)(?:Sync)?\(\s*`;
@@ -56,7 +57,7 @@ const starters = [
         ),
     },
     {
-        what: 'a demo',
+        what: demo,
         pattern: new RegExp(
             String.raw`demo-mode\.mjs['"]|${commandRun('demo', 'demo')}`,
             'u',
@@ -71,10 +72,14 @@ const starters = [
     },
 ];
 
-// Runs the server only to see it refuse bad settings, so it never starts the
-// app. Anything else this file starts still counts.
-const refusalOnly = new Map([
+// What a file names without starting it. Anything else the file starts still
+// counts.
+const notStarted = new Map([
+    // Runs the server only to see it refuse bad settings.
     ['tests/browser-test-server.test.ts', browserTestServer],
+    // Start a few lines of their own under the demo script's name.
+    ['tests/demo-record.test.ts', demo],
+    ['tests/worktree-clean.test.ts', demo],
 ]);
 
 // The files `npm test` runs without arguments: Node's default test patterns
@@ -119,7 +124,7 @@ export function findMisnamedAppTests(files) {
         const text = withHelpers(path, files);
         const started = starters.filter(
             ({ what, pattern }) =>
-                pattern.test(text) && refusalOnly.get(path) !== what,
+                pattern.test(text) && notStarted.get(path) !== what,
         );
         const named = path.endsWith('.app.test.ts');
         if (started.length > 0 && !named)

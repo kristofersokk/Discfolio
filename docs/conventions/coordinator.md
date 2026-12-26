@@ -30,8 +30,7 @@ unless the user says otherwise.
 - Each epic has its own integration branch and worktrees, and at most one
   implementer subagent at a time.
 - Full checks need no arranging between agents: they
-  [queue by themselves](implementer.md#check-levels) across all worktrees. A
-  plain `npm test` does not queue, so do not run one beside a full check.
+  [queue by themselves](implementer.md#check-levels) across all worktrees.
 - Merge epics into `main` one by one. When `main` has moved since an epic's
   last full check, merge `main` into its integration branch and rerun the
   full check there before merging the epic.
@@ -80,7 +79,8 @@ unless the user says otherwise.
   something holds it), prunes it and deletes
   its branch when merged: an ancestor of `main` or of another local
   `integration/*` branch. A worktree with uncommitted or untracked files is
-  kept and the files are named; `--discard` throws them away. When a
+  kept and the files are named, and so is a folder that Git does not list and
+  no earlier run left behind; `--discard` throws them away. When a
   hold outlasts the retries, it fails and names what may cause it; stop that
   and run the command again, which finishes the rest, branch included.
 

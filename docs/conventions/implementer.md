@@ -33,6 +33,8 @@ its commit subjects start with the epic alone, `NN: `.
    check once (a [docs-only ticket](#check-levels) runs the quick one instead),
    in the foreground with a 10-minute timeout: a subagent that waits for a
    background check stops, which wakes the coordinator with an empty report.
+   Run it as a command of its own, not chained to the merge or a commit: their
+   hook prints `checks passed` too, which would end the wait below early.
    Fix every failure, including one that was there before you. A check still
    [queued](#check-levels) at the timeout is not cut off but moved to the
    background, where it goes on waiting. Start no second one and do not end
@@ -41,7 +43,7 @@ its commit subjects start with the epic alone, `NN: `.
    loop that ends before it, such as
    `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
    and reading the file after each in case the run broke off. If you give up
-   on it, stop it by its id.
+   on it, stop it [with its whole process tree](#check-levels).
 7. **Resolve.** Tick the acceptance criteria that are met, append an
    `## Answer` to the ticket, add a line that points to it under
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
@@ -84,8 +86,13 @@ The full level includes the quick one.
   folder, and the next run takes over the lock of a process that has died.
   Delete it by hand only when the named process is alive but is not a check,
   which happens when the system reuses a dead check's id. The quick level and
-  named checks without `test` do not wait, and a plain `npm test` does not
-  queue.
+  named checks without `test` do not wait. A plain `npm test` does not queue
+  either, so do not run one beside a full check.
+- Stop a check of yours with its whole process tree. Killed alone, it frees the
+  queue while its tests run on, and the next run's tests then overlap with
+  them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the
+  process id in `full-check.lock`, after checking that the lock names your
+  worktree; for a check still waiting, stop the background command itself.
 - Fast-forwarding a branch to a checked commit needs no rerun. For merging a
   moved `main`, see
   [Several epics at a time](coordinator.md#several-epics-at-a-time). Do not

@@ -84,6 +84,24 @@ test('a second run with the tests waits for the first and names its worktree onc
     assert.deepEqual(readdirSync(directory), []);
 });
 
+test('a waiting run names the next holder too, also one in the same worktree', async (context) => {
+    const directory = lockDirectory(context);
+    const path = join(directory, 'full-check.lock');
+    const hold = (id: string, pid: number) =>
+        writeFileSync(path, JSON.stringify({ pid, id, worktree: 'same' }));
+    hold('a', process.pid);
+    const waiting = ask(directory, 'waiting');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    hold('b', process.ppid);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    rmSync(path);
+    (await waiting.release)();
+    assert.deepEqual(waiting.lines, [
+        `wait  for the checks running in same (process ${process.pid})`,
+        `wait  for the checks running in same (process ${process.ppid})`,
+    ]);
+});
+
 test('runs without the tests do not wait and take no lock', async (context) => {
     const directory = lockDirectory(context);
     const release = await ask(directory, 'first').release;

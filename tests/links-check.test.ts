@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
-const { findBrokenLinks, headingAnchors } = (await import(
+const { findBrokenLinks, headingAnchors, repositoryFiles } = (await import(
     new URL('../scripts/links-check.mjs', import.meta.url).href
 )) as typeof import('../scripts/links-check.mjs');
 
@@ -16,10 +17,7 @@ function check(context: TestContext, files: Record<string, string>) {
         mkdirSync(dirname(join(root, path)), { recursive: true });
         writeFileSync(join(root, path), text);
     }
-    return findBrokenLinks(
-        root,
-        Object.keys(files).filter((path) => path.endsWith('.md')),
-    );
+    return findBrokenLinks(root, Object.keys(files));
 }
 
 test('a link to a missing file is reported with file, line and link', (context) => {
@@ -195,5 +193,113 @@ test('an anchor no heading has is reported', (context) => {
         'a.md:3: b.md#Twice (no such heading)',
         'a.md:4: code.mjs#main (no such heading)',
         'a.md:4: sub2#a (no such heading)',
+    ]);
+});
+
+test('a fence on the line of its list item ends where the fence or the item does', (context) => {
+    const problems = check(context, {
+        'a.md': [
+            '- ```sh',
+            '  [x](code.md)',
+            '  ```',
+            '- [one](one.md)',
+            '',
+            '1. - ~~~',
+            '     [x](code.md)',
+            '',
+            '     [x](code.md)',
+            '   - [two](two.md)',
+            '2. ```',
+            '   [x](code.md)',
+            '',
+            '[three](three.md)',
+            '',
+            '## Seen',
+            '',
+            '[seen](#seen)',
+        ].join('\n'),
+    });
+    assert.deepEqual(problems, [
+        'a.md:4: one.md (no such file)',
+        'a.md:10: two.md (no such file)',
+        'a.md:14: three.md (no such file)',
+    ]);
+});
+
+test('a fence in a block quote ends with the quote', (context) => {
+    const problems = check(context, {
+        'a.md': [
+            '> ```',
+            '> [x](code.md)',
+            '[one](one.md)',
+            '',
+            '> - ```',
+            '>   [x](code.md)',
+            '> [two](two.md)',
+            '',
+            '- > ```',
+            '  > [x](code.md)',
+            '  [three](three.md)',
+            '',
+            '```',
+            '> ```',
+            '[x](code.md)',
+            '```',
+            '[four](four.md)',
+        ].join('\n'),
+    });
+    assert.deepEqual(problems, [
+        'a.md:3: one.md (no such file)',
+        'a.md:7: two.md (no such file)',
+        'a.md:11: three.md (no such file)',
+        'a.md:17: four.md (no such file)',
+    ]);
+});
+
+test('text that goes on without its list or quote markers stays one block', (context) => {
+    const problems = check(context, {
+        'a.md': [
+            '- a [link over',
+            'lines](one.md)',
+            '> a `code',
+            '[x](code.md) span`',
+            '',
+            '- a',
+            '  - b',
+            '',
+            '  back in a',
+            '',
+            '      [x](code.md)',
+        ].join('\n'),
+    });
+    assert.deepEqual(problems, ['a.md:2: one.md (no such file)']);
+});
+
+test('a link to an ignored file is reported, one to a new file is not', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'links-'));
+    context.after(() => rmSync(root, { recursive: true, force: true }));
+    const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: root, windowsHide: true });
+    const add = (path: string, text = '') => {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+    };
+    git('init', '-q');
+    add('.gitignore', '/out/\n*.log\n');
+    add(
+        'a.md',
+        '[log](docs/x.log) [out](out) [tracked](docs) [new](new/ü.md) [folder](new/) [gone](gone.md)',
+    );
+    add('docs/kept.txt');
+    add('gone.md');
+    git('add', '.');
+    rmSync(join(root, 'gone.md'));
+    add('docs/x.log');
+    add('out/b.md');
+    add('new/ü.md');
+    assert.deepEqual(findBrokenLinks(root, repositoryFiles(root)), [
+        'a.md:1: docs/x.log (no such file)',
+        'a.md:1: out (no such file)',
+        'a.md:1: gone.md (no such file)',
     ]);
 });

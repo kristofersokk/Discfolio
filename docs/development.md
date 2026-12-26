@@ -57,7 +57,9 @@ build name in `DISCFOLIO_NEXT_DIST_DIR`, as tests start, uses
 `npm run demo` while a recorded demo is still running prints that demo's URL
 instead of starting a second one. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
-process is already gone (and then removes the stale record). On start, the
+process is already gone (and then removes the stale record). The recorded
+process counts as the demo when it runs `demo-mode.mjs` and started before the
+record was written; a process that got the same id later is left alone. On start, the
 demo also removes `discfolio-demo-*` temporary folders older than a day, left
 by demos that crashed. A folder whose `demo.pid` names a running process is
 kept, so a long-running demo of another checkout keeps its folder.

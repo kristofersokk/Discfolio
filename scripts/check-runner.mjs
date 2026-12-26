@@ -64,7 +64,7 @@ export function planRun(allChecks, requested) {
 
 // Waits until no other run on this machine is running the tests, and takes the
 // turn with a lock file in `directory`, because the tests of two runs at once
-// time out under the load. Prints the worktree it waits for. Returns a function
+// time out under the load. Prints the run it waits for, and each next one. Returns a function
 // that ends the turn; the turn also ends when the process exits or is
 // interrupted. A run without the tests needs no turn.
 /**
@@ -86,10 +86,10 @@ export async function takeTurn(
             const { taken, holder } = tryLock(path, text);
             if (taken) break;
             refusedSince = undefined;
-            if (holder && holder.worktree !== waitingFor) {
-                waitingFor = holder.worktree;
+            if (holder && holder.id !== waitingFor) {
+                waitingFor = holder.id;
                 print(
-                    `wait  for the checks running in ${waitingFor} (process ${holder.pid})`,
+                    `wait  for the checks running in ${holder.worktree} (process ${holder.pid})`,
                 );
             }
         } catch (error) {
