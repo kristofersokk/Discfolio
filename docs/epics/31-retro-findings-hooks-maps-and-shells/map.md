@@ -13,6 +13,7 @@
 - [11](./issues/11-end-docs-only-tickets-with-the-quick-check.md): a ticket whose whole diff is Markdown ends with the quick check; the rule is in Check levels of the implementer conventions.
 - [01](./issues/01-document-that-hooks-lose-their-processes.md): a hook's processes die with it; see Agent shells in the development docs, and the reviewer's real-session check.
 - [04](./issues/04-keep-the-coordinator-in-the-main-folder.md): the coordinator keeps its shell in the main folder; see Worktrees in the coordinator conventions.
+- [05](./issues/05-stop-background-commands-before-reporting.md): implementers stop background commands too before reporting.
 
 ## Issue order
 
@@ -22,7 +23,7 @@
 | [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | ready-for-agent |
 | [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                                        | None       | resolved        |
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | resolved        |
-| [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | ready-for-agent |
+| [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | resolved        |
 | [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)                             | None       | resolved        |
 | [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | resolved        |
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | resolved        |
