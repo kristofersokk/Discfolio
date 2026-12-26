@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { fitsWindow } from './support/fits-window.ts';
 
 async function holdGetRequest(page: Page, url: string) {
     let releaseRequest: (() => void) | undefined;
@@ -270,14 +271,7 @@ test(
             );
             for (const width of [320, 768, 1280]) {
                 await page.setViewportSize({ width, height: 844 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 assert.equal(
                     await albumHero.evaluate(
                         (element) =>

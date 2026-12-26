@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
+import { fitsWindow } from './support/fits-window.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -454,11 +455,7 @@ test(
                     for (const width of [320, 640, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
                         assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
+                            await fitsWindow(page),
                             true,
                             `${view} overflows at ${width}px`,
                         );
@@ -624,14 +621,7 @@ test(
                 await page.evaluate(() => {
                     document.body.style.zoom = '2';
                 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 await page.evaluate(() => {
                     document.body.style.zoom = '';
                 });
@@ -1498,14 +1488,7 @@ test(
                         .filter({ hasText: 'Saved collaboration' });
                     await retainedSaved.getByText('On Wishlist').waitFor();
                     await offline.setViewportSize({ width: 768, height: 900 });
-                    assert.equal(
-                        await offline.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(offline), true);
                 } finally {
                     await offline.close();
                 }

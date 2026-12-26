@@ -14,6 +14,7 @@ import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
+import { fitsWindow } from './support/fits-window.ts';
 
 register();
 const { Skeleton } = await import('@/components/atoms/skeleton');
@@ -479,14 +480,7 @@ test(
                         true,
                     );
                 }
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
             }
             const contrast = await navigation
                 .getByRole('link', { name: 'Wishlist' })
@@ -520,14 +514,7 @@ test(
             await page.evaluate(() => {
                 document.body.style.zoom = '2';
             });
-            assert.equal(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth,
-                ),
-                true,
-            );
+            assert.equal(await fitsWindow(page), true);
             await page.evaluate(() => {
                 document.body.style.zoom = '';
             });
@@ -697,26 +684,12 @@ test(
                     assert.ok(first && second);
                     assert.equal(first.y, second.y);
                     assert.ok(second.x > first.x);
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                 }
                 await page.evaluate(() => {
                     document.body.style.zoom = '2';
                 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 await page.evaluate(() => {
                     document.body.style.zoom = '';
                 });
@@ -1214,14 +1187,7 @@ test(
             const libraryDialog = page.getByRole('dialog');
             for (const width of [320, 768, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
-                assert.equal(
-                    await page.evaluate(
-                        () =>
-                            document.documentElement.scrollWidth <=
-                            window.innerWidth,
-                    ),
-                    true,
-                );
+                assert.equal(await fitsWindow(page), true);
                 const bounds = await libraryDialog.boundingBox();
                 assert.ok(
                     bounds && bounds.x >= 0 && bounds.x + bounds.width <= width,
@@ -1231,14 +1197,7 @@ test(
             await page.evaluate(() => {
                 document.body.style.zoom = '2';
             });
-            assert.equal(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth,
-                ),
-                true,
-            );
+            assert.equal(await fitsWindow(page), true);
             const zoomedBounds = await libraryDialog.boundingBox();
             assert.ok(
                 zoomedBounds &&
@@ -1827,14 +1786,7 @@ test(
                         document.body.style.zoom = '';
                     });
                     await page.setViewportSize({ width: 768, height: 1024 });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await page.setViewportSize({ width: 1280, height: 900 });
                 },
             );
@@ -2883,14 +2835,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await owned.getByLabel('Vinyl/LP').focus();
                     await page.keyboard.press('Space');
                     assert.equal(
@@ -3049,14 +2994,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await wish.getByLabel('Digital').focus();
                     await page.keyboard.press('Space');
                     assert.equal(
@@ -3303,27 +3241,13 @@ test(
                     for (const width of [390, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
                         assert.equal(await removeWish.isVisible(), true);
-                        assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
-                            true,
-                        );
+                        assert.equal(await fitsWindow(page), true);
                     }
                     await page.setViewportSize({ width: 390, height: 844 });
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .focus();
@@ -3794,14 +3718,7 @@ test(
                     await page.evaluate(() => {
                         document.body.style.zoom = '2';
                     });
-                    assert.equal(
-                        await page.evaluate(
-                            () =>
-                                document.documentElement.scrollWidth <=
-                                window.innerWidth,
-                        ),
-                        true,
-                    );
+                    assert.equal(await fitsWindow(page), true);
                     await page.getByLabel('Album actions').focus();
                     await page.keyboard.press('Enter');
                     const refreshMetadata = page.getByRole('menuitem', {
@@ -3815,11 +3732,7 @@ test(
                     for (const width of [320, 768, 1280]) {
                         await page.setViewportSize({ width, height: 900 });
                         assert.equal(
-                            await page.evaluate(
-                                () =>
-                                    document.documentElement.scrollWidth <=
-                                    window.innerWidth,
-                            ),
+                            await fitsWindow(page),
                             true,
                             'Album detail should fit at ' + width + 'px',
                         );
