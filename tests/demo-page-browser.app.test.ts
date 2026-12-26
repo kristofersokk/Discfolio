@@ -118,7 +118,7 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 11);
+            assert.equal(hrefs.length, 12);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
