@@ -1,6 +1,6 @@
 # 32: Image caching follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
