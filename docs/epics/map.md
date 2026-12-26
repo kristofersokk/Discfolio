@@ -52,6 +52,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | resolved        |
 | [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md) | 29, 30     | resolved        |
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 34         | resolved        |
+| [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)    | 31         | ready-for-agent |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | ready-for-agent |
