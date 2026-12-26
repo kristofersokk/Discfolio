@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import { cookies } from 'next/headers';
 import {
@@ -19,6 +19,9 @@ export const metadata: Metadata = {
     title: 'Discfolio',
     description: 'Keep track of your physical music collection.',
 };
+
+// The page fills the display, and the safe-area insets have values.
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 export default async function RootLayout({
     children,

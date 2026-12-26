@@ -6,12 +6,11 @@ import {
 } from '@/library/release-collection';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Brand } from '@/components/molecules/brand';
-import {
-    NavigationLink,
-    type NavigationCount,
-    type NavigationItem,
+import type {
+    NavigationCount,
+    NavigationItem,
 } from '@/components/molecules/navigation-link';
+import { PhoneNavigation } from '@/components/organisms/phone-navigation';
 import { Sidebar } from '@/components/organisms/sidebar';
 import {
     readLibrary,
@@ -37,7 +36,7 @@ const initialCounts: Record<CollectionList, NavigationCount> = {
 
 /**
  * The main navigation. It loads the counts once and gives the same items to
- * each of its forms: the sidebar, and the top bar on narrower windows.
+ * each of its forms: the sidebar, and the bottom bar on narrower windows.
  */
 export function Navigation({
     sidebarCollapsed,
@@ -115,31 +114,8 @@ export function Navigation({
     // the server does not know the window's width.
     return (
         <>
-            <TopBar items={items} />
+            <PhoneNavigation items={items} />
             <Sidebar items={items} initialCollapsed={sidebarCollapsed} />
         </>
-    );
-}
-
-/** The navigation below tablet width. */
-function TopBar({ items }: { items: NavigationItem[] }) {
-    return (
-        <header className='border-b border-border bg-surface p-4 md:hidden'>
-            <Brand />
-            <nav
-                aria-label='Main navigation'
-                className='mt-3 flex flex-wrap gap-1'
-            >
-                {items.map((item) => (
-                    <NavigationLink
-                        key={item.href}
-                        item={item}
-                        layout='row'
-                        idPrefix='top-navigation'
-                        className='flex-auto gap-2 px-2.5'
-                    />
-                ))}
-            </nav>
-        </header>
     );
 }

@@ -32,6 +32,8 @@ const navigationLinkVariants = cva(
                 row: 'h-11 gap-3 px-3',
                 /** Only the icon, with the count under it. */
                 icon: 'w-12 flex-col justify-center gap-1',
+                /** The icon above the label, with the count beside the label. */
+                bar: 'min-h-14 min-w-0 flex-col justify-center gap-[0.2rem] text-[0.8125rem]',
             },
             counted: { true: '', false: '' },
         },
@@ -70,7 +72,7 @@ function NavigationLink({
     ...props
 }: Omit<ComponentProps<typeof Link>, 'href' | 'children'> & {
     item: NavigationItem;
-    layout: 'row' | 'icon';
+    layout: 'row' | 'icon' | 'bar';
     idPrefix?: string;
 }) {
     const descriptionId = count
@@ -90,30 +92,42 @@ function NavigationLink({
             )}
         >
             <NavigationIcon icon={icon} active={active} />
-            {layout === 'row' && (
-                <span className='min-w-0 truncate'>{label}</span>
-            )}
-            {count && (
-                <>
-                    <span
-                        data-slot='navigation-count'
-                        aria-hidden='true'
-                        className={cn(
-                            'inline-flex h-[1.35rem] min-w-[1.35rem] shrink-0 items-center justify-center px-[0.35rem] text-xs leading-none font-medium text-muted-foreground tabular-nums',
-                            layout === 'row' && 'ml-auto',
-                        )}
-                    >
-                        {count.status === 'loaded' && count.count}
-                        {count.status === 'unavailable' && '—'}
-                        {count.status === 'loading' && (
-                            <Skeleton className='h-3 w-5' />
-                        )}
-                    </span>
-                    <span className='sr-only' id={descriptionId}>
-                        {describeCount(count)}
-                    </span>
-                </>
-            )}
+            {/* In the bar, a count without room beside the label goes below it,
+                as with enlarged text. */}
+            <span
+                className={
+                    layout === 'bar'
+                        ? 'flex max-w-full flex-wrap items-center justify-center gap-x-[0.35rem]'
+                        : 'contents'
+                }
+            >
+                {layout !== 'icon' && (
+                    <span className='min-w-0 truncate'>{label}</span>
+                )}
+                {count && (
+                    <>
+                        <span
+                            data-slot='navigation-count'
+                            aria-hidden='true'
+                            className={cn(
+                                'inline-flex h-[1.35rem] min-w-[1.35rem] shrink-0 items-center justify-center px-[0.35rem] text-xs leading-none font-medium text-muted-foreground tabular-nums',
+                                layout === 'row' && 'ml-auto',
+                                layout === 'bar' &&
+                                    'h-[1.1rem] min-w-5 max-[22.5rem]:px-0',
+                            )}
+                        >
+                            {count.status === 'loaded' && count.count}
+                            {count.status === 'unavailable' && '—'}
+                            {count.status === 'loading' && (
+                                <Skeleton className='h-3 w-5' />
+                            )}
+                        </span>
+                        <span className='sr-only' id={descriptionId}>
+                            {describeCount(count)}
+                        </span>
+                    </>
+                )}
+            </span>
         </Link>
     );
 }

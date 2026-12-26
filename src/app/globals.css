@@ -54,19 +54,29 @@
     z-index: 10;
 }
 .skip-link:focus {
-    left: 1rem;
-    top: 1rem;
+    left: calc(1rem + env(safe-area-inset-left));
+    top: calc(1rem + env(safe-area-inset-top));
     background: var(--color-surface);
     padding: 0.75rem;
 }
 .app-shell {
     min-height: 100vh;
+    /* The page also covers the area beside a display cutout (viewport-fit). */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+        env(safe-area-inset-left);
 }
 .main-content {
     width: 100%;
     max-width: 75rem;
     min-width: 0;
-    padding: 2rem 1.25rem 5rem;
+    /* The bottom is room for the bottom bar, at the end of the page. */
+    padding: 1rem 1.25rem calc(7rem + env(safe-area-inset-bottom));
+}
+@media (max-width: 47.99rem) {
+    /* Focused controls stop above the bottom bar, not behind it. */
+    html {
+        scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
 }
 h1 {
     font-size: clamp(2rem, 5vw, 3rem);
@@ -761,8 +771,8 @@ h2 {
 .toast-region {
     display: grid;
     gap: 0.65rem;
-    inset-block-start: 1rem;
-    inset-inline-end: 1rem;
+    inset-block-start: calc(1rem + env(safe-area-inset-top));
+    inset-inline-end: calc(1rem + env(safe-area-inset-right));
     max-height: calc(100dvh - 2rem);
     overflow: auto;
     pointer-events: none;
