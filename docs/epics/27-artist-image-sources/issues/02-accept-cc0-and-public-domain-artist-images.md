@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Tests with Commons fixtures for CC0, public domain with a link, public domain without a link, and a refused CC BY-NC image.
 - [ ] RAYE's Artist page shows `File:Raye8888.jpg` with its CC0 caption; screenshots at 1280 and 390 wide are attached to the Answer.

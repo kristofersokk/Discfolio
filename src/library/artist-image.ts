@@ -20,9 +20,9 @@ export async function getArtistImage(
             return {
                 contentType: cached.contentType,
                 data: cached.data,
-                credit: cached.credit,
+                credit: cached.credit ?? null,
                 license: cached.license,
-                licenseUrl: cached.licenseUrl,
+                licenseUrl: cached.licenseUrl ?? null,
                 sourceUrl: cached.sourceUrl,
             };
         let image: VerifiedArtistImage | null;

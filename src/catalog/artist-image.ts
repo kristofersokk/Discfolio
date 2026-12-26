@@ -52,9 +52,11 @@ const claim = z.object({
 export type VerifiedArtistImage = {
     contentType: string;
     data: string;
-    credit: string;
+    /** The author; null when a CC0 or public-domain image names none. */
+    credit: string | null;
     license: string;
-    licenseUrl: string;
+    /** Null for a public-domain image that Commons gives no licence link. */
+    licenseUrl: string | null;
     sourceUrl: string;
 };
 
@@ -67,9 +69,57 @@ function plainCredit(html: string): string {
             node.nodeName === 'template'
         )
             return '';
+        // Commons repeats some names in hidden elements for machines to read.
+        if (
+            'attrs' in node &&
+            node.attrs.some(
+                ({ name, value }) =>
+                    name === 'style' && /display:\s*none/iu.test(value),
+            )
+        )
+            return '';
         return 'childNodes' in node ? node.childNodes.map(text).join('') : '';
     }
     return parseFragment(html).childNodes.map(text).join('').trim();
+}
+
+/** The licence as the caption shows it, or null when it is not accepted. */
+function acceptedLicense(
+    name: string | undefined,
+    link: string | undefined,
+): { license: string; licenseUrl: string | null; needsAuthor: boolean } | null {
+    if (!name) return null;
+    if (/^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$/u.test(name)) {
+        // Commons gives the licence link with or without its trailing slash.
+        const path =
+            /^https:\/\/creativecommons\.org\/(licenses\/by(?:-sa)?\/(?:2\.0|2\.5|3\.0|4\.0))\/?$/u.exec(
+                link ?? '',
+            )?.[1];
+        return path
+            ? {
+                  license: name,
+                  licenseUrl: `https://creativecommons.org/${path}/`,
+                  needsAuthor: true,
+              }
+            : null;
+    }
+    if (name !== 'CC0' && name !== 'Public domain') return null;
+    if (!link)
+        return name === 'Public domain'
+            ? { license: name, licenseUrl: null, needsAuthor: false }
+            : null;
+    // Commons links CC0 as http://creativecommons.org/…/zero/1.0/deed.en.
+    const path =
+        /^https?:\/\/creativecommons\.org\/(publicdomain\/[a-z]+\/[0-9.]+)(?:\/(?:deed\.[a-z_-]+)?)?$/u.exec(
+            link,
+        )?.[1];
+    if (!path || (name === 'CC0' && path !== 'publicdomain/zero/1.0'))
+        return null;
+    return {
+        license: name,
+        licenseUrl: `https://creativecommons.org/${path}/`,
+        needsAuthor: false,
+    };
 }
 
 function commonsTitle(resource: string): string | null {
@@ -261,21 +311,17 @@ export async function loadVerifiedArtistImage(
             info.extmetadata.Attribution?.value ??
             info.extmetadata.Artist?.value;
         const credit = creditHtml ? plainCredit(creditHtml) : '';
-        const license = info.extmetadata.LicenseShortName?.value;
-        // Commons gives the licence link with or without its trailing slash.
-        const licenseUrl = info.extmetadata.LicenseUrl?.value.replace(
-            /^(https:\/\/creativecommons\.org\/licenses\/[a-z-]+\/[0-9.]+)$/u,
-            '$1/',
+        const accepted = acceptedLicense(
+            info.extmetadata.LicenseShortName?.value,
+            info.extmetadata.LicenseUrl?.value,
         );
+        if (!accepted) continue;
+        const { license, licenseUrl, needsAuthor } = accepted;
+        const authorKnown =
+            credit !== '' && !/^unknown(?: author)?$/iu.test(credit);
         if (
-            !credit ||
+            (needsAuthor && !credit) ||
             credit.length > 1000 ||
-            !license ||
-            !licenseUrl ||
-            !/^https:\/\/creativecommons\.org\/licenses\/by(?:-sa)?\/(?:2\.0|2\.5|3\.0|4\.0)\/$/u.test(
-                licenseUrl,
-            ) ||
-            !/^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$/u.test(license) ||
             !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(
                 info.mime,
             )
@@ -304,7 +350,7 @@ export async function loadVerifiedArtistImage(
         return {
             contentType: info.mime,
             data: data.toString('base64'),
-            credit,
+            credit: needsAuthor || authorKnown ? credit : null,
             license,
             licenseUrl,
             sourceUrl: resource,

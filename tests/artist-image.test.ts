@@ -17,9 +17,10 @@ const pixel = Buffer.from(
 );
 
 function providerResponses(
-    author: string,
-    licenseUrl = 'https://creativecommons.org/licenses/by/4.0/',
+    author: string | null,
+    licenseUrl: string | null = 'https://creativecommons.org/licenses/by/4.0/',
     extraMetadata: Record<string, { value: unknown }> = {},
+    license = 'CC BY 4.0',
 ) {
     return async (input: string | URL | Request) => {
         const url = new URL(String(input));
@@ -49,11 +50,13 @@ function providerResponses(
                                     mime: 'image/png',
                                     extmetadata: {
                                         ...extraMetadata,
-                                        Artist: { value: author },
-                                        LicenseShortName: {
-                                            value: 'CC BY 4.0',
-                                        },
-                                        LicenseUrl: { value: licenseUrl },
+                                        ...(author !== null && {
+                                            Artist: { value: author },
+                                        }),
+                                        LicenseShortName: { value: license },
+                                        ...(licenseUrl !== null && {
+                                            LicenseUrl: { value: licenseUrl },
+                                        }),
                                     },
                                 },
                             ],
@@ -135,6 +138,107 @@ test('image credits retain readable author names from Commons markup', async () 
     } finally {
         mock.restoreAll();
     }
+});
+
+/** Loads the image that Commons describes with these values. */
+async function loadLicensed(
+    license: string,
+    licenseUrl: string | null,
+    author: string | null = 'Photographer',
+) {
+    mock.method(
+        globalThis,
+        'fetch',
+        providerResponses(author, licenseUrl, {}, license),
+    );
+    try {
+        return await loadVerifiedArtistImage(artistId);
+    } finally {
+        mock.restoreAll();
+    }
+}
+
+const cc0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const publicDomainMark = 'https://creativecommons.org/publicdomain/mark/1.0/';
+
+test('a CC0 image is accepted with its author and licence link', async () => {
+    // Commons itself gives the first form.
+    for (const link of [
+        'http://creativecommons.org/publicdomain/zero/1.0/deed.en',
+        cc0,
+        cc0.slice(0, -1),
+    ])
+        assert.deepEqual(await loadLicensed('CC0', link), {
+            contentType: 'image/png',
+            data: pixel.toString('base64'),
+            credit: 'Photographer',
+            license: 'CC0',
+            licenseUrl: cc0,
+            sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        });
+    assert.equal((await loadLicensed('CC0', cc0, null))?.credit, null);
+});
+
+test('a public-domain image is accepted with or without a licence link', async () => {
+    const linked = await loadLicensed('Public domain', publicDomainMark);
+    assert.equal(linked?.license, 'Public domain');
+    assert.equal(linked?.licenseUrl, publicDomainMark);
+    const unlinked = await loadLicensed('Public domain', null);
+    assert.equal(unlinked?.license, 'Public domain');
+    assert.equal(unlinked?.licenseUrl, null);
+    assert.equal(unlinked?.credit, 'Photographer');
+});
+
+test('an unknown author of a public-domain image is not credited', async () => {
+    for (const author of [
+        null,
+        'Unknown author<span style="display: none;">Unknown author</span>',
+        'Unknown',
+    ]) {
+        const image = await loadLicensed('Public domain', null, author);
+        assert.equal(image?.license, 'Public domain');
+        assert.equal(image?.credit, null);
+    }
+});
+
+test('text that Commons hides is left out of the credit', async () => {
+    const image = await loadLicensed(
+        'CC BY 4.0',
+        'https://creativecommons.org/licenses/by/4.0/',
+        'Unknown author<span style="display: none;">Unknown author</span>',
+    );
+    assert.equal(image?.credit, 'Unknown author');
+});
+
+test('images under other licences or with mismatched links are refused', async () => {
+    for (const [license, link] of [
+        ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+        ['CC BY-NC 4.0', cc0],
+        ['CC BY-NC 4.0', null],
+        ['CC BY 4.0', cc0],
+        ['CC BY 4.0', null],
+        ['CC0', null],
+        ['CC0', publicDomainMark],
+        ['CC0', 'https://creativecommons.org/licenses/by/4.0/'],
+        ['Public domain', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+        ['Public domain', 'https://example.org/publicdomain/mark/1.0/'],
+    ] as const)
+        assert.equal(
+            await loadLicensed(license, link),
+            null,
+            `${license} with ${link}`,
+        );
+});
+
+test('a CC BY image without an author is refused', async () => {
+    assert.equal(
+        await loadLicensed(
+            'CC BY 4.0',
+            'https://creativecommons.org/licenses/by/4.0/',
+            null,
+        ),
+        null,
+    );
 });
 
 test('a Wikidata identity linked to the artist can identify its Commons image', async () => {

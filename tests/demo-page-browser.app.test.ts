@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { demoPageArtistIds } from '@/demo-mode/fixtures';
+import { demoPageArtistIds, previewArtists } from '@/demo-mode/fixtures';
 import { waitForServer } from './support/wait-for-server.ts';
 
 /** What the demo's downloader stores for an Artist image it verified. */
@@ -18,6 +18,21 @@ const storedImage = {
     license: 'CC BY 2.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_portrait.png',
+};
+
+const cc0Image = {
+    ...storedImage,
+    credit: 'Demo dedicator',
+    license: 'CC0',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_CC0.png',
+};
+const publicDomainImage = {
+    ...storedImage,
+    credit: null,
+    license: 'Public domain',
+    licenseUrl: null,
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Demo_PD.png',
 };
 
 test(
@@ -35,10 +50,18 @@ test(
         );
         const artwork = mkdtempSync(join(tmpdir(), 'discfolio-demo-page-'));
         mkdirSync(join(artwork, 'artist'));
-        for (const id of demoPageArtistIds)
+        const [cc0ArtistId, publicDomainArtistId] = previewArtists
+            .map((artist) => artist.id)
+            .filter((id) => !demoPageArtistIds.includes(id));
+        assert.ok(cc0ArtistId && publicDomainArtistId);
+        for (const [id, image] of [
+            ...demoPageArtistIds.map((id) => [id, storedImage] as const),
+            [cc0ArtistId, cc0Image] as const,
+            [publicDomainArtistId, publicDomainImage] as const,
+        ])
             writeFileSync(
                 join(artwork, 'artist', `${id}.json`),
-                JSON.stringify(storedImage),
+                JSON.stringify(image),
             );
         const base = `http://127.0.0.1:${port}`;
         const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
@@ -128,6 +151,34 @@ test(
                     .getAttribute('href'),
                 storedImage.sourceUrl,
             );
+            // CC0 and public-domain captions show only the parts there are.
+            for (const [id, image, caption] of [
+                [
+                    cc0ArtistId,
+                    cc0Image,
+                    'Demo dedicator · Wikimedia Commons · CC0',
+                ],
+                [
+                    publicDomainArtistId,
+                    publicDomainImage,
+                    'Wikimedia Commons · Public domain',
+                ],
+            ] as const) {
+                await page.goto(`${base}/artists/${id}`);
+                const figure = page.getByRole('figure');
+                await figure.waitFor();
+                assert.equal((await figure.innerText()).trim(), caption);
+                assert.deepEqual(
+                    await figure
+                        .getByRole('link')
+                        .evaluateAll((links) =>
+                            links.map((link) => link.getAttribute('href')),
+                        ),
+                    image.licenseUrl
+                        ? [image.sourceUrl, image.licenseUrl]
+                        : [image.sourceUrl],
+                );
+            }
         } catch (error) {
             throw new Error(`${String(error)}\n${logs}`, { cause: error });
         } finally {

@@ -35,6 +35,10 @@ async function withDatabase(
     run: (
         GET: typeof import('@/app/api/artists/[id]/image/route').GET,
     ) => Promise<void>,
+    stored: Omit<typeof image, 'credit' | 'licenseUrl'> & {
+        credit: string | null;
+        licenseUrl: string | null;
+    } = image,
 ) {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
     const saved = {
@@ -68,7 +72,7 @@ async function withDatabase(
                 await orm.migrator.up();
                 await orm.em
                     .getRepository(CachedArtistImageEntity)
-                    .upsert({ artistId, ...image });
+                    .upsert({ artistId, ...stored });
             } finally {
                 await orm.close();
             }
@@ -139,6 +143,36 @@ test('a hashed artist portrait URL is public, immutable and carries its credit',
             },
         );
     });
+});
+
+test('a public-domain image is stored and credited without author or licence link', async () => {
+    const credit = {
+        credit: null,
+        license: 'Public domain',
+        licenseUrl: null,
+        sourceUrl: image.sourceUrl,
+    };
+    await withDatabase(
+        true,
+        async (GET) => {
+            const response = await GET(
+                new Request(
+                    `http://localhost/api/artists/${artistId}/image?v=${revision}`,
+                ),
+                context(artistId),
+            );
+            assert.equal(response.status, 200);
+            assert.deepEqual(
+                JSON.parse(
+                    decodeURIComponent(
+                        response.headers.get('X-Artist-Image-Credit') ?? '',
+                    ),
+                ),
+                credit,
+            );
+        },
+        { ...image, ...credit },
+    );
 });
 
 test('a stale artist portrait hash redirects to the current one, uncached', async () => {

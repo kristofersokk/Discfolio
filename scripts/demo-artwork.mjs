@@ -193,9 +193,16 @@ function commonsImageInfo(dir, title, origin) {
                                 url: `${origin}/commons/files/${id}`,
                                 mime: image.contentType,
                                 extmetadata: {
-                                    Artist: { value: escapeHtml(image.credit) },
+                                    // Commons leaves out what it does not know.
+                                    ...(image.credit && {
+                                        Artist: {
+                                            value: escapeHtml(image.credit),
+                                        },
+                                    }),
                                     LicenseShortName: { value: image.license },
-                                    LicenseUrl: { value: image.licenseUrl },
+                                    ...(image.licenseUrl && {
+                                        LicenseUrl: { value: image.licenseUrl },
+                                    }),
                                 },
                             },
                         ],
