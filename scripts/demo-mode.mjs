@@ -11,10 +11,10 @@ import {
 } from './demo-artwork.mjs';
 import { demoPidFile, removeOldDemoFolders } from './demo-cleanup.mjs';
 import {
+    claimRecord,
     readRecord,
     recordName,
     removeRecord,
-    runningDemo,
     stopDemo,
     writeRecord,
 } from './demo-record.mjs';
@@ -27,23 +27,23 @@ const artworkDirectory =
 if (process.argv.includes('--stop')) {
     process.exit((await stopDemo(root)) ? 0 : 1);
 }
-const existing = await runningDemo(root);
+// Recorded before anything else, so a second demo or shot started meanwhile
+// sees this one.
+const existing = await claimRecord(
+    { status: 'starting', pid: process.pid, startedAt: Date.now() },
+    root,
+);
 if (existing) {
     console.log(
         existing.url
             ? `A demo is already running at ${existing.url} (process ${existing.pid}). Stop it with: npm run demo -- --stop`
-            : `A demo is still starting (process ${existing.pid}); wait for it, then use the URL in ${recordName()}. Stop it with: npm run demo -- --stop`,
+            : `A demo is still starting${existing.pid ? ` (process ${existing.pid})` : ''}; wait for it, then use the URL in ${recordName()}. Stop it with: npm run demo -- --stop`,
     );
     process.exit(0);
 }
 // Day-old temp folders are leftovers from crashes unless their demo.pid
 // names a running demo (of this or another checkout).
 removeOldDemoFolders();
-// Recorded at once so a second demo or shot started meanwhile sees this one.
-writeRecord(
-    { status: 'starting', pid: process.pid, startedAt: Date.now() },
-    root,
-);
 const {
     demoPageArtistIds,
     browsePreviewReleaseGroupsByArtist,

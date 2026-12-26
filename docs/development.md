@@ -52,12 +52,13 @@ the next start, and a cover the source does not have after 7 days; delete
 `DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
-Once the server is ready, the demo records its URL and process ID in
-`.scratch/demo.json` and removes the file on every exit. A demo with another
+A demo records its process ID in `.scratch/demo.json` as soon as it starts,
+adds its URL once the server is ready, and removes the file on every exit. A demo with another
 build name in `DISCFOLIO_NEXT_DIST_DIR`, as tests start, uses
 `.scratch/<name>.json` instead, so the two do not see each other. Starting
 `npm run demo` while a recorded demo is still running prints that demo's URL
-instead of starting a second one. `npm run demo -- --stop` stops the recorded
+instead of starting a second one, or says that the demo is still starting; of
+demos started at the same time only one runs. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
 process is already gone (and then removes the stale record). The recorded
 process counts as the demo when it runs `demo-mode.mjs` and started before the

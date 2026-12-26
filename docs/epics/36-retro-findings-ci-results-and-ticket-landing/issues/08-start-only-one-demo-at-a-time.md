@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The demo creates its record in one step that fails when the file exists (the `wx` flag), before it cleans up old folders.
 - [ ] A demo that finds the record already created reports the other demo as running or starting and exits, as it does today for a running demo, also when the other record is not fully written yet.

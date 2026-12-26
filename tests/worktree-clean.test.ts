@@ -18,8 +18,8 @@ const { cleanWorktree, matchProcesses } = (await import(
     new URL('../scripts/worktree-clean.mjs', import.meta.url).href
 )) as typeof import('../scripts/worktree-clean.mjs');
 const { pidAlive } = (await import(
-    new URL('../scripts/demo-record.mjs', import.meta.url).href
-)) as typeof import('../scripts/demo-record.mjs');
+    new URL('../scripts/processes.mjs', import.meta.url).href
+)) as typeof import('../scripts/processes.mjs');
 
 function git(cwd: string, ...args: string[]) {
     return execFileSync('git', args, {
