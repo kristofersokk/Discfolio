@@ -11,7 +11,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] On a worktree with `npm run demo` running, the command stops the demo and removes the worktree (also meets 25/03's open demo criterion).
 - [ ] An EPERM or EBUSY on the first attempts is retried, and the folder and the merged branch are removed; tested against a fixture.

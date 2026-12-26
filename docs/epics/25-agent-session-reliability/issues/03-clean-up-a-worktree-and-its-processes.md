@@ -9,7 +9,7 @@
 **Status:** resolved
 
 - [x] The process matching and the removal fallback are tested against fixtures.
-- [ ] Run on a worktree with a demo running, it stops the demo and leaves no folder, worktree entry or branch. Not met on Windows: `npm run demo` is not found (see 07).
+- [x] Run on a worktree with a demo running, it stops the demo and leaves no folder, worktree entry or branch. Met on Windows by [31/06](../../31-retro-findings-hooks-maps-and-shells/issues/06-finish-worktree-clean-on-windows.md).
 - [x] The conventions have the rule.
 
 ## Answer
