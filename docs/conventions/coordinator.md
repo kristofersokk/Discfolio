@@ -132,6 +132,7 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   still counts, is in [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
+- When the epic changes `package-lock.json`, the merge into `main` is refused until `npm ci` has run in the main folder: ask the user to stop dev and demo there first (Windows cannot replace a loaded native module), run `npm ci`, then `git commit`.
 - The message that reports a landed epic asks the user to push `main`, under
   Needed from you, and names anything in the epic that only CI can test, such
   as a change to the CI workflow or code that runs only on Linux. Agents do not
