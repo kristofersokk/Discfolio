@@ -4,12 +4,13 @@
 
 - The [spec](./spec.md) defines the scope.
 - 02 waits for 01 because both change the baseline; 05 waits for 02 because it may add a migration; 06 waits for 03 because both change `src/catalog/musicbrainz.ts`; 07 to 11 all change derivation and run in order.
+- [01](./issues/01-name-the-table-checks-on-the-entities.md): Table checks are named and declared on the entities, written in the form MikroORM reads back; `TABLE_CHECKS` is gone
 
 ## Issue order
 
 | Ticket                                                                                                            | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | claimed         |
+| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | resolved        |
 | [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | ready-for-agent |
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | ready-for-agent |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | ready-for-agent |
