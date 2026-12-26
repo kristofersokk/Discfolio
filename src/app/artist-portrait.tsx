@@ -1,14 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import type { VerifiedArtistImage } from '@/catalog/artist-image';
+
+export type ArtistPortraitCredit = {
+    credit: string;
+    license: string;
+    licenseUrl: string;
+    sourceUrl: string;
+};
 
 export function ArtistPortrait({
     name,
     image,
 }: {
     name: string;
-    image: VerifiedArtistImage | null;
+    image: { url: string; credit: ArtistPortraitCredit } | null;
 }) {
     const [failed, setFailed] = useState(false);
     if (!image || failed)
@@ -17,17 +23,15 @@ export function ArtistPortrait({
                 No verified artist image available
             </div>
         );
+    const { credit } = image;
     return (
         <figure className='artist-portrait'>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-                src={`data:${image.contentType};base64,${image.data}`}
-                alt={name}
-                onError={() => setFailed(true)}
-            />
+            <img src={image.url} alt={name} onError={() => setFailed(true)} />
             <figcaption>
-                {image.credit} · <a href={image.sourceUrl}>Wikimedia Commons</a>{' '}
-                · <a href={image.licenseUrl}>{image.license}</a>
+                {credit.credit} ·{' '}
+                <a href={credit.sourceUrl}>Wikimedia Commons</a> ·{' '}
+                <a href={credit.licenseUrl}>{credit.license}</a>
             </figcaption>
         </figure>
     );

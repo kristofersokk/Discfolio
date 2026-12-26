@@ -426,16 +426,20 @@ test(
                 await page.route('**/api/artists/*/image', async (route) => {
                     await artistImageGate;
                     await route.fulfill({
-                        json: {
-                            contentType: 'image/png',
-                            data: pixel.toString('base64'),
-                            credit: 'Portrait photographer',
-                            license: 'CC BY 4.0',
-                            licenseUrl:
-                                'https://creativecommons.org/licenses/by/4.0/',
-                            sourceUrl:
-                                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                        contentType: 'image/png',
+                        headers: {
+                            'X-Artist-Image-Credit': encodeURIComponent(
+                                JSON.stringify({
+                                    credit: 'Portrait photographer',
+                                    license: 'CC BY 4.0',
+                                    licenseUrl:
+                                        'https://creativecommons.org/licenses/by/4.0/',
+                                    sourceUrl:
+                                        'https://commons.wikimedia.org/wiki/File:Portrait.png',
+                                }),
+                            ),
                         },
+                        body: pixel,
                     });
                 });
                 // Saving to the Unknown edition: these Albums have no
@@ -1560,7 +1564,7 @@ test(
                     });
                     let failNextPage = false;
                     await loading.route('**/api/artists/*/image', (route) =>
-                        route.fulfill({ status: 404, json: {} }),
+                        route.fulfill({ status: 404 }),
                     );
                     await loading.route('**/api/albums/*/artwork?*', (route) =>
                         route.fulfill({ status: 404 }),
