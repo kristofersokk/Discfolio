@@ -53,4 +53,4 @@ Declare the table checks and the Release discovery relation on the entities, so 
 
 ## Further Notes
 
-Decided in the follow-up triage grilling on 2026-12-25. Each ticket replaces a follow-up, named in brackets above, which is resolved with it. 01 and 02 both change the baseline, 05 may add a migration, and 07 to 11 all change derivation, so those run in order.
+Decided in the follow-up triage grilling on 2026-12-25. Each ticket replaces a follow-up, named in brackets above; the follow-ups were resolved at triage on 2026-12-26. 01 and 02 both change the baseline, 05 may add a migration, and 07 to 11 all change derivation, so those run in order.

@@ -13,9 +13,13 @@ mock catalog). Since the review fixes, the demo image itself comes from
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether to serve mock MusicBrainz relationships, Wikidata and
       Commons endpoints (and make the Commons and Wikidata base URLs
       configurable) so the real loader runs unchanged in demo mode, and drop
       the branch.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [27/01](../../27-artist-image-sources/issues/01-run-the-real-artist-image-loader-in-demo-mode.md). Resolved at triage.

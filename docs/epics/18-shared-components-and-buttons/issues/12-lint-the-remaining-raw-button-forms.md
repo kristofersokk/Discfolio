@@ -6,6 +6,10 @@
 
 **Blocked by:** 08
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Each chosen form fails lint outside `src/components/` and has a fixture in `tests/no-raw-buttons-lint.test.ts`.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/14](../../26-tooling-and-test-hardening/issues/14-lint-role-button-and-input-buttons.md). Resolved at triage.

@@ -6,6 +6,10 @@
 
 **Blocked by:** 03
 
-**Status:** needs-triage
+**Status:** wontfix
 
 - [ ] A double press on a pending Button runs its action once, tested without a browser.
+
+## Comments
+
+- 2026-12-26: Won't fix, decided in the follow-up triage. Browser tests already cover the press guard, and `node:test` has no DOM environment; adding one for a single test is not worth it.

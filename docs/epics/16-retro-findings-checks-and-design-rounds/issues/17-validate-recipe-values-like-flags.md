@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] A recipe with an invalid width, height or timeout fails with the same message as the matching flag.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/06](../../26-tooling-and-test-hardening/issues/06-validate-recipe-values-like-flags.md). Resolved at triage.

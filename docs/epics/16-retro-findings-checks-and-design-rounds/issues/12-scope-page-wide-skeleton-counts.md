@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] No browser test asserts zero skeletons over a scope where artwork loads on its own timing.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/01](../../26-tooling-and-test-hardening/issues/01-scope-page-wide-skeleton-counts.md). Resolved at triage.

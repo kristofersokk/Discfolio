@@ -13,7 +13,7 @@ them.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Find every remaining place where a thin-bordered element sits inside a
       thin-bordered container, in demo mode at desktop and mobile widths, and
@@ -23,4 +23,4 @@ them.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [23/01](../../23-ui-follow-ups/issues/01-remove-nested-thin-borders.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [23/01](../../23-ui-follow-ups/issues/01-remove-nested-thin-borders.md). Resolved at triage.

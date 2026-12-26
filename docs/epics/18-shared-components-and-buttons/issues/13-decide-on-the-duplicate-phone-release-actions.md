@@ -6,6 +6,10 @@
 
 **Blocked by:** 05
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] The user has chosen to keep or drop the phone menu's collection items, and the choice is recorded in this ticket's Answer.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [23/04](../../23-ui-follow-ups/issues/04-decide-on-the-duplicate-phone-release-actions.md). Resolved at triage.

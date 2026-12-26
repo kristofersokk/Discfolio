@@ -20,11 +20,11 @@ as complete:
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide which of these should make the result unknown or incomplete.
 - [ ] Use `receivedCount` there, with tests for each case.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/06](../../24-catalog-and-edition-correctness/issues/06-treat-dropped-list-items-as-incomplete.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/06](../../24-catalog-and-edition-correctness/issues/06-treat-dropped-list-items-as-incomplete.md). Resolved at triage.

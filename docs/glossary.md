@@ -12,6 +12,13 @@ A musical work that can have multiple **Editions**.
 **Artist**:
 A person, group, or other entity associated with music.
 
+**Artist image**:
+A photo shown for an **Artist**, taken from Wikimedia Commons through the
+artist's Wikidata entry. Only freely licensed photos are shown: CC BY, CC BY-SA,
+CC0 or public domain. Each is credited with its author when known, its licence
+and a link to its Commons file. An Artist without one shows a placeholder.
+_Avoid_: Artist portrait, Artist photo
+
 **Album artist**:
 An **Artist** credited to an **Album** as a whole, alone or with other artists.
 

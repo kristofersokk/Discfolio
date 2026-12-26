@@ -13,7 +13,7 @@ example "Deluxe edition" made before MusicBrainz lists a Deluxe Release.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide how a derived name that matches a collector's rename is told
       apart, for example by the derived rules (track count, country, date)
@@ -22,4 +22,4 @@ example "Deluxe edition" made before MusicBrainz lists a Deluxe Release.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/10](../../24-catalog-and-edition-correctness/issues/10-tell-derived-names-apart-from-collector-names.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/10](../../24-catalog-and-edition-correctness/issues/10-tell-derived-names-apart-from-collector-names.md). Resolved at triage.

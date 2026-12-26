@@ -18,7 +18,7 @@ and MusicBrainz do not:
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether to move the fixtures to version 4 MBIDs and use
       `zMbid`, and whether the Release-level classification is still needed.
@@ -27,4 +27,4 @@ and MusicBrainz do not:
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/03](../../24-catalog-and-edition-correctness/issues/03-use-strict-mbids-and-drop-release-level-types.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/03](../../24-catalog-and-edition-correctness/issues/03-use-strict-mbids-and-drop-release-level-types.md). Resolved at triage.

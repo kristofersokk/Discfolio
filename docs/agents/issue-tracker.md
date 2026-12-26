@@ -22,6 +22,21 @@ holds only temporary local files, such as test databases.
   using the strings in `triage-labels.md`.
 - Append comments and conversation history under `## Comments`.
 
+## Triaging follow-ups
+
+Agents find work through the epic map, never through open follow-ups, so a
+follow-up's work moves into an epic when it is triaged:
+
+- Write the work as a ticket in a new or not-yet-claimed epic. The ticket
+  links its follow-up ("The fix for NN/MM", "The work of NN/MM"), and the
+  epic's spec names the follow-ups it replaces under Further Notes. Never add
+  tickets to an epic that another agent has claimed.
+- Resolve the follow-up at triage with `npm run status -- NN/MM resolved`,
+  after appending a comment: "YYYY-MM-DD: Decided in the follow-up triage;
+  replaced by [EE/TT](link). Resolved at triage."
+- Close a follow-up that will not be done with `wontfix` and a comment saying
+  why.
+
 ## Skill operations
 
 - Publish to the issue tracker: create the appropriate file under the feature

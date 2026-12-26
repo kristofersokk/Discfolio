@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] A shot whose click navigates to another page shows no dev indicator.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/05](../../26-tooling-and-test-hardening/issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md). Resolved at triage.
