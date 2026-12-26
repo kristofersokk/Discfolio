@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Browser tests cover the toggle, Ctrl+B, the remembered state across reloads and the server-rendered collapsed state.
 - [ ] Screenshots expanded and collapsed at 1280 wide are attached to the Answer.

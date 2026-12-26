@@ -1,5 +1,10 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { cookies } from 'next/headers';
+import {
+    isSidebarCollapsed,
+    sidebarCookie,
+} from '@/components/organisms/sidebar-cookie';
 import { Navigation } from './navigation';
 import { ToastProvider } from './toasts';
 import './globals.css';
@@ -15,9 +20,10 @@ export const metadata: Metadata = {
     description: 'Keep track of your physical music collection.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
     children,
 }: Readonly<{ children: React.ReactNode }>) {
+    const sidebar = (await cookies()).get(sidebarCookie)?.value;
     return (
         <html lang='en' className={inter.variable}>
             <body className='min-h-screen bg-background font-sans text-foreground'>
@@ -26,7 +32,9 @@ export default function RootLayout({
                 </a>
                 <ToastProvider>
                     <div className='app-shell'>
-                        <Navigation />
+                        <Navigation
+                            sidebarCollapsed={isSidebarCollapsed(sidebar)}
+                        />
                         <main id='main-content' className='main-content'>
                             {children}
                         </main>

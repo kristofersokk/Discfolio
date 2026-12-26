@@ -38,7 +38,7 @@ const variants = [
 ];
 
 test(
-    'the component gallery shows every Button variant, size, icon layout and state in demo mode',
+    'the component gallery shows every shared component in demo mode',
     { timeout: 180_000 },
     async () => {
         const port = await freePort();
@@ -177,6 +177,16 @@ test(
                     .getAttribute('aria-disabled'),
                 'true',
             );
+
+            // A tooltip opens on focus, on the side it is given.
+            const tooltips = page.getByRole('region', { name: 'Tooltip' });
+            for (const side of ['top', 'right', 'bottom', 'left']) {
+                await tooltips.getByRole('button', { name: side }).focus();
+                await page
+                    .locator(`[data-slot="tooltip"][data-side="${side}"]`)
+                    .getByText(`Tooltip on the ${side}`)
+                    .waitFor();
+            }
 
             // The Collection action molecule in every state, labelled and
             // icon-only.

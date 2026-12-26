@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
+import { Tooltip } from '@/components/atoms/tooltip';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import { isGalleryAvailable } from './availability';
 
@@ -127,6 +128,22 @@ export default function GalleryPage() {
                                     <MissingImage kind={kind} />
                                 </div>
                             )),
+                    )}
+                </Group>
+            </Component>
+
+            <Component title='Tooltip'>
+                <Group scope='tooltip' title='Sides' row>
+                    {(['top', 'right', 'bottom', 'left'] as const).map(
+                        (side) => (
+                            <Tooltip
+                                key={side}
+                                side={side}
+                                content={`Tooltip on the ${side}`}
+                            >
+                                <Button variant='outline'>{side}</Button>
+                            </Tooltip>
+                        ),
                     )}
                 </Group>
             </Component>
