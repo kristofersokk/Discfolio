@@ -979,11 +979,15 @@ export async function setStatusWithNote(root, reference, status, note, warn) {
         );
     const text = note.trim().replace(/\s+/gu, ' ');
     if (text === '') throw new Error('The note is empty');
-    const { epic, ticket } = requireTicket(loadEpics(root), reference);
+    const loaded = loadEpics(root);
+    const { epic, ticket } = requireTicket(loaded, reference);
     const { mapPath } = epic;
     if (!existsSync(mapPath))
         throw new Error(`${shown(mapPath)} does not exist`);
-    refuseConflicts([mapPath]);
+    // `setStatus` also writes the epic map when it removes a follow-up row, and
+    // would refuse its markers only after the decision is written.
+    const followUp = ticket.followUp && !ticket.followUp.misplacedIn;
+    refuseConflicts(followUp ? [mapPath, loaded.mainMapPath] : [mapPath]);
     const lines = (await formatMap(mapPath, read(mapPath))).split('\n');
     writeDecision(
         mapPath,

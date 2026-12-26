@@ -1330,6 +1330,13 @@ test('a note is refused, and nothing is written, for each wrong input', async ()
             `${decisionsMap}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
         );
         await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
+        write(root, '01-first/map.md', decisionsMap);
+        write(
+            root,
+            'map.md',
+            `${maps.main}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
+        );
+        await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
         rmSync(join(root, '01-first/map.md'));
         files.splice(1, 1);
         await refused('01/02', 'resolved', 'Done.', /map\.md does not exist/u);

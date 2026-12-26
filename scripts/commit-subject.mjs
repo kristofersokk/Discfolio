@@ -42,7 +42,7 @@ export function checkSubject(message, files) {
     while (GIT_PREFIX.test(subject)) subject = subject.replace(GIT_PREFIX, '');
     if (epics.some((epic) => names(subject, epic))) return undefined;
     const forms = epics.map((epic) => `"${epic}: " or "${epic}/MM: "`);
-    return `Commit refused: it changes the folder of epic ${epics.join(', ')}, so its subject must start with ${forms.join(', or ')} (MM is the ticket), or with a list that has a changed epic, like "28, 30: " or "21-22, 24: ".`;
+    return `Commit refused: it changes the folder of epic ${epics.join(', ')}, so its subject must start with ${forms.join(', or ')} (MM is the ticket), or with a list that has a changed epic, like "28, 30: " or "21-22, 24: ". Your own epic can be listed too, such as "40, 12: ".`;
 }
 
 /** @param {string} messageFile */

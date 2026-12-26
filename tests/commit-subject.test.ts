@@ -45,6 +45,13 @@ test('one of several changed epics is enough, and a refusal names them all', () 
     assert.match(refusal, /"36: "/u);
 });
 
+test('a refusal says that the own epic can be listed with a changed one', () => {
+    assert.match(
+        checkSubject('40/02: Triage', inEpic36) ?? '',
+        /your own epic can be listed too, such as "40, 12: "/iu,
+    );
+});
+
 test('a list or range of epics is accepted when it has a changed epic', () => {
     for (const subject of [
         '28, 36: Add the retro findings as tickets',
