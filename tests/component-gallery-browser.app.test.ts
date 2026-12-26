@@ -178,8 +178,11 @@ test(
                 'true',
             );
 
-            // A tooltip opens on focus, on the side it is given.
+            // A tooltip opens on keyboard focus, on the side it is given. The
+            // Tab makes the browser take the focus for the keyboard's: the
+            // last input was the click that opened this page.
             const tooltips = page.getByRole('region', { name: 'Tooltip' });
+            await page.keyboard.press('Tab');
             for (const side of ['top', 'right', 'bottom', 'left']) {
                 await tooltips.getByRole('button', { name: side }).focus();
                 await page
