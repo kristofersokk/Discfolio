@@ -17,6 +17,7 @@
 - [10](./issues/10-point-every-agent-to-the-safe-delete-rule.md): the safe-delete pointer is in Always, for every agent.
 - [02](./issues/02-sync-map-statuses-from-their-files.md): after a map conflict, keep both sides' rows once each and run `npm run status -- --sync` (`syncMaps` in `scripts/epic-status.mjs`).
 - [09](./issues/09-read-compared-positions-in-one-step.md): browser tests read compared boxes through `readBoxes` in `tests/support/read-boxes.ts`.
+- [12](./issues/12-refuse-disable-comments-without-rule-names.md): `npm run disables:check` is a fast check and a CI step that refuses disable comments without rule names.
 
 ## Issue order
 
@@ -33,4 +34,4 @@
 | [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | resolved |
 | [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | resolved |
 | [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | resolved |
-| [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | claimed  |
+| [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | resolved |
