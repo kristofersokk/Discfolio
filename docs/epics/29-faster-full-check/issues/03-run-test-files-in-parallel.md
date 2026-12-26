@@ -13,3 +13,17 @@
 - [ ] Every test passes in parallel in three full runs in a row, with no new flaky test.
 - [ ] The development docs describe the limit and its variable.
 - [ ] One full `npm run check` passes in under 5 minutes; the Answer records its time and the test step's time.
+- [ ] The app tests are searched for short waits followed by a click or other action, and each one that depends on timing is fixed.
+- [ ] The Answer gives the measurements behind the default limit, and the time of a full run before this ticket.
+
+## Comments
+
+2026-12-26, from the retro of epic 28: that epic's full checks were split into
+groups of test files, each in its own worktree and still on `next dev`. Three
+groups at once passed all three times, in under 6 minutes. The one run with four
+failed in `browser.app.test.ts`: a helper gave a dialog 500 ms to close, then
+clicked its Close button while the dialog was going away (fixed in epic 28).
+Half the cores is 8 files at once here, so choose the default by measuring
+rather than taking it as given. If fewer files pass more reliably, use that
+number and update the spec. A plain `npm run check` has not been timed since
+epic 28, which made six test files much faster, so time one before starting.
