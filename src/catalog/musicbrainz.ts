@@ -45,12 +45,18 @@ const USER_AGENT =
     'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
 const PAGE_SIZE = 25;
 const ARTIST_RELEASE_PAGE_SIZE = 100;
+// MusicBrainz itself ends a page that includes recordings near 500 tracks, so
+// a popular Album gets 20 to 50 Releases per page and a smaller limit would only
+// add requests for Albums with short tracklists.
 const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_DELAY = 30_000;
+// Covers waiting for a turn, both retries of a busy answer and the answer. The
+// largest Release browse pages took about 0.6 seconds, so the whole takes under
+// 5 seconds.
 const REFRESH_REQUEST_BUDGET = 8_000;
 
 export type Album = {
