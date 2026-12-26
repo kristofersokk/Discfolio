@@ -6,7 +6,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shellCommands } from './shell-commands.mjs';
+import {
+    nestedCommand,
+    programName,
+    shellCommands,
+    withoutPrefixes,
+} from './shell-commands.mjs';
 
 export const reason =
     "Do not switch branches in the main repository folder: it stays on `main` for the user's dev and demo runs. Work in a git worktree instead, e.g. `git worktree add -b <branch> .claude/worktrees/<name> <base>` (see the worktree rule in docs/conventions/always.md). Restoring files is fine: if this command restores files, put `--` before the paths (`git checkout -- <path>` or `git checkout <commit> -- <path>`), or use `git restore`.";
@@ -64,6 +69,8 @@ function locationTarget(words) {
     for (let i = 1; i < words.length; i++) {
         const word = words[i];
         if (/^-(path|literalpath)$/i.test(word)) return words[i + 1];
+        // cmd's `cd /d <folder>`; on its own, `/d` is a drive in Git Bash.
+        if (/^\/d$/i.test(word) && i + 1 < words.length) continue;
         if (!word.startsWith('-')) return word;
     }
     return undefined;
@@ -137,28 +144,59 @@ export function checkCommand(
     const dirs = new Map();
     const dirOf = (scope) =>
         scope ? (dirs.get(scope) ?? dirOf(scope.parent)) : cwd;
-    for (const { words, scope } of shellCommands(command, tool)) {
-        const dir = dirOf(scope);
-        const location = locationTarget(words);
-        if (location) {
-            dirs.set(scope, resolveDir(dir, location));
-            continue;
+    /**
+     * Whether a command of `text`, run in the scope `outer` and with the
+     * `GIT_DIR` `outerGitDir`, is blocked.
+     */
+    const blocks = (text, shell, outer, outerGitDir) => {
+        for (const found of shellCommands(text, shell, outer)) {
+            const { words, folders, variables } = withoutPrefixes(
+                found.words,
+                shell,
+            );
+            if (!words.length) continue;
+            let scope = found.scope;
+            if (folders.length) {
+                // The folder of `env -C` is for this command only.
+                const dir = folders.reduce(resolveDir, dirOf(scope));
+                scope = { parent: scope };
+                dirs.set(scope, dir);
+            }
+            const gitDir = variables.get('GIT_DIR') ?? outerGitDir;
+            const nested = nestedCommand(words);
+            if (nested) {
+                const inner = nested.sameShell ? scope : { parent: scope };
+                if (nested.folder)
+                    dirs.set(inner, resolveDir(dirOf(scope), nested.folder));
+                if (blocks(nested.text, nested.tool, inner, gitDir))
+                    return true;
+                continue;
+            }
+            const dir = dirOf(scope);
+            const location = locationTarget(words);
+            if (location) {
+                dirs.set(scope, resolveDir(dir, location));
+                continue;
+            }
+            if (programName(words[0]) !== 'git') continue;
+            let target = dir;
+            let i = 1;
+            for (; i < words.length && words[i].startsWith('-'); i++) {
+                if (words[i] === '-C')
+                    target = resolveDir(target, words[++i] ?? '.');
+                else if (optionsWithValue.has(words[i])) i++;
+            }
+            if (
+                changesBranch(words[i], words.slice(i + 1), target, pathTest) &&
+                (main(target) || (gitDir && main(resolveDir(target, gitDir))))
+            )
+                return true;
         }
-        if (!/^git(\.exe)?$/i.test(words[0])) continue;
-        let target = dir;
-        let i = 1;
-        for (; i < words.length && words[i].startsWith('-'); i++) {
-            if (words[i] === '-C')
-                target = resolveDir(target, words[++i] ?? '.');
-            else if (optionsWithValue.has(words[i])) i++;
-        }
-        if (
-            changesBranch(words[i], words.slice(i + 1), target, pathTest) &&
-            main(target)
-        )
-            return { blocked: true, reason };
-    }
-    return { blocked: false };
+        return false;
+    };
+    return blocks(command, tool, {})
+        ? { blocked: true, reason }
+        : { blocked: false };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

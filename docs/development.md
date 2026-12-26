@@ -16,8 +16,8 @@ npx playwright install chromium
 ```
 
 `npm ci` also points Git's `core.hooksPath` at `.githooks/`, so that every
-commit runs the quick check; see
-[Check levels](conventions/workflow.md#check-levels). It leaves a different
+commit and merge runs the quick check; see
+[Check levels](conventions/implementer.md#check-levels). It leaves a different
 `core.hooksPath` that you have set alone and says so.
 
 Start the development server:
@@ -136,10 +136,18 @@ or script that reads command text must handle both shells' syntax (quoting,
 `;` and `&&` separators, `-C <path>` and `Set-Location`) and both path
 forms: `/c/Users/...` and `C:\Users\...` (also `C:/Users/...`). Split
 command text with `shellCommands` in `scripts/shell-commands.mjs`, which reads
-both syntaxes, instead of with regular expressions. Normalize
-paths before comparing them. The branch guard missed both in 16/03, so test
+both syntaxes, instead of with regular expressions, and read past prefixes such
+as `env X=1` with `withoutPrefixes`, and into `bash -c` with `nestedCommand`,
+from the same file. Normalize paths before comparing them. The branch guard missed both in 16/03, so test
 a hook against a command written for each shell. Tests that compare paths
 follow the [testing rules](conventions/code.md#testing).
+
+Delete by a literal path, such as `rm .scratch/shots/old.png`. When a variable
+has to be in the path, write it as `"${VAR:?}"` in Bash, so that an empty or
+unset variable stops the command. Claude Code's safety check refuses a delete
+whose target could expand to a root folder, such as `rm $M/$p`, where two
+empty variables leave `/`, and it refuses the whole command, together with
+everything else in it.
 
 ## Checks and production runs
 
@@ -153,11 +161,9 @@ npm run test:standalone
 npm start
 ```
 
-Three commands run these checks together, each including the one before it:
-`npm run check:quick` (the fast checks, in seconds), `npm run check:normal`
-(also the build and every test but the app tests, in about a minute) and
-`npm run check` (everything CI runs, in about 2 minutes). See
-[Check levels](conventions/workflow.md#check-levels).
+Two commands run these checks together: `npm run check:quick` (the fast
+checks, in seconds) and `npm run check` (everything CI runs, in about 2
+minutes). See [Check levels](conventions/implementer.md#check-levels).
 
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.

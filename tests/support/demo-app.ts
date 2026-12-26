@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { seedDemoDatabase } from '@/demo-mode/seed';
+import { waitForServer } from './wait-for-server.ts';
 
 /**
  * Starts the app on a fresh demo database, opens a browser page limited to
@@ -56,16 +57,7 @@ export async function withDemoApp(
     let browser;
     try {
         const base = `http://127.0.0.1:${port}`;
-        const deadline = Date.now() + 90_000;
-        while (true) {
-            if (child.exitCode !== null) throw new Error(logs);
-            try {
-                if ((await fetch(base)).ok) break;
-            } catch {}
-            if (Date.now() > deadline)
-                throw new Error(`Server did not start: ${logs}`);
-            await new Promise((resolve) => setTimeout(resolve, 250));
-        }
+        await waitForServer(base, child, { logs: () => logs });
         browser = await chromium.launch({
             env: { ...process.env, TEMP: directory, TMP: directory },
         });

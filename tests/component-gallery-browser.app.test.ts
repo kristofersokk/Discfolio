@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { waitForServer } from './support/wait-for-server.ts';
 
 async function freePort() {
     const server = createServer();
@@ -17,20 +18,6 @@ async function freePort() {
         server.close((error) => (error ? reject(error) : resolve())),
     );
     return address.port;
-}
-
-async function waitFor(base: string, path: string, child: ChildProcess) {
-    const deadline = Date.now() + 240_000;
-    while (true) {
-        if (child.exitCode !== null) throw new Error('Server exited early.');
-        const status = await fetch(`${base}${path}`).then(
-            (response) => response.status,
-            () => 0,
-        );
-        if (status > 0 && status !== 502) return status;
-        if (Date.now() > deadline) throw new Error('Server did not start.');
-        await new Promise((resolve) => setTimeout(resolve, 250));
-    }
 }
 
 async function stop(child: ChildProcess) {
@@ -70,11 +57,19 @@ test(
                 ),
                 DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
             },
-            stdio: 'ignore',
+            stdio: ['ignore', 'pipe', 'pipe'],
         });
+        let logs = '';
+        for (const stream of [child.stdout, child.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         let browser;
         try {
-            await waitFor(base, '/demo', child);
+            await waitForServer(`${base}/demo`, child, {
+                logs: () => logs,
+                timeout: 150_000,
+            });
             browser = await chromium.launch();
             const page = await browser.newPage();
             await page.route('**/*', (route) =>
@@ -239,11 +234,20 @@ test(
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                     DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
                 },
-                stdio: 'ignore',
+                stdio: ['ignore', 'pipe', 'pipe'],
             },
         );
+        let logs = '';
+        for (const stream of [child.stdout, child.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         try {
-            assert.equal(await waitFor(base, '/gallery', child), 404);
+            const response = await waitForServer(`${base}/gallery`, child, {
+                logs: () => logs,
+                ready: () => true,
+            });
+            assert.equal(response.status, 404);
         } finally {
             await stop(child);
         }

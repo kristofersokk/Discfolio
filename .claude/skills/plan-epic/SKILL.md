@@ -9,7 +9,7 @@ and follow them rather than calling the Skill tool. They live in the installed
 plugin at
 `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/<version>/skills/engineering/<name>/SKILL.md`;
 use the highest installed version. Where a skill and the project docs differ,
-the project docs win: [conventions](../../../docs/conventions.md) (above all [workflow](../../../docs/conventions/workflow.md)) and the
+the project docs win: [conventions](../../../docs/conventions.md) (above all [planner](../../../docs/conventions/planner.md)) and the
 [issue tracker workflow](../../../docs/agents/issue-tracker.md).
 
 ## Steps

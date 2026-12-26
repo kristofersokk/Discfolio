@@ -10,7 +10,7 @@ and tickets. That skill is user-invoked only, so read its file and follow it
 rather than calling the Skill tool:
 `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/<version>/skills/engineering/implement-spec/SKILL.md`
 (highest installed version). Where it and the project docs differ, the project
-docs win: [workflow](../../../docs/conventions/workflow.md) and the
+docs win: [coordinator](../../../docs/conventions/coordinator.md) and the
 [issue tracker workflow](../../../docs/agents/issue-tracker.md). Read both
 before step 1.
 
@@ -22,7 +22,7 @@ before step 1.
 
 An epic is **ready** when it is `ready-for-agent` and every blocker is
 `resolved`. Ready epics run at the same time, as
-[Several epics at a time](../../../docs/conventions/workflow.md#several-epics-at-a-time)
+[Several epics at a time](../../../docs/conventions/coordinator.md#several-epics-at-a-time)
 describes, unless the user says otherwise.
 
 ## Steps
@@ -33,7 +33,11 @@ describes, unless the user says otherwise.
    unable to run.
 2. **Claim** each epic as it starts, and commit the claim to `main` before
    making its integration branch, so that no other session starts it.
-3. **Implement** each epic with `implement-spec`. Visual design changes go
+3. **Implement** each epic with `implement-spec`. Tell each subagent to read
+   its role's file first: [implementer](../../../docs/conventions/implementer.md)
+   for a ticket, a review fix or a prototype, and
+   [reviewer](../../../docs/conventions/reviewer.md) for the epic's review.
+   Leave out of the prompt what that file says. Visual design changes go
    through rounds with the user: implementer subagents build the candidates,
    and you show them and pass the feedback back. Done when every ticket is
    `resolved` and the epic's review findings are fixed or recorded.

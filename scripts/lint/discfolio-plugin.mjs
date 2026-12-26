@@ -132,7 +132,221 @@ const noRawButtons = {
     },
 };
 
+const TIMED_WAITS = 'discfolio/no-timed-waits';
+const TIMED_WAIT_MESSAGE =
+    'A timed wait hides a race. Wait for the state the test needs, or hold the response with a promise. If it proves that nothing more happens, disable this rule with a reason: `-- <reason>`.';
+const TIMER_PROMISES = /^(?:node:)?timers\/promises$/;
+// What `node:timers/promises` exports that waits for a time.
+const TIMER_EXPORTS = new Set(['setTimeout', 'setInterval', 'scheduler']);
+
+function memberName(node) {
+    if (node.type !== 'MemberExpression') return undefined;
+    return node.computed ? node.property.value : node.property.name;
+}
+
+// Wrappers that keep the value of their `expression`.
+const TYPE_WRAPPERS = new Set([
+    'TSAsExpression',
+    'TSSatisfiesExpression',
+    'TSTypeAssertion',
+    'TSNonNullExpression',
+    'ParenthesizedExpression',
+    'ChainExpression',
+]);
+
+// The object of an `x.unref()` call, which still waits when awaited.
+function unrefObject(node) {
+    return node?.type === 'CallExpression' &&
+        memberName(node.callee) === 'unref'
+        ? node.callee.object
+        : undefined;
+}
+
+// The expression inside `void`, a type assertion or `.unref()`.
+function unwrapped(node) {
+    if (!node) return undefined;
+    if (TYPE_WRAPPERS.has(node.type)) return unwrapped(node.expression);
+    if (node.type === 'UnaryExpression' && node.operator === 'void')
+        return unwrapped(node.argument);
+    const object = unrefObject(node);
+    return object ? unwrapped(object) : node;
+}
+
+// The timer of `const t = setTimeout(...); t.unref();`, if that is all there is.
+function unrefedTimer(statements) {
+    const [declaration, statement] = statements;
+    if (
+        statements.length !== 2 ||
+        declaration.type !== 'VariableDeclaration' ||
+        declaration.declarations.length !== 1 ||
+        statement.type !== 'ExpressionStatement'
+    )
+        return undefined;
+    const [{ id, init }] = declaration.declarations;
+    const object = unrefObject(statement.expression);
+    return id.type === 'Identifier' &&
+        object?.type === 'Identifier' &&
+        object.name === id.name
+        ? (init ?? undefined)
+        : undefined;
+}
+
+// Whether a promise is one of those in `Promise.race([...])`, where a wait is
+// the time limit of the others.
+function isInRace(node) {
+    let element = node;
+    while (TYPE_WRAPPERS.has(element.parent?.type)) element = element.parent;
+    const array = element.parent;
+    const call = array?.parent;
+    return (
+        array?.type === 'ArrayExpression' &&
+        call?.type === 'CallExpression' &&
+        call.arguments[0] === array &&
+        memberName(call.callee) === 'race' &&
+        call.callee.object.name === 'Promise'
+    );
+}
+
+// The only expression a function evaluates, or undefined when it does more.
+function onlyExpression(fn) {
+    if (fn.body.type !== 'BlockStatement') return fn.body;
+    if (fn.body.body.length !== 1) return unrefedTimer(fn.body.body);
+    const [statement] = fn.body.body;
+    if (statement.type === 'ExpressionStatement') return statement.expression;
+    if (statement.type === 'ReturnStatement')
+        return statement.argument ?? undefined;
+    return undefined;
+}
+
+function isFunction(node) {
+    return (
+        node?.type === 'ArrowFunctionExpression' ||
+        node?.type === 'FunctionExpression'
+    );
+}
+
+// Whether a promise's executor only resolves it from a `setTimeout`.
+function onlyWaits(executor) {
+    if (!isFunction(executor)) return false;
+    const [resolve] = executor.params;
+    const timer = unwrapped(onlyExpression(executor));
+    if (resolve?.type !== 'Identifier' || timer?.type !== 'CallExpression')
+        return false;
+    const { callee } = timer;
+    if ((callee.name ?? memberName(callee)) !== 'setTimeout') return false;
+    const callback = unwrapped(timer.arguments[0]);
+    const isResolve = (node) =>
+        node?.type === 'Identifier' && node.name === resolve.name;
+    if (isResolve(callback)) return true;
+    if (!isFunction(callback)) return false;
+    const call = unwrapped(onlyExpression(callback));
+    return call?.type === 'CallExpression' && isResolve(call.callee);
+}
+
+const noTimedWaits = {
+    meta: {
+        type: 'problem',
+        docs: {
+            description:
+                'Forbid waiting for a fixed time: `waitForTimeout`, a promise that only waits on `setTimeout`, and `node:timers/promises`.',
+        },
+        schema: [],
+    },
+    create(context) {
+        const report = (node) =>
+            context.report({ node, message: TIMED_WAIT_MESSAGE });
+        // Local names of the timers, and of the module as a whole.
+        const timers = new Set();
+        const modules = new Set();
+        return {
+            ImportDeclaration(node) {
+                if (!TIMER_PROMISES.test(node.source.value)) return;
+                for (const { type, imported, local } of node.specifiers) {
+                    if (type !== 'ImportSpecifier') modules.add(local.name);
+                    else if (TIMER_EXPORTS.has(imported.name ?? imported.value))
+                        timers.add(local.name);
+                }
+            },
+            ImportExpression(node) {
+                if (TIMER_PROMISES.test(node.source.value)) report(node);
+            },
+            CallExpression(node) {
+                const { callee } = node;
+                const root =
+                    callee.type === 'MemberExpression' ? callee.object : callee;
+                const waits =
+                    memberName(callee) === 'waitForTimeout' ||
+                    timers.has(root.name) ||
+                    (modules.has(root.name) &&
+                        TIMER_EXPORTS.has(memberName(callee))) ||
+                    // `timers.scheduler.wait()`
+                    (modules.has(root.object?.name) &&
+                        TIMER_EXPORTS.has(memberName(root)));
+                if (waits && !isInRace(node)) report(callee);
+            },
+            NewExpression(node) {
+                if (
+                    node.callee.name === 'Promise' &&
+                    onlyWaits(node.arguments[0]) &&
+                    !isInRace(node)
+                )
+                    report(node);
+            },
+        };
+    },
+};
+
+// A rule of its own, because a comment that disables `no-timed-waits` would
+// also hide that rule's own complaint about the comment.
+const explainedTimedWaits = {
+    meta: {
+        type: 'problem',
+        docs: {
+            description:
+                'Require a reason on a comment that disables `discfolio/no-timed-waits`.',
+        },
+        schema: [],
+    },
+    create(context) {
+        return {
+            Program() {
+                for (const comment of context.sourceCode.getAllComments()) {
+                    const disable =
+                        /^\s*(?:oxlint|eslint)-disable(-next-line|-line)?(?![\w-])(.*)$/su.exec(
+                            comment.value,
+                        );
+                    if (!disable) continue;
+                    const [names, ...reason] =
+                        disable[2].split(/(?:^|\s)--(?:\s|$)/u);
+                    const rules = names.split(/[\s,]+/u).filter(Boolean);
+                    if (rules.length > 0 && !rules.includes(TIMED_WAITS))
+                        continue;
+                    if (reason.join('').trim()) continue;
+                    // Without rule names, a comment hides every problem from
+                    // its own line on, so report that one at the file's
+                    // start. Only such a comment on the first line escapes.
+                    const hidden =
+                        rules.length === 0 && disable[1] !== '-next-line';
+                    context.report({
+                        loc: hidden
+                            ? {
+                                  start: { line: 1, column: 0 },
+                                  end: { line: 1, column: 0 },
+                              }
+                            : comment.loc,
+                        message: `Say why the timed wait is needed: \`// oxlint-disable-next-line ${TIMED_WAITS} -- <reason>\`.`,
+                    });
+                }
+            },
+        };
+    },
+};
+
 export default {
     meta: { name: 'discfolio' },
-    rules: { 'no-raw-buttons': noRawButtons },
+    rules: {
+        'no-raw-buttons': noRawButtons,
+        'no-timed-waits': noTimedWaits,
+        'explained-timed-waits': explainedTimedWaits,
+    },
 };

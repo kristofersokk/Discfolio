@@ -3,7 +3,7 @@
 ## Decisions-so-far
 
 - The [spec](./spec.md) defines the scope.
-- The tickets are independent and can run in any order. 01, 02, 04 and 05 each edit a different paragraph of the workflow conventions.
+- The tickets are independent and can run in any order. 01, 02, 04 and 05 each edit a different paragraph of the conventions.
 - 06 took over 26/07 on 2026-12-26, from the retro of epics 29 and 30.
 
 ## Issue order

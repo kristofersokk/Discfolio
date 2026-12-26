@@ -2,10 +2,10 @@
 
 **Type:** implementation
 
-**What to build:** Implementers leave nothing running when they report. The workflow rule that implementers stop every process they start (demo, dev server) before reporting also names background commands. See the [spec](../spec.md).
+**What to build:** Implementers leave nothing running when they report. The step in the [implementer conventions](../../../conventions/implementer.md#building-a-ticket) to stop every process started (demo, dev server) before reporting also names background commands. See the [spec](../spec.md).
 
 **Blocked by:** None
 
 **Status:** ready-for-agent
 
-- [ ] Workflow's rule names processes and background commands.
+- [ ] The implementer's step names processes and background commands.

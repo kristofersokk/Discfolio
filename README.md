@@ -20,5 +20,5 @@ collection data available offline and is distributed through Docker Hub.
 - [Roadmap](docs/roadmap.md): prototype priorities and open questions.
 - [Glossary](docs/glossary.md): agreed domain terminology.
 - [Architecture](docs/architecture.md): the current system.
-- [Development conventions](docs/conventions.md): always-on rules, then workflow,
+- [Development conventions](docs/conventions.md): always-on rules, then a file per agent role,
   code, and UI parts, each read before that kind of work.

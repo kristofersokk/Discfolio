@@ -10,7 +10,7 @@ unset $(git rev-parse --local-env-vars)
 # npm writes this file when an install finishes. Without the check, a worktree
 # inside the main folder would borrow the main folder's node_modules.
 if [ ! -f node_modules/.package-lock.json ]; then
-    echo "Commit refused: dependencies are not installed here. Run npm ci, then commit again." >&2
+    echo "Commit refused: dependencies are not installed here. Run npm ci, then git commit." >&2
     exit 1
 fi
 

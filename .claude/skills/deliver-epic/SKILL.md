@@ -7,7 +7,7 @@ disable-model-invocation: true
 Chains `/plan-epic` and `/implement-epic`. Both are user-invoked only, so read
 their files beside this skill and follow them rather than calling the Skill
 tool. Where a skill and the project docs differ, the
-project docs win: [conventions](../../../docs/conventions.md) (above all [workflow](../../../docs/conventions/workflow.md)) and the
+project docs win: [conventions](../../../docs/conventions.md) (above all [planner](../../../docs/conventions/planner.md) and [coordinator](../../../docs/conventions/coordinator.md)) and the
 [issue tracker workflow](../../../docs/agents/issue-tracker.md).
 
 ## Steps

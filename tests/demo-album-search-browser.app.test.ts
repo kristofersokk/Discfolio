@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { waitForServer } from './support/wait-for-server.ts';
 
 test(
     'searching the demo for a seeded Album artist lists their Album',
@@ -46,18 +47,7 @@ test(
         });
         let browser;
         try {
-            const deadline = Date.now() + 90_000;
-            while (true) {
-                if (child.exitCode !== null) throw new Error(logs);
-                const ready = await fetch(`${base}/demo`).then(
-                    (response) => response.ok,
-                    () => false,
-                );
-                if (ready) break;
-                if (Date.now() > deadline)
-                    throw new Error(`Demo did not start: ${logs}`);
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
+            await waitForServer(`${base}/demo`, child, { logs: () => logs });
             browser = await chromium.launch();
             const page = await browser.newPage();
             await page.route('**/*', (route) =>

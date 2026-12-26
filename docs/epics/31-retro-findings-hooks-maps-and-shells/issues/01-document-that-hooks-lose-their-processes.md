@@ -2,11 +2,11 @@
 
 **Type:** implementation
 
-**What to build:** An agent writing a hook learns that Claude Code kills every process the hook started when it exits, and how to start one that must outlive it. The Agent shells section of the development docs gains the paragraph, pointing to how `scripts/attention-signal.mjs` starts its window through WMI (25/10). The reviewer rules in the workflow conventions gain: a hook that starts a process is tried once in a real session, and the trial is recorded in the ticket's answer. See the [spec](../spec.md).
+**What to build:** An agent writing a hook learns that Claude Code kills every process the hook started when it exits, and how to start one that must outlive it. The Agent shells section of the development docs gains the paragraph, pointing to how `scripts/attention-signal.mjs` starts its window through WMI (25/10). The [reviewer conventions](../../../conventions/reviewer.md) gain: a hook that starts a process is tried once in a real session, and the trial is recorded in the ticket's answer. See the [spec](../spec.md).
 
 **Blocked by:** None
 
 **Status:** ready-for-agent
 
 - [ ] The development docs say a hook's processes die with it, including detached ones, and point to the WMI launch.
-- [ ] The workflow's reviewer rules ask for a real-session trial of any hook that starts a process.
+- [ ] The reviewer conventions ask for a real-session trial of any hook that starts a process.

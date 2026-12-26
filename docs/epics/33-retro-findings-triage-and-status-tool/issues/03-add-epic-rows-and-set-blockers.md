@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**What to build:** `npm run status -- --add-epic NN --after MM [--blocked-by AA,BB]` adds a new epic's row to the epic map right after epic MM, with its title from the spec, the given blockers and the spec's status. `npm run status -- NN --blocked-by AA,BB` (or `none`) sets an existing epic's blockers. Neither changes any other epic's blockers: an epic is not always blocked by the one above it, so the agent sets each blocker itself. The issue tracker workflow and Workflow's "add a row when an epic is created" point to the commands. See the [spec](../spec.md).
+**What to build:** `npm run status -- --add-epic NN --after MM [--blocked-by AA,BB]` adds a new epic's row to the epic map right after epic MM, with its title from the spec, the given blockers and the spec's status. `npm run status -- NN --blocked-by AA,BB` (or `none`) sets an existing epic's blockers. Neither changes any other epic's blockers: an epic is not always blocked by the one above it, so the agent sets each blocker itself. The issue tracker workflow's "add a row when an epic is created" points to the commands. See the [spec](../spec.md).
 
 **Blocked by:** 02
 

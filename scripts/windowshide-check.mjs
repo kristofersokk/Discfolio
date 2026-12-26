@@ -1,5 +1,5 @@
 // Fails when a child-process call in scripts/ or tests/ lacks
-// `windowsHide: true`, which docs/conventions/workflow.md requires so that no console
+// `windowsHide: true`, which docs/conventions/code.md requires so that no console
 // windows open on Windows. Usage: npm run windowshide:check
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

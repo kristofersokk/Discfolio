@@ -17,6 +17,9 @@ import { register } from 'tsx/esm/api';
 import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
+import { heldRequests } from './support/held-requests.ts';
+import { readUntil } from './support/read-until.ts';
+import { waitForServer } from './support/wait-for-server.ts';
 
 register();
 const { Skeleton } = await import('@/components/atoms/skeleton');
@@ -78,32 +81,6 @@ async function freePort(): Promise<number> {
     return port;
 }
 
-async function waitForApp(
-    url: string,
-    child: ChildProcess,
-    logs: () => string,
-) {
-    const deadline = Date.now() + 90_000;
-    while (Date.now() < deadline) {
-        if (child.exitCode !== null)
-            throw new Error(`Test application exited:\n${logs()}`);
-        let response: Response | undefined;
-        try {
-            response = await fetch(url);
-        } catch {
-            // The isolated server may still be starting.
-        }
-        if (response?.ok) return;
-        if (response && response.status >= 500) {
-            throw new Error(
-                `Test application returned ${response.status}:\n${logs()}`,
-            );
-        }
-        await new Promise((resolveWait) => setTimeout(resolveWait, 250));
-    }
-    throw new Error(`Test application did not become ready:\n${logs()}`);
-}
-
 async function stopApp(child: ChildProcess, logs: () => string) {
     if (child.exitCode !== null || child.signalCode !== null)
         throw new Error(`Test application already exited:\n${logs()}`);
@@ -150,19 +127,19 @@ async function visible(
  * the element or its source after it first appears.
  */
 async function imageLoads(image: Locator, timeout = 10_000): Promise<boolean> {
-    const deadline = Date.now() + timeout;
-    for (;;) {
-        const loaded = await image
-            .evaluate(
-                (element: HTMLImageElement) =>
-                    element.complete && element.naturalWidth > 0,
-                undefined,
-                { timeout: 1_000 },
-            )
-            .catch(() => false);
-        if (loaded || Date.now() >= deadline) return loaded;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    return readUntil(
+        () =>
+            image
+                .evaluate(
+                    (element: HTMLImageElement) =>
+                        element.complete && element.naturalWidth > 0,
+                    undefined,
+                    { timeout: 1_000 },
+                )
+                .catch(() => false),
+        (loaded) => loaded,
+        timeout,
+    );
 }
 
 /**
@@ -299,7 +276,7 @@ test(
             child.stderr?.on('data', (chunk: Buffer) => {
                 logs += chunk.toString();
             });
-            await waitForApp(base, child, () => logs);
+            await waitForServer(base, child, { logs: () => logs });
             browser = await chromium.launch();
             const page = await browser.newPage({
                 viewport: { width: 1280, height: 900 },
@@ -1708,7 +1685,7 @@ test(
             };
             child = startApp();
             attachLogs(child);
-            await waitForApp(base, child, () => logs);
+            await waitForServer(base, child, { logs: () => logs });
             const health = await fetch(`${base}/api/health`);
             assert.equal(health.status, 200);
             assert.ok(
@@ -2256,19 +2233,7 @@ test(
                 'search results show skeleton rows while searching, loading more and refreshing',
                 async () => {
                     await page.goto(`${base}/search`);
-                    const gates: (() => void)[] = [];
-                    const hold = () =>
-                        new Promise<void>((resolve) => gates.push(resolve));
-                    const release = async () => {
-                        await expectGate();
-                        gates.shift()?.();
-                    };
-                    const expectGate = async () => {
-                        for (let tries = 0; !gates.length; tries++) {
-                            if (tries > 100) throw new Error('No held request');
-                            await page.waitForTimeout(50);
-                        }
-                    };
+                    const searches = heldRequests();
                     let artistRefreshed = false;
                     await page.route(
                         '**/api/artists/search?*',
@@ -2277,7 +2242,7 @@ test(
                                 .searchParams;
                             if (parameters.get('q') !== 'skeleton')
                                 return route.continue();
-                            await hold();
+                            await searches.hold();
                             const offset = parameters.get('offset');
                             if (parameters.get('refresh') === '1')
                                 artistRefreshed = true;
@@ -2339,7 +2304,7 @@ test(
                     const input = page.getByLabel('Artist or album');
                     await input.fill('skeleton');
                     await input.press('Enter');
-                    await expectGate();
+                    await searches.held();
                     assert.equal(
                         await artists.getAttribute('aria-busy'),
                         'true',
@@ -2353,7 +2318,7 @@ test(
                         true,
                     );
 
-                    await release();
+                    searches.releaseNext();
                     await artists
                         .getByText('Skeleton artist 1', { exact: true })
                         .waitFor();
@@ -2383,7 +2348,7 @@ test(
                     await artists
                         .getByRole('button', { name: 'Load more artists' })
                         .click();
-                    await expectGate();
+                    await searches.held();
                     assert.equal(
                         await artists.getAttribute('aria-busy'),
                         'true',
@@ -2392,7 +2357,7 @@ test(
                         .getByText('Skeleton artist 1', { exact: true })
                         .waitFor();
                     assert.ok((await skeletons(artists).count()) > 0);
-                    await release();
+                    searches.releaseNext();
                     await artists
                         .getByText('Skeleton artist 2', { exact: true })
                         .waitFor();
@@ -2401,7 +2366,7 @@ test(
                     await artists
                         .getByRole('button', { name: 'Refresh artist results' })
                         .click();
-                    await expectGate();
+                    await searches.held();
                     assert.ok((await skeletons(artists).count()) > 0);
                     await artists
                         .getByText('Skeleton artist 2', { exact: true })
@@ -2412,7 +2377,7 @@ test(
                         ),
                         true,
                     );
-                    await release();
+                    searches.releaseNext();
                     await artists.getByText('1 artist found.').waitFor();
                     assert.equal(artistRefreshed, true);
                     assert.equal(await skeletons(artists).count(), 0);
@@ -2531,6 +2496,7 @@ test(
                     );
                     await searchesDone(page);
                     const requestCount = requests.length;
+                    // oxlint-disable-next-line discfolio/no-timed-waits -- longer than the search debounce, to prove that no second search follows
                     await page.waitForTimeout(1200);
                     assert.equal(requests.length, requestCount);
                     await page
@@ -2910,7 +2876,7 @@ test(
                     await stopApp(child!, () => logs);
                     child = startApp();
                     attachLogs(child);
-                    await waitForApp(base, child, () => logs);
+                    await waitForServer(base, child, { logs: () => logs });
                     failures = 50;
                     failureStatus = 500;
                     await page.goto(base);
@@ -3102,7 +3068,7 @@ test(
                     await stopApp(child!, () => logs);
                     child = startApp();
                     attachLogs(child);
-                    await waitForApp(base, child, () => logs);
+                    await waitForServer(base, child, { logs: () => logs });
                     failures = 50;
                     await page.goto(`${base}/wishlist`);
                     await page.getByRole('link', { name: /Kid A/u }).click();
@@ -4045,7 +4011,7 @@ test(
                     await stopApp(child!, () => logs);
                     child = startApp();
                     attachLogs(child);
-                    await waitForApp(base, child, () => logs);
+                    await waitForServer(base, child, { logs: () => logs });
                     artworkOffline = true;
                     await page.goto(base + '/wishlist');
                     await page

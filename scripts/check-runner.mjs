@@ -1,8 +1,10 @@
 // Decides which checks run and in what order for scripts/check.mjs. Each level
-// (quick, normal, full) has its checks. The fast checks run first; when one
-// fails, the slow checks are skipped.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// (quick, full) has its checks. The fast checks run first; when one
+// fails, the slow checks are skipped. A failed check's log is cut to a short
+// extract.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 export const fastChecks = [
     'status:check',
@@ -13,28 +15,29 @@ export const fastChecks = [
     'apptest:check',
 ];
 
-// The checks of each level, quick being part of normal and normal of full. The
-// full level's `test` runs what `test:normal` does and the app tests besides.
+// The checks of each level, quick being part of full.
 const levels = {
     quick: fastChecks,
-    normal: [...fastChecks, 'test:normal', 'build', 'test:standalone'],
     full: [...fastChecks, 'test', 'build', 'test:standalone'],
 };
-const NORMAL_LIMIT_SECONDS = 5 * 60;
+const FULL_LIMIT_SECONDS = 5 * 60;
+const MOST_LINES = 20;
+const LONGEST_LINE = 200;
+const INDENT = '    ';
 
 /** @param {keyof typeof levels} level */
 export function levelChecks(level) {
     return [...levels[level]];
 }
 
-// The warning for a normal run that took too long, if it did.
+// The warning for a full run that took too long, if it did.
 /**
  * @param {keyof typeof levels} level
  * @param {number} seconds
  */
 export function slowWarning(level, seconds) {
-    if (level !== 'normal' || seconds <= NORMAL_LIMIT_SECONDS) return undefined;
-    return `warn  The normal check took ${Math.round(seconds)}s, over 5 minutes. A likely cause is an app test whose name does not end in .app.test.ts.`;
+    if (level !== 'full' || seconds <= FULL_LIMIT_SECONDS) return undefined;
+    return `warn  The full check took ${Math.round(seconds)}s, over 5 minutes. Look for slow test files in .scratch/check-logs/test-timings.json.`;
 }
 
 // The order to run in: the fast checks first, the rest after. Named checks
@@ -76,6 +79,87 @@ export async function runChecks(allChecks, requested, run) {
         if (code !== 0 && fastChecks.includes(name)) fastFailed = true;
     }
     return results;
+}
+
+// The lines of a failed test run worth reading, the failing tests' names first,
+// so that the line limit does not hide them.
+/** @param {string[]} lines */
+function testFailures(lines) {
+    const summary = lines.findIndex((line) =>
+        line.startsWith('✖ failing tests:'),
+    );
+    const isName = (/** @type {string} */ line) =>
+        summary >= 0 ? line.startsWith('✖ ') : /^\s*(?:✖|not ok) /u.test(line);
+    // A run cut short has no summary of its failing tests.
+    const found =
+        summary >= 0
+            ? lines.slice(summary + 1)
+            : lines.filter((line) => isName(line) || /Error/u.test(line));
+    const ordered = [
+        ...found.filter(isName),
+        ...found.filter((line) => !isName(line)),
+    ];
+    if (summary >= 0) return [lines[summary] ?? '', ...ordered];
+    return ordered.length > 0 ? ordered : lines;
+}
+
+const BUILD_ERROR = /^[\s⨯]*(?:Failed to |\w*Error\b)|\berror TS\d+:/u;
+const BUILD_WARNINGS = /^\s*Turbopack build encountered \d+ warnings?:/u;
+const TEST_BUILD_FAILED = 'Error: The test build failed:';
+
+// The lines of a failed `next build` from its first error on. Its banner and its
+// warnings, which may stand before or after the error, are left out.
+/** @param {string[]} lines */
+function buildErrors(lines) {
+    let inError = false;
+    const errors = lines.filter((line) => {
+        if (BUILD_ERROR.test(line)) inError = true;
+        else if (BUILD_WARNINGS.test(line)) inError = false;
+        return inError;
+    });
+    return errors.length > 0 ? errors : lines;
+}
+
+// The lines that explain a check's failure. When the test build fails, no test
+// runs, and the build's output explains it.
+/**
+ * @param {string} name
+ * @param {string[]} lines
+ */
+function relevantLines(name, lines) {
+    if (name === 'build') return buildErrors(lines);
+    if (name !== 'test') return lines;
+    const testBuild = lines.indexOf(TEST_BUILD_FAILED);
+    return testBuild >= 0
+        ? buildErrors(lines.slice(testBuild + 1))
+        : testFailures(lines);
+}
+
+// The extract printed for a failed check, indented: the start of the lines that
+// explain it, each cut to length, then how many of the log's lines were left
+// out. The log itself keeps everything.
+/**
+ * @param {string} name
+ * @param {string} logPath
+ */
+export function failureExtract(name, logPath) {
+    const lines = stripVTControlCharacters(readFileSync(logPath, 'utf8'))
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== '');
+    const shown = relevantLines(name, lines)
+        .slice(0, MOST_LINES)
+        .map((line) => {
+            const indented = `${INDENT}${line}`;
+            return indented.length > LONGEST_LINE
+                ? `${indented.slice(0, LONGEST_LINE - 1)}…`
+                : indented;
+        });
+    const leftOut = lines.length - shown.length;
+    if (leftOut > 0)
+        shown.push(
+            `${INDENT}… ${leftOut} more ${leftOut === 1 ? 'line' : 'lines'} in ${logPath}`,
+        );
+    return shown.join('\n');
 }
 
 // Writes each check's result and seconds as JSON, replacing the previous file.

@@ -1,8 +1,9 @@
 // Fails when a test file that starts a browser, the app, a demo or a build does
 // not end in .app.test.ts, and when one that does starts none of them, so that
-// the name says which tests are slow (docs/epics/28-check-levels/spec.md).
-// Also fails on a file that `npm test` runs but the normal level does not, and
-// on a tracked file outside tests/ that `npm test` runs as a test.
+// the name says which tests are slow and need the test build
+// (docs/epics/28-check-levels/spec.md). Also fails on a file under tests/ that
+// `npm test` runs but whose name does not end in .test.ts, and on a tracked file
+// outside tests/ that `npm test` runs as a test.
 // Usage: npm run apptest:check
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -107,11 +108,11 @@ function withHelpers(path, files, seen = new Set()) {
 export function findMisnamedAppTests(files) {
     const problems = [];
     for (const path of files.keys()) {
-        // The normal level runs only *.test.ts.
+        // Every test file is named *.test.ts, so its name shows its kind.
         if (!path.endsWith('.test.ts')) {
             if (runByNode(path))
                 problems.push(
-                    `${path}: npm test runs it but the normal level does not, since it does not end in .test.ts`,
+                    `${path}: npm test runs it as a test, but its name does not end in .test.ts`,
                 );
             continue;
         }

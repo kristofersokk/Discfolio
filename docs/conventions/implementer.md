@@ -1,0 +1,93 @@
+# Conventions: implementer
+
+Read before building a ticket, a review fix or a prototype. With
+[Always](always.md) and the ticket's own links, this file is all you need to
+finish a ticket. Read two more when the work touches their subject:
+
+- [Code](code.md), before writing or changing code, tests, migrations or
+  MusicBrainz calls;
+- [UI](ui.md), before UI or design work. A prototype follows its design
+  rounds, where the tests and checks below are skipped.
+
+## Building a ticket
+
+A review fix follows the same steps without claiming (2) and resolving (7), and
+its commit subjects start with the epic alone, `NN: `.
+
+1. **Confirm the base.** Your branch starts at the tip of the integration
+   branch you were given; reset it there if it does not and has no work of
+   its own. Work only in the given worktree and use absolute paths in every
+   command and edit. The main folder and its branch stay as they are.
+2. **Install and claim.** Run `npm ci --silent`, then
+   `npm run status -- NN/MM claimed`.
+3. **Build test-first** with the `mattpocock-skills:tdd` skill, until every
+   acceptance criterion is met. Run only the test files being changed, with
+   the quick check.
+4. **Record what is out of scope.** An issue, recommendation or technical debt
+   you find becomes a separate issue instead of a fix in this ticket: the next
+   number in the epic's `issues/` folder, with `Status: needs-triage` and a row
+   in the epic's `map.md`.
+5. **Commit**, with the subject [Always](always.md) asks for.
+6. **Merge the integration branch** tip into your branch, then run the full
+   check once. Fix every failure, including one that was there before you.
+7. **Resolve.** Tick the acceptance criteria that are met, append an
+   `## Answer` to the ticket, add a line that points to it under
+   Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
+8. **Leave nothing behind.** Stop every process you started (demo, dev server),
+   and leave no uncommitted file. The coordinator merges your branch into the
+   integration branch and removes the worktree. Delete files as
+   [Agent shells](../development.md#agent-shells) says.
+9. **Report briefly**: the commits, the result of the full check, decisions the
+   ticket did not settle, the issues you recorded, and what you did not verify.
+
+## Check levels
+
+The full level includes the quick one.
+
+| Level | Command               | Runs                                                                | When                                                                                                                                                                                   |
+| ----- | --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                                                                                           |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                       | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+
+- Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
+  and `.githooks/pre-merge-commit` for a merge without conflicts) run
+  `npm run check:quick` on the whole working tree, not only the staged files,
+  and refuse the commit when it fails, or when dependencies are not installed.
+  Rebases, cherry-picks and fast-forwards do not run it. `npm ci` sets the
+  hooks up through `core.hooksPath`, which every worktree shares; a checkout
+  without the folder has no hooks. Do not skip them with `--no-verify`.
+- A refused merge stays in progress: fix the problem, `git add` the fix and run
+  `git commit` to finish it, or `git merge --abort` to drop it.
+- App tests are defined in [Testing](code.md#testing).
+- The full check may run in the foreground or the background; see
+  [Always](always.md).
+- Fast-forwarding a branch to a checked commit needs no rerun. For merging a
+  moved `main`, see
+  [Several epics at a time](coordinator.md#several-epics-at-a-time). Do not
+  repeat passing runs for extra stability unless diagnosing a flaky test. After a small fix to
+  a failing test, rerun only that test file, then the level that failed once.
+- A failing fast check skips the slower ones. `npm run check -- lint test`
+  runs only the named checks.
+- Each check's output goes to `.scratch/check-logs/`. A run prints one line per
+  check, and for a failure a short extract of the lines that explain it, with
+  the failing tests' names first. Open a log only when the extract is not
+  enough, and never read a passing check's log.
+- For timings, read the two JSON files in `.scratch/check-logs/`, not the logs
+  or their modification times. `summary.json` has each check's exit code and
+  seconds from the last check run at any level. `test-timings.json` has each
+  test file's seconds, slowest first, from the last test run; a run of
+  only some test files replaces it with just those.
+- The slowest test file sets the time of a full check, since test files run
+  [several at a time](../development.md#checks-and-production-runs). When a
+  test fails only sometimes, look for a fixed wait in it, or for work left over
+  from an earlier step, instead of lowering `DISCFOLIO_TEST_CONCURRENCY`.
+- The full check warns when it takes longer than 5 minutes. Look in
+  `test-timings.json` for a slow file.
+
+## Dependencies
+
+- Use the Node.js version specified by `package.json` and `.nvmrc`, and npm.
+  Install from the committed lockfile with `npm ci`; commit lockfile changes
+  when changing dependencies.
+- Add dependencies only when they solve a real need; prefer existing platform
+  and project tools where practical.

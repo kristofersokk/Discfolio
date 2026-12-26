@@ -92,6 +92,16 @@ test('isMainFolder tells a main folder from a worktree in a real repository', ()
         assert.equal(isMainFolder(main), true);
         assert.equal(isMainFolder(worktree), false);
         assert.equal(isMainFolder(root), false);
+        const gitDir = join(main, '.git').replaceAll('\\', '/');
+        assert.equal(
+            checkCommand(`GIT_DIR=${gitDir} git switch x`, worktree).blocked,
+            true,
+        );
+        assert.equal(
+            checkCommand(`GIT_DIR=${gitDir}/worktrees/wt git switch x`, root)
+                .blocked,
+            false,
+        );
         assert.equal(checkCommand('git checkout other', main).blocked, true);
         for (const restore of ['git checkout a.txt', 'git checkout .'])
             assert.equal(checkCommand(restore, main).blocked, false, restore);
@@ -187,4 +197,179 @@ test('allows file restores that can be told apart without --', () => {
         assert.equal(guard(command).blocked, true, command);
     }
     assert.match(guard('git checkout missing.ts').reason ?? '', /--/);
+});
+
+test('reads past the prefixes and shells that run a branch switch', () => {
+    const guard = (command: string, cwd: string, tool: string) =>
+        checkCommand(command, cwd, mainOnly, () => false, tool).blocked;
+    for (const [tool, commands] of [
+        [
+            'Bash',
+            [
+                'X=1 git switch foo',
+                'X=1 Y="a b" git switch foo',
+                'list[0]+=1 git switch foo',
+                'env X=1 git switch foo',
+                'env -u X -i Y=1 git switch foo',
+                '/usr/bin/env git checkout -b foo',
+                'command git switch foo',
+                'exec -a name git switch foo',
+                'nice -n 5 git switch foo',
+                'nohup git switch foo',
+                'stdbuf -o L git switch foo',
+                'time git switch foo',
+                'timeout -k 5 --foreground 60 git switch foo',
+                'env -- git switch foo',
+                'X=1 timeout 60 env Y=1 git switch foo',
+                '(X=1 git switch foo)',
+                'out=$(git switch foo)',
+                'bash -c "git switch foo"',
+                "sh -lc 'X=1 git switch foo'",
+                'eval "git switch foo"',
+                '/usr/bin/git switch foo',
+            ],
+        ],
+        [
+            'PowerShell',
+            [
+                'env X=1 git switch foo',
+                'command git switch foo',
+                'exec git switch foo',
+                'nice -n 5 git switch foo',
+                'nohup git switch foo',
+                'stdbuf -oL git switch foo',
+                'time git switch foo',
+                'timeout 60 git switch foo',
+                '$env:X = "1"; git switch foo',
+                '$out = git switch foo',
+                '$out=git switch foo',
+                '$out += git switch foo',
+                'pwsh -NoProfile -Command "git switch foo"',
+                'powershell -c git switch foo',
+                'cmd /c git switch foo',
+                '& "C:\\Program Files\\Git\\cmd\\git.exe" switch foo',
+            ],
+        ],
+    ] as const)
+        for (const command of commands) {
+            assert.equal(guard(command, '/repo', tool), true, command);
+            assert.equal(guard(command, '/wt', tool), false, command);
+        }
+    for (const command of [
+        'X=1 git status',
+        'env X=1 git checkout -- a.ts',
+        'X="git switch foo" ls',
+        'echo env git switch foo',
+        'bash scripts/git switch foo',
+        'X=1',
+    ])
+        assert.equal(guard(command, '/repo', 'Bash'), false, command);
+});
+
+test('follows folder changes behind prefixes and in nested shells', () => {
+    for (const command of [
+        'env -C /repo git switch x',
+        'env --chdir=/repo X=1 git switch x',
+        'bash -c "cd /repo && git switch x"',
+        'command cd /repo && git switch x',
+        'eval "cd /repo"; git switch x',
+    ])
+        assert.equal(check(command, '/wt').blocked, true, command);
+    for (const command of [
+        'env -C /wt git switch x',
+        'env --chdir /wt git switch x',
+        'bash -c "cd /wt && git switch x"',
+    ])
+        assert.equal(check(command, '/repo').blocked, false, command);
+    // A nested shell's folder change ends with it, and env's with its command.
+    assert.equal(
+        check('bash -c "cd /repo"; git switch x', '/wt').blocked,
+        false,
+    );
+    assert.equal(check('env -C /repo ls; git switch x', '/wt').blocked, false);
+});
+
+test('reads the folder after the /d of a cmd cd', () => {
+    const guard = (command: string, cwd: string, tool: string) =>
+        checkCommand(command, cwd, mainOnly, () => false, tool).blocked;
+    for (const [tool, flag] of [
+        ['Bash', '//c'],
+        ['PowerShell', '/c'],
+    ] as const)
+        for (const cd of ['cd /d', 'chdir /D', 'cd']) {
+            const into = (folder: string) =>
+                `cmd ${flag} "${cd} ${folder} && git switch x"`;
+            assert.equal(guard(into('/repo'), '/wt', tool), true, cd);
+            assert.equal(guard(into('/wt'), '/repo', tool), false, cd);
+            if (process.platform !== 'win32') continue;
+            assert.equal(guard(into('C:\\repo'), '/wt', tool), true, cd);
+        }
+    // In Git Bash, /d on its own is a drive.
+    assert.equal(check('cd /d && git switch x').blocked, false);
+});
+
+test('reads the options of env, builtin and nested shells', () => {
+    for (const command of [
+        'env -S "git switch x"',
+        'env -S"git switch x"',
+        'env --split-string="git switch x"',
+        'env -iS "X=1 git switch" x',
+        'env -S "-u X git switch x"',
+        'env -iu X git switch x',
+        'env -uX git switch x',
+        'bash -eo pipefail -c "git switch x"',
+        'bash --norc -c "git switch x"',
+        'pwsh -ExecutionPolicy Bypass -c "git switch x"',
+    ]) {
+        assert.equal(check(command).blocked, true, command);
+        assert.equal(check(command, '/wt').blocked, false, command);
+    }
+    for (const command of [
+        'builtin cd /repo && git switch x',
+        'env -iC /repo git switch x',
+        'env -S "-C /repo git switch x"',
+        'pwsh -WorkingDirectory /repo -c "git switch x"',
+        'pwsh -wd /repo -Command "git switch x"',
+    ])
+        assert.equal(check(command, '/wt').blocked, true, command);
+    for (const command of [
+        'builtin cd /wt && git switch x',
+        'pwsh -WorkingDirectory /wt -c "git switch x"',
+        'pwsh -NoProfile -wd /wt -c "git switch x"',
+        // A script's own options.
+        'bash scripts/a.sh -c "git switch x"',
+        'bash -e scripts/a.sh -c "git switch x"',
+        'sh -- scripts/a.sh -c "git switch x"',
+        'pwsh -File scripts/a.ps1 -c "git switch x"',
+    ])
+        assert.equal(check(command, '/repo').blocked, false, command);
+});
+
+test('follows GIT_DIR into the main folder', () => {
+    const guard = (command: string, cwd: string) =>
+        checkCommand(
+            command,
+            cwd,
+            (dir) => mainOnly(dir) || mainOnly(dir.replace(/[\\/]\.git$/, '')),
+            () => false,
+        ).blocked;
+    for (const command of [
+        'GIT_DIR=/repo/.git git switch x',
+        'env GIT_DIR=/repo/.git git switch x',
+        'GIT_DIR=.git git -C /repo switch x',
+        'GIT_DIR=/repo/.git bash -c "git switch x"',
+    ])
+        assert.equal(guard(command, '/wt'), true, command);
+    for (const command of [
+        'GIT_DIR=/repo/.git git status',
+        'GIT_DIR=/repo/.git ls; git switch x',
+        'GIT_DIR=/repo/.git/worktrees/wt git switch x',
+        'GIT_DIR= git switch x',
+    ])
+        assert.equal(guard(command, '/wt'), false, command);
+    // Such a switch would still replace the main folder's files.
+    assert.equal(
+        guard('GIT_DIR=/repo/.git/worktrees/wt git switch x', '/repo'),
+        true,
+    );
 });

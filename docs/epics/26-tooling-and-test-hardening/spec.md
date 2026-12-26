@@ -59,7 +59,7 @@ Fix each gap where it lives:
     - `npm run alerts -- off --all` clears every session.
     - Subagents run in their parent's session, so the coordinator's alerts still cover them.
     - Each `alert-hook.log` line names the session it applies to.
-    - The alert-mode sections of `docs/conventions.md` are rewritten to match (25/09).
+    - The alert-mode parts of `docs/conventions/always.md` and `coordinator.md` are rewritten to match (25/09).
 - 09: A recorder script, wired to the same events and matchers as `.claude/settings.json`, records the inputs for `Notification.permission_prompt`, `PreToolUse.AskUserQuestion` and `SessionStart.clear`. These replace the fixtures in `tests/fixtures/hook-input/` that were taken from the docs. Personal values are scrubbed, any hook the real input breaks is fixed, and the README beside the fixtures is updated. The agent builds the recorder and hands the user a short list of steps to run in an interactive session; this is the only step that needs the user (25/08).
 - 10: `scripts/demo-artwork.mjs` writes each download to a unique temp file (`${path}.${process.pid}.${random}.part`) and deletes stale `.part` files when a run starts. A dated `missing.json` remembers 404s, and each one is retried 7 days after it was last tried (17/05).
 - 11: Demo artwork downloads check `content-length` and stream the body with the app's 5 MiB cap (`MAX_IMAGE_BYTES`), counting anything larger as failed (17/06).

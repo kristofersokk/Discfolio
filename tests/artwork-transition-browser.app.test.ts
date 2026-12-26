@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
+import { waitForServer } from './support/wait-for-server.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
     await page.getByLabel('Album actions').click();
@@ -41,9 +42,14 @@ test(
                     TEMP: directory,
                     TMP: directory,
                 },
-                stdio: 'ignore',
+                stdio: ['ignore', 'pipe', 'pipe'],
             },
         );
+        let logs = '';
+        for (const stream of [app.stdout, app.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         let browser: Browser | undefined;
         try {
             browser = await chromium.launch({
@@ -247,15 +253,8 @@ test(
                         json: { ineligibleIds: [], eligibleIds: [] },
                     }),
             );
-            for (let attempt = 0; ; attempt++) {
-                try {
-                    await page.goto(base);
-                    break;
-                } catch (error) {
-                    if (attempt === 100) throw error;
-                    await new Promise((done) => setTimeout(done, 250));
-                }
-            }
+            await waitForServer(base, app, { logs: () => logs });
+            await page.goto(base);
             const groupedCard = page
                 .locator('.collection-card')
                 .filter({ hasText: 'Album 2' });

@@ -15,6 +15,8 @@ import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
 import { transitionDone } from './support/transition-done.ts';
+import { heldRequests } from './support/held-requests.ts';
+import { waitForServer } from './support/wait-for-server.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artistId = '00000000-0000-0000-0000-000000000090';
@@ -94,6 +96,7 @@ test(
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-artist-'));
         let child: ChildProcess | undefined;
+        let logs = '';
         let failSecondPage = true;
         let omitCreditsOnce = true;
         let catalogOffline = false;
@@ -384,18 +387,15 @@ test(
                         DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${address.port}/artwork/`,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
-                    stdio: 'ignore',
+                    stdio: ['ignore', 'pipe', 'pipe'],
                 },
             );
+            for (const stream of [child.stdout, child.stderr])
+                stream?.on('data', (data: Buffer) => {
+                    logs += data.toString();
+                });
             const base = `http://127.0.0.1:${port}`;
-            for (let attempt = 0; ; attempt++) {
-                if (attempt > 120 || child.exitCode !== null)
-                    throw new Error('Test application failed to start');
-                try {
-                    if ((await fetch(base)).ok) break;
-                } catch {}
-                await new Promise((done) => setTimeout(done, 250));
-            }
+            await waitForServer(base, child, { logs: () => logs });
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();
@@ -1494,16 +1494,7 @@ test(
                     // skeletons while held responses load, announcing its
                     // progress without showing loading text.
                     const loadingArtistId = albumId(95);
-                    const gates: (() => void)[] = [];
-                    const hold = () =>
-                        new Promise<void>((resolve) => gates.push(resolve));
-                    const expectGates = async (count: number) => {
-                        for (let tries = 0; gates.length < count; tries++) {
-                            if (tries > 200)
-                                throw new Error('Requests were not held');
-                            await loading.waitForTimeout(50);
-                        }
-                    };
+                    const pages = heldRequests();
                     const loadingAlbum = (number: number) => ({
                         id: albumId(number),
                         title: `Loading album ${number}`,
@@ -1552,7 +1543,7 @@ test(
                                     'offset',
                                 ),
                             );
-                            await hold();
+                            await pages.hold();
                             if (failNextPage) {
                                 failNextPage = false;
                                 await route.fulfill({
@@ -1605,7 +1596,7 @@ test(
                     await loading.setViewportSize({ width: 1280, height: 900 });
                     await loading.goto(`${base}/artists/${loadingArtistId}`);
                     // The first page and saved album status are held.
-                    await expectGates(1);
+                    await pages.held();
                     assert.equal(
                         await discography.getAttribute('aria-busy'),
                         'true',
@@ -1621,9 +1612,9 @@ test(
                         await visuallyHidden('Checking saved album status...'),
                         true,
                     );
-                    gates.shift()!();
+                    pages.releaseNext();
                     await card(96).waitFor();
-                    await expectGates(1);
+                    await pages.held();
                     assert.equal(
                         await visuallyHidden(
                             'Discography incomplete. Loaded 1 of 2 catalog entries.',
@@ -1651,7 +1642,7 @@ test(
                     // The second page fails: the skeleton cards give way to
                     // the error and its Retry.
                     failNextPage = true;
-                    while (gates.length) gates.shift()!();
+                    pages.releaseAll();
                     await loading
                         .getByText('Catalog unavailable. Please retry.')
                         .waitFor();
@@ -1663,9 +1654,9 @@ test(
                     await loading
                         .getByRole('button', { name: 'Retry' })
                         .click();
-                    await expectGates(1);
+                    await pages.held();
                     await skeletonCards.first().waitFor();
-                    while (gates.length) gates.shift()!();
+                    pages.releaseAll();
                     await card(97).waitFor();
                     await loading.getByText('Discography complete.').waitFor();
                     assert.equal(

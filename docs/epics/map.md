@@ -11,13 +11,12 @@ status. It is the place to find the next spec to implement. Each epic's own
   from the [issue tracker workflow](../agents/issue-tracker.md).
 - The next epic to implement is the first one in this table that is
   `ready-for-agent` and whose blockers are all `resolved`.
-- Claim it by setting `claimed` here and in its spec's `Status:` line. When it
-  is implemented and every check that the
-  [conventions](../conventions.md) list passes locally, set `resolved` in both
-  places.
+- Claim it as [Starting an epic](../conventions/coordinator.md#starting-an-epic)
+  describes, and set it to `resolved` once it meets
+  [Landing an epic](../conventions/coordinator.md#landing-an-epic).
 - An agent asked to implement several specs works on every ready epic at the
   same time, as the
-  [workflow conventions](../conventions/workflow.md#several-epics-at-a-time)
+  [coordinator conventions](../conventions/coordinator.md#several-epics-at-a-time)
   describe, until no epic is ready and unblocked. It stops and reports when an epic is blocked by one
   that is not `resolved`, or when an epic's status is `needs-info` or
   `ready-for-human`.
@@ -51,7 +50,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [28: Check levels](28-check-levels/spec.md)                                                                                    | 19         | resolved        |
 | [29: Faster full check](29-faster-full-check/spec.md)                                                                          | 28         | resolved        |
 | [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | resolved        |
-| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md) | 29, 30     | claimed         |
+| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md) | 29, 30     | resolved        |
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 34         | ready-for-agent |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |
@@ -69,5 +68,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                                                                    | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| [34/07: Tell a file restore from a bare double dash](34-retro-findings-one-check-and-agent-conventions/issues/07-tell-a-file-restore-from-a-bare-double-dash.md)         | needs-triage |
+| [34/08: Close the older gaps of the branch guard](34-retro-findings-one-check-and-agent-conventions/issues/08-close-the-older-gaps-of-the-branch-guard.md)               | needs-triage |
+| [34/09: Check that installed dependencies match the lockfile](34-retro-findings-one-check-and-agent-conventions/issues/09-check-that-dependencies-match-the-lockfile.md) | needs-triage |

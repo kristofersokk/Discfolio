@@ -113,7 +113,7 @@ test('either Playwright package counts, but a type-only import does not', () => 
         assert.ok(!reported(text), text);
 });
 
-test('a test file the normal level would skip is reported', () => {
+test('a test file that does not end in .test.ts is reported', () => {
     for (const name of [
         'x.test.mjs',
         'x.test.js',
@@ -129,7 +129,7 @@ test('a test file the normal level would skip is reported', () => {
         assert.deepEqual(
             findMisnamedAppTests(new Map([[`tests/${name}`, '']])),
             [
-                `tests/${name}: npm test runs it but the normal level does not, since it does not end in .test.ts`,
+                `tests/${name}: npm test runs it as a test, but its name does not end in .test.ts`,
             ],
         );
     for (const name of [
@@ -143,7 +143,7 @@ test('a test file the normal level would skip is reported', () => {
         );
 });
 
-test('small scripts, git, node and mentions of starters stay normal tests', () => {
+test('small scripts, git, node and mentions of starters do not make an app test', () => {
     for (const text of [
         "spawnSync(process.execPath, ['scripts/prepare-standalone.mjs'], { windowsHide: true });",
         "execFileSync('git', ['init'], { windowsHide: true });",

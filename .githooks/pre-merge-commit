@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the pre-commit hook for a merge without conflicts, for which Git runs
+# this hook instead. A refused merge stays in progress, and `git commit`
+# finishes it through pre-commit.
+exec "$(dirname "$0")/pre-commit"

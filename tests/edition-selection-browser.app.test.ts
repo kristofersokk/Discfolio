@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { fitsWindow } from './support/fits-window.ts';
+import { waitForServer } from './support/wait-for-server.ts';
 
 async function holdGetRequest(page: Page, url: string) {
     let releaseRequest: (() => void) | undefined;
@@ -137,16 +138,7 @@ test(
         let browser;
         try {
             const base = `http://127.0.0.1:${port}`;
-            const deadline = Date.now() + 60_000;
-            while (true) {
-                if (child.exitCode !== null) throw new Error(logs);
-                try {
-                    if ((await fetch(base)).ok) break;
-                } catch {}
-                if (Date.now() > deadline)
-                    throw new Error(`Server did not start: ${logs}`);
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
+            await waitForServer(base, child, { logs: () => logs });
             browser = await chromium.launch({
                 env: { ...process.env, TEMP: directory, TMP: directory },
             });

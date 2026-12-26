@@ -2,11 +2,8 @@
 
 Read before writing or changing code. The hard rules for every session are in
 [Always](always.md); the other parts are listed in the
-[conventions index](../conventions.md). Rules for Node.js modules, child
-processes and dependencies are in
-[Node.js and dependencies](workflow.md#nodejs-and-dependencies). A hook or
-script that reads command text must handle both agent shells; see
-[Agent shells](../development.md#agent-shells).
+[conventions index](../conventions.md). Rules for the Node.js version and for
+adding dependencies are in [Dependencies](implementer.md#dependencies).
 
 ## TypeScript and Next.js
 
@@ -33,6 +30,17 @@ script that reads command text must handle both agent shells; see
 - Check the installed Next.js documentation when using its APIs and
   conventions; this project may use a newer version than familiar examples.
 
+## Node.js modules and scripts
+
+- Use ES modules and `node:` imports for Node.js built-ins. Keep Node-only
+  modules and database access on the server, not in client components.
+- Scripts that start child processes pass `windowsHide: true`, so that no
+  console windows open on Windows, especially for detached background
+  processes such as the demo started by `npm run shot`. `npm run windowshide:check`
+  (part of `npm run check`) fails on a call in `scripts/` or `tests/` without it.
+- A hook or script that reads command text must handle both agent shells, Git
+  Bash and PowerShell; see [Agent shells](../development.md#agent-shells).
+
 ## Linting and formatting
 
 - Format with Oxfmt only, as [Always](always.md) requires.
@@ -53,12 +61,13 @@ script that reads command text must handle both agent shells; see
   Do not depend on a developer's real collection or network services.
 - Name test files for Node's test discovery (for example `*.test.ts`) so
   `npm test` runs them. When to run which checks is in
-  [Check levels](workflow.md#check-levels).
+  [Check levels](implementer.md#check-levels).
 - An **app test** is a test file that starts the real app, a demo, a browser or
   a build. Name it `*.app.test.ts`, for example
-  `releases-list-browser.app.test.ts`. App tests are slow, so they run only in
-  `npm test` and the full check. A test that only spawns a small script, git or
-  node is a normal test. `npm run apptest:check`, one of the fast checks, fails
+  `releases-list-browser.app.test.ts`. App tests are slow and need the
+  test build, so they run only in `npm test` and the full check. A test that
+  only spawns a small script, git or node is not an app test.
+  `npm run apptest:check`, one of the fast checks, fails
   when an app test lacks the ending, when a file with the ending starts none of
   these, when a test file does not end in `.test.ts`, and when the name of a
   tracked file outside `tests/` makes `npm test` run it as a test.
@@ -75,9 +84,18 @@ script that reads command text must handle both agent shells; see
   no fixed port, and no fixed file or folder name that a second file uses.
 - A browser test waits for the state it needs, such as a result, a request or a
   closed dialog, never for a fixed time before it acts. It holds a response
-  with a promise instead of a delay, and measures a debounce on the page's own
-  clock (`tests/support/request-delay.ts`). A click that must not scroll the page
+  with a promise instead of a delay (`tests/support/held-requests.ts`), and
+  measures a debounce on the page's own clock (`tests/support/request-delay.ts`).
+  A state that Playwright's own waits cannot express is read again until it is
+  right (`tests/support/read-until.ts`). A click that must not scroll the page
   waits for a view transition to end first (`tests/support/transition-done.ts`).
+- The lint rule `discfolio/no-timed-waits` refuses `waitForTimeout`, a promise
+  that only waits on `setTimeout`, and `node:timers/promises` in app tests,
+  except as a time limit directly in `Promise.race([...])`. Only a wait that
+  proves that nothing more happens may stay, with its reason:
+  `// oxlint-disable-next-line discfolio/no-timed-waits -- <reason>`.
+- An app test that starts a server waits for it with `waitForServer`
+  (`tests/support/wait-for-server.ts`).
 - An app test uses `next dev` only to test what exists only in dev mode: demo
   mode and the component gallery. It starts `scripts/demo-mode.mjs` with a build
   name of its own in `DISCFOLIO_NEXT_DIST_DIR`, never `test`. A test that only
