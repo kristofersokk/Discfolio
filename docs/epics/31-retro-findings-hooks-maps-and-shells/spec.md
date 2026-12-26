@@ -1,6 +1,6 @@
 # 31: Retro findings: hook processes, map conflicts, check overlap and shells
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
