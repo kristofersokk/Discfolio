@@ -27,3 +27,12 @@ Half the cores is 8 files at once here, so choose the default by measuring
 rather than taking it as given. If fewer files pass more reliably, use that
 number and update the spec. A plain `npm run check` has not been timed since
 epic 28, which made six test files much faster, so time one before starting.
+
+2026-12-26, from 02: the four test files that start `scripts/demo-mode.mjs`
+have their own build folders but still share the demo record
+`.scratch/demo.json`. A second demo started in the same checkout sees the
+first one there and exits, so these files fail when they run at the same
+time until each demo has its own record. The concurrency flag is now in the
+`test:files` script, which `npm test` and `test:normal` both run. The ten app
+test files on the shared test build ran four at a time in 100 s; the two
+failures were test races, fixed in 02.
