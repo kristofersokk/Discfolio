@@ -24,6 +24,13 @@
             "rules": {
                 "no-restricted-imports": "off"
             }
+        },
+        {
+            "files": ["tests/**/*.app.test.ts"],
+            "rules": {
+                "discfolio/no-timed-waits": "error",
+                "discfolio/explained-timed-waits": "error"
+            }
         }
     ]
 }

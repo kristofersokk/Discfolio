@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Each refused form fails lint in a `.app.test.ts` file, with a message that says to wait for the state or hold the response with a promise.
 - [ ] A disable comment with a reason passes, and one without a reason fails.

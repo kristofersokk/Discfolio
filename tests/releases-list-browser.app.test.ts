@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Locator } from 'playwright';
+import { isDeepStrictEqual } from 'node:util';
+import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
+import { readUntil } from './support/read-until.ts';
 
 // A demo Library Album whose Releases fall into three Editions.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
+
+/** Waits until every row of the Releases list shows its cover. */
+async function everyCoverShown(page: Page) {
+    await page.waitForFunction(() => {
+        const rows = [...document.querySelectorAll('.release-row')];
+        return (
+            rows.length > 0 &&
+            rows.every((row) =>
+                row.querySelector('img[alt$="Release front cover"]'),
+            )
+        );
+    });
+}
 
 test(
     'the Releases list groups Releases under collapsible Edition headers',
@@ -42,18 +57,12 @@ test(
                 releases.getByRole('heading', { level: 3 }).allTextContents();
             /** Waits until the Edition headers are the expected ones. */
             const expectHeaders = async (expected: string[]) => {
-                const until = Date.now() + 10_000;
-                while (true) {
-                    const actual = await headers();
-                    if (
-                        JSON.stringify(actual) === JSON.stringify(expected) ||
-                        Date.now() > until
-                    ) {
-                        assert.deepEqual(actual, expected);
-                        return;
-                    }
-                    await page.waitForTimeout(100);
-                }
+                assert.deepEqual(
+                    await readUntil(headers, (actual) =>
+                        isDeepStrictEqual(actual, expected),
+                    ),
+                    expected,
+                );
             };
             await toggle('Standard edition').waitFor();
 
@@ -308,13 +317,7 @@ test(
             });
             const covers = releases.locator('img[alt$="Release front cover"]');
             await covers.first().waitFor();
-            const rows = releases.locator('.release-row');
-            for (
-                const until = Date.now() + 15_000;
-                (await covers.count()) < (await rows.count()) &&
-                Date.now() < until;
-            )
-                await page.waitForTimeout(100);
+            await everyCoverShown(page);
             const loaded = await covers.count();
             assert.ok(loaded > 1);
             const before = requested.length;
@@ -362,6 +365,7 @@ test(
                 .locator('img[alt$="Release front cover"]')
                 .first()
                 .waitFor();
+            // oxlint-disable-next-line discfolio/no-timed-waits -- proves that no cover is requested again
             await page.waitForTimeout(500);
             assert.equal(requested.length, before);
         }),
@@ -438,14 +442,8 @@ test(
                 exact: true,
             });
             const covers = releases.locator('img[alt$="Release front cover"]');
-            const rows = releases.locator('.release-row');
             await page.getByText('Extra pressing 99').waitFor();
-            for (
-                const until = Date.now() + 30_000;
-                (await covers.count()) < (await rows.count()) &&
-                Date.now() < until;
-            )
-                await page.waitForTimeout(100);
+            await everyCoverShown(page);
             const loaded = await covers.count();
             assert.ok(loaded > 64, `${loaded} covers loaded`);
             const before = requested.length;
@@ -466,6 +464,7 @@ test(
                 await releases.locator('[aria-busy="true"]').count(),
                 0,
             );
+            // oxlint-disable-next-line discfolio/no-timed-waits -- proves that no cover is requested again
             await page.waitForTimeout(500);
             assert.equal(requested.length, before);
         }),
@@ -513,22 +512,24 @@ test(
                 .click();
             await page.getByText('Catalog metadata refreshed.').waitFor();
             const allBlue = async () => {
-                for (const until = Date.now() + 15_000; ;) {
-                    const shown = [
+                const shown = await readUntil(
+                    async () => [
                         ...(await shownImages(covers)),
                         ...(await shownImages(hero)),
-                    ];
-                    if (
-                        shown.length > 1 &&
-                        shown.every(
+                    ],
+                    (images) =>
+                        images.length > 1 &&
+                        images.every(
                             (bytes) => bytes === blue.toString('base64'),
-                        )
-                    )
-                        return;
-                    if (Date.now() > until)
-                        assert.fail(`covers still stale: ${shown.length}`);
-                    await page.waitForTimeout(100);
-                }
+                        ),
+                    15_000,
+                );
+                assert.ok(shown.length > 1);
+                assert.deepEqual(
+                    [...new Set(shown)],
+                    [blue.toString('base64')],
+                    'every cover is the refreshed one',
+                );
             };
             await allBlue();
 

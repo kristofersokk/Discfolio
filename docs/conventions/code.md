@@ -84,9 +84,17 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
   no fixed port, and no fixed file or folder name that a second file uses.
 - A browser test waits for the state it needs, such as a result, a request or a
   closed dialog, never for a fixed time before it acts. It holds a response
-  with a promise instead of a delay, and measures a debounce on the page's own
-  clock (`tests/support/request-delay.ts`). A click that must not scroll the page
+  with a promise instead of a delay (`tests/support/held-requests.ts`), and
+  measures a debounce on the page's own clock (`tests/support/request-delay.ts`).
+  A state that Playwright's own waits cannot express is read again until it is
+  right (`tests/support/read-until.ts`). A click that must not scroll the page
   waits for a view transition to end first (`tests/support/transition-done.ts`).
+- The lint rule `discfolio/no-timed-waits` refuses `waitForTimeout`, a promise
+  that only waits on `setTimeout`, and `node:timers/promises` in app tests. Only
+  a wait that proves that nothing more happens may stay, with its reason:
+  `// oxlint-disable-next-line discfolio/no-timed-waits -- <reason>`.
+- An app test that starts a server waits for it with `waitForServer`
+  (`tests/support/wait-for-server.ts`).
 - An app test uses `next dev` only to test what exists only in dev mode: demo
   mode and the component gallery. It starts `scripts/demo-mode.mjs` with a build
   name of its own in `DISCFOLIO_NEXT_DIST_DIR`, never `test`. A test that only

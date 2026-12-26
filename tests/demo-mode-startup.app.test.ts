@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { z } from 'zod';
+import { waitForServer } from './support/wait-for-server.ts';
 
 const collectionAlbumSchema = z
     .object({
@@ -59,21 +60,7 @@ test(
             output += data.toString();
         });
         try {
-            const deadline = Date.now() + 90_000;
-            while (Date.now() < deadline) {
-                if (child.exitCode !== null)
-                    throw new Error(
-                        `Demo mode exited early (${child.exitCode}): ${output}`,
-                    );
-                const ready = await fetch(`${url}/demo`).then(
-                    (response) => response.ok,
-                    () => false,
-                );
-                if (ready) break;
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
-            if (Date.now() >= deadline)
-                throw new Error(`Demo mode did not become ready: ${output}`);
+            await waitForServer(`${url}/demo`, child, { logs: () => output });
             const library = collectionResponseSchema.parse(
                 await fetch(`${url}/api/library`).then((response) =>
                     response.json(),

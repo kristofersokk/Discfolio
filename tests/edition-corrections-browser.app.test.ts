@@ -10,6 +10,7 @@ import { chromium, type Request } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity } from '@/db/entities';
 import { deriveEditions } from '@/library/edition-derivation';
+import { waitForServer } from './support/wait-for-server.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const cd = '00000000-0000-4000-8000-0000000000c1';
@@ -118,16 +119,7 @@ test(
         let browser;
         try {
             const base = `http://127.0.0.1:${port}`;
-            const deadline = Date.now() + 90_000;
-            while (true) {
-                if (child.exitCode !== null) throw new Error(logs);
-                try {
-                    if ((await fetch(base)).ok) break;
-                } catch {}
-                if (Date.now() > deadline)
-                    throw new Error(`Server did not start: ${logs}`);
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
+            await waitForServer(base, child, { logs: () => logs });
             browser = await chromium.launch({
                 env: { ...process.env, TEMP: directory, TMP: directory },
             });
@@ -154,8 +146,7 @@ test(
             /** The Edition the Releases list groups the Release under. */
             const groupOf = async (title: string) => {
                 // A moved Release's old row may still be animating out.
-                while ((await releaseCard(title).count()) > 1)
-                    await page.waitForTimeout(50);
+                await releaseCard(title).nth(1).waitFor({ state: 'detached' });
                 return releaseCard(title).evaluate(
                     (element) =>
                         element.closest('.release-group')?.querySelector('h3')

@@ -5,7 +5,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { chromium, type Page } from 'playwright';
+import { waitForServer } from './support/wait-for-server.ts';
+import { heldRequests } from './support/held-requests.ts';
+import { readUntil } from './support/read-until.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
     await page.getByLabel('Album actions').click();
@@ -57,19 +61,7 @@ test(
         });
         let browser;
         try {
-            const deadline = Date.now() + 90_000;
-            while (true) {
-                if (child.exitCode !== null || Date.now() > deadline)
-                    throw new Error(`Server did not start: ${logs}`);
-                if (
-                    await fetch(base).then(
-                        () => true,
-                        () => false,
-                    )
-                )
-                    break;
-                await new Promise((resolve) => setTimeout(resolve, 250));
-            }
+            await waitForServer(base, child, { logs: () => logs });
             browser = await chromium.launch({
                 env: { ...process.env, TEMP: directory, TMP: directory },
             });
@@ -147,8 +139,7 @@ test(
                 releaseExactArtwork = resolveArtwork;
             });
             let continuePage: (() => void) | undefined;
-            let continueRetry: (() => void) | undefined;
-            let retryServed = false;
+            const retry = heldRequests();
             let continueCache: (() => void) | undefined;
             let cacheReady = false;
             const cacheGate = new Promise<void>((resolve) => {
@@ -382,9 +373,7 @@ test(
                                 },
                             });
                         } else {
-                            await new Promise<void>((resolve) => {
-                                continueRetry = resolve;
-                            });
+                            await retry.hold();
                             await route.fulfill({
                                 json: {
                                     releases: [
@@ -402,7 +391,6 @@ test(
                                     incomplete: true,
                                 },
                             });
-                            retryServed = true;
                         }
                     }
                 } else if (url.pathname.endsWith('/selections')) {
@@ -605,16 +593,14 @@ test(
             // Rows stay mounted across tabs, so leaving rows fade out for a
             // moment before they leave the DOM: wait for the expected titles.
             const expectCachedTitles = async (expected: string[]) => {
-                const until = Date.now() + 5_000;
-                let titles = await cachedTitles();
-                while (
-                    Date.now() < until &&
-                    JSON.stringify(titles) !== JSON.stringify(expected)
-                ) {
-                    await page.waitForTimeout(50);
-                    titles = await cachedTitles();
-                }
-                assert.deepEqual(titles, expected);
+                assert.deepEqual(
+                    await readUntil(
+                        cachedTitles,
+                        (titles) => isDeepStrictEqual(titles, expected),
+                        5_000,
+                    ),
+                    expected,
+                );
             };
             await expectCachedTitles([
                 'A tied',
@@ -1079,13 +1065,10 @@ test(
                 name: /Album \(Collector Edition\)/u,
             });
             await uncertainRelease.check();
-            while (!continueRetry)
-                await new Promise((resolve) => setTimeout(resolve, 10));
-            continueRetry();
+            await retry.held();
+            retry.releaseAll();
             // Discovery finishing while the dialog is open keeps the unsaved
             // selections.
-            while (!retryServed)
-                await new Promise((resolve) => setTimeout(resolve, 10));
             await page.waitForFunction(() =>
                 Array.from(document.querySelectorAll('.release-row')).some(
                     (card) =>
