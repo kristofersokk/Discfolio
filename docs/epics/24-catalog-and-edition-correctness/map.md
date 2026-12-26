@@ -12,6 +12,7 @@
 - [06](./issues/06-treat-dropped-list-items-as-incomplete.md): A dropped Release, label or release event marks discovery incomplete, and a label or release event list that lost an item is unknown, so the stored one stays; an invalid required ID drops only its list item
 - [07](./issues/07-remove-unreferenced-editions-in-one-statement.md): Derivation flushes first, then removes unused derived Editions with one delete that checks for Releases, Copies and wishes
 - [08](./issues/08-move-whole-edition-copies-with-their-kind.md): A whole-Edition Copy or wish follows the Standard or Unknown kind to the Edition that has it now; an Edition kept by entries naming Releases the Album no longer has shows a note; same derived names are numbered
+- [09](./issues/09-keep-a-renamed-edition-while-empty.md): Derivation keeps an unused Edition that has a rename, and no view lists it; its Releases find it again, also after an undone move, and giving its name to another Edition removes it
 
 ## Issue order
 
@@ -25,7 +26,7 @@
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved        |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | resolved        |
 | [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | resolved        |
-| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | claimed         |
+| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | resolved        |
 | [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | ready-for-agent |
 | [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | ready-for-agent |
 | [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)                       | 03         | needs-triage    |
