@@ -129,9 +129,21 @@ export function ArtistDiscography({ id }: { id: string }) {
     const scrollToRestore = useRef<number | null>(data.scroll || null);
     const previousPathname = useRef(pathname);
     const resumeOffset = useRef<number | null>(null);
-    // Set until a refresh ends, across loads that another action restarts.
+    // Set until a refresh completes, across loads that another action restarts
+    // and across failures, so that a Retry reports like the refresh.
     const refreshToReport = useRef(false);
     const listRef = useListAnimation<HTMLUListElement>();
+
+    // Loads what is missing again. An unfinished refresh goes on as one.
+    const restartLoad = useCallback(() => {
+        if (refreshToReport.current) {
+            // The new load clears the error too, but a refresh ends on an
+            // error, so it must not see the previous one.
+            setError('');
+            setRefreshing(true);
+        }
+        setAttempt((value) => value + 1);
+    }, []);
 
     const resumeIncompleteDiscovery = useCallback(() => {
         const current = cache.get(id);
@@ -142,8 +154,8 @@ export function ArtistDiscography({ id }: { id: string }) {
         )
             return;
         resumeOffset.current = current.offset;
-        setAttempt((value) => value + 1);
-    }, [id]);
+        restartLoad();
+    }, [id, restartLoad]);
 
     // Restore before React measures entering view transitions, which runs
     // after layout effects: a shared Album artwork outside the viewport at
@@ -448,10 +460,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                         ? caught.message
                         : 'Discography could not be loaded. Please retry.',
                 );
-                if (refreshToReport.current) {
-                    refreshToReport.current = false;
+                if (refreshToReport.current)
                     notify('Discography refresh failed.', 'error');
-                }
             }
         }
         void load();
@@ -531,12 +541,8 @@ export function ArtistDiscography({ id }: { id: string }) {
         };
         cache.set(id, refreshed);
         setData(refreshed);
-        // The new load clears the error too, but a refresh ends on an error,
-        // so it must not see the previous one.
-        setError('');
-        setRefreshing(true);
         refreshToReport.current = true;
-        setAttempt((value) => value + 1);
+        restartLoad();
     }
 
     function rememberScrollPosition() {
@@ -687,7 +693,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                     <Button
                         type='button'
                         variant='outline'
-                        onClick={() => setAttempt((value) => value + 1)}
+                        onClick={restartLoad}
                     >
                         Retry
                     </Button>
@@ -699,7 +705,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                     <Button
                         type='button'
                         variant='outline'
-                        onClick={() => setAttempt((value) => value + 1)}
+                        onClick={restartLoad}
                     >
                         Retry eligibility
                     </Button>
@@ -719,7 +725,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                     <Button
                         type='button'
                         variant='outline'
-                        onClick={() => setAttempt((value) => value + 1)}
+                        onClick={restartLoad}
                     >
                         Retry saved albums
                     </Button>

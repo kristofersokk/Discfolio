@@ -43,11 +43,11 @@ const buttonVariants = cva(
                 icon: 'size-9 p-0',
                 'icon-lg': 'size-11 p-0',
                 // Keeps the surrounding font size, content height and wrapping.
-                // Not one of the 18/02 design's sizes: only the Release group
-                // heading toggle (`release-group.tsx`) uses it, and dropping
-                // it would change that toggle's look (md's fixed height and
-                // `whitespace-nowrap` would stop a long heading wrapping). It
-                // goes when that toggle gets an approved size.
+                // Not one of the 18/02 design's sizes. Two buttons use it: the
+                // Release group heading toggle (`release-group.tsx`), where
+                // md's fixed height and `whitespace-nowrap` would stop a long
+                // heading wrapping, and the Retry inside the Search page's
+                // status line (`search.tsx`), which reads as part of the text.
                 inherit: 'h-auto whitespace-normal text-[length:inherit]',
             },
         },

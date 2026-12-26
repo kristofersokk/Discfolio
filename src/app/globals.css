@@ -247,6 +247,7 @@ h2 {
 }
 .browse-page .search-status {
     color: var(--color-muted-foreground);
+    overflow-wrap: anywhere;
 }
 .search-result-section {
     margin-top: 1.75rem;

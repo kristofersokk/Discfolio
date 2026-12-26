@@ -145,13 +145,9 @@ function useCatalogSearch<T extends { id: string }>(
     return { results, search, reset };
 }
 
-/** Whether one of these requests for the results is running. */
-function isRunning<T>(results: SearchResults<T>, ...actions: SearchAction[]) {
-    return (
-        results.status === 'loading' &&
-        results.request !== undefined &&
-        actions.includes(results.request.action)
-    );
+/** Whether this kind of request for the results is running. */
+function isRunning<T>(results: SearchResults<T>, action: SearchAction) {
+    return results.status === 'loading' && results.request?.action === action;
 }
 
 /** How many skeleton cards stand in for the next page of results. */
@@ -259,7 +255,10 @@ function hasFailedPage<T>(results: SearchResults<T>) {
 /**
  * The line above a section's results: how many there are, when they were saved
  * and how their refresh goes. While there is nothing to say this about, it
- * holds the loading status or the error with its retry.
+ * holds the loading status or the error, whose Retry follows the line.
+ *
+ * The line is one status element whose content changes, because screen readers
+ * may not announce a status element that is new to the page.
  */
 function SearchStatusLine<T>({
     kind,
@@ -272,50 +271,77 @@ function SearchStatusLine<T>({
     hasQuery: boolean;
     onRetry: (request: SearchRequest) => void;
 }) {
-    const { status, request, loaded, items } = results;
+    const line = useRef<HTMLDivElement>(null);
     const retry = () => {
-        if (request) onRetry(request);
+        if (!results.request) return;
+        // The pressed button goes away, so the line takes its focus.
+        line.current?.focus();
+        onRetry(results.request);
     };
 
-    if (hasFailedPage(results))
-        return (
-            <>
-                <p className='search-status' role='alert' aria-live='assertive'>
-                    {results.error}
-                    {loaded && ' Keeping previous results visible.'}
-                </p>
+    return (
+        <>
+            <div
+                ref={line}
+                className='search-status'
+                role='status'
+                aria-live='polite'
+                tabIndex={-1}
+            >
+                <SearchStatusContent
+                    kind={kind}
+                    results={results}
+                    hasQuery={hasQuery}
+                    onRetry={retry}
+                />
+            </div>
+            {hasFailedPage(results) && (
                 <Button variant='outline' type='button' onClick={retry}>
                     Retry {kind} search
                 </Button>
-            </>
+            )}
+        </>
+    );
+}
+
+function SearchStatusContent<T>({
+    kind,
+    results,
+    hasQuery,
+    onRetry,
+}: {
+    kind: 'artist' | 'album';
+    results: SearchResults<T>;
+    hasQuery: boolean;
+    onRetry: () => void;
+}) {
+    const { status, loaded, items } = results;
+
+    if (hasFailedPage(results))
+        return (
+            <span role='alert'>
+                {results.error}
+                {loaded && ' Keeping previous results visible.'}
+            </span>
         );
 
     if (!loaded || isRunning(results, 'more'))
-        return (
-            <p className='search-status' role='status' aria-live='polite'>
-                {isLoading(results, hasQuery) ? (
-                    <LoadingStatusText>
-                        {loaded
-                            ? `Loading more ${kind}s from MusicBrainz...`
-                            : status === 'loading'
-                              ? `Searching MusicBrainz for ${kind}s...`
-                              : `Waiting to search for ${kind}s...`}
-                    </LoadingStatusText>
-                ) : (
-                    'Enter an artist or album to search.'
-                )}
-            </p>
+        return isLoading(results, hasQuery) ? (
+            <LoadingStatusText>
+                {loaded
+                    ? `Loading more ${kind}s from MusicBrainz...`
+                    : status === 'loading'
+                      ? `Searching MusicBrainz for ${kind}s...`
+                      : `Waiting to search for ${kind}s...`}
+            </LoadingStatusText>
+        ) : (
+            'Enter an artist or album to search.'
         );
 
-    const failed = status === 'error';
     // Pages can be saved at different times: the oldest one counts.
     const savedAt = Object.values(results.savedAt).toSorted()[0];
     return (
-        <div
-            className='search-status'
-            role={failed ? 'alert' : 'status'}
-            aria-live={failed ? 'assertive' : 'polite'}
-        >
+        <>
             {items.length > 0
                 ? `${items.length} ${kind}${items.length === 1 ? '' : 's'} found`
                 : results.nextOffset === null
@@ -335,24 +361,24 @@ function SearchStatusLine<T>({
                     </span>
                 </>
             )}
-            {failed && (
+            {status === 'error' && (
                 <>
                     {' · '}
                     <span className='whitespace-nowrap'>
-                        Could not refresh{' '}
+                        <span role='alert'>Could not refresh</span>{' '}
                         <Button
                             variant='link'
                             size='inherit'
                             type='button'
                             aria-label={`Retry refreshing ${kind}s`}
-                            onClick={retry}
+                            onClick={onRetry}
                         >
                             Retry
                         </Button>
                     </span>
                 </>
             )}
-        </div>
+        </>
     );
 }
 
@@ -426,9 +452,11 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 <div className='search-actions'>
                     <Button
                         type='submit'
+                        // Not for a typed search: a disabled button would
+                        // also block Enter, which asks for fresh results.
                         pending={
-                            isRunning(artists, 'search', 'submit') ||
-                            isRunning(albums, 'search', 'submit')
+                            isRunning(artists, 'submit') ||
+                            isRunning(albums, 'submit')
                         }
                         disabled={!hasQuery}
                     >

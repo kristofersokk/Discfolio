@@ -1746,6 +1746,39 @@ test(
                     );
                     await card(96).waitFor();
                     await card(97).waitFor();
+
+                    // Retry goes on with the refresh, and reports like it.
+                    const dismiss = loading.getByRole('button', {
+                        name: 'Dismiss notification',
+                    });
+                    while ((await dismiss.count()) > 0)
+                        await dismiss.first().click();
+                    await loading
+                        .getByRole('button', { name: 'Retry', exact: true })
+                        .click();
+                    await pages.held();
+                    await loading
+                        .getByText('Refreshing discography...', {
+                            exact: true,
+                        })
+                        .waitFor({ timeout: 5000 });
+                    pages.releaseNext();
+                    await loading
+                        .getByText(
+                            'Refreshing discography: 1 of 2 catalog entries loaded...',
+                        )
+                        .waitFor();
+                    await pages.held();
+                    pages.releaseAll();
+                    await loading.getByText('Discography refreshed.').waitFor();
+                    await loading.getByText('Discography complete.').waitFor();
+
+                    failNextPage = true;
+                    await startRefresh();
+                    pages.releaseAll();
+                    await loading
+                        .getByText('Catalog unavailable. Please retry.')
+                        .waitFor();
                     await startRefresh();
                     assert.equal(
                         await loading

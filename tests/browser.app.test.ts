@@ -7,7 +7,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import {
+    chromium,
+    type Browser,
+    type Locator,
+    type Page,
+    type Route,
+} from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
@@ -2408,12 +2414,13 @@ test(
                     // A failed refresh keeps the saved results.
                     await refreshes.held();
                     refreshes.releaseNext();
-                    const failure = artists.getByRole('alert');
-                    await failure.waitFor();
-                    assert.equal(
-                        await failure.textContent(),
+                    await line(
                         '1 artist found · Saved results from 2 days ago · Could not refresh Retry',
                     );
+                    await artists
+                        .getByRole('alert')
+                        .getByText('Could not refresh')
+                        .waitFor();
                     await artists
                         .getByText('Saved artist', { exact: true })
                         .waitFor();
@@ -2452,6 +2459,212 @@ test(
                         '0 refresh',
                         '0 refresh',
                     ]);
+                },
+            );
+
+            // Answers both searches; the test sets the answer and may hold it.
+            const savedArtist = {
+                id: id(63),
+                name: 'Line artist',
+                disambiguation: null,
+                type: 'Group',
+                country: null,
+            };
+            const routeSearches = async (
+                answer: (request: {
+                    kind: 'artist' | 'album';
+                    offset: string | null;
+                    refresh: boolean;
+                }) => Promise<Parameters<Route['fulfill']>[0]>,
+            ) => {
+                await page.route(
+                    /\/api\/(artists|albums)\/search\?/u,
+                    async (route) => {
+                        const url = new URL(route.request().url());
+                        const response = await answer({
+                            kind: url.pathname.includes('artists')
+                                ? 'artist'
+                                : 'album',
+                            offset: url.searchParams.get('offset'),
+                            refresh: url.searchParams.get('refresh') === '1',
+                        });
+                        // An aborted search no longer takes an answer.
+                        await route.fulfill(response).catch(() => {});
+                    },
+                );
+                return () => page.unroute(/\/api\/(artists|albums)\/search\?/u);
+            };
+            const noAlbums = { json: { albums: [], nextOffset: null } };
+            const artistsRegion = page.getByRole('region', { name: 'Artists' });
+
+            await t.test(
+                'Enter asks for fresh results while a typed search runs',
+                async (enterTest) => {
+                    await page.goto(`${base}/search`);
+                    const typed = heldRequests();
+                    const refreshed: string[] = [];
+                    const unroute = await routeSearches(
+                        async ({ kind, refresh }) => {
+                            if (refresh) refreshed.push(kind);
+                            if (kind === 'album') return noAlbums;
+                            if (!refresh) await typed.hold();
+                            return {
+                                json: {
+                                    artists: [
+                                        {
+                                            ...savedArtist,
+                                            name: refresh
+                                                ? 'Fresh artist'
+                                                : 'Typed artist',
+                                        },
+                                    ],
+                                    nextOffset: null,
+                                },
+                            };
+                        },
+                    );
+                    enterTest.after(async () => {
+                        typed.releaseAll();
+                        await unroute();
+                    });
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('interrupted');
+                    await typed.held();
+                    await page.getByText('No albums found').waitFor();
+                    await input.press('Enter');
+                    await artistsRegion
+                        .getByText('Fresh artist', { exact: true })
+                        .waitFor({ timeout: 5000 });
+                    typed.releaseAll();
+                    await nextFrames(page);
+                    assert.equal(
+                        await page.getByText('Typed artist').count(),
+                        0,
+                    );
+                    assert.deepEqual(refreshed.sort(), ['album', 'artist']);
+                },
+            );
+
+            await t.test(
+                'a search announces every state in one status element',
+                async (statusTest) => {
+                    await page.goto(`${base}/search`);
+                    let failMore = true;
+                    const unroute = await routeSearches(
+                        async ({ kind, offset }) => {
+                            if (kind === 'album') return noAlbums;
+                            if (offset !== '0' && failMore)
+                                return {
+                                    status: 503,
+                                    json: { error: 'No more for now.' },
+                                };
+                            return {
+                                json: {
+                                    artists: [
+                                        offset === '0'
+                                            ? savedArtist
+                                            : { ...savedArtist, id: id(64) },
+                                    ],
+                                    nextOffset: offset === '0' ? 25 : null,
+                                },
+                            };
+                        },
+                    );
+                    statusTest.after(unroute);
+                    const status = await artistsRegion
+                        .getByRole('status')
+                        .elementHandle();
+                    assert.ok(status);
+                    const announced = () =>
+                        status.evaluate((element) =>
+                            element.isConnected ? element.textContent : null,
+                        );
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('announced');
+                    await input.press('Enter');
+                    await artistsRegion
+                        .getByText('1 artist found', { exact: true })
+                        .waitFor();
+                    assert.equal(await announced(), '1 artist found');
+                    await artistsRegion
+                        .getByRole('button', { name: 'Load more artists' })
+                        .click();
+                    const retry = artistsRegion.getByRole('button', {
+                        name: 'Retry artist search',
+                    });
+                    await retry.waitFor();
+                    assert.equal(
+                        await announced(),
+                        'No more for now. Keeping previous results visible.',
+                    );
+                    failMore = false;
+                    await retry.click();
+                    await artistsRegion
+                        .getByText('2 artists found', { exact: true })
+                        .waitFor();
+                    assert.equal(await announced(), '2 artists found');
+                },
+            );
+
+            await t.test(
+                'both search Retry buttons leave the focus in their section',
+                async (focusTest) => {
+                    await page.goto(`${base}/search`);
+                    let offline = true;
+                    let saved = false;
+                    const unroute = await routeSearches(async ({ kind }) => {
+                        if (kind === 'album') return noAlbums;
+                        if (offline)
+                            return { status: 503, json: { error: 'Offline.' } };
+                        return {
+                            json: {
+                                artists: [savedArtist],
+                                nextOffset: null,
+                                ...(saved
+                                    ? {
+                                          cacheState: 'fresh',
+                                          cachedAt: new Date().toISOString(),
+                                      }
+                                    : {}),
+                            },
+                        };
+                    });
+                    focusTest.after(unroute);
+                    const focusInSection = () =>
+                        artistsRegion.evaluate((region) =>
+                            region.contains(document.activeElement),
+                        );
+                    const input = page.getByLabel('Artist or album');
+                    const pressRetry = async (name: string) => {
+                        await artistsRegion
+                            .getByRole('button', { name })
+                            .press('Enter');
+                        await artistsRegion
+                            .getByText(/^1 artist found/u)
+                            .waitFor();
+                        await artistsRegion
+                            .getByRole('button', { name })
+                            .waitFor({ state: 'detached' });
+                    };
+                    await input.fill('focused');
+                    await input.press('Enter');
+                    await artistsRegion.getByText('Offline.').waitFor();
+                    offline = false;
+                    saved = true;
+                    await pressRetry('Retry artist search');
+                    const afterSearchRetry = await focusInSection();
+
+                    offline = true;
+                    await input.press('Enter');
+                    await artistsRegion
+                        .getByText('Could not refresh')
+                        .waitFor();
+                    offline = false;
+                    await pressRetry('Retry refreshing artists');
+                    assert.deepEqual(
+                        [afterSearchRetry, await focusInSection()],
+                        [true, true],
+                    );
                 },
             );
 
