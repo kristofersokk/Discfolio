@@ -93,6 +93,7 @@ test('the quick level is the fast checks only', () => {
         'windowshide:check',
         'apptest:check',
         'links:check',
+        'disables:check',
     ]);
 });
 
