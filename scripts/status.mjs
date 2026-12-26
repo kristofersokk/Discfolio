@@ -1,14 +1,55 @@
 // Usage:
 //   npm run status -- 12/03 resolved   set a ticket's status everywhere
 //   npm run status -- 14 claimed       set an epic's status everywhere
-//   npm run status -- --check          fail when the same status differs
-import { findMismatches, setStatus, validStatuses } from './epic-status.mjs';
+//   npm run status -- --check          fail when the same status differs, or
+//                                      an epic with an integration branch is
+//                                      not claimed on main
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+import {
+    findMismatches,
+    findUnclaimedEpics,
+    setStatus,
+    validStatuses,
+} from './epic-status.mjs';
 
 const root = 'docs/epics';
+
+function git(...args) {
+    return execFileSync('git', args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+    });
+}
+
+// Reads the epic map as it is on `main`, whichever branch is checked out. On
+// `main` itself that is the working tree, so that the pre-commit hook accepts
+// the commit that claims an epic.
+// Without Git, a repository or a `main` branch (a shallow CI checkout) there is
+// nothing to compare, so nothing is reported.
+function unclaimedEpics() {
+    try {
+        const mainMap =
+            git('branch', '--show-current').trim() === 'main'
+                ? readFileSync(`${root}/map.md`, 'utf8')
+                : git('show', `refs/heads/main:./${root}/map.md`);
+        const branches = git(
+            'for-each-ref',
+            '--format=%(refname:lstrip=2)',
+            'refs/heads/integration/',
+        );
+        return findUnclaimedEpics(mainMap, branches.split('\n'));
+    } catch {
+        return [];
+    }
+}
+
 const args = process.argv.slice(2);
 
 if (args[0] === '--check') {
-    const problems = findMismatches(root);
+    const problems = [...findMismatches(root), ...unclaimedEpics()];
     for (const problem of problems) console.error(problem);
     if (problems.length === 0) console.log('Statuses are consistent.');
     process.exit(problems.length === 0 ? 0 : 1);

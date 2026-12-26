@@ -16,8 +16,10 @@ are listed in the [conventions index](../conventions.md).
 - **ALWAYS run the full `npm run check` as a background command**, never in
   the foreground and never chained after other commands in one foreground
   call. Its app tests make it take longer than an agent's 10-minute command
-  limit, so a foreground run is cut off or blocks the session. Wait for its
-  completion notice instead of polling. `check:quick` and `check:normal` may
+  limit, so a foreground run is cut off or blocks the session. A PreToolUse
+  hook (`scripts/full-check-guard.mjs`) enforces this: it denies a full check
+  whose call does not set `run_in_background`. Wait for its completion notice
+  instead of polling. `check:quick` and `check:normal` may
   run in the foreground; give `check:normal` a 10-minute timeout.
 - Do epic and ticket work in git worktrees under `.claude/worktrees/`. The
   main repository folder stays on `main`, so the user can run `npm run dev` or

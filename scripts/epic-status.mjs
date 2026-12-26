@@ -42,28 +42,26 @@ function fileStatus(path) {
 // Table rows, or numbered list items ending `- status`, that link to a ticket
 // or spec; a table row has its status in the last cell.
 // `target` is the epic-relative link target, e.g. `./issues/01-x.md`.
-function tableRows(path) {
+function tableRows(text) {
     const rows = [];
-    read(path)
-        .split(/\r?\n/u)
-        .forEach((line, index) => {
-            const item = /^\d+\. .*\]\(([^)]+)\) - (\S+)\s*$/u.exec(line);
-            if (item && validStatuses.includes(item[2])) {
-                rows.push({
-                    line: index,
-                    target: item[1],
-                    status: item[2],
-                    list: true,
-                });
-                return;
-            }
-            if (!line.startsWith('|')) return;
-            const cells = line.split('|');
-            const link = /\]\(([^)]+)\)/u.exec(cells[1] ?? '');
-            if (!link) return;
-            const status = cells.at(-2)?.trim() ?? '';
-            rows.push({ line: index, target: link[1], status });
-        });
+    text.split(/\r?\n/u).forEach((line, index) => {
+        const item = /^\d+\. .*\]\(([^)]+)\) - (\S+)\s*$/u.exec(line);
+        if (item && validStatuses.includes(item[2])) {
+            rows.push({
+                line: index,
+                target: item[1],
+                status: item[2],
+                list: true,
+            });
+            return;
+        }
+        if (!line.startsWith('|')) return;
+        const cells = line.split('|');
+        const link = /\]\(([^)]+)\)/u.exec(cells[1] ?? '');
+        if (!link) return;
+        const status = cells.at(-2)?.trim() ?? '';
+        rows.push({ line: index, target: link[1], status });
+    });
     return rows;
 }
 
@@ -72,14 +70,16 @@ const ticketTarget = /(?:^|\/)(\d+)-[^/]*\.md$/u;
 // Every epic, ticket and map row under `root` (the docs/epics folder).
 export function loadEpics(root) {
     const mainMapPath = join(root, 'map.md');
-    const mainRows = existsSync(mainMapPath) ? tableRows(mainMapPath) : [];
+    const mainRows = existsSync(mainMapPath)
+        ? tableRows(read(mainMapPath))
+        : [];
     const epics = [];
     for (const name of directories(root)) {
         const number = /^(\d+)-/u.exec(name)?.[1];
         if (!number) continue;
         const dir = join(root, name);
         const mapPath = join(dir, 'map.md');
-        const mapRows = existsSync(mapPath) ? tableRows(mapPath) : [];
+        const mapRows = existsSync(mapPath) ? tableRows(read(mapPath)) : [];
         const tickets = markdownFiles(join(dir, 'issues')).map((file) => {
             const ticketNumber = /^(\d+)-/u.exec(file)?.[1] ?? file;
             const path = join(dir, 'issues', file);
@@ -156,6 +156,26 @@ export function findMismatches(root) {
                     ticket.followUp.status,
                 );
         }
+    }
+    return problems;
+}
+
+// Messages for the `integration/NN-*` branches whose epic `mainMap`, the text of
+// the epic map on `main`, shows as neither claimed nor resolved.
+export function findUnclaimedEpics(mainMap, branches) {
+    const rows = tableRows(mainMap);
+    const problems = [];
+    for (const branch of branches) {
+        const number = /^integration\/(\d+)-/u.exec(branch)?.[1];
+        if (!number) continue;
+        const status = rows.find((row) => {
+            const epic = /(?:^|\/)(\d+)-[^/]*\/spec\.md$/u.exec(row.target);
+            return Number(epic?.[1]) === Number(number);
+        })?.status;
+        if (status === 'claimed' || status === 'resolved') continue;
+        problems.push(
+            `${branch} exists, but the epic map on main shows epic ${number} as ${status ?? 'nothing'}, not claimed: run \`npm run status -- ${number} claimed\` and commit it to main`,
+        );
     }
     return problems;
 }

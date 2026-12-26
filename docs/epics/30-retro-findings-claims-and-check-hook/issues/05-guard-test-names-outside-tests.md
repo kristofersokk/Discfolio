@@ -6,9 +6,19 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A file such as `scripts/test-example.mjs` fails the guard with a message that says `npm test` runs it and to rename it.
-- [ ] Files that Node's default patterns do not match, and ignored folders such as `node_modules` and `.next`, are not reported.
-- [ ] The guard passes on the current tree.
-- [ ] Tested with fixtures in `tests/apptest-check.test.ts`.
+- [x] A file such as `scripts/test-example.mjs` fails the guard with a message that says `npm test` runs it and to rename it.
+- [x] Files that Node's default patterns do not match, and ignored folders such as `node_modules` and `.next`, are not reported.
+- [x] The guard passes on the current tree.
+- [x] Tested with fixtures in `tests/apptest-check.test.ts`.
+
+## Answer
+
+`npm run apptest:check` now also reports each tracked file outside `tests/`
+that `npm test` would run, through `scanOutsideTests` in
+`scripts/apptest-check.mjs`. It matches Node 26.15.1's default pattern
+(`kDefaultPattern`) with `path.matchesGlob` and leaves out `node_modules`,
+as Node does. In a fixture folder on Windows, that matched exactly the files
+`node --test` ran. The same pattern replaces the hand-written regex for files
+inside `tests/`. An untracked file is reported once it is added to git.

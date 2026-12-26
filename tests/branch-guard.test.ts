@@ -133,6 +133,33 @@ test('follows PowerShell location changes and separators', () => {
     assert.equal(check('Push-Location -Path /wt; git switch x').blocked, false);
 });
 
+test('reads comments, subshells, redirections and PowerShell blocks', () => {
+    const guard = (command: string, cwd: string, tool?: string) =>
+        checkCommand(command, cwd, mainOnly, () => false, tool).blocked;
+    for (const command of [
+        "# don't stay\ngit checkout main",
+        'git checkout main 2>&1',
+        '(cd /repo && git checkout main)',
+        'if true; then git switch x; fi',
+    ])
+        assert.equal(guard(command, '/repo'), true, command);
+    for (const command of [
+        'ls # x; git checkout main',
+        "git commit -F - <<'END-DOC'\ngit checkout main\nEND-DOC",
+        '(cd /wt && git checkout main)',
+    ])
+        assert.equal(guard(command, '/repo'), false, command);
+    // A subshell's folder change ends with it.
+    assert.equal(guard('(cd /repo && ls); git switch x', '/wt'), false);
+    assert.equal(guard('(cd /repo); (git switch x)', '/wt'), false);
+    const powerShell = (command: string) => guard(command, '/wt', 'PowerShell');
+    assert.equal(
+        powerShell('if ($?) { Set-Location \\repo; git switch x }'),
+        true,
+    );
+    assert.equal(powerShell('(Set-Location /repo); git switch x'), true);
+});
+
 test('allows file restores that can be told apart without --', () => {
     // Fake files: only src/a.ts and docs exist in /repo.
     const isPath = (dir: string, arg: string) =>
