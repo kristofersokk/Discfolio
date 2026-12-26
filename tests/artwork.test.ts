@@ -223,7 +223,9 @@ test('saved album artwork is available after the artwork service goes offline', 
     let groupArtwork = pixel;
     let blankTitle = false;
     let blankReleaseTitle = false;
+    let releaseArtwork = editionPixel;
     let failReleasePage = false;
+    let withoutTracks = false;
     let stallMetadata = false;
     let albumRequests = 0;
     let artworkRequests = 0;
@@ -244,7 +246,7 @@ test('saved album artwork is available after the artwork service goes offline', 
                     .writeHead(200, { 'Content-Type': 'image/png' })
                     .end(
                         request.url.includes(releaseId)
-                            ? editionPixel
+                            ? releaseArtwork
                             : groupArtwork,
                     );
         } else if (request.url?.startsWith('/release?')) {
@@ -266,16 +268,18 @@ test('saved album artwork is available after the artwork service goes offline', 
                             media: [
                                 {
                                     format: 'CD',
-                                    tracks: [
-                                        {
-                                            id: '00000000-0000-4000-9000-000000000001',
-                                            position: 1,
-                                            recording: {
-                                                id: '00000000-0000-4000-a000-000000000001',
-                                                title: 'Everything in Its Right Place',
-                                            },
-                                        },
-                                    ],
+                                    tracks: withoutTracks
+                                        ? []
+                                        : [
+                                              {
+                                                  id: '00000000-0000-4000-9000-000000000001',
+                                                  position: 1,
+                                                  recording: {
+                                                      id: '00000000-0000-4000-a000-000000000001',
+                                                      title: 'Everything in Its Right Place',
+                                                  },
+                                              },
+                                          ],
                                 },
                             ],
                             'label-info': [],
@@ -596,6 +600,73 @@ test('saved album artwork is available after the artwork service goes offline', 
             refreshSavedAlbum(id, abandoned.next),
             /expired/iu,
         );
+
+        // Refreshing the Album replaces the stored cover of its Release.
+        const { GET: releaseCover } =
+            await import('@/app/api/releases/[id]/artwork/route');
+        const coverVersion = async () => {
+            const response = await releaseCover(
+                new Request(
+                    `http://localhost/api/releases/${releaseId}/artwork`,
+                ),
+                { params: Promise.resolve({ id: releaseId }) },
+            );
+            assert.equal(response.status, 307);
+            return new URL(
+                response.headers.get('Location')!,
+                'http://localhost',
+            ).searchParams.get('v');
+        };
+        const hash = (bytes: Buffer) =>
+            createHash('sha256').update(bytes).digest('hex');
+        releaseArtwork = Buffer.concat([pixel, Buffer.from('new cover')]);
+        assert.equal(await coverVersion(), hash(editionPixel));
+        let batch = await refreshSavedAlbum(id);
+        while (batch.next) batch = await refreshSavedAlbum(id, batch.next);
+        assert.equal(await coverVersion(), hash(releaseArtwork));
+
+        // So it does for a Release of the Unknown edition, when it is stored.
+        const withDatabase = <T>(run: (connection: DatabaseSync) => T): T => {
+            const connection = new DatabaseSync(database);
+            try {
+                return run(connection);
+            } finally {
+                connection.close();
+            }
+        };
+        // Without a known tracklist, the Release belongs to the Unknown edition.
+        withoutTracks = true;
+        withDatabase((connection) =>
+            connection.exec(
+                'update catalog_releases set tracklist_fingerprint = null',
+            ),
+        );
+        const refreshAll = async () => {
+            let step = await refreshSavedAlbum(id);
+            while (step.next) step = await refreshSavedAlbum(id, step.next);
+        };
+        releaseArtwork = Buffer.concat([pixel, Buffer.from('newest cover')]);
+        await refreshAll();
+        assert.equal(
+            withDatabase(
+                (connection) =>
+                    connection
+                        .prepare(
+                            'select e.kind from catalog_releases r join editions e on e.id = r.edition_id where r.id = ?',
+                        )
+                        .get(releaseId)?.kind,
+            ),
+            'unknown',
+        );
+        assert.equal(await coverVersion(), hash(releaseArtwork));
+        withDatabase((connection) =>
+            connection
+                .prepare('delete from cached_artwork where source = ?')
+                .run(`release:${releaseId}`),
+        );
+        const requestsBefore = artworkRequests;
+        await refreshAll();
+        assert.equal(artworkRequests, requestsBefore + 1);
     } finally {
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;

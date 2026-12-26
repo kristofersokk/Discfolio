@@ -1091,10 +1091,23 @@ export const demoFeaturedAlbums = previewAlbums.filter((album) =>
     ['THIS MUSIC MAY CONTAIN HOPE.', 'Full Circle'].includes(album.title),
 );
 
+const failedImageArtistId = '1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e';
+
+/** The Artist whose image fails in the demo: the mock Wikidata answers 503. */
+export const failedImageArtist = previewArtists.find(
+    (artist) => artist.id === failedImageArtistId,
+) ?? {
+    id: failedImageArtistId,
+    name: 'Stevie Wonder',
+    disambiguation: null,
+    type: null,
+    country: null,
+};
+
 /**
- * The Artists the demo page links to: its Artist page, the Artists its
- * searches find and those of the Albums it links to. The demo downloads their
- * portraits.
+ * The Artists the demo page links to, except `failedImageArtist`: its Artist
+ * page, the Artists its searches find and those of the Albums it links to. The
+ * demo downloads their portraits.
  */
 export const demoPageArtistIds = [
     ...new Set(

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import {
     demoFeaturedAlbums,
+    failedImageArtist,
     previewAlbums,
     previewArtist,
     previewReleases,
@@ -78,6 +79,11 @@ export default function DemoPage() {
                     href={`/artists/${previewArtist.id}`}
                     title={`${previewArtist.name} discography`}
                     description='The Artist page with its Albums and Library status.'
+                />
+                <DemoCard
+                    href={`/artists/${failedImageArtist.id}`}
+                    title='Artist image that fails to load'
+                    description={`The ${failedImageArtist.name} page, where the mock image service is down: an error with Retry.`}
                 />
                 <DemoCard
                     href='/search?q=Tom%20Misch'

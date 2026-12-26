@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { fitsWindow } from './support/fits-window.ts';
+import { readUntil } from './support/read-until.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 async function holdGetRequest(page: Page, url: string) {
@@ -279,10 +280,17 @@ test(
                 .getByRole('button', { name: 'Add Album to Library' })
                 .click();
             const dialog = page.getByRole('dialog');
+            // The dialog moves the focus a frame after it opens.
             assert.equal(
-                await dialog
-                    .getByLabel('Standard edition')
-                    .evaluate((input) => input === document.activeElement),
+                await readUntil(
+                    () =>
+                        dialog
+                            .getByLabel('Standard edition')
+                            .evaluate(
+                                (input) => input === document.activeElement,
+                            ),
+                    Boolean,
+                ),
                 true,
             );
             assert.equal(
