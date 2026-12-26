@@ -111,10 +111,17 @@ function withHooks(t: TestContext) {
         chmodSync(hook, 0o755);
     }
     mkdirSync(join(repository, 'scripts'));
-    copyFileSync(
-        new URL('../scripts/commit-subject.mjs', import.meta.url),
-        join(repository, 'scripts', 'commit-subject.mjs'),
-    );
+    for (const name of ['commit-subject.mjs', 'installed-packages.mjs'])
+        copyFileSync(
+            new URL(`../scripts/${name}`, import.meta.url),
+            join(repository, 'scripts', name),
+        );
+    const lock = (path: string, version: string) =>
+        writeFileSync(
+            join(repository, path),
+            JSON.stringify({ packages: { 'node_modules/react': { version } } }),
+        );
+    lock('package-lock.json', '19.3.1');
     writeFileSync(
         join(repository, 'package.json'),
         JSON.stringify({ scripts: { 'check:quick': 'node check.mjs' } }),
@@ -143,12 +150,9 @@ function withHooks(t: TestContext) {
         git(repository, 'add', 'package.json', 'check.mjs');
         return attempt('commit', '--allow-empty', '-m', 'Try');
     };
-    const installed = () => {
+    const installed = (version = '19.3.1') => {
         mkdirSync(join(repository, 'node_modules'));
-        writeFileSync(
-            join(repository, 'node_modules', '.package-lock.json'),
-            '{}',
-        );
+        lock('node_modules/.package-lock.json', version);
     };
     return { repository, env, git, attempt, commit, installed };
 }
@@ -191,6 +195,16 @@ test('a commit without installed dependencies is refused, naming npm ci', (t) =>
     assert.match(output, /npm ci/u);
 });
 
+test('a commit with outdated dependencies is refused before the quick check', (t) => {
+    const { commit, installed } = withHooks(t);
+    installed('19.0.0');
+    const { code, output } = commit();
+    assert.notEqual(code, 0);
+    assert.match(output, /react/u);
+    assert.match(output, /npm ci/u);
+    assert.doesNotMatch(output, /GIT_INDEX_FILE=/u);
+});
+
 test('a commit that fails the quick check is refused with its output', (t) => {
     const { repository, commit, installed } = withHooks(t);
     installed();
@@ -210,6 +224,15 @@ test('the check runs without the variables Git sets for hooks', (t) => {
 
 test('a merge without installed dependencies is refused, naming npm ci', (t) => {
     const { merge, parents } = withBranches(t);
+    const { code, output } = merge();
+    assert.notEqual(code, 0);
+    assert.match(output, /npm ci/u);
+    assert.equal(parents(), 1);
+});
+
+test('a merge with outdated dependencies is refused, naming npm ci', (t) => {
+    const { installed, merge, parents } = withBranches(t);
+    installed('19.0.0');
     const { code, output } = merge();
     assert.notEqual(code, 0);
     assert.match(output, /npm ci/u);

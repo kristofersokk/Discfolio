@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The hook compares the packages in `package-lock.json` with those in `node_modules/.package-lock.json`, the record npm writes after an install, and refuses the commit when they differ. The message says to run `npm ci`.
 - [ ] Optional packages that npm skipped, such as those for another platform, do not count as a difference.

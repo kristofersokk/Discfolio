@@ -76,7 +76,8 @@ The full level includes the quick one.
 - Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
   and `.githooks/pre-merge-commit` for a merge without conflicts) run
   `npm run check:quick` on the whole working tree, not only the staged files,
-  and refuse the commit when it fails, or when dependencies are not installed.
+  and refuse the commit when it fails, or when the installed dependencies are
+  missing or do not match `package-lock.json`; then run `npm ci`.
   Rebases, cherry-picks and fast-forwards do not run it. `npm ci` sets the
   hooks up through `core.hooksPath`, which every worktree shares; a checkout
   without the folder has no hooks. Do not skip them with `--no-verify`.
