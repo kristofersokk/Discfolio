@@ -24,3 +24,7 @@ The check levels are quick and full. `check:normal`, `test:normal`, the full-che
 The guard's tests were also the only thorough tests of the shared command reader, so those cases moved to `tests/shell-commands.test.ts`.
 
 The first full check failed on `releases-loading-browser.app.test.ts`, which this ticket had not touched: it read two positions in separate steps while content loading above moved the row. It now reads them in one step.
+
+## Comments
+
+- 2026-12-26, from the epic's review: the branch guard now also reads `env -S`, bundled options such as `env -iu X`, `builtin`, `GIT_DIR=<folder>`, `pwsh -WorkingDirectory` and cmd's `cd /d`. A `-c` after the name of a script is the script's own option and no longer blocks. What it still misses is in [07](./07-tell-a-file-restore-from-a-bare-double-dash.md) and [08](./08-close-the-older-gaps-of-the-branch-guard.md).

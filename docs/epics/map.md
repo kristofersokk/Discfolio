@@ -68,5 +68,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                                                                    | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| [34/07: Tell a file restore from a bare double dash](34-retro-findings-one-check-and-agent-conventions/issues/07-tell-a-file-restore-from-a-bare-double-dash.md)         | needs-triage |
+| [34/08: Close the older gaps of the branch guard](34-retro-findings-one-check-and-agent-conventions/issues/08-close-the-older-gaps-of-the-branch-guard.md)               | needs-triage |
+| [34/09: Check that installed dependencies match the lockfile](34-retro-findings-one-check-and-agent-conventions/issues/09-check-that-dependencies-match-the-lockfile.md) | needs-triage |

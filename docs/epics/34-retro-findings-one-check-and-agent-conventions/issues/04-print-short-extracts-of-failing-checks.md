@@ -20,3 +20,7 @@
 For `test`, the names of the failing tests in the runner's `failing tests:` summary come first, then the errors. A run cut short has no summary, so its `✖` and `not ok` lines come first, then lines with `Error`. A run with neither prints the start of its output instead of nothing.
 
 The count left out is of the lines that explain the failure: for a test run, the passing tests' output before the summary is not counted.
+
+## Comments
+
+- 2026-12-26, from the epic's review: the extract of a failed `build`, and of a `test` whose test build fails, starts at the first error and leaves out Next.js's banner and warnings. The count left out, with the log's path, is now of every line of the log that is not blank, so a failing test run counts the passing tests' output too. The tests use the output of really failing builds in `tests/fixtures/failed-builds/`.

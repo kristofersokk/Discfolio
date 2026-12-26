@@ -21,3 +21,7 @@
 - Three timed waits remain, each with its reason: one in `browser.app.test.ts` proves that no second search follows, and two in `releases-list-browser.app.test.ts` prove that no cover is requested again.
 - `waitForServer` (`tests/support/wait-for-server.ts`) is the one way to wait for a server. `heldRequests` (`held-requests.ts`) holds responses, and `readUntil` (`read-until.ts`) reads a state that Playwright's waits cannot express.
 - The Releases list tests now fail when a Release never shows its cover; before, the wait ran out silently.
+
+## Comments
+
+- 2026-12-26, from the epic's review: `discfolio/no-timed-waits` also refuses a wait inside `void`, a type assertion or `.unref()`, and accepts a time limit that is a direct element of `Promise.race([...])`. `waitForServer` fails at once, with the status and the logs, when the server answers with a 5xx: it listens only once the app is ready, so no caller sees a brief one. Every caller now passes its logs.

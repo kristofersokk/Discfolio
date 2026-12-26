@@ -11,6 +11,9 @@ finish a ticket. Read two more when the work touches their subject:
 
 ## Building a ticket
 
+A review fix follows the same steps without claiming (2) and resolving (7), and
+its commit subjects start with the epic alone, `NN: `.
+
 1. **Confirm the base.** Your branch starts at the tip of the integration
    branch you were given; reset it there if it does not and has no work of
    its own. Work only in the given worktree and use absolute paths in every

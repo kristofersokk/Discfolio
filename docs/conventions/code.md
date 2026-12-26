@@ -90,8 +90,9 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
   right (`tests/support/read-until.ts`). A click that must not scroll the page
   waits for a view transition to end first (`tests/support/transition-done.ts`).
 - The lint rule `discfolio/no-timed-waits` refuses `waitForTimeout`, a promise
-  that only waits on `setTimeout`, and `node:timers/promises` in app tests. Only
-  a wait that proves that nothing more happens may stay, with its reason:
+  that only waits on `setTimeout`, and `node:timers/promises` in app tests,
+  except as a time limit directly in `Promise.race([...])`. Only a wait that
+  proves that nothing more happens may stay, with its reason:
   `// oxlint-disable-next-line discfolio/no-timed-waits -- <reason>`.
 - An app test that starts a server waits for it with `waitForServer`
   (`tests/support/wait-for-server.ts`).
