@@ -59,10 +59,10 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | claimed         |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
-| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      | 20         | ready-for-agent |
-| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 21         | ready-for-agent |
+| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | ready-for-agent |
+| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
-| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 23         | ready-for-agent |
+| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
