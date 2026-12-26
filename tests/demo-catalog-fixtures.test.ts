@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
+import './support/no-request-spacing.ts';
+import { searchAlbums } from '@/catalog/musicbrainz';
 import {
     demoPageArtistIds,
     demoVisualReviewTableMarkers,
@@ -88,6 +90,46 @@ test('demo artist and release-group responses filter to fixture matches', () => 
     assert.deepEqual(
         search.items.map((group) => group.id),
         ['ae1ff272-3682-4e39-8f9b-2a9eb30eddc3'],
+    );
+});
+
+/** The query `searchAlbums` sends to MusicBrainz for what the user typed. */
+async function albumSearchQuery(
+    t: TestContext,
+    input: { query?: string; artist?: string; album?: string },
+) {
+    const fetched = t.mock.method(globalThis, 'fetch', async () =>
+        Response.json({ count: 0, 'release-groups': [] }),
+    );
+    await searchAlbums({
+        query: '',
+        artist: '',
+        album: '',
+        offset: 0,
+        ...input,
+    });
+    const [url] = fetched.mock.calls[0]?.arguments ?? [];
+    fetched.mock.restore();
+    return new URL(String(url)).searchParams.get('query') ?? '';
+}
+
+test('demo Album search reads parentheses the user typed', async (t) => {
+    const titles = async (input: Parameters<typeof albumSearchQuery>[1]) =>
+        searchPreviewReleaseGroups(await albumSearchQuery(t, input)).items.map(
+            (group) => group.title,
+        );
+    const deluxe = 'Hello, I Must Be Going! (Deluxe Edition)';
+    const gravy = 'Sensational (Yung Gravy album)';
+
+    assert.deepEqual(await titles({ query: '(Deluxe Edition)' }), [deluxe]);
+    assert.deepEqual(await titles({ query: 'collins (deluxe' }), [deluxe]);
+    assert.deepEqual(await titles({ album: '(Yung Gravy album)' }), [gravy]);
+    assert.deepEqual(await titles({ artist: 'Yung Gravy', album: 'album)' }), [
+        gravy,
+    ]);
+    assert.deepEqual(
+        await titles({ artist: 'Phil Collins', album: '(Yung' }),
+        [],
     );
 });
 
