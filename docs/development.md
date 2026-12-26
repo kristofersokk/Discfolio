@@ -142,6 +142,13 @@ from the same file. Normalize paths before comparing them. The branch guard miss
 a hook against a command written for each shell. Tests that compare paths
 follow the [testing rules](conventions/code.md#testing).
 
+Delete by a literal path, such as `rm .scratch/shots/old.png`. When a variable
+has to be in the path, write it as `"${VAR:?}"` in Bash, so that an empty or
+unset variable stops the command. Claude Code's safety check refuses a delete
+whose target could expand to a root folder, such as `rm $M/$p`, where two
+empty variables leave `/`, and it refuses the whole command, together with
+everything else in it.
+
 ## Checks and production runs
 
 ```sh

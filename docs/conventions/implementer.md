@@ -32,7 +32,8 @@ finish a ticket. Read two more when the work touches their subject:
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
 8. **Leave nothing behind.** Stop every process you started (demo, dev server),
    and leave no uncommitted file. The coordinator merges your branch into the
-   integration branch and removes the worktree.
+   integration branch and removes the worktree. Delete files as
+   [Agent shells](../development.md#agent-shells) says.
 9. **Report briefly**: the commits, the result of the full check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
 

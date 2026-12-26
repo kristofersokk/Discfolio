@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] [Agent shells](../../../development.md#agent-shells) states the rule and the reason.
