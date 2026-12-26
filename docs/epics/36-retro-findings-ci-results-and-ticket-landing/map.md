@@ -11,6 +11,7 @@
 - [05](./issues/05-run-tests-on-linux.md): Git in WSL checks the worktree's files out into a folder in /tmp, as CI does, and the run takes the full check's turn; Node.js and Chromium stay in ~/.cache/discfolio-linux-tests
 - [06](./issues/06-check-commit-subjects.md): A `commit-msg` hook asks for the number of one changed epic, skips merges by `MERGE_HEAD`, and reads the subject inside `fixup!` and `Revert "…"`; lists such as `28, 30: ` and `21-22, 24: ` are accepted by the user's decision on 2026-12-27
 - [07](./issues/07-make-the-tdd-skill-optional.md): Step 3 leaves the tdd skill optional; a review fix's report names the tests seen failing
+- [08](./issues/08-start-only-one-demo-at-a-time.md): A demo creates its record with `wx` before anything else; an incomplete record counts as a starting demo for 10 seconds, and a stale one is removed under a lock
 
 ## Issue order
 
@@ -23,7 +24,7 @@
 | [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | resolved        |
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | resolved        |
 | [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | resolved        |
-| [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | claimed         |
+| [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | resolved        |
 | [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | ready-for-agent |
 | [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | ready-for-agent |
 | [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | ready-for-agent |
