@@ -1,6 +1,6 @@
 # 19: External image caching
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

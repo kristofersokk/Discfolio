@@ -45,7 +45,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | resolved        |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | resolved        |
-| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | claimed         |
+| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | resolved        |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 19         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                               | 20         | ready-for-agent |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                       | 21         | ready-for-agent |
@@ -93,3 +93,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [18/12: Lint the remaining raw button forms](18-shared-components-and-buttons/issues/12-lint-the-remaining-raw-button-forms.md)                                                          | needs-triage |
 | [18/13: Decide on the duplicate phone Release actions](18-shared-components-and-buttons/issues/13-decide-on-the-duplicate-phone-release-actions.md)                                      | needs-triage |
 | [18/14: Give Button a wrapping option for the pasted overrides](18-shared-components-and-buttons/issues/14-give-button-a-wrapping-option.md)                                             | needs-triage |
+| [19/05: Store Release covers on the server](19-external-image-caching/issues/05-store-release-covers-on-the-server.md)                                                                   | needs-triage |
+| [19/06: Retry an Artist portrait that failed to load](19-external-image-caching/issues/06-retry-a-portrait-that-failed-to-load.md)                                                       | needs-triage |
+| [25/11: Retry worktree removal on EPERM](25-agent-session-reliability/issues/11-retry-worktree-removal-on-eperm.md)                                                                      | needs-triage |

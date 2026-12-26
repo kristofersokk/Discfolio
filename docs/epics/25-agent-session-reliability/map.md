@@ -28,3 +28,4 @@
 | [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | needs-triage |
 | [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | needs-triage |
 | [10: Keep the signal window alive after the hook exits](./issues/10-keep-the-signal-window-alive-after-the-hook.md)             | None       | resolved     |
+| [11: Retry worktree removal on EPERM](./issues/11-retry-worktree-removal-on-eperm.md)                                           | None       | needs-triage |
