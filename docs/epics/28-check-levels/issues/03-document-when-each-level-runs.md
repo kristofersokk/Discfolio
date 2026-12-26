@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] Always says that only the full check must run in the background.
 - [x] Workflow says which level runs when, and no longer asks for the full check once per ticket.
