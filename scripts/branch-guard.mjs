@@ -33,8 +33,11 @@ export function isMainFolder(dir) {
     }
 }
 
-/** Splits a shell command into segments of words, honouring simple quotes. */
-function segments(command) {
+/**
+ * Splits a shell command into segments of words, honouring simple quotes.
+ * `escape` is the character that keeps a `"` inside double quotes, if any.
+ */
+export function segments(command, escape) {
     const result = [];
     let words = [];
     let word = '';
@@ -53,7 +56,9 @@ function segments(command) {
     for (let i = 0; i < command.length; i++) {
         const c = command[i];
         if (quote) {
-            if (c === quote) quote = undefined;
+            if (quote === '"' && c === escape && command[i + 1] === '"')
+                word += command[++i];
+            else if (c === quote) quote = undefined;
             else word += c;
         } else if (c === '"' || c === "'") {
             quote = c;

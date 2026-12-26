@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A foreground `npm run check` is denied with a message naming the background run.
 - [ ] A background `npm run check`, `check:quick`, `check:normal` and `npm run check -- <names>` are allowed.

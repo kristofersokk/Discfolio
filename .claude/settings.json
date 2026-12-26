@@ -48,6 +48,11 @@
                         "type": "command",
                         "command": "node \"$CLAUDE_PROJECT_DIR/scripts/branch-guard.mjs\"",
                         "timeout": 10
+                    },
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/full-check-guard.mjs\"",
+                        "timeout": 10
                     }
                 ]
             },
