@@ -45,7 +45,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | resolved        |
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | resolved        |
-| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
+| [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | claimed         |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 19         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                               | 20         | ready-for-agent |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                       | 21         | ready-for-agent |
