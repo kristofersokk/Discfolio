@@ -17,7 +17,7 @@
 - [x] An EPERM or EBUSY on the first attempts is retried, and the folder and the merged branch are removed; tested against a fixture.
 - [x] An EPERM that remains after the retries fails with a message naming the processes found and the two likely causes.
 - [x] After a removal that stopped halfway, running the command again removes the rest and deletes the merged branch; tested against a fixture.
-- [ ] A cleanup run right after a subagent reports is tried for real, and the Answer records the result.
+- [x] A cleanup run right after a subagent reports is tried for real, and the Answer records the result.
 
 ## Comments
 
@@ -49,6 +49,6 @@ Tried for real on 2026-12-26, from the main folder with this branch's script:
 
 **What held the folders is still not known.** Git's fsmonitor daemon does not explain it: three scratch worktrees with installed dependencies were removed at the first try while their daemon ran, the same as three whose daemon was stopped first. So the command does not stop daemons. The removal of 31-03 had stopped in `node_modules/@tailwindcss/oxide-win32-x64-msvc`, which holds a native addon, but by the time of this ticket nothing held it.
 
-The trial right after a subagent reports is the coordinator's: it runs the command on this ticket's own worktree and records the result here. That criterion stays open until then.
+The coordinator ran the command on this ticket's own worktree on 2026-12-26, soon after the subagent had reported and its branch was merged. Git failed with "Invalid argument", the folder was held (EPERM), and the retries removed it and the merged branch in the same call, which took 20 seconds.
 
 The full check also failed once on a race in `tests/artwork-transition-browser.app.test.ts`, which read a closing dialog's style after the dialog could be gone. It now finds and reads it in one step.
