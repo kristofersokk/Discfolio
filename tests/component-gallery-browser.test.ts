@@ -159,7 +159,14 @@ test(
             await links
                 .getByRole('link', { name: 'Link to the demo' })
                 .waitFor();
-            assert.equal(await links.getByRole('link').count(), 2);
+            assert.equal(await links.getByRole('link').count(), 3);
+            // The disabled link is still a link, announced as disabled.
+            assert.equal(
+                await links
+                    .getByRole('link', { name: 'Disabled link' })
+                    .getAttribute('aria-disabled'),
+                'true',
+            );
 
             // The Collection action molecule in every state, labelled and
             // icon-only.
