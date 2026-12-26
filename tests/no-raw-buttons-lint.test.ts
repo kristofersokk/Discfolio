@@ -94,3 +94,72 @@ test('other markup and similar class names pass', () => {
         false,
     );
 });
+
+test('a button class inside cn, clsx or cva fails', () => {
+    for (const value of [
+        "cn('button', c && 'x')",
+        "clsx(c && 'secondary-button')",
+        "cn(['x', 'button'])",
+        'clsx({ button: c })',
+        "clsx({ 'toast-dismiss': c })",
+    ]) {
+        assert.equal(
+            lintFails(
+                page,
+                `export const A = ({ c }) => <a className={${value}}>Go</a>;`,
+            ),
+            true,
+            value,
+        );
+    }
+    assert.equal(
+        lintFails(
+            page,
+            "import { cva } from 'class-variance-authority';\nconst v = cva('button');\nexport const A = () => <a className={v()}>Go</a>;",
+        ),
+        true,
+        'cva',
+    );
+    assert.equal(
+        lintFails(
+            page,
+            "export const A = ({ c }) => <a className={cn('buttons', { 'x-button': c })}>Go</a>;",
+        ),
+        false,
+    );
+});
+
+test('a Base UI trigger or close without a render prop fails', () => {
+    for (const element of [
+        '<Dialog.Close className="rounded border">Close</Dialog.Close>',
+        '<Menu.Trigger>⋯</Menu.Trigger>',
+        '<Popover.Trigger />',
+    ]) {
+        assert.equal(
+            lintFails(page, `export const A = () => ${element};`),
+            true,
+            element,
+        );
+    }
+    assert.equal(
+        lintFails(
+            page,
+            'export const A = () => <Dialog.Close render={<Button variant="outline" />}>Close</Dialog.Close>;',
+        ),
+        false,
+    );
+    assert.equal(
+        lintFails(
+            'src/components/atoms/dialog.tsx',
+            'export const A = () => <Dialog.Close>Close</Dialog.Close>;',
+        ),
+        false,
+    );
+});
+
+test('importing the Base UI button outside the shared components fails', () => {
+    const source =
+        "import { Button } from '@base-ui/react/button';\nexport const A = () => <Button>Go</Button>;";
+    assert.equal(lintFails(page, source), true);
+    assert.equal(lintFails('src/components/atoms/button.tsx', source), false);
+});

@@ -9,9 +9,9 @@
 - 04: the gallery is `/gallery` (dev and demo mode, not found in production), linked from the demo page; shot recipe `component-gallery` ([04](./issues/04-add-the-component-gallery.md)).
 - 09: the theme holds only the 18/02 tokens, Tailwind's default palette is off, `brand` became `tertiary` and the `library` tokens `secondary` ([09](./issues/09-custom-colour-palette-only.md)).
 - 05: `CollectionAction` (`src/components/molecules`) is the one Library and Wishlist action; phone Release rows have icon-only buttons instead of marks ([05](./issues/05-use-the-shared-collection-actions.md)).
-- 06: the Album page uses `Button` everywhere (Retry, Reload, Close and Cancel are `outline`; ⋯ triggers `ghost`), enforced by `tests/album-page-buttons.test.ts` ([06](./issues/06-move-album-page-buttons-to-button.md)).
+- 06: the Album page uses `Button` everywhere (Retry, Reload, Close and Cancel are `outline`; ⋯ triggers `ghost`), enforced by the 08 lint rule (its source test was folded into the rule in the review fixes) ([06](./issues/06-move-album-page-buttons-to-button.md)).
 - 07: Search, Artist, Library, toasts and the artwork retry use `Button` (Back = outline link, Retry = outline or link); lint guards it (see 08), and the global `.button` and `.secondary-button` CSS is gone ([07](./issues/07-move-remaining-buttons-to-button.md)).
-- 08: `discfolio/no-raw-buttons` (Oxlint JS plugin in `scripts/lint/`) fails `npm run lint` on a raw `<button>` or a `button`, `secondary-button` or `toast-dismiss` class outside `src/components/`; tested in `tests/no-raw-buttons-lint.test.ts` ([08](./issues/08-forbid-raw-buttons-in-lint.md)).
+- 08: `discfolio/no-raw-buttons` (Oxlint JS plugin in `scripts/lint/`) fails `npm run lint` on a raw `<button>`, a `button`, `secondary-button` or `toast-dismiss` class (also inside `cn`/`clsx`/`cva`), the Base UI button, or a Base UI `*.Trigger`/`*.Close` without `render` outside `src/components/`; tested in `tests/no-raw-buttons-lint.test.ts` ([08](./issues/08-forbid-raw-buttons-in-lint.md)).
 
 ## Issue order
 
@@ -28,3 +28,4 @@
 | [09: Custom colour palette only](./issues/09-custom-colour-palette-only.md)                                       | 02         | resolved     |
 | [10: Unit test the Button press guard](./issues/10-unit-test-the-button-press-guard.md)                           | 03         | needs-triage |
 | [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | needs-triage |
+| [12: Lint the remaining raw button forms](./issues/12-lint-the-remaining-raw-button-forms.md)                     | 08         | needs-triage |
