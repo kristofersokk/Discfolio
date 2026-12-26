@@ -45,7 +45,9 @@ database. Collection browsing stays usable offline from seeded text while
 Release and artwork details are loaded lazily and may show honest placeholders
 when source data is unavailable. The first start downloads cover art and the
 linked Artist's portrait into `.scratch/demo-artwork/` in the background
-(gitignored, reused on later starts, retried when missing). Tests point
+(gitignored and reused on later starts). A failed download is tried again on
+the next start, and a cover the source does not have after 7 days; delete
+`missing.json` in that folder to try those at once. Tests point
 `DISCFOLIO_DEMO_ARTWORK_DIR` at an empty folder and set
 `DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.

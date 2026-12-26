@@ -12,8 +12,9 @@ seed or of git: after the demo is ready it downloads covers (Cover Art Archive)
 and the linked Artist's portrait into the gitignored `.scratch/demo-artwork/`
 folder, which survives restarts, and the mock artwork service serves them.
 Offline, or for anything not downloaded, artwork requests return 404 so the UI
-shows honest placeholders; missing items are retried on the next start and
-existing files are reused (`scripts/demo-artwork.mjs`).
+shows honest placeholders; failed downloads are retried on the next start,
+covers the source does not have after 7 days, and existing files are reused
+(`scripts/demo-artwork.mjs`).
 
 ## Representative Release subset
 

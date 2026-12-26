@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Two runs downloading the same item at once both end with a complete file.
 - [ ] A 404 is not fetched again within 7 days, and is fetched again after that.

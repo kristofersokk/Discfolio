@@ -1,4 +1,13 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import {
+    mkdir,
+    readdir,
+    readFile,
+    rename,
+    rm,
+    stat,
+    writeFile,
+} from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -13,6 +22,27 @@ const contentTypes = Object.fromEntries(
 );
 const idPattern =
     '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const missingFile = 'missing.json';
+/** How long a cover that the source does not have is left alone. */
+const missingRetryMs = 7 * 24 * 60 * 60 * 1000;
+/**
+ * A temp file exists only while bytes already in memory are written, so one
+ * not written to for an hour was left by a run that was stopped. Its age
+ * decides, not its process id: the system reuses ids, and WSL has its own.
+ */
+const staleTempMs = 60 * 60 * 1000;
+/** The temp files `writeWhole` makes, and the older ones without an id. */
+const tempSuffix = String.raw`(?:\.\d+\.[0-9a-f]+)?\.part$`;
+const tempFiles = [
+    { folder: '.', name: new RegExp(`^missing\\.json${tempSuffix}`, 'u') },
+    ...['release-group', 'release', 'artist'].map((folder) => ({
+        folder,
+        name: new RegExp(
+            `^${idPattern}\\.(?:jpg|png|webp|gif|json)${tempSuffix}`,
+            'iu',
+        ),
+    })),
+];
 const userAgent =
     'Discfolio-demo/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
 
@@ -61,8 +91,85 @@ export function artworkResponse(dir, artworkPath) {
     };
 }
 
+/** Writes a file under a name of its own first, so no reader sees half of it. */
+async function writeWhole(path, data) {
+    const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.part`;
+    try {
+        await writeFile(temp, data);
+        await rename(temp, path);
+    } catch (error) {
+        await rm(temp, { force: true }).catch(() => undefined);
+        throw error;
+    }
+}
+
+/** Stores an item's file; another run storing the same item first is fine. */
+async function store(dir, item, ext, data) {
+    await mkdir(join(dir, item.kind), { recursive: true });
+    try {
+        await writeWhole(join(dir, item.kind, `${item.id}.${ext}`), data);
+    } catch (error) {
+        // Windows refuses to replace a file that is being read.
+        const path = existingFile(dir, item.kind, item.id)?.path;
+        if (!path || !(await stat(path)).isFile()) throw error;
+    }
+}
+
+/** Deletes what stopped runs left behind, and never throws. */
+async function removeStaleTempFiles(dir) {
+    const staleBefore = Date.now() - staleTempMs;
+    for (const { folder, name } of tempFiles) {
+        const entries = await readdir(join(dir, folder), {
+            withFileTypes: true,
+        }).catch(() => []);
+        for (const entry of entries) {
+            if (!entry.isFile() || !name.test(entry.name)) continue;
+            const path = join(dir, folder, entry.name);
+            try {
+                if ((await stat(path)).mtimeMs < staleBefore) await rm(path);
+            } catch {
+                // Gone already, or in use: a later run tries again.
+            }
+        }
+    }
+}
+
+/**
+ * The covers found missing in the last 7 days, as `kind/id` and the time of
+ * the last try. A time in the future, from a wrong clock, does not count.
+ *
+ * @returns {Promise<Record<string, string>>}
+ */
+async function readMissing(dir, now) {
+    let content;
+    try {
+        content = JSON.parse(await readFile(join(dir, missingFile), 'utf8'));
+    } catch {
+        return {};
+    }
+    return Object.fromEntries(
+        Object.entries(content ?? {}).filter(([, triedAt]) => {
+            const age = now - Date.parse(String(triedAt));
+            return age >= 0 && age < missingRetryMs;
+        }),
+    );
+}
+
+/** Reads the list again before each write, to keep what another run added. */
+async function rememberMissing(dir, key, now) {
+    const missing = await readMissing(dir, now);
+    missing[key] = new Date(now).toISOString();
+    await mkdir(dir, { recursive: true });
+    await writeWhole(
+        join(dir, missingFile),
+        `${JSON.stringify(missing, null, 4)}\n`,
+    );
+}
+
+/** The image, `'missing'` when the source has none, or null for a failure. */
 async function getImage(fetcher, url) {
     const response = await fetcher(url);
+    if (response.status === 404) return 'missing';
     if (!response.ok) return null;
     const type = response.headers
         .get('content-type')
@@ -84,12 +191,13 @@ async function download(fetcher, item) {
 /**
  * Downloads each item's image into `dir` unless it is already there. Never
  * throws: an item that cannot be fetched counts as failed and is tried again
- * on the next run. Artist images come from `loadArtistImage`, the app's own
+ * on the next run. A cover the source answers 404 for counts as missing and is
+ * tried again 7 days later; `missing.json` in `dir` remembers it. Artist images come from `loadArtistImage`, the app's own
  * verified loader (licence and identity checks, MusicBrainz rate limit), and
  * are stored as its JSON. Once it throws (for example MusicBrainz is busy),
  * the remaining Artists are skipped for this run.
  *
- * @param {{ dir: string, items: readonly { kind: 'release-group' | 'release' | 'artist', id: string }[], fetcher?: (url: string) => Promise<Response>, loadArtistImage?: (id: string) => Promise<import('../src/catalog/artist-image.ts').VerifiedArtistImage | null>, onProgress?: (message: string) => void }} options
+ * @param {{ dir: string, items: readonly { kind: 'release-group' | 'release' | 'artist', id: string }[], fetcher?: (url: string) => Promise<Response>, loadArtistImage?: (id: string) => Promise<import('../src/catalog/artist-image.ts').VerifiedArtistImage | null>, onProgress?: (message: string) => void, now?: () => number }} options
  */
 export async function downloadDemoArtwork({
     dir,
@@ -101,8 +209,11 @@ export async function downloadDemoArtwork({
         }),
     loadArtistImage,
     onProgress,
+    now = Date.now,
 }) {
-    const result = { downloaded: 0, skipped: 0, failed: 0 };
+    const result = { downloaded: 0, skipped: 0, missing: 0, failed: 0 };
+    await removeStaleTempFiles(dir);
+    const missing = await readMissing(dir, now());
     let artistsRefused = !loadArtistImage;
     for (const item of items) {
         try {
@@ -127,33 +238,34 @@ export async function downloadDemoArtwork({
                     result.failed += 1;
                     continue;
                 }
-                await mkdir(join(dir, item.kind), { recursive: true });
-                const path = join(dir, item.kind, `${item.id}.json`);
-                await writeFile(`${path}.part`, JSON.stringify(image));
-                await rename(`${path}.part`, path);
+                await store(dir, item, 'json', JSON.stringify(image));
                 result.downloaded += 1;
                 continue;
             }
+            const key = `${item.kind}/${item.id}`;
+            if (missing[key]) {
+                result.missing += 1;
+                continue;
+            }
             const image = await download(fetcher, item);
+            if (image === 'missing') {
+                result.missing += 1;
+                // Not remembered, it is only tried again on the next run.
+                await rememberMissing(dir, key, now()).catch(() => undefined);
+                continue;
+            }
             if (!image) {
                 result.failed += 1;
                 continue;
             }
-            await mkdir(join(dir, item.kind), { recursive: true });
-            const path = join(
-                dir,
-                item.kind,
-                `${item.id}.${extensions[image.type]}`,
-            );
-            await writeFile(`${path}.part`, image.bytes);
-            await rename(`${path}.part`, path);
+            await store(dir, item, extensions[image.type], image.bytes);
             result.downloaded += 1;
         } catch {
             result.failed += 1;
         }
     }
     onProgress?.(
-        `Demo artwork: ${result.downloaded} downloaded, ${result.skipped} already present, ${result.failed} unavailable (retried on the next start).`,
+        `Demo artwork: ${result.downloaded} downloaded, ${result.skipped} already present, ${result.missing} missing at the source (retried after 7 days), ${result.failed} unavailable (retried on the next start).`,
     );
     return result;
 }

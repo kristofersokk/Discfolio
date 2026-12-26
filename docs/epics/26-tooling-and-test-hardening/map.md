@@ -26,7 +26,7 @@
 | [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | resolved        |
 | [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | resolved        |
 | [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | resolved        |
-| [10: Unique demo artwork temp files and weekly retries of missing covers](./issues/10-demo-artwork-temp-files-and-missing-covers.md) | None       | ready-for-agent |
+| [10: Unique demo artwork temp files and weekly retries of missing covers](./issues/10-demo-artwork-temp-files-and-missing-covers.md) | None       | claimed         |
 | [11: Cap demo artwork download size](./issues/11-cap-demo-artwork-download-size.md)                                                  | 10         | ready-for-agent |
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
 | [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | ready-for-agent |
