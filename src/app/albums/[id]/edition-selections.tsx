@@ -1564,6 +1564,9 @@ export function EditionSelections({
                                                                                             title={
                                                                                                 release.title
                                                                                             }
+                                                                                            revision={
+                                                                                                releaseRevision
+                                                                                            }
                                                                                         />
                                                                                     ) : (
                                                                                         <div />

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Button } from '@/components/atoms/button';
+import { imageCache, type CachedImage } from '@/lib/image-cache';
 
 type ArtworkState =
     | { status: 'loading' }
@@ -11,45 +12,85 @@ type ArtworkState =
     | { status: 'failed' }
     | { status: 'ready'; source: string };
 
+function cachedState(key: string): ArtworkState | null {
+    const cached = imageCache.get(key);
+    if (cached?.url) return { status: 'ready', source: cached.url };
+    return null;
+}
+
 export function ReleaseArtwork({
     releaseId,
     title,
+    revision = 0,
 }: {
     releaseId: string;
     title: string;
+    /** Changes when the Release artwork may have been refreshed. */
+    revision?: number;
 }) {
+    const source = `/api/releases/${encodeURIComponent(releaseId)}/artwork`;
+    const key = `${source}\u0000${revision}`;
     const [attempt, setAttempt] = useState(0);
-    const [artwork, setArtwork] = useState<ArtworkState>({ status: 'loading' });
+    const [loaded, setLoaded] = useState<{
+        key: string;
+        state: ArtworkState;
+    } | null>(() => {
+        const state = cachedState(key);
+        return state ? { key, state } : null;
+    });
+    const artwork: ArtworkState =
+        loaded?.key === key
+            ? loaded.state
+            : (cachedState(key) ?? { status: 'loading' });
+    const readySource = artwork.status === 'ready' ? artwork.source : null;
 
     useEffect(() => {
+        if (!readySource) return;
+        imageCache.retain(key);
+        return () =>
+            imageCache.release(key, {
+                source,
+                revision,
+                url: readySource,
+                error: null,
+            });
+    }, [key, readySource, revision, source]);
+
+    useEffect(() => {
+        if (cachedState(key)) return;
         const controller = new AbortController();
-        let objectUrl: string | null = null;
+        let entry: CachedImage | null = null;
         void (async () => {
             try {
-                const response = await fetch(
-                    `/api/releases/${encodeURIComponent(releaseId)}/artwork`,
-                    { cache: 'no-store', signal: controller.signal },
-                );
+                const response = await fetch(source, {
+                    signal: controller.signal,
+                });
                 if (response.status === 404) {
-                    setArtwork({ status: 'missing' });
+                    setLoaded({ key, state: { status: 'missing' } });
                     return;
                 }
                 if (!response.ok) throw new Error('Artwork request failed.');
                 const contentType = response.headers.get('content-type') ?? '';
                 if (!contentType.startsWith('image/'))
                     throw new Error('Artwork response was not an image.');
-                objectUrl = URL.createObjectURL(await response.blob());
-                setArtwork({ status: 'ready', source: objectUrl });
+                const url = URL.createObjectURL(await response.blob());
+                if (controller.signal.aborted) {
+                    URL.revokeObjectURL(url);
+                    return;
+                }
+                entry = { source, revision, url, error: null };
+                imageCache.set(key, entry);
+                setLoaded({ key, state: { status: 'ready', source: url } });
             } catch {
                 if (!controller.signal.aborted)
-                    setArtwork({ status: 'failed' });
+                    setLoaded({ key, state: { status: 'failed' } });
             }
         })();
         return () => {
             controller.abort();
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            if (entry) imageCache.discard(key, entry);
         };
-    }, [attempt, releaseId]);
+    }, [attempt, key, revision, source]);
 
     if (artwork.status === 'ready')
         return (
@@ -60,7 +101,11 @@ export function ReleaseArtwork({
                 height={250}
                 loading='lazy'
                 unoptimized
-                onError={() => setArtwork({ status: 'failed' })}
+                onError={() => {
+                    const cached = imageCache.get(key);
+                    if (cached) imageCache.forget(key, cached);
+                    setLoaded({ key, state: { status: 'failed' } });
+                }}
             />
         );
     if (artwork.status === 'missing')
@@ -85,7 +130,7 @@ export function ReleaseArtwork({
                     variant='outline'
                     type='button'
                     onClick={() => {
-                        setArtwork({ status: 'loading' });
+                        setLoaded(null);
                         setAttempt((current) => current + 1);
                     }}
                 >
