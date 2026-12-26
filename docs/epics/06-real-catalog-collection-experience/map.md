@@ -26,7 +26,7 @@
   alone does not prove the terms' relative freshness requirement.
 - Discogs API endpoint, authentication, pagination, rate-limit, and terms
   findings are maintained in
-  [`docs/research/discogs-api/integration-reference.md`](../../research/discogs-api/integration-reference.md).
+  `docs/research/discogs-api/integration-reference.md`.
   The initial read-only Artist search client does not resolve Release
   discovery or the terms' unresolved freshness and retention constraints;
   ticket 06 is specified and ready, but blocked by ticket 10.

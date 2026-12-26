@@ -40,7 +40,7 @@ follow-up's work moves into an epic when it is triaged:
   tickets to an epic that another agent has claimed.
 - Resolve the follow-up at triage with `npm run status -- NN/MM resolved`,
   after appending a comment: "YYYY-MM-DD: Decided in the follow-up triage;
-  replaced by [EE/TT](link). Resolved at triage."
+  replaced by EE/TT, linked to that ticket. Resolved at triage."
 - Close a follow-up that will not be done with `wontfix` and a comment saying
   why.
 

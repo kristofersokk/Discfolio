@@ -40,7 +40,7 @@ The retro of epic 28 on the same day added three:
 
 ## Implementation Decisions
 
-- 01: [Workflow](../../conventions/workflow.md) says to commit `npm run status -- NN claimed` to `main` before making the epic's integration branch. `status:check` lists local `integration/NN-*` branches and fails, naming the epic, when `main`'s epic map does not show that epic as `claimed`. Resolved epics whose integration branch was not yet deleted pass.
+- 01: [Workflow](../../conventions/coordinator.md#starting-an-epic) says to commit `npm run status -- NN claimed` to `main` before making the epic's integration branch. `status:check` lists local `integration/NN-*` branches and fails, naming the epic, when `main`'s epic map does not show that epic as `claimed`. Resolved epics whose integration branch was not yet deleted pass.
 - 02: A new PreToolUse hook on Bash and PowerShell, beside the branch guard, denies a command that runs `npm run check` with no level and no named checks when the tool input does not set `run_in_background`. It reads the command text the same way the branch guard does. Its message names the background run. [Always](../../conventions/always.md) points to the hook as the enforcement of the rule.
 - 03: The glossary's introduction and [domain docs](../../agents/domain.md) say that development terms are defined in the [conventions](../../conventions.md), and the glossary holds only music-collection terms.
 - 04: The hook is a committed file in a folder that `core.hooksPath` points to, set by the package's `prepare` script, so that every worktree uses it without a new dependency. It checks the working tree, not only the staged files. CI runs the fast checks in the check runner's `fastChecks` list.

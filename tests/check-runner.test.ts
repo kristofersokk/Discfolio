@@ -92,6 +92,7 @@ test('the quick level is the fast checks only', () => {
         'typecheck',
         'windowshide:check',
         'apptest:check',
+        'links:check',
     ]);
 });
 

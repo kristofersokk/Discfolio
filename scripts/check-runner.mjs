@@ -16,6 +16,7 @@ export const fastChecks = [
     'typecheck',
     'windowshide:check',
     'apptest:check',
+    'links:check',
 ];
 
 // The checks of each level, quick being part of full.

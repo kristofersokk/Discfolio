@@ -44,10 +44,10 @@ its commit subjects start with the epic alone, `NN: `.
 
 The full level includes the quick one.
 
-| Level | Command               | Runs                                                                | When                                                                                                                                                                                   |
-| ----- | --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                                                                                           |
-| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                       | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+| Level | Command               | Runs                                                                       | When                                                                                                                                                                                   |
+| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed                                                                                                           |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
 - Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
   and `.githooks/pre-merge-commit` for a merge without conflicts) run
