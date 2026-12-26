@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] In the main folder, `git checkout main --` and `git checkout -b x --` are blocked. A `--` followed by a path, as in `git checkout main -- <path>`, is still allowed.
 - [ ] `git checkout -bfoo` is blocked.
