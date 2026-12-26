@@ -1,6 +1,6 @@
 # 18: Shared components and buttons
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

@@ -44,7 +44,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)          | 15         | resolved        |
 | [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                   | 16         | resolved        |
 | [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                             | 25         | resolved        |
-| [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | claimed         |
+| [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                           | 17         | resolved        |
 | [19: External image caching](19-external-image-caching/spec.md)                                                         | 18         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                               | 19         | ready-for-agent |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                               | 20         | ready-for-agent |
@@ -89,3 +89,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [17/07: Mock Album search misparses escaped parentheses](17-demo-cover-art-and-demo-page/issues/07-mock-search-escaped-parentheses.md)                                                   | needs-triage |
 | [17/08: Demo page test locators and "shared components" wording](17-demo-cover-art-and-demo-page/issues/08-demo-page-test-locators-and-spec-wording.md)                                  | needs-triage |
 | [17/09: Artist images under CC0 or in the public domain are refused](17-demo-cover-art-and-demo-page/issues/09-accept-public-domain-artist-images.md)                                    | needs-triage |
+| [18/10: Unit test the Button press guard](18-shared-components-and-buttons/issues/10-unit-test-the-button-press-guard.md)                                                                | needs-triage |
+| [18/12: Lint the remaining raw button forms](18-shared-components-and-buttons/issues/12-lint-the-remaining-raw-button-forms.md)                                                          | needs-triage |
+| [18/13: Decide on the duplicate phone Release actions](18-shared-components-and-buttons/issues/13-decide-on-the-duplicate-phone-release-actions.md)                                      | needs-triage |
+| [18/14: Give Button a wrapping option for the pasted overrides](18-shared-components-and-buttons/issues/14-give-button-a-wrapping-option.md)                                             | needs-triage |

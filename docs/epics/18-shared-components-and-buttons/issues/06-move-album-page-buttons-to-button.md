@@ -9,7 +9,7 @@
 **Status:** resolved
 
 - [x] No raw button element or button class remains in the Album page's components.
-- [ ] No visual change beyond the chosen variants. Not fully met: the Answer lists differences beyond the variants, and global CSS still restyles the ⋯ trigger, the heading toggle and the artwork Retry (epic review M5, in its design round).
+- [x] No visual change beyond the chosen variants. Met after the epic review: the global CSS overrides of the ⋯ trigger, heading toggle and Retry are deleted (M5 A), and the user approved the built result in screenshots/18-review/.
 
 ## Answer
 

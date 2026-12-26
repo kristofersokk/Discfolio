@@ -8,7 +8,7 @@
 
 **Status:** resolved
 
-- [ ] Every place shows the chosen states with one owned colour. Not fully met (epic review): an owned Library action that goes pending shows yellow on green, not the tertiary outline (H1), and the collection dialog's owned-format checkboxes and Release picks are tertiary, not the owned colour (L6). Both are in the review's design round.
+- [x] Every place shows the chosen states with one owned colour. Met after the epic review's design round: owned pending stays secondary green with a dark spinner (H1/L4 A), and the dialog's checkboxes use the owned colour (L6 B); the user approved the built sheets in screenshots/18-review/.
 - [x] Browser tests find the actions by role and name.
 - [x] Screenshots at 1280 and 390 wide match the design round.
 
