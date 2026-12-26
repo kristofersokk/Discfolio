@@ -135,6 +135,11 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   Needed from you, and names anything in the epic that only CI can test, such
   as a change to the CI workflow or code that runs only on Linux. Agents do not
   push it themselves.
+- After the user has pushed, run `npm run ci:status`, in the background because
+  CI can take 20 minutes. It waits for the run of the commit at `origin/main`
+  and prints its result, its link and what failed. Report a failure to the user
+  with its cause, not only the link. If the command says that `main` has
+  commits that are not pushed, the result is that of an earlier push.
 
 ## Asking for a retro
 

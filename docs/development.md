@@ -183,7 +183,13 @@ Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
 fixes. Both run independently of the Next.js build.
 
 GitHub Actions runs `npm run check` on pushes and pull requests, and uploads
-`.scratch/check-logs/` as the `check-logs` artifact when a check fails.
+`.scratch/check-logs/` as the `check-logs` artifact when a check fails. GitHub
+shows logs and artifacts only when signed in, so there the check also prints an
+annotation for each failing test, or for a failed check without tests, up to the
+10 that GitHub keeps for a step. `npm run ci:status` waits for the run of the
+commit at `origin/main` and prints its result, link and annotations. It needs no
+account, and makes at most one request a minute while it waits, because GitHub
+allows 60 an hour without one.
 
 `npm test` discovers tests automatically,
 including browser tests that start an isolated application with a temporary

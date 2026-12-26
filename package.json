@@ -23,6 +23,7 @@
         "test:standalone": "node scripts/check-standalone.mjs",
         "check": "node scripts/check.mjs",
         "check:quick": "node scripts/check.mjs --quick",
+        "ci:status": "node scripts/ci-status.mjs",
         "status": "node scripts/status.mjs",
         "status:check": "node scripts/status.mjs --check",
         "windowshide:check": "node scripts/windowshide-check.mjs",

@@ -5,11 +5,15 @@
 //                                 run first, and a failure skips the rest
 //   npm run check:quick           only the fast checks
 //   npm run check -- lint test    only the named checks
+// In GitHub Actions it also prints an annotation for each failing test or check,
+// which `npm run ci:status` reads.
 // A run that includes the tests waits for any other such run on the machine.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import {
+    annotationCommands,
+    failureAnnotations,
     failureExtract,
     levelChecks,
     planRun,
@@ -70,6 +74,8 @@ if (plan.includes('test'))
     });
 
 const runStarted = Date.now();
+/** @type {ReturnType<typeof failureAnnotations>[]} */
+const annotations = [];
 const results = await runChecks(levelChecks(level), requested, async (name) => {
     const logPath = join(logDirectory, `${name.replace(':', '-')}.log`);
     const started = Date.now();
@@ -82,6 +88,7 @@ const results = await runChecks(levelChecks(level), requested, async (name) => {
             `FAIL  ${name} (${seconds}s, exit ${code}, log ${logPath})`,
         );
         console.log(failureExtract(name, logPath));
+        annotations.push(failureAnnotations(name, logPath));
     }
     return code;
 });
@@ -103,4 +110,6 @@ const warning =
         ? slowWarning(level, (Date.now() - runStarted) / 1000)
         : undefined;
 if (warning) console.log(warning);
+if (process.env.GITHUB_ACTIONS === 'true')
+    for (const command of annotationCommands(annotations)) console.log(command);
 process.exit(failed === 0 ? 0 : 1);

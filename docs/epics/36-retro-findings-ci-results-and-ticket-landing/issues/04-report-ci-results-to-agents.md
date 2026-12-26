@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] In GitHub Actions, `npm run check` prints an `::error` annotation for each failing test, or for the check when it has no tests, up to 10. Outside GitHub Actions its output is unchanged.
 - [ ] `npm run ci:status` waits for the run of the commit at `origin/main` and prints its result, its link and the annotations of a failed run. It exits with an error when the run failed, was not found or did not finish in time.
