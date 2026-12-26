@@ -25,7 +25,7 @@
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved        |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | resolved        |
 | [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | resolved        |
-| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | ready-for-agent |
+| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | claimed         |
 | [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | ready-for-agent |
 | [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | ready-for-agent |
 | [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)                       | 03         | needs-triage    |

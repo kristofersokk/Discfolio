@@ -24,7 +24,10 @@ most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
 Releases, such as the Unknown edition a selection created before discovery. A
-derived Edition that no Release, Copy or wish uses is removed. One that no
+derived Edition that no Release, Copy or wish uses is removed, unless it has a
+rename: then it is kept but hidden, and a group of its kind takes it, with the
+rename, when its Releases come back. Giving its name to another Edition removes
+it. A derived Edition that no
 group holds but that is still used is numbered, such as "Standard edition 2",
 when another has its name. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):

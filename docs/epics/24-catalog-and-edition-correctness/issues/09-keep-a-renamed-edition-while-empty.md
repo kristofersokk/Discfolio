@@ -6,7 +6,7 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test moves a renamed Edition's only Release away and back, and the rename is kept.
 - [ ] The empty renamed Edition is not shown.

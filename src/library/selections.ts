@@ -10,6 +10,7 @@ import {
     EditionEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import { hiddenEditionIds } from './edition-derivation.ts';
 import { newSavedAlbumData } from './metadata.ts';
 import {
     compareEditions,
@@ -50,12 +51,20 @@ export function editionFormats(
     return ownedFormats.filter((format) => formats.has(format));
 }
 
+/**
+ * The Album's Editions with their Copies and wishes, without those kept only
+ * for their rename.
+ */
 export async function listEditionSelections(albumId: string) {
     return withDatabase(async (orm) => {
         const em = orm.em.fork();
+        const hidden = await hiddenEditionIds(em, albumId);
         const editions = await em
             .getRepository(EditionEntity)
-            .find({ album: albumId }, { orderBy: { id: 'asc' } });
+            .find(
+                { album: albumId, id: { $nin: [...hidden] } },
+                { orderBy: { id: 'asc' } },
+            );
         const allCopies = await em
             .getRepository(CopyEntity)
             .find({ album: albumId });
@@ -263,20 +272,25 @@ export async function listSelectedAlbums(
 
 /**
  * The selected Edition; null is the Album's Unknown edition, created while
- * the Album has none, such as before its Releases are discovered.
+ * the Album shows none, such as before its Releases are discovered. A hidden
+ * one, kept for its rename, is used then.
  */
 function selectedEdition(
     em: EntityManager,
     album: InferEntity<typeof AlbumEntity>,
     editions: InferEntity<typeof EditionEntity>[],
+    hidden: ReadonlySet<string>,
     id: string | null,
 ): InferEntity<typeof EditionEntity> {
     if (id === null) {
-        const stored = editions.find((edition) => edition.kind === 'unknown');
+        const shown = editions.filter((edition) => !hidden.has(edition.id));
+        const stored = (shown.length ? shown : editions).find(
+            (edition) => edition.kind === 'unknown',
+        );
         if (stored) return stored;
         // The editor offers a new Unknown edition only while the Album has no
         // Editions; once some are derived, the editor must show them first.
-        if (editions.length)
+        if (shown.length)
             throw new LibraryError(
                 'This Album has Editions now. Reload and try again.',
                 409,
@@ -414,6 +428,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
             const editions = await em
                 .getRepository(EditionEntity)
                 .find({ album: albumId });
+            const hidden = await hiddenEditionIds(em, albumId);
             const dateAdded = new Date().toISOString();
             if (change.removeReleaseIds.length) {
                 if (change.list === 'library') {
@@ -444,6 +459,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                     em,
                     album,
                     editions,
+                    hidden,
                     selection.editionId,
                 );
                 if (selection.formats !== null)

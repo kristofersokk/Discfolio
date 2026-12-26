@@ -129,6 +129,13 @@ function renderName({ base, number, details }: NameParts): string {
     return `${base}${number ? ` ${number}` : ''}${details.length ? ` (${details.join(', ')})` : ''}`;
 }
 
+/** The base and details of a rendered name, without its number. */
+function splitName(name: string): { base: string; details: string } {
+    const [, base = name, details = ''] =
+        /^(.*?)(?: \d+)?( \(.*\))?$/u.exec(name) ?? [];
+    return { base, details };
+}
+
 /**
  * Orders Releases by date, undated ones last, then by ID. Dates compare at
  * the precision they share, and on a tie a year-only "2019" comes before
@@ -295,7 +302,9 @@ function groupReleases(releases: Release[]): Group[] {
  * Releases with, so the Edition keeps its identity. Moved Releases are not
  * counted: their stored Edition is the collector's, not a derived one. A group that shares
  * none takes a stored Edition of its kind and name; a Standard or Unknown
- * group takes one of its kind, so an Album never has two of those. Before
+ * group takes one of its kind, so an Album never has two of those. A renamed
+ * Edition is also found by keyword and track count when only the details in
+ * its derived name changed, if just one group and one Edition fit. Before
  * any Release has an Edition, any group otherwise takes the Unknown
  * edition a selection made before discovery. An emptied Edition is never
  * renamed by a group of another kind afterwards, so a Copy or wish keeping
@@ -351,6 +360,25 @@ function matchStoredEditions(
                 taken.add(edition);
             }
         }
+    const renamed = stored.filter(
+        (edition) => !taken.has(edition) && edition.correctedName != null,
+    );
+    const unmatched = groups.filter((group) => !matched.has(group));
+    const alike = (group: Group, edition: Edition) =>
+        edition.kind === group.kind &&
+        edition.trackCount === group.trackCount &&
+        splitName(edition.name).base === splitName(group.name).base;
+    for (const group of unmatched) {
+        const [edition, ...others] = renamed.filter((item) =>
+            alike(group, item),
+        );
+        if (
+            edition &&
+            !others.length &&
+            unmatched.filter((item) => alike(item, edition)).length === 1
+        )
+            matched.set(group, edition);
+    }
     return matched;
 }
 
@@ -393,16 +421,38 @@ function tellApartFromGroups(groupless: Edition[], held: Edition[]): void {
     for (const edition of groupless.toSorted((a, b) =>
         a.id.localeCompare(b.id),
     )) {
-        const [, base = edition.name, details = ''] =
-            /^(.*?)(?: \d+)?( \(.*\))?$/u.exec(edition.name) ?? [];
+        const { base, details } = splitName(edition.name);
         for (let number = 2; taken.has(edition.name); number += 1)
             edition.name = `${base} ${number}${details}`;
         taken.add(edition.name);
     }
 }
 
+/** Matches the Album's derived Editions that no Release, Copy or wish uses. */
+const unusedEditions = `album_id = ? and kind <> 'collector'
+    and not exists (select 1 from catalog_releases where edition_id = editions.id)
+    and not exists (select 1 from copies where edition_id = editions.id)
+    and not exists (select 1 from wishlist_selections where edition_id = editions.id)`;
+
 /**
- * Removes the Album's derived Editions that no Release, Copy or wish uses.
+ * The IDs of the Album's renamed Editions that no Release, Copy or wish
+ * uses. They are kept for their rename only, and no view shows them. Reads
+ * the database, so changes must be flushed first.
+ */
+export async function hiddenEditionIds(
+    em: EntityManager,
+    albumId: string,
+): Promise<Set<string>> {
+    const rows = await em.execute<{ id: string }[]>(
+        `select id from editions where ${unusedEditions} and corrected_name is not null`,
+        [albumId],
+    );
+    return new Set(rows.map(({ id }) => id));
+}
+
+/**
+ * Removes the Album's derived Editions that no Release, Copy or wish uses,
+ * except renamed ones, which wait for their Releases to come back.
  * One statement both checks and deletes, so an Edition that another request
  * saves a Copy or wish to in the meantime is kept. It reads the database, so
  * changes must be flushed first.
@@ -412,11 +462,7 @@ async function removeUnusedEditions(
     albumId: string,
 ): Promise<void> {
     await em.execute(
-        `delete from editions
-         where album_id = ? and kind <> 'collector'
-           and not exists (select 1 from catalog_releases where edition_id = editions.id)
-           and not exists (select 1 from copies where edition_id = editions.id)
-           and not exists (select 1 from wishlist_selections where edition_id = editions.id)`,
+        `delete from editions where ${unusedEditions} and corrected_name is null`,
         [albumId],
         'run',
     );
@@ -435,17 +481,21 @@ async function removeUnusedEditions(
  * when the Album no longer has the Release. A whole-Edition Copy or wish of
  * the Standard or Unknown edition follows that kind to the Edition whose
  * group has it now. A derived Edition left
- * without Releases is kept while a Copy or wish references it, and removed
- * otherwise. A derived Edition that keeps only Releases moved into it has
+ * without Releases is kept while a Copy or wish references it or it has a
+ * rename, and removed otherwise. A derived Edition that keeps only Releases moved into it has
  * no group of its own, so its derived name, kind and track count stay
  * those of the group it last held; deriving them from the moved Releases
  * would let corrections drive derivation. A later group takes it again by
- * the identity rules. No two derived Editions keep the same name. Runs on Release discovery, catalog refresh and
+ * the identity rules. No two derived Editions that are shown keep the same name. Runs on Release discovery, catalog refresh and
  * correction changes, never on render.
+ *
+ * `undoneMove` is the Release whose move was just undone: its stored Edition
+ * is still the one it was moved to, so it does not count for matching.
  */
 export async function deriveEditions(
     em: EntityManager,
     album: InferEntity<typeof AlbumEntity>,
+    undoneMove?: string,
 ): Promise<void> {
     const releases = await em.find(CatalogReleaseEntity, { album });
     const stored = await em.find(EditionEntity, { album });
@@ -462,7 +512,7 @@ export async function deriveEditions(
         groups,
         derived,
         releases,
-        new Set(moves.keys()),
+        new Set([...moves.keys(), ...(undoneMove ? [undoneMove] : [])]),
     );
     // What a whole-Edition Copy or wish means is the kind its Edition had.
     const previousKinds = new Map(
