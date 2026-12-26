@@ -46,9 +46,11 @@ its commit subjects start with the epic alone, `NN: `.
    on it, stop it [with its whole process tree](#check-levels).
 7. **Resolve.** Tick the acceptance criteria that are met, append an
    `## Answer` to the ticket, run
-   `npm run status -- NN/MM resolved --note "<the decision in one line>"`,
+   `npm run status -- NN/MM resolved --note '<the decision in one line>'`,
    which also adds the ticket's line under Decisions-so-far in the epic's
-   `map.md`, and commit.
+   `map.md`, and commit. Keep the single quotes: in double quotes Bash runs
+   backticks and expands `$`. Write an apostrophe as `'\''` in Bash and `''`
+   in PowerShell.
 8. **Leave nothing behind.** Stop every process and background command you
    started (demo, dev server), and leave no uncommitted file. The coordinator
    merges your branch into the integration branch and removes the worktree.

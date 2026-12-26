@@ -1,7 +1,10 @@
 // Usage:
 //   npm run status -- 12/03 resolved   set a ticket's status everywhere
-//   npm run status -- 12/03 resolved --note "<text>"
-//                                      and record its decision in the epic's map
+//   npm run status -- 12/03 resolved --note '<text>'
+//                                      and record its decision in the epic's
+//                                      map, replacing an earlier one; in single
+//                                      quotes, because in double quotes Bash
+//                                      runs backticks and expands $
 //   npm run status -- 14 claimed       set an epic's status everywhere
 //   npm run status -- --add-epic 33 --after 31 --blocked-by 30,31
 //                                      add an epic's row to the epic map after
@@ -67,7 +70,9 @@ function unclaimedEpics() {
 
 const usage = `Usage: npm run status -- <one of>
   NN/MM <status>
-  NN/MM resolved --note "<text>"
+  NN/MM resolved --note '<text>'
+      (single quotes: in double quotes Bash runs backticks and expands $;
+      write an apostrophe as '\\'' in Bash, '' in PowerShell)
   NN <status>
   NN --blocked-by <NN,NN | none>
   --add-epic NN --after NN [--blocked-by <NN,NN | none>]

@@ -875,9 +875,12 @@ export async function setBlockers(root, number, blockedBy) {
     return [mainMapPath];
 }
 
-// Adds `item` as the last line of the list under the map's Decisions-so-far
-// heading. Expects lines that Oxfmt has formatted.
-function addDecision(mapPath, lines, item) {
+// Writes the decision `text` under the map's Decisions-so-far heading: in place
+// of the list item that starts with `prefix`, with its continuation lines, or
+// else at the end of the list. Expects lines that Oxfmt has formatted, so that
+// the continuation lines of an item are indented.
+function writeDecision(mapPath, lines, prefix, text) {
+    const item = `${prefix} ${text}`;
     const heading = lines.findIndex((line) =>
         /^## Decisions-so-far\s*$/u.test(line),
     );
@@ -888,15 +891,30 @@ function addDecision(mapPath, lines, item) {
     const next = lines.findIndex(
         (line, index) => index > heading && /^#{1,2} /u.test(line),
     );
-    let last = (next === -1 ? lines.length : next) - 1;
+    const end = next === -1 ? lines.length : next;
+    const existing = lines.findIndex(
+        (line, index) =>
+            index > heading && index < end && line.startsWith(prefix),
+    );
+    if (existing !== -1) {
+        let after = existing + 1;
+        // A blank line belongs to the item only when an indented one follows.
+        for (let i = after; i < end && /^(?:\s|$)/u.test(lines[i]); i += 1)
+            if (lines[i].trim() !== '') after = i + 1;
+        lines.splice(existing, after - existing, item);
+        return;
+    }
+    let last = end - 1;
     while (lines[last].trim() === '') last -= 1;
     const inList = /^(?:- |\s)/u.test(lines[last]);
     lines.splice(last + 1, 0, ...(inList ? [item] : ['', item, '']));
 }
 
 // Sets a ticket to `resolved` as `setStatus` does, and records `note` as its
-// decision in the epic's map. Returns the files changed. Throws an Error with a
-// plain message, before writing, when the input is wrong.
+// decision in the epic's map, replacing an earlier one. The map is written first;
+// when a later write fails, the same call can be made again. Returns the files
+// changed. Throws an Error with a plain message, before writing, when the input
+// is wrong.
 /**
  * @param {string} root
  * @param {string} reference
@@ -919,11 +937,14 @@ export async function setStatusWithNote(root, reference, status, note, warn) {
         throw new Error(`${shown(mapPath)} does not exist`);
     refuseConflicts([mapPath]);
     const lines = (await formatMap(mapPath, read(mapPath))).split('\n');
-    addDecision(
+    writeDecision(
         mapPath,
         lines,
-        `- [${ticket.number}](./issues/${basename(ticket.path)}): ${text}`,
+        `- [${ticket.number}](./issues/${basename(ticket.path)}):`,
+        text,
     );
     writeFileSync(mapPath, await formatMap(mapPath, lines.join('\n')));
-    return setStatus(root, reference, status, warn);
+    const changed = setStatus(root, reference, status, warn);
+    // Without a row for the ticket, `setStatus` leaves the map alone.
+    return changed.includes(mapPath) ? changed : [...changed, mapPath];
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+    chmodSync,
     cpSync,
     mkdirSync,
     mkdtempSync,
@@ -1088,6 +1089,93 @@ test('the first decision goes into an empty section, or below its text', async (
             assert.equal(map.slice(map.indexOf('## Dec')), expected);
         });
     }
+});
+
+test('a note for a ticket without a map row returns the changed map too', async () => {
+    const first = decisionsMap.replace(/^\| \[02: .*\n/mu, '');
+    assert.notEqual(first, decisionsMap);
+    await withSync({ main: epicTable + followUps, first }, async (root) => {
+        const warnings: string[] = [];
+        const changed = await setStatusWithNote(
+            root,
+            '01/02',
+            'resolved',
+            'Done.',
+            (message) => warnings.push(message),
+        );
+        assert.deepEqual(changed.toSorted(), [
+            join(root, '01-first/issues/02-later.md'),
+            join(root, '01-first/map.md'),
+            join(root, 'map.md'),
+        ]);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0] ?? '', /no row for ticket 01\/02/u);
+    });
+});
+
+test('a second note replaces the decision with its continuation lines, in place', async () => {
+    const first = decisionsMap.replace(
+        '\n## Issue order',
+        `- [02](./issues/02-later.md): Old decision that goes on
+  over a second line.
+
+    - And a nested point.
+
+  And a second paragraph.
+- [03](./issues/03-never.md): Kept, see [02](./issues/02-later.md): there.
+  Kept too.
+
+## Issue order`,
+    );
+    assert.notEqual(first, decisionsMap);
+    await withSync({ main: epicTable + followUps, first }, async (root) => {
+        const decided = () => {
+            const map = read(root, '01-first/map.md');
+            const start = map.indexOf('- [02](');
+            return map
+                .slice(start, map.indexOf('## Issue order'))
+                .replace(/\n+/gu, '\n');
+        };
+        for (const note of ['New.', 'Newer.']) {
+            await setStatusWithNote(root, '01/02', 'resolved', note);
+            assert.equal(
+                decided(),
+                `- [02](./issues/02-later.md): ${note}
+- [03](./issues/03-never.md): Kept, see [02](./issues/02-later.md): there.
+  Kept too.
+`,
+            );
+        }
+    });
+});
+
+test('a note can be given again after writing the status failed', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const ticket = join(root, '01-first/issues/02-later.md');
+        const resolveIt = () =>
+            setStatusWithNote(root, '01/02', 'resolved', 'Done.');
+        const decisionLines = () =>
+            read(root, '01-first/map.md')
+                .split('\n')
+                .filter((line) => line.startsWith('- [02]('));
+        chmodSync(ticket, 0o444);
+        try {
+            await assert.rejects(resolveIt());
+        } finally {
+            chmodSync(ticket, 0o644);
+        }
+        // The half-done state that the retry starts from.
+        assert.equal(decisionLines().length, 1);
+        assert.doesNotMatch(readFileSync(ticket, 'utf8'), /resolved/u);
+
+        await resolveIt();
+        assert.deepEqual(decisionLines(), [
+            '- [02](./issues/02-later.md): Done.',
+        ]);
+        assert.match(readFileSync(ticket, 'utf8'), /resolved/u);
+        assert.deepEqual(findMismatches(root), []);
+    });
 });
 
 test('a note is refused, and nothing is written, for each wrong input', async () => {

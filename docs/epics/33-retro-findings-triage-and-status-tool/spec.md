@@ -64,3 +64,15 @@ Triage and retro sessions write their agreed epics and tickets themselves; only 
 - From the retro on 2026-12-26 of the session that triaged 19/05, 19/06 and 29 and planned epics 32 and 29. Written by the retro itself, as 01 allows from now on.
 - Blocked by epic 31, whose 02 also changes the status tool. Epic 26 stays blocked by 31, not by this epic.
 - 03 waits for 02 because both change the status tool's command-line parsing, and 04 waits for 03 for the same reason. 04 comes from the retro of epic 28 on 2026-12-26.
+
+## Comments
+
+### Review fixes, 2026-12-26
+
+- **`--note` in the docs** stands in single quotes, because in double quotes Bash runs backticks and expands `$`. [Implementer](../../conventions/implementer.md), the [issue tracker](../../agents/issue-tracker.md) and the command's usage say so, and how to write an apostrophe.
+- **`--note` run again** replaces the ticket's decision, with its continuation lines, instead of adding a second one. The map is written before the status, so a run that failed in between can be repeated.
+- **`--note` for a ticket without a map row** also names the epic's map among the updated files.
+
+Recorded, not fixed: [06](./issues/06-refuse-a-blocker-cycle.md), `--blocked-by` accepts a cycle.
+
+Tried on a scratch copy of the maps, from Git Bash and PowerShell, with a note that holds backticks, `$` and an apostrophe.
