@@ -10,6 +10,7 @@
 - [05](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md#answer): an init script hides the dev indicator on every page the shot browser loads.
 - [06](./issues/06-validate-recipe-values-like-flags.md#answer): a recipe's `widths`, `height` and `timeout` go through the same checks as the flags.
 - 15 was added on 2026-12-26, with the user's approval, after the CI run of epic 35 failed.
+- [09](./issues/09-record-hook-input-interactively.md#answer): every hook fixture is recorded input, `scripts/record-hook-input.mjs` records them again, and `/clear` gives the chat a new `session_id`.
 
 ## Issue order
 
@@ -23,7 +24,7 @@
 | [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | resolved        |
 | [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | resolved        |
 | [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | resolved        |
-| [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | ready-for-agent |
+| [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | resolved        |
 | [10: Unique demo artwork temp files and weekly retries of missing covers](./issues/10-demo-artwork-temp-files-and-missing-covers.md) | None       | ready-for-agent |
 | [11: Cap demo artwork download size](./issues/11-cap-demo-artwork-download-size.md)                                                  | 10         | ready-for-agent |
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
