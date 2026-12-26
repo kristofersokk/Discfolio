@@ -55,6 +55,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)    | 31         | resolved        |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | resolved        |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | resolved        |
+| [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | ready-for-agent |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | ready-for-agent |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
@@ -78,5 +79,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [34/07: Tell a file restore from a bare double dash](34-retro-findings-one-check-and-agent-conventions/issues/07-tell-a-file-restore-from-a-bare-double-dash.md)                | needs-triage |
 | [34/08: Close the older gaps of the branch guard](34-retro-findings-one-check-and-agent-conventions/issues/08-close-the-older-gaps-of-the-branch-guard.md)                      | needs-triage |
 | [34/09: Check that installed dependencies match the lockfile](34-retro-findings-one-check-and-agent-conventions/issues/09-check-that-dependencies-match-the-lockfile.md)        | needs-triage |
-| [35/07: Match worktree folders exactly in worktree:clean](35-retro-findings-test-first-ci-and-conventions/issues/07-match-worktree-folders-exactly.md)                          | needs-triage |
 | [35/08: Name the failing tests of a review fix](35-retro-findings-test-first-ci-and-conventions/issues/08-name-failing-tests-of-a-review-fix.md)                                | needs-triage |

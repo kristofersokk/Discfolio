@@ -22,5 +22,5 @@
 | [04: Run the full check in CI](./issues/04-run-the-full-check-in-ci.md)                               | None       | resolved     |
 | [05: Shorten the full check step](./issues/05-shorten-the-full-check-step.md)                         | None       | resolved     |
 | [06: Give small docs tickets to one subagent](./issues/06-give-small-docs-tickets-to-one-subagent.md) | None       | resolved     |
-| [07: Match worktree folders exactly in worktree:clean](./issues/07-match-worktree-folders-exactly.md) | None       | needs-triage |
+| [07: Match worktree folders exactly in worktree:clean](./issues/07-match-worktree-folders-exactly.md) | None       | resolved     |
 | [08: Name the failing tests of a review fix](./issues/08-name-failing-tests-of-a-review-fix.md)       | None       | needs-triage |
