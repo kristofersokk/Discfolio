@@ -32,19 +32,11 @@ its commit subjects start with the epic alone, `NN: `.
 6. **Merge the integration branch** tip into your branch (for a conflict in a
    map file, see [Worktrees](coordinator.md#worktrees)), then run the full
    check once (a [docs-only ticket](#check-levels) runs the quick one instead),
-   in the foreground with a 10-minute timeout: a subagent that waits for a
-   background check stops, which wakes the coordinator with an empty report.
-   Run it as a command of its own, not chained to the merge or a commit: their
-   hook prints `checks passed` too, which would end the wait below early.
-   Fix every failure, including one that was there before you. A check still
-   [queued](#check-levels) at the timeout is not cut off but moved to the
-   background, where it goes on waiting. Start no second one and do not end
-   your turn: wait in the foreground until its output file says
-   `checks passed` or `checks failed`, repeating, with the same timeout, a
-   loop that ends before it, such as
-   `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
-   and reading the file after each in case the run broke off. If you give up
-   on it, stop it [with its whole process tree](#check-levels).
+   in the foreground with a 10-minute timeout, because a subagent that waits
+   for a background check stops. Run it as a command of its own, not chained to
+   the merge or a commit, whose hook prints `checks passed` too. Fix every
+   failure, including one that was there before you. If the check is still
+   queued at the timeout, see [Check levels](#check-levels).
 7. **Resolve.** Tick the acceptance criteria that are met and append an
    `## Answer` to the ticket. For a code ticket, the Answer names the tests
    seen failing in step 3 and their failure in a line or two; docs-only
@@ -91,6 +83,17 @@ The full level includes the quick one.
   which happens when the system reuses a dead check's id. The quick level and
   named checks without `test` do not wait. A plain `npm test` does not queue
   either, so do not run one beside a full check.
+- An implementer's check that is still queued at the timeout of
+  [step 6](#building-a-ticket) is not cut off but moved to the background,
+  where it goes on waiting; if its subagent ends the turn, the coordinator gets
+  an empty report. Start no second one and do not end your turn: wait in the
+  foreground until its output file says `checks passed` or `checks failed`,
+  repeating, with the same 10-minute timeout, a loop that ends before it, such
+  as
+  `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
+  and reading the file after each in case the run broke off. A `checks passed`
+  from a commit or merge hook is not this run's result. If you give up on it,
+  stop it as the next bullet says.
 - Stop a check of yours with its whole process tree. Killed alone, it frees the
   queue while its tests run on, and the next run's tests then overlap with
   them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the
