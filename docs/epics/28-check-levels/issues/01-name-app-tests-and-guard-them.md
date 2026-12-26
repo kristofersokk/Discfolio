@@ -6,14 +6,14 @@
 
 **Blocked by:** 04
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] Every test file that starts a browser, the app, a demo or a build ends in `.app.test.ts`, confirmed by per-file timings listed in the Answer.
 - [x] The guard fails on an unmarked file that starts one of them, and on an `.app.test.ts` file that starts none, naming the file and the reason.
 - [x] The guard passes on a file that spawns only a small script.
 - [x] The guard runs as a fast check in `npm run check`.
 - [x] Tests for the guard use fixtures, as `tests/windowshide-check.test.ts` does.
-- [ ] `npm test` still runs every test file, and the full check passes.
+- [x] `npm test` still runs every test file, and the full check passes.
 
 ## Answer
 
