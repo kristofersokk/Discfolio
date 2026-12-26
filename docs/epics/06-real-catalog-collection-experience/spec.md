@@ -328,9 +328,9 @@ their claim and resolution statuses are unchanged.
 
 Matching shared metadata does not prove that two catalog entries represent the
 same pressing; the agreed unique-candidate heuristic is a deliberate usability
-trade-off. See [Discogs catalog research](../../research/discogs-catalog.md)
+trade-off. See Discogs catalog research
 for source relationships and
-[Discogs API integration research](../../research/discogs-api/integration-reference.md)
+Discogs API integration research
 for documented endpoints, authentication, rate limits, and the saved terms
 assessment. Recheck current provider documentation and obtain clarification;
 do not assume that offline Discogs retention is permitted until its current

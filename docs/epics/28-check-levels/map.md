@@ -8,7 +8,7 @@
 - [04](./issues/04-record-check-and-test-file-timings.md): every check run writes `summary.json` and every test run writes `test-timings.json`, both in `.scratch/check-logs/`.
 - [01](./issues/01-name-app-tests-and-guard-them.md): 14 files are app tests, guarded by `npm run apptest:check`. The slow files left in the normal level wait for the one-second MusicBrainz request spacing against a local fake; 02 removes that wait in tests only.
 - [02](./issues/02-add-quick-and-normal-check-levels.md): `npm run check:quick` and `npm run check:normal` select the levels; the normal level takes about 2.5 minutes.
-- [03](./issues/03-document-when-each-level-runs.md): the levels are described in one place, [Check levels](../../conventions/workflow.md#check-levels).
+- [03](./issues/03-document-when-each-level-runs.md): the levels are described in one place, [Check levels](../../conventions/implementer.md#check-levels).
 
 ## Issue order
 

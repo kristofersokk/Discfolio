@@ -1,6 +1,9 @@
 // Usage:
 //   npm run status -- 12/03 resolved   set a ticket's status everywhere
 //   npm run status -- 14 claimed       set an epic's status everywhere
+//   npm run status -- --sync           set every map's statuses and the Open
+//                                      follow-ups table from the spec and
+//                                      ticket files, as after a map conflict
 //   npm run status -- --check          fail when the same status differs, or
 //                                      an epic with an integration branch is
 //                                      not claimed on main
@@ -11,6 +14,7 @@ import {
     findMismatches,
     findUnclaimedEpics,
     setStatus,
+    syncMaps,
     validStatuses,
 } from './epic-status.mjs';
 
@@ -54,9 +58,21 @@ if (args[0] === '--check') {
     if (problems.length === 0) console.log('Statuses are consistent.');
     process.exit(problems.length === 0 ? 0 : 1);
 }
+if (args[0] === '--sync' && args.length === 1) {
+    try {
+        const { changes, notes } = await syncMaps(root);
+        for (const change of changes) console.log(change);
+        for (const note of notes) console.warn(`warning: ${note}`);
+        if (changes.length === 0) console.log('The maps match their files.');
+        process.exit(0);
+    } catch (error) {
+        console.error(error.message);
+        process.exit(2);
+    }
+}
 if (args.length !== 2) {
     console.error(
-        'Usage: npm run status -- NN/MM <status> | NN <status> | --check',
+        'Usage: npm run status -- NN/MM <status> | NN <status> | --sync | --check',
     );
     console.error(`Statuses: ${validStatuses.join(', ')}`);
     process.exit(2);

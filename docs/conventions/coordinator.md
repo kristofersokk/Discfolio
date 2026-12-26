@@ -29,13 +29,8 @@ unless the user says otherwise.
   over-cautious, ask the user instead of skipping it.
 - Each epic has its own integration branch and worktrees, and at most one
   implementer subagent at a time.
-- Run one full check at a time across all epics: its test step already runs
-  several test files at once, and overlapping runs slow each other and cause
-  false timeouts. Implementers cannot see each other, so until
-  [31/03](../epics/31-retro-findings-hooks-maps-and-shells/issues/03-queue-overlapping-full-checks.md)
-  queues the checks, arrange the turns in their prompts: tell every implementer
-  that works beside another epic to report before its full check and wait, and
-  resume one at a time when no other full check runs.
+- Full checks need no arranging between agents: they
+  [queue by themselves](implementer.md#check-levels) across all worktrees.
 - Merge epics into `main` one by one. When `main` has moved since an epic's
   last full check, merge `main` into its integration branch and rerun the
   full check there before merging the epic.
@@ -65,19 +60,29 @@ unless the user says otherwise.
   A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout` and
   `git switch` that change the main folder's branch; file checkouts
   (`git checkout -- <path>`) and anything in a worktree are allowed.
-- The coordinating agent keeps its working directory in the main folder and
-  reaches worktrees with `git -C` and absolute paths, which it also gives to
-  subagents.
+- The coordinating agent keeps its shell in the main folder, since a bare `cd`
+  in the Bash tool persists into the next call. It reaches worktrees with
+  `git -C <path>` for git and `( cd <path> && … )` for other commands, and
+  gives subagents absolute paths.
+- When a merge conflicts in a map file (`docs/epics/map.md` or an epic's
+  `map.md`), remove the markers and keep the rows from both sides once each,
+  whatever their status or column width. Then run `npm run status -- --sync`,
+  which sets the statuses from the spec and ticket files, rebuilds the Open
+  follow-ups table and formats the maps. Fix the rows its warnings name, such
+  as a duplicate or a lost row, and run it again.
 - After each merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
-  merged. It stops processes whose command line or
-  working folder is inside the worktree (never itself or its ancestors),
-  removes the worktree (deleting the folder itself when `git worktree remove`
-  fails with "Invalid argument", as it can on Windows), prunes it and deletes
+  merged. It stops the demo in the worktree's `.scratch/demo.json` record and
+  processes whose command line or working folder is inside the worktree (never
+  itself or its ancestors), removes the worktree (deleting the folder itself
+  when `git worktree remove` cannot, and retrying for 30 seconds while
+  something holds it), prunes it and deletes
   its branch when merged: an ancestor of `main` or of another local
   `integration/*` branch. A worktree with uncommitted or untracked files is
-  kept and the files are named; `--discard` throws them away. On Windows a
-  demo started with relative paths is not found yet (see 25/07).
+  kept and the files are named, and so is a folder that Git does not list and
+  no earlier run left behind; `--discard` throws them away. When a
+  hold outlasts the retries, it fails and names what may cause it; stop that
+  and run the command again, which finishes the rest, branch included.
 
 ## Design rounds
 
@@ -105,8 +110,9 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
   `npm run test:standalone`. The full check, `npm run check`, runs those six
-  and the status, windowsHide and app-test checks. When to run it, and when an
-  earlier run still counts, is in [Check levels](implementer.md#check-levels).
+  and the status, windowsHide, app-test, link and disable-comment checks. When to run
+  it, and when an earlier run still counts, is in
+  [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
 

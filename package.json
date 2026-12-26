@@ -27,6 +27,8 @@
         "status:check": "node scripts/status.mjs --check",
         "windowshide:check": "node scripts/windowshide-check.mjs",
         "apptest:check": "node scripts/apptest-check.mjs",
+        "links:check": "node scripts/links-check.mjs",
+        "disables:check": "node scripts/disable-comments-check.mjs",
         "alerts": "node scripts/attention-signal.mjs",
         "worktree:clean": "node scripts/worktree-clean.mjs",
         "db:destroy": "node scripts/destroy-database.mjs",

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
     existsSync,
     mkdirSync,
@@ -15,6 +16,9 @@ import { test } from 'node:test';
 const { cleanWorktree, matchProcesses } = (await import(
     new URL('../scripts/worktree-clean.mjs', import.meta.url).href
 )) as typeof import('../scripts/worktree-clean.mjs');
+const { pidAlive } = (await import(
+    new URL('../scripts/demo-record.mjs', import.meta.url).href
+)) as typeof import('../scripts/demo-record.mjs');
 
 function git(cwd: string, ...args: string[]) {
     return execFileSync('git', args, {
@@ -100,7 +104,7 @@ function addWorktree(root: string, name: string, branch: string) {
 
 const noProcesses = () => [];
 
-test('removes the worktree, falls back to deleting the folder when git fails, and deletes a branch merged into an integration branch', () => {
+test('removes the worktree, falls back to deleting the folder when git fails, and deletes a branch merged into an integration branch', async () => {
     const root = setup();
     try {
         const folder = addWorktree(root, 't1', '9/01-t1');
@@ -110,7 +114,7 @@ test('removes the worktree, falls back to deleting the folder when git fails, an
         // Merge into the integration branch only, not main.
         git(root, 'branch', '-f', 'integration/9-x', '9/01-t1');
         const killed: number[] = [];
-        const report = cleanWorktree({
+        const report = await cleanWorktree({
             repo: root,
             name: 't1',
             listProcesses: () => [
@@ -135,14 +139,14 @@ test('removes the worktree, falls back to deleting the folder when git fails, an
     }
 });
 
-test('keeps a branch that is not merged anywhere', () => {
+test('keeps a branch that is not merged anywhere', async () => {
     const root = setup();
     try {
         const folder = addWorktree(root, 't2', '9/02-t2');
         writeFileSync(join(folder, 'c.txt'), 'c');
         git(folder, 'add', '.');
         git(folder, 'commit', '-qm', 'unmerged');
-        const report = cleanWorktree({
+        const report = await cleanWorktree({
             repo: root,
             name: 't2',
             listProcesses: noProcesses,
@@ -161,14 +165,14 @@ test('keeps a branch that is not merged anywhere', () => {
     }
 });
 
-test('keeps an integration branch that is not merged into main', () => {
+test('keeps an integration branch that is not merged into main', async () => {
     const root = setup();
     try {
         const folder = addWorktree(root, 'integration-9', 'integration/9-y');
         writeFileSync(join(folder, 'd.txt'), 'd');
         git(folder, 'add', '.');
         git(folder, 'commit', '-qm', 'epic work');
-        const report = cleanWorktree({
+        const report = await cleanWorktree({
             repo: root,
             name: 'integration-9',
             listProcesses: noProcesses,
@@ -185,7 +189,7 @@ test('keeps an integration branch that is not merged into main', () => {
     }
 });
 
-test('keeps a worktree with uncommitted work and names the files, unless told to discard', () => {
+test('keeps a worktree with uncommitted work and names the files, unless told to discard', async () => {
     const root = setup();
     try {
         const folder = addWorktree(root, 't3', '9/03-t3');
@@ -202,22 +206,22 @@ test('keeps a worktree with uncommitted work and names the files, unless told to
                 kill: (pid: number) => killed.push(pid),
                 git: (args: string[]) => git(root, ...args),
             });
-        assert.throws(() => run(false), /uncommitted.*loose\.txt/su);
+        await assert.rejects(run(false), /uncommitted.*loose\.txt/su);
         assert.ok(existsSync(join(folder, 'loose.txt')));
         assert.deepEqual(killed, []);
 
-        run(true);
+        await run(true);
         assert.equal(existsSync(folder), false);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 });
 
-test('rethrows a removal failure other than "Invalid argument" and keeps the folder', () => {
+test('rethrows a removal failure other than "Invalid argument" and keeps the folder', async () => {
     const root = setup();
     try {
         const folder = addWorktree(root, 't4', '9/04-t4');
-        assert.throws(
+        await assert.rejects(
             () =>
                 cleanWorktree({
                     repo: root,
@@ -240,8 +244,8 @@ test('rethrows a removal failure other than "Invalid argument" and keeps the fol
     }
 });
 
-test('rejects a name that is not a plain folder name', () => {
-    assert.throws(
+test('rejects a name that is not a plain folder name', async () => {
+    await assert.rejects(
         () =>
             cleanWorktree({
                 repo: 'x',
@@ -252,4 +256,303 @@ test('rejects a name that is not a plain folder name', () => {
             }),
         /worktree name/u,
     );
+});
+
+function failure(code: string) {
+    return Object.assign(new Error(`${code}, Permission denied`), { code });
+}
+
+/** Git as it behaves on Windows: it drops the worktree but not its folder. */
+function gitThatLeavesTheFolder(root: string, folder: string) {
+    return (args: string[]) => {
+        if (args[0] !== 'worktree' || args[1] !== 'remove')
+            return git(root, ...args);
+        rmSync(join(folder, '.git'));
+        git(root, 'worktree', 'prune');
+        throw new Error(
+            `error: failed to delete '${folder}': Permission denied`,
+        );
+    };
+}
+
+test('retries a folder removal that fails with EPERM or EBUSY, then deletes the merged branch', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't5', '9/05-t5');
+        const failures = ['EPERM', 'EBUSY', 'EPERM', 'EPERM', 'EPERM', 'EPERM'];
+        const waits: number[] = [];
+        const report = await cleanWorktree({
+            repo: root,
+            name: 't5',
+            listProcesses: noProcesses,
+            git: gitThatLeavesTheFolder(root, folder),
+            removeFolder: (path: string) => {
+                const code = failures.shift();
+                if (code) throw failure(code);
+                rmSync(path, { recursive: true });
+            },
+            wait: async (ms: number) => {
+                waits.push(ms);
+            },
+        });
+        assert.equal(waits.length, 6);
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branchDeleted, true);
+        assert.equal(git(root, 'branch', '--list', '9/05-t5').trim(), '');
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a hold that lasts names the processes found and the likely causes, and a rerun finishes the job', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't6', '9/06-t6');
+        const run = (options: object) =>
+            cleanWorktree({
+                repo: root,
+                name: 't6',
+                listProcesses: () => [
+                    { pid: 4244, commandLine: `node ${folder}/server.js` },
+                ],
+                kill: () => {
+                    throw new Error('access denied');
+                },
+                wait: async () => {},
+                git: (args: string[]) => git(root, ...args),
+                ...options,
+            });
+        let waited = 0;
+        await assert.rejects(
+            run({
+                git: gitThatLeavesTheFolder(root, folder),
+                removeFolder: () => {
+                    throw failure('EPERM');
+                },
+                wait: async (ms: number) => {
+                    waited += ms;
+                },
+            }),
+            (error: Error) => {
+                assert.match(error.message, /EPERM/u);
+                assert.match(error.message, /4244.*server\.js/u);
+                assert.match(error.message, /relative paths/u);
+                assert.match(error.message, /shell whose working folder/u);
+                return true;
+            },
+        );
+        // Longer than the five tries of 4.5 seconds in all that it replaced.
+        assert.ok(waited > 10_000, `waited ${waited} ms`);
+        assert.ok(existsSync(folder));
+        assert.doesNotMatch(git(root, 'worktree', 'list'), /t6/u);
+        assert.notEqual(git(root, 'branch', '--list', '9/06-t6').trim(), '');
+
+        const report = await run({});
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branch, '9/06-t6');
+        assert.equal(report.branchDeleted, true);
+        assert.equal(git(root, 'branch', '--list', '9/06-t6').trim(), '');
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a rerun keeps the branch when it gained unmerged work or is checked out elsewhere', async () => {
+    const root = setup();
+    try {
+        for (const [name, elsewhere] of [
+            ['t7', false],
+            ['t8', true],
+        ] as const) {
+            const branch = `9/${name}`;
+            const folder = addWorktree(root, name, branch);
+            const options = {
+                repo: root,
+                name,
+                listProcesses: noProcesses,
+                wait: async () => {},
+            };
+            await assert.rejects(
+                cleanWorktree({
+                    ...options,
+                    git: gitThatLeavesTheFolder(root, folder),
+                    removeFolder: () => {
+                        throw failure('EBUSY');
+                    },
+                }),
+                /EBUSY/u,
+            );
+            const other = join(root, '.claude', 'worktrees', `${name}-again`);
+            git(root, 'worktree', 'add', '-q', other, branch);
+            if (!elsewhere) {
+                git(other, 'commit', '-q', '--allow-empty', '-m', 'more');
+                git(root, 'worktree', 'remove', other);
+            }
+            const report = await cleanWorktree({
+                ...options,
+                git: (args: string[]) => git(root, ...args),
+            });
+            assert.equal(existsSync(folder), false);
+            assert.equal(report.branchDeleted, false);
+            assert.notEqual(git(root, 'branch', '--list', branch).trim(), '');
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a removal error that is not a hold on the folder is not retried', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't9', '9/09-t9');
+        await assert.rejects(
+            cleanWorktree({
+                repo: root,
+                name: 't9',
+                listProcesses: noProcesses,
+                git: gitThatLeavesTheFolder(root, folder),
+                removeFolder: () => {
+                    throw failure('EIO');
+                },
+                wait: async () => assert.fail('waited'),
+            }),
+            /EIO/u,
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test(
+    'stops the demo recorded in the worktree before removing it',
+    { timeout: 60_000 },
+    async () => {
+        const root = setup();
+        // Like the real demo's, its command line names no folder.
+        const scripts = join(root, 'scripts');
+        mkdirSync(scripts);
+        writeFileSync(
+            join(scripts, 'demo-mode.mjs'),
+            `console.log('started'); setInterval(() => {}, 1000);`,
+        );
+        const demo = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
+            cwd: root,
+            stdio: ['ignore', 'pipe', 'inherit'],
+            windowsHide: true,
+        });
+        const exited = once(demo, 'exit');
+        try {
+            const folder = addWorktree(root, 't10', '9/10-t10');
+            await once(demo.stdout, 'data');
+            recordDemo(root, folder, demo.pid ?? 0);
+            await cleanWorktree({
+                repo: root,
+                name: 't10',
+                git: (args: string[]) => git(root, ...args),
+            });
+            assert.equal(pidAlive(demo.pid ?? 0), false);
+            assert.equal(existsSync(folder), false);
+        } finally {
+            demo.kill();
+            await exited;
+            rmSync(root, { recursive: true, force: true });
+        }
+    },
+);
+
+function recordDemo(root: string, folder: string, pid: number) {
+    writeFileSync(join(root, '.git', 'info', 'exclude'), '.scratch\n');
+    mkdirSync(join(folder, '.scratch'));
+    writeFileSync(
+        join(folder, '.scratch', 'demo.json'),
+        JSON.stringify({ status: 'ready', pid, url: 'http://127.0.0.1:1/' }),
+    );
+}
+
+test('a demo that cannot be stopped keeps the worktree and its record', async () => {
+    const root = setup();
+    try {
+        const folder = addWorktree(root, 't11', '9/11-t11');
+        recordDemo(root, folder, 4245);
+        await assert.rejects(
+            cleanWorktree({
+                repo: root,
+                name: 't11',
+                listProcesses: noProcesses,
+                stopDemo: async () => false,
+                git: (args: string[]) => git(root, ...args),
+            }),
+            /demo/u,
+        );
+        assert.ok(existsSync(join(folder, '.scratch', 'demo.json')));
+        assert.match(git(root, 'worktree', 'list'), /t11/u);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a folder Git does not list is kept and its contents named, unless told to discard', async () => {
+    const root = setup();
+    try {
+        const folder = join(root, '.claude', 'worktrees', 't12');
+        mkdirSync(join(folder, 'notes'), { recursive: true });
+        writeFileSync(join(folder, 'only-copy.txt'), 'x');
+        const killed: number[] = [];
+        const run = (discard: boolean) =>
+            cleanWorktree({
+                repo: root,
+                name: 't12',
+                discard,
+                listProcesses: () => [
+                    { pid: 4246, commandLine: `node ${folder}/server.js` },
+                ],
+                kill: (pid: number) => killed.push(pid),
+                git: (args: string[]) => git(root, ...args),
+            });
+        await assert.rejects(run(false), (error: Error) => {
+            assert.match(error.message, /--discard/u);
+            assert.match(error.message, /notes\//u);
+            assert.match(error.message, /only-copy\.txt/u);
+            return true;
+        });
+        assert.ok(existsSync(join(folder, 'only-copy.txt')));
+        assert.deepEqual(killed, []);
+
+        await run(true);
+        assert.equal(existsSync(folder), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a rerun also finishes a worktree that had no branch', async () => {
+    const root = setup();
+    try {
+        const folder = join(root, '.claude', 'worktrees', 't13');
+        git(root, 'worktree', 'add', '-q', '--detach', folder, 'main');
+        const options = {
+            repo: root,
+            name: 't13',
+            listProcesses: noProcesses,
+            wait: async () => {},
+        };
+        await assert.rejects(
+            cleanWorktree({
+                ...options,
+                git: gitThatLeavesTheFolder(root, folder),
+                removeFolder: () => {
+                    throw failure('EBUSY');
+                },
+            }),
+            /EBUSY/u,
+        );
+        const report = await cleanWorktree({
+            ...options,
+            git: (args: string[]) => git(root, ...args),
+        });
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branch, undefined);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
 });

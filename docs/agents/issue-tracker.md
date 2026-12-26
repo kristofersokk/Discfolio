@@ -40,7 +40,7 @@ follow-up's work moves into an epic when it is triaged:
   tickets to an epic that another agent has claimed.
 - Resolve the follow-up at triage with `npm run status -- NN/MM resolved`,
   after appending a comment: "YYYY-MM-DD: Decided in the follow-up triage;
-  replaced by [EE/TT](link). Resolved at triage."
+  replaced by EE/TT, linked to that ticket. Resolved at triage."
 - Close a follow-up that will not be done with `wontfix` and a comment saying
   why.
 
@@ -63,6 +63,10 @@ Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
 `NN <status>`) writes a ticket or epic status to its file and its map,
 updates its open follow-up row (removing it once the ticket is `resolved` or
 `wontfix`), warns about a missing map row, and refuses unknown statuses.
+`npm run status -- --sync` sets every map's statuses from the files and
+rebuilds the Open follow-ups table, as after a
+[map conflict](../conventions/coordinator.md#worktrees). An issue with any
+status but `resolved` or `wontfix` counts as open there, `claimed` included.
 `npm run status:check`, part of `npm run check`, fails when a status differs
 between files, or when a local `integration/NN-*` branch exists for an epic
 that `main`'s map does not show as `claimed` or `resolved`.

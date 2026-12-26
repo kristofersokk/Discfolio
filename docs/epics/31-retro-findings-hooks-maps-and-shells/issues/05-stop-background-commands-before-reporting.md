@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The implementer's step names processes and background commands.
+- [x] The implementer's step names processes and background commands.
+
+## Answer
+
+Step 8 of Building a ticket names processes and background commands.

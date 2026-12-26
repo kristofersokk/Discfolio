@@ -17,7 +17,7 @@
 
 ## Answer
 
-The new [Check levels](../../../conventions/workflow.md#check-levels) section in
+The new [Check levels](../../../conventions/implementer.md#check-levels) section in
 Workflow holds what each level runs, when to run it, reruns, logs and timings.
 Always keeps only the background rule for the full check and links there. Code
 defines an app test, its name and its guard, and says when a test may skip the

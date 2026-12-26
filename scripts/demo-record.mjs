@@ -1,6 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { listProcesses } from './processes.mjs';
 
 /**
  * The record is named after the demo's build, `demo` unless
@@ -43,59 +50,80 @@ export function pidAlive(pid) {
     }
 }
 
-const startingGraceMs = 5 * 60_000;
-
-/** True when `record.url` answers a request within a short timeout. */
-async function answers(url) {
-    try {
-        await fetch(url, { signal: AbortSignal.timeout(3000) });
-        return true;
-    } catch {
-        return false;
-    }
-}
+// The file times and process times compared below differ by up to a second on
+// Linux, where `ps` works out the start of a process.
+const clockToleranceMs = 1000;
 
 /**
- * Whether the record describes a live demo: its process is alive and, once the
- * demo is ready, its URL answers. A record that only says "starting" counts
- * while its process is alive and it is recent.
+ * Whether the process that wrote the record in `root` still runs: "gone",
+ * "running", or "reused" when its id now belongs to another process. It does
+ * not ask the demo's URL, which a demo under load answers too late.
+ *
+ * The system reuses ids, also for a demo of another checkout, whose command
+ * line looks the same. The start time tells them apart: the recorded demo
+ * started before it wrote the record, and any process that got its id later
+ * started after.
+ *
+ * @param {{ pid: number }} record
+ * @param {string} root
+ * @param {import('./processes.mjs').Process[] | undefined} processes
  */
-async function isLive(record) {
-    if (!pidAlive(record.pid)) return false;
-    if (record.status === 'starting' || !record.url)
-        return Date.now() - (record.startedAt ?? 0) < startingGraceMs;
-    return answers(record.url);
+function demoState(record, root, processes) {
+    if (!pidAlive(record.pid)) return 'gone';
+    const writtenAt = statSync(recordPath(root)).mtimeMs;
+    const found = (processes ?? listProcesses()).find(
+        ({ pid }) => pid === record.pid,
+    );
+    const isDemo =
+        /(?:^|[\s"'\\/])demo-mode\.mjs(?=$|[\s"'])/u.test(
+            found?.commandLine ?? '',
+        ) &&
+        found?.startedAt !== undefined &&
+        found.startedAt <= writtenAt + clockToleranceMs;
+    return isDemo ? 'running' : 'reused';
 }
 
 /**
- * The recorded demo, if it is live (see isLive). A stale record is removed,
- * with a message, and nothing is killed.
+ * The recorded demo, if it is running. A stale record is removed, with a
+ * message, and nothing is killed.
  */
 export async function runningDemo(root = process.cwd()) {
     const record = readRecord(root);
     if (!record) return undefined;
-    if (await isLive(record)) return record;
+    if (demoState(record, root) === 'running') return record;
     removeRecord(root);
     console.log(
-        `Removed a stale demo record (process ${record.pid} is not serving ${record.url ?? 'a demo'}).`,
+        `Removed a stale demo record (process ${record.pid} is no longer its demo).`,
     );
     return undefined;
 }
 
 /**
  * Stops the recorded demo's process tree and removes the record. Returns false
- * (keeping the record and temporary directory) when the demo could not be stopped.
+ * when the demo could not be stopped. The record is kept as long as a process
+ * has its id, also when that is not the demo, which is then left alone.
+ *
+ * @param {string} [root]
+ * @param {{ processes?: import('./processes.mjs').Process[] }} [options]
+ *   `processes` is the process list, if the caller has read it already.
  */
-export async function stopDemo(root = process.cwd()) {
+export async function stopDemo(root = process.cwd(), { processes } = {}) {
     const record = readRecord(root);
     if (!record) {
         console.log(`No demo is recorded in ${recordName()}; nothing to stop.`);
         return true;
     }
-    if (!(await isLive(record))) {
+    const state = demoState(record, root, processes);
+    if (state === 'gone') {
         removeRecord(root);
         console.log(
-            `Recorded demo process ${record.pid} is not serving a demo; removed the stale record without stopping anything.`,
+            `Recorded demo process ${record.pid} is gone; removed the stale record without stopping anything.`,
+        );
+        return true;
+    }
+    if (state === 'reused') {
+        console.log(
+            `Process ${record.pid} is not the recorded demo but one that got its id later; stopped nothing and kept the record.`,
         );
         return true;
     }

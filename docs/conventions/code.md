@@ -50,6 +50,9 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
 - Follow the checked-in Oxlint and Oxfmt configuration rather than maintaining
   a separate set of manual formatting rules. Avoid disabling rules unless
   necessary; explain a narrow exception where it is used.
+- A lint disable comment names the rules it disables. `npm run disables:check`,
+  one of the fast checks, fails on one that names none, which would switch off
+  every rule, the project's own included.
 
 ## Testing
 
@@ -89,6 +92,10 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
   A state that Playwright's own waits cannot express is read again until it is
   right (`tests/support/read-until.ts`). A click that must not scroll the page
   waits for a view transition to end first (`tests/support/transition-done.ts`).
+- A browser test reads positions and sizes that it compares with each other in
+  one `evaluate` (`tests/support/read-boxes.ts` does it for several locators),
+  never with one `boundingBox()` call each: content that loads in between moves
+  the page, and the comparison then fails although the layout is right.
 - The lint rule `discfolio/no-timed-waits` refuses `waitForTimeout`, a promise
   that only waits on `setTimeout`, and `node:timers/promises` in app tests,
   except as a time limit directly in `Promise.race([...])`. Only a wait that

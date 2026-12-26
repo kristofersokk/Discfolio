@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import {
+    existsSync,
+    mkdtempSync,
+    rmSync,
+    utimesSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
-const { readRecord, recordPath, removeRecord, writeRecord } = (await import(
+const {
+    pidAlive,
+    readRecord,
+    recordPath,
+    removeRecord,
+    runningDemo,
+    stopDemo,
+    writeRecord,
+} = (await import(
     new URL('../scripts/demo-record.mjs', import.meta.url).href
 )) as typeof import('../scripts/demo-record.mjs');
 
@@ -29,4 +45,67 @@ test('a demo with a build name of its own keeps its own record', (context) => {
 
     delete process.env.DISCFOLIO_NEXT_DIST_DIR;
     assert.equal(readRecord(root)?.pid, 1);
+});
+
+/**
+ * A folder with the record of a process that runs `script`, which like a demo
+ * under load never answers at its URL.
+ */
+async function recordedProcess(context: TestContext, script: string) {
+    const root = mkdtempSync(join(tmpdir(), 'discfolio-demo-record-'));
+    writeFileSync(
+        join(root, script),
+        `import { createServer } from 'node:http';
+createServer(() => {}).listen(0, '127.0.0.1', function () { console.log(this.address().port); });`,
+    );
+    const child = spawn(process.execPath, [script], {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        windowsHide: true,
+    });
+    const exited = once(child, 'exit');
+    context.after(async () => {
+        child.kill();
+        await exited;
+        rmSync(root, { recursive: true, force: true });
+    });
+    const [port] = (await once(child.stdout, 'data')) as [Buffer];
+    const pid = child.pid ?? 0;
+    writeRecord(
+        {
+            status: 'ready',
+            pid,
+            url: `http://127.0.0.1:${String(port).trim()}/demo`,
+        },
+        root,
+    );
+    return { root, pid };
+}
+
+test('a demo that does not answer still counts as running and is stopped', async (context) => {
+    const { root, pid } = await recordedProcess(context, 'demo-mode.mjs');
+    assert.equal((await runningDemo(root))?.pid, pid);
+    assert.equal(await stopDemo(root), true);
+    assert.equal(pidAlive(pid), false);
+    assert.equal(readRecord(root), undefined);
+});
+
+test('a process that took over the id of a dead demo is not stopped', async (context) => {
+    const { root, pid } = await recordedProcess(context, 'other.mjs');
+    assert.equal(await stopDemo(root), true);
+    assert.equal(pidAlive(pid), true);
+    assert.equal(readRecord(root)?.pid, pid, 'the record is kept');
+    assert.equal(await runningDemo(root), undefined);
+    assert.equal(pidAlive(pid), true);
+});
+
+test('a demo of another folder that took over the id is not stopped', async (context) => {
+    const { root, pid } = await recordedProcess(context, 'demo-mode.mjs');
+    // The recorded demo wrote its record a minute before this one started.
+    const earlier = Date.now() / 1000 - 60;
+    utimesSync(recordPath(root), earlier, earlier);
+    assert.equal(await stopDemo(root), true);
+    assert.equal(pidAlive(pid), true);
+    assert.equal(readRecord(root)?.pid, pid, 'the record is kept');
+    assert.equal(await runningDemo(root), undefined);
 });

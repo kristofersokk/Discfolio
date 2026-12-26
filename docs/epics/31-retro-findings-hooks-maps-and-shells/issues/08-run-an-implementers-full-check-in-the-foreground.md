@@ -6,8 +6,17 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Step 6 of [Building a ticket](../../../conventions/implementer.md#building-a-ticket) says to run the full check in the foreground with a 10-minute timeout, and why.
-- [ ] It says what to do when the queue from 03 makes the check wait so long that the timeout would cut it off.
-- [ ] [Always](../../../conventions/always.md) and Check levels still allow both ways for other sessions and link to the step instead of repeating it.
+- [x] Step 6 of [Building a ticket](../../../conventions/implementer.md#building-a-ticket) says to run the full check in the foreground with a 10-minute timeout, and why.
+- [x] It says what to do when the queue from 03 makes the check wait so long that the timeout would cut it off.
+- [x] [Always](../../../conventions/always.md) and Check levels still allow both ways for other sessions and link to the step instead of repeating it.
+
+## Answer
+
+Step 6 of Building a ticket says to run the full check in the foreground with a
+10-minute timeout, and why; Always and Check levels link to it. Tried on
+2026-12-26 with `takeTurn` against a held lock: a 5-second timeout in Bash and in
+PowerShell did not kill the waiting run but moved it to the background, so it
+can be left behind. Stopping it by id killed it; the other one took the lock
+once the holder was stopped, and a bounded foreground loop saw it finish.

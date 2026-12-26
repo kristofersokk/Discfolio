@@ -26,6 +26,8 @@ jobs:
             - run: npm run typecheck
             - run: npm run windowshide:check
             - run: npm run apptest:check
+            - run: npm run links:check
+            - run: npm run disables:check
             - run: npm test
             - run: npm run build
             - run: npm run test:standalone
