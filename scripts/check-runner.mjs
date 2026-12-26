@@ -1,8 +1,10 @@
 // Decides which checks run and in what order for scripts/check.mjs. Each level
 // (quick, full) has its checks. The fast checks run first; when one
-// fails, the slow checks are skipped.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// fails, the slow checks are skipped. A failed check's log is cut to a short
+// extract.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 export const fastChecks = [
     'status:check',
@@ -19,6 +21,9 @@ const levels = {
     full: [...fastChecks, 'test', 'build', 'test:standalone'],
 };
 const FULL_LIMIT_SECONDS = 5 * 60;
+const MOST_LINES = 20;
+const LONGEST_LINE = 200;
+const INDENT = '    ';
 
 /** @param {keyof typeof levels} level */
 export function levelChecks(level) {
@@ -74,6 +79,52 @@ export async function runChecks(allChecks, requested, run) {
         if (code !== 0 && fastChecks.includes(name)) fastFailed = true;
     }
     return results;
+}
+
+// The lines of a failed test run worth reading, the failing tests' names first,
+// so that the line limit does not hide them.
+/** @param {string[]} lines */
+function testFailures(lines) {
+    const summary = lines.findIndex((line) =>
+        line.startsWith('✖ failing tests:'),
+    );
+    const isName = (/** @type {string} */ line) =>
+        summary >= 0 ? line.startsWith('✖ ') : /^\s*(?:✖|not ok) /u.test(line);
+    // A run cut short has no summary of its failing tests.
+    const found =
+        summary >= 0
+            ? lines.slice(summary + 1)
+            : lines.filter((line) => isName(line) || /Error/u.test(line));
+    const ordered = [
+        ...found.filter(isName),
+        ...found.filter((line) => !isName(line)),
+    ];
+    if (summary >= 0) return [lines[summary] ?? '', ...ordered];
+    return ordered.length > 0 ? ordered : lines;
+}
+
+// The extract printed for a failed check, indented: the start of the lines that
+// explain it, each cut to length, then how many were left out. The log itself
+// keeps everything.
+/**
+ * @param {string} name
+ * @param {string} logPath
+ */
+export function failureExtract(name, logPath) {
+    const lines = stripVTControlCharacters(readFileSync(logPath, 'utf8'))
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== '');
+    const relevant = name === 'test' ? testFailures(lines) : lines;
+    const shown = relevant.slice(0, MOST_LINES).map((line) => {
+        const indented = `${INDENT}${line}`;
+        return indented.length > LONGEST_LINE
+            ? `${indented.slice(0, LONGEST_LINE - 1)}…`
+            : indented;
+    });
+    const leftOut = relevant.length - shown.length;
+    if (leftOut > 0)
+        shown.push(`${INDENT}… ${leftOut} more lines in ${logPath}`);
+    return shown.join('\n');
 }
 
 // Writes each check's result and seconds as JSON, replacing the previous file.

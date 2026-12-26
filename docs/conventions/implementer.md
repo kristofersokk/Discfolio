@@ -65,9 +65,9 @@ The full level includes the quick one.
 - A failing fast check skips the slower ones. `npm run check -- lint test`
   runs only the named checks.
 - Each check's output goes to `.scratch/check-logs/`. A run prints one line per
-  check, and for a failure only the lines that explain it, such as the failing
-  tests. Open a log only when those lines are not enough, and never read a
-  passing check's log.
+  check, and for a failure a short extract of the lines that explain it, with
+  the failing tests' names first. Open a log only when the extract is not
+  enough, and never read a passing check's log.
 - For timings, read the two JSON files in `.scratch/check-logs/`, not the logs
   or their modification times. `summary.json` has each check's exit code and
   seconds from the last check run at any level. `test-timings.json` has each

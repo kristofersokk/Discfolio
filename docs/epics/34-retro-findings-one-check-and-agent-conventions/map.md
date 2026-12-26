@@ -16,6 +16,6 @@
 | [01: Run the full check on every ticket](./issues/01-run-the-full-check-on-every-ticket.md)         | None       | resolved        |
 | [02: Split the conventions by agent](./issues/02-split-the-conventions-by-agent.md)                 | 01         | resolved        |
 | [03: Refuse unexplained timed waits in app tests](./issues/03-refuse-unexplained-timed-waits.md)    | None       | ready-for-agent |
-| [04: Print short extracts of failing checks](./issues/04-print-short-extracts-of-failing-checks.md) | 01         | ready-for-agent |
+| [04: Print short extracts of failing checks](./issues/04-print-short-extracts-of-failing-checks.md) | 01         | claimed         |
 | [05: Say how to write a safe delete](./issues/05-say-how-to-write-a-safe-delete.md)                 | None       | ready-for-agent |
 | [06: Run the quick check on merge commits](./issues/06-run-the-quick-check-on-merge-commits.md)     | 02         | resolved        |

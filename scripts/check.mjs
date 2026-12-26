@@ -1,21 +1,21 @@
 // Runs the local checks with their output in log files, printing one line per
-// check and, for a failure, only the lines that explain it. Each run writes
+// check and, for a failure, a short extract of the lines that explain it. Each run writes
 // every check's exit code and seconds to summary.json beside the logs. Usage:
 //   npm run check                 the full level, as CI runs; the fast checks
 //                                 run first, and a failure skips the rest
 //   npm run check:quick           only the fast checks
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, createWriteStream } from 'node:fs';
+import { mkdirSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import {
+    failureExtract,
     levelChecks,
     runChecks,
     slowWarning,
     writeSummary,
 } from './check-runner.mjs';
 
-const maxLines = 60;
 const logDirectory = join('.scratch', 'check-logs');
 const summaryPath = join(logDirectory, 'summary.json');
 
@@ -49,27 +49,6 @@ function run(name, logPath) {
     });
 }
 
-// The lines worth reading in a failed check's log, capped at maxLines.
-function explain(name, logPath) {
-    const lines = readFileSync(logPath, 'utf8')
-        .split(/\r?\n/u)
-        .filter((line) => line.trim() !== '');
-    let relevant = lines;
-    if (name === 'test') {
-        const start = lines.findIndex((line) => /failing tests:/u.test(line));
-        relevant =
-            start >= 0
-                ? lines.slice(start)
-                : lines.filter((line) => /✖|not ok|Error/u.test(line));
-    }
-    const shown = relevant.slice(0, maxLines);
-    if (relevant.length > shown.length)
-        shown.push(
-            `… ${relevant.length - shown.length} more lines in ${logPath}`,
-        );
-    return shown.map((line) => `    ${line}`).join('\n');
-}
-
 const runStarted = Date.now();
 const results = await runChecks(levelChecks(level), requested, async (name) => {
     const logPath = join(logDirectory, `${name.replace(':', '-')}.log`);
@@ -82,7 +61,7 @@ const results = await runChecks(levelChecks(level), requested, async (name) => {
         console.log(
             `FAIL  ${name} (${seconds}s, exit ${code}, log ${logPath})`,
         );
-        console.log(explain(name, logPath));
+        console.log(failureExtract(name, logPath));
     }
     return code;
 });

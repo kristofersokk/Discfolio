@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A failing check prints at most 20 lines of at most 200 characters each, then the number left out and the log's path.
 - [ ] For a failing test run, the names of the failing tests come before other lines, so that the limit does not hide them.
