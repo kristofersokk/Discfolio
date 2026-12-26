@@ -1,6 +1,6 @@
 # 19: External image caching
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
