@@ -238,6 +238,12 @@ quality.
 
 ## Linting and formatting
 
+- **NEVER run Prettier** (`prettier`, `npx prettier`, an editor's Prettier
+  command), not even with `--check`. **Oxfmt is the only formatter**: use
+  `npm run format` and `npm run format:check`, or `npx oxfmt` on named
+  files. Prettier formats Markdown and tables differently, so its warnings
+  are wrong for this project and its writes undo Oxfmt's formatting. Agents
+  have reached for Prettier several times; do not.
 - Run `npm run lint`, `npm run format:check`, and `npm run typecheck` before
   considering a change complete. Use `npm run lint:fix` and `npm run format`
   to apply supported fixes.
