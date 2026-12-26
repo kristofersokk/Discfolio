@@ -48,6 +48,11 @@
                         "type": "command",
                         "command": "node \"$CLAUDE_PROJECT_DIR/scripts/branch-guard.mjs\"",
                         "timeout": 10
+                    },
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\"",
+                        "timeout": 10
                     }
                 ]
             },
@@ -65,6 +70,17 @@
         "SessionStart": [
             {
                 "matcher": "startup|clear",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$CLAUDE_PROJECT_DIR/scripts/attention-signal.mjs\" --reset",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ],
+        "SessionEnd": [
+            {
                 "hooks": [
                     {
                         "type": "command",

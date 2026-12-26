@@ -4,26 +4,34 @@ JSON that Claude Code sends on stdin to the hooks in `.claude/settings.json`,
 one file per event and matcher (`<Event>.<matcher>.json`). Tests feed these to
 `scripts/attention-signal.mjs` and `scripts/branch-guard.mjs`
 (`tests/hook-input.test.ts`), and fail when a hook in the settings has no
-fixture. Session ids, prompt ids, tool-use ids, user names and paths are
-replaced by placeholders; field names and structure are as recorded.
+fixture.
 
-## Recorded
+Every file is recorded input. Personal values (session ids, prompt ids,
+tool-use ids, scratchpad ids, user names and paths) are replaced by
+placeholders, the same one wherever a value repeats; field names and structure
+are as recorded, and only the whitespace is reformatted.
 
-Recorded with a headless `claude -p` session (Claude Code 2.1.353, Windows)
-whose settings wired a recorder script to the same events and matchers:
+## Where they come from
 
-- `PreToolUse.Bash.json`
-- `PreToolUse.PowerShell.json`
+One interactive terminal session (Claude Code 2.1.358, Windows), in this order:
+
 - `SessionStart.startup.json`
-- `Stop.json`
-
-## Documented, not recorded
-
-Shaped from Claude Code's hook documentation, because the event does not fire
-in a headless session (no permission prompt; `AskUserQuestion` is not
-available; no `/clear`). Record them in an interactive session (ticket
-25/08) and replace the files:
-
-- `Notification.permission_prompt.json`
 - `PreToolUse.AskUserQuestion.json`
-- `SessionStart.clear.json`
+- `PreToolUse.Bash.json`
+- `Notification.permission_prompt.json`: it fires after about 6 seconds
+  without a key press, and its message does not name the tool.
+- `Stop.json`
+- `SessionEnd.clear.json`: `/clear` ends the session under its old id.
+- `SessionStart.clear.json`: the chat goes on under a new id.
+- `SessionEnd.json`: from `/exit` (`prompt_input_exit`).
+
+`PreToolUse.PowerShell.json` is from a headless `claude -p` session (Claude Code
+2.1.353, Windows).
+
+## Recording again
+
+Run `node scripts/record-hook-input.mjs` in a terminal, answer the question,
+wait 10 seconds at the permission prompt before answering it, then type
+`/clear` and `/exit`. It saves the input unscrubbed under `.scratch/hook-input/`
+and lists what is missing. Replace the personal values before copying a file
+here.

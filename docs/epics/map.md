@@ -54,7 +54,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 34         | resolved        |
 | [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)    | 31         | resolved        |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | resolved        |
-| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | claimed         |
+| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | resolved        |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | ready-for-agent |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | ready-for-agent |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | ready-for-agent |
@@ -71,6 +71,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 | Issue                                                                                                                                                                           | Status       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [26/16: Keep a leaving result card inside a narrower window](26-tooling-and-test-hardening/issues/16-keep-a-leaving-card-inside-a-narrower-window.md)                           | needs-triage |
+| [26/17: Start only one demo at a time](26-tooling-and-test-hardening/issues/17-start-only-one-demo-at-a-time.md)                                                                | needs-triage |
 | [33/05: Keep the epic map formatted when a follow-up is removed](33-retro-findings-triage-and-status-tool/issues/05-keep-the-epic-map-formatted-when-a-follow-up-is-removed.md) | needs-triage |
 | [33/06: Refuse a blocker cycle](33-retro-findings-triage-and-status-tool/issues/06-refuse-a-blocker-cycle.md)                                                                   | needs-triage |
 | [34/07: Tell a file restore from a bare double dash](34-retro-findings-one-check-and-agent-conventions/issues/07-tell-a-file-restore-from-a-bare-double-dash.md)                | needs-triage |

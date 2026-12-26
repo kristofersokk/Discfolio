@@ -6,6 +6,12 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Each of the three forms fails lint outside `src/components/` and has a fixture in `tests/no-raw-buttons-lint.test.ts`.
+- [x] Each of the three forms fails lint outside `src/components/` and has a fixture in `tests/no-raw-buttons-lint.test.ts`.
+
+## Answer
+
+`discfolio/no-raw-buttons` now fails any element with `role="button"` and `<input>` with `type` `submit` or `button` outside `src/components/`, however JSX writes the value (string, braces, template literal, conditional branch). No existing code broke the new rule. A button class in a variable and a spread stay uncaught.
+
+Seen failing in `tests/no-raw-buttons-lint.test.ts` without the rule change: "an element with role button fails outside the shared components" (lint passed `<div role='button'>`) and "a submit or button input fails outside the shared components" (lint passed `<input type='submit' />`).

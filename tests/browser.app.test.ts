@@ -144,6 +144,16 @@ async function imageLoads(image: Locator, timeout = 10_000): Promise<boolean> {
 }
 
 /**
+ * The Skeletons in `scope` without those of Album artwork, which loads on its
+ * own timing.
+ */
+function contentSkeletons(scope: Page | Locator) {
+    return scope.locator(
+        ':not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
+    );
+}
+
+/**
  * Asserts that the text is in the page for screen readers but takes up no
  * visible space, like the visually hidden loading status of a Skeleton.
  */
@@ -566,11 +576,7 @@ test(
                 assert.equal(await loadingRegion.count(), 0);
                 // Only artwork that is still loading keeps its Skeleton.
                 assert.equal(
-                    await page
-                        .locator(
-                            'main :not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
-                        )
-                        .count(),
+                    await contentSkeletons(page.locator('main')).count(),
                     0,
                 );
 
@@ -788,7 +794,14 @@ test(
                     .waitFor();
                 // The error and retry message replaces the Skeletons.
                 assert.equal(
-                    await page.locator('[data-slot="skeleton"]').count(),
+                    await navigation
+                        .getByRole('link', { name: list })
+                        .locator('[data-slot="skeleton"]')
+                        .count(),
+                    0,
+                );
+                assert.equal(
+                    await contentSkeletons(page.locator('main')).count(),
                     0,
                 );
                 assert.equal(
@@ -1144,7 +1157,7 @@ test(
                 .waitFor();
             assert.equal(await albumLoading.count(), 0);
             assert.equal(
-                await page.locator('main [data-slot="skeleton"]').count(),
+                await contentSkeletons(page.locator('main')).count(),
                 0,
             );
             albumMode = 'ok';

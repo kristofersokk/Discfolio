@@ -6,7 +6,13 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The demo page test finds cards and descriptions only by `data-slot` or role.
-- [ ] 17/03's Answer says the cards are local to the page.
+- [x] The demo page test finds cards and descriptions only by `data-slot` or role.
+- [x] 17/03's Answer says the cards are local to the page.
+
+## Answer
+
+- The demo page's cards carry `data-slot='demo-card'` and their descriptions `data-slot='demo-card-description'`. `tests/demo-page-browser.app.test.ts` finds cards and descriptions by those hooks, and the links and headings by role. Nothing visible changed, so no screenshots were taken.
+- 17/03's Answer now says that the cards are local to the page, not shared components.
+- Seen failing before the hooks were added: `every demo page link opens its view, as a card with title and description`, which found 0 links where it expects 10.

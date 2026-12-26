@@ -54,5 +54,6 @@ are listed in the [conventions index](../conventions.md).
   the user agreed to itself, without `/plan-epic`.
 - At the start of an epic implementation, ask the user whether to turn on
   alert mode, and run `npm run alerts -- on` if they say yes;
-  `npm run alerts -- off` turns it off. How it works and how to debug it is in
+  `npm run alerts -- off` turns it off. Both change only the chat whose agent
+  runs them. How it works and how to debug it is in
   [Alert mode](coordinator.md#alert-mode).

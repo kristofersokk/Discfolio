@@ -65,9 +65,9 @@ test(
                     'Developer tools',
                 ],
             );
-            const cards = page.locator('main li:has(a)');
+            const cards = page.locator('[data-slot="demo-card"]');
             const hrefs = await cards
-                .locator('a')
+                .getByRole('link')
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
@@ -87,9 +87,11 @@ test(
             );
             // Each card has a title link and a separate description.
             for (const card of await cards.all()) {
-                const link = card.locator('a').first();
+                const link = card.getByRole('link');
                 const title = (await link.innerText()).trim();
-                const description = card.locator('p');
+                const description = card.locator(
+                    '[data-slot="demo-card-description"]',
+                );
                 assert.equal(await description.count(), 1, title);
                 assert.ok((await description.innerText()).trim().length > 10);
             }

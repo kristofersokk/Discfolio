@@ -2,6 +2,7 @@
 
 const SHARED_COMPONENTS = /[\\/]src[\\/]components[\\/]/;
 const BUTTON_CLASS = /^(?:button|secondary-button|toast-dismiss)$/;
+const BUTTON_INPUT_TYPE = /^(?:submit|button)$/;
 // Helpers that build class names from their arguments.
 const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'cx', 'twMerge']);
 // Base UI parts that render a raw button unless given a `render` prop.
@@ -53,12 +54,25 @@ function stringPieces(node, out = []) {
     return out;
 }
 
+// The words a JSX attribute can be written with, such as the `button` of
+// `role='button'` or of `type={busy ? 'button' : 'submit'}`.
+function attributeTokens(element, name) {
+    return element.attributes
+        .filter(
+            (attribute) =>
+                attribute.type === 'JSXAttribute' &&
+                attribute.name.name === name,
+        )
+        .flatMap((attribute) => stringPieces(attribute.value))
+        .flatMap((piece) => piece.split(/\s+/));
+}
+
 const noRawButtons = {
     meta: {
         type: 'problem',
         docs: {
             description:
-                'Forbid a raw button element, a button class, the Base UI button, or a Base UI trigger or close not rendered as a Button outside src/components; use the shared Button.',
+                'Forbid a raw button element, a submit or button input, `role="button"`, a button class, the Base UI button, or a Base UI trigger or close not rendered as a Button outside src/components; use the shared Button.',
         },
         schema: [],
     },
@@ -83,6 +97,26 @@ const noRawButtons = {
                         node,
                         message:
                             'Use the shared Button from `@/components/atoms/button`, not a raw button element.',
+                    });
+                }
+                if (
+                    node.name.type === 'JSXIdentifier' &&
+                    node.name.name === 'input' &&
+                    attributeTokens(node, 'type').some((type) =>
+                        BUTTON_INPUT_TYPE.test(type),
+                    )
+                ) {
+                    context.report({
+                        node,
+                        message:
+                            'Use the shared Button from `@/components/atoms/button`, not a submit or button input.',
+                    });
+                }
+                if (attributeTokens(node, 'role').includes('button')) {
+                    context.report({
+                        node,
+                        message:
+                            'Use the shared Button from `@/components/atoms/button`, not `role="button"`.',
                     });
                 }
                 if (

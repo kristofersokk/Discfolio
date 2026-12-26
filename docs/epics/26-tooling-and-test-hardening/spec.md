@@ -1,6 +1,6 @@
 # 26: Tooling and test hardening
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
@@ -66,6 +66,7 @@ Fix each gap where it lives:
 - 12: The mock Album search in `src/demo-mode/fixtures.ts` allows `\\.` inside OR-groups and field values (`\(((?:\\.|[^()\\])*\sOR\s(?:\\.|[^()\\])*)\)`) (17/07).
 - 13: The demo page's cards and descriptions get `data-slot='demo-card'` and `data-slot='demo-card-description'`, and `tests/demo-page-browser.app.test.ts` finds them by those hooks. Ticket 17/03's Answer is reworded to say that the cards are local to the page, not shared components (17/08).
 - 14: `discfolio/no-raw-buttons` also fails `role='button'` and `<input type='submit'>` or `<input type='button'>` outside `src/components/`. A button class held in a variable and a spread are not caught, because catching them needs scope tracking and they have not been seen in the code (18/12).
+- 15: The branch guard test keeps its backslash path for Windows only. The overflow of the Artist results at 320px is reproduced on Linux first, and fixed in the page or in the test, wherever its cause is. Added on 2026-12-26, after CI runs on `main` had failed since 14:22 that day.
 
 ## Testing Decisions
 
@@ -83,3 +84,18 @@ Fix each gap where it lives:
 Decided in the follow-up triage grilling on 2026-12-26. Replaces follow-ups 16/12–16/17, 25/07–25/09, 17/05–17/08 and 18/12; the follow-ups were resolved at triage. The retro on 2026-12-26 added 25/11's removal retry to 07 and resolved 25/11. 02, 05 and 06 all change `scripts/shot.mjs`, 10 and 11 both change `scripts/demo-artwork.mjs`, and 09 records the hooks that 08 adds, so those run in order. Runs after epic 19, so that 19's in-progress work is not interrupted.
 
 The retro of epics 29 and 30 on 2026-12-26 moved 04 to [34/01](../34-retro-findings-one-check-and-agent-conventions/issues/01-run-the-full-check-on-every-ticket.md) and 07 to [31/06](../31-retro-findings-hooks-maps-and-shells/issues/06-finish-worktree-clean-on-windows.md).
+
+## Comments
+
+### Review, 2026-12-26
+
+Fixed:
+
+- **The alert list** (08) is replaced by renaming a finished file over it, with retries while Windows refuses that because another hook has it open. Before, a hook that read the list in the middle of a write found it empty and deleted it, which turned alerts off for every chat. An empty list is now left alone, and the log says so when a change could not be written.
+- **A second `npm run shot`** (02), started before the first one's demo has recorded itself, waits for that demo. On Windows the first demo's `cmd` locks `.scratch/demo.log`, so the second `cmd` ended without starting a demo, and the shot failed. The shot now goes on looking for the record, for up to 15 seconds, as long as the log is locked; a demo that crashes leaves it unlocked and still fails the shot at once.
+- **The recorded hook input** (09) of a PowerShell call, a `startup` and an `/exit` is now run through the attention signal in `tests/hook-input.test.ts`.
+- **The comment** above `downloadDemoArtwork` (10) is rewrapped.
+
+Recorded for triage:
+
+- [17](./issues/17-start-only-one-demo-at-a-time.md): two demos started at nearly the same time can both run.

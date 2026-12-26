@@ -1,7 +1,18 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+    closeSync,
+    existsSync,
+    mkdirSync,
+    openSync,
+    readFileSync,
+} from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readRecord, runningDemo } from './demo-record.mjs';
+import {
+    pidAlive,
+    readRecord,
+    recordName,
+    runningDemo,
+} from './demo-record.mjs';
 import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
@@ -43,6 +54,32 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     const fail = (message) => {
         throw new Error(`${message}\n${usage}`);
     };
+    const positiveInteger = (value, message) => {
+        if (!/^[1-9]\d*$/u.test(value)) fail(message);
+        return Number(value);
+    };
+    // Read the text of a flag, or a recipe's value turned into that text.
+    const numbers = {
+        widths: (value) =>
+            value
+                .split(',')
+                .map((part) =>
+                    positiveInteger(
+                        part.trim(),
+                        '--widths must be comma-separated positive integers.',
+                    ),
+                ),
+        height: (value) =>
+            positiveInteger(
+                value,
+                '--height must be a positive integer in pixels.',
+            ),
+        timeout: (value) =>
+            positiveInteger(
+                value,
+                '--timeout must be a positive integer in milliseconds.',
+            ),
+    };
     // Flags given on the command line replace the recipe's values.
     const given = new Set();
     for (let i = 0; i < argv.length; i++) {
@@ -57,12 +94,9 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
             case '--recipe':
                 args.recipe = value;
                 break;
-            case '--height': {
-                if (!/^[1-9]\d*$/u.test(value))
-                    fail('--height must be a positive integer in pixels.');
-                args.height = Number(value);
+            case '--height':
+                args.height = numbers.height(value);
                 break;
-            }
             case '--url':
                 args.url = value;
                 break;
@@ -85,21 +119,12 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 given.add('--click-seen');
                 args.clicks.push(value);
                 break;
-            case '--widths': {
-                const widths = value.split(',').map((part) => part.trim());
-                if (!widths.every((part) => /^[1-9]\d*$/u.test(part)))
-                    fail('--widths must be comma-separated positive integers.');
-                args.widths = widths.map(Number);
+            case '--widths':
+                args.widths = numbers.widths(value);
                 break;
-            }
-            case '--timeout': {
-                if (!/^[1-9]\d*$/u.test(value))
-                    fail(
-                        '--timeout must be a positive integer in milliseconds.',
-                    );
-                args.timeout = Number(value);
+            case '--timeout':
+                args.timeout = numbers.timeout(value);
                 break;
-            }
             default:
                 fail(`Unknown option ${flag}.`);
         }
@@ -119,7 +144,9 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
         };
         for (const [key, flag] of Object.entries(flags))
             if (recipe[key] !== undefined && !given.has(flag))
-                args[key] = recipe[key];
+                args[key] = numbers[key]
+                    ? numbers[key](String(recipe[key]))
+                    : recipe[key];
     }
     if (!args.url) fail('--url is required.');
     if (args.selectors.length === 0)
@@ -129,11 +156,71 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     return args;
 }
 
-async function waitForReady() {
+/** Why a demo that ended early is not ready; `log` holds its output. */
+function exitedEarly(pid, log) {
+    if (!log)
+        return new Error(
+            `The demo that was already starting (process ${pid}) exited before it was ready. Its output is where it was started, or in ${demoLog()} if npm run shot started it.`,
+        );
+    let output = '';
+    try {
+        output = readFileSync(log, 'utf8').trim();
+    } catch {
+        // No log: the program that would write it did not get that far.
+    }
+    const end = output.split(/\r?\n/u).slice(-20).join('\n');
+    return new Error(
+        output
+            ? `The demo exited before it was ready. The end of its output (${log}):\n${end}`
+            : 'The demo exited before it was ready, without any output.',
+    );
+}
+
+/** The file with the output of a demo that `shot` starts, beside its record. */
+function demoLog() {
+    return recordName().replace(/\.json$/u, '.log');
+}
+
+/**
+ * Whether the log belongs to a demo that another `shot` started. On Windows the
+ * `cmd` that writes a demo's log keeps others from writing to it, so a second
+ * shot's `cmd` ends without starting its demo. Elsewhere nothing is locked, and
+ * the second demo itself runs.
+ */
+function logInUse(log) {
+    if (process.platform !== 'win32' || !log) return false;
+    try {
+        closeSync(openSync(log, 'r+'));
+        return false;
+    } catch (error) {
+        return ['EBUSY', 'EPERM', 'EACCES'].includes(error?.code);
+    }
+}
+
+/**
+ * Waits for the demo's URL. Process `pid` runs until the demo ends; `log` has
+ * the demo's output if `shot` started it.
+ */
+async function waitForReady(pid, log) {
     const deadline = Date.now() + 180_000;
+    // A demo records itself within seconds of its start.
+    const recordDeadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
+        const alive = pidAlive(pid);
         const record = readRecord();
         if (record?.url) return record.url;
+        if (!alive) {
+            // A demo ends at once when another one was started just before it.
+            if (record && record.pid !== pid && pidAlive(record.pid)) {
+                console.log(
+                    'Another demo is already starting; waiting for it...',
+                );
+                return waitForReady(record.pid);
+            }
+            // That one may not have recorded itself yet.
+            if (Date.now() >= recordDeadline || !logInUse(log))
+                throw exitedEarly(pid, log);
+        }
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error('The demo did not become ready within 180 seconds.');
@@ -144,11 +231,12 @@ async function ensureDemo() {
     if (running?.url) return running.url;
     if (running) {
         console.log('A demo is still starting; waiting for it...');
-        return waitForReady();
+        return waitForReady(running.pid);
     }
     console.log('No demo is running; starting one in the background...');
-    startDetached('scripts/demo-mode.mjs');
-    return waitForReady();
+    const log = demoLog();
+    const pid = startDetached('scripts/demo-mode.mjs', undefined, { log });
+    return waitForReady(pid, log);
 }
 
 async function resolveUrl(url) {
@@ -173,12 +261,18 @@ async function main() {
                 },
             });
             page.setDefaultTimeout(args.timeout);
-            await page.goto(target, { waitUntil: 'networkidle' });
             // The Next.js dev indicator ("N" badge) covers content; hide it in
-            // the shot browser only, so normal dev browsing keeps it.
-            await page.addStyleTag({
-                content: 'nextjs-portal { display: none !important; }',
+            // the shot browser only, so normal dev browsing keeps it. Runs in
+            // every page a click loads too, before the page has an element that
+            // could hold a <style>.
+            await page.addInitScript(() => {
+                const sheet = new CSSStyleSheet();
+                sheet.replaceSync(
+                    'nextjs-portal { display: none !important; }',
+                );
+                document.adoptedStyleSheets.push(sheet);
             });
+            await page.goto(target, { waitUntil: 'networkidle' });
             if (args.wait) await page.waitForSelector(args.wait);
             for (const selector of args.clicks) {
                 await page.click(selector);

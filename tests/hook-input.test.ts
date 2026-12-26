@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
     existsSync,
     mkdtempSync,
+    readdirSync,
     readFileSync,
     realpathSync,
     rmSync,
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const { reasonFor } = (await import(
+const { reasonFor, runHook } = (await import(
     new URL('../scripts/attention-signal.mjs', import.meta.url).href
 )) as typeof import('../scripts/attention-signal.mjs');
 
@@ -59,17 +60,56 @@ test('every hook event and matcher in the settings has a recorded fixture', () =
         assert.ok(existsSync(file), `missing fixture ${name}.json`);
         const input = fixture(name);
         assert.equal(input.hook_event_name, name.split('.')[0], name);
-        assert.ok(
-            !JSON.stringify(input).match(/krist/i),
-            `${name} has a username`,
-        );
     }
+});
+
+test('the fixtures hold placeholders instead of personal values', () => {
+    const folder = new URL('fixtures/hook-input/', import.meta.url);
+    for (const file of readdirSync(folder)) {
+        const text = readFileSync(new URL(file, folder), 'utf8');
+        const personal = [
+            /krist/i,
+            /Users[\\/]+(?!<user>)\w+/,
+            /\b(?!0{8}-)[\da-f]{8}-[\da-f]{4}-/i,
+            /toolu_(?!0+\b)\w+/,
+            /claude\\+s\\+\d/,
+        ].filter((pattern) => pattern.test(text));
+        assert.deepEqual(personal, [], file);
+    }
+});
+
+test('the settings wire the attention signal to every event it handles', () => {
+    const settings = JSON.parse(
+        readFileSync(new URL('.claude/settings.json', root), 'utf8'),
+    );
+    const wired = Object.entries<any[]>(settings.hooks).flatMap(
+        ([event, groups]) =>
+            groups.flatMap((group) =>
+                group.hooks
+                    .map((hook: { command: string }) =>
+                        /attention-signal\.mjs"(.*)$/.exec(hook.command),
+                    )
+                    .filter(Boolean)
+                    .map(
+                        (found: RegExpExecArray) =>
+                            `${event}(${group.matcher ?? ''})${found[1]}`,
+                    ),
+            ),
+    );
+    assert.deepEqual(wired.sort(), [
+        'Notification(permission_prompt)',
+        'PreToolUse(AskUserQuestion)',
+        'PreToolUse(Bash|PowerShell)',
+        'SessionEnd() --reset',
+        'SessionStart(startup|clear) --reset',
+        'Stop()',
+    ]);
 });
 
 test('attention signal reads the reason from each fixture it is wired to', () => {
     assert.equal(
         reasonFor(fixture('Notification.permission_prompt')),
-        'Claude needs your permission to use Bash',
+        'Claude needs your permission',
     );
     assert.equal(
         reasonFor(fixture('PreToolUse.AskUserQuestion')),
@@ -81,6 +121,70 @@ test('attention signal reads the reason from each fixture it is wired to', () =>
     stop.last_assistant_message =
         'Done.\n\n## Needed from you\n\n- Pick a colour';
     assert.equal(reasonFor(stop), 'Pick a colour');
+});
+
+test('the recorded PowerShell call, startup and /exit change alerts for their chat', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'reset-fixture-'));
+    try {
+        const run = (input: HookInput, command?: string) =>
+            runHook({
+                command,
+                raw: JSON.stringify(input),
+                env: {},
+                flag: join(dir, 'alert-mode-on'),
+            });
+        for (const name of ['SessionStart.startup', 'SessionEnd']) {
+            const reset = fixture(name);
+            const prompt = {
+                ...fixture('Notification.permission_prompt'),
+                session_id: reset.session_id,
+            };
+            const shell = {
+                ...fixture('PreToolUse.PowerShell'),
+                session_id: reset.session_id,
+            };
+            const turnOn: HookInput = structuredClone(shell);
+            turnOn.tool_input.command = 'npm run alerts -- on';
+
+            run(shell);
+            assert.equal(run(prompt), null, name);
+            run(turnOn);
+            assert.notEqual(run(prompt), null, name);
+            run(reset, '--reset');
+            assert.equal(run(prompt), null, name);
+        }
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('a recorded /clear turns alerts off for the chat, which goes on under a new id', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-fixture-'));
+    try {
+        const run = (input: HookInput, command?: string) =>
+            runHook({
+                command,
+                raw: JSON.stringify(input),
+                env: {},
+                flag: join(dir, 'alert-mode-on'),
+            });
+        const turnOn = fixture('PreToolUse.Bash');
+        turnOn.tool_input.command = 'npm run alerts -- on';
+        const prompt = fixture('Notification.permission_prompt');
+        const ended = fixture('SessionEnd.clear');
+        const started = fixture('SessionStart.clear');
+        assert.equal(ended.session_id, turnOn.session_id);
+        assert.notEqual(started.session_id, ended.session_id);
+
+        run(turnOn);
+        assert.notEqual(run(prompt), null);
+        run(ended, '--reset');
+        assert.equal(run(prompt), null);
+        run(started, '--reset');
+        assert.equal(run({ ...prompt, session_id: started.session_id }), null);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 function guard(input: HookInput) {

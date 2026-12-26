@@ -163,3 +163,56 @@ test('importing the Base UI button outside the shared components fails', () => {
     assert.equal(lintFails(page, source), true);
     assert.equal(lintFails('src/components/atoms/button.tsx', source), false);
 });
+
+test('an element with role button fails outside the shared components', () => {
+    for (const element of [
+        "<div role='button'>Go</div>",
+        "<span role={'button'}>Go</span>",
+        '<a role={`button`}>Go</a>',
+        "<li role={c ? 'button' : undefined}>Go</li>",
+        "<Link role='button'>Go</Link>",
+    ]) {
+        const props = element.includes('c ?') ? '{ c }' : '';
+        const source = `export const A = (${props}) => ${element};`;
+        assert.equal(lintFails(page, source), true, element);
+        assert.equal(
+            lintFails('src/components/atoms/x.tsx', source),
+            false,
+            element,
+        );
+    }
+    assert.equal(
+        lintFails(page, "export const A = () => <div role='group' />;"),
+        false,
+    );
+});
+
+test('a submit or button input fails outside the shared components', () => {
+    for (const element of [
+        "<input type='submit' />",
+        "<input type='button' value='Go' />",
+        "<input type={'submit'} />",
+        '<input type={`button`} />',
+        "<input type={c ? 'submit' : 'text'} />",
+    ]) {
+        const props = element.includes('c ?') ? '{ c }' : '';
+        const source = `export const A = (${props}) => ${element};`;
+        assert.equal(lintFails(page, source), true, element);
+        assert.equal(
+            lintFails('src/components/atoms/x.tsx', source),
+            false,
+            element,
+        );
+    }
+    for (const element of [
+        "<input type='checkbox' />",
+        '<input />',
+        "<Button type='submit'>Go</Button>",
+    ]) {
+        assert.equal(
+            lintFails(page, `export const A = () => ${element};`),
+            false,
+            element,
+        );
+    }
+});

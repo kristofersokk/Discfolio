@@ -1122,7 +1122,10 @@ function matchTerms(value: string, terms: string[]) {
 function parseFieldTerms(query: string, fields: string[]) {
     const names = new Set(fields.map((field) => field.toLowerCase()));
     const terms = new Set<string>();
-    for (const match of query.toLowerCase().matchAll(/([a-z-]+):([^\s)]+)/gu)) {
+    // A value ends at a space or a ")" that is not escaped.
+    for (const match of query
+        .toLowerCase()
+        .matchAll(/(?<![a-z-])([a-z-]+):((?:\\.|[^\s)\\])+)/gu)) {
         const [_, field = '', rawValue = ''] = match;
         if (!names.has(field)) continue;
         const term = rawValue
@@ -1204,9 +1207,11 @@ export function searchPreviewReleaseGroups(
     limit = 25,
 ): Paged<(typeof previewReleaseGroups)[number]> {
     // As MusicBrainz would, "(artist:x* OR releasegroup:x*)" matches either field.
+    // An escaped "(" starts no group, which also keeps a long unclosed value
+    // from being read again from every parenthesis in it.
     const eitherGroups: string[] = [];
     const rest = query.replace(
-        /\(([^()]*\sOR\s[^()]*)\)/gu,
+        /(?<!\\)\(((?:\\.|[^()\\])*\sOR\s(?:\\.|[^()\\])*)\)/gu,
         (_match, inner: string) => {
             eitherGroups.push(inner);
             return ' ';

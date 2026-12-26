@@ -6,6 +6,12 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A cover over 5 MiB, by `content-length` or while streaming, counts as failed and is not saved.
+- [x] A cover over 5 MiB, by `content-length` or while streaming, counts as failed and is not saved.
+
+## Answer
+
+`getImage` refuses a cover whose `content-length` is over 5 MiB without reading it, and otherwise reads the body in pieces and cancels the download once it passes the cap, so a missing or wrong length does not get around it. A cover of exactly 5 MiB is saved, as in the app. A cover that is too large is tried again on every start, like any other failure. The cap is a constant in the script, as it is in both app modules that have it. A cover over the cap that an earlier version saved stays until its file is deleted.
+
+Seen failing first in `tests/demo-artwork.test.ts`: "a cover over 5 MiB counts as failed…" (it counted as downloaded). The exact 5 MiB test guards the limit and passed before the change too.
