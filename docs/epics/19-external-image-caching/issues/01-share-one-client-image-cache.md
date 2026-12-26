@@ -8,8 +8,8 @@
 
 **Status:** resolved
 
-- [ ] The cache is tested as a module.
-- [ ] Album covers behave as before.
+- [x] The cache is tested as a module.
+- [x] Album covers behave as before.
 
 ## Answer
 

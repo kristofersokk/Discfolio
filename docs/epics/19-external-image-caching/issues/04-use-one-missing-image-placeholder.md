@@ -8,9 +8,9 @@
 
 **Status:** resolved
 
-- [ ] Album, Release and Artist images show the same placeholder look at every size.
-- [ ] Browser tests find it by role and name.
-- [ ] Screenshots at 1280 and 390 wide are attached to the Answer.
+- [x] Album, Release and Artist images show the same placeholder look at every size.
+- [x] Browser tests find it by role and name.
+- [x] Screenshots at 1280 and 390 wide are attached to the Answer.
 
 ## Comments
 
@@ -23,3 +23,5 @@
 Design | Built at [1280](../screenshots/19-04/19-04-built-1280.png) and [390](../screenshots/19-04/19-04-built-390.png) (rows: Album hero, Edition card, Release row, Artist portrait, small). Release row placeholders now use the `surface` fill like the others (they were on `background`).
 
 Not covered by screenshots: the Album frame keeps its 1px border, so its placeholder sits inside it; the design sheet drew an extra inner frame there that is not built.
+
+Review fix: the exact Release picker overrode the placeholder's fill and padding; it now shows design A like the other places. Design | Built crops of the picker at [1280](../screenshots/19-04/19-04-built-picker-1280.png) and [390](../screenshots/19-04/19-04-built-picker-390.png). The placeholder's `surface` fill matches the dialog's, so in the picker only the glyph shows.
