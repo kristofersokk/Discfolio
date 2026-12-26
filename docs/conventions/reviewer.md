@@ -21,5 +21,8 @@ One reviewer covers the whole epic on both axes:
 - A hook that starts a process is tried once in a real session, because Claude
   Code [kills a hook's processes](../development.md#agent-shells) when it
   exits, and the ticket's answer records the trial.
+- A new or changed script that stops processes or deletes files is tried on
+  scratch fixtures against a reused process id, a file or folder that is not
+  its own, and a rerun after it stopped halfway.
 - The built CSS has no overrides of shared components' look, which only a
   design round the user approved may change.
