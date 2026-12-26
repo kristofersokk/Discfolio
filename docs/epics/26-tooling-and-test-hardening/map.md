@@ -11,6 +11,7 @@
 - [06](./issues/06-validate-recipe-values-like-flags.md#answer): a recipe's `widths`, `height` and `timeout` go through the same checks as the flags.
 - 15 was added on 2026-12-26, with the user's approval, after the CI run of epic 35 failed.
 - [09](./issues/09-record-hook-input-interactively.md#answer): every hook fixture is recorded input, `scripts/record-hook-input.mjs` records them again, and `/clear` gives the chat a new `session_id`.
+- [15](./issues/15-fix-the-tests-that-fail-in-ci.md): both CI failures were in the tests; the Artist results check waits until the replaced Album card has animated out.
 
 ## Issue order
 
@@ -30,5 +31,5 @@
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
 | [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | ready-for-agent |
 | [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | ready-for-agent |
-| [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | claimed         |
+| [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | resolved        |
 | [16: Keep a leaving result card inside a narrower window](./issues/16-keep-a-leaving-card-inside-a-narrower-window.md)               | None       | needs-triage    |
