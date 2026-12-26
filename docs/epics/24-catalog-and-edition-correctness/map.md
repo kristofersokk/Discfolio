@@ -9,6 +9,7 @@
 - [03](./issues/03-use-strict-mbids-and-drop-release-level-types.md): The narrowed schemas use the generated `zMbid`, which also accepts the version 3 MBIDs that MusicBrainz still has; classifications come only from the Release Group
 - [04](./issues/04-measure-the-release-browse.md): MusicBrainz ends Release browse pages near 500 tracks and answers in about 0.6 seconds, so the page size stays 100 and the budget 8 seconds, both pinned by a test
 - [05](./issues/05-show-musicbrainz-none-values.md): An empty barcode is stored as an empty string ("No barcode"), null stays unknown; Packaging `None` reads "No packaging" and has no card chip; Packaging is no longer inferred from format descriptions
+- [06](./issues/06-treat-dropped-list-items-as-incomplete.md): A dropped Release, label or release event marks discovery incomplete, and a label or release event list that lost an item is unknown, so the stored one stays; an invalid required ID drops only its list item
 
 ## Issue order
 
@@ -19,7 +20,7 @@
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md)               | None       | resolved        |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                                     | None       | resolved        |
 | [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                               | 02         | resolved        |
-| [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | claimed         |
+| [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved        |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | ready-for-agent |
 | [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | ready-for-agent |
 | [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | ready-for-agent |
