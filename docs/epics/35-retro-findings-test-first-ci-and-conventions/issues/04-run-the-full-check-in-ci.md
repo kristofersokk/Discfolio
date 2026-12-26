@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The CI workflow runs `npm run check` instead of listing the checks.
 - [ ] When a check fails in CI, `.scratch/check-logs/` is uploaded as an artifact, so that its whole output can be read.

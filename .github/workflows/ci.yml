@@ -20,14 +20,11 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npx playwright install --with-deps chromium
-            - run: npm run status:check
-            - run: npm run format:check
-            - run: npm run lint
-            - run: npm run typecheck
-            - run: npm run windowshide:check
-            - run: npm run apptest:check
-            - run: npm run links:check
-            - run: npm run disables:check
-            - run: npm test
-            - run: npm run build
-            - run: npm run test:standalone
+            - run: npm run check
+            # The run prints only an extract of a failure; the logs have it all.
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: check-logs
+                  path: .scratch/check-logs/
+                  include-hidden-files: true

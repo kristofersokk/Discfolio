@@ -12,11 +12,11 @@
 
 ## Issue order
 
-| Ticket                                                                                                | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Show that new tests failed first](./issues/01-show-that-new-tests-failed-first.md)               | None       | resolved        |
-| [02: Test the ps process listing](./issues/02-test-the-ps-process-listing.md)                         | None       | resolved        |
-| [03: Review scripts that can do damage](./issues/03-review-scripts-that-can-do-damage.md)             | None       | resolved        |
-| [04: Run the full check in CI](./issues/04-run-the-full-check-in-ci.md)                               | None       | ready-for-agent |
-| [05: Shorten the full check step](./issues/05-shorten-the-full-check-step.md)                         | None       | resolved        |
-| [06: Give small docs tickets to one subagent](./issues/06-give-small-docs-tickets-to-one-subagent.md) | None       | resolved        |
+| Ticket                                                                                                | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Show that new tests failed first](./issues/01-show-that-new-tests-failed-first.md)               | None       | resolved |
+| [02: Test the ps process listing](./issues/02-test-the-ps-process-listing.md)                         | None       | resolved |
+| [03: Review scripts that can do damage](./issues/03-review-scripts-that-can-do-damage.md)             | None       | resolved |
+| [04: Run the full check in CI](./issues/04-run-the-full-check-in-ci.md)                               | None       | claimed  |
+| [05: Shorten the full check step](./issues/05-shorten-the-full-check-step.md)                         | None       | resolved |
+| [06: Give small docs tickets to one subagent](./issues/06-give-small-docs-tickets-to-one-subagent.md) | None       | resolved |
