@@ -14,6 +14,7 @@
 - [08](./issues/08-start-only-one-demo-at-a-time.md): A demo creates its record with `wx` before anything else; an incomplete record counts as a starting demo for 10 seconds, and a stale one is removed under a lock
 - [09](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md): Closing a ticket formats the epic map after removing its follow-up row, and `--blocked-by` and `--add-epic` refuse blockers that lead back to the epic, naming the cycle.
 - [10](./issues/10-close-the-likely-gaps-of-the-branch-guard.md): The branch guard blocks a bare `--`, `-bfoo`, `--git-dir` and a switch after `cd -` or `popd` back to the main folder, and allows `git switch -h`; the less likely forms stay open on purpose.
+- [11](./issues/11-check-that-dependencies-match-the-lockfile.md): The commit hook compares package versions in the two lockfiles, and allows any optional package to be missing
 
 ## Issue order
 
@@ -29,4 +30,4 @@
 | [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | resolved |
 | [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | resolved |
 | [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | resolved |
-| [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | claimed  |
+| [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | resolved |
