@@ -277,3 +277,87 @@ test(
             }
         }),
 );
+
+test(
+    'Release covers are not requested again when the list or picker shows them again',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-list-browser', async (base, page) => {
+            const requested: string[] = [];
+            const pixel = Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+                'base64',
+            );
+            await page.route('**/api/releases/*/artwork*', (route) => {
+                requested.push(route.request().url());
+                return route.fulfill({
+                    status: 200,
+                    contentType: 'image/png',
+                    body: pixel,
+                });
+            });
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            const releases = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
+            });
+            const covers = releases.locator('img[alt$="Release front cover"]');
+            await covers.first().waitFor();
+            const rows = releases.locator('.release-row');
+            for (
+                const until = Date.now() + 15_000;
+                (await covers.count()) < (await rows.count()) &&
+                Date.now() < until;
+            )
+                await page.waitForTimeout(100);
+            const loaded = await covers.count();
+            assert.ok(loaded > 1);
+            const before = requested.length;
+            assert.ok(before >= loaded);
+
+            // Changing the format rebuilds nothing and fetches nothing.
+            const formats = releases.getByRole('tablist', {
+                name: 'Release formats',
+            });
+            await formats.getByRole('tab', { name: 'CD', exact: true }).click();
+            await covers.first().waitFor();
+            await formats
+                .getByRole('tab', { name: 'All', exact: true })
+                .click();
+            await covers.nth(loaded - 1).waitFor();
+            assert.equal(
+                await releases.locator('[aria-busy="true"]').count(),
+                0,
+            );
+
+            // Reopening an exact Release picker shows its covers from the cache.
+            await page.getByLabel('Album actions').click();
+            await page
+                .getByRole('menuitem', { name: 'Manage Library' })
+                .click();
+            const dialog = page.getByRole('dialog');
+            const standard = dialog.getByRole('group', {
+                name: 'Standard edition',
+            });
+            await standard
+                .getByLabel('Standard edition', { exact: true })
+                .check();
+            const picker = standard.locator('details');
+            const summary = standard.getByText('Choose exact Releases', {
+                exact: true,
+            });
+            await summary.click();
+            await picker
+                .locator('img[alt$="Release front cover"]')
+                .first()
+                .waitFor();
+            await summary.click();
+            await summary.click();
+            await picker
+                .locator('img[alt$="Release front cover"]')
+                .first()
+                .waitFor();
+            await page.waitForTimeout(500);
+            assert.equal(requested.length, before);
+        }),
+);

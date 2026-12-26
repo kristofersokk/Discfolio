@@ -606,7 +606,21 @@ test(
                 );
             // Newest first within each Edition; Newest has no tracklist, so
             // it is in the Unknown edition after the Standard edition.
-            assert.deepEqual(await cachedTitles(), [
+            // Rows stay mounted across tabs, so leaving rows fade out for a
+            // moment before they leave the DOM: wait for the expected titles.
+            const expectCachedTitles = async (expected: string[]) => {
+                const until = Date.now() + 5_000;
+                let titles = await cachedTitles();
+                while (
+                    Date.now() < until &&
+                    JSON.stringify(titles) !== JSON.stringify(expected)
+                ) {
+                    await page.waitForTimeout(50);
+                    titles = await cachedTitles();
+                }
+                assert.deepEqual(titles, expected);
+            };
+            await expectCachedTitles([
                 'A tied',
                 'B tied',
                 'Year only',
@@ -836,8 +850,15 @@ test(
             await newestCard.getByText('No exact cover').waitFor();
             // While the exact cover is held, a busy Skeleton of the cover's
             // size stands in for it, announced only to screen readers.
+            // Rows stay mounted across tabs, so remount this one by filtering
+            // it away; a missing cover is not cached and loads again.
+            const hideFilter = section.getByRole('searchbox', {
+                name: 'Filter Releases',
+            });
+            await hideFilter.fill('zzz');
+            await newestCard.waitFor({ state: 'detached' });
             exactArtworkMode = 'held';
-            await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
+            await hideFilter.fill('');
             const coverLoading = newestCard.locator('[aria-busy="true"]');
             await coverLoading
                 .getByRole('status')
@@ -889,25 +910,25 @@ test(
             await section
                 .getByText('A tied', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await expectCachedTitles(['Newest']);
             await releaseFilter.fill('XE');
-            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await expectCachedTitles(['Newest']);
             await releaseFilter.fill('GB');
             await section
                 .getByText('Newest', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['A tied']);
+            await expectCachedTitles(['A tied']);
             await releaseFilter.fill('2021-06-02');
             await section
                 .getByText('A tied', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['Newest']);
+            await expectCachedTitles(['Newest']);
             await section.getByLabel('Sort Releases').selectOption('title');
             await releaseFilter.fill('tied');
             await section
                 .getByText('Newest', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['A tied', 'B tied']);
+            await expectCachedTitles(['A tied', 'B tied']);
             await releaseFilter.fill('no matching release');
             await section
                 .getByRole('status')
@@ -924,7 +945,7 @@ test(
             await section
                 .getByText('Year only', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), ['B tied', 'Newest']);
+            await expectCachedTitles(['B tied', 'Newest']);
             await section.getByRole('tab', { name: 'CD', exact: true }).click();
             await page.waitForFunction(
                 () =>
@@ -934,11 +955,7 @@ test(
             await section
                 .getByText('Newest', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), [
-                'A tied',
-                'B tied',
-                'Cached release',
-            ]);
+            await expectCachedTitles(['A tied', 'B tied', 'Cached release']);
             await section.getByRole('tab', { name: 'Unknown' }).click();
             await page.waitForFunction(
                 () =>
@@ -948,7 +965,7 @@ test(
             await section
                 .getByText('A tied', { exact: true })
                 .waitFor({ state: 'detached' });
-            assert.deepEqual(await cachedTitles(), [
+            await expectCachedTitles([
                 'Valid leap day',
                 'Invalid leap day',
                 'Z unknown',

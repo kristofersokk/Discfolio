@@ -289,6 +289,7 @@ export function AlbumDetail({
                             onReleasesChanged={setReleases}
                             refreshRequest={releaseRefreshRequest}
                             onBusyChange={setReleasesRefreshing}
+                            artworkRevision={artworkRevision}
                         />
                     </EditionSelections>
                 </EditionCorrections>

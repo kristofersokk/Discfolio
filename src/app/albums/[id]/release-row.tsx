@@ -73,6 +73,7 @@ export function ReleaseRow({
     moveError,
     onMove,
     onMoveError,
+    artworkRevision,
 }: {
     release: CatalogRelease;
     /** The Edition whose group shows the Release, for its badge. */
@@ -84,12 +85,17 @@ export function ReleaseRow({
     moveError: string | undefined;
     onMove: () => void;
     onMoveError: (message: string) => void;
+    artworkRevision: number;
 }) {
     const collection = useReleaseCollection();
     const details = releaseCardDetails(release);
     return (
         <article className='release-row' role='listitem'>
-            <ReleaseArtwork releaseId={release.id} title={release.title} />
+            <ReleaseArtwork
+                releaseId={release.id}
+                title={release.title}
+                revision={artworkRevision}
+            />
             <div className='release-row-content'>
                 <div className='release-row-heading'>
                     <h4>{release.title}</h4>
