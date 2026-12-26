@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The pairs in `browser.app.test.ts` (the first two cards; the artwork frame and its skeleton) and `exact-release-browser.app.test.ts` (the artwork and the heading) are read in one step.
 - [ ] Every other `boundingBox()` in the app tests has been looked at, and pairs that are compared are changed too. The Answer lists those left and why they are safe.

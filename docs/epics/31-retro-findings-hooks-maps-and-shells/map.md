@@ -29,7 +29,7 @@
 | [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)                             | None       | resolved        |
 | [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | resolved        |
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | resolved        |
-| [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | ready-for-agent |
+| [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | claimed         |
 | [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | resolved        |
 | [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | resolved        |
 | [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | ready-for-agent |

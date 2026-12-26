@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { readBoxes } from './support/read-boxes.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
@@ -270,12 +271,12 @@ test(
             // At 390px each Edition card is a row with its artwork left of
             // its name.
             const standardCard = editionCard('Standard edition');
-            const artwork = await standardCard
-                .locator('.album-art')
-                .boundingBox();
-            const heading = await standardCard
-                .getByRole('heading', { name: 'Standard edition' })
-                .boundingBox();
+            const [artwork, heading, icon, formatsLine] = await readBoxes(
+                standardCard.locator('.album-art'),
+                standardCard.getByRole('heading', { name: 'Standard edition' }),
+                standardCard.locator('.edition-actions button').first(),
+                standardCard.locator('p', { hasText: 'Formats:' }),
+            );
             assert.ok(artwork && heading);
             assert.ok(
                 artwork.x + artwork.width <= heading.x,
@@ -287,14 +288,8 @@ test(
                 'the name sits beside the artwork, not below it',
             );
             // The name and Formats line line up with the first action's edge.
-            const iconGlyphLeft = await standardCard
-                .locator('.edition-actions button')
-                .first()
-                .evaluate((button) => button.getBoundingClientRect().left);
-            const formatsLine = await standardCard
-                .locator('p', { hasText: 'Formats:' })
-                .boundingBox();
-            assert.ok(formatsLine);
+            assert.ok(icon && formatsLine);
+            const iconGlyphLeft = icon.x;
             for (const left of [heading.x, formatsLine.x])
                 assert.ok(
                     Math.abs(left - iconGlyphLeft) <= 2,
