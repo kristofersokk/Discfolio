@@ -16,6 +16,7 @@
 - [05](./issues/05-stop-background-commands-before-reporting.md): implementers stop background commands too before reporting.
 - [10](./issues/10-point-every-agent-to-the-safe-delete-rule.md): the safe-delete pointer is in Always, for every agent.
 - [02](./issues/02-sync-map-statuses-from-their-files.md): after a map conflict, keep both sides' rows once each and run `npm run status -- --sync` (`syncMaps` in `scripts/epic-status.mjs`).
+- [09](./issues/09-read-compared-positions-in-one-step.md): browser tests read compared boxes through `readBoxes` in `tests/support/read-boxes.ts`.
 
 ## Issue order
 
@@ -29,7 +30,7 @@
 | [06: Make worktree:clean finish on Windows](./issues/06-finish-worktree-clean-on-windows.md)                             | None       | resolved        |
 | [07: Check Markdown links](./issues/07-check-markdown-links.md)                                                          | None       | resolved        |
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | resolved        |
-| [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | claimed         |
+| [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | resolved        |
 | [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | resolved        |
 | [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | resolved        |
 | [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | ready-for-agent |
