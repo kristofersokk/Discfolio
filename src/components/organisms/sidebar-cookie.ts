@@ -11,7 +11,10 @@ export function isSidebarCollapsed(value: string | undefined) {
     return value === 'collapsed';
 }
 
-/** Remembers the form for a year, in the browser. */
+/**
+ * Remembers the form in the browser, asking for a year. A browser may keep a
+ * cookie written by script for less: Safari is believed to cap it at 7 days.
+ */
 export function rememberSidebar(collapsed: boolean) {
     const value = collapsed ? 'collapsed' : 'expanded';
     document.cookie = `${sidebarCookie}=${value}; path=/; max-age=31536000; samesite=lax`;

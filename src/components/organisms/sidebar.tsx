@@ -83,6 +83,8 @@ function Sidebar({
                             : 'items-center',
                     )}
                 >
+                    {/* The ring is drawn inside: outside, it would run under
+                        the mark. It takes `!` to beat the global ring. */}
                     <Button
                         variant='ghost'
                         size='icon-lg'
@@ -91,7 +93,7 @@ function Sidebar({
                         aria-keyshortcuts='Control+B'
                         onClick={toggle}
                         className={cn(
-                            'rounded-full text-muted-foreground [&_svg]:size-5',
+                            'rounded-full text-muted-foreground focus-visible:-outline-offset-3! [&_svg]:size-5',
                             collapsed && 'ml-1',
                         )}
                     >

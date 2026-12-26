@@ -221,6 +221,56 @@ test(
                     layout,
                 );
             }
+
+            // The brand, with and without its name.
+            const brands = page
+                .getByRole('region', { name: 'Brand' })
+                .getByRole('link', { name: 'Discfolio', exact: true });
+            assert.deepEqual(await brands.allInnerTexts(), ['Discfolio', '']);
+
+            // The navigation link in each layout: active and inactive, with
+            // each state of its count and without one.
+            const navigation = page.getByRole('region', {
+                name: 'Navigation link',
+            });
+            const counts = [
+                '12 albums',
+                'Loading count',
+                'Count unavailable',
+                null,
+            ];
+            for (const layout of ['Row', 'Icon', 'Bar']) {
+                const links = navigation
+                    .getByRole('region', { name: layout })
+                    .getByRole('link');
+                const shown = await links.evaluateAll((elements) =>
+                    elements.map((element) => {
+                        const id = element.getAttribute('aria-describedby');
+                        return {
+                            current: element.getAttribute('aria-current'),
+                            busy: element.getAttribute('aria-busy'),
+                            count: id
+                                ? document.getElementById(id)!.textContent
+                                : null,
+                            labelled: element.textContent.includes(
+                                element.getAttribute('aria-label')!,
+                            ),
+                        };
+                    }),
+                );
+                assert.deepEqual(
+                    shown,
+                    ['page', null].flatMap((current) =>
+                        counts.map((count) => ({
+                            current,
+                            busy: count === 'Loading count' ? 'true' : null,
+                            count,
+                            labelled: layout !== 'Icon',
+                        })),
+                    ),
+                    layout,
+                );
+            }
         } finally {
             await browser?.close();
             await stop(child);

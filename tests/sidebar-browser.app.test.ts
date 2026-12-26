@@ -69,6 +69,47 @@ test(
                 assert.equal(await settledWidth(page), expandedWidth);
             });
 
+            await t.test("the toggle's ring stays off the mark", async () => {
+                await page.goto(base);
+                await expectExpanded(page, true);
+                // Keyboard input first, so that the focus shows its ring.
+                await page.keyboard.press('Tab');
+                await toggle(page).focus();
+                for (const expanded of [true, false]) {
+                    await expectExpanded(page, expanded);
+                    await settledWidth(page);
+                    const ring = await toggle(page).evaluate((button) => {
+                        const style = getComputedStyle(button);
+                        const own = button.getBoundingClientRect();
+                        const brand = document
+                            .querySelector(
+                                '[data-slot="sidebar"] a[aria-label="Discfolio"]',
+                            )!
+                            .getBoundingClientRect();
+                        return {
+                            visible: style.outlineStyle !== 'none',
+                            /** How far it reaches outside the button. */
+                            reach:
+                                parseFloat(style.outlineOffset) +
+                                parseFloat(style.outlineWidth),
+                            /** Beside the mark when expanded, else above it. */
+                            gap: Math.max(
+                                brand.left - own.right,
+                                brand.top - own.bottom,
+                            ),
+                        };
+                    });
+                    assert.equal(ring.visible, true);
+                    assert.ok(
+                        ring.reach <= ring.gap,
+                        `reaches ${ring.reach}px into a ${ring.gap}px gap`,
+                    );
+                    if (expanded) await page.keyboard.press('Control+b');
+                }
+                await page.keyboard.press('Control+b');
+                await expectExpanded(page, true);
+            });
+
             await t.test('Ctrl+B toggles it, but not in a field', async () => {
                 await page.goto(base);
                 await link(page, 'Library').focus();

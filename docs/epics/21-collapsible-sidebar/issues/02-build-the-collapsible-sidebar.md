@@ -25,6 +25,9 @@ The red outline marks the navigation; it is not part of the design.
 - [Expanded, 768](../screenshots/21-02/tablet-expanded-768.png) and
   [collapsed, 768](../screenshots/21-02/tablet-collapsed-768.png)
 - [Top bar until 21/03, 390](../screenshots/21-02/phone-until-21-03-390.png)
+- [Focused toggle, 1280](../screenshots/21-02/desktop-toggle-focus-1280.png),
+  after the review drew its ring inside the button, clear of the mark. The ring
+  is 8.9 to 1 on the panel and 5.3 to 1 on the hover background
 
 ### What the design left open
 
