@@ -95,9 +95,11 @@ corresponding MusicBrainz entry in a new tab; an Edition menu links only its
 associated Releases.
 Unsaved cover art is requested directly from the Cover Art Archive by the
 browser. Artwork successfully retrieved for saved albums is stored in SQLite
-and remains available offline. Edition artwork uses an associated Release when
-available, falling back to Album artwork. Removing a normalized selection
-retains cached artwork.
+and remains available offline. The Release covers you have seen in an Album's
+Releases section are stored too, whether or not the Album is saved; **Refresh
+album metadata** updates those of a saved Album. Edition artwork uses an
+associated Release when available, falling back to Album artwork. Removing a
+normalized selection retains cached artwork.
 
 Opening an album starts Release discovery without adding it to either list.
 Cached and incremental results remain usable while discovery continues;

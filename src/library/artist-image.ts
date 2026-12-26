@@ -7,6 +7,10 @@ import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import { CachedArtistImageEntity } from '@/db/entities';
 
+/**
+ * The Artist's image, or null when it has none. Throws when that could not be
+ * found out, such as when a service cannot be reached.
+ */
 export async function getArtistImage(
     artistId: string,
 ): Promise<VerifiedArtistImage | null> {
@@ -25,12 +29,7 @@ export async function getArtistImage(
                 licenseUrl: cached.licenseUrl ?? null,
                 sourceUrl: cached.sourceUrl,
             };
-        let image: VerifiedArtistImage | null;
-        try {
-            image = await loadVerifiedArtistImage(parsed.data);
-        } catch {
-            return null;
-        }
+        const image = await loadVerifiedArtistImage(parsed.data);
         if (!image) return null;
         await repository.upsert({ artistId: parsed.data, ...image });
         return image;
