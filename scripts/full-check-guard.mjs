@@ -3,26 +3,10 @@
 // See docs/conventions/always.md. Exit code 2 blocks with the reason on
 // stderr. Any failure to decide allows the command.
 import { fileURLToPath } from 'node:url';
-import { segments } from './branch-guard.mjs';
+import { shellCommands } from './shell-commands.mjs';
 
 export const reason =
     'Run the full `npm run check` as a background command: set `run_in_background` to true on this call, on its own, and wait for the completion notice. In the foreground it outlasts the 10-minute command limit (see docs/conventions/always.md). `npm run check:quick`, `npm run check:normal` and named checks (`npm run check -- lint test`) may run in the foreground.';
-
-/** Removes text that is data and not commands, and joins continued lines. */
-function commandText(command, tool) {
-    const text = command.replace(/\r\n/g, '\n');
-    const withoutData =
-        tool === 'PowerShell'
-            ? text.replace(/@(["'])\n[\s\S]*?\n\1@/g, "''").replace(/`\n/g, ' ')
-            : text
-                  .replace(
-                      /(?<!<)<<-?[ \t]*\\?(["']?)([A-Za-z_]\w*)\1([^\n]*)\n(?:[\s\S]*?\n)??\t*\2(?=\n|$)/g,
-                      '$3',
-                  )
-                  .replace(/\\\n/g, ' ');
-    // `2>&1` would otherwise split the command at its `&`.
-    return withoutData.replace(/\d?>&\d/g, ' ');
-}
 
 /** The file name of a program, without folder or Windows extension. */
 const programName = (word) =>
@@ -32,44 +16,50 @@ const programName = (word) =>
         .toLowerCase()
         .replace(/\.(exe|cmd|bat|ps1)$/, '');
 
-/** Words that may come before the program in a command. */
-const prefixes = new Set([
-    '!',
-    'if',
-    'then',
-    'else',
-    'elif',
-    'do',
-    'while',
-    'time',
-    'env',
-    'nohup',
-    'command',
-    'exec',
-]);
+/**
+ * Programs that run the command in their arguments: the options whose value is
+ * the next word, and how many arguments come before the command.
+ */
+const wrappers = {
+    command: {},
+    env: { options: ['-u', '--unset', '-C', '--chdir'] },
+    exec: { options: ['-a'] },
+    nice: { options: ['-n', '--adjustment'] },
+    nohup: {},
+    stdbuf: { options: ['-i', '-o', '-e', '--input', '--output', '--error'] },
+    time: { options: ['-f', '--format', '-o', '--output'] },
+    timeout: {
+        options: ['-k', '--kill-after', '-s', '--signal'],
+        arguments: 1,
+    },
+};
 
-/** The words of a command from its program on, without redirections. */
-function programWords(words) {
-    const result = [];
-    for (let i = 0; i < words.length; i++) {
-        if (words[i].startsWith('#')) break;
-        const redirection = /^(\d|&)?(>>?|<)(.*)$/.exec(words[i]);
-        if (redirection) {
-            if (!redirection[3]) i++;
-            continue;
+/** The words of a command from the program it runs on. */
+function programWords(words, tool) {
+    let rest = words;
+    while (rest.length) {
+        const [first, second = ''] = rest;
+        const name = programName(first);
+        if (Object.hasOwn(wrappers, name)) {
+            const { options = [], arguments: count = 0 } = wrappers[name];
+            let i = 1;
+            for (; rest[i]?.startsWith('-') && rest[i] !== '--'; i++)
+                if (options.includes(rest[i])) i++;
+            if (rest[i] === '--') i++;
+            rest = rest.slice(i + count);
+        } else if (tool !== 'PowerShell') {
+            if (!/^\w+(\[.*\])?\+?=/.test(first)) break;
+            rest = rest.slice(1);
+        } else if (first.startsWith('$') && /^\+?=$/.test(second)) {
+            rest = rest.slice(2);
+        } else {
+            // `$out=npm run check`
+            const assigned = /^\$[\w:]+\+?=(.*)$/.exec(first);
+            if (!assigned) break;
+            rest = [assigned[1], ...rest.slice(1)].filter(Boolean);
         }
-        // Grouping: `(cd x && npm run check)`, `{ npm run check; }`.
-        const word = words[i].replace(/^(\$?\(|\{)+|[)}]+$/g, '');
-        if (word) result.push(word);
     }
-    while (result.length) {
-        const [first, second] = result;
-        if (prefixes.has(first) || /^\w+=/.test(first)) result.shift();
-        else if (first === 'timeout') result.splice(0, 2);
-        else if (first.startsWith('$') && second === '=') result.splice(0, 2);
-        else break;
-    }
-    return result;
+    return rest;
 }
 
 /** npm options whose value is the next word. */
@@ -92,8 +82,12 @@ function positionals(args) {
     return result;
 }
 
-/** The command that a nested shell such as `bash -c` runs, if it is one. */
+/**
+ * The command text that a nested shell such as `bash -c` runs, and the tool
+ * whose syntax it has, if this is one.
+ */
 function nestedCommand(program, args) {
+    if (program === 'eval') return { text: args.join(' '), tool: 'Bash' };
     const flags = {
         bash: /^-[a-z]*c$/,
         sh: /^-[a-z]*c$/,
@@ -104,20 +98,24 @@ function nestedCommand(program, args) {
     if (!Object.hasOwn(flags, program)) return undefined;
     const at = args.findIndex((arg) => flags[program].test(arg));
     if (at < 0) return undefined;
-    // Bash runs one string; the others run the rest of the line.
+    // Bash runs one string; the others run the rest of the line. For cmd,
+    // PowerShell's syntax is the closer one: a backslash is no escape.
     return program === 'bash' || program === 'sh'
-        ? args[at + 1]
-        : args.slice(at + 1).join(' ');
+        ? { text: args[at + 1] ?? '', tool: 'Bash' }
+        : { text: args.slice(at + 1).join(' '), tool: 'PowerShell' };
 }
 
 /** Whether one command of `words` runs every check. */
 function runsFullCheck(words, tool) {
-    const [first, ...args] = programWords(words);
+    const [first, ...args] = programWords(words, tool);
     if (!first) return false;
     const program = programName(first);
     const nested = nestedCommand(program, args);
-    if (nested !== undefined) return runsAnywhere(nested, tool);
+    if (nested) return runsAnywhere(nested.text, nested.tool);
     if (program === 'npm') {
+        const end = args.indexOf('--');
+        const own = end < 0 ? args : args.slice(0, end);
+        if (own.includes('--help') || own.includes('-h')) return false;
         const [subcommand, script, ...rest] = positionals(args);
         return (
             ['run', 'run-script', 'rum', 'urn'].includes(subcommand) &&
@@ -134,8 +132,7 @@ function runsFullCheck(words, tool) {
 }
 
 function runsAnywhere(command, tool) {
-    const escape = tool === 'PowerShell' ? '`' : '\\';
-    return segments(commandText(command, tool), escape).some((words) =>
+    return shellCommands(command, tool).some(({ words }) =>
         runsFullCheck(words, tool),
     );
 }

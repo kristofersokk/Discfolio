@@ -68,6 +68,30 @@ test('blocks equivalent, chained and wrapped spellings', () => {
         'if true; then npm run check; fi',
         'node scripts/check.mjs',
         'npm run \\\n  check',
+        'npm run check>out.log 2>&1',
+        'npm run check &> out.log',
+        'npm run check > >(tee out.log)',
+        'timeout -k 5 600 npm run check',
+        'timeout --foreground 600 npm run check',
+        'timeout --signal=KILL 600 npm run check',
+        'env -u CI npm run check',
+        'env -i CI=1 npm run check',
+        'nice npm run check',
+        'nice -n 5 npm run check',
+        'until npm run check; do :; done',
+        'while ! npm run check; do :; done',
+        'out=$(npm run check)',
+        'out=`npm run check`',
+        'echo "result: $(npm run check)"',
+        'eval "npm run check"',
+        'case x in x) npm run check;; esac',
+        'f() { npm run check; }; f',
+        'echo $((1 << 2))\nnpm run check',
+        'names=(a b); npm run check',
+        "# don't skip\nnpm run check",
+        "cat <<'END-DOC'\ntext\nEND-DOC\nnpm run check",
+        'cat <<A <<B\na\nA\nb\nB\nnpm run check',
+        'cat <<< "text"\nnpm run check',
     ]) {
         assert.equal(blocked(command), true, command);
     }
@@ -80,6 +104,18 @@ test('blocks equivalent, chained and wrapped spellings', () => {
         'cmd /c npm run check',
         '$out = npm run check',
         'npm run `\n  check',
+        'npm ci; if ($?) { npm run check }',
+        'if ($LASTEXITCODE -eq 0) { npm run check }',
+        'try { npm run check } finally { }',
+        'npm run check *> out.log',
+        'npm run check *>&1 | Tee-Object x.log',
+        '$out = (npm run check)',
+        '$out=npm run check',
+        'Write-Output "result: $(npm run check)"',
+        "# don't skip\nnpm run check",
+        "<# don't skip #> npm run check",
+        "Write-Output 'it''s'; npm run check",
+        'Set-Location C:\\repo\\; npm run check',
     ]) {
         assert.equal(blocked(command, 'PowerShell'), true, command);
     }
@@ -97,6 +133,17 @@ test('allows text that only mentions the full check', () => {
         'echo npm run check',
         'rg npm\\ run\\ check',
         'ls # npm run check',
+        'ls # x; npm run check',
+        "npm run check:quick # don't run the full one\ngit commit -m 'Subject\n\nnpm run check\n'",
+        "cat > a.md <<'END-DOC'\nnpm run check\nEND-DOC\necho done",
+        'cat <<A <<-B\nnpm run check\nA\nnpm run check\n\tB\necho done',
+        'npm run check --help',
+        'npm run check -h',
+        "echo it\\'s; git commit -m 'a; npm run check'",
+        'grep "C:\\\\" f; git commit -m "a; npm run check"',
+        "echo $'it\\'s; npm run check'",
+        'names=(npm run check)',
+        'npm run check -- $(cat names)',
     ]) {
         assert.equal(blocked(command), false, command);
     }
@@ -105,6 +152,13 @@ test('allows text that only mentions the full check', () => {
         'git commit -m "say `"a; npm run check`" now"',
         'Select-String -Pattern "npm run check" -Path docs\\*.md',
         "Write-Output 'npm run check'",
+        'ls # x; npm run check',
+        "npm run check:quick # don't run the full one\ngit commit -m 'Subject\n\nnpm run check\n'",
+        "<#\nIt's slow:\nnpm run check\n#>\nls",
+        'npm run check --help',
+        "Write-Output 'it''s; npm run check'",
+        'git commit -m "say ""a; npm run check"" now"',
+        'npm run check -- (Get-Content names)',
     ]) {
         assert.equal(blocked(command, 'PowerShell'), false, command);
     }

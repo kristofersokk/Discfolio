@@ -132,7 +132,9 @@ when it differs from what the generator produces.
 Agent sessions here run commands through both Git Bash and PowerShell. A hook
 or script that reads command text must handle both shells' syntax (quoting,
 `;` and `&&` separators, `-C <path>` and `Set-Location`) and both path
-forms: `/c/Users/...` and `C:\Users\...` (also `C:/Users/...`). Normalize
+forms: `/c/Users/...` and `C:\Users\...` (also `C:/Users/...`). Split
+command text with `shellCommands` in `scripts/shell-commands.mjs`, which reads
+both syntaxes, instead of with regular expressions. Normalize
 paths before comparing them. The branch guard missed both in 16/03, so test
 a hook against a command written for each shell. Tests that compare paths
 follow the [testing rules](conventions/code.md#testing).

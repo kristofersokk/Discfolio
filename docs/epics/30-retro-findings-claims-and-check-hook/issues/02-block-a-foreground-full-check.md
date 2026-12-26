@@ -17,13 +17,17 @@
 ## Answer
 
 `scripts/full-check-guard.mjs` is a second PreToolUse hook in the branch
-guard's `Bash|PowerShell` settings entry. It splits the command with the branch
-guard's `segments`, now exported, which also takes the shell's quote escape.
+guard's `Bash|PowerShell` settings entry. Both split the command with the
+tokenizer in `scripts/shell-commands.mjs`, which reads each shell's quotes,
+escapes, comments, heredocs, here-strings, redirections, blocks and `$(...)`.
 It denies `npm run check` (and `node scripts/check.mjs`) with no argument
-unless the call sets `run_in_background`. It follows `bash -c`, `pwsh -Command`
-and `cmd /c`, and ignores heredoc and here-string bodies. The background inputs
-were recorded with Claude Code 2.1.358.
+unless the call sets `run_in_background`; `--help` passes. It follows
+`bash -c`, `eval`, `pwsh -Command` and `cmd /c`, and the wrappers `env`,
+`timeout`, `nice`, `time`, `nohup`, `stdbuf`, `command` and `exec`. The
+background inputs were recorded with Claude Code 2.1.358.
 
 It reads text only, so it does not see a full check started through a variable,
-`xargs`, `Start-Process`, a script file, a heredoc fed to a shell or a `$(...)`
-inside quotes. These pass.
+an alias, another wrapper such as `xargs` or `Start-Process`, a script file, a
+heredoc or pipe fed to a shell, or a `$(...)` in the body of a heredoc or
+here-string. These pass. In the other direction, a full check in a Bash
+function's body or in a branch that never runs is denied.

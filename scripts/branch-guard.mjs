@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shellCommands } from './shell-commands.mjs';
 
 export const reason =
     "Do not switch branches in the main repository folder: it stays on `main` for the user's dev and demo runs. Work in a git worktree instead, e.g. `git worktree add -b <branch> .claude/worktrees/<name> <base>` (see the worktree rule in docs/conventions/always.md). Restoring files is fine: if this command restores files, put `--` before the paths (`git checkout -- <path>` or `git checkout <commit> -- <path>`), or use `git restore`.";
@@ -31,48 +32,6 @@ export function isMainFolder(dir) {
     } catch {
         return false;
     }
-}
-
-/**
- * Splits a shell command into segments of words, honouring simple quotes.
- * `escape` is the character that keeps a `"` inside double quotes, if any.
- */
-export function segments(command, escape) {
-    const result = [];
-    let words = [];
-    let word = '';
-    let has = false;
-    let quote;
-    const endWord = () => {
-        if (has) words.push(word);
-        word = '';
-        has = false;
-    };
-    const endSegment = () => {
-        endWord();
-        if (words.length) result.push(words);
-        words = [];
-    };
-    for (let i = 0; i < command.length; i++) {
-        const c = command[i];
-        if (quote) {
-            if (quote === '"' && c === escape && command[i + 1] === '"')
-                word += command[++i];
-            else if (c === quote) quote = undefined;
-            else word += c;
-        } else if (c === '"' || c === "'") {
-            quote = c;
-            has = true;
-        } else if (c === '&' || c === '|' || c === ';' || c === '\n') {
-            endSegment();
-        } else if (c === ' ' || c === '\t') endWord();
-        else {
-            word += c;
-            has = true;
-        }
-    }
-    endSegment();
-    return result;
 }
 
 /**
@@ -163,21 +122,26 @@ function changesBranch(sub, args, dir, pathTest) {
 }
 
 /**
- * Decides on a Bash or PowerShell command run in `cwd`. `main` tells whether a directory is
- * a main folder and `pathTest` whether an argument is a file path rather
- * than a commit (both injectable for tests).
+ * Decides on a command of the `tool` Bash or PowerShell run in `cwd`. `main`
+ * tells whether a directory is a main folder and `pathTest` whether an
+ * argument is a file path rather than a commit (both injectable for tests).
  */
 export function checkCommand(
     command,
     cwd,
     main = isMainFolder,
     pathTest = isPath,
+    tool = 'Bash',
 ) {
-    let dir = cwd;
-    for (const words of segments(command)) {
+    // The folder of each subshell that changed it; others use their parent's.
+    const dirs = new Map();
+    const dirOf = (scope) =>
+        scope ? (dirs.get(scope) ?? dirOf(scope.parent)) : cwd;
+    for (const { words, scope } of shellCommands(command, tool)) {
+        const dir = dirOf(scope);
         const location = locationTarget(words);
         if (location) {
-            dir = resolveDir(dir, location);
+            dirs.set(scope, resolveDir(dir, location));
             continue;
         }
         if (!/^git(\.exe)?$/i.test(words[0])) continue;
@@ -205,7 +169,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const event = JSON.parse(input);
         const command = event?.tool_input?.command;
         if (typeof command === 'string') {
-            const result = checkCommand(command, event.cwd ?? process.cwd());
+            const result = checkCommand(
+                command,
+                event.cwd ?? process.cwd(),
+                isMainFolder,
+                isPath,
+                event.tool_name,
+            );
             if (result.blocked) {
                 console.error(result.reason);
                 process.exit(2);
