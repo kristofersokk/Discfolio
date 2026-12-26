@@ -167,6 +167,13 @@ Each level includes the one below it.
 | normal | `npm run check:normal` | quick, every test but the app tests, `build`, `test:standalone`     | once per ticket, after merging the integration branch into the ticket branch                                    |
 | full   | `npm run check`        | quick, every test, `build`, `test:standalone`                       | once per epic, before merging into `main`; and after a merge that combines separate tickets that touched the UI |
 
+- Commits run the quick level: a Git pre-commit hook (`.githooks/pre-commit`)
+  runs `npm run check:quick` on the whole working tree, not only the staged
+  files, and refuses the commit when it fails, or when dependencies are not
+  installed. `npm ci` sets the hook up through `core.hooksPath`, which every
+  worktree shares; a checkout without the folder has no hook. Do not skip it
+  with `--no-verify`. Git does not run it for a merge commit without
+  conflicts, a rebase or a cherry-pick.
 - App tests are defined in [Testing](code.md#testing). A ticket that adds or
   changes one runs that file as well, because the normal level leaves it out.
 - Fast-forwarding a branch to a checked commit needs no rerun. Within an epic,

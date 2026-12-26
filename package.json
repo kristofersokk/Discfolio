@@ -8,6 +8,7 @@
         "node": "26.x"
     },
     "scripts": {
+        "prepare": "node -e \"if (require('node:fs').existsSync('scripts/set-up-git-hooks.mjs')) import('./scripts/set-up-git-hooks.mjs').then((m) => m.main())\"",
         "dev": "node scripts/run-server.mjs dev",
         "demo": "node scripts/demo-mode.mjs",
         "shot": "node scripts/shot.mjs",

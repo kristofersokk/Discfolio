@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A commit that breaks a fast check, such as a misnamed app test, is refused with the check's output; tried in the main folder and in a worktree.
 - [ ] A commit in a checkout without `node_modules` is refused with a message naming `npm ci`.
