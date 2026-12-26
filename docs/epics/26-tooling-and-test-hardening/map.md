@@ -14,12 +14,13 @@
 - [15](./issues/15-fix-the-tests-that-fail-in-ci.md): both CI failures were in the tests; the Artist results check waits until the replaced Album card has animated out.
 - [10](./issues/10-demo-artwork-temp-files-and-missing-covers.md): a demo artwork temp file is stale after an hour without a write, and `missing.json` holds back covers that answered 404 for 7 days.
 - [11](./issues/11-cap-demo-artwork-download-size.md): demo cover downloads stop at 5 MiB, by `content-length` or while streaming, and count as failed.
+- [01](./issues/01-scope-page-wide-skeleton-counts.md): browser tests leave Album artwork out of their Skeleton counts after a load ends.
 
 ## Issue order
 
 | Ticket                                                                                                                               | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
-| [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | claimed         |
+| [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | resolved        |
 | [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | resolved        |
 | [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
 | [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | resolved        |

@@ -6,6 +6,18 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] No browser test asserts zero skeletons over a scope where artwork loads on its own timing.
+- [x] No browser test asserts zero skeletons over a scope where artwork loads on its own timing.
+
+## Answer
+
+Three checks could still count cover art that loads on its own schedule, and now leave out `[data-slot="album-artwork"]` frames:
+
+- the failed Library and Wishlist load in `tests/browser.app.test.ts`, which now counts the navigation link's Skeletons and those in `main`, not the whole page;
+- the failed Album load in the same file;
+- the saved-status Skeleton of a Discography card in `tests/artist-browser.app.test.ts`, whose card holds a cover.
+
+The other zero-Skeleton checks count a scope that has no artwork in that state.
+
+Breaking the app on purpose showed that the scoped checks still fail: with a `Skeleton` added beside the Library error, then beside the Album error, and with `SavedStatusSkeleton` always rendered on Discography cards, each check failed with `actual: 1, expected: 0`.
