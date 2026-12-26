@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A file such as `scripts/test-example.mjs` fails the guard with a message that says `npm test` runs it and to rename it.
 - [ ] Files that Node's default patterns do not match, and ignored folders such as `node_modules` and `.next`, are not reported.
