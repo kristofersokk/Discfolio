@@ -5,12 +5,15 @@
 - The [spec](./spec.md) defines the scope.
 - The tickets are independent and can run in any order.
 - 04 to 06 were added on 2026-12-26 from the retro of epic 28.
+- [01](./issues/01-commit-epic-claims-to-main.md): `status:check` reads the epic map
+  from `main` and names each integration branch whose epic is not claimed
+  there.
 
 ## Issue order
 
 | Ticket                                                                                                | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md) | None       | claimed         |
+| [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md) | None       | resolved        |
 | [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                     | None       | ready-for-agent |
 | [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)          | None       | ready-for-agent |
 | [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md) | None       | ready-for-agent |
