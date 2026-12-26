@@ -10,6 +10,7 @@
 - [04](./issues/04-report-ci-results-to-agents.md): CI annotates each failing test, at most 10 in all, and `npm run ci:status` waits for the pushed commit's run through the public API; annotations on a real failed run are still to be seen
 - [05](./issues/05-run-tests-on-linux.md): Git in WSL checks the worktree's files out into a folder in /tmp, as CI does, and the run takes the full check's turn; Node.js and Chromium stay in ~/.cache/discfolio-linux-tests
 - [06](./issues/06-check-commit-subjects.md): A `commit-msg` hook asks for the number of one changed epic, skips merges by `MERGE_HEAD`, and reads the subject inside `fixup!` and `Revert "…"`; lists such as `28, 30: ` are refused
+- [07](./issues/07-make-the-tdd-skill-optional.md): Step 3 leaves the tdd skill optional; a review fix's report names the tests seen failing
 
 ## Issue order
 
@@ -21,7 +22,7 @@
 | [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | resolved        |
 | [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | resolved        |
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | resolved        |
-| [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | claimed         |
+| [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | resolved        |
 | [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | ready-for-agent |
 | [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | ready-for-agent |
 | [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | ready-for-agent |
