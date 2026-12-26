@@ -15,5 +15,8 @@ One reviewer covers the whole epic on both axes:
 - Every hook script is tested against recorded hook input
   (`tests/fixtures/hook-input/`) for every tool and event its settings entry
   matches, so a wrong field name fails a test.
+- A hook that starts a process is tried once in a real session, because Claude
+  Code [kills a hook's processes](../development.md#agent-shells) when it
+  exits, and the ticket's answer records the trial.
 - The built CSS has no overrides of shared components' look, which only a
   design round the user approved may change.

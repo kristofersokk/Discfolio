@@ -61,9 +61,10 @@ unless the user says otherwise.
   A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout` and
   `git switch` that change the main folder's branch; file checkouts
   (`git checkout -- <path>`) and anything in a worktree are allowed.
-- The coordinating agent keeps its working directory in the main folder and
-  reaches worktrees with `git -C` and absolute paths, which it also gives to
-  subagents.
+- The coordinating agent keeps its shell in the main folder, since a bare `cd`
+  in the Bash tool persists into the next call. It reaches worktrees with
+  `git -C <path>` for git and `( cd <path> && … )` for other commands, and
+  gives subagents absolute paths.
 - After each merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and

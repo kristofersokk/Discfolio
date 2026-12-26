@@ -149,6 +149,10 @@ whose target could expand to a root folder, such as `rm $M/$p`, where two
 empty variables leave `/`, and it refuses the whole command, together with
 everything else in it.
 
+Claude Code kills every process a hook started when the hook exits, detached
+ones included. On Windows, start one that must outlive the hook through WMI,
+as `scripts/attention-signal.mjs` does for its window.
+
 ## Checks and production runs
 
 ```sh

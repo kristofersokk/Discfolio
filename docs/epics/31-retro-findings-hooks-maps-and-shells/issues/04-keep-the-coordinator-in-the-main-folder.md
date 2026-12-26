@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Worktrees section states the rule and the reason.
+- [x] The Worktrees section states the rule and the reason.
+
+## Answer
+
+The existing bullet in Worktrees of the coordinator conventions now states the rule, with `git -C` and subshells, and the reason.

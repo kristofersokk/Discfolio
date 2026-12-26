@@ -29,26 +29,41 @@ its commit subjects start with the epic alone, `NN: `.
    in the epic's `map.md`.
 5. **Commit**, with the subject [Always](always.md) asks for.
 6. **Merge the integration branch** tip into your branch, then run the full
-   check once. Fix every failure, including one that was there before you.
+   check once (a [docs-only ticket](#check-levels) runs the quick one instead),
+   in the foreground with a 10-minute timeout: a subagent that waits for a
+   background check stops, which wakes the coordinator with an empty report.
+   Fix every failure, including one that was there before you. A check still
+   [queued](#check-levels) at the timeout is not cut off but moved to the
+   background, where it goes on waiting. Start no second one and do not end
+   your turn: wait in the foreground until its output file says
+   `checks passed` or `checks failed`, repeating, with the same timeout, a
+   loop that ends before it, such as
+   `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
+   and reading the file after each in case the run broke off. If you give up
+   on it, stop it by its id.
 7. **Resolve.** Tick the acceptance criteria that are met, append an
    `## Answer` to the ticket, add a line that points to it under
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
-8. **Leave nothing behind.** Stop every process you started (demo, dev server),
-   and leave no uncommitted file. The coordinator merges your branch into the
-   integration branch and removes the worktree. Delete files as
-   [Agent shells](../development.md#agent-shells) says.
-9. **Report briefly**: the commits, the result of the full check, decisions the
+8. **Leave nothing behind.** Stop every process and background command you
+   started (demo, dev server), and leave no uncommitted file. The coordinator
+   merges your branch into the integration branch and removes the worktree.
+9. **Report briefly**: the commits, the result of the check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
 
 ## Check levels
 
 The full level includes the quick one.
 
-| Level | Command               | Runs                                                                       | When                                                                                                                                                                                   |
-| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed                                                                                                           |
-| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+| Level | Command               | Runs                                                                       | When                                                                                                                                                                                                           |
+| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
+- A ticket whose whole diff against the integration branch is Markdown files
+  is docs-only: it ends with the quick check, after merging the integration
+  branch. Any other file in the diff means the full check. That quick check
+  does not count as the full check the integration branch passes before the
+  epic is merged.
 - Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
   and `.githooks/pre-merge-commit` for a merge without conflicts) run
   `npm run check:quick` on the whole working tree, not only the staged files,
@@ -59,8 +74,8 @@ The full level includes the quick one.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).
-- The full check may run in the foreground or the background; see
-  [Always](always.md).
+- Implementers run the full check as [step 6](#building-a-ticket) says; other
+  sessions may run it either way [Always](always.md) allows.
 - Only one run that includes the `test` check goes at a time on the machine,
   because overlapping ones cause false timeouts. A second one prints
   `wait  for the checks running in <worktree> (process <id>)` and starts when
