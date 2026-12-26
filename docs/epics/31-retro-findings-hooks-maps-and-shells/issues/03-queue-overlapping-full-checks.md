@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A run with `test` waits for a live lock and prints the other run's worktree.
 - [ ] A stale lock is taken over.
