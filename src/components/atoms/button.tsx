@@ -15,8 +15,10 @@ import { Spinner } from './spinner';
 
 // A disabled button keeps its own colours at 40% opacity with a not-allowed
 // cursor and no hover, so every hover class is guarded by `not-data-disabled`.
+// The focus ring is the global `:focus-visible` rule in globals.css (3 px
+// tertiary outline, 3 px offset); unlayered, it would beat any utility here.
 const buttonVariants = cva(
-    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent text-sm font-medium motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-pending:cursor-wait data-pending:opacity-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent text-sm font-medium motion-safe:transition-colors disabled:cursor-not-allowed disabled:opacity-40 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-pending:cursor-wait data-pending:opacity-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
     {
         variants: {
             variant: {
@@ -127,10 +129,22 @@ function Button({
     if (props.href !== undefined) {
         const { href, ...linkProps } = props as LinkOnlyProps;
         if (disabled) {
+            // Keeps the name and other attributes but nothing that navigates.
+            // Without an href an anchor has no link role, so it is given one
+            // for `aria-disabled` to be announced.
+            const {
+                onClick: _onClick,
+                prefetch: _prefetch,
+                replace: _replace,
+                scroll: _scroll,
+                ...anchorProps
+            } = linkProps;
             return (
                 <a
+                    {...anchorProps}
                     data-slot='button'
                     data-disabled=''
+                    role='link'
                     aria-disabled='true'
                     className={classes}
                 >

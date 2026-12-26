@@ -94,6 +94,24 @@ test('a disabled link is not navigable', () => {
     assert.match(markup, /aria-disabled="true"/u);
 });
 
+test('a disabled icon-only link keeps its name and other attributes as a dimmed link', () => {
+    const markup = render({
+        href: '/albums/1',
+        size: 'icon',
+        'aria-label': 'Open',
+        id: 'open',
+        title: 'Open the Album',
+        disabled: true,
+        onClick: () => {},
+        children: 'x',
+    });
+    assert.match(markup, /aria-label="Open"/u);
+    assert.match(markup, /id="open"/u);
+    assert.match(markup, /title="Open the Album"/u);
+    assert.match(markup, /role="link"/u);
+    assert.doesNotMatch(markup, /href=/u);
+});
+
 test('leading and trailing icons surround the label', () => {
     const markup = render({
         leadingIcon: createElement('i', { id: 'lead' }),
