@@ -1,6 +1,6 @@
 # 26: Tooling and test hardening
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
