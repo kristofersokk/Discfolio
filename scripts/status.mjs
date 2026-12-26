@@ -1,5 +1,7 @@
 // Usage:
 //   npm run status -- 12/03 resolved   set a ticket's status everywhere
+//   npm run status -- 12/03 resolved --note "<text>"
+//                                      and record its decision in the epic's map
 //   npm run status -- 14 claimed       set an epic's status everywhere
 //   npm run status -- --add-epic 33 --after 31 --blocked-by 30,31
 //                                      add an epic's row to the epic map after
@@ -26,6 +28,7 @@ import {
     listByStatus,
     setBlockers,
     setStatus,
+    setStatusWithNote,
     syncMaps,
     validStatuses,
 } from './epic-status.mjs';
@@ -64,6 +67,7 @@ function unclaimedEpics() {
 
 const usage = `Usage: npm run status -- <one of>
   NN/MM <status>
+  NN/MM resolved --note "<text>"
   NN <status>
   NN --blocked-by <NN,NN | none>
   --add-epic NN --after NN [--blocked-by <NN,NN | none>]
@@ -115,6 +119,7 @@ async function run(args) {
             'blocked-by': { type: 'string' },
             check: { type: 'boolean' },
             list: { type: 'boolean' },
+            note: { type: 'string' },
             sync: { type: 'boolean' },
         },
     });
@@ -129,6 +134,16 @@ async function run(args) {
     else if (command === '2')
         printUpdated(
             setStatus(root, positionals[0], positionals[1], console.warn),
+        );
+    else if (command === 'note 2')
+        printUpdated(
+            await setStatusWithNote(
+                root,
+                positionals[0],
+                positionals[1],
+                values.note,
+                console.warn,
+            ),
         );
     else if (command === 'blocked-by 1')
         printUpdated(

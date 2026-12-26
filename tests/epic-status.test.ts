@@ -20,6 +20,7 @@ const {
     listByStatus,
     setBlockers,
     setStatus,
+    setStatusWithNote,
     syncMaps,
 } = (await import(
     new URL('../scripts/epic-status.mjs', import.meta.url).href
@@ -1015,5 +1016,147 @@ test('the commands add an epic and set its blockers', () => {
             assert.equal(wrong.stdout, '');
         }
         assert.equal(row(), `| ${link} | 01 | needs-info |`);
+    });
+});
+
+const decisions = `# 01: First map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope, and this line goes on
+  over a second one.
+
+## Issue order
+`;
+
+const decisionsMap = firstMap.replace('# 01: First map\n', decisions);
+
+test('resolving with a note adds it at the end of the decisions, in a formatted map', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const changed = await setStatusWithNote(
+            root,
+            '01/02',
+            'resolved',
+            ' Later is\nnow, see `npm run status`. ',
+        );
+        assert.deepEqual(changed, [
+            join(root, '01-first/issues/02-later.md'),
+            join(root, '01-first/map.md'),
+            join(root, 'map.md'),
+        ]);
+        assert.equal(
+            read(root, '01-first/map.md'),
+            `# 01: First map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope, and this line goes on
+  over a second one.
+- [02](./issues/02-later.md): Later is now, see \`npm run status\`.
+
+## Issue order
+
+| Ticket                            | Blocked by | Status   |
+| --------------------------------- | ---------- | -------- |
+| [01: Now](./issues/01-now.md)     | None       | resolved |
+| [02: Later](./issues/02-later.md) | None       | resolved |
+| [03: Never](./issues/03-never.md) | None       | wontfix  |
+| [10: Last](./issues/10-last.md)   | None       | claimed  |
+`,
+        );
+        assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+test('the first decision goes into an empty section, or below its text', async () => {
+    const item = '- [02](./issues/02-later.md): Done.';
+    for (const [section, expected] of [
+        ['## Decisions-so-far\n', `## Decisions-so-far\n\n${item}\n`],
+        [
+            '## Decisions-so-far\n\nNone yet.\n\n## Notes\n',
+            `## Decisions-so-far\n\nNone yet.\n\n${item}\n\n## Notes\n`,
+        ],
+    ] as const) {
+        const maps = {
+            main: epicTable + followUps,
+            first: `${firstMap}\n${section}`,
+        };
+        await withSync(maps, async (root) => {
+            await setStatusWithNote(root, '01/02', 'resolved', 'Done.');
+            const map = read(root, '01-first/map.md');
+            assert.equal(map.slice(map.indexOf('## Dec')), expected);
+        });
+    }
+});
+
+test('a note is refused, and nothing is written, for each wrong input', async () => {
+    const maps = { main: epicTable + followUps, first: decisionsMap };
+    await withSync(maps, async (root) => {
+        const files = [
+            'map.md',
+            '01-first/map.md',
+            '01-first/spec.md',
+            '01-first/issues/02-later.md',
+            '02-second/map.md',
+            '02-second/issues/01-open.md',
+        ];
+        const refused = async (
+            reference: string,
+            status: string,
+            note: string,
+            message: RegExp,
+        ) => {
+            const before = files.map((path) => read(root, path));
+            await assert.rejects(
+                setStatusWithNote(root, reference, status, note),
+                { message },
+            );
+            assert.deepEqual(
+                files.map((path) => read(root, path)),
+                before,
+            );
+        };
+        await refused('01', 'resolved', 'Done.', /ticket, NN\/MM, got "01"/u);
+        await refused('01/02', 'claimed', 'Done.', /only .*resolved/u);
+        await refused('01/02', 'wontfix', 'Done.', /only .*resolved/u);
+        await refused('01/02', 'resolved', ' \n', /note is empty/u);
+        await refused('01/09', 'resolved', 'Done.', /No ticket 01\/09/u);
+        await refused(
+            '02/01',
+            'resolved',
+            'Done.',
+            /02-second\/map\.md has no "Decisions-so-far" section/u,
+        );
+        write(
+            root,
+            '01-first/map.md',
+            `${decisionsMap}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
+        );
+        await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
+        rmSync(join(root, '01-first/map.md'));
+        files.splice(1, 1);
+        await refused('01/02', 'resolved', 'Done.', /map\.md does not exist/u);
+    });
+});
+
+test('the command records the note of a resolved ticket', () => {
+    withProject('claimed', (project) => {
+        const map = 'docs/epics/01-first/map.md';
+        write(
+            project,
+            map,
+            `${read(project, map)}\n## Decisions-so-far\n\n- One.\n`,
+        );
+        const noted = ['01/01', 'resolved', '--note', 'Two, "quoted".'];
+        const result = runStatus(project, ...noted);
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(
+            read(project, map),
+            /- One\.\n- \[01\]\(\.\/issues\/01-now\.md\): Two, "quoted"\.\n$/u,
+        );
+        const empty = runStatus(project, '01/02', 'resolved', '--note', '');
+        assert.equal(empty.status, 2);
+        assert.match(empty.stderr, /note is empty/u);
     });
 });

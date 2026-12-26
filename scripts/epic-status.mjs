@@ -2,7 +2,7 @@
 // an epic spec's `Status:` line, and their rows in the epic maps. Used by
 // `npm run status` and by the status check in `npm run check`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // triage-labels.md plus `claimed` and `resolved` from issue-tracker.md.
@@ -394,12 +394,7 @@ export function setStatus(root, reference, status, warn = () => {}) {
         updateRow(mainMapPath, epic.mainRow, `epic ${epic.number}`);
         return changed;
     }
-    const ticket = epic.tickets.find(
-        (item) => Number(item.number) === Number(match[2]),
-    );
-    if (!ticket) throw new Error(`No ticket ${reference} under ${root}`);
-    if (ticket.status === null)
-        throw new Error(`${ticket.path} has no Status line`);
+    const { ticket } = requireTicket(loaded, reference);
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
     updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
@@ -774,6 +769,20 @@ function requireEpic({ epics, root }, number) {
     return epic;
 }
 
+// The epic and ticket that `reference`, `NN/MM`, names.
+function requireTicket(loaded, reference) {
+    const [epicNumber, ticketNumber] = reference.split('/');
+    const epic = requireEpic(loaded, epicNumber);
+    const ticket = epic.tickets.find(
+        (item) => Number(item.number) === Number(ticketNumber),
+    );
+    if (!ticket)
+        throw new Error(`No ticket ${reference} under ${shown(loaded.root)}`);
+    if (ticket.status === null)
+        throw new Error(`${shown(ticket.path)} has no Status line`);
+    return { epic, ticket };
+}
+
 // The lines of the epic map, the index of the row of `epic` and the names of
 // the columns of its table.
 function epicMapRow({ mainMapPath }, epic) {
@@ -864,4 +873,57 @@ export async function setBlockers(root, number, blockedBy) {
     lines[line] = cells.join('|');
     writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
     return [mainMapPath];
+}
+
+// Adds `item` as the last line of the list under the map's Decisions-so-far
+// heading. Expects lines that Oxfmt has formatted.
+function addDecision(mapPath, lines, item) {
+    const heading = lines.findIndex((line) =>
+        /^## Decisions-so-far\s*$/u.test(line),
+    );
+    if (heading === -1)
+        throw new Error(
+            `${shown(mapPath)} has no "Decisions-so-far" section for the note`,
+        );
+    const next = lines.findIndex(
+        (line, index) => index > heading && /^#{1,2} /u.test(line),
+    );
+    let last = (next === -1 ? lines.length : next) - 1;
+    while (lines[last].trim() === '') last -= 1;
+    const inList = /^(?:- |\s)/u.test(lines[last]);
+    lines.splice(last + 1, 0, ...(inList ? [item] : ['', item, '']));
+}
+
+// Sets a ticket to `resolved` as `setStatus` does, and records `note` as its
+// decision in the epic's map. Returns the files changed. Throws an Error with a
+// plain message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} reference
+ * @param {string} status
+ * @param {string} note
+ * @param {(message: string) => void} [warn]
+ */
+export async function setStatusWithNote(root, reference, status, note, warn) {
+    if (!/^\d+\/\d+$/u.test(reference))
+        throw new Error(`A note needs a ticket, NN/MM, got "${reference}"`);
+    if (status !== 'resolved')
+        throw new Error(
+            `A note goes only with the status resolved, got "${status}"`,
+        );
+    const text = note.trim().replace(/\s+/gu, ' ');
+    if (text === '') throw new Error('The note is empty');
+    const { epic, ticket } = requireTicket(loadEpics(root), reference);
+    const { mapPath } = epic;
+    if (!existsSync(mapPath))
+        throw new Error(`${shown(mapPath)} does not exist`);
+    refuseConflicts([mapPath]);
+    const lines = (await formatMap(mapPath, read(mapPath))).split('\n');
+    addDecision(
+        mapPath,
+        lines,
+        `- [${ticket.number}](./issues/${basename(ticket.path)}): ${text}`,
+    );
+    writeFileSync(mapPath, await formatMap(mapPath, lines.join('\n')));
+    return setStatus(root, reference, status, warn);
 }

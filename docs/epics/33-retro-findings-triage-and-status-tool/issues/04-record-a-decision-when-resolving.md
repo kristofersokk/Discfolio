@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The line is added at the end of Decisions-so-far, linking the ticket's file, and the map stays Oxfmt-formatted.
 - [ ] Refused: `--note` with an epic number or with a status other than `resolved`, an empty note, and a map without a Decisions-so-far section; nothing is written then.
