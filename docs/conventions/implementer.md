@@ -22,8 +22,8 @@ its commit subjects start with the epic alone, `NN: `.
    `npm run status -- NN/MM claimed`.
 3. **Build test-first** with the `mattpocock-skills:tdd` skill. This step is
    done when every acceptance criterion is met and every new or changed
-   behavior has a test that you saw fail for the expected reason. Run only the test files being changed, with
-   the quick check.
+   behavior has a test that you saw fail for the expected reason. Run only the
+   test files being changed, with the quick check.
 4. **Record what is out of scope.** An issue, recommendation or technical debt
    you find becomes a separate issue instead of a fix in this ticket: the next
    number in the epic's `issues/` folder, with `Status: needs-triage` and a row
@@ -40,8 +40,9 @@ its commit subjects start with the epic alone, `NN: `.
 7. **Resolve.** Tick the acceptance criteria that are met and append an
    `## Answer` to the ticket. For a code ticket, the Answer names the tests
    seen failing in step 3 and their failure in a line or two; docs-only
-   tickets and changes to tests alone are exempt. Add a line that points to it under
-   Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
+   tickets and changes to tests alone are exempt. Add a line that points to it
+   under Decisions-so-far in the epic's `map.md`, run
+   `npm run status -- NN/MM resolved`, and commit.
 8. **Leave nothing behind.** Stop every process and background command you
    started (demo, dev server), and leave no uncommitted file. The coordinator
    merges your branch into the integration branch and removes the worktree.
