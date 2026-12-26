@@ -322,6 +322,13 @@ test(
                 [],
             );
             await dialog.getByLabel('CD', { exact: true }).check();
+            // An owned format checkbox is drawn in the owned (secondary) green.
+            assert.equal(
+                await dialog
+                    .getByLabel('CD', { exact: true })
+                    .evaluate((box) => getComputedStyle(box).backgroundColor),
+                'rgb(47, 184, 106)',
+            );
             await dialog.getByLabel('Vinyl/LP', { exact: true }).check();
             await dialog.getByLabel('Unknown edition').check();
             await dialog
@@ -634,6 +641,15 @@ test(
                 .locator('[data-toast-kind="error"]')
                 .filter({ hasText: 'Selections could not be saved.' })
                 .waitFor();
+            // An error toast carries the "!" mark, not only a coloured stripe.
+            assert.equal(
+                await page
+                    .locator(
+                        '[data-toast-kind="error"] [data-slot="error-mark"]',
+                    )
+                    .count(),
+                1,
+            );
             assert.equal(
                 await dialog
                     .getByRole('button', { name: 'Save selections' })
@@ -771,9 +787,33 @@ test(
                 );
                 confirmation.accept();
             });
-            await page
-                .getByRole('button', { name: 'In Library: remove Album' })
-                .click();
+            const removalRoute = '**/api/albums/*/selections';
+            let releaseRemoval: () => void = () => {};
+            const removalHeld = new Promise<void>((resolve) => {
+                releaseRemoval = resolve;
+            });
+            await page.route(removalRoute, async (route) => {
+                if (route.request().method() !== 'DELETE')
+                    return route.fallback();
+                await removalHeld;
+                return route.continue();
+            });
+            const heroRemove = page.getByRole('button', {
+                name: 'In Library: remove Album',
+            });
+            await heroRemove.click();
+            // While the removal runs, the owned action shows the pending
+            // state (a Spinner, still solid) and the others only fade.
+            await heroRemove.locator('[data-slot="spinner"]').waitFor();
+            assert.equal(await heroRemove.isDisabled(), true);
+            assert.equal(await heroRemove.getAttribute('data-pending'), '');
+            const heroWishlist = page
+                .locator('.album-hero-actions')
+                .getByRole('button', { name: /Wishlist/u });
+            assert.equal(await heroWishlist.isDisabled(), true);
+            assert.equal(await heroWishlist.getAttribute('data-pending'), null);
+            releaseRemoval();
+            await page.unroute(removalRoute);
             await page
                 .locator('[data-toast-kind="success"]')
                 .filter({ hasText: 'this Album removed from Library.' })

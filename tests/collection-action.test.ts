@@ -67,3 +67,11 @@ test('a disabled action is the outline button, disabled', () => {
     assert.match(markup, /disabled/u);
     assert.match(markup, /border-input/u);
 });
+
+test('a pending owned Library action stays solid secondary with no tertiary colour', () => {
+    const markup = render({ on: true, pending: true, name: 'In Library' });
+    assert.match(markup, /bg-secondary/u);
+    assert.match(markup, /data-pending/u);
+    assert.doesNotMatch(markup, /data-pending:text-tertiary/u);
+    assert.doesNotMatch(markup, /data-pending:border-tertiary/u);
+});

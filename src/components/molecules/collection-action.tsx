@@ -37,7 +37,8 @@ type CollectionActionProps = Omit<
  * The Library or Wishlist action, the same everywhere. Off: an outline button
  * with the outlined icon. On: the Library is solid secondary with the filled
  * icon and "In Library"; the Wishlist is a gold outline with a filled heart
- * and "On Wishlist". Pending shows a Spinner in a tertiary outline, and a
+ * and "On Wishlist". Pending shows a Spinner in a tertiary outline (an owned Library action stays
+ * solid secondary), and a
  * disabled action is the outline button faded.
  */
 function CollectionAction({
@@ -64,7 +65,10 @@ function CollectionAction({
             on &&
                 list === 'wishlist' &&
                 'border-wishlist text-wishlist-mark not-data-disabled:hover:bg-wishlist/15',
-            'data-pending:border-tertiary data-pending:text-tertiary',
+            // An owned Library action keeps its solid secondary look, with
+            // the Spinner in the secondary foreground.
+            variant === 'outline' &&
+                'data-pending:border-tertiary data-pending:text-tertiary',
             className,
         ),
         ...props,

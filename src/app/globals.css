@@ -627,15 +627,6 @@ h2 {
     min-width: 0;
     padding: 0.2rem;
 }
-.album-art-error [data-slot='button'] {
-    font-size: 0.7rem;
-    height: auto;
-    line-height: 1.1;
-    min-height: 24px;
-    min-width: 0;
-    padding: 0.25rem 0.4rem;
-    white-space: normal;
-}
 .album-detail .album-art {
     aspect-ratio: 1;
     height: auto;
@@ -669,20 +660,6 @@ h2 {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-}
-.collection-menu-trigger {
-    border-radius: 999px;
-    flex: none;
-    height: 2.75rem;
-    padding: 0;
-    position: relative;
-    width: 2.75rem;
-}
-.collection-menu-trigger[data-popup-open] {
-    background: var(--color-border);
-}
-.collection-menu-trigger:active {
-    background: color-mix(in srgb, var(--color-tertiary) 22%, transparent);
 }
 .collection-menu-positioner {
     z-index: 30;
@@ -795,7 +772,20 @@ h2 {
     width: 100%;
 }
 .dialog-text-input[aria-invalid='true'] {
-    border-color: var(--color-destructive);
+    border: 2px solid var(--color-destructive);
+    /* Room for the error mark (see ErrorMark). */
+    padding-inline-end: 2.4rem;
+}
+.dialog-input-field {
+    display: block;
+    position: relative;
+}
+.dialog-input-field > [data-slot='error-mark'] {
+    inset-block-start: 50%;
+    inset-inline-end: 0.7rem;
+    pointer-events: none;
+    position: absolute;
+    translate: 0 -50%;
 }
 .dialog-actions {
     align-items: center;
@@ -863,7 +853,7 @@ h2 {
     overflow-wrap: anywhere;
 }
 .toast-error {
-    border-inline-start-color: var(--color-destructive);
+    border-inline-start: 0.55rem solid var(--color-destructive);
 }
 .edition-cards {
     display: grid;
@@ -1010,12 +1000,8 @@ h2 {
     min-width: 0;
 }
 .release-group-toggle {
-    border-radius: 0.5rem;
-    font: inherit;
     justify-content: flex-start;
-    min-height: 2.75rem;
     overflow-wrap: anywhere;
-    padding: 0.25rem 0.5rem;
     text-align: start;
 }
 .release-group-chevron {
@@ -1133,11 +1119,6 @@ h2 {
 .release-artwork-error {
     flex-direction: column;
     gap: 0.5rem;
-}
-.release-artwork-error [data-slot='button'] {
-    font-size: 0.75rem;
-    height: auto;
-    padding: 0.35rem 0.5rem;
 }
 /* A Release row's Library and Wishlist actions (the shared CollectionAction). */
 .release-collection-buttons {
@@ -1301,9 +1282,43 @@ h2 {
     gap: 0.4rem;
 }
 .format-options input {
-    accent-color: var(--color-tertiary);
     height: 1.2rem;
     width: 1.2rem;
+}
+/* The collection dialog's checkboxes are native, drawn like the Edition
+   switch: the owned (secondary) green when checked, with a dark tick. */
+.format-options input,
+.release-pick > input {
+    appearance: none;
+    background: var(--color-background);
+    border: 1.5px solid var(--color-input);
+    border-radius: 0.25rem;
+    cursor: pointer;
+    display: grid;
+    place-content: center;
+}
+.format-options input::after,
+.release-pick > input::after {
+    background: var(--color-secondary-foreground);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+    content: '';
+    height: 0.7em;
+    transform: scale(0);
+    width: 0.7em;
+}
+.format-options input:checked,
+.release-pick > input:checked {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+}
+.format-options input:checked::after,
+.release-pick > input:checked::after {
+    transform: scale(1);
+}
+.format-options input:focus-visible,
+.release-pick > input:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
 }
 .release-picker {
     --release-picker-padding: 0.85rem;
@@ -1393,7 +1408,6 @@ h2 {
     white-space: nowrap;
 }
 .release-pick > input {
-    accent-color: var(--color-tertiary);
     grid-column: 3;
     grid-row: 1;
     height: 1.4rem;

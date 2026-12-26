@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { ErrorMark } from '@/components/atoms/error-mark';
 import { Button } from '@/components/atoms/button';
 import type { ReactNode } from 'react';
 
@@ -164,7 +165,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         role={toast.kind === 'error' ? 'alert' : 'status'}
                         aria-atomic='true'
                     >
-                        <span>
+                        {toast.kind === 'error' && <ErrorMark />}
+                        <span className='flex-1'>
                             <strong>
                                 {toast.kind === 'error' ? 'Error: ' : 'Done: '}
                             </strong>

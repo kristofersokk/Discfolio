@@ -176,6 +176,11 @@ export function EditionSelections({
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
     const [busy, setBusy] = useState(false);
+    // The list and Edition whose removal is running (`null`: the Album).
+    const [removing, setRemoving] = useState<{
+        list: List;
+        editionId: string | null;
+    } | null>(null);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [savedReleases, setSavedReleases] = useState<Record<List, string[]>>({
@@ -447,6 +452,7 @@ export function EditionSelections({
         )
             return;
         setBusy(true);
+        setRemoving({ list: next, editionId: edition?.editionId ?? null });
         setError('');
         try {
             const response = await fetch(
@@ -476,6 +482,7 @@ export function EditionSelections({
             setError(message);
         } finally {
             setBusy(false);
+            setRemoving(null);
         }
     }
 
@@ -507,6 +514,10 @@ export function EditionSelections({
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
                 title={hero ? undefined : name}
+                pending={
+                    removing?.list === next &&
+                    removing.editionId === (edition?.editionId ?? null)
+                }
                 disabled={loading || busy || !!error}
                 onClick={() =>
                     active

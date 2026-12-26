@@ -18,6 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
+import { ErrorMark } from '@/components/atoms/error-mark';
 import { Button } from '@/components/atoms/button';
 import { editionFormatsText } from './edition-labels';
 
@@ -304,7 +305,12 @@ function DialogFooter({
                 </p>
             )}
             {error && (
-                <p id={errorId} className='mt-2' role='alert'>
+                <p
+                    id={errorId}
+                    className='mt-2 flex items-center gap-2'
+                    role='alert'
+                >
+                    <ErrorMark />
                     {error}
                 </p>
             )}
@@ -529,26 +535,31 @@ export function MoveReleaseDialog({
                                             >
                                                 Name
                                             </label>
-                                            <input
-                                                ref={nameInput}
-                                                id={nameId}
-                                                aria-label='New Edition name'
-                                                className='dialog-text-input'
-                                                value={newName}
-                                                maxLength={100}
-                                                placeholder='Such as Japanese pressing'
-                                                aria-invalid={
-                                                    error ? true : undefined
-                                                }
-                                                aria-describedby={
-                                                    error ? errorId : undefined
-                                                }
-                                                onChange={(event) =>
-                                                    setNewName(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
+                                            <span className='dialog-input-field'>
+                                                <input
+                                                    ref={nameInput}
+                                                    id={nameId}
+                                                    aria-label='New Edition name'
+                                                    className='dialog-text-input'
+                                                    value={newName}
+                                                    maxLength={100}
+                                                    placeholder='Such as Japanese pressing'
+                                                    aria-invalid={
+                                                        error ? true : undefined
+                                                    }
+                                                    aria-describedby={
+                                                        error
+                                                            ? errorId
+                                                            : undefined
+                                                    }
+                                                    onChange={(event) =>
+                                                        setNewName(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                                {error && <ErrorMark />}
+                                            </span>
                                         </div>
                                     )}
                                 </div>
@@ -710,17 +721,20 @@ export function RenameEditionDialog({
                                 Edition name
                             </label>
                             <div className='dialog-group-body flex flex-col gap-1'>
-                                <input
-                                    id={inputId}
-                                    className='dialog-text-input'
-                                    value={name}
-                                    maxLength={100}
-                                    aria-invalid={error ? true : undefined}
-                                    aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
-                                    onChange={(event) =>
-                                        setName(event.target.value)
-                                    }
-                                />
+                                <span className='dialog-input-field'>
+                                    <input
+                                        id={inputId}
+                                        className='dialog-text-input'
+                                        value={name}
+                                        maxLength={100}
+                                        aria-invalid={error ? true : undefined}
+                                        aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
+                                        onChange={(event) =>
+                                            setName(event.target.value)
+                                        }
+                                    />
+                                    {error && <ErrorMark />}
+                                </span>
                                 <p id={hintId} className='muted m-0'>
                                     {edition.kind === 'collector'
                                         ? 'You made this Edition. '
