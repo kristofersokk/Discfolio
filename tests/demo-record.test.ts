@@ -23,6 +23,9 @@ const {
 } = (await import(
     new URL('../scripts/demo-record.mjs', import.meta.url).href
 )) as typeof import('../scripts/demo-record.mjs');
+const { parsePsOutput } = (await import(
+    new URL('../scripts/processes.mjs', import.meta.url).href
+)) as typeof import('../scripts/processes.mjs');
 
 test('a demo with a build name of its own keeps its own record', (context) => {
     const root = mkdtempSync(join(tmpdir(), 'discfolio-demo-record-'));
@@ -108,4 +111,15 @@ test('a demo of another folder that took over the id is not stopped', async (con
     assert.equal(pidAlive(pid), true);
     assert.equal(readRecord(root)?.pid, pid, 'the record is kept');
     assert.equal(await runningDemo(root), undefined);
+});
+
+test('a demo whose start time ps shows unreadably is not stopped', async (context) => {
+    const { root, pid } = await recordedProcess(context, 'demo-mode.mjs');
+    const processes = parsePsOutput(
+        `${pid} 1 Sat Dec 26 25:61:61 2026 node scripts/demo-mode.mjs\n`,
+    );
+    assert.equal(processes[0]?.commandLine, 'node scripts/demo-mode.mjs');
+    assert.equal(await stopDemo(root, { processes }), true);
+    assert.equal(pidAlive(pid), true);
+    assert.equal(readRecord(root)?.pid, pid, 'the record is kept');
 });

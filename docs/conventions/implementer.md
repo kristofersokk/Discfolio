@@ -14,15 +14,21 @@ finish a ticket. Read two more when the work touches their subject:
 A review fix follows the same steps without claiming (2) and resolving (7), and
 its commit subjects start with the epic alone, `NN: `.
 
+If you are given several small docs-only tickets
+([Subagents](coordinator.md#subagents)), do steps 2 to 5 and 7 for each ticket
+in turn, installing only the first time, and steps 1, 6, 8 and 9 once: 6 after
+the last ticket is resolved.
+
 1. **Confirm the base.** Your branch starts at the tip of the integration
    branch you were given; reset it there if it does not and has no work of
    its own. Work only in the given worktree and use absolute paths in every
    command and edit. The main folder and its branch stay as they are.
 2. **Install and claim.** Run `npm ci --silent`, then
    `npm run status -- NN/MM claimed`.
-3. **Build test-first** with the `mattpocock-skills:tdd` skill, until every
-   acceptance criterion is met. Run only the test files being changed, with
-   the quick check.
+3. **Build test-first** with the `mattpocock-skills:tdd` skill. This step is
+   done when every acceptance criterion is met and every new or changed
+   behavior has a test that you saw fail for the expected reason. Run only the
+   test files being changed, with the quick check.
 4. **Record what is out of scope.** An issue, recommendation or technical debt
    you find becomes a separate issue instead of a fix in this ticket: the next
    number in the epic's `issues/` folder, with `Status: needs-triage` and a row
@@ -31,22 +37,17 @@ its commit subjects start with the epic alone, `NN: `.
 6. **Merge the integration branch** tip into your branch (for a conflict in a
    map file, see [Worktrees](coordinator.md#worktrees)), then run the full
    check once (a [docs-only ticket](#check-levels) runs the quick one instead),
-   in the foreground with a 10-minute timeout: a subagent that waits for a
-   background check stops, which wakes the coordinator with an empty report.
-   Run it as a command of its own, not chained to the merge or a commit: their
-   hook prints `checks passed` too, which would end the wait below early.
-   Fix every failure, including one that was there before you. A check still
-   [queued](#check-levels) at the timeout is not cut off but moved to the
-   background, where it goes on waiting. Start no second one and do not end
-   your turn: wait in the foreground until its output file says
-   `checks passed` or `checks failed`, repeating, with the same timeout, a
-   loop that ends before it, such as
-   `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
-   and reading the file after each in case the run broke off. If you give up
-   on it, stop it [with its whole process tree](#check-levels).
-7. **Resolve.** Tick the acceptance criteria that are met, append an
-   `## Answer` to the ticket, add a line that points to it under
-   Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
+   in the foreground with a 10-minute timeout, because a subagent that waits
+   for a background check stops. Run it as a command of its own, not chained to
+   the merge or a commit, whose hook prints `checks passed` too. Fix every
+   failure, including one that was there before you. If the check is still
+   queued at the timeout, see [Check levels](#check-levels).
+7. **Resolve.** Tick the acceptance criteria that are met and append an
+   `## Answer` to the ticket. For a code ticket, the Answer names the tests
+   seen failing in step 3 and their failure in a line or two; docs-only
+   tickets and changes to tests alone are exempt. Add a line that points to it
+   under Decisions-so-far in the epic's `map.md`, run
+   `npm run status -- NN/MM resolved`, and commit.
 8. **Leave nothing behind.** Stop every process and background command you
    started (demo, dev server), and leave no uncommitted file. The coordinator
    merges your branch into the integration branch and removes the worktree.
@@ -57,10 +58,10 @@ its commit subjects start with the epic alone, `NN: `.
 
 The full level includes the quick one.
 
-| Level | Command               | Runs                                                                                         | When                                                                                                                                                                                                           |
-| ----- | --------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links, disable comments | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
-| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                                                | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+| Level | Command               | Runs                                                                                    | When                                                                                                                                                                                                           |
+| ----- | --------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks, listed as `fastChecks` in [the runner](../../scripts/check-runner.mjs) | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                                           | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
 - A ticket whose whole diff against the integration branch is Markdown files
   is docs-only: it ends with the quick check, after merging the integration
@@ -88,6 +89,17 @@ The full level includes the quick one.
   which happens when the system reuses a dead check's id. The quick level and
   named checks without `test` do not wait. A plain `npm test` does not queue
   either, so do not run one beside a full check.
+- An implementer's check that is still queued at the timeout of
+  [step 6](#building-a-ticket) is not cut off but moved to the background,
+  where it goes on waiting; if its subagent ends the turn, the coordinator gets
+  an empty report. Start no second one and do not end your turn: wait in the
+  foreground until its output file says `checks passed` or `checks failed`,
+  repeating, with the same 10-minute timeout, a loop that ends before it, such
+  as
+  `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
+  and reading the file after each in case the run broke off. A `checks passed`
+  from a commit or merge hook is not this run's result. If you give up on it,
+  stop it as the next bullet says.
 - Stop a check of yours with its whole process tree. Killed alone, it frees the
   queue while its tests run on, and the next run's tests then overlap with
   them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the

@@ -49,6 +49,10 @@ unless the user says otherwise.
 - Start a fresh subagent for each unrelated ticket, and give it pointers
   instead of reusing a long-running agent. Resume an existing agent only for
   quick follow-ups on the same work, such as another design round.
+- The exception is small docs tickets: one subagent takes all of an epic's
+  small, unblocked [docs-only](implementer.md#check-levels) tickets, in a row on
+  one branch. Each ticket keeps its own claim, commit and Answer, and the quick
+  check runs once at the end.
 - Use a smaller model, such as Sonnet, for routine subagent work: prototype and
   screenshot rounds, small style changes, docs edits and resolving tickets.
   Keep the most capable model for hard bugs, data and derivation logic, and
@@ -106,15 +110,15 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
 
 ## Landing an epic
 
-- A spec is implemented only when every check the CI workflow runs has been run
-  locally and passes: `npm run format:check`, `npm run lint`,
-  `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. The full check, `npm run check`, runs those six
-  and the status, windowsHide, app-test, link and disable-comment checks. When to run
-  it, and when an earlier run still counts, is in
-  [Check levels](implementer.md#check-levels).
+- A spec is implemented only when the full check, `npm run check`, passes
+  locally. It runs everything CI does. When to run it, and when an earlier run
+  still counts, is in [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
+- The message that reports a landed epic asks the user to push `main`, under
+  Needed from you, and names anything in the epic that only CI can test, such
+  as a change to the CI workflow or code that runs only on Linux. Agents do not
+  push it themselves.
 
 ## Asking for a retro
 
