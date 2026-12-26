@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { albumIdSchema } from '@/catalog/schemas';
 import {
     albumArtwork,
     ArtworkUnavailableError,
     cachedAlbumArtwork,
 } from '@/library/artwork';
+import { imageRevision, redirectToRevision } from '@/library/image-revision';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -25,10 +25,6 @@ function responseForArtwork(
             'X-Content-Type-Options': 'nosniff',
         },
     });
-}
-
-function revisionOf(data: string): string {
-    return createHash('sha256').update(data).digest('hex');
 }
 
 export async function GET(
@@ -96,16 +92,9 @@ export async function GET(
             status: 404,
             headers: noCache,
         });
-    const revision = revisionOf(image.data);
-    if (requestedRevision.data) {
-        if (requestedRevision.data.toLowerCase() !== revision)
-            return new Response(null, { status: 404, headers: noCache });
+    const revision = imageRevision(image.data);
+    if (requestedRevision.data?.toLowerCase() === revision)
         return responseForArtwork(image, 'public, max-age=604800, immutable');
-    }
-
-    url.searchParams.set('v', revision);
-    return new Response(null, {
-        status: 307,
-        headers: { Location: `${url.pathname}${url.search}`, ...noCache },
-    });
+    // No hash, or a stale one: send the browser to the current one.
+    return redirectToRevision(url, revision);
 }

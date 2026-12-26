@@ -25,7 +25,8 @@ const image = {
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
 };
-const revision = createHash('sha256').update(image.data).digest('hex');
+// The revision is a hash of the image bytes.
+const revision = createHash('sha256').update(pixel).digest('hex');
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 
 async function withDatabase(
@@ -142,7 +143,7 @@ test('a hashed artist portrait URL is public, immutable and carries its credit',
     });
 });
 
-test('a stale artist portrait hash is not cached', async () => {
+test('a stale artist portrait hash redirects to the current one, uncached', async () => {
     await withDatabase(true, async (GET) => {
         const response = await GET(
             new Request(
@@ -150,7 +151,11 @@ test('a stale artist portrait hash is not cached', async () => {
             ),
             context(artistId),
         );
-        assert.equal(response.status, 404);
+        assert.equal(response.status, 307);
+        assert.equal(
+            response.headers.get('Location'),
+            `/api/artists/${artistId}/image?v=${revision}`,
+        );
         assert.equal(response.headers.get('Cache-Control'), 'no-store');
     });
 });

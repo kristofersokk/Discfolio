@@ -47,14 +47,9 @@ export function ReleaseArtwork({
 
     useEffect(() => {
         if (!readySource) return;
-        imageCache.retain(key);
-        return () =>
-            imageCache.release(key, {
-                source,
-                revision,
-                url: readySource,
-                error: null,
-            });
+        const shown = { source, revision, url: readySource, error: null };
+        imageCache.retain(key, shown);
+        return () => imageCache.release(key, shown);
     }, [key, readySource, revision, source]);
 
     useEffect(() => {
@@ -79,9 +74,16 @@ export function ReleaseArtwork({
                     URL.revokeObjectURL(url);
                     return;
                 }
-                entry = { source, revision, url, error: null };
-                imageCache.set(key, entry);
-                setLoaded({ key, state: { status: 'ready', source: url } });
+                // Another component may have cached this key meanwhile; both
+                // then show the same image.
+                entry = imageCache.add(key, {
+                    source,
+                    revision,
+                    url,
+                    error: null,
+                });
+                const shown = entry.url ?? url;
+                setLoaded({ key, state: { status: 'ready', source: shown } });
             } catch {
                 if (!controller.signal.aborted)
                     setLoaded({ key, state: { status: 'failed' } });
@@ -103,8 +105,13 @@ export function ReleaseArtwork({
                 loading='lazy'
                 unoptimized
                 onError={() => {
-                    const cached = imageCache.get(key);
-                    if (cached) imageCache.forget(key, cached);
+                    // Forget only the image that failed, not a newer one.
+                    imageCache.forget(key, {
+                        source,
+                        revision,
+                        url: artwork.source,
+                        error: null,
+                    });
                     setLoaded({ key, state: { status: 'failed' } });
                 }}
             />

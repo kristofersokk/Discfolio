@@ -361,3 +361,185 @@ test(
             assert.equal(requested.length, before);
         }),
 );
+
+const red = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+    'base64',
+);
+const blue = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC',
+    'base64',
+);
+
+/** The bytes behind each matching image's (object) URL, as base64. */
+function shownImages(images: Locator) {
+    return images.evaluateAll((elements) =>
+        Promise.all(
+            elements.map(async (element) => {
+                const bytes = new Uint8Array(
+                    await (
+                        await fetch((element as HTMLImageElement).src)
+                    ).arrayBuffer(),
+                );
+                return btoa(String.fromCharCode(...bytes));
+            }),
+        ),
+    );
+}
+
+test(
+    'a Releases list longer than the old cache keeps every cover when the format changes',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-list-browser', async (base, page) => {
+            const requested: string[] = [];
+            await page.route('**/api/releases/*/artwork*', (route) => {
+                requested.push(route.request().url());
+                return route.fulfill({
+                    status: 200,
+                    contentType: 'image/png',
+                    body: red,
+                });
+            });
+            // 100 more vinyl Releases than the demo Album has: more than
+            // the 64 entries the cache once held.
+            await page.route(
+                `**/api/albums/${noJacketRequired}/releases*`,
+                async (route) => {
+                    const response = await route.fetch();
+                    const body = (await response.json()) as {
+                        releases: Record<string, unknown>[];
+                        nextOffset: number | null;
+                    };
+                    const offset = new URL(
+                        route.request().url(),
+                    ).searchParams.get('offset');
+                    const template = body.releases[0];
+                    if (offset === '0' && template)
+                        body.releases.push(
+                            ...Array.from({ length: 100 }, (_, index) => ({
+                                ...template,
+                                id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+                                title: `Extra pressing ${index}`,
+                                formats: ['vinyl'],
+                            })),
+                        );
+                    await route.fulfill({ response, json: body });
+                },
+            );
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            const releases = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
+            });
+            const covers = releases.locator('img[alt$="Release front cover"]');
+            const rows = releases.locator('.release-row');
+            await page.getByText('Extra pressing 99').waitFor();
+            for (
+                const until = Date.now() + 30_000;
+                (await covers.count()) < (await rows.count()) &&
+                Date.now() < until;
+            )
+                await page.waitForTimeout(100);
+            const loaded = await covers.count();
+            assert.ok(loaded > 64, `${loaded} covers loaded`);
+            const before = requested.length;
+
+            const formats = releases.getByRole('tablist', {
+                name: 'Release formats',
+            });
+            await formats.getByRole('tab', { name: 'CD', exact: true }).click();
+            await page
+                .getByText('Extra pressing 99')
+                .waitFor({ state: 'detached' });
+            await formats
+                .getByRole('tab', { name: 'All', exact: true })
+                .click();
+            await covers.nth(loaded - 1).waitFor();
+            assert.equal(await covers.count(), loaded);
+            assert.equal(
+                await releases.locator('[aria-busy="true"]').count(),
+                0,
+            );
+            await page.waitForTimeout(500);
+            assert.equal(requested.length, before);
+        }),
+);
+
+test(
+    'refreshed covers stay refreshed after leaving the Album and coming back',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-list-browser', async (base, page) => {
+            let image = red;
+            await page.route(
+                /\/api\/(releases|albums)\/[^/]+\/artwork/u,
+                (route) =>
+                    route.fulfill({
+                        status: 200,
+                        contentType: 'image/png',
+                        body: image,
+                    }),
+            );
+            await page.route(`**/api/albums/*/refresh`, (route) =>
+                route.fulfill({ json: { incomplete: false, next: null } }),
+            );
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            await page.evaluate(() => {
+                (window as { sameDocument?: boolean }).sameDocument = true;
+            });
+            const releases = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
+            });
+            const covers = releases.locator('img[alt$="Release front cover"]');
+            const hero = page.locator('.album-hero .album-art-image').first();
+            await covers.first().waitFor();
+            await hero.waitFor();
+            assert.deepEqual(
+                [...new Set(await shownImages(covers.first()))],
+                [red.toString('base64')],
+            );
+
+            image = blue;
+            await page.getByLabel('Album actions').click();
+            await page
+                .getByRole('menuitem', { name: 'Refresh album metadata' })
+                .click();
+            await page.getByText('Catalog metadata refreshed.').waitFor();
+            const allBlue = async () => {
+                for (const until = Date.now() + 15_000; ;) {
+                    const shown = [
+                        ...(await shownImages(covers)),
+                        ...(await shownImages(hero)),
+                    ];
+                    if (
+                        shown.length > 1 &&
+                        shown.every(
+                            (bytes) => bytes === blue.toString('base64'),
+                        )
+                    )
+                        return;
+                    if (Date.now() > until)
+                        assert.fail(`covers still stale: ${shown.length}`);
+                    await page.waitForTimeout(100);
+                }
+            };
+            await allBlue();
+
+            // Client-side navigation away and back mounts the page again.
+            await page.getByRole('link', { name: 'Back' }).click();
+            await page.waitForURL(
+                (url) => !url.pathname.startsWith('/albums/'),
+            );
+            await page.goBack();
+            await covers.first().waitFor();
+            assert.equal(
+                await page.evaluate(
+                    () => (window as { sameDocument?: boolean }).sameDocument,
+                ),
+                true,
+            );
+            await allBlue();
+        }),
+);

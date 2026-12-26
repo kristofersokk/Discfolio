@@ -29,3 +29,16 @@ test('artist portraits display the required credit alongside the image', () => {
     assert.match(markup, /CC BY 4\.0/u);
     assert.match(markup, /creativecommons\.org\/licenses\/by\/4\.0/u);
 });
+
+test('an Artist image that is still loading shows a Skeleton, not a missing image', async () => {
+    const { ArtistImage } = await import('@/app/artist-image');
+    const markup = renderToStaticMarkup(
+        createElement(ArtistImage, {
+            id: '00000000-0000-4000-8000-000000000001',
+            name: 'Example Artist',
+        }),
+    );
+    assert.match(markup, /aria-busy="true"/u);
+    assert.match(markup, /data-slot="skeleton"/u);
+    assert.doesNotMatch(markup, /Artist image missing/u);
+});

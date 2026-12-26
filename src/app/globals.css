@@ -256,16 +256,24 @@ h2 {
     margin: 0;
 }
 .artist-portrait,
-.artist-portrait-placeholder {
+.artist-portrait-placeholder,
+.artist-portrait-loading {
     margin: 1rem 0;
     max-width: 20rem;
 }
 
 .artist-portrait img,
-.artist-portrait-placeholder {
+.artist-portrait-placeholder,
+.artist-portrait-loading {
     aspect-ratio: 1;
     background: var(--color-surface);
     border-radius: 0.75rem;
+    width: 100%;
+}
+
+.artist-portrait-skeleton {
+    border-radius: inherit;
+    height: 100%;
     width: 100%;
 }
 
@@ -1367,7 +1375,8 @@ h2 {
     object-fit: cover;
     width: 4rem;
 }
-.release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+/* Only the error: the missing-image placeholder keeps its shared look. */
+.release-pick > .release-artwork-error {
     background: var(--color-background);
     font-size: 0.65rem;
     overflow: auto;
@@ -1430,7 +1439,7 @@ h2 {
         min-width: 3rem;
         width: 3rem;
     }
-    .release-pick > :is(.release-artwork-placeholder, .release-artwork-error) {
+    .release-pick > .release-artwork-error {
         font-size: 0.625rem;
         padding: 0.15rem;
     }

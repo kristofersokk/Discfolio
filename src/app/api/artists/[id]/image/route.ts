@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { albumIdSchema } from '@/catalog/schemas';
 import { getArtistImage } from '@/library/artist-image';
+import { imageRevision, redirectToRevision } from '@/library/image-revision';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -39,16 +39,10 @@ export async function GET(
         );
     }
     if (!image) return new Response(null, { status: 404, headers: noCache });
-    const revision = createHash('sha256').update(image.data).digest('hex');
-    if (!requestedRevision.data) {
-        url.searchParams.set('v', revision);
-        return new Response(null, {
-            status: 307,
-            headers: { Location: `${url.pathname}${url.search}`, ...noCache },
-        });
-    }
-    if (requestedRevision.data.toLowerCase() !== revision)
-        return new Response(null, { status: 404, headers: noCache });
+    const revision = imageRevision(image.data);
+    // No hash, or a stale one: send the browser to the current one.
+    if (requestedRevision.data?.toLowerCase() !== revision)
+        return redirectToRevision(url, revision);
     return new Response(Buffer.from(image.data, 'base64'), {
         headers: {
             'Content-Type': image.contentType,

@@ -31,9 +31,8 @@ test('exact Release artwork distinguishes missing covers from retrieval failures
     const context = { params: Promise.resolve({ id: releaseId }) };
     try {
         const base = `http://localhost/api/releases/${releaseId}/artwork`;
-        const revision = createHash('sha256')
-            .update(image.toString('base64'))
-            .digest('hex');
+        // The revision is a hash of the image bytes.
+        const revision = createHash('sha256').update(image).digest('hex');
         const redirect = await GET(new Request(base), context);
         assert.equal(redirect.status, 307);
         assert.equal(redirect.headers.get('cache-control'), 'no-store');
@@ -49,10 +48,8 @@ test('exact Release artwork distinguishes missing covers from retrieval failures
             found.headers.get('cache-control'),
             'public, max-age=604800, immutable',
         );
-        assert.deepEqual(paths, [
-            `/release/${releaseId}/front-250`,
-            `/release/${releaseId}/front-250`,
-        ]);
+        // The redirect's follow-up reuses the image it was hashed from.
+        assert.deepEqual(paths, [`/release/${releaseId}/front-250`]);
 
         const stale = await GET(
             new Request(`${base}?v=${'0'.repeat(64)}`),

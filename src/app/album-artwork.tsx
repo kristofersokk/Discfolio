@@ -60,7 +60,8 @@ export function AlbumArtwork({
         const retained = [displayed, previous].filter(
             (item): item is ArtworkState => item !== null && item.url !== null,
         );
-        for (const item of retained) artworkCache.retain(artworkKey(item));
+        for (const item of retained)
+            artworkCache.retain(artworkKey(item), item);
         return () => {
             for (const item of retained)
                 artworkCache.release(artworkKey(item), item);
