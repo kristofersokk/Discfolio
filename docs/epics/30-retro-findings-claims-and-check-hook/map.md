@@ -15,6 +15,9 @@
   in the conventions; the glossary and domain docs say so.
 - [06](./issues/06-compare-paths-in-one-spelling-in-tests.md): tests compare
   paths through `realpathSync.native`, as the testing rules in Code say.
+- [05](./issues/05-guard-test-names-outside-tests.md): `apptest:check` matches
+  Node's default test pattern with `path.matchesGlob` against the tracked
+  files outside `tests/`.
 
 ## Issue order
 
@@ -24,5 +27,5 @@
 | [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                     | None       | resolved        |
 | [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)          | None       | resolved        |
 | [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md) | None       | ready-for-agent |
-| [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                   | None       | claimed         |
+| [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                   | None       | resolved        |
 | [06: Compare paths in one spelling in tests](./issues/06-compare-paths-in-one-spelling-in-tests.md)   | None       | resolved        |
