@@ -18,9 +18,10 @@
 [Workflow](../../../conventions/workflow.md#issue-tracking) says to claim an
 epic on `main` before making its integration branch. `npm run status:check`
 reads the epic map from `main` itself (`git show`), so it works from a
-worktree on another branch, and fails for every local `integration/NN-*`
-branch whose epic that map does not show as `claimed` or `resolved`, giving
-the command that fixes it. Without Git, a repository, a `main` branch or a
+worktree on another branch. With `main` checked out it reads the working tree,
+so the pre-commit hook accepts the commit that makes the claim. It fails for
+every local `integration/NN-*` branch whose epic that map does not show as
+`claimed` or `resolved`, giving the command that fixes it. Without Git, a repository, a `main` branch or a
 map on it, the claim check reports nothing.
 
 The rule is `findUnclaimedEpics(mainMap, branches)` in

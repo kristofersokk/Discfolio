@@ -5,6 +5,7 @@
 //                                      an epic with an integration branch is
 //                                      not claimed on main
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import {
     findMismatches,
@@ -23,12 +24,17 @@ function git(...args) {
     });
 }
 
-// Reads the epic map as it is on `main`, whichever branch is checked out.
+// Reads the epic map as it is on `main`, whichever branch is checked out. On
+// `main` itself that is the working tree, so that the pre-commit hook accepts
+// the commit that claims an epic.
 // Without Git, a repository or a `main` branch (a shallow CI checkout) there is
 // nothing to compare, so nothing is reported.
 function unclaimedEpics() {
     try {
-        const mainMap = git('show', `refs/heads/main:./${root}/map.md`);
+        const mainMap =
+            git('branch', '--show-current').trim() === 'main'
+                ? readFileSync(`${root}/map.md`, 'utf8')
+                : git('show', `refs/heads/main:./${root}/map.md`);
         const branches = git(
             'for-each-ref',
             '--format=%(refname:lstrip=2)',

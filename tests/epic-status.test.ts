@@ -369,6 +369,20 @@ test('the check reads the epic map on main, also from a worktree on another bran
     });
 });
 
+test('a claim on main passes before it is committed', () => {
+    withProject('ready-for-agent', (project) => {
+        git(project, 'init', '--initial-branch=main');
+        git(project, 'add', '.');
+        git(project, 'commit', '-m', 'Plan');
+        git(project, 'branch', integration);
+        assert.equal(runCheck(project).status, 1);
+
+        setStatus(join(project, 'docs/epics'), '01', 'claimed');
+        const claimed = runCheck(project);
+        assert.equal(claimed.status, 0, claimed.stderr);
+    });
+});
+
 test('the check passes without a main branch or a Git repository', () => {
     withProject('ready-for-agent', (project) => {
         const noRepository = runCheck(project);
