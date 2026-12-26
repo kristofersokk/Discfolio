@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Each of the three forms fails lint outside `src/components/` and has a fixture in `tests/no-raw-buttons-lint.test.ts`.
