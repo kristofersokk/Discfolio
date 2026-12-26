@@ -1,6 +1,6 @@
 # 35: Retro findings: test-first proof, CI and shorter conventions
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
