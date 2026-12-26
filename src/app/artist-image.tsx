@@ -7,9 +7,12 @@ import { Skeleton } from '@/components/atoms/skeleton';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 
 const creditSchema = z.object({
-    credit: z.string(),
+    credit: z.string().nullable(),
     license: z.string(),
-    licenseUrl: z.url().startsWith('https://creativecommons.org/licenses/'),
+    licenseUrl: z
+        .url()
+        .regex(/^https:\/\/creativecommons\.org\/(?:licenses|publicdomain)\//u)
+        .nullable(),
     sourceUrl: z.url().startsWith('https://commons.wikimedia.org/wiki/File:'),
 });
 

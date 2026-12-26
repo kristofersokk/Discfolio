@@ -1,10 +1,14 @@
+import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
+import { MikroORM } from '@mikro-orm/sqlite';
 import { loadVerifiedArtistImage } from '@/catalog/artist-image';
+import { createDatabaseConfig } from '@/db/config';
 import { getArtistImage } from '@/library/artist-image';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
@@ -14,9 +18,10 @@ const pixel = Buffer.from(
 );
 
 function providerResponses(
-    author: string,
-    licenseUrl = 'https://creativecommons.org/licenses/by/4.0/',
+    author: string | null,
+    licenseUrl: string | null = 'https://creativecommons.org/licenses/by/4.0/',
     extraMetadata: Record<string, { value: unknown }> = {},
+    license = 'CC BY 4.0',
 ) {
     return async (input: string | URL | Request) => {
         const url = new URL(String(input));
@@ -46,11 +51,13 @@ function providerResponses(
                                     mime: 'image/png',
                                     extmetadata: {
                                         ...extraMetadata,
-                                        Artist: { value: author },
-                                        LicenseShortName: {
-                                            value: 'CC BY 4.0',
-                                        },
-                                        LicenseUrl: { value: licenseUrl },
+                                        ...(author !== null && {
+                                            Artist: { value: author },
+                                        }),
+                                        LicenseShortName: { value: license },
+                                        ...(licenseUrl !== null && {
+                                            LicenseUrl: { value: licenseUrl },
+                                        }),
                                     },
                                 },
                             ],
@@ -134,6 +141,110 @@ test('image credits retain readable author names from Commons markup', async () 
     }
 });
 
+/** Loads the image that Commons describes with these values. */
+async function loadLicensed(
+    license: string,
+    licenseUrl: string | null,
+    author: string | null = 'Photographer',
+) {
+    mock.method(
+        globalThis,
+        'fetch',
+        providerResponses(author, licenseUrl, {}, license),
+    );
+    try {
+        return await loadVerifiedArtistImage(artistId);
+    } finally {
+        mock.restoreAll();
+    }
+}
+
+const cc0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const publicDomainMark = 'https://creativecommons.org/publicdomain/mark/1.0/';
+
+test('a CC0 image is accepted with its author and licence link', async () => {
+    // Commons itself gives the first form.
+    for (const link of [
+        'http://creativecommons.org/publicdomain/zero/1.0/deed.en',
+        cc0,
+        cc0.slice(0, -1),
+    ])
+        assert.deepEqual(await loadLicensed('CC0', link), {
+            contentType: 'image/png',
+            data: pixel.toString('base64'),
+            credit: 'Photographer',
+            license: 'CC0',
+            licenseUrl: cc0,
+            sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        });
+    assert.equal((await loadLicensed('CC0', cc0, null))?.credit, null);
+});
+
+test('a public-domain image is accepted with or without a licence link', async () => {
+    const linked = await loadLicensed('Public domain', publicDomainMark);
+    assert.equal(linked?.license, 'Public domain');
+    assert.equal(linked?.licenseUrl, publicDomainMark);
+    const unlinked = await loadLicensed('Public domain', null);
+    assert.equal(unlinked?.license, 'Public domain');
+    assert.equal(unlinked?.licenseUrl, null);
+    assert.equal(unlinked?.credit, 'Photographer');
+});
+
+test('an unknown author of a public-domain image is not credited', async () => {
+    for (const author of [
+        null,
+        'Unknown author<span style="display: none;">Unknown author</span>',
+        'Unknown',
+        'Unknown photographer',
+        'unknown artist',
+        '<span>Anonymous</span>',
+    ]) {
+        const image = await loadLicensed('Public domain', null, author);
+        assert.equal(image?.license, 'Public domain');
+        assert.equal(image?.credit, null);
+    }
+});
+
+test('text that Commons hides is left out of the credit', async () => {
+    const image = await loadLicensed(
+        'CC BY 4.0',
+        'https://creativecommons.org/licenses/by/4.0/',
+        'Unknown author<span style="display: none;">Unknown author</span>',
+    );
+    assert.equal(image?.credit, 'Unknown author');
+});
+
+test('images under other licences or with mismatched links are refused', async () => {
+    for (const [license, link] of [
+        ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+        ['CC BY-NC 4.0', cc0],
+        ['CC BY-NC 4.0', null],
+        ['CC BY 4.0', cc0],
+        ['CC BY 4.0', null],
+        ['CC0', null],
+        ['CC0', publicDomainMark],
+        ['CC0', 'https://creativecommons.org/licenses/by/4.0/'],
+        ['Public domain', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+        ['Public domain', 'https://example.org/publicdomain/mark/1.0/'],
+    ] as const)
+        assert.equal(
+            await loadLicensed(license, link),
+            null,
+            `${license} with ${link}`,
+        );
+});
+
+test('a CC BY image without an author is refused', async () => {
+    assert.equal(
+        await loadLicensed(
+            'CC BY 4.0',
+            'https://creativecommons.org/licenses/by/4.0/',
+            null,
+        ),
+        null,
+    );
+});
+
 test('a Wikidata identity linked to the artist can identify its Commons image', async () => {
     const commons = providerResponses('Photographer');
     mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
@@ -197,65 +308,238 @@ test('a Wikidata identity linked to the artist can identify its Commons image', 
     }
 });
 
-test('a permitted image survives provider failure and database reopening', async () => {
-    const directory = join(process.cwd(), 'tests');
-    const path = join(directory, 'discfolio.sqlite');
-    assert.equal(existsSync(path), false, 'test database path must be unused');
-    const previous = process.env.DISCFOLIO_CONFIG_DIR;
-    process.env.DISCFOLIO_CONFIG_DIR = directory;
-    const database = new DatabaseSync(path);
-    database.exec(
-        'create table cached_artist_images (artist_id text primary key, content_type text not null, data text not null, credit text not null, license text not null, license_url text not null, source_url text not null)',
-    );
-    database.close();
+/** Creates the app's database in a configuration directory. */
+async function createDatabase(directory: string) {
+    const orm = await MikroORM.init(createDatabaseConfig(directory));
     try {
-        mock.method(globalThis, 'fetch', providerResponses('Photographer'));
-        const first = await getArtistImage(artistId);
-        assert.equal(first?.credit, 'Photographer');
+        await orm.migrator.up();
+    } finally {
+        await orm.close();
+    }
+}
+
+/** Loads an image once and reads it again while the providers fail. */
+async function loadThenReadOffline(provider: typeof fetch) {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    try {
+        await createDatabase(directory);
+        mock.method(globalThis, 'fetch', provider);
+        const loaded = await getArtistImage(artistId);
         mock.restoreAll();
         mock.method(globalThis, 'fetch', async () => {
             throw new Error('offline');
         });
-        assert.deepEqual(await getArtistImage(artistId), first);
+        return { loaded, stored: await getArtistImage(artistId) };
     } finally {
         mock.restoreAll();
-        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
-        else process.env.DISCFOLIO_CONFIG_DIR = previous;
-        for (const suffix of ['', '-wal', '-shm'])
-            rmSync(path + suffix, { force: true });
+        restore();
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+test('a permitted image survives provider failure and database reopening', async () => {
+    const { loaded, stored } = await loadThenReadOffline(
+        providerResponses('Photographer'),
+    );
+    assert.equal(loaded?.credit, 'Photographer');
+    assert.deepEqual(stored, loaded);
+});
+
+test('a public-domain image without author or licence link is stored and read', async () => {
+    const { loaded, stored } = await loadThenReadOffline(
+        providerResponses(null, null, {}, 'Public domain'),
+    );
+    assert.equal(loaded?.credit, null);
+    assert.equal(loaded?.licenseUrl, null);
+    assert.deepEqual(stored, loaded);
+});
+
+/** Sets environment variables for one test and returns what restores them. */
+function setEnvironment(values: Record<string, string>) {
+    const previous = Object.keys(values).map(
+        (name) => [name, process.env[name]] as const,
+    );
+    Object.assign(process.env, values);
+    return () => {
+        for (const [name, value] of previous) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+    };
+}
+
+test('configured Wikidata and Commons services are asked instead of the public ones', async () => {
+    const restore = setEnvironment({
+        DISCFOLIO_WIKIDATA_URL: 'http://127.0.0.1:9/wikidata',
+        DISCFOLIO_COMMONS_URL: 'http://127.0.0.1:9/commons/',
+    });
+    let imageUrl = 'http://127.0.0.1:9/files/portrait.png';
+    const asked: string[] = [];
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+        const url = new URL(String(input));
+        asked.push(url.origin + url.pathname);
+        if (url.hostname === 'musicbrainz.org')
+            return Response.json({
+                id: artistId,
+                relations: [
+                    {
+                        type: 'wikidata',
+                        'target-type': 'url',
+                        url: { resource: 'https://www.wikidata.org/wiki/Q42' },
+                    },
+                ],
+            });
+        const statement = (value: string) => ({
+            rank: 'normal',
+            mainsnak: {
+                snaktype: 'value',
+                datavalue: { type: 'string', value },
+            },
+        });
+        if (url.pathname === '/wikidata/w/api.php')
+            return Response.json({
+                entities: {
+                    Q42: {
+                        id: 'Q42',
+                        claims: {
+                            P434: [statement(artistId)],
+                            P18: [statement('Portrait.png')],
+                        },
+                    },
+                },
+            });
+        if (url.pathname === '/commons/w/api.php')
+            return Response.json({
+                query: {
+                    pages: [
+                        {
+                            title: 'File:Portrait.png',
+                            imageinfo: [
+                                {
+                                    url: imageUrl,
+                                    mime: 'image/png',
+                                    extmetadata: {
+                                        Artist: { value: 'Photographer' },
+                                        LicenseShortName: {
+                                            value: 'CC BY 4.0',
+                                        },
+                                        LicenseUrl: {
+                                            value: 'https://creativecommons.org/licenses/by/4.0/',
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            });
+        return new Response(pixel, {
+            headers: { 'Content-Type': 'image/png' },
+        });
+    });
+    try {
+        const image = await loadVerifiedArtistImage(artistId);
+        assert.equal(image?.data, pixel.toString('base64'));
+        assert.equal(
+            image?.sourceUrl,
+            'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        );
+        assert.deepEqual(asked.slice(1), [
+            'http://127.0.0.1:9/wikidata/w/api.php',
+            'http://127.0.0.1:9/commons/w/api.php',
+            'http://127.0.0.1:9/files/portrait.png',
+        ]);
+        // Only the configured service itself may name its image files.
+        for (const refused of [
+            'http://127.0.0.1:10/files/portrait.png',
+            'http://upload.wikimedia.org/portrait.png',
+            'http://user@127.0.0.1:9/files/portrait.png',
+        ]) {
+            imageUrl = refused;
+            assert.equal(await loadVerifiedArtistImage(artistId), null);
+        }
+    } finally {
+        mock.restoreAll();
+        restore();
     }
 });
 
-test('the demo serves its downloaded Artist image in the form the Artist page accepts', async () => {
-    const { downloadDemoArtwork, artworkResponse } = (await import(
-        new URL('../scripts/demo-artwork.mjs', import.meta.url).href
-    )) as typeof import('../scripts/demo-artwork.mjs');
-    const { verifiedArtistImageSchema } =
-        await import('@/catalog/artist-image-schema');
+test('an image file outside Wikimedia is refused when no Commons service is configured', async () => {
+    const provider = providerResponses('Photographer');
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+        const response = await provider(input);
+        if (new URL(String(input)).hostname !== 'commons.wikimedia.org')
+            return response;
+        const body = await response.text();
+        return new Response(
+            body.replace(
+                'https://upload.wikimedia.org/',
+                'http://127.0.0.1:9/',
+            ),
+        );
+    });
+    try {
+        assert.equal(await loadVerifiedArtistImage(artistId), null);
+    } finally {
+        mock.restoreAll();
+    }
+});
+
+test('demo mode loads its downloaded Artist image through the mock services', async () => {
+    const { artistImageResponse, artistRelations, downloadDemoArtwork } =
+        (await import(
+            new URL('../scripts/demo-artwork.mjs', import.meta.url).href
+        )) as typeof import('../scripts/demo-artwork.mjs');
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-demo-image-'));
     const artwork = join(directory, 'artwork');
-    const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
-    database.exec(
-        'create table cached_artist_images (artist_id text primary key, content_type text not null, data text not null, credit text not null, license text not null, license_url text not null, source_url text not null)',
-    );
-    database.close();
+    await createDatabase(directory);
     const portrait = {
         contentType: 'image/png',
         data: pixel.toString('base64'),
-        credit: 'Photographer',
+        credit: 'A & B <studio>',
         license: 'CC BY 2.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
-        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Portrait.png',
+        sourceUrl:
+            'https://commons.wikimedia.org/wiki/File:Portr%C3%A4t%201.png',
     };
-    const previous = {
-        config: process.env.DISCFOLIO_CONFIG_DIR,
-        demo: process.env.DISCFOLIO_DEMO_MODE,
-        artwork: process.env.DISCFOLIO_ARTWORK_URL,
-    };
-    process.env.DISCFOLIO_CONFIG_DIR = directory;
-    process.env.DISCFOLIO_DEMO_MODE = '1';
-    process.env.DISCFOLIO_ARTWORK_URL = 'http://127.0.0.1:9/artwork/';
+    const otherId = '00000001-0000-4000-8000-000000000002';
+    const server = createServer((request, response) => {
+        const url = new URL(
+            request.url ?? '/',
+            `http://${request.headers.host}`,
+        );
+        const id = /^\/ws\/2\/artist\/(.+)$/u.exec(url.pathname)?.[1];
+        const served = id
+            ? {
+                  status: 200,
+                  contentType: 'application/json',
+                  body: JSON.stringify({
+                      id,
+                      relations: artistRelations(artwork, id),
+                  }),
+              }
+            : (artistImageResponse(artwork, url) ?? { status: 404 });
+        response.writeHead(served.status, {
+            ...(served.contentType && { 'Content-Type': served.contentType }),
+        });
+        response.end(served.body);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const base = `http://127.0.0.1:${address.port}`;
+    const restore = setEnvironment({
+        DISCFOLIO_CONFIG_DIR: directory,
+        DISCFOLIO_DEMO_MODE: '1',
+        DISCFOLIO_MUSICBRAINZ_URL: `${base}/ws/2/`,
+        DISCFOLIO_WIKIDATA_URL: `${base}/wikidata/`,
+        DISCFOLIO_COMMONS_URL: `${base}/commons/`,
+        DISCFOLIO_ARTWORK_URL: `${base}/artwork/`,
+    });
     try {
+        assert.equal(await getArtistImage(artistId), null);
         await downloadDemoArtwork({
             dir: artwork,
             items: [{ kind: 'artist', id: artistId }],
@@ -264,35 +548,12 @@ test('the demo serves its downloaded Artist image in the form the Artist page ac
             },
             loadArtistImage: async () => portrait,
         });
-        mock.method(globalThis, 'fetch', async (input: string | URL) => {
-            const url = new URL(String(input));
-            const served = artworkResponse(
-                artwork,
-                url.pathname.slice('/artwork/'.length),
-            );
-            return new Response(
-                served.body ? new Uint8Array(served.body) : null,
-                {
-                    status: served.status,
-                    headers: served.contentType
-                        ? { 'content-type': served.contentType }
-                        : {},
-                },
-            );
-        });
-        const image = await getArtistImage(artistId);
-        assert.deepEqual(image, portrait);
-        assert.equal(verifiedArtistImageSchema.safeParse(image).success, true);
+        assert.deepEqual(await getArtistImage(artistId), portrait);
+        assert.equal(await getArtistImage(otherId), null);
     } finally {
-        mock.restoreAll();
-        for (const [name, value] of [
-            ['DISCFOLIO_CONFIG_DIR', previous.config],
-            ['DISCFOLIO_DEMO_MODE', previous.demo],
-            ['DISCFOLIO_ARTWORK_URL', previous.artwork],
-        ] as const) {
-            if (value === undefined) delete process.env[name];
-            else process.env[name] = value;
-        }
+        restore();
+        server.closeAllConnections();
+        server.close();
         rmSync(directory, { recursive: true, force: true });
     }
 });

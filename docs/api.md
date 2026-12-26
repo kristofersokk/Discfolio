@@ -24,3 +24,7 @@ Artist details and discography pages use `/api/artists/{id}` and
 `DISCFOLIO_MUSICBRAINZ_URL` can point to a controlled MusicBrainz-compatible API
 root instead of the public service. `DISCFOLIO_ARTWORK_URL` similarly
 overrides the Cover Art Archive root for saved-artwork requests.
+`DISCFOLIO_WIKIDATA_URL` and `DISCFOLIO_COMMONS_URL` override the roots of
+Wikidata and Wikimedia Commons, whose `w/api.php` below that root the Artist
+image loader asks. With `DISCFOLIO_COMMONS_URL` set, image files may also come
+from that origin.

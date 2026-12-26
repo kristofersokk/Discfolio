@@ -1,6 +1,6 @@
 # 32: Image caching follow-ups
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

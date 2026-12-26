@@ -37,9 +37,13 @@ export function ArtistPortrait({
                 }}
             />
             <figcaption>
-                {credit.credit} ·{' '}
+                {credit.credit !== null && <>{credit.credit} · </>}
                 <a href={credit.sourceUrl}>Wikimedia Commons</a> ·{' '}
-                <a href={credit.licenseUrl}>{credit.license}</a>
+                {credit.licenseUrl === null ? (
+                    credit.license
+                ) : (
+                    <a href={credit.licenseUrl}>{credit.license}</a>
+                )}
             </figcaption>
         </figure>
     );
