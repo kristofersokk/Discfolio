@@ -17,6 +17,7 @@
 - [01](./issues/01-scope-page-wide-skeleton-counts.md): browser tests leave Album artwork out of their Skeleton counts after a load ends.
 - [13](./issues/13-demo-page-test-locators-and-card-wording.md): the demo page test finds cards and descriptions by `data-slot` hooks.
 - [12](./issues/12-mock-search-escaped-parentheses.md): the mock Album search reads escaped parentheses in OR-groups and field values, and its test takes the queries from searchAlbums.
+- [14](./issues/14-lint-role-button-and-input-buttons.md): `discfolio/no-raw-buttons` also fails `role="button"` and submit or button inputs outside `src/components/`
 
 ## Issue order
 
@@ -35,6 +36,6 @@
 | [11: Cap demo artwork download size](./issues/11-cap-demo-artwork-download-size.md)                                                  | 10         | resolved        |
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | resolved        |
 | [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | resolved        |
-| [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | claimed         |
+| [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | resolved        |
 | [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | resolved        |
 | [16: Keep a leaving result card inside a narrower window](./issues/16-keep-a-leaving-card-inside-a-narrower-window.md)               | None       | needs-triage    |
