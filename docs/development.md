@@ -16,7 +16,7 @@ npx playwright install chromium
 ```
 
 `npm ci` also points Git's `core.hooksPath` at `.githooks/`, so that every
-commit runs the quick check; see
+commit and merge runs the quick check; see
 [Check levels](conventions/implementer.md#check-levels). It leaves a different
 `core.hooksPath` that you have set alone and says so.
 

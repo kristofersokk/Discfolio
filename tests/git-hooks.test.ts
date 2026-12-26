@@ -98,14 +98,18 @@ test('a missing git program is not an error', (t) => {
     );
 });
 
-// A repository with the committed hook and a stand-in quick check, which prints
+const hooks = ['pre-commit', 'pre-merge-commit'];
+
+// A repository with the committed hooks and a stand-in quick check, which prints
 // the Git variables it sees and fails while a file named `broken` is there.
-function withHook(t: TestContext) {
+function withHooks(t: TestContext) {
     const { repository, env, git } = scratch(t);
     mkdirSync(join(repository, '.githooks'));
-    const hook = join(repository, '.githooks', 'pre-commit');
-    copyFileSync(new URL('../.githooks/pre-commit', import.meta.url), hook);
-    chmodSync(hook, 0o755);
+    for (const name of hooks) {
+        const hook = join(repository, '.githooks', name);
+        copyFileSync(new URL(`../.githooks/${name}`, import.meta.url), hook);
+        chmodSync(hook, 0o755);
+    }
     writeFileSync(
         join(repository, 'package.json'),
         JSON.stringify({ scripts: { 'check:quick': 'node check.mjs' } }),
@@ -121,14 +125,18 @@ function withHook(t: TestContext) {
     setUpGitHooks(repository, { env });
     git(repository, 'config', 'user.name', 'Test');
     git(repository, 'config', 'user.email', 'test@example.invalid');
+    const attempt = (...args: string[]) => {
+        const result = spawnSync('git', args, {
+            cwd: repository,
+            env,
+            encoding: 'utf8',
+            windowsHide: true,
+        });
+        return { code: result.status, output: result.stdout + result.stderr };
+    };
     const commit = () => {
         git(repository, 'add', 'package.json', 'check.mjs');
-        const result = spawnSync(
-            'git',
-            ['commit', '--allow-empty', '-m', 'Try'],
-            { cwd: repository, env, encoding: 'utf8', windowsHide: true },
-        );
-        return { code: result.status, output: result.stdout + result.stderr };
+        return attempt('commit', '--allow-empty', '-m', 'Try');
     };
     const installed = () => {
         mkdirSync(join(repository, 'node_modules'));
@@ -137,18 +145,49 @@ function withHook(t: TestContext) {
             '{}',
         );
     };
-    return { repository, commit, installed };
+    return { repository, env, git, attempt, commit, installed };
+}
+
+// The same repository with two branches that merge without conflicts. The check
+// passes on each, and fails on the merge, which has both `left` and `right`.
+function withBranches(t: TestContext) {
+    const context = withHooks(t);
+    const { repository, git, attempt } = context;
+    writeFileSync(
+        join(repository, 'check.mjs'),
+        [
+            "import { existsSync } from 'node:fs';",
+            "console.log('GIT_INDEX_FILE=' + process.env.GIT_INDEX_FILE);",
+            "process.exit(existsSync('left') && existsSync('right') ? 1 : 0);",
+        ].join('\n'),
+    );
+    // Set up without the hooks, which the tests then try on the merge alone.
+    const commitFile = (name: string) => {
+        writeFileSync(join(repository, name), '');
+        git(repository, 'add', name);
+        git(repository, 'commit', '--quiet', '--no-verify', '-m', name);
+    };
+    commitFile('start');
+    git(repository, 'branch', 'other');
+    commitFile('left');
+    git(repository, 'switch', '--quiet', 'other');
+    commitFile('right');
+    git(repository, 'switch', '--quiet', '-');
+    const merge = () => attempt('merge', '--no-edit', 'other');
+    const parents = () =>
+        git(repository, 'log', '-1', '--format=%P').split(' ').length;
+    return { ...context, merge, parents };
 }
 
 test('a commit without installed dependencies is refused, naming npm ci', (t) => {
-    const { commit } = withHook(t);
+    const { commit } = withHooks(t);
     const { code, output } = commit();
     assert.notEqual(code, 0);
     assert.match(output, /npm ci/u);
 });
 
 test('a commit that fails the quick check is refused with its output', (t) => {
-    const { repository, commit, installed } = withHook(t);
+    const { repository, commit, installed } = withHooks(t);
     installed();
     writeFileSync(join(repository, 'broken'), '');
     const { code, output } = commit();
@@ -157,11 +196,60 @@ test('a commit that fails the quick check is refused with its output', (t) => {
 });
 
 test('the check runs without the variables Git sets for hooks', (t) => {
-    const { commit, installed } = withHook(t);
+    const { commit, installed } = withHooks(t);
     installed();
     const { code, output } = commit();
     assert.equal(code, 0, output);
     assert.match(output, /GIT_INDEX_FILE=undefined/u);
+});
+
+test('a merge without installed dependencies is refused, naming npm ci', (t) => {
+    const { merge, parents } = withBranches(t);
+    const { code, output } = merge();
+    assert.notEqual(code, 0);
+    assert.match(output, /npm ci/u);
+    assert.equal(parents(), 1);
+});
+
+test('a merge that fails the quick check is refused, and git commit finishes it once fixed', (t) => {
+    const { repository, git, attempt, installed, merge, parents } =
+        withBranches(t);
+    installed();
+    const refused = merge();
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.output, /GIT_INDEX_FILE=/u);
+    assert.equal(parents(), 1);
+
+    assert.notEqual(attempt('commit', '--no-edit').code, 0);
+    git(repository, 'rm', '--quiet', '--force', 'right');
+    const finished = attempt('commit', '--no-edit');
+    assert.equal(finished.code, 0, finished.output);
+    assert.equal(parents(), 2);
+});
+
+test('a merge that passes is made, its check without the variables Git sets', (t) => {
+    const { repository, git, installed, merge, parents } = withBranches(t);
+    installed();
+    git(repository, 'rm', '--quiet', 'left');
+    git(repository, 'commit', '--quiet', '--no-verify', '-m', 'Fix');
+    const { code, output } = merge();
+    assert.equal(code, 0, output);
+    assert.match(output, /GIT_INDEX_FILE=undefined/u);
+    assert.equal(parents(), 2);
+});
+
+// Git skips a hook that is not executable, except on Windows.
+test('the committed hooks are executable', () => {
+    const listed = execFileSync('git', ['ls-files', '--stage', '.githooks'], {
+        cwd: new URL('..', import.meta.url),
+        encoding: 'utf8',
+        windowsHide: true,
+    });
+    for (const name of hooks)
+        assert.match(
+            listed,
+            new RegExp(`^100755 .*\\t\\.githooks/${name}$`, 'mu'),
+        );
 });
 
 function runPrepare(directory: string, env: NodeJS.ProcessEnv) {

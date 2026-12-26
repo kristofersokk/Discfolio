@@ -45,13 +45,15 @@ The full level includes the quick one.
 | quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                                                                                           |
 | full  | `npm run check`       | quick, every test, `build`, `test:standalone`                       | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
-- Commits run the quick level: a Git pre-commit hook (`.githooks/pre-commit`)
-  runs `npm run check:quick` on the whole working tree, not only the staged
-  files, and refuses the commit when it fails, or when dependencies are not
-  installed. `npm ci` sets the hook up through `core.hooksPath`, which every
-  worktree shares; a checkout without the folder has no hook. Do not skip it
-  with `--no-verify`. Git does not run it for a merge commit without
-  conflicts, a rebase or a cherry-pick.
+- Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
+  and `.githooks/pre-merge-commit` for a merge without conflicts) run
+  `npm run check:quick` on the whole working tree, not only the staged files,
+  and refuse the commit when it fails, or when dependencies are not installed.
+  Rebases, cherry-picks and fast-forwards do not run it. `npm ci` sets the
+  hooks up through `core.hooksPath`, which every worktree shares; a checkout
+  without the folder has no hooks. Do not skip them with `--no-verify`.
+- A refused merge stays in progress: fix the problem, `git add` the fix and run
+  `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).
 - The full check may run in the foreground or the background; see
   [Always](always.md).

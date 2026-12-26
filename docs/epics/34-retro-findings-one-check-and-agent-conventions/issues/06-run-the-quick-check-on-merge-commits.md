@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A merge without conflicts whose result fails a fast check is refused with the check's output, although both branches pass alone; tried with real Git in the main folder's setup and in a worktree.
 - [ ] After a refused merge, fixing the problem and running `git commit` finishes the merge.
