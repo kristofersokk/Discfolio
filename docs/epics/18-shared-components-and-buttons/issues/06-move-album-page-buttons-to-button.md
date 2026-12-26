@@ -8,12 +8,12 @@
 
 **Status:** resolved
 
-- [ ] No raw button element or button class remains in the Album page's components.
-- [ ] No visual change beyond the chosen variants.
+- [x] No raw button element or button class remains in the Album page's components.
+- [ ] No visual change beyond the chosen variants. Not fully met: the Answer lists differences beyond the variants, and global CSS still restyles the ⋯ trigger, the heading toggle and the artwork Retry (epic review M5, in its design round).
 
 ## Answer
 
-Every raw button element and global `.button` / `.secondary-button` class in the Album page's components now uses the shared `Button`, and a source test (`tests/album-page-buttons.test.ts`) fails if one comes back. Browser tests already find these buttons by role and name and pass unchanged.
+Every raw button element and global `.button` / `.secondary-button` class in the Album page's components now uses the shared `Button`, and a source test (`tests/album-page-buttons.test.ts`) fails if one comes back. (The epic review folded that test into the 08 lint rule and deleted it.) Browser tests already find these buttons by role and name and pass unchanged.
 
 - **Retry, Retry artwork, Reload page** (page error, Release list, artwork errors, collection dialog): `outline`, as the old `secondary-button` looked.
 - **Close and Cancel** (metadata, Move and Rename dialogs): `outline`, through `Dialog.Close render={<Button />}`. The dialog submit buttons are plain `primary` buttons (`size='inherit'` and the `.button` class are gone).

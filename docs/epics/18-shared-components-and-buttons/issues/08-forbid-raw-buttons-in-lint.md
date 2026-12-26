@@ -8,8 +8,8 @@
 
 **Status:** resolved
 
-- [ ] The rule is tested against fixtures.
-- [ ] `npm run check` passes with the rule on.
+- [x] The rule is tested against fixtures.
+- [x] `npm run check` passes with the rule on.
 
 ## Answer
 
