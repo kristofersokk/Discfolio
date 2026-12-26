@@ -1039,7 +1039,7 @@ test(
                 .getByRole('alert')
                 .getByText('Artwork could not be loaded. Please retry.')
                 .waitFor();
-            assert.equal(await firstArtwork.getByText('No artwork').count(), 0);
+            assert.equal(await firstArtwork.getByRole('img', { name: 'Album cover missing' }).count(), 0);
             // While artwork is held, its frame is a busy Skeleton of the
             // final size; the picture then replaces it.
             await page.unroute('**/api/albums/*/artwork?*');
@@ -1076,7 +1076,7 @@ test(
                 route.fulfill({ status: 404 }),
             );
             await page.reload();
-            await firstArtwork.getByText('No artwork').waitFor();
+            await firstArtwork.getByRole('img', { name: 'Album cover missing' }).waitFor();
             await page
                 .getByRole('list', { name: 'Wishlist albums' })
                 .getByRole('link', { name: /Kid A/u })
@@ -2611,7 +2611,7 @@ test(
                     await page.waitForTimeout(1200);
                     assert.equal(requests.length, requestCount);
                     await page
-                        .getByText('No artwork', { exact: true })
+                        .getByRole('img', { name: 'Album cover missing' })
                         .first()
                         .waitFor();
                     await page.waitForFunction((albumId) => {

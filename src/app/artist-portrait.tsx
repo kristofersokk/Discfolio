@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MissingImage } from '@/components/atoms/missing-image';
 
 export type ArtistPortraitCredit = {
     credit: string;
@@ -19,9 +20,10 @@ export function ArtistPortrait({
     const [failed, setFailed] = useState(false);
     if (!image || failed)
         return (
-            <div className='artist-portrait-placeholder'>
-                No verified artist image available
-            </div>
+            <MissingImage
+                kind='artist'
+                className='artist-portrait-placeholder'
+            />
         );
     const { credit } = image;
     return (

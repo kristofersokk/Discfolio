@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/atoms/skeleton';
+import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 
@@ -110,13 +111,10 @@ export function ReleaseArtwork({
         );
     if (artwork.status === 'missing')
         return (
-            <div
+            <MissingImage
+                kind='release'
                 className='release-artwork-placeholder'
-                role='img'
-                aria-label='No exact Release artwork'
-            >
-                <span aria-hidden='true'>No exact cover</span>
-            </div>
+            />
         );
     if (artwork.status === 'failed')
         return (

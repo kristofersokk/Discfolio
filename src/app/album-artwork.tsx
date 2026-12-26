@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, ViewTransition } from 'react';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { Skeleton } from '@/components/atoms/skeleton';
+import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 
@@ -268,7 +269,7 @@ export function AlbumArtwork({
                     )}
                 </div>
             ) : missing ? (
-                <span aria-hidden='true'>No artwork</span>
+                <MissingImage kind='album' />
             ) : (
                 loading && <Skeleton className='album-art-skeleton' />
             )}

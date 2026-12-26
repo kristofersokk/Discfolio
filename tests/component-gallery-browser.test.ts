@@ -90,6 +90,20 @@ test(
                 .getByRole('heading', { level: 1, name: 'Component gallery' })
                 .waitFor();
 
+            // The missing-image placeholder, by role and name, per kind.
+            const missing = page.getByRole('region', { name: 'Missing image' });
+            for (const name of [
+                'Cover image missing',
+                'Album cover missing',
+                'Release cover missing',
+                'Artist image missing',
+            ])
+                assert.equal(
+                    await missing.getByRole('img', { name }).count(),
+                    4,
+                    name,
+                );
+
             const button = page.getByRole('region', { name: 'Button' });
             for (const name of [
                 'Variants',

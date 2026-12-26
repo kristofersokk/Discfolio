@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
+import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import { isGalleryAvailable } from './availability';
@@ -111,6 +112,22 @@ export default function GalleryPage() {
                     <Button href='/demo' variant='outline' disabled>
                         Disabled link
                     </Button>
+                </Group>
+            </Component>
+
+            <Component title='Missing image'>
+                <Group scope='missing-image' title='Kinds and sizes' row>
+                    {(['cover', 'album', 'release', 'artist'] as const).flatMap(
+                        (kind) =>
+                            [32, 80, 160, 240].map((size) => (
+                                <div
+                                    key={`${kind}-${size}`}
+                                    style={{ height: size, width: size }}
+                                >
+                                    <MissingImage kind={kind} />
+                                </div>
+                            )),
+                    )}
                 </Group>
             </Component>
 
