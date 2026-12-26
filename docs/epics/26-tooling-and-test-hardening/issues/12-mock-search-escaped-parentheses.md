@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A unit test of `searchPreviewReleaseGroups` uses the exact strings `searchAlbums` builds, including user parentheses and the `artist` and `album` fields.
