@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
 
 register();
-const { Skeleton } = await import('@/components/ui/skeleton');
+const { Skeleton } = await import('@/components/atoms/skeleton');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
@@ -2516,7 +2516,7 @@ test(
                             (button) =>
                                 getComputedStyle(button).backgroundColor,
                         ),
-                        'rgb(232, 201, 134)',
+                        'rgb(245, 242, 232)',
                     );
                     await searchButton.focus();
                     assert.equal(

@@ -4,7 +4,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
+import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
     unknownEditionName,
@@ -26,9 +26,9 @@ import {
     formatFilterOptions,
     type FormatFilter,
 } from '@/app/format-selector';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
+import { Button } from '@/components/atoms/button';
+import { Skeleton } from '@/components/atoms/skeleton';
+import { Spinner } from '@/components/atoms/spinner';
 import {
     EditionCardSkeletons,
     ReleasePickerSkeleton,
@@ -176,6 +176,11 @@ export function EditionSelections({
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
     const [busy, setBusy] = useState(false);
+    // The list and Edition whose removal is running (`null`: the Album).
+    const [removing, setRemoving] = useState<{
+        list: List;
+        editionId: string | null;
+    } | null>(null);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [savedReleases, setSavedReleases] = useState<Record<List, string[]>>({
@@ -447,6 +452,7 @@ export function EditionSelections({
         )
             return;
         setBusy(true);
+        setRemoving({ list: next, editionId: edition?.editionId ?? null });
         setError('');
         try {
             const response = await fetch(
@@ -476,6 +482,7 @@ export function EditionSelections({
             setError(message);
         } finally {
             setBusy(false);
+            setRemoving(null);
         }
     }
 
@@ -487,6 +494,11 @@ export function EditionSelections({
     ) {
         const label = collectionListLabels[next];
         const target = edition === undefined ? 'Album' : edition.name;
+        const name = `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`;
+        // The hero shows "In Library" or "On Wishlist" when on, so its name
+        // starts with that label (Label in Name). The names say what a press
+        // does, so the actions are not toggles.
+        const onLabel = next === 'library' ? 'In Library' : 'On Wishlist';
         // A button that cannot work yet is not shown: a Skeleton keeps its place.
         if (loading && hero)
             return (
@@ -495,15 +507,16 @@ export function EditionSelections({
                 </span>
             );
         return (
-            <button
-                type='button'
-                className={`collection-icon-button${hero ? ' hero-collection-action' : ''}`}
-                aria-label={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
-                aria-pressed={active}
-                title={
-                    hero
-                        ? undefined
-                        : `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`
+            <CollectionAction
+                list={next}
+                on={active}
+                name={hero && active ? `${onLabel}: remove ${target}` : name}
+                iconOnly={!hero}
+                size={hero ? 'md' : 'sm'}
+                title={hero ? undefined : name}
+                pending={
+                    removing?.list === next &&
+                    removing.editionId === (edition?.editionId ?? null)
                 }
                 disabled={loading || busy || !!error}
                 onClick={() =>
@@ -511,18 +524,7 @@ export function EditionSelections({
                         ? void remove(next, edition)
                         : open(next, edition?.editionId)
                 }
-            >
-                {next === 'library' ? (
-                    <LibraryIcon className='collection-icon' filled={active} />
-                ) : (
-                    <WishlistIcon className='collection-icon' filled={active} />
-                )}
-                {hero && (
-                    <span className='collection-action-tooltip' aria-hidden>
-                        {active ? 'Remove from' : 'Add to'} {label}
-                    </span>
-                )}
-            </button>
+            />
         );
     }
 
@@ -1198,9 +1200,9 @@ export function EditionSelections({
             {!list && error && (
                 <div role='alert'>
                     <p>{error}</p>
-                    <button
+                    <Button
                         type='button'
-                        className='button secondary-button'
+                        variant='outline'
                         onClick={() => {
                             if (statusUnknown) {
                                 window.location.reload();
@@ -1212,7 +1214,7 @@ export function EditionSelections({
                         }}
                     >
                         {statusUnknown ? 'Reload page' : 'Retry'}
-                    </button>
+                    </Button>
                 </div>
             )}
             <Dialog.Root
@@ -1904,13 +1906,13 @@ export function EditionSelections({
                                 </p>
                             )}
                             {statusUnknown && (
-                                <button
+                                <Button
                                     type='button'
-                                    className='button secondary-button'
+                                    variant='outline'
                                     onClick={() => window.location.reload()}
                                 >
                                     Reload page
-                                </button>
+                                </Button>
                             )}
                             {busy && (
                                 <p className='sr-only' role='status'>
@@ -1920,21 +1922,19 @@ export function EditionSelections({
                             <div className='dialog-actions'>
                                 <Button
                                     type='submit'
-                                    className='button'
-                                    size='inherit'
                                     pending={busy}
                                     disabled={statusUnknown}
                                 >
                                     Save selections
                                 </Button>
-                                <button
+                                <Button
                                     type='button'
-                                    className='button secondary-button'
+                                    variant='outline'
                                     disabled={busy}
                                     onClick={close}
                                 >
                                     Close
-                                </button>
+                                </Button>
                             </div>
                         </form>
                     </Dialog.Popup>

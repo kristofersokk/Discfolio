@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { albumHref } from '@/app/album-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
@@ -380,7 +380,6 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 </div>
                 <div className='search-actions'>
                     <Button
-                        className='button h-auto text-base'
                         type='submit'
                         pending={
                             isRunning(artists, 'search') ||
@@ -391,9 +390,9 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         Search
                     </Button>
                     <Button
-                        className='button h-auto max-w-full min-w-0 whitespace-normal text-base'
                         type='button'
-                        variant='secondary'
+                        variant='outline'
+                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
                         pending={clearing}
                         disabled={
                             artists.status === 'loading' ||
@@ -438,8 +437,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 </p>
                 {hasQuery && (
                     <Button
-                        className='button secondary-button'
-                        size='inherit'
+                        variant='outline'
+                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
                         type='button'
                         pending={isRunning(artists, 'refresh')}
                         disabled={artists.status === 'loading'}
@@ -451,15 +450,15 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 {artists.status === 'error' &&
                     (artists.items.length === 0 ||
                         artists.failedOffset > 0) && (
-                        <button
-                            className='button secondary-button'
+                        <Button
+                            variant='outline'
                             type='button'
                             onClick={() =>
                                 void searchArtists(artists.failedOffset)
                             }
                         >
                             Retry artist search
-                        </button>
+                        </Button>
                     )}
                 {artists.items.length > 0 && (
                     <ul
@@ -503,8 +502,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 )}
                 {artists.nextOffset !== null && artists.status !== 'error' && (
                     <Button
-                        className='button secondary-button'
-                        size='inherit'
+                        variant='outline'
+                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
                         type='button'
                         pending={isRunning(artists, 'more')}
                         disabled={artists.status === 'loading'}
@@ -541,8 +540,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 </p>
                 {hasQuery && (
                     <Button
-                        className='button secondary-button'
-                        size='inherit'
+                        variant='outline'
+                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
                         type='button'
                         pending={isRunning(albums, 'refresh')}
                         disabled={albums.status === 'loading'}
@@ -553,15 +552,15 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 )}
                 {albums.status === 'error' &&
                     (albums.items.length === 0 || albums.failedOffset > 0) && (
-                        <button
-                            className='button secondary-button'
+                        <Button
+                            variant='outline'
                             type='button'
                             onClick={() =>
                                 void searchAlbums(albums.failedOffset)
                             }
                         >
                             Retry album search
-                        </button>
+                        </Button>
                     )}
                 {albums.items.length > 0 && (
                     <ul
@@ -620,8 +619,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 )}
                 {albums.nextOffset !== null && albums.status !== 'error' && (
                     <Button
-                        className='button secondary-button'
-                        size='inherit'
+                        variant='outline'
+                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
                         type='button'
                         pending={isRunning(albums, 'more')}
                         disabled={albums.status === 'loading'}

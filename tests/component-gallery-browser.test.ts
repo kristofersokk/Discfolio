@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { chromium } from 'playwright';
+
+async function freePort() {
+    const server = createServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+    );
+    return address.port;
+}
+
+async function waitFor(base: string, path: string, child: ChildProcess) {
+    const deadline = Date.now() + 240_000;
+    while (true) {
+        if (child.exitCode !== null) throw new Error('Server exited early.');
+        const status = await fetch(`${base}${path}`).then(
+            (response) => response.status,
+            () => 0,
+        );
+        if (status > 0 && status !== 502) return status;
+        if (Date.now() > deadline) throw new Error('Server did not start.');
+        await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+}
+
+async function stop(child: ChildProcess) {
+    if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGTERM');
+    await once(child, 'exit').catch(() => undefined);
+}
+
+const variants = [
+    'primary',
+    'secondary',
+    'tertiary',
+    'outline',
+    'ghost',
+    'destructive',
+    'link',
+];
+
+test(
+    'the component gallery shows every Button variant, size, icon layout and state in demo mode',
+    { timeout: 180_000 },
+    async () => {
+        const port = await freePort();
+        const base = `http://127.0.0.1:${port}`;
+        const child = spawn(process.execPath, ['scripts/demo-mode.mjs'], {
+            windowsHide: true,
+            cwd: process.cwd(),
+            env: {
+                ...process.env,
+                PORT: String(port),
+                NEXT_TELEMETRY_DISABLED: '1',
+                DISCFOLIO_NEXT_DIST_DIR: '.next-gallery',
+                DISCFOLIO_DEMO_ARTWORK_DIR: join(
+                    tmpdir(),
+                    'discfolio-no-demo-artwork',
+                ),
+                DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
+            },
+            stdio: 'ignore',
+        });
+        let browser;
+        try {
+            await waitFor(base, '/demo', child);
+            browser = await chromium.launch();
+            const page = await browser.newPage();
+            await page.route('**/*', (route) =>
+                new URL(route.request().url()).origin === base
+                    ? route.continue()
+                    : route.abort(),
+            );
+
+            // The demo page links to the gallery.
+            await page.goto(`${base}/demo`);
+            await page.getByRole('link', { name: 'Component gallery' }).click();
+            await page.waitForURL(`${base}/gallery`);
+            await page
+                .getByRole('heading', { level: 1, name: 'Component gallery' })
+                .waitFor();
+
+            const button = page.getByRole('region', { name: 'Button' });
+            for (const name of [
+                'Variants',
+                'Sizes',
+                'Icon layouts',
+                'Icon only',
+                'Pending',
+                'Disabled',
+                'As a link',
+            ]) {
+                await button.getByRole('heading', { level: 3, name }).waitFor();
+            }
+
+            // One row per variant in each section, named by the variant.
+            for (const section of ['Variants', 'Disabled', 'Pending']) {
+                const rows = button.getByRole('region', { name: section });
+                for (const variant of variants)
+                    assert.equal(
+                        await rows
+                            .getByRole('button', { name: variant, exact: true })
+                            .count(),
+                        1,
+                        `${section} ${variant}`,
+                    );
+            }
+            const disabled = button.getByRole('region', { name: 'Disabled' });
+            assert.equal(
+                await disabled.getByRole('button', { disabled: true }).count(),
+                variants.length,
+            );
+            assert.equal(
+                await button
+                    .getByRole('region', { name: 'Pending' })
+                    .locator('[data-pending]')
+                    .count(),
+                variants.length,
+            );
+            const sizes = button.getByRole('region', { name: 'Sizes' });
+            for (const size of ['sm', 'md', 'lg', 'inherit'])
+                assert.equal(
+                    await sizes
+                        .getByRole('button', {
+                            name: new RegExp(` ${size}$`, 'u'),
+                        })
+                        .count(),
+                    variants.length,
+                    size,
+                );
+            const iconOnly = button.getByRole('region', { name: 'Icon only' });
+            for (const size of ['icon-sm', 'icon', 'icon-lg'])
+                assert.equal(
+                    await iconOnly
+                        .getByRole('button', {
+                            name: `${size} outline`,
+                            exact: true,
+                        })
+                        .count(),
+                    1,
+                    size,
+                );
+            const layouts = button.getByRole('region', {
+                name: 'Icon layouts',
+            });
+            for (const name of ['Leading icon', 'Trailing icon', 'Both icons'])
+                await layouts.getByRole('button', { name }).waitFor();
+            const links = button.getByRole('region', { name: 'As a link' });
+            await links
+                .getByRole('link', { name: 'Link to the demo' })
+                .waitFor();
+            assert.equal(await links.getByRole('link').count(), 3);
+            // The disabled link is still a link, announced as disabled.
+            assert.equal(
+                await links
+                    .getByRole('link', { name: 'Disabled link' })
+                    .getAttribute('aria-disabled'),
+                'true',
+            );
+
+            // The Collection action molecule in every state, labelled and
+            // icon-only.
+            const actions = page.getByRole('region', {
+                name: 'Collection action',
+            });
+            for (const layout of ['labelled', 'icon only']) {
+                const group = actions.getByRole('region', {
+                    name: `States, ${layout}`,
+                });
+                for (const [state, list] of [
+                    ['Not owned', 'library'],
+                    ['Owned', 'library'],
+                    ['Not wished', 'wishlist'],
+                    ['Wished', 'wishlist'],
+                    ['Pending', 'library'],
+                    ['Disabled', 'wishlist'],
+                ])
+                    await group
+                        .getByRole('button', {
+                            name: `${state} ${list} ${layout}`,
+                            exact: true,
+                        })
+                        .waitFor();
+                assert.equal(
+                    await group.getByRole('button', { disabled: true }).count(),
+                    // Pending and Disabled, at two sizes each.
+                    4,
+                    layout,
+                );
+            }
+        } finally {
+            await browser?.close();
+            await stop(child);
+        }
+    },
+);
+
+test(
+    'the component gallery is not found in a production build',
+    { timeout: 540_000 },
+    async () => {
+        const env = {
+            ...process.env,
+            NEXT_TELEMETRY_DISABLED: '1',
+            DISCFOLIO_NEXT_DIST_DIR: '.next-prod',
+            NODE_ENV: 'production' as const,
+        };
+        const build = spawn(
+            process.execPath,
+            ['node_modules/next/dist/bin/next', 'build', '--webpack'],
+            { windowsHide: true, cwd: process.cwd(), env, stdio: 'pipe' },
+        );
+        let logs = '';
+        build.stdout.on('data', (data: Buffer) => (logs += data.toString()));
+        build.stderr.on('data', (data: Buffer) => (logs += data.toString()));
+        const [code] = await once(build, 'exit');
+        assert.equal(code, 0, logs);
+
+        const port = await freePort();
+        const base = `http://127.0.0.1:${port}`;
+        const child = spawn(
+            process.execPath,
+            [
+                'node_modules/next/dist/bin/next',
+                'start',
+                '--port',
+                String(port),
+                '--hostname',
+                '127.0.0.1',
+            ],
+            { windowsHide: true, cwd: process.cwd(), env, stdio: 'ignore' },
+        );
+        try {
+            assert.equal(await waitFor(base, '/gallery', child), 404);
+        } finally {
+            await stop(child);
+        }
+    },
+);

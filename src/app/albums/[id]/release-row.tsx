@@ -13,7 +13,6 @@ import {
 import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseCollectionButtons,
-    ReleaseCollectionMarks,
     ReleaseCollectionMenuItems,
 } from './release-collection-actions';
 import { useReleaseCollection } from './release-collection-context';
@@ -94,7 +93,6 @@ export function ReleaseRow({
             <div className='release-row-content'>
                 <div className='release-row-heading'>
                     <h4>{release.title}</h4>
-                    <ReleaseCollectionMarks release={release} />
                     <ReleaseCollectionButtons release={release} />
                     <CatalogSourceMenu
                         triggerRef={menuTriggerRef}

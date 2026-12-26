@@ -361,13 +361,13 @@ These conventions apply when the planned integration is implemented.
 ## Theme and components
 
 - Use the semantic color utilities defined in `src/app/theme.css`, such as
-  `bg-background`, `bg-surface`, `bg-muted`, `text-foreground`,
-  `text-muted-foreground`, `text-brand`, and `border-border`.
+  `bg-background`, `bg-surface`, `text-foreground`,
+  `text-muted-foreground`, `text-tertiary`, and `border-border`.
 - When creating or reworking UI, first consider existing shared components and
   the available Base UI components. Prefer an appropriate, use-case-specific
   component over composing simpler UI parts when it fits the interaction.
 - Add UI components with `npx shadcn@latest add <component>`. Generated source
-  lives in `src/components/ui` and is maintained in this repository; review
+  lives in `src/components/atoms` and is maintained in this repository; review
   generated source and theme changes before accepting them.
 - Use the shared class-merging helper in `src/lib/utils.ts`.
 - Share components for visual consistency and testability, not only for less
@@ -382,6 +382,10 @@ These conventions apply when the planned integration is implemented.
       times, or twice across views; then it becomes shared.
     - Templates and the app frame, such as the sidebar, are shared by nature.
     - Things that only look alike but mean different things stay separate.
+- Shared components live in `src/components/atoms`, `molecules`, `organisms`
+  and `templates`; shadcn generates into `atoms`. Import them with the `@/`
+  alias. Nothing else moves up front: a component moves in when it becomes
+  shared.
 - Show shared components in a dev-only gallery page rather than Storybook.
   Revisit Storybook when there are more than about 30 shared components or
   when visual regression tests are wanted.

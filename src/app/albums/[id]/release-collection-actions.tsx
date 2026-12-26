@@ -2,8 +2,7 @@
 
 import { Menu } from '@base-ui/react/menu';
 import { useId } from 'react';
-import { Button } from '@/components/ui/button';
-import { LibraryIcon, WishlistIcon } from '@/app/collection-icons';
+import { CollectionAction } from '@/components/molecules/collection-action';
 import { usePhoneLayout } from '@/app/phone-layout';
 import { collectionListLabels } from '@/library/release-collection';
 import {
@@ -17,14 +16,15 @@ const lists = ['library', 'wishlist'] as const;
 const ownedWishReason = 'Already in your Library';
 
 /**
- * A Release row's Library and Wishlist buttons, on for the lists that hold
- * the exact Release. An off button adds the Release; an on button opens the
+ * A Release row's Library and Wishlist actions, on for the lists that hold the
+ * exact Release. An off action adds the Release; an on action opens the
  * collection dialog, where removing it is a deliberate step, so neither is a
  * toggle and each is named for what it does. An owned Release cannot be
- * wished for. Hidden on phones, where the Release menu has these actions.
+ * wished for. Labelled on wider screens, icon-only on phones.
  */
 export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
     const collection = useReleaseCollection();
+    const phone = usePhoneLayout();
     const state = collection.state(release.id);
     const reasonId = useId();
     return (
@@ -37,15 +37,15 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                     collection.pending?.list === list &&
                     collection.pending.releaseId === release.id;
                 return (
-                    <Button
+                    <CollectionAction
                         key={list}
-                        variant='secondary'
+                        list={list}
+                        on={on}
                         size='sm'
-                        className={`release-collection-button release-collection-${list}`}
-                        data-on={on ? 'true' : undefined}
-                        aria-label={
+                        iconOnly={phone}
+                        name={
                             on
-                                ? `In ${label}: edit collection…`
+                                ? `${list === 'library' ? 'In' : 'On'} ${label}: edit collection…`
                                 : `Add to ${label}`
                         }
                         aria-haspopup={on ? 'dialog' : undefined}
@@ -67,16 +67,7 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                                   )
                                 : collection.add(list, release)
                         }
-                    >
-                        {list === 'library' ? (
-                            <LibraryIcon filled={on} />
-                        ) : (
-                            <WishlistIcon filled={on} />
-                        )}
-                        <span className='release-collection-label'>
-                            {label}
-                        </span>
-                    </Button>
+                    />
                 );
             })}
             {!state.canWish && (
@@ -89,34 +80,10 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
 }
 
 /**
- * Display-only marks beside a Release's title on phones, for the lists that
- * hold it, each with its text for screen readers.
- */
-export function ReleaseCollectionMarks({ release }: { release: RowRelease }) {
-    const state = useReleaseCollection().state(release.id);
-    if (!state.library && !state.wishlist) return null;
-    return (
-        <span className='release-collection-marks'>
-            {state.library && (
-                <span className='release-collection-mark release-collection-library'>
-                    <LibraryIcon filled />
-                    <span className='sr-only'>In Library</span>
-                </span>
-            )}
-            {state.wishlist && (
-                <span className='release-collection-mark release-collection-wishlist'>
-                    <WishlistIcon filled />
-                    <span className='sr-only'>In Wishlist</span>
-                </span>
-            )}
-        </span>
-    );
-}
-
-/**
  * The Release menu's Add and Remove items for the Library and Wishlist, on
- * phones only, where the row has no buttons for them. An owned Release
- * cannot be wished for, and its item says why.
+ * phones only. Phone rows also have icon-only Library and Wishlist buttons,
+ * so these repeat them with words (18/05 keeps both; see 18/13). An owned
+ * Release cannot be wished for, and its item says why.
  */
 export function ReleaseCollectionMenuItems({
     release,

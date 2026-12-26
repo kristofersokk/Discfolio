@@ -2,6 +2,8 @@
 .next
 .next-demo
 .next-test
+.next-gallery
+.next-prod
 .scratch
 .data
 node_modules

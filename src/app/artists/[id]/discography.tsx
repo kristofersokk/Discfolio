@@ -30,7 +30,7 @@ import {
     LoadingStatusText,
     SavedStatusSkeleton,
 } from '@/app/browse-card-skeleton';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/atoms/button';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
@@ -527,9 +527,9 @@ export function ArtistDiscography({ id }: { id: string }) {
 
     return (
         <section ref={sectionRef} className='browse-page artist-discography'>
-            <Link className='back-link' href='/search'>
+            <Button variant='outline' href='/search' className='mb-4'>
                 Back to search
-            </Link>
+            </Button>
             {(data.artist?.name || savedArtistName) && (
                 <ArtistImage
                     id={id}
@@ -650,8 +650,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                 </label>
                 <Button
                     type='button'
-                    className='button secondary-button'
-                    size='inherit'
+                    variant='outline'
+                    className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2 justify-self-start'
                     pending={refreshing}
                     onClick={refreshDiscography}
                 >
@@ -661,25 +661,25 @@ export function ArtistDiscography({ id }: { id: string }) {
             {error && (
                 <div role='alert'>
                     <p>{error}</p>
-                    <button
+                    <Button
                         type='button'
-                        className='button secondary-button'
+                        variant='outline'
                         onClick={() => setAttempt((value) => value + 1)}
                     >
                         Retry
-                    </button>
+                    </Button>
                 </div>
             )}
             {eligibilityError && (
                 <div role='alert'>
                     <p>{eligibilityError}</p>
-                    <button
+                    <Button
                         type='button'
-                        className='button secondary-button'
+                        variant='outline'
                         onClick={() => setAttempt((value) => value + 1)}
                     >
                         Retry eligibility
-                    </button>
+                    </Button>
                 </div>
             )}
             <p className='sr-only' aria-live='polite'>
@@ -693,13 +693,13 @@ export function ArtistDiscography({ id }: { id: string }) {
                 <div role='alert'>
                     {library.error && <p>{library.error}</p>}
                     {wishlist.error && <p>{wishlist.error}</p>}
-                    <button
+                    <Button
                         type='button'
-                        className='button secondary-button'
+                        variant='outline'
                         onClick={() => setAttempt((value) => value + 1)}
                     >
                         Retry saved albums
-                    </button>
+                    </Button>
                 </div>
             )}
             {(visibleAlbums.length > 0 || loadingCatalog) && (

@@ -2,7 +2,8 @@
 
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
+import { Button } from '@/components/atoms/button';
 
 type ArtworkState =
     | { status: 'loading' }
@@ -80,8 +81,8 @@ export function ReleaseArtwork({
                 aria-label={`${title} Release artwork`}
             >
                 <span role='status'>Artwork could not be loaded.</span>
-                <button
-                    className='button secondary-button'
+                <Button
+                    variant='outline'
                     type='button'
                     onClick={() => {
                         setArtwork({ status: 'loading' });
@@ -89,7 +90,7 @@ export function ReleaseArtwork({
                     }}
                 >
                     Retry artwork
-                </button>
+                </Button>
             </div>
         );
     return (

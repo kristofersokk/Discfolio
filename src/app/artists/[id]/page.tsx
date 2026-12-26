@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Button } from '@/components/atoms/button';
 import { ViewTransition } from 'react';
 import { albumIdSchema } from '@/catalog/schemas';
 import { ArtistDiscography } from './discography';
@@ -14,7 +14,9 @@ export default async function ArtistPage({
         return (
             <section>
                 <h1>Invalid artist ID</h1>
-                <Link href='/search'>Back to search</Link>
+                <Button variant='outline' href='/search'>
+                    Back to search
+                </Button>
             </section>
         );
     return (

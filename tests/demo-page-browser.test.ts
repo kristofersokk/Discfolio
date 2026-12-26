@@ -68,7 +68,11 @@ test(
             const sections = page.getByRole('region');
             assert.deepEqual(
                 await sections.getByRole('heading').allTextContents(),
-                ['Collection views', 'Search and artist views'],
+                [
+                    'Collection views',
+                    'Search and artist views',
+                    'Developer tools',
+                ],
             );
             const cards = page.locator('main li:has(a)');
             const hrefs = await cards
@@ -76,9 +80,10 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 9);
+            assert.equal(hrefs.length, 10);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
+            assert.ok(hrefs.includes('/gallery'));
             assert.ok(hrefs.includes('/search?q=RAYE'));
             assert.ok(hrefs.includes('/search?q=Tom%20Misch'));
             assert.equal(

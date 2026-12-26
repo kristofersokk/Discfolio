@@ -33,7 +33,9 @@ function listButton(
     on: boolean,
 ) {
     return releaseRow(page, date).getByRole('button', {
-        name: on ? `In ${list}: edit collection…` : `Add to ${list}`,
+        name: on
+            ? `${list === 'Library' ? 'In' : 'On'} ${list}: edit collection…`
+            : `Add to ${list}`,
         exact: true,
     });
 }
@@ -151,9 +153,9 @@ test(
                 if (route.request().method() === 'PATCH') await held;
                 await route.continue();
             });
-            const add = releaseRow(page, otherDate).locator(
-                'button.release-collection-library',
-            );
+            const add = releaseRow(page, otherDate).getByRole('button', {
+                name: /Library/u,
+            });
             await add.click();
             await add.locator('[data-slot="spinner"]').waitFor();
             assert.equal(await add.isDisabled(), true);
@@ -179,7 +181,7 @@ test(
             await dialog.waitFor({ state: 'hidden' });
             await expectPressed(page, ownedDate, 'Library', true);
             await page.waitForFunction(
-                () => document.activeElement?.textContent === 'Library',
+                () => document.activeElement?.textContent === 'In Library',
             );
 
             // Moving a Release keeps its membership in its new Edition.
@@ -209,25 +211,30 @@ test(
                 .waitFor();
             await expectPressed(page, otherDate, 'Library', true);
 
-            // Phones: no buttons, display-only marks and menu items instead.
+            // Phones: icon-only buttons beside the menu, and the menu's items.
             await page.setViewportSize({ width: 390, height: 844 });
-            await owned.waitFor({ state: 'hidden' });
+            await page.waitForFunction(
+                () => document.documentElement.clientWidth <= 390,
+            );
             const ownedRow = releaseRow(page, ownedDate);
             const wantedRow = releaseRow(page, wantedDate);
-            await ownedRow
-                .getByText('In Library', { exact: true })
-                .waitFor({ state: 'attached' });
-            await wantedRow
-                .getByText('In Wishlist', { exact: true })
-                .waitFor({ state: 'attached' });
+            await listButton(page, ownedDate, 'Library', true).waitFor();
+            await listButton(page, wantedDate, 'Wishlist', true).waitFor();
+            // Icon-only: the name is there, the visible label is not, and each
+            // is a 32 px square.
+            for (const button of [
+                listButton(page, ownedDate, 'Library', true),
+                listButton(page, wantedDate, 'Wishlist', true),
+            ]) {
+                assert.equal((await button.innerText()).trim(), '');
+                const box = await button.boundingBox();
+                assert.ok(box);
+                assert.deepEqual([box.width, box.height], [32, 32]);
+            }
             assert.equal(
                 await ownedRow
-                    .getByText('In Wishlist', { exact: true })
+                    .getByRole('button', { name: /^On Wishlist/u })
                     .count(),
-                0,
-            );
-            assert.equal(
-                await ownedRow.getByRole('button', { name: /^In /u }).count(),
                 0,
             );
             const menuItems = async (row: typeof ownedRow) => {
@@ -249,9 +256,7 @@ test(
             await page
                 .getByRole('menuitem', { name: 'Remove from Wishlist' })
                 .click();
-            await wantedRow
-                .getByText('In Wishlist', { exact: true })
-                .waitFor({ state: 'detached' });
+            await listButton(page, wantedDate, 'Wishlist', false).waitFor();
 
             assert.deepEqual(await menuItems(ownedRow), [
                 'Remove from Library',
@@ -281,9 +286,7 @@ test(
             await dialog.waitFor();
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'hidden' });
-            await ownedRow
-                .getByText('In Library', { exact: true })
-                .waitFor({ state: 'attached' });
+            await listButton(page, ownedDate, 'Library', true).waitFor();
         }),
 );
 

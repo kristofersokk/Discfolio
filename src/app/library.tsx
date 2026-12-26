@@ -2,6 +2,7 @@
 
 import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
+import { Button } from '@/components/atoms/button';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -9,7 +10,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 import { albumHref } from './album-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {
@@ -98,8 +99,9 @@ export function Library({
         return (
             <div className='search-status' role='alert'>
                 <p>{error}</p>
-                <button
-                    className='button secondary-button mt-4'
+                <Button
+                    variant='outline'
+                    className='mt-4'
                     type='button'
                     onClick={() => {
                         requestCollectionCountRefresh();
@@ -107,7 +109,7 @@ export function Library({
                     }}
                 >
                     Retry
-                </button>
+                </Button>
             </div>
         );
     }
@@ -226,9 +228,9 @@ export function Library({
                                             ? 'Keep track of editions you would like to own.'
                                             : 'Keep track of the editions you own.'}
                                     </p>
-                                    <Link className='button' href='/search'>
+                                    <Button href='/search'>
                                         Search Artists and Albums
-                                    </Link>
+                                    </Button>
                                 </div>
                             ) : matchingAlbumCount === 0 ? (
                                 <div className='empty-state'>
@@ -236,8 +238,8 @@ export function Library({
                                     <p>
                                         Try a different Format or search term.
                                     </p>
-                                    <button
-                                        className='button secondary-button'
+                                    <Button
+                                        variant='outline'
                                         type='button'
                                         onClick={() => {
                                             updateBrowse({
@@ -248,7 +250,7 @@ export function Library({
                                         }}
                                     >
                                         Clear filters
-                                    </button>
+                                    </Button>
                                 </div>
                             ) : (
                                 <ul

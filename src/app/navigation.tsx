@@ -4,13 +4,13 @@ import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LibraryIcon, WishlistIcon } from './collection-icons';
+import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import {
     readLibrary,
     readLibraryResponse,
     readWishlist,
 } from './library-response';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/atoms/skeleton';
 
 const links = [
     { href: '/', label: 'Library', icon: 'library', list: 'library' },

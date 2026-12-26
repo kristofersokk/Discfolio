@@ -79,6 +79,14 @@ export default function DemoPage() {
                     description='Search results with Release placeholders for missing data.'
                 />
             </DemoSection>
+
+            <DemoSection title='Developer tools'>
+                <DemoCard
+                    href='/gallery'
+                    title='Component gallery'
+                    description='Every shared component in all its variants and states. Not available in production builds.'
+                />
+            </DemoSection>
         </section>
     );
 }
@@ -111,10 +119,10 @@ function DemoCard({
     description: string;
 }) {
     return (
-        <li className='relative rounded-xl border border-border bg-surface p-4 transition-colors focus-within:border-brand hover:border-brand'>
+        <li className='relative rounded-xl border border-border bg-surface p-4 transition-colors focus-within:border-tertiary hover:border-tertiary'>
             <Link
                 href={href}
-                className='font-semibold text-brand after:absolute after:inset-0 after:content-[""] hover:underline'
+                className='font-semibold text-tertiary after:absolute after:inset-0 after:content-[""] hover:underline'
             >
                 {title}
             </Link>

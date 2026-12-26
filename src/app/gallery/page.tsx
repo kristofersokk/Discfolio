@@ -1,0 +1,197 @@
+import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
+import { Button } from '@/components/atoms/button';
+import { CollectionAction } from '@/components/molecules/collection-action';
+import { isGalleryAvailable } from './availability';
+
+const variants = [
+    'primary',
+    'secondary',
+    'tertiary',
+    'outline',
+    'ghost',
+    'destructive',
+    'link',
+] as const;
+const sizes = ['sm', 'md', 'lg', 'inherit'] as const;
+const states = [
+    { state: 'Not owned', list: 'library', on: false },
+    { state: 'Owned', list: 'library', on: true },
+    { state: 'Not wished', list: 'wishlist', on: false },
+    { state: 'Wished', list: 'wishlist', on: true },
+    { state: 'Pending', list: 'library', on: false, pending: true },
+    { state: 'Disabled', list: 'wishlist', on: false, disabled: true },
+] as const;
+const iconSizes = ['icon-sm', 'icon', 'icon-lg'] as const;
+
+export default function GalleryPage() {
+    if (!isGalleryAvailable()) notFound();
+
+    return (
+        <section className='browse-page'>
+            <p className='eyebrow'>Developers only · not in production</p>
+            <h1>Component gallery</h1>
+            <p>
+                Every shared component in all its variants and states. Add a
+                section here when a component moves into the shared folders.
+            </p>
+
+            <Component title='Button'>
+                <Group scope='button' title='Variants' row>
+                    {variants.map((variant) => (
+                        <Button key={variant} variant={variant}>
+                            {variant}
+                        </Button>
+                    ))}
+                </Group>
+                <Group scope='button' title='Sizes'>
+                    {variants.map((variant) => (
+                        <Row key={variant}>
+                            {sizes.map((size) => (
+                                <Button
+                                    key={size}
+                                    variant={variant}
+                                    size={size}
+                                >
+                                    {`${variant} ${size}`}
+                                </Button>
+                            ))}
+                        </Row>
+                    ))}
+                </Group>
+                <Group scope='button' title='Icon layouts' row>
+                    <Button leadingIcon={<LibraryIcon />}>Leading icon</Button>
+                    <Button trailingIcon={<WishlistIcon />}>
+                        Trailing icon
+                    </Button>
+                    <Button
+                        variant='outline'
+                        leadingIcon={<LibraryIcon />}
+                        trailingIcon={<WishlistIcon />}
+                    >
+                        Both icons
+                    </Button>
+                </Group>
+                <Group scope='button' title='Icon only'>
+                    {variants.map((variant) => (
+                        <Row key={variant}>
+                            {iconSizes.map((size) => (
+                                <Button
+                                    key={size}
+                                    variant={variant}
+                                    size={size}
+                                    aria-label={`${size} ${variant}`}
+                                >
+                                    <LibraryIcon />
+                                </Button>
+                            ))}
+                        </Row>
+                    ))}
+                </Group>
+                <Group scope='button' title='Pending' row>
+                    {variants.map((variant) => (
+                        <Button key={variant} variant={variant} pending>
+                            {variant}
+                        </Button>
+                    ))}
+                </Group>
+                <Group scope='button' title='Disabled' row>
+                    {variants.map((variant) => (
+                        <Button key={variant} variant={variant} disabled>
+                            {variant}
+                        </Button>
+                    ))}
+                </Group>
+                <Group scope='button' title='As a link' row>
+                    <Button href='/demo'>Link to the demo</Button>
+                    <Button href='/demo' variant='link'>
+                        Link variant
+                    </Button>
+                    <Button href='/demo' variant='outline' disabled>
+                        Disabled link
+                    </Button>
+                </Group>
+            </Component>
+
+            <Component title='Collection action'>
+                {(['labelled', 'icon only'] as const).map((layout) => (
+                    <Group
+                        key={layout}
+                        scope='collection-action'
+                        title={`States, ${layout}`}
+                    >
+                        {states.map(({ state, list, ...props }) => (
+                            <Row key={state}>
+                                <span className='w-32 text-sm text-muted-foreground'>
+                                    {state}
+                                </span>
+                                <CollectionAction
+                                    list={list}
+                                    name={`${state} ${list} ${layout}`}
+                                    iconOnly={layout === 'icon only'}
+                                    size='sm'
+                                    {...props}
+                                />
+                                <CollectionAction
+                                    list={list}
+                                    name={`${state} ${list} ${layout} md`}
+                                    iconOnly={layout === 'icon only'}
+                                    {...props}
+                                />
+                            </Row>
+                        ))}
+                    </Group>
+                ))}
+            </Component>
+        </section>
+    );
+}
+
+function Component({
+    title,
+    children,
+}: {
+    title: string;
+    children: ReactNode;
+}) {
+    const id = `gallery-${title.toLowerCase().replaceAll(' ', '-')}`;
+    return (
+        <section aria-labelledby={id} className='mt-10'>
+            <h2 id={id} className='mb-4'>
+                {title}
+            </h2>
+            <div className='grid gap-6'>{children}</div>
+        </section>
+    );
+}
+
+function Group({
+    scope,
+    title,
+    row = false,
+    children,
+}: {
+    /** The component the group belongs to, for its heading's id. */
+    scope: string;
+    title: string;
+    /** Puts the children in one wrapping row. */
+    row?: boolean;
+    children: ReactNode;
+}) {
+    const id = `gallery-${scope}-${title.toLowerCase().replaceAll(' ', '-')}`;
+    return (
+        <section aria-labelledby={id}>
+            <h3 id={id} className='mb-2 text-sm text-muted-foreground'>
+                {title}
+            </h3>
+            <div className='grid gap-3'>
+                {row ? <Row>{children}</Row> : children}
+            </div>
+        </section>
+    );
+}
+
+function Row({ children }: { children: ReactNode }) {
+    return <div className='flex flex-wrap items-center gap-3'>{children}</div>;
+}

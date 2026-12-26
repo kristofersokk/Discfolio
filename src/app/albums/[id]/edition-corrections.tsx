@@ -18,7 +18,8 @@ import type { FormEvent, ReactNode } from 'react';
 import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useToasts } from '@/app/toasts';
-import { Button } from '@/components/ui/button';
+import { ErrorMark } from '@/components/atoms/error-mark';
+import { Button } from '@/components/atoms/button';
 import { editionFormatsText } from './edition-labels';
 
 type Corrections = {
@@ -304,21 +305,21 @@ function DialogFooter({
                 </p>
             )}
             {error && (
-                <p id={errorId} className='mt-2' role='alert'>
+                <p
+                    id={errorId}
+                    className='mt-2 flex items-center gap-2'
+                    role='alert'
+                >
+                    <ErrorMark />
                     {error}
                 </p>
             )}
             <div className='dialog-actions'>
-                <Button
-                    type='submit'
-                    className='button'
-                    size='inherit'
-                    pending={busy}
-                >
+                <Button type='submit' pending={busy}>
                     {submitLabel}
                 </Button>
                 <Dialog.Close
-                    className='button secondary-button'
+                    render={<Button variant='outline' />}
                     disabled={busy}
                 >
                     Cancel
@@ -337,7 +338,7 @@ const newEditionTarget: MoveTarget = { kind: 'new' };
 const radioRow =
     'flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5';
 const radioClass =
-    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-brand';
+    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-tertiary';
 
 /**
  * A dialog that picks the Edition a Release moves to. Its last option,
@@ -484,13 +485,13 @@ export function MoveReleaseDialog({
                                 {options.map(({ edition, value }) => (
                                     <label
                                         key={edition.id}
-                                        className={`${radioRow} has-[[data-checked]]:bg-brand/15`}
+                                        className={`${radioRow} has-[[data-checked]]:bg-tertiary/15`}
                                     >
                                         <Radio.Root
                                             value={value}
                                             className={radioClass}
                                         >
-                                            <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                                            <Radio.Indicator className='size-2.5 rounded-full bg-tertiary' />
                                         </Radio.Root>
                                         <span className='flex flex-col'>
                                             <span>
@@ -510,13 +511,13 @@ export function MoveReleaseDialog({
                                         </span>
                                     </label>
                                 ))}
-                                <div className='flex flex-col rounded-md has-[[data-checked]]:bg-brand/15'>
+                                <div className='flex flex-col rounded-md has-[[data-checked]]:bg-tertiary/15'>
                                     <label className={radioRow}>
                                         <Radio.Root
                                             value={newEditionTarget}
                                             className={radioClass}
                                         >
-                                            <Radio.Indicator className='size-2.5 rounded-full bg-brand' />
+                                            <Radio.Indicator className='size-2.5 rounded-full bg-tertiary' />
                                         </Radio.Root>
                                         <span className='flex flex-col'>
                                             <span>New Edition…</span>
@@ -534,26 +535,31 @@ export function MoveReleaseDialog({
                                             >
                                                 Name
                                             </label>
-                                            <input
-                                                ref={nameInput}
-                                                id={nameId}
-                                                aria-label='New Edition name'
-                                                className='dialog-text-input'
-                                                value={newName}
-                                                maxLength={100}
-                                                placeholder='Such as Japanese pressing'
-                                                aria-invalid={
-                                                    error ? true : undefined
-                                                }
-                                                aria-describedby={
-                                                    error ? errorId : undefined
-                                                }
-                                                onChange={(event) =>
-                                                    setNewName(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
+                                            <span className='dialog-input-field'>
+                                                <input
+                                                    ref={nameInput}
+                                                    id={nameId}
+                                                    aria-label='New Edition name'
+                                                    className='dialog-text-input'
+                                                    value={newName}
+                                                    maxLength={100}
+                                                    placeholder='Such as Japanese pressing'
+                                                    aria-invalid={
+                                                        error ? true : undefined
+                                                    }
+                                                    aria-describedby={
+                                                        error
+                                                            ? errorId
+                                                            : undefined
+                                                    }
+                                                    onChange={(event) =>
+                                                        setNewName(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                                {error && <ErrorMark />}
+                                            </span>
                                         </div>
                                     )}
                                 </div>
@@ -715,17 +721,20 @@ export function RenameEditionDialog({
                                 Edition name
                             </label>
                             <div className='dialog-group-body flex flex-col gap-1'>
-                                <input
-                                    id={inputId}
-                                    className='dialog-text-input'
-                                    value={name}
-                                    maxLength={100}
-                                    aria-invalid={error ? true : undefined}
-                                    aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
-                                    onChange={(event) =>
-                                        setName(event.target.value)
-                                    }
-                                />
+                                <span className='dialog-input-field'>
+                                    <input
+                                        id={inputId}
+                                        className='dialog-text-input'
+                                        value={name}
+                                        maxLength={100}
+                                        aria-invalid={error ? true : undefined}
+                                        aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
+                                        onChange={(event) =>
+                                            setName(event.target.value)
+                                        }
+                                    />
+                                    {error && <ErrorMark />}
+                                </span>
                                 <p id={hintId} className='muted m-0'>
                                     {edition.kind === 'collector'
                                         ? 'You made this Edition. '
