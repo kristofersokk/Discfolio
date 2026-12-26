@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The demo page test finds cards and descriptions only by `data-slot` or role.
 - [ ] 17/03's Answer says the cards are local to the page.
