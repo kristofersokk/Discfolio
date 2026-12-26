@@ -1,6 +1,6 @@
 # 30: Retro findings: claims on main, check hook and term placement
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
