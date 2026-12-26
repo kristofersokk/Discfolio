@@ -9,9 +9,9 @@
 
 ## Issue order
 
-| Ticket                                                                                                  | Blocked by | Status          |
-| ------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Design the sidebar and phone navigation](./issues/01-design-the-sidebar-and-phone-navigation.md)   | None       | resolved        |
-| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | resolved        |
-| [03: Build the phone navigation](./issues/03-build-the-phone-navigation.md)                             | 02         | ready-for-agent |
-| [04: Browse controls overlap at tablet widths](./issues/04-browse-controls-overlap-at-tablet-widths.md) | None       | needs-triage    |
+| Ticket                                                                                                  | Blocked by | Status       |
+| ------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Design the sidebar and phone navigation](./issues/01-design-the-sidebar-and-phone-navigation.md)   | None       | resolved     |
+| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | resolved     |
+| [03: Build the phone navigation](./issues/03-build-the-phone-navigation.md)                             | 02         | claimed      |
+| [04: Browse controls overlap at tablet widths](./issues/04-browse-controls-overlap-at-tablet-widths.md) | None       | needs-triage |

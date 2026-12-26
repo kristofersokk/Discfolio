@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A browser test navigates on a phone-sized viewport.
 - [ ] Screenshots at 390 wide are attached to the Answer.
