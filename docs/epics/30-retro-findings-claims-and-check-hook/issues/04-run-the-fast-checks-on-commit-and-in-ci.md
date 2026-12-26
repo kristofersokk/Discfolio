@@ -8,7 +8,7 @@
 
 **Status:** resolved
 
-- [x] A commit that breaks a fast check, such as a misnamed app test, is refused with the check's output; tried in the main folder and in a worktree.
+- [ ] A commit that breaks a fast check, such as a misnamed app test, is refused with the check's output; tried in the main folder and in a worktree.
 - [x] A commit in a checkout without `node_modules` is refused with a message naming `npm ci`.
 - [x] `npm ci` sets the hook up, and still succeeds where there is no Git repository.
 - [x] `.github/workflows/ci.yml` runs all the fast checks; a test fails when a check in `fastChecks` is missing from it.
@@ -28,6 +28,8 @@ CI now runs `status:check`, `windowshide:check` and `apptest:check`, and
 
 The hook was tried with real commits in a throwaway clone and in a worktree of
 that clone, from Git Bash and PowerShell, because the main folder stays on
-`main` and does not have the hook yet. The clone stood in for the main folder.
+`main` and does not have the hook yet. The first criterion stays open for its
+main-folder part: the coordinating agent tries the hook there when the epic is
+merged, and ticks it then.
 `npm ci` was also run with only the two package files, as the Dockerfile's
 dependency stage has them. The CI workflow has not run on GitHub yet.
