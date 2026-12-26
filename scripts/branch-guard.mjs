@@ -69,6 +69,8 @@ function locationTarget(words) {
     for (let i = 1; i < words.length; i++) {
         const word = words[i];
         if (/^-(path|literalpath)$/i.test(word)) return words[i + 1];
+        // cmd's `cd /d <folder>`; on its own, `/d` is a drive in Git Bash.
+        if (/^\/d$/i.test(word) && i + 1 < words.length) continue;
         if (!word.startsWith('-')) return word;
     }
     return undefined;
@@ -142,10 +144,16 @@ export function checkCommand(
     const dirs = new Map();
     const dirOf = (scope) =>
         scope ? (dirs.get(scope) ?? dirOf(scope.parent)) : cwd;
-    /** Whether a command of `text`, run in the scope `outer`, is blocked. */
-    const blocks = (text, shell, outer) => {
+    /**
+     * Whether a command of `text`, run in the scope `outer` and with the
+     * `GIT_DIR` `outerGitDir`, is blocked.
+     */
+    const blocks = (text, shell, outer, outerGitDir) => {
         for (const found of shellCommands(text, shell, outer)) {
-            const { words, folders } = withoutPrefixes(found.words, shell);
+            const { words, folders, variables } = withoutPrefixes(
+                found.words,
+                shell,
+            );
             if (!words.length) continue;
             let scope = found.scope;
             if (folders.length) {
@@ -154,10 +162,14 @@ export function checkCommand(
                 scope = { parent: scope };
                 dirs.set(scope, dir);
             }
+            const gitDir = variables.get('GIT_DIR') ?? outerGitDir;
             const nested = nestedCommand(words);
             if (nested) {
                 const inner = nested.sameShell ? scope : { parent: scope };
-                if (blocks(nested.text, nested.tool, inner)) return true;
+                if (nested.folder)
+                    dirs.set(inner, resolveDir(dirOf(scope), nested.folder));
+                if (blocks(nested.text, nested.tool, inner, gitDir))
+                    return true;
                 continue;
             }
             const dir = dirOf(scope);
@@ -176,7 +188,7 @@ export function checkCommand(
             }
             if (
                 changesBranch(words[i], words.slice(i + 1), target, pathTest) &&
-                main(target)
+                (main(target) || (gitDir && main(resolveDir(target, gitDir))))
             )
                 return true;
         }
