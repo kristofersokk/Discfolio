@@ -71,7 +71,7 @@ kept, so a long-running demo of another checkout keeps its folder.
 rounds and UI reviews:
 
 ```sh
-npm run shot -- --url /demo --selector "h2" --selector ".sidebar" \
+npm run shot -- --url /demo --selector "h1" --selector "h2" \
   --outline "h2" --widths 1280,390 --out .scratch/shots/demo
 ```
 

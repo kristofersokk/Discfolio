@@ -38,7 +38,7 @@ const variants = [
 ];
 
 test(
-    'the component gallery shows every Button variant, size, icon layout and state in demo mode',
+    'the component gallery shows every shared component in demo mode',
     { timeout: 180_000 },
     async () => {
         const port = await freePort();
@@ -178,6 +178,19 @@ test(
                 'true',
             );
 
+            // A tooltip opens on keyboard focus, on the side it is given. The
+            // Tab makes the browser take the focus for the keyboard's: the
+            // last input was the click that opened this page.
+            const tooltips = page.getByRole('region', { name: 'Tooltip' });
+            await page.keyboard.press('Tab');
+            for (const side of ['top', 'right', 'bottom', 'left']) {
+                await tooltips.getByRole('button', { name: side }).focus();
+                await page
+                    .locator(`[data-slot="tooltip"][data-side="${side}"]`)
+                    .getByText(`Tooltip on the ${side}`)
+                    .waitFor();
+            }
+
             // The Collection action molecule in every state, labelled and
             // icon-only.
             const actions = page.getByRole('region', {
@@ -205,6 +218,56 @@ test(
                     await group.getByRole('button', { disabled: true }).count(),
                     // Pending and Disabled, at two sizes each.
                     4,
+                    layout,
+                );
+            }
+
+            // The brand, with and without its name.
+            const brands = page
+                .getByRole('region', { name: 'Brand' })
+                .getByRole('link', { name: 'Discfolio', exact: true });
+            assert.deepEqual(await brands.allInnerTexts(), ['Discfolio', '']);
+
+            // The navigation link in each layout: active and inactive, with
+            // each state of its count and without one.
+            const navigation = page.getByRole('region', {
+                name: 'Navigation link',
+            });
+            const counts = [
+                '12 albums',
+                'Loading count',
+                'Count unavailable',
+                null,
+            ];
+            for (const layout of ['Row', 'Icon', 'Bar']) {
+                const links = navigation
+                    .getByRole('region', { name: layout })
+                    .getByRole('link');
+                const shown = await links.evaluateAll((elements) =>
+                    elements.map((element) => {
+                        const id = element.getAttribute('aria-describedby');
+                        return {
+                            current: element.getAttribute('aria-current'),
+                            busy: element.getAttribute('aria-busy'),
+                            count: id
+                                ? document.getElementById(id)!.textContent
+                                : null,
+                            labelled: element.textContent.includes(
+                                element.getAttribute('aria-label')!,
+                            ),
+                        };
+                    }),
+                );
+                assert.deepEqual(
+                    shown,
+                    ['page', null].flatMap((current) =>
+                        counts.map((count) => ({
+                            current,
+                            busy: count === 'Loading count' ? 'true' : null,
+                            count,
+                            labelled: layout !== 'Icon',
+                        })),
+                    ),
                     layout,
                 );
             }
