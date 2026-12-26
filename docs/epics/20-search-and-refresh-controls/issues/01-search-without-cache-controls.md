@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Browser tests cover resubmitting an unchanged query and the saved line.
 - [ ] No cache buttons remain.

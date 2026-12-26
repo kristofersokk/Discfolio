@@ -6,10 +6,10 @@ Search accepts one query and shows Artist matches before Album matches. Either
 result type remains available when the other search fails; retries and
 pagination are independent. Completed pages are saved across restarts. Pages
 remain fresh for 24 hours; stale pages can be reused for up to 30 days while
-the app refreshes them. Use **Refresh artist results** or **Refresh album results** to
-request updates, or **Clear cached searches** to remove saved search pages
-without changing your Library or Wishlist. Open an Album result and choose
-Editions before saving Library or Wishlist selections.
+the app refreshes them. The line above the results says when saved results were
+saved. Press **Search** to fetch fresh results, also for an unchanged query. If
+a refresh fails, the results stay and the line offers **Retry**. Open an Album
+result and choose Editions before saving Library or Wishlist selections.
 Editions are derived from the Releases' tracklists: the Standard edition holds
 the Releases with the original tracklist, and the Unknown edition holds every
 other Release, including those whose tracks MusicBrainz does not list. The

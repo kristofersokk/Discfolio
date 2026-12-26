@@ -692,7 +692,7 @@ test(
                     () => page.getByLabel('Artist or album').fill('debounce'),
                 );
                 assert.ok(debounced >= 950, `searched after ${debounced} ms`);
-                await page.getByText('No artists found.').waitFor();
+                await page.getByText('No artists found').waitFor();
                 await page.getByLabel('Artist or album').fill('fault');
                 await page.getByLabel('Artist or album').press('Enter');
                 await page
@@ -701,7 +701,7 @@ test(
                 await page
                     .getByRole('button', { name: 'Retry artist search' })
                     .click();
-                await page.getByText('No artists found.').waitFor();
+                await page.getByText('No artists found').waitFor();
                 await page.getByLabel('Artist or album').fill('stale');
                 await page.getByLabel('Artist or album').press('Enter');
                 await staleSearch.promise;

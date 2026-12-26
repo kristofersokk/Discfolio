@@ -13,8 +13,7 @@ Responses include `cacheState` (`live`, `fresh`, or `stale`) and `cachedAt`
 when available. Cached pages remain fresh for 24 hours and expire after 30
 days. Search interfaces refresh stale pages while keeping their cached results
 visible; adding `refresh=1` requests an immediate update. Failed or incomplete
-pages do not replace completed cache entries. `DELETE /api/search/cache`
-clears these pages without changing Library or Wishlist data.
+pages do not replace completed cache entries.
 
 Artist details and discography pages use `/api/artists/{id}` and
 `/api/artists/{id}/albums`.

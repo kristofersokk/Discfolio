@@ -161,12 +161,3 @@ export async function searchAlbumPage(input: unknown, refresh = false) {
         searchAlbums(parsed.data),
     );
 }
-
-export async function clearSearchCache(): Promise<number> {
-    const orm = await MikroORM.init(createDatabaseConfig());
-    try {
-        return await orm.em.fork().nativeDelete(CatalogSearchCacheEntity, {});
-    } finally {
-        await orm.close();
-    }
-}
