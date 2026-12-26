@@ -14,7 +14,7 @@ export async function releasesAreFresh(albumId: string): Promise<boolean> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const state = await orm.em.fork().findOne(ReleaseDiscoveryEntity, {
-            albumId,
+            album: albumId,
         });
         const completed = state?.completedAt
             ? Date.parse(state.completedAt)
@@ -53,14 +53,16 @@ export async function discoverReleasePage(
             }
             token = randomUUID();
             await em.upsert(ReleaseDiscoveryEntity, {
-                albumId,
+                album: albumId,
                 completedAt: null,
                 token,
                 nextOffset: 0,
                 incomplete: false,
             });
         } else {
-            const state = await em.findOne(ReleaseDiscoveryEntity, { albumId });
+            const state = await em.findOne(ReleaseDiscoveryEntity, {
+                album: albumId,
+            });
             if (!token || state?.token !== token || state.nextOffset !== offset)
                 throw new LibraryError(
                     'Release discovery progress expired. Please start again.',
@@ -70,7 +72,7 @@ export async function discoverReleasePage(
 
         const page = await listCatalogReleases(albumId, offset, true);
         const state = await orm.em.fork().findOne(ReleaseDiscoveryEntity, {
-            albumId,
+            album: albumId,
         });
         if (!state || state.token !== token || state.nextOffset !== offset)
             throw new LibraryError(
@@ -80,7 +82,7 @@ export async function discoverReleasePage(
         const incomplete = state.incomplete || page.incomplete;
         const updated = await orm.em.fork().nativeUpdate(
             ReleaseDiscoveryEntity,
-            { albumId, token, nextOffset: offset },
+            { album: albumId, token, nextOffset: offset },
             {
                 completedAt:
                     page.nextOffset === null && !incomplete

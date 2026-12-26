@@ -113,15 +113,7 @@ test('the baseline migration builds the schema the entities describe', async () 
         }
 
         const baseline = describeSchema(getDatabasePath(migrated));
-        const expected = describeSchema(getDatabasePath(generated)) as Record<
-            string,
-            { foreignKeys: string[] }
-        >;
-        // Release discovery keeps the album id as a plain key in its entity,
-        // but the table still cascades with the album it belongs to.
-        expected.release_discovery!.foreignKeys.push(
-            'album_id -> saved_albums.id on update CASCADE on delete CASCADE',
-        );
+        const expected = describeSchema(getDatabasePath(generated));
         assert.deepEqual(baseline, expected);
     } finally {
         rmSync(migrated, { recursive: true, force: true });
@@ -161,7 +153,7 @@ test('an unchanged database needs no new migration', async () => {
             false,
             'unchanged',
         );
-        assert.deepEqual(diff.up, []);
+        assert.deepEqual(diff, { up: [], down: [] });
     } finally {
         await orm.close();
         rmSync(directory, { recursive: true, force: true });

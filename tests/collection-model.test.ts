@@ -386,9 +386,20 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 '[]',
             ],
         );
+        await connection.execute(
+            'insert into release_discovery (album_id) values (?)',
+            ['temporary-album'],
+        );
         await connection.execute('delete from saved_albums where id = ?', [
             'temporary-album',
         ]);
+        assert.deepEqual(
+            await connection.execute(
+                'select album_id from release_discovery where album_id = ?',
+                ['temporary-album'],
+            ),
+            [],
+        );
         assert.deepEqual(
             await connection.execute('select id from copies where id = ?', [
                 'temporary-copy',

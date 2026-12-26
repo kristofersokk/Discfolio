@@ -275,7 +275,12 @@ export const ReleaseDiscoveryEntity = defineEntity({
     name: 'ReleaseDiscovery',
     tableName: 'release_discovery',
     properties: {
-        albumId: p.string().primary(),
+        album: () =>
+            p
+                .oneToOne(AlbumEntity)
+                .primary()
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         completedAt: p.string().nullable(),
         token: p.string().nullable(),
         nextOffset: p.integer().nullable(),

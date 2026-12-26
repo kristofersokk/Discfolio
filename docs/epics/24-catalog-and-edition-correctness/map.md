@@ -11,7 +11,7 @@
 | Ticket                                                                                                            | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | resolved        |
-| [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | ready-for-agent |
+| [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | claimed         |
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | ready-for-agent |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | ready-for-agent |
 | [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | ready-for-agent |

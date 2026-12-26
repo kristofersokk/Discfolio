@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The baseline migration test has no foreign-key exception.
 - [ ] Deleting an Album still deletes its Release discovery row.
