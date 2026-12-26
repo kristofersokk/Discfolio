@@ -95,6 +95,12 @@ The schema is built by one baseline migration,
 `tests/baseline-migration.test.ts` checks that the baseline builds the schema
 the entities describe.
 
+Name every `CHECK` constraint and declare it under `checks` on its entity, with
+the same name and expression as in the baseline. MikroORM reads the checks back
+from the table's SQL, and misreads them, so that the next generated migration
+rebuilds the table, unless the first `constraint` follows its comma on the same
+line and no check has a space after a comma.
+
 Migrations are not append-only until Discfolio's first tagged release. Until
 then, change the baseline in place instead of adding a migration: a generated
 migration shows the schema change, which is then written into the baseline's

@@ -9,7 +9,7 @@
 
 | Ticket                                                                                                            | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | ready-for-agent |
+| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | claimed         |
 | [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | ready-for-agent |
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | ready-for-agent |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | ready-for-agent |

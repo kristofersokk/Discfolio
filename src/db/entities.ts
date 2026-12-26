@@ -95,9 +95,18 @@ export const CatalogReleaseEntity = defineEntity({
     },
 });
 
+// MikroORM cuts a check at a comma followed by a space when it reads the
+// database, so the lists of values in the checks below have no spaces.
 export const EditionEntity = defineEntity({
     name: 'Edition',
     tableName: 'editions',
+    checks: [
+        {
+            name: 'editions_kind_check',
+            expression:
+                "`kind` in ('standard','named','collector','expanded','unknown')",
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -148,6 +157,22 @@ export const ReleaseMoveEntity = defineEntity({
 export const CopyEntity = defineEntity({
     name: 'Copy',
     tableName: 'copies',
+    checks: [
+        {
+            name: 'copies_format_check',
+            expression:
+                "`format` is null or `format` in ('vinyl','cd','digital','cassette')",
+        },
+        // A Copy has either a Release or a format, never both.
+        {
+            name: 'copies_release_without_format_check',
+            expression: '`release_id` is null or `format` is null',
+        },
+        {
+            name: 'copies_release_or_format_check',
+            expression: '`release_id` is not null or `format` is not null',
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -174,6 +199,13 @@ export const CopyEntity = defineEntity({
 export const WishlistSelectionEntity = defineEntity({
     name: 'WishlistSelection',
     tableName: 'wishlist_selections',
+    checks: [
+        {
+            name: 'wishlist_selections_formats_check',
+            expression:
+                "json_valid(`formats`) and json_type(`formats`) = 'array'",
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>

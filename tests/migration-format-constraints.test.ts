@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { Migration } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
+import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
 type GeneratedMigration = new (
     ...args: ConstructorParameters<typeof Migration>
@@ -16,6 +17,21 @@ function migrationClass(value: unknown): GeneratedMigration {
     if (typeof value !== 'function' || !(value.prototype instanceof Migration))
         throw new Error('Generated file did not export a migration class.');
     return value as GeneratedMigration;
+}
+
+// The baseline with some columns nullable that the entities require, so that a
+// generated migration has to rebuild the tables that hold them.
+class LooserBaseline extends Migration001CreateSchema {
+    override addSql(sql: Parameters<Migration['addSql']>[0]): void {
+        super.addSql(
+            typeof sql === 'string'
+                ? sql.replace(
+                      /(`(?:kind|edition_id)` text) not null,/gu,
+                      '$1 null,',
+                  )
+                : sql,
+        );
+    }
 }
 
 test('generated table rebuilds preserve edition and format constraints', async () => {
@@ -31,7 +47,13 @@ test('generated table rebuilds preserve edition and format constraints', async (
     const config = createDatabaseConfig(directory);
     const orm = await MikroORM.init({
         ...config,
-        migrations: { ...config.migrations, snapshot: false },
+        migrations: {
+            ...config.migrations,
+            snapshot: false,
+            migrationsList: [
+                { name: '001-create-schema', class: LooserBaseline },
+            ],
+        },
     });
     try {
         await orm.migrator.up();
@@ -71,18 +93,6 @@ test('generated table rebuilds preserve edition and format constraints', async (
                 'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
                 ['model-wish', 'existing-album', 'model-edition', null, '[]'],
             );
-        await orm.em
-            .getConnection()
-            .execute('alter table editions add column review_marker text');
-        await orm.em
-            .getConnection()
-            .execute('alter table copies add column review_marker text');
-        await orm.em
-            .getConnection()
-            .execute(
-                'alter table wishlist_selections add column review_marker text',
-            );
-
         const generated = await orm.migrator.create(
             migrationDirectory,
             false,
@@ -200,6 +210,13 @@ test('generated table rebuilds preserve edition and format constraints', async (
                 ),
                 /check constraint failed/iu,
             );
+            const next = await upgraded.migrator.create(
+                migrationDirectory,
+                false,
+                false,
+                'nothing-left',
+            );
+            assert.deepEqual(next.diff.up, []);
         } finally {
             await upgraded.close();
         }

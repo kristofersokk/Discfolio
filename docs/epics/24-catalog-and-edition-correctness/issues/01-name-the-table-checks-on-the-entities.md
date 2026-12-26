@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] After `npm run db:migration:up`, `npm run db:migration:create` proposes no changes.
 - [ ] `TABLE_CHECKS` is gone and table rebuilds keep the checks.

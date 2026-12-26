@@ -2,44 +2,6 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { TSMigrationGenerator } from '@mikro-orm/migrations';
 
-export const TABLE_CHECKS: Record<string, string[]> = {
-    editions: [
-        "check (`kind` in ('standard', 'named', 'collector', 'expanded', 'unknown'))",
-    ],
-    copies: [
-        "check (`format` is null or `format` in ('vinyl', 'cd', 'digital', 'cassette'))",
-        'check (`release_id` is null or `format` is null)',
-        'check (`release_id` is not null or `format` is not null)',
-    ],
-    wishlist_selections: [
-        "check (json_valid(`formats`) and json_type(`formats`) = 'array')",
-    ],
-};
-
-function normalizeSql(sql: string): string {
-    return sql.toLowerCase().replace(/[`"\s]/gu, '');
-}
-
-function preserveTableChecks(sql: string): string {
-    const table =
-        /^(\s*create\s+table\s+(?:if\s+not\s+exists\s+)?[`"]([^`"]+)[`"]\s*\()([\s\S]*)(\)\s*;?\s*)$/iu.exec(
-            sql,
-        );
-    if (!table) return sql;
-    const baseName = table[2]!.replace(/__temp_alter$/u, '').toLowerCase();
-    const checks = TABLE_CHECKS[baseName];
-    if (!checks) return sql;
-
-    const body = table[3]!;
-    const normalizedBody = normalizeSql(body);
-    const missingChecks = checks.filter(
-        (check) => !normalizedBody.includes(normalizeSql(check)),
-    );
-    if (!missingChecks.length) return sql;
-
-    return `${table[1]}${body.trimEnd()}, ${missingChecks.join(', ')}${table[4]}`;
-}
-
 export class NumberedMigrationGenerator extends TSMigrationGenerator {
     override async generate(
         diff: { up: string[]; down: string[] },
@@ -75,11 +37,7 @@ export class NumberedMigrationGenerator extends TSMigrationGenerator {
             .split('-')
             .map((part) => part[0]!.toUpperCase() + part.slice(1))
             .join('')}`;
-        const checkedDiff = {
-            up: diff.up.map(preserveTableChecks),
-            down: diff.down.map(preserveTableChecks),
-        };
-        const generated = this.generateMigrationFile(className, checkedDiff);
+        const generated = this.generateMigrationFile(className, diff);
         const defaultName = `override name = '${className}';`;
         if (!generated.includes(defaultName)) {
             throw new Error('Unexpected MikroORM migration template.');
