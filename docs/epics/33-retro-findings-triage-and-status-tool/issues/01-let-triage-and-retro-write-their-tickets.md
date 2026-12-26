@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] [Always](../../../conventions/always.md) limits the "never write an epic" rule to grilling sessions and says triage and retro sessions write the agreed epics and tickets.
 - [ ] [Planner](../../../conventions/planner.md)'s grilling paragraph and the issue tracker's Triaging follow-ups section agree with it, and say triage writes the ticket and resolves the follow-up in one go.
