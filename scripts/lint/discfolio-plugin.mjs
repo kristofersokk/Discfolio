@@ -144,10 +144,73 @@ function memberName(node) {
     return node.computed ? node.property.value : node.property.name;
 }
 
+// Wrappers that keep the value of their `expression`.
+const TYPE_WRAPPERS = new Set([
+    'TSAsExpression',
+    'TSSatisfiesExpression',
+    'TSTypeAssertion',
+    'TSNonNullExpression',
+    'ParenthesizedExpression',
+    'ChainExpression',
+]);
+
+// The object of an `x.unref()` call, which still waits when awaited.
+function unrefObject(node) {
+    return node?.type === 'CallExpression' &&
+        memberName(node.callee) === 'unref'
+        ? node.callee.object
+        : undefined;
+}
+
+// The expression inside `void`, a type assertion or `.unref()`.
+function unwrapped(node) {
+    if (!node) return undefined;
+    if (TYPE_WRAPPERS.has(node.type)) return unwrapped(node.expression);
+    if (node.type === 'UnaryExpression' && node.operator === 'void')
+        return unwrapped(node.argument);
+    const object = unrefObject(node);
+    return object ? unwrapped(object) : node;
+}
+
+// The timer of `const t = setTimeout(...); t.unref();`, if that is all there is.
+function unrefedTimer(statements) {
+    const [declaration, statement] = statements;
+    if (
+        statements.length !== 2 ||
+        declaration.type !== 'VariableDeclaration' ||
+        declaration.declarations.length !== 1 ||
+        statement.type !== 'ExpressionStatement'
+    )
+        return undefined;
+    const [{ id, init }] = declaration.declarations;
+    const object = unrefObject(statement.expression);
+    return id.type === 'Identifier' &&
+        object?.type === 'Identifier' &&
+        object.name === id.name
+        ? (init ?? undefined)
+        : undefined;
+}
+
+// Whether a promise is one of those in `Promise.race([...])`, where a wait is
+// the time limit of the others.
+function isInRace(node) {
+    let element = node;
+    while (TYPE_WRAPPERS.has(element.parent?.type)) element = element.parent;
+    const array = element.parent;
+    const call = array?.parent;
+    return (
+        array?.type === 'ArrayExpression' &&
+        call?.type === 'CallExpression' &&
+        call.arguments[0] === array &&
+        memberName(call.callee) === 'race' &&
+        call.callee.object.name === 'Promise'
+    );
+}
+
 // The only expression a function evaluates, or undefined when it does more.
 function onlyExpression(fn) {
     if (fn.body.type !== 'BlockStatement') return fn.body;
-    if (fn.body.body.length !== 1) return undefined;
+    if (fn.body.body.length !== 1) return unrefedTimer(fn.body.body);
     const [statement] = fn.body.body;
     if (statement.type === 'ExpressionStatement') return statement.expression;
     if (statement.type === 'ReturnStatement')
@@ -166,17 +229,17 @@ function isFunction(node) {
 function onlyWaits(executor) {
     if (!isFunction(executor)) return false;
     const [resolve] = executor.params;
-    const timer = onlyExpression(executor);
+    const timer = unwrapped(onlyExpression(executor));
     if (resolve?.type !== 'Identifier' || timer?.type !== 'CallExpression')
         return false;
     const { callee } = timer;
     if ((callee.name ?? memberName(callee)) !== 'setTimeout') return false;
-    const [callback] = timer.arguments;
+    const callback = unwrapped(timer.arguments[0]);
     const isResolve = (node) =>
         node?.type === 'Identifier' && node.name === resolve.name;
     if (isResolve(callback)) return true;
     if (!isFunction(callback)) return false;
-    const call = onlyExpression(callback);
+    const call = unwrapped(onlyExpression(callback));
     return call?.type === 'CallExpression' && isResolve(call.callee);
 }
 
@@ -207,24 +270,25 @@ const noTimedWaits = {
             ImportExpression(node) {
                 if (TIMER_PROMISES.test(node.source.value)) report(node);
             },
-            CallExpression({ callee }) {
+            CallExpression(node) {
+                const { callee } = node;
                 const root =
                     callee.type === 'MemberExpression' ? callee.object : callee;
-                if (
+                const waits =
                     memberName(callee) === 'waitForTimeout' ||
                     timers.has(root.name) ||
                     (modules.has(root.name) &&
                         TIMER_EXPORTS.has(memberName(callee))) ||
                     // `timers.scheduler.wait()`
                     (modules.has(root.object?.name) &&
-                        TIMER_EXPORTS.has(memberName(root)))
-                )
-                    report(callee);
+                        TIMER_EXPORTS.has(memberName(root)));
+                if (waits && !isInRace(node)) report(callee);
             },
             NewExpression(node) {
                 if (
                     node.callee.name === 'Promise' &&
-                    onlyWaits(node.arguments[0])
+                    onlyWaits(node.arguments[0]) &&
+                    !isInRace(node)
                 )
                     report(node);
             },

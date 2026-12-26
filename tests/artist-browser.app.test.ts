@@ -96,6 +96,7 @@ test(
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-artist-'));
         let child: ChildProcess | undefined;
+        let logs = '';
         let failSecondPage = true;
         let omitCreditsOnce = true;
         let catalogOffline = false;
@@ -386,11 +387,15 @@ test(
                         DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${address.port}/artwork/`,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
-                    stdio: 'ignore',
+                    stdio: ['ignore', 'pipe', 'pipe'],
                 },
             );
+            for (const stream of [child.stdout, child.stderr])
+                stream?.on('data', (data: Buffer) => {
+                    logs += data.toString();
+                });
             const base = `http://127.0.0.1:${port}`;
-            await waitForServer(base, child);
+            await waitForServer(base, child, { logs: () => logs });
             const browser = await chromium.launch();
             try {
                 const page = await browser.newPage();

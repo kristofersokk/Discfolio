@@ -42,9 +42,14 @@ test(
                     TEMP: directory,
                     TMP: directory,
                 },
-                stdio: 'ignore',
+                stdio: ['ignore', 'pipe', 'pipe'],
             },
         );
+        let logs = '';
+        for (const stream of [app.stdout, app.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         let browser: Browser | undefined;
         try {
             browser = await chromium.launch({
@@ -248,7 +253,7 @@ test(
                         json: { ineligibleIds: [], eligibleIds: [] },
                     }),
             );
-            await waitForServer(base, app);
+            await waitForServer(base, app, { logs: () => logs });
             await page.goto(base);
             const groupedCard = page
                 .locator('.collection-card')

@@ -57,11 +57,19 @@ test(
                 ),
                 DISCFOLIO_DEMO_ARTWORK_DOWNLOAD: '0',
             },
-            stdio: 'ignore',
+            stdio: ['ignore', 'pipe', 'pipe'],
         });
+        let logs = '';
+        for (const stream of [child.stdout, child.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         let browser;
         try {
-            await waitForServer(`${base}/demo`, child, { timeout: 150_000 });
+            await waitForServer(`${base}/demo`, child, {
+                logs: () => logs,
+                timeout: 150_000,
+            });
             browser = await chromium.launch();
             const page = await browser.newPage();
             await page.route('**/*', (route) =>
@@ -226,11 +234,17 @@ test(
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                     DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
                 },
-                stdio: 'ignore',
+                stdio: ['ignore', 'pipe', 'pipe'],
             },
         );
+        let logs = '';
+        for (const stream of [child.stdout, child.stderr])
+            stream.on('data', (data: Buffer) => {
+                logs += data.toString();
+            });
         try {
             const response = await waitForServer(`${base}/gallery`, child, {
+                logs: () => logs,
                 ready: () => true,
             });
             assert.equal(response.status, 404);

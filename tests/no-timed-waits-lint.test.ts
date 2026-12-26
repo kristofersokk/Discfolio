@@ -70,6 +70,18 @@ const refused = {
         'await new Promise((done) => setTimeout(() => { done(true); }, 50));',
     'a promise on window.setTimeout':
         'await page.evaluate(() => new Promise((done) => window.setTimeout(done, 50)));',
+    'a promise that voids the timer':
+        'await new Promise((done) => void setTimeout(done, 50));',
+    'a promise with a type assertion':
+        'await new Promise((done) => setTimeout(done as () => void, 50) as unknown);',
+    'a promise on an unreferenced timer':
+        'await new Promise((done) => setTimeout(done, 50).unref());',
+    'a promise that unreferences the timer afterwards':
+        'await new Promise((done) => { const t = setTimeout(done, 50); t.unref(); });',
+    'a wait inside a promise in a race':
+        'await Promise.race([work(), pause().then(() => new Promise((done) => setTimeout(done, 50)))]);',
+    'a wait in Promise.all':
+        'await Promise.all([work(), new Promise((done) => setTimeout(done, 50))]);',
     'node:timers/promises':
         "import { setTimeout } from 'node:timers/promises';\nawait setTimeout(50);",
     'timers/promises under another name':
@@ -102,6 +114,10 @@ test('other promises and timers pass', () => {
         "await new Promise((done, fail) => { child.once('exit', done); setTimeout(fail, 50); });",
         "await new Promise((done, fail) => { setTimeout(() => fail(new Error('late')), 50); });",
         'setTimeout(() => child.kill(), 50);',
+        'await Promise.race([work(), new Promise((done) => setTimeout(done, 50))]);',
+        "await Promise.race([work(), new Promise((done) => setTimeout(() => done('late'), 50).unref())]);",
+        "import { setTimeout as wait } from 'node:timers/promises';\nawait Promise.race([work(), wait(50)]);",
+        'await Promise.race([work(), page.waitForTimeout(50)]);',
         "import { setImmediate } from 'node:timers/promises';\nawait setImmediate();",
     ])
         assert.equal(lint(source), '', source);

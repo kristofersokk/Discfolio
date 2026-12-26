@@ -2,7 +2,8 @@ import type { ChildProcess } from 'node:child_process';
 
 /**
  * Waits until the server that `child` runs answers `url`, and returns that
- * answer. Fails with the server's logs when it exits or takes too long.
+ * answer. Fails with the server's logs when it exits, answers with a server
+ * error (5xx) or takes too long.
  */
 export async function waitForServer(
     url: string,
@@ -24,14 +25,22 @@ export async function waitForServer(
             throw new Error(
                 `The server exited (${child.exitCode ?? child.signalCode}) before it was ready:\n${logs()}`,
             );
+        let response: Response | undefined;
         try {
-            const response = await fetch(url, {
+            response = await fetch(url, {
                 signal: AbortSignal.timeout(deadline - Date.now()),
             });
-            if (ready(response)) return response;
-            last = `HTTP ${response.status}`;
         } catch {
             // The server may still be starting.
+        }
+        if (response) {
+            // The server listens only once the app is ready, so an error stays.
+            if (response.status >= 500)
+                throw new Error(
+                    `The server answered HTTP ${response.status}:\n${logs()}`,
+                );
+            if (ready(response)) return response;
+            last = `HTTP ${response.status}`;
         }
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
