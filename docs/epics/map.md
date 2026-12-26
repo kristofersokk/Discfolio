@@ -47,7 +47,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                                  | 17         | resolved        |
 | [19: External image caching](19-external-image-caching/spec.md)                                                                | 18         | resolved        |
 | [28: Check levels](28-check-levels/spec.md)                                                                                    | 19         | ready-for-agent |
-| [29: Faster full check](29-faster-full-check/spec.md)                                                                          | 28         | needs-info      |
+| [29: Faster full check](29-faster-full-check/spec.md)                                                                          | 28         | ready-for-agent |
 | [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | ready-for-agent |
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 30         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |
