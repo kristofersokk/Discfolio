@@ -29,7 +29,7 @@ its commit subjects start with the epic alone, `NN: `.
    in the epic's `map.md`.
 5. **Commit**, with the subject [Always](always.md) asks for.
 6. **Merge the integration branch** tip into your branch, then run the full
-   check once, in the foreground with a 10-minute timeout: a subagent that
+   check once (a [docs-only ticket](#check-levels) runs the quick one), in the foreground with a 10-minute timeout: a subagent that
    waits for a background check stops, which wakes the coordinator with an
    empty report. Fix every failure, including one that was there before you.
    A check still [queued](#check-levels) at the timeout is not cut off but
@@ -47,18 +47,23 @@ its commit subjects start with the epic alone, `NN: `.
    and leave no uncommitted file. The coordinator merges your branch into the
    integration branch and removes the worktree. Delete files as
    [Agent shells](../development.md#agent-shells) says.
-9. **Report briefly**: the commits, the result of the full check, decisions the
+9. **Report briefly**: the commits, the result of the check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
 
 ## Check levels
 
 The full level includes the quick one.
 
-| Level | Command               | Runs                                                                       | When                                                                                                                                                                                   |
-| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed                                                                                                           |
-| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
+| Level | Command               | Runs                                                                       | When                                                                                                                                                                                                           |
+| ----- | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test, links | while coding, as often as wanted, together with the test files being changed; and at the end of a docs-only ticket                                                                                             |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                              | once per ticket, unless it is docs-only, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
+- A ticket whose whole diff against the integration branch is Markdown files
+  is docs-only: it ends with the quick check, after merging the integration
+  branch. Any other file in the diff means the full check. That quick check
+  does not count as the full check the integration branch passes before the
+  epic is merged.
 - Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
   and `.githooks/pre-merge-commit` for a merge without conflicts) run
   `npm run check:quick` on the whole working tree, not only the staged files,

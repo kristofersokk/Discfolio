@@ -10,6 +10,7 @@
 - [06](./issues/06-finish-worktree-clean-on-windows.md): `worktree:clean` retries a held folder for 30 seconds and notes the branch in `worktree-clean/<name>` in the shared git folder, so a rerun can finish. Git's fsmonitor daemon was ruled out as the cause; the holder is still unknown.
 - [07](./issues/07-check-markdown-links.md): `npm run links:check` is a fast check and a CI step; see the answer for what it reads.
 - [08](./issues/08-run-an-implementers-full-check-in-the-foreground.md): implementers run the full check in the foreground. A foreground timeout moves a queued check to the background instead of killing it, so step 6 says how to wait for it.
+- [11](./issues/11-end-docs-only-tickets-with-the-quick-check.md): a ticket whose whole diff is Markdown ends with the quick check; the rule is in Check levels of the implementer conventions.
 
 ## Issue order
 
@@ -25,5 +26,5 @@
 | [08: Run an implementer's full check in the foreground](./issues/08-run-an-implementers-full-check-in-the-foreground.md) | 03         | resolved        |
 | [09: Read compared positions in one step](./issues/09-read-compared-positions-in-one-step.md)                            | None       | ready-for-agent |
 | [10: Point every agent to the safe-delete rule](./issues/10-point-every-agent-to-the-safe-delete-rule.md)                | None       | ready-for-agent |
-| [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | ready-for-agent |
+| [11: End docs-only tickets with the quick check](./issues/11-end-docs-only-tickets-with-the-quick-check.md)              | 07, 08     | resolved        |
 | [12: Refuse disable comments without rule names](./issues/12-refuse-disable-comments-without-rule-names.md)              | None       | ready-for-agent |
