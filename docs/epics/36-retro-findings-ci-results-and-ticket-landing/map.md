@@ -8,6 +8,7 @@
 - [02](./issues/02-keep-a-worktree-with-an-unmerged-branch.md): worktree:clean refuses an unmerged branch, or an unmerged commit without a branch, before it stops anything; --discard removes the worktree and keeps the branch
 - [03](./issues/03-land-a-ticket-with-one-command.md): `npm run ticket:land` checks everything before it changes anything; `--into` names the integration branch when `ticket/NN-MM` does not settle it
 - [04](./issues/04-report-ci-results-to-agents.md): CI annotates each failing test, at most 10 in all, and `npm run ci:status` waits for the pushed commit's run through the public API; annotations on a real failed run are still to be seen
+- [05](./issues/05-run-tests-on-linux.md): Git in WSL checks the worktree's files out into a folder in /tmp, as CI does, and the run takes the full check's turn; Node.js and Chromium stay in ~/.cache/discfolio-linux-tests
 
 ## Issue order
 
@@ -17,7 +18,7 @@
 | [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | resolved        |
 | [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | resolved        |
 | [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | resolved        |
-| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | claimed         |
+| [05: Run tests on Linux from Windows](./issues/05-run-tests-on-linux.md)                                                    | None       | resolved        |
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | ready-for-agent |
 | [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | ready-for-agent |
 | [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | ready-for-agent |
