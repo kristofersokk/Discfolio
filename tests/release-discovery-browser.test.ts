@@ -606,6 +606,9 @@ test(
                 );
             // Newest first within each Edition; Newest has no tracklist, so
             // it is in the Unknown edition after the Standard edition.
+            // The list keeps rows mounted across tabs, so leaving rows fade out
+            // for a moment before they leave the DOM.
+            await page.waitForTimeout(400);
             assert.deepEqual(await cachedTitles(), [
                 'A tied',
                 'B tied',
@@ -836,8 +839,15 @@ test(
             await newestCard.getByText('No exact cover').waitFor();
             // While the exact cover is held, a busy Skeleton of the cover's
             // size stands in for it, announced only to screen readers.
+            // Rows stay mounted across tabs, so remount this one by filtering
+            // it away; a missing cover is not cached and loads again.
+            const hideFilter = section.getByRole('searchbox', {
+                name: 'Filter Releases',
+            });
+            await hideFilter.fill('zzz');
+            await newestCard.waitFor({ state: 'detached' });
             exactArtworkMode = 'held';
-            await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
+            await hideFilter.fill('');
             const coverLoading = newestCard.locator('[aria-busy="true"]');
             await coverLoading
                 .getByRole('status')
