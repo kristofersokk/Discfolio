@@ -50,7 +50,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [28: Check levels](28-check-levels/spec.md)                                                                                    | 19         | resolved        |
 | [29: Faster full check](29-faster-full-check/spec.md)                                                                          | 28         | resolved        |
 | [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)           | 28         | resolved        |
-| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md) | 29, 30     | claimed         |
+| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md) | 29, 30     | resolved        |
 | [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md) | 34         | ready-for-agent |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | ready-for-agent |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | ready-for-agent |

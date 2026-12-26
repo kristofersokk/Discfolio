@@ -1,6 +1,6 @@
 # 34: Retro findings: one check per ticket and conventions by agent
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
