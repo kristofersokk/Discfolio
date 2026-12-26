@@ -468,3 +468,82 @@ test('an unreadable or future-dated list of missing covers is ignored', async ()
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+const mebibyte = 1024 * 1024;
+
+/** A cover sent in 1 MiB pieces, which records how much of it was read. */
+function streamedCover(mebibytes: number, headers: Record<string, string>) {
+    const seen = { pieces: 0, cancelled: false };
+    const body = new ReadableStream<Uint8Array>(
+        {
+            pull(controller) {
+                if (seen.pieces === mebibytes) return controller.close();
+                seen.pieces += 1;
+                controller.enqueue(new Uint8Array(mebibyte).fill(7));
+            },
+            cancel() {
+                seen.cancelled = true;
+            },
+        },
+        { highWaterMark: 0 },
+    );
+    const response = new Response(body, {
+        headers: { 'content-type': 'image/jpeg', ...headers },
+    });
+    return { response, seen };
+}
+
+test('a cover over 5 MiB counts as failed, is not saved and is not read to its end', async () => {
+    for (const { headers, mostPieces } of [
+        {
+            headers: { 'content-length': String(5 * mebibyte + 1) },
+            mostPieces: 0,
+        },
+        { headers: {}, mostPieces: 6 },
+        // A length that is wrong does not get around the cap.
+        { headers: { 'content-length': '10' }, mostPieces: 6 },
+    ]) {
+        const dir = folder();
+        try {
+            const { response, seen } = streamedCover(20, headers);
+            const result = await downloadDemoArtwork({
+                dir,
+                items: [items[0]],
+                fetcher: async () => response,
+            });
+            assert.deepEqual(result, {
+                downloaded: 0,
+                skipped: 0,
+                missing: 0,
+                failed: 1,
+            });
+            assert.deepEqual(readdirSync(dir), []);
+            assert.ok(seen.pieces <= mostPieces, `read ${seen.pieces} MiB`);
+            assert.equal(seen.cancelled, true);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    }
+});
+
+test('a cover of exactly 5 MiB is saved whole', async () => {
+    const dir = folder();
+    try {
+        const { response } = streamedCover(5, {
+            'content-length': String(5 * mebibyte),
+        });
+        const result = await downloadDemoArtwork({
+            dir,
+            items: [items[0]],
+            fetcher: async () => response,
+        });
+        assert.equal(result.downloaded, 1);
+        const served = artworkResponse(
+            dir,
+            `release-group/${groupId}/front-250`,
+        );
+        assert.equal(served.body!.length, 5 * mebibyte);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});

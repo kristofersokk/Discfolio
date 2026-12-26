@@ -22,6 +22,8 @@ const contentTypes = Object.fromEntries(
 );
 const idPattern =
     '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/** The app's own cap (`MAX_IMAGE_BYTES`): it would reject a larger cover. */
+const maxImageBytes = 5 * 1024 * 1024;
 const missingFile = 'missing.json';
 /** How long a cover that the source does not have is left alone. */
 const missingRetryMs = 7 * 24 * 60 * 60 * 1000;
@@ -166,19 +168,38 @@ async function rememberMissing(dir, key, now) {
     );
 }
 
+/** The whole body, or null once it is larger than the cap. */
+async function readCapped(response) {
+    const chunks = [];
+    let size = 0;
+    // Leaving the loop early cancels the rest of the download.
+    for await (const chunk of response.body ?? []) {
+        size += chunk.byteLength;
+        if (size > maxImageBytes) return null;
+        chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size);
+}
+
 /** The image, `'missing'` when the source has none, or null for a failure. */
 async function getImage(fetcher, url) {
     const response = await fetcher(url);
-    if (response.status === 404) return 'missing';
-    if (!response.ok) return null;
     const type = response.headers
         .get('content-type')
         ?.split(';')[0]
         ?.trim()
         .toLowerCase();
-    if (!type || !extensions[type]) return null;
-    const bytes = Buffer.from(await response.arrayBuffer());
-    return bytes.length ? { type, bytes } : null;
+    if (
+        !response.ok ||
+        !type ||
+        !extensions[type] ||
+        Number(response.headers.get('content-length')) > maxImageBytes
+    ) {
+        await response.body?.cancel();
+        return response.status === 404 ? 'missing' : null;
+    }
+    const bytes = await readCapped(response);
+    return bytes?.length ? { type, bytes } : null;
 }
 
 async function download(fetcher, item) {
