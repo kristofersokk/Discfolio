@@ -1,6 +1,6 @@
 # 29: Faster full check
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
