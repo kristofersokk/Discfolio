@@ -40,6 +40,9 @@ and stay.
 - With 06 merged, the global `.button` and `.secondary-button` rules and their
   states are deleted from `globals.css`. The Button `inherit` size (made for
   those classes) is now unused; left in place for a later cleanup.
+  (Correction from the epic review: it is still used by the Release group
+  heading toggle in `release-group.tsx`, and removing it would change that
+  toggle's look, so it stays; see the Button's comment.)
 - The artwork Retry is the `link` variant (this changes 06's outline Retry in
   `album-artwork.tsx`, the same component).
 

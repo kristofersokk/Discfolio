@@ -42,8 +42,12 @@ const buttonVariants = cva(
                 'icon-sm': 'size-8 p-0',
                 icon: 'size-9 p-0',
                 'icon-lg': 'size-11 p-0',
-                // For buttons styled by the global `.button` classes: keeps the
-                // surrounding font size, content height and wrapping.
+                // Keeps the surrounding font size, content height and wrapping.
+                // Not one of the 18/02 design's sizes: only the Release group
+                // heading toggle (`release-group.tsx`) uses it, and dropping
+                // it would change that toggle's look (md's fixed height and
+                // `whitespace-nowrap` would stop a long heading wrapping). It
+                // goes when that toggle gets an approved size.
                 inherit: 'h-auto whitespace-normal text-[length:inherit]',
             },
         },
