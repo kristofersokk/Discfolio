@@ -129,7 +129,8 @@ or script that reads command text must handle both shells' syntax (quoting,
 `;` and `&&` separators, `-C <path>` and `Set-Location`) and both path
 forms: `/c/Users/...` and `C:\Users\...` (also `C:/Users/...`). Normalize
 paths before comparing them. The branch guard missed both in 16/03, so test
-a hook against a command written for each shell.
+a hook against a command written for each shell. Tests that compare paths
+follow the [testing rules](conventions/code.md#testing).
 
 ## Checks and production runs
 

@@ -65,6 +65,9 @@ script that reads command text must handle both agent shells; see
   real ones do. A test that calls the catalog in its own process imports
   `tests/support/no-request-spacing.ts` first to skip that wait, unless it
   asserts spacing, retries, timeouts or time budgets.
+- A test that compares paths passes each one through `realpathSync.native`
+  first. On Windows a shell may spell the drive `c:` or `C:`, so a comparison
+  of the paths as plain text passes or fails by how the test was started.
 - There is no coverage threshold; prefer meaningful tests over tests written
   solely to increase a percentage.
 - Test a UI ticket through browser tests that hold the app's API responses
