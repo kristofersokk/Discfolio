@@ -81,8 +81,9 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
 
 /**
  * The Release menu's Add and Remove items for the Library and Wishlist, on
- * phones only, where the row has no buttons for them. An owned Release
- * cannot be wished for, and its item says why.
+ * phones only. Phone rows also have icon-only Library and Wishlist buttons,
+ * so these repeat them with words (18/05 keeps both; see 18/13). An owned
+ * Release cannot be wished for, and its item says why.
  */
 export function ReleaseCollectionMenuItems({
     release,

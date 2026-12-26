@@ -29,3 +29,4 @@
 | [10: Unit test the Button press guard](./issues/10-unit-test-the-button-press-guard.md)                           | 03         | needs-triage |
 | [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | resolved     |
 | [12: Lint the remaining raw button forms](./issues/12-lint-the-remaining-raw-button-forms.md)                     | 08         | needs-triage |
+| [13: Decide on the duplicate phone Release actions](./issues/13-decide-on-the-duplicate-phone-release-actions.md) | 05         | needs-triage |
