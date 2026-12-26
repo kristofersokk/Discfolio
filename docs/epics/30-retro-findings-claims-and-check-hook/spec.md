@@ -10,11 +10,20 @@ The retro of the check-levels planning session on 2026-12-26 found three gaps:
 - **The full check can still run in the foreground.** The rule that the full `npm run check` runs in the background is only written down, and agents keep breaking it. A foreground full run is cut off by the 10-minute command limit or blocks the session.
 - **Development terms have no stated home.** The domain-modeling skill sends new terms to the glossary, but `docs/glossary.md` holds only music-collection terms, so an agent proposed adding "app test" there.
 
+The retro of epic 28 on the same day added three:
+
+- **Nothing stops a commit that fails the fast checks.** There is no pre-commit hook, and CI runs neither `status:check`, `windowshide:check` nor `apptest:check`.
+- **The app-test guard reads only `tests/`.** A script whose name matches Node's test patterns runs as a test unnoticed.
+- **The path rule covers only hooks.** A test that compared Windows paths as plain text failed when the shell spelled the drive `c:`.
+
 ## Solution
 
 - An epic's claim is committed to `main` before its integration branch is made, and `npm run status:check` fails when an integration branch exists for an epic that `main` does not show as `claimed`.
 - A PreToolUse hook blocks a foreground run of the full `npm run check` and tells the agent to run it in the background.
 - The glossary and the domain docs say that development terms, such as check levels and app tests, are defined in the conventions.
+- A pre-commit hook runs the quick check, and CI runs every fast check.
+- The app-test guard also reports test-like names outside `tests/`.
+- The code conventions say how tests compare paths.
 
 ## User Stories
 
@@ -24,17 +33,25 @@ The retro of the check-levels planning session on 2026-12-26 found three gaps:
 4. As an agent, I want a foreground full `npm run check` blocked with a message telling me to run it in the background, so that I cannot cut off or block my session by mistake.
 5. As an agent, I want `check:quick`, `check:normal` and named checks to run in the foreground freely, so that the hook blocks only the long run.
 6. As an agent doing domain modeling, I want the glossary to say where development terms go, so that I put them in the conventions.
+7. As the user, I want a commit that fails the quick check refused, so that `main` never holds one.
+8. As a developer, I want CI to run every fast check, so that the guards hold for every change.
+9. As a developer, I want a script that `npm test` would run by mistake reported by name, so that I rename it at once.
+10. As an agent, I want tests to pass however the shell spells the drive letter, so that a check never fails for that reason.
 
 ## Implementation Decisions
 
 - 01: [Workflow](../../conventions/workflow.md) says to commit `npm run status -- NN claimed` to `main` before making the epic's integration branch. `status:check` lists local `integration/NN-*` branches and fails, naming the epic, when `main`'s epic map does not show that epic as `claimed`. Resolved epics whose integration branch was not yet deleted pass.
 - 02: A new PreToolUse hook on Bash and PowerShell, beside the branch guard, denies a command that runs `npm run check` with no level and no named checks when the tool input does not set `run_in_background`. It reads the command text the same way the branch guard does. Its message names the background run. [Always](../../conventions/always.md) points to the hook as the enforcement of the rule.
 - 03: The glossary's introduction and [domain docs](../../agents/domain.md) say that development terms are defined in the [conventions](../../conventions.md), and the glossary holds only music-collection terms.
+- 04: The hook is a committed file in a folder that `core.hooksPath` points to, set by the package's `prepare` script, so that every worktree uses it without a new dependency. It checks the working tree, not only the staged files. CI runs the fast checks in the check runner's `fastChecks` list.
+- 05: The guard applies Node's default test patterns to the tracked files outside `tests/`. It keeps its rules for files inside `tests/`.
+- 06: The rule lives in the testing rules of [Code](../../conventions/code.md); the development docs keep the part about reading command text and link to it.
 
 ## Testing Decisions
 
 - 01 is tested through `scripts/epic-status.mjs`'s exported functions with a fixture epic tree and a given list of branch names, as the existing status tests do.
 - 02 is tested against recorded hook inputs, as `tests/hook-input.test.ts` and `tests/branch-guard.test.ts` test the branch guard: foreground full check denied, background full check allowed, `check:quick`, `check:normal` and named checks allowed.
+- 04's hook is tried with real commits in the main folder and a worktree, and a test compares the CI workflow with `fastChecks`. 05 is tested with fixtures, as the guard is today. 06 is checked by running the normal tests from both spellings of the drive.
 
 ## Out of Scope
 

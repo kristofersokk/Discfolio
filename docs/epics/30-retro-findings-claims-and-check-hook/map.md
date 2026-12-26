@@ -4,6 +4,7 @@
 
 - The [spec](./spec.md) defines the scope.
 - The tickets are independent and can run in any order.
+- 04 to 06 were added on 2026-12-26 from the retro of epic 28.
 
 ## Issue order
 
@@ -12,3 +13,6 @@
 | [01: Commit epic claims to main and check for missed ones](./issues/01-commit-epic-claims-to-main.md) | None       | ready-for-agent |
 | [02: Block a foreground full check](./issues/02-block-a-foreground-full-check.md)                     | None       | ready-for-agent |
 | [03: Say where development terms are defined](./issues/03-say-where-development-terms-go.md)          | None       | ready-for-agent |
+| [04: Run the fast checks on commit and in CI](./issues/04-run-the-fast-checks-on-commit-and-in-ci.md) | None       | ready-for-agent |
+| [05: Guard test names outside tests](./issues/05-guard-test-names-outside-tests.md)                   | None       | ready-for-agent |
+| [06: Compare paths in one spelling in tests](./issues/06-compare-paths-in-one-spelling-in-tests.md)   | None       | ready-for-agent |
