@@ -1,0 +1,35 @@
+▲ Next.js 16.5.2 (Turbopack)
+✓ Running next.config.ts took 53ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1434ms
+  Running TypeScript ...
+src/app/tmp-broken/page.tsx(1,7): error TS2322: Type 'string' is not assignable to type 'number'.
+Failed to type check.
+
+Turbopack build encountered 1 warning:
+./src/db/config.ts:26:12
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m24 |[0m [90m */[0m
+  [90m25 |[0m [36mexport[0m [36mfunction[0m getConfigDirectory(): string {
+[33m[1m>[0m [90m26 |[0m     [36mreturn[0m resolve(process.env.[33mDISCFOLIO_CONFIG_DIR[0m ?? [32m'.data'[0m);
+  [90m   |[0m            [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m27 |[0m }
+  [90m28 |[0m
+  [90m29 |[0m [36mexport[0m [36mfunction[0m getDatabasePath(
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.resolve(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./src/db/config.ts
+    ./src/app/api/health/route.ts
+
+

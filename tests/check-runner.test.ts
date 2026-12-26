@@ -175,6 +175,8 @@ test('a failing test run names every failing test before the errors', (context) 
         '      AssertionError: boom',
     ]);
     assert.equal(printed.length, 21);
+    // 39 lines that are not blank, the two before the summary included.
+    assert.equal(printed[20], `    … 19 more lines in ${path}`);
 });
 
 test('a test run cut short names the failed tests before other errors', (context) => {
@@ -186,7 +188,7 @@ test('a test run cut short names the failed tests before other errors', (context
 
     assert.equal(
         failureExtract('test', path),
-        '      ✖ first fails (2ms)\n    Error: the server stopped',
+        `      ✖ first fails (2ms)\n    Error: the server stopped\n    … 1 more line in ${path}`,
     );
 });
 
@@ -196,5 +198,96 @@ test('a test run that failed before any test prints its output', (context) => {
     assert.equal(
         failureExtract('test', path),
         '    Cannot find module\n    code: 1',
+    );
+});
+
+/** Real output of a failing build, see the README in its folder. */
+const buildLog = (name: string) =>
+    join('tests', 'fixtures', 'failed-builds', `${name}.txt`);
+
+for (const [check, name, start] of [
+    [
+        'build',
+        'build-missing-module',
+        [
+            'Error: Turbopack build failed with 1 error:',
+            './src/app/tmp-broken/page.tsx:1:1',
+            "Error: Module not found: Can't resolve './gone'",
+        ],
+    ],
+    [
+        'test',
+        'test-missing-module',
+        [
+            'Error: Turbopack build failed with 1 error:',
+            './src/app/tmp-broken/page.tsx:1:1',
+            "Error: Module not found: Can't resolve './gone'",
+        ],
+    ],
+    [
+        'build',
+        'build-type-error',
+        [
+            "src/app/tmp-broken/page.tsx(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+        ],
+    ],
+    [
+        'test',
+        'test-type-error',
+        [
+            "src/app/tmp-broken/page.tsx(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+        ],
+    ],
+    [
+        'build',
+        'build-prerender-error',
+        [
+            'Error occurred prerendering page "/tmp-broken". Read more: https://nextjs.org/docs/messages/prerender-error',
+            'RangeError: boom',
+        ],
+    ],
+] as const) {
+    test(`the extract of ${name} starts at the error and names the log`, () => {
+        const path = buildLog(name);
+
+        const printed = failureExtract(check, path).split('\n');
+
+        assert.deepEqual(
+            printed.slice(0, start.length),
+            start.map((line) => `    ${line}`),
+        );
+        assert.ok(printed.length <= 21);
+        assert.ok(printed.every((line) => line.length <= 200));
+        assert.doesNotMatch(printed.join('\n'), /Dynamic filesystem access/u);
+        const total = readFileSync(path, 'utf8')
+            .split('\n')
+            .filter((line) => line.trim() !== '').length;
+        assert.equal(
+            printed.at(-1),
+            `    … ${total - printed.length + 1} more lines in ${path}`,
+        );
+    });
+}
+
+test('a build failure without a known error prints its output', (context) => {
+    const path = logOf(context, ['▲ Next.js', 'Segmentation fault']);
+
+    assert.equal(
+        failureExtract('build', path),
+        '    ▲ Next.js\n    Segmentation fault',
+    );
+});
+
+test('an error after the build warnings is still printed', (context) => {
+    const path = logOf(context, [
+        'a.ts(1,1): error TS1: first',
+        'Turbopack build encountered 1 warning:',
+        'Warning: Dynamic filesystem access',
+        'Error: second',
+    ]);
+
+    assert.equal(
+        failureExtract('build', path),
+        `    a.ts(1,1): error TS1: first\n    Error: second\n    … 2 more lines in ${path}`,
     );
 });

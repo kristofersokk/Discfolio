@@ -103,9 +103,41 @@ function testFailures(lines) {
     return ordered.length > 0 ? ordered : lines;
 }
 
+const BUILD_ERROR = /^[\s⨯]*(?:Failed to |\w*Error\b)|\berror TS\d+:/u;
+const BUILD_WARNINGS = /^\s*Turbopack build encountered \d+ warnings?:/u;
+const TEST_BUILD_FAILED = 'Error: The test build failed:';
+
+// The lines of a failed `next build` from its first error on. Its banner and its
+// warnings, which may stand before or after the error, are left out.
+/** @param {string[]} lines */
+function buildErrors(lines) {
+    let inError = false;
+    const errors = lines.filter((line) => {
+        if (BUILD_ERROR.test(line)) inError = true;
+        else if (BUILD_WARNINGS.test(line)) inError = false;
+        return inError;
+    });
+    return errors.length > 0 ? errors : lines;
+}
+
+// The lines that explain a check's failure. When the test build fails, no test
+// runs, and the build's output explains it.
+/**
+ * @param {string} name
+ * @param {string[]} lines
+ */
+function relevantLines(name, lines) {
+    if (name === 'build') return buildErrors(lines);
+    if (name !== 'test') return lines;
+    const testBuild = lines.indexOf(TEST_BUILD_FAILED);
+    return testBuild >= 0
+        ? buildErrors(lines.slice(testBuild + 1))
+        : testFailures(lines);
+}
+
 // The extract printed for a failed check, indented: the start of the lines that
-// explain it, each cut to length, then how many were left out. The log itself
-// keeps everything.
+// explain it, each cut to length, then how many of the log's lines were left
+// out. The log itself keeps everything.
 /**
  * @param {string} name
  * @param {string} logPath
@@ -114,16 +146,19 @@ export function failureExtract(name, logPath) {
     const lines = stripVTControlCharacters(readFileSync(logPath, 'utf8'))
         .split(/\r?\n/u)
         .filter((line) => line.trim() !== '');
-    const relevant = name === 'test' ? testFailures(lines) : lines;
-    const shown = relevant.slice(0, MOST_LINES).map((line) => {
-        const indented = `${INDENT}${line}`;
-        return indented.length > LONGEST_LINE
-            ? `${indented.slice(0, LONGEST_LINE - 1)}…`
-            : indented;
-    });
-    const leftOut = relevant.length - shown.length;
+    const shown = relevantLines(name, lines)
+        .slice(0, MOST_LINES)
+        .map((line) => {
+            const indented = `${INDENT}${line}`;
+            return indented.length > LONGEST_LINE
+                ? `${indented.slice(0, LONGEST_LINE - 1)}…`
+                : indented;
+        });
+    const leftOut = lines.length - shown.length;
     if (leftOut > 0)
-        shown.push(`${INDENT}… ${leftOut} more lines in ${logPath}`);
+        shown.push(
+            `${INDENT}… ${leftOut} more ${leftOut === 1 ? 'line' : 'lines'} in ${logPath}`,
+        );
     return shown.join('\n');
 }
 
