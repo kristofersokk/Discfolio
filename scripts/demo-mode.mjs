@@ -319,23 +319,27 @@ try {
     if (!Number.isInteger(port) || port < 1 || port > 65535)
         throw new Error('PORT must be an available TCP port from 1 to 65535.');
 
-    app = spawn(process.execPath, ['scripts/browser-test-server.mjs'], {
-        cwd: root,
-        env: {
-            ...process.env,
-            PORT: String(port),
-            DISCFOLIO_DEMO_MODE: '1',
-            DISCFOLIO_CONFIG_DIR: configDirectory,
-            DISCFOLIO_NEXT_DIST_DIR:
-                process.env.DISCFOLIO_NEXT_DIST_DIR || 'demo',
-            DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
-            DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
-            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
-            NEXT_TELEMETRY_DISABLED: '1',
+    app = spawn(
+        process.execPath,
+        ['scripts/browser-test-server.mjs', '--dev'],
+        {
+            cwd: root,
+            env: {
+                ...process.env,
+                PORT: String(port),
+                DISCFOLIO_DEMO_MODE: '1',
+                DISCFOLIO_CONFIG_DIR: configDirectory,
+                DISCFOLIO_NEXT_DIST_DIR:
+                    process.env.DISCFOLIO_NEXT_DIST_DIR || 'demo',
+                DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
+                DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
+                NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                NEXT_TELEMETRY_DISABLED: '1',
+            },
+            stdio: 'inherit',
+            windowsHide: true,
         },
-        stdio: 'inherit',
-        windowsHide: true,
-    });
+    );
     appExit = new Promise((resolve, reject) => {
         app.once('error', reject);
         app.once('exit', (code, signal) => resolve({ code, signal }));

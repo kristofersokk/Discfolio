@@ -163,8 +163,10 @@ database and mocked catalog and artwork services. `npm test` preloads
 `tests/setup/`, which resolves the `tsconfig.json` path aliases (`@/*` and
 `@migrations/*`) and points
 `DISCFOLIO_CONFIG_DIR` at a throwaway directory, so tests never use the local
-`.data` database; browser tests build into `.builds/test`, so they can run
-alongside `npm run dev`. Every Next build other than `.next` lives under
+`.data` database. It first builds the app once into `.builds/test`, where the
+browser tests start production servers, so they can run alongside
+`npm run dev`. `npm run test:files -- <file>` runs test files without that
+build, for tests that do not start the app. Every Next build other than `.next` lives under
 `.builds/<name>`: `DISCFOLIO_NEXT_DIST_DIR` takes the name (lowercase letters
 and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may

@@ -135,8 +135,13 @@ test('the normal tests are every test file except the app tests', () => {
     const scripts: Record<string, string> = JSON.parse(
         readFileSync('package.json', 'utf8'),
     ).scripts;
-    // It adds only the files to `npm test`, so the two cannot drift apart.
-    const pattern = /^npm test -- "([^"]+)"$/u.exec(
+    // Both add to `test:files`, so the two cannot drift apart. Only `npm test`
+    // builds the app first.
+    assert.match(
+        scripts.test ?? '',
+        /^npm run test:files -- --test-global-setup=\S+$/u,
+    );
+    const pattern = /^npm run test:files -- "([^"]+)"$/u.exec(
         scripts['test:normal'] ?? '',
     )?.[1];
     assert.ok(pattern);

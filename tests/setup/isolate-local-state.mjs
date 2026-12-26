@@ -1,14 +1,10 @@
 // Preloaded by `npm test` (node --import) in the test runner and in every test
 // process. It keeps tests away from the developer's local state:
-// - DISCFOLIO_CONFIG_DIR points at a throwaway directory, so a test that does
-//   not set up its own database can never fall back to `.data`.
-// - DISCFOLIO_NEXT_DIST_DIR gives browser-test servers their own build
-//   directory, so they do not collide with a running `npm run dev`.
+// DISCFOLIO_CONFIG_DIR points at a throwaway directory, so a test that does not
+// set up its own database can never fall back to `.data`.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-process.env.DISCFOLIO_NEXT_DIST_DIR = 'test';
 
 // Test processes inherit the runner's directory; only the runner creates one.
 // The runner always overrides DISCFOLIO_CONFIG_DIR, even when the shell sets

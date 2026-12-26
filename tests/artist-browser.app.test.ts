@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -89,7 +89,6 @@ test(
     { timeout: 150_000 },
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-artist-'));
-        const project = join(directory, 'app');
         let child: ChildProcess | undefined;
         let failSecondPage = true;
         let omitCreditsOnce = true;
@@ -350,32 +349,6 @@ test(
         const port = appAddress.port;
         await new Promise<void>((done) => reserve.close(() => done()));
         try {
-            await cp(join(root, 'src'), join(project, 'src'), {
-                recursive: true,
-            });
-            await cp(join(root, 'public'), join(project, 'public'), {
-                recursive: true,
-            });
-            for (const name of [
-                'package.json',
-                'package-lock.json',
-                '.gitignore',
-                'next.config.ts',
-                'postcss.config.mjs',
-                'tsconfig.json',
-                'tsconfig.isolated.json',
-            ])
-                await cp(join(root, name), join(project, name));
-            await symlink(
-                join(root, 'node_modules'),
-                join(project, 'node_modules'),
-                'junction',
-            );
-            const fontMock = join(directory, 'font.cjs');
-            await writeFile(
-                fontMock,
-                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            );
             const orm = await MikroORM.init({
                 ...createDatabaseConfig(join(directory, 'config')),
                 migrations: {
@@ -398,14 +371,13 @@ test(
                 [join(root, 'scripts', 'browser-test-server.mjs')],
                 {
                     windowsHide: true,
-                    cwd: project,
+                    cwd: root,
                     env: {
                         ...process.env,
                         PORT: String(port),
                         DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
                         DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${address.port}/ws/2/`,
                         DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${address.port}/artwork/`,
-                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
                     stdio: 'ignore',

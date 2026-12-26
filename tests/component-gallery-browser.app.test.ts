@@ -221,38 +221,25 @@ test(
 
 test(
     'the component gallery is not found in a production build',
-    { timeout: 540_000 },
+    { timeout: 60_000 },
     async () => {
-        const env = {
-            ...process.env,
-            NEXT_TELEMETRY_DISABLED: '1',
-            DISCFOLIO_NEXT_DIST_DIR: 'prod',
-            NODE_ENV: 'production' as const,
-        };
-        const build = spawn(
-            process.execPath,
-            ['node_modules/next/dist/bin/next', 'build', '--webpack'],
-            { windowsHide: true, cwd: process.cwd(), env, stdio: 'pipe' },
-        );
-        let logs = '';
-        build.stdout.on('data', (data: Buffer) => (logs += data.toString()));
-        build.stderr.on('data', (data: Buffer) => (logs += data.toString()));
-        const [code] = await once(build, 'exit');
-        assert.equal(code, 0, logs);
-
         const port = await freePort();
         const base = `http://127.0.0.1:${port}`;
         const child = spawn(
             process.execPath,
-            [
-                'node_modules/next/dist/bin/next',
-                'start',
-                '--port',
-                String(port),
-                '--hostname',
-                '127.0.0.1',
-            ],
-            { windowsHide: true, cwd: process.cwd(), env, stdio: 'ignore' },
+            ['scripts/browser-test-server.mjs'],
+            {
+                windowsHide: true,
+                cwd: process.cwd(),
+                env: {
+                    ...process.env,
+                    PORT: String(port),
+                    NEXT_TELEMETRY_DISABLED: '1',
+                    DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
+                    DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
+                },
+                stdio: 'ignore',
+            },
         );
         try {
             assert.equal(await waitFor(base, '/gallery', child), 404);

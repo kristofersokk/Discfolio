@@ -8,7 +8,7 @@ Before building, compare epic 28's per-file timings (28/04) with the 5-minute ta
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `npm test` builds `.builds/test` once per run, before any test file starts; the normal level does not build it.
 - [ ] Every app test except the dev-mode ones runs against a production server on the test build and passes.

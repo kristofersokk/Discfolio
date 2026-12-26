@@ -61,6 +61,19 @@ script that reads command text must handle both agent shells; see
   node is a normal test. `npm run apptest:check`, one of the fast checks, fails
   when an app test lacks the ending, when a file with the ending starts none of
   these, and when a test file does not end in `.test.ts`.
+- `npm test` builds the app once into `.builds/test` before any test file starts,
+  and app tests start a production server on that build with
+  `scripts/browser-test-server.mjs`, each with its own port, config directory
+  and mock catalog and artwork URLs. These are read at runtime: a setting that
+  the build would fix cannot differ between tests. Do not copy the app or
+  build it in a test. Run one app test with `npm test -- <file>`, which makes the
+  build first, and other test files with `npm run test:files -- <file>`, which
+  does not.
+- An app test uses `next dev` only to test what exists only in dev mode: demo
+  mode and the component gallery. It starts `scripts/demo-mode.mjs` with a build
+  name of its own in `DISCFOLIO_NEXT_DIST_DIR`, never `test`. A test that only
+  needs demo data seeds it and uses the test build (`withDemoApp` in
+  `tests/support/demo-app.ts`).
 - Requests to a fake MusicBrainz catalog wait a second between each other, as
   real ones do. A test that calls the catalog in its own process imports
   `tests/support/no-request-spacing.ts` first to skip that wait, unless it

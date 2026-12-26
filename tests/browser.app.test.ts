@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -259,38 +259,10 @@ test(
     { timeout: 90_000 },
     async () => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-grid-'));
-        const project = join(directory, 'app');
         let child: ChildProcess | undefined;
         let browser: Browser | undefined;
         let logs = '';
         try {
-            await cp(join(root, 'src'), join(project, 'src'), {
-                recursive: true,
-            });
-            await cp(join(root, 'public'), join(project, 'public'), {
-                recursive: true,
-            });
-            for (const name of [
-                'package.json',
-                'package-lock.json',
-                '.gitignore',
-                'next.config.ts',
-                'postcss.config.mjs',
-                'tsconfig.json',
-                'tsconfig.isolated.json',
-            ]) {
-                await cp(join(root, name), join(project, name));
-            }
-            await symlink(
-                join(root, 'node_modules'),
-                join(project, 'node_modules'),
-                'junction',
-            );
-            const fontMock = join(directory, 'font-mock.cjs');
-            await writeFile(
-                fontMock,
-                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            );
             const port = await freePort();
             const base = `http://127.0.0.1:${port}`;
             child = spawn(
@@ -298,14 +270,13 @@ test(
                 [join(root, 'scripts', 'browser-test-server.mjs')],
                 {
                     windowsHide: true,
-                    cwd: project,
+                    cwd: root,
                     env: {
                         ...process.env,
                         PORT: String(port),
                         DISCFOLIO_CONFIG_DIR: join(directory, 'config'),
                         DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
                         DISCFOLIO_ARTWORK_URL: 'http://127.0.0.1:1/',
-                        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                         NEXT_TELEMETRY_DISABLED: '1',
                     },
                     stdio: ['ignore', 'pipe', 'pipe'],
@@ -1466,7 +1437,6 @@ test(
     { timeout: 360_000 },
     async (t) => {
         const directory = await mkdtemp(join(tmpdir(), 'discfolio-browser-'));
-        const project = join(directory, 'app');
         const config = join(directory, 'config');
         let browser: Browser | undefined;
         let child: ChildProcess | undefined;
@@ -1718,33 +1688,6 @@ test(
         const catalogPort = await listen(catalog);
 
         try {
-            await cp(join(root, 'src'), join(project, 'src'), {
-                recursive: true,
-            });
-            await cp(join(root, 'public'), join(project, 'public'), {
-                recursive: true,
-            });
-            for (const name of [
-                'package.json',
-                'package-lock.json',
-                '.gitignore',
-                'next.config.ts',
-                'postcss.config.mjs',
-                'tsconfig.json',
-                'tsconfig.isolated.json',
-            ]) {
-                await cp(join(root, name), join(project, name));
-            }
-            await symlink(
-                join(root, 'node_modules'),
-                join(project, 'node_modules'),
-                'junction',
-            );
-            const fontMock = join(directory, 'font-mock.cjs');
-            await writeFile(
-                fontMock,
-                `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            );
             const port = await freePort();
             const base = `http://127.0.0.1:${port}`;
             const orm = await MikroORM.init({
@@ -1771,14 +1714,13 @@ test(
                     [join(root, 'scripts', 'browser-test-server.mjs')],
                     {
                         windowsHide: true,
-                        cwd: project,
+                        cwd: root,
                         env: {
                             ...process.env,
                             PORT: String(port),
                             DISCFOLIO_CONFIG_DIR: config,
                             DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/ws/2/`,
                             DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
-                            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                             NEXT_TELEMETRY_DISABLED: '1',
                         },
                         stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -18,11 +18,6 @@ test(
     async () => {
         const directory = mkdtempSync(
             join(process.cwd(), '.scratch', 'discovery-browser-'),
-        );
-        const fontMock = join(directory, 'fonts.cjs');
-        writeFileSync(
-            fontMock,
-            "module.exports = new Proxy({}, { get: () => \"@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); }\" });",
         );
         const server = createServer();
         server.listen(0, '127.0.0.1');
@@ -43,7 +38,6 @@ test(
                 env: {
                     ...process.env,
                     PORT: String(port),
-                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
                     DISCFOLIO_CONFIG_DIR: directory,
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',

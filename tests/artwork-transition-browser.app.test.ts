@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
@@ -26,12 +26,6 @@ test(
         const directory = await mkdtemp(
             resolve('.scratch', 'transition-browser-'),
         );
-        const fontMock = resolve(directory, 'fonts.cjs');
-        await writeFile(
-            fontMock,
-            `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: url(https://example.invalid/inter.woff2) format('woff2'); font-weight: 100 900; }" });`,
-            { flag: 'wx' },
-        );
         const app = spawn(
             process.execPath,
             ['scripts/browser-test-server.mjs'],
@@ -40,7 +34,6 @@ test(
                 env: {
                     ...process.env,
                     PORT: String(port),
-                    NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                     NEXT_TELEMETRY_DISABLED: '1',
                     DISCFOLIO_CONFIG_DIR: directory,
                     DISCFOLIO_MUSICBRAINZ_URL: 'http://127.0.0.1:1/',
