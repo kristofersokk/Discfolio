@@ -10,7 +10,7 @@ Skill tool: `plan-epic` is beside this skill, and `implement-spec` is in the
 installed plugin at
 `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/<version>/skills/engineering/implement-spec/SKILL.md`
 (highest installed version). Where a skill and the project docs differ, the
-project docs win: [conventions](../../../docs/conventions.md) and the
+project docs win: [conventions](../../../docs/conventions.md) (above all [workflow](../../../docs/conventions/workflow.md)) and the
 [issue tracker workflow](../../../docs/agents/issue-tracker.md).
 
 ## Steps

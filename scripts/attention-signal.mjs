@@ -1,6 +1,6 @@
 // Claude Code hook: shows a signal that can be seen from across the room when
 // the agent needs the developer. See "Status messages and the attention
-// signal" in docs/conventions.md.
+// signal" in docs/conventions/always.md and "Alert mode" in docs/conventions/workflow.md.
 //
 // - Stop: signals when the last message's "Needed from you" section asks for
 //   something (anything but "Nothing…").

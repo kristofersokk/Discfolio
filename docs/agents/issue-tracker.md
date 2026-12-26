@@ -46,7 +46,7 @@ follow-up's work moves into an epic when it is triaged:
 ## Implementing an issue
 
 1. Implement the issue and its acceptance criteria.
-2. Run the applicable checks in [development conventions](../conventions.md)
+2. Run the applicable checks in [workflow conventions](../conventions/workflow.md)
    and ensure they pass.
 3. Record issues, recommendations, or technical debt found during development
    as separate local issues with `Status: needs-triage`.
@@ -54,7 +54,7 @@ follow-up's work moves into an epic when it is triaged:
 
 Code review happens once per epic, not per issue: one combined Standards and
 Spec reviewer looks at the whole epic, as the
-[conventions](../conventions.md#agent-workflow-and-token-use) describe. Its
+[workflow conventions](../conventions/workflow.md#agent-workflow-and-token-use) describe. Its
 findings are fixed, and recorded as `needs-triage` issues when out of scope,
 before the epic is resolved.
 
@@ -67,7 +67,7 @@ Statuses are written by `npm run status`; `npm run status:check` (part of
   that is `ready-for-agent` with every blocker `resolved`. Claim it with
   `npm run status -- NN claimed`, which sets it in the epic map and in the
   spec. Resolve it the same way (`npm run status -- NN resolved`) once it is
-  implemented and every check that the [conventions](../conventions.md) list
+  implemented and every check that the [workflow conventions](../conventions/workflow.md) list
   passes locally. When asked to implement several specs, repeat until no epic
   is ready and unblocked.
 
