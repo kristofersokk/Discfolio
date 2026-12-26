@@ -4,12 +4,13 @@
 
 - The [spec](./spec.md) defines the scope.
 - 02 waits for 01 because both change `scripts/worktree-clean.mjs`, and 03 runs the command 02 makes safe. The rest can run in any order.
+- [01](./issues/01-match-worktree-folders-exactly.md): A command line matches only where a path starts, and a working folder only as a whole path
 
 ## Issue order
 
 | Ticket                                                                                                                      | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | claimed         |
+| [01: Match worktree folders exactly in worktree:clean](./issues/01-match-worktree-folders-exactly.md)                       | None       | resolved        |
 | [02: Keep a worktree with an unmerged branch](./issues/02-keep-a-worktree-with-an-unmerged-branch.md)                       | 01         | ready-for-agent |
 | [03: Land a ticket with one command](./issues/03-land-a-ticket-with-one-command.md)                                         | 02         | ready-for-agent |
 | [04: Report CI results to agents](./issues/04-report-ci-results-to-agents.md)                                               | None       | ready-for-agent |
