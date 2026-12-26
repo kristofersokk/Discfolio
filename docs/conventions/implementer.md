@@ -29,14 +29,15 @@ its commit subjects start with the epic alone, `NN: `.
    in the epic's `map.md`.
 5. **Commit**, with the subject [Always](always.md) asks for.
 6. **Merge the integration branch** tip into your branch, then run the full
-   check once (a [docs-only ticket](#check-levels) runs the quick one), in the foreground with a 10-minute timeout: a subagent that
-   waits for a background check stops, which wakes the coordinator with an
-   empty report. Fix every failure, including one that was there before you.
-   A check still [queued](#check-levels) at the timeout is not cut off but
-   moved to the background, where it goes on waiting. Start no second one and
-   do not end your turn: wait in the foreground until its output file says
-   `checks passed` or `checks failed`, repeating a loop that ends before the
-   timeout, such as
+   check once (a [docs-only ticket](#check-levels) runs the quick one instead),
+   in the foreground with a 10-minute timeout: a subagent that waits for a
+   background check stops, which wakes the coordinator with an empty report.
+   Fix every failure, including one that was there before you. A check still
+   [queued](#check-levels) at the timeout is not cut off but moved to the
+   background, where it goes on waiting. Start no second one and do not end
+   your turn: wait in the foreground until its output file says
+   `checks passed` or `checks failed`, repeating, with the same timeout, a
+   loop that ends before it, such as
    `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
    and reading the file after each in case the run broke off. If you give up
    on it, stop it by its id.
@@ -44,8 +45,8 @@ its commit subjects start with the epic alone, `NN: `.
    `## Answer` to the ticket, add a line that points to it under
    Decisions-so-far in the epic's `map.md`, run `npm run status -- NN/MM resolved`, and commit.
 8. **Leave nothing behind.** Stop every process and background command you
-   started (demo, dev server), and leave no uncommitted file. The coordinator merges your branch into the
-   integration branch and removes the worktree.
+   started (demo, dev server), and leave no uncommitted file. The coordinator
+   merges your branch into the integration branch and removes the worktree.
 9. **Report briefly**: the commits, the result of the check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
 
