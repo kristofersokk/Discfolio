@@ -216,12 +216,18 @@ async function main() {
                 },
             });
             page.setDefaultTimeout(args.timeout);
-            await page.goto(target, { waitUntil: 'networkidle' });
             // The Next.js dev indicator ("N" badge) covers content; hide it in
-            // the shot browser only, so normal dev browsing keeps it.
-            await page.addStyleTag({
-                content: 'nextjs-portal { display: none !important; }',
+            // the shot browser only, so normal dev browsing keeps it. Runs in
+            // every page a click loads too, before the page has an element that
+            // could hold a <style>.
+            await page.addInitScript(() => {
+                const sheet = new CSSStyleSheet();
+                sheet.replaceSync(
+                    'nextjs-portal { display: none !important; }',
+                );
+                document.adoptedStyleSheets.push(sheet);
             });
+            await page.goto(target, { waitUntil: 'networkidle' });
             if (args.wait) await page.waitForSelector(args.wait);
             for (const selector of args.clicks) {
                 await page.click(selector);

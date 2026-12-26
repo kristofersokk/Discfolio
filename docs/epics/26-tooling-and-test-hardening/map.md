@@ -16,7 +16,7 @@
 | [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | resolved        |
 | [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
 | [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | resolved        |
-| [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | ready-for-agent |
+| [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | claimed         |
 | [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | ready-for-agent |
 | [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | resolved        |
 | [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | resolved        |

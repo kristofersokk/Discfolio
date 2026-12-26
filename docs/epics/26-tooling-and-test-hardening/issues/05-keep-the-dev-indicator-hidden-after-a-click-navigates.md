@@ -6,6 +6,6 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A shot whose click navigates to another page shows no dev indicator.
