@@ -45,9 +45,12 @@ the last ticket is resolved.
 7. **Resolve.** Tick the acceptance criteria that are met and append an
    `## Answer` to the ticket. For a code ticket, the Answer names the tests
    seen failing in step 3 and their failure in a line or two; docs-only
-   tickets and changes to tests alone are exempt. Add a line that points to it
-   under Decisions-so-far in the epic's `map.md`, run
-   `npm run status -- NN/MM resolved`, and commit.
+   tickets and changes to tests alone are exempt. Run
+   `npm run status -- NN/MM resolved --note '<the decision in one line>'`,
+   which also adds the ticket's line under Decisions-so-far in the epic's
+   `map.md`, and commit. Keep the single quotes: in double quotes Bash runs
+   backticks and expands `$`. Write an apostrophe as `'\''` in Bash and `''`
+   in PowerShell.
 8. **Leave nothing behind.** Stop every process and background command you
    started (demo, dev server), and leave no uncommitted file. The coordinator
    merges your branch into the integration branch and removes the worktree.
