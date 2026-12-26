@@ -18,7 +18,7 @@
 
 `ArtistImage` tells loading, missing, failed and ready apart, as `ReleaseArtwork` does. Failed shows "Artist image could not be loaded." with a "Retry Artist image" `Button`, in the look of a failed Release cover at the Artist image's size. Only a ready image enters the client image cache, and one that cannot be decoded is dropped from it.
 
-The server hid real outages, so the view alone would never have shown Retry: `getArtistImage` turned every loader error into a missing image (404), and `loadVerifiedArtistImage` skipped a 429 or 5xx from Wikidata or Commons. Now an error reaches the route, which answers 503. A 404 from MusicBrainz, Wikidata or Commons still means missing, and a failed source does not matter when another source has an accepted image.
+The server hid real outages, so the view alone would never have shown Retry: `getArtistImage` turned every loader error into a missing image (404), and `loadVerifiedArtistImage` skipped a 429 or 5xx from Wikidata or Commons. Now an error reaches the route, which answers 503. A 404 from MusicBrainz, Wikidata or Commons still means missing, and a failed source does not matter when another source has an accepted image. After the review, a timeout, a network error, an unreadable answer and an error that MediaWiki sends with status 200 count as failed too, except Wikidata's `no-such-entity`, which means missing.
 
 Tests seen failing first:
 
@@ -27,3 +27,5 @@ Tests seen failing first:
 - `tests/artist-image.test.ts`: "Missing expected rejection" for a failing Commons and a failing Wikidata.
 
 The error on RAYE's Artist page in the demo, with the image request answered 503 by the browser: [1280 wide](../screenshots/32-02/artist-image-failed-1280.png) and [390 wide](../screenshots/32-02/artist-image-failed-390.png).
+
+Added after the review: the demo page links to this state on Stevie Wonder's Artist page, for which the mock Wikidata always answers 503: [the card at 1280 wide](../screenshots/32-02/demo-card-1280.png) and [390 wide](../screenshots/32-02/demo-card-390.png).

@@ -48,6 +48,7 @@ writeRecord(
 );
 const {
     demoPageArtistIds,
+    failedImageArtist,
     browsePreviewReleaseGroupsByArtist,
     hasPreviewArtwork,
     previewAlbums,
@@ -71,6 +72,8 @@ const { seedDemoDatabase } = await tsImport(
     '../src/demo-mode/seed.ts',
     import.meta.url,
 );
+
+const demoImages = { failingArtistId: failedImageArtist.id };
 
 async function listen(server) {
     await new Promise((resolve, reject) => {
@@ -143,7 +146,7 @@ function catalogResponse(request, response) {
 
     const served = path.startsWith('/artwork/')
         ? artworkResponse(artworkDirectory, path.slice('/artwork/'.length))
-        : artistImageResponse(artworkDirectory, url);
+        : artistImageResponse(artworkDirectory, url, demoImages);
     if (served) {
         response.writeHead(served.status, {
             'Cache-Control': 'no-store',
@@ -170,7 +173,7 @@ function catalogResponse(request, response) {
         }
         json(response, 200, {
             ...artist,
-            relations: artistRelations(artworkDirectory, artist.id),
+            relations: artistRelations(artworkDirectory, artist.id, demoImages),
         });
         return;
     }

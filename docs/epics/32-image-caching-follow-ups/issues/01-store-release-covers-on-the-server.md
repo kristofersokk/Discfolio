@@ -27,3 +27,7 @@ instead of 307) and "a Release cover first requested with its hash is stored"
 (503 instead of 200). In `tests/artwork.test.ts`, the added steps on refreshing
 a saved Album failed because the Release route served the new cover from the
 source instead of the stored one before the refresh.
+
+Added after the review: the metadata refresh also refreshes the stored covers of
+Releases of the Unknown edition, and a slow first download no longer overwrites
+a cover that a refresh stored meanwhile, for Album covers too.

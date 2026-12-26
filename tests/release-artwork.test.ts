@@ -6,7 +6,9 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { GET as getAlbumCover } from '@/app/api/albums/[id]/artwork/route';
 import { GET } from '@/app/api/releases/[id]/artwork/route';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
@@ -20,6 +22,8 @@ const current = `/api/releases/${releaseId}/artwork?v=${revision}`;
 type CoverArtArchive = {
     mode: 'found' | 'missing' | 'failed';
     paths: string[];
+    /** Runs while a cover is being downloaded, before it is answered. */
+    duringDownload?: () => void;
 };
 
 /** Requests the Release's cover, with the `?v=` hash when one is given. */
@@ -37,6 +41,7 @@ async function withArchive(run: (archive: CoverArtArchive) => Promise<void>) {
     const archive: CoverArtArchive = { mode: 'found', paths: [] };
     const server = createServer((request, response) => {
         archive.paths.push(request.url ?? '');
+        archive.duringDownload?.();
         if (archive.mode === 'missing') response.writeHead(404).end();
         else if (archive.mode === 'failed') response.writeHead(503).end();
         else
@@ -131,6 +136,51 @@ test('a Release cover first requested with its hash is stored', () =>
         archive.mode = 'failed';
         await assertImage(await requestCover(revision));
         assert.equal(archive.paths.length, 1);
+    }));
+
+test('a cover that a refresh stores during a first download is kept and answered', () =>
+    withArchive(async (archive) => {
+        const newer = Buffer.from('newer-front-cover');
+        const newerRevision = createHash('sha256').update(newer).digest('hex');
+        const requestAlbumCover = () =>
+            getAlbumCover(
+                new Request(`http://localhost/api/albums/${releaseId}/artwork`),
+                { params: Promise.resolve({ id: releaseId }) },
+            );
+        for (const [source, request] of [
+            [`release:${releaseId}`, () => requestCover()],
+            [`group:${releaseId}`, requestAlbumCover],
+        ] as const) {
+            archive.duringDownload = () => {
+                const database = new DatabaseSync(
+                    join(process.env.DISCFOLIO_CONFIG_DIR!, 'discfolio.sqlite'),
+                );
+                try {
+                    database
+                        .prepare(
+                            'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
+                        )
+                        .run(source, 'image/png', newer.toString('base64'));
+                } finally {
+                    database.close();
+                }
+            };
+            // The first request downloads the older cover, the second reads
+            // the stored one.
+            for (let count = 0; count < 2; count += 1) {
+                const response = await request();
+                assert.equal(response.status, 307);
+                assert.equal(
+                    new URL(
+                        response.headers.get('location')!,
+                        'http://localhost',
+                    ).searchParams.get('v'),
+                    newerRevision,
+                    source,
+                );
+            }
+        }
+        assert.equal(archive.paths.length, 2);
     }));
 
 test('missing and failed Release covers stay distinct and are not stored', () =>

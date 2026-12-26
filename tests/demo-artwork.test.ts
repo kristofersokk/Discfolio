@@ -269,6 +269,26 @@ test('the mock image services answer nothing for an Artist image that is absent 
     }
 });
 
+test('the mock Wikidata fails for the Artist whose image is meant to fail', () => {
+    const dir = folder();
+    try {
+        const failing = { failingArtistId: artistId };
+        const [relation] = artistRelations(dir, artistId, failing);
+        assert.equal(relation?.type, 'wikidata');
+        const item = relation?.url.resource.split('/').at(-1);
+        const url = new URL(
+            `/wikidata/w/api.php?action=wbgetentities&ids=${item}`,
+            'http://127.0.0.1:9',
+        );
+        assert.equal(artistImageResponse(dir, url, failing)?.status, 503);
+        assert.equal(artistImageResponse(dir, url)?.status, 404);
+        // Other Artists are left alone.
+        assert.deepEqual(artistRelations(dir, groupId, failing), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test('stops asking for portraits once the catalog refuses a request', async () => {
     const dir = folder();
     try {
