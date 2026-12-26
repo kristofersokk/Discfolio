@@ -43,8 +43,8 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         );
         const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
         const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
-        const albumId = '00000000-0000-0000-0000-000000000001';
-        const editionId = '00000000-0000-0000-0000-000000000002';
+        const albumId = '00000000-0000-4000-8000-000000000001';
+        const editionId = '00000000-0000-4000-8000-000000000002';
         const releaseId = '00000000-0000-4000-8000-000000000003';
         const catalog = createServer((_request, response) => {
             response.setHeader('Content-Type', 'application/json');

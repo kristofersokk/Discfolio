@@ -14,7 +14,7 @@ test('Album detail renders its artwork while metadata is loading', () => {
             ToastProvider,
             null,
             createElement(AlbumDetail, {
-                id: '00000000-0000-0000-0000-000000000001',
+                id: '00000000-0000-4000-8000-000000000001',
                 returnTo: '/search',
             }),
         ),

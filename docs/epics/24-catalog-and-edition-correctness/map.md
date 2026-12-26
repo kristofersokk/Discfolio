@@ -13,7 +13,7 @@
 | ----------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | resolved        |
 | [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | resolved        |
-| [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | ready-for-agent |
+| [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | claimed         |
 | [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | ready-for-agent |
 | [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | ready-for-agent |
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)               | 03         | ready-for-agent |
@@ -22,3 +22,4 @@
 | [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                       | 08         | ready-for-agent |
 | [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md) | 09         | ready-for-agent |
 | [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                 | 10         | ready-for-agent |
+| [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)         | 03         | needs-triage    |

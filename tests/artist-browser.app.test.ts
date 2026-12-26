@@ -19,13 +19,13 @@ import { heldRequests } from './support/held-requests.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const artistId = '00000000-0000-0000-0000-000000000090';
+const artistId = '00000000-0000-4000-8000-000000000090';
 const pixel = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     'base64',
 );
 const albumId = (number: number) =>
-    `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
+    `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const group = (
     number: number,
     title: string,

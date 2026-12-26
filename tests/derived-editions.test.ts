@@ -96,7 +96,7 @@ function recordingIds(count: number, prefix: string): string[] {
     return Array.from(
         { length: count },
         (_, index) =>
-            `00000000-0000-4000-${prefix}-${String(index).padStart(12, '0')}`,
+            `00000000-${prefix}-4000-8000-${String(index).padStart(12, '0')}`,
     );
 }
 

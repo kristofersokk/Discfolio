@@ -70,7 +70,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                    | Status       |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)           | needs-triage |
-| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md) | needs-triage |
+| Issue                                                                                                                                         | Status       |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                | needs-triage |
+| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                      | needs-triage |
+| [24/12: Drop the Release scope of classifications](24-catalog-and-edition-correctness/issues/12-drop-the-release-scope-of-classifications.md) | needs-triage |

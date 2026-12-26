@@ -98,7 +98,7 @@ test(
                 };
             });
             const album = (n: number) => ({
-                id: `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+                id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
                 title: `Album ${n}`,
                 artist: 'Artist',
                 year: '2000',
@@ -225,7 +225,7 @@ test(
                     json: { albums: [album(1), album(2)], nextOffset: null },
                 }),
             );
-            const artistId = '00000000-0000-0000-0000-000000000090';
+            const artistId = '00000000-0000-4000-8000-000000000090';
             await page.route(`**/api/artists/${artistId}`, (route) =>
                 route.fulfill({
                     json: {
@@ -330,7 +330,7 @@ test(
                 (await page
                     .locator('html')
                     .getAttribute('data-transition-animations')) ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
                 'returning to the Library should share the displayed artwork',
             );
             assert.equal(
@@ -482,19 +482,19 @@ test(
                 .getAttribute('data-transition-animations');
             assert.match(
                 animations ?? '',
-                /view-transition-group\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-group\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             assert.match(
                 animations ?? '',
-                /view-transition-old\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-old\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             assert.match(
                 animations ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             assert.doesNotMatch(
                 animations ?? '',
-                /view-transition-group\(album-00000000-0000-0000-0000-000000000001\)/u,
+                /view-transition-group\(album-00000000-0000-4000-8000-000000000001\)/u,
             );
             assert.match(
                 animations ?? '',
@@ -534,11 +534,11 @@ test(
                 .getAttribute('data-transition-animations');
             assert.match(
                 backAnimations ?? '',
-                /view-transition-old\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-old\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             assert.match(
                 backAnimations ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
                 'returning to a scrolled Artist page should share the displayed artwork',
             );
             await page.setViewportSize(viewport);
@@ -561,11 +561,11 @@ test(
                 .getAttribute('data-transition-animations');
             assert.match(
                 searchAnimations ?? '',
-                /view-transition-old\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-old\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             assert.match(
                 searchAnimations ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             await page.evaluate(
                 () =>
@@ -660,7 +660,7 @@ test(
                 (await page
                     .locator('html')
                     .getAttribute('data-transition-animations')) ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
             const narrowCard = page
                 .locator('.edition-card')
@@ -716,7 +716,7 @@ test(
                 (await page
                     .locator('html')
                     .getAttribute('data-transition-animations')) ?? '',
-                /view-transition-new\(album-00000000-0000-0000-0000-000000000002\)/u,
+                /view-transition-new\(album-00000000-0000-4000-8000-000000000002\)/u,
             );
         } finally {
             await browser?.close();

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The narrowed schemas use `zMbid` and reject a non-version-4 ID.
 - [ ] No code reads types from a Release itself.

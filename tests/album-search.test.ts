@@ -11,7 +11,7 @@ import { browseReleases } from '@/catalog/musicbrainz';
 import { createDatabaseConfig } from '@/db/config';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({
-    id: `00000000-0000-0000-0000-${id.padStart(12, '0')}`,
+    id: `00000000-0000-4000-8000-${id.padStart(12, '0')}`,
     title: 'Kid A',
     'primary-type': 'Album',
     'first-release-date': '2000-10-02',
@@ -125,9 +125,8 @@ test('catalog release discovery maps supported formats and paginates', async () 
             { name: 'Single', appliesTo: 'album-group' },
         ]);
         assert.equal(first.releases[1]?.uncertain, true);
-        assert.deepEqual(first.releases[1]?.classifications, [
-            { name: 'Single', appliesTo: 'release' },
-        ]);
+        // MusicBrainz has types only on the Release Group.
+        assert.deepEqual(first.releases[1]?.classifications, []);
         const next = await browseReleases(group('1').id, 25);
         assert.equal(next.nextOffset, null);
         assert.deepEqual(next.releases[0]?.formats, ['vinyl']);
