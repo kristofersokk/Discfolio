@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const { writeRecord } = (await import(
+    new URL('../scripts/demo-record.mjs', import.meta.url).href
+)) as typeof import('../scripts/demo-record.mjs');
+
+const shotScript = fileURLToPath(
+    new URL('../scripts/shot.mjs', import.meta.url),
+);
+
+/** A checkout whose demo script is `demo`, so no real demo is started. */
+function checkoutWithDemo(context: TestContext, demo: string) {
+    const root = mkdtempSync(join(tmpdir(), 'discfolio-shot-'));
+    const stops: (() => Promise<void>)[] = [];
+    context.after(async () => {
+        for (const stop of stops) await stop();
+        rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+    mkdirSync(join(root, 'scripts'));
+    writeFileSync(join(root, 'scripts', 'demo-mode.mjs'), demo);
+    return {
+        root,
+        /** Starts a program that runs until it is stopped. */
+        startProgram(script: string) {
+            const child = spawn(process.execPath, [script], {
+                cwd: root,
+                stdio: 'ignore',
+                windowsHide: true,
+            });
+            const exited = once(child, 'exit');
+            const stop = async () => {
+                child.kill();
+                await exited;
+            };
+            stops.push(stop);
+            return { pid: child.pid ?? 0, stop };
+        },
+    };
+}
+
+/** Runs `npm run shot` in `root`, with a time limit far below its own 180 s. */
+function startShot(root: string) {
+    const env = { ...process.env };
+    delete env.DISCFOLIO_NEXT_DIST_DIR;
+    const child = spawn(
+        process.execPath,
+        [shotScript, '--url', 'demo', '--selector', 'main', '--out', 'x'],
+        {
+            cwd: root,
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            timeout: 30_000,
+            windowsHide: true,
+        },
+    );
+    const output = { stdout: '', stderr: '' };
+    child.stdout.on('data', (chunk) => (output.stdout += chunk));
+    child.stderr.on('data', (chunk) => (output.stderr += chunk));
+    const ended = once(child, 'close').then(([status]) => ({
+        status: status as number | null,
+        ...output,
+    }));
+    return {
+        ended,
+        /** Waits until the shot has printed `text`, or has ended. */
+        async printed(text: RegExp) {
+            while (!text.test(output.stdout) && child.exitCode === null)
+                await Promise.race([once(child.stdout, 'data'), ended]);
+            assert.match(output.stdout, text);
+        },
+    };
+}
+
+test('a demo that exits during start fails the shot and names the cause', async (context) => {
+    const { root } = checkoutWithDemo(
+        context,
+        `throw new Error('The seed data is broken.');`,
+    );
+    const result = await startShot(root).ended;
+    assert.equal(result.status, 1, 'the shot kept waiting for the demo');
+    assert.match(result.stderr, /The demo exited before it was ready/u);
+    assert.match(result.stderr, /The seed data is broken\./u);
+});
+
+test('a demo started elsewhere that exits while the shot waits fails the shot', async (context) => {
+    const { root, startProgram } = checkoutWithDemo(
+        context,
+        `setInterval(() => {}, 1000);`,
+    );
+    const demo = startProgram('scripts/demo-mode.mjs');
+    writeRecord({ status: 'starting', pid: demo.pid }, root);
+    const shot = startShot(root);
+    await shot.printed(/still starting/u);
+    await demo.stop();
+    const result = await shot.ended;
+    assert.equal(result.status, 1, 'the shot kept waiting for the demo');
+    assert.match(
+        result.stderr,
+        new RegExp(
+            `The demo that was already starting \\(process ${demo.pid}\\) exited before it was ready`,
+            'u',
+        ),
+    );
+});
+
+test('a shot whose demo gives way to another one waits for that one', async (context) => {
+    const { root, startProgram } = checkoutWithDemo(
+        context,
+        `import { copyFileSync } from 'node:fs';
+copyFileSync('other-demo.json', '.scratch/demo.json');`,
+    );
+    writeFileSync(join(root, 'other.mjs'), 'setInterval(() => {}, 1000);');
+    const other = startProgram('other.mjs');
+    // Recorded between the shot's look for a demo and its own demo's start.
+    writeFileSync(
+        join(root, 'other-demo.json'),
+        JSON.stringify({ status: 'starting', pid: other.pid }),
+    );
+    const shot = startShot(root);
+    await shot.printed(/Another demo is already starting/u);
+    await other.stop();
+    const result = await shot.ended;
+    assert.equal(result.status, 1, 'the shot kept waiting for the demo');
+    assert.match(
+        result.stderr,
+        new RegExp(`already starting \\(process ${other.pid}\\) exited`, 'u'),
+    );
+});

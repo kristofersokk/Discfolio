@@ -6,6 +6,6 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A demo that exits during start makes `npm run shot` fail within seconds, naming the cause.

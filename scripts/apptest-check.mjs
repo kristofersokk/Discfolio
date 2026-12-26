@@ -79,6 +79,7 @@ const notStarted = new Map([
     ['tests/browser-test-server.test.ts', browserTestServer],
     // Start a few lines of their own under the demo script's name.
     ['tests/demo-record.test.ts', demo],
+    ['tests/shot-demo-start.test.ts', demo],
     ['tests/worktree-clean.test.ts', demo],
 ]);
 

@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readRecord, runningDemo } from './demo-record.mjs';
+import {
+    pidAlive,
+    readRecord,
+    recordName,
+    runningDemo,
+} from './demo-record.mjs';
 import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
@@ -129,11 +134,48 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     return args;
 }
 
-async function waitForReady() {
+/** Why a demo that ended early is not ready; `log` holds its output. */
+function exitedEarly(pid, log) {
+    if (!log)
+        return new Error(
+            `The demo that was already starting (process ${pid}) exited before it was ready. Its output is where it was started, or in ${demoLog()} if npm run shot started it.`,
+        );
+    let output = '';
+    try {
+        output = readFileSync(log, 'utf8').trim();
+    } catch {
+        // No log: the program that would write it did not get that far.
+    }
+    const end = output.split(/\r?\n/u).slice(-20).join('\n');
+    return new Error(
+        output
+            ? `The demo exited before it was ready. The end of its output (${log}):\n${end}`
+            : 'The demo exited before it was ready, without any output.',
+    );
+}
+
+/** The file with the output of a demo that `shot` starts, beside its record. */
+function demoLog() {
+    return recordName().replace(/\.json$/u, '.log');
+}
+
+/**
+ * Waits for the demo's URL. Process `pid` runs until the demo ends; `log` has
+ * the demo's output if `shot` started it.
+ */
+async function waitForReady(pid, log) {
     const deadline = Date.now() + 180_000;
     while (Date.now() < deadline) {
+        const alive = pidAlive(pid);
         const record = readRecord();
         if (record?.url) return record.url;
+        if (!alive) {
+            // A demo ends at once when another one was started just before it.
+            if (!record || record.pid === pid || !pidAlive(record.pid))
+                throw exitedEarly(pid, log);
+            console.log('Another demo is already starting; waiting for it...');
+            return waitForReady(record.pid);
+        }
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error('The demo did not become ready within 180 seconds.');
@@ -144,11 +186,12 @@ async function ensureDemo() {
     if (running?.url) return running.url;
     if (running) {
         console.log('A demo is still starting; waiting for it...');
-        return waitForReady();
+        return waitForReady(running.pid);
     }
     console.log('No demo is running; starting one in the background...');
-    startDetached('scripts/demo-mode.mjs');
-    return waitForReady();
+    const log = demoLog();
+    const pid = startDetached('scripts/demo-mode.mjs', undefined, { log });
+    return waitForReady(pid, log);
 }
 
 async function resolveUrl(url) {
