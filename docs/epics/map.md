@@ -62,7 +62,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | claimed         |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
-| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | ready-for-agent |
+| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid

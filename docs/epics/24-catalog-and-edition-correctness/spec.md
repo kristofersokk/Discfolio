@@ -1,6 +1,6 @@
 # 24: Catalog and Edition correctness
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
