@@ -9,7 +9,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The branch guard test passes on Linux, and Windows still tests the backslash path.
 - [ ] The overflow is reproduced on Linux before anything is changed, and the Answer names its cause.

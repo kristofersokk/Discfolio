@@ -30,4 +30,5 @@
 | [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
 | [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | ready-for-agent |
 | [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | ready-for-agent |
-| [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | ready-for-agent |
+| [15: Fix the two tests that fail in CI](./issues/15-fix-the-tests-that-fail-in-ci.md)                                                | None       | claimed         |
+| [16: Keep a leaving result card inside a narrower window](./issues/16-keep-a-leaving-card-inside-a-narrower-window.md)               | None       | needs-triage    |

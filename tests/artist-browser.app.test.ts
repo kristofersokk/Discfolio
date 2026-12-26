@@ -547,6 +547,10 @@ test(
                     .getByRole('list', { name: 'Artist results' })
                     .getByRole('link', { name: new RegExp(longName) })
                     .waitFor();
+                // The same search also replaces the long Album. Its card leaves
+                // with an animation at the size it had before a new window
+                // width, so the page is too wide until the card is gone.
+                await albumLink.waitFor({ state: 'detached' });
                 await checkReflow('Artist results');
                 await page.unroute('**/api/artists/search?*');
                 await page.route(`**/api/artists/${albumId(93)}`, (route) =>

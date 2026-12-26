@@ -163,8 +163,10 @@ test('reads comments, subshells, redirections and PowerShell blocks', () => {
     assert.equal(guard('(cd /repo && ls); git switch x', '/wt'), false);
     assert.equal(guard('(cd /repo); (git switch x)', '/wt'), false);
     const powerShell = (command: string) => guard(command, '/wt', 'PowerShell');
+    // Only Windows reads a backslash as a folder separator.
+    const repo = process.platform === 'win32' ? '\\repo' : '/repo';
     assert.equal(
-        powerShell('if ($?) { Set-Location \\repo; git switch x }'),
+        powerShell(`if ($?) { Set-Location ${repo}; git switch x }`),
         true,
     );
     assert.equal(powerShell('(Set-Location /repo); git switch x'), true);
