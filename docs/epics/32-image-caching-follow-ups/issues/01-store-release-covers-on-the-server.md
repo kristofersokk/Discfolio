@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A Release cover fetched once is answered from storage, with and without a hash, without another request to Cover Art Archive, also while it is down.
 - [ ] A stale hash still redirects to the current one.
