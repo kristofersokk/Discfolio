@@ -56,9 +56,10 @@ script that reads command text must handle both agent shells; see
   [Check levels](workflow.md#check-levels).
 - An **app test** is a test file that starts the real app, a demo, a browser or
   a build. Name it `*.app.test.ts`, for example
-  `releases-list-browser.app.test.ts`. App tests are slow, so they run only in
-  `npm test` and the full check. A test that only spawns a small script, git or
-  node is a normal test. `npm run apptest:check`, one of the fast checks, fails
+  `releases-list-browser.app.test.ts`. App tests are slow and need the
+  test build, so they run only in `npm test` and the full check. A test that
+  only spawns a small script, git or node is not an app test.
+  `npm run apptest:check`, one of the fast checks, fails
   when an app test lacks the ending, when a file with the ending starts none of
   these, when a test file does not end in `.test.ts`, and when the name of a
   tracked file outside `tests/` makes `npm test` run it as a test.

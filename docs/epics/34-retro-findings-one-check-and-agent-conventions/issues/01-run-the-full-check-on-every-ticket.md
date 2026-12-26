@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `npm run check:normal`, `npm run test:normal` and the normal level no longer exist, and no current doc, skill, script or test mentions them.
 - [ ] Check levels says when the full check runs: once per ticket after merging the integration branch, and before merging an epic into `main` unless that commit has already passed.

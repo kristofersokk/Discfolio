@@ -110,29 +110,3 @@ test('branch guard reads the command and folder from the Bash and PowerShell fix
         rmSync(dir, { recursive: true, force: true });
     }
 });
-
-const fullCheckScript = fileURLToPath(
-    new URL('../scripts/full-check-guard.mjs', import.meta.url),
-);
-
-test('full check guard reads the command and background flag from the Bash and PowerShell fixtures', () => {
-    const run = (input: HookInput) =>
-        spawnSync('node', [fullCheckScript], {
-            input: JSON.stringify(input),
-            encoding: 'utf8',
-            windowsHide: true,
-        });
-    for (const name of ['PreToolUse.Bash', 'PreToolUse.PowerShell']) {
-        const foreground = fixture(name);
-        foreground.tool_input.command = 'npm run check';
-        const denied = run(foreground);
-        assert.equal(denied.status, 2, name);
-        assert.match(denied.stderr, /run_in_background/, name);
-
-        const background = fixture(`${name}.background`);
-        assert.equal(background.tool_input.run_in_background, true, name);
-        background.tool_input.command = 'npm run check';
-        const allowed = run(background);
-        assert.equal(allowed.status, 0, `${name}: ${allowed.stderr}`);
-    }
-});

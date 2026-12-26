@@ -159,13 +159,12 @@ quality.
 
 ### Check levels
 
-Each level includes the one below it.
+The full level includes the quick one.
 
-| Level  | Command                | Runs                                                                | When                                                                                                            |
-| ------ | ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| quick  | `npm run check:quick`  | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                    |
-| normal | `npm run check:normal` | quick, every test but the app tests, `build`, `test:standalone`     | once per ticket, after merging the integration branch into the ticket branch                                    |
-| full   | `npm run check`        | quick, every test, `build`, `test:standalone`                       | once per epic, before merging into `main`; and after a merge that combines separate tickets that touched the UI |
+| Level | Command               | Runs                                                                | When                                                                                                                                                                                   |
+| ----- | --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| quick | `npm run check:quick` | the fast checks: status, format, lint, types, windowsHide, app-test | while coding, as often as wanted, together with the test files being changed                                                                                                           |
+| full  | `npm run check`       | quick, every test, `build`, `test:standalone`                       | once per ticket, after merging the integration branch into the ticket branch; and on the integration branch before merging the epic into `main`, unless that commit has already passed |
 
 - Commits run the quick level: a Git pre-commit hook (`.githooks/pre-commit`)
   runs `npm run check:quick` on the whole working tree, not only the staged
@@ -174,13 +173,12 @@ Each level includes the one below it.
   worktree shares; a checkout without the folder has no hook. Do not skip it
   with `--no-verify`. Git does not run it for a merge commit without
   conflicts, a rebase or a cherry-pick.
-- App tests are defined in [Testing](code.md#testing). A ticket that adds or
-  changes one runs that file as well, because the normal level leaves it out.
-- Fast-forwarding a branch to a checked commit needs no rerun. Within an epic,
-  rerun the normal level when a merge combines separate tickets that did not
-  touch the UI; for merging a moved `main`, see
-  [Several epics at a time](#several-epics-at-a-time). Do not repeat passing
-  runs for extra stability unless diagnosing a flaky test. After a small fix to
+- App tests are defined in [Testing](code.md#testing).
+- The full check may run in the foreground or the background; see
+  [Always](always.md).
+- Fast-forwarding a branch to a checked commit needs no rerun. For merging a
+  moved `main`, see [Several epics at a time](#several-epics-at-a-time). Do not
+  repeat passing runs for extra stability unless diagnosing a flaky test. After a small fix to
   a failing test, rerun only that test file, then the level that failed once.
 - A failing fast check skips the slower ones. `npm run check -- lint test`
   runs only the named checks.
@@ -191,14 +189,14 @@ Each level includes the one below it.
 - For timings, read the two JSON files in `.scratch/check-logs/`, not the logs
   or their modification times. `summary.json` has each check's exit code and
   seconds from the last check run at any level. `test-timings.json` has each
-  test file's seconds, slowest first, from the last test run; a normal run, or
-  a run of only some test files, replaces it with just those.
+  test file's seconds, slowest first, from the last test run; a run of
+  only some test files replaces it with just those.
 - The slowest test file sets the time of a full check, since test files run
   [several at a time](../development.md#checks-and-production-runs). When a
   test fails only sometimes, look for a fixed wait in it, or for work left over
   from an earlier step, instead of lowering `DISCFOLIO_TEST_CONCURRENCY`.
-- The normal level warns when it takes longer than 5 minutes. Look in
-  `test-timings.json` for a slow file, such as an unmarked app test.
+- The full check warns when it takes longer than 5 minutes. Look in
+  `test-timings.json` for a slow file.
 
 ### Several epics at a time
 

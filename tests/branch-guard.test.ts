@@ -188,3 +188,93 @@ test('allows file restores that can be told apart without --', () => {
     }
     assert.match(guard('git checkout missing.ts').reason ?? '', /--/);
 });
+
+test('reads past the prefixes and shells that run a branch switch', () => {
+    const guard = (command: string, cwd: string, tool: string) =>
+        checkCommand(command, cwd, mainOnly, () => false, tool).blocked;
+    for (const [tool, commands] of [
+        [
+            'Bash',
+            [
+                'X=1 git switch foo',
+                'X=1 Y="a b" git switch foo',
+                'list[0]+=1 git switch foo',
+                'env X=1 git switch foo',
+                'env -u X -i Y=1 git switch foo',
+                '/usr/bin/env git checkout -b foo',
+                'command git switch foo',
+                'exec -a name git switch foo',
+                'nice -n 5 git switch foo',
+                'nohup git switch foo',
+                'stdbuf -o L git switch foo',
+                'time git switch foo',
+                'timeout -k 5 --foreground 60 git switch foo',
+                'env -- git switch foo',
+                'X=1 timeout 60 env Y=1 git switch foo',
+                '(X=1 git switch foo)',
+                'out=$(git switch foo)',
+                'bash -c "git switch foo"',
+                "sh -lc 'X=1 git switch foo'",
+                'eval "git switch foo"',
+                '/usr/bin/git switch foo',
+            ],
+        ],
+        [
+            'PowerShell',
+            [
+                'env X=1 git switch foo',
+                'command git switch foo',
+                'exec git switch foo',
+                'nice -n 5 git switch foo',
+                'nohup git switch foo',
+                'stdbuf -oL git switch foo',
+                'time git switch foo',
+                'timeout 60 git switch foo',
+                '$env:X = "1"; git switch foo',
+                '$out = git switch foo',
+                '$out=git switch foo',
+                '$out += git switch foo',
+                'pwsh -NoProfile -Command "git switch foo"',
+                'powershell -c git switch foo',
+                'cmd /c git switch foo',
+                '& "C:\\Program Files\\Git\\cmd\\git.exe" switch foo',
+            ],
+        ],
+    ] as const)
+        for (const command of commands) {
+            assert.equal(guard(command, '/repo', tool), true, command);
+            assert.equal(guard(command, '/wt', tool), false, command);
+        }
+    for (const command of [
+        'X=1 git status',
+        'env X=1 git checkout -- a.ts',
+        'X="git switch foo" ls',
+        'echo env git switch foo',
+        'bash scripts/git switch foo',
+        'X=1',
+    ])
+        assert.equal(guard(command, '/repo', 'Bash'), false, command);
+});
+
+test('follows folder changes behind prefixes and in nested shells', () => {
+    for (const command of [
+        'env -C /repo git switch x',
+        'env --chdir=/repo X=1 git switch x',
+        'bash -c "cd /repo && git switch x"',
+        'command cd /repo && git switch x',
+        'eval "cd /repo"; git switch x',
+    ])
+        assert.equal(check(command, '/wt').blocked, true, command);
+    for (const command of [
+        'env -C /wt git switch x',
+        'env --chdir /wt git switch x',
+        'bash -c "cd /wt && git switch x"',
+    ])
+        assert.equal(check(command, '/repo').blocked, false, command);
+    // A nested shell's folder change ends with it, and env's with its command.
+    assert.equal(
+        check('bash -c "cd /repo"; git switch x', '/wt').blocked,
+        false,
+    );
+    assert.equal(check('env -C /repo ls; git switch x', '/wt').blocked, false);
+});

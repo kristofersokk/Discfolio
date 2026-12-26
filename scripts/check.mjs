@@ -3,7 +3,6 @@
 // every check's exit code and seconds to summary.json beside the logs. Usage:
 //   npm run check                 the full level, as CI runs; the fast checks
 //                                 run first, and a failure skips the rest
-//   npm run check:normal          the same without the app tests
 //   npm run check:quick           only the fast checks
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
@@ -21,16 +20,9 @@ const logDirectory = join('.scratch', 'check-logs');
 const summaryPath = join(logDirectory, 'summary.json');
 
 const args = process.argv.slice(2);
-const level =
-    args[0] === '--quick'
-        ? 'quick'
-        : args[0] === '--normal'
-          ? 'normal'
-          : 'full';
+const level = args[0] === '--quick' ? 'quick' : 'full';
 const requested = level === 'full' ? args : args.slice(1);
-const knownChecks = [
-    ...new Set([...levelChecks('full'), ...levelChecks('normal')]),
-];
+const knownChecks = levelChecks('full');
 const unknown = requested.filter((name) => !knownChecks.includes(name));
 if (unknown.length > 0) {
     console.error(`Unknown checks: ${unknown.join(', ')}`);
@@ -63,7 +55,7 @@ function explain(name, logPath) {
         .split(/\r?\n/u)
         .filter((line) => line.trim() !== '');
     let relevant = lines;
-    if (name === 'test' || name === 'test:normal') {
+    if (name === 'test') {
         const start = lines.findIndex((line) => /failing tests:/u.test(line));
         relevant =
             start >= 0

@@ -279,3 +279,104 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
     list(outer, false);
     return commands;
 }
+
+/**
+ * The file name of a program, without folder or Windows extension.
+ * @param {string} word
+ */
+export const programName = (word) =>
+    (word.split(/[\\/]/).pop() ?? '')
+        .toLowerCase()
+        .replace(/\.(exe|cmd|bat|ps1)$/, '');
+
+/**
+ * Programs that run the command in their arguments: the options whose value is
+ * the next word, and how many arguments come before the command.
+ * @type {Record<string, { options?: string[], arguments?: number }>}
+ */
+const wrappers = {
+    command: {},
+    env: { options: ['-u', '--unset', '-C', '--chdir'] },
+    exec: { options: ['-a'] },
+    nice: { options: ['-n', '--adjustment'] },
+    nohup: {},
+    stdbuf: { options: ['-i', '-o', '-e', '--input', '--output', '--error'] },
+    time: { options: ['-f', '--format', '-o', '--output'] },
+    timeout: {
+        options: ['-k', '--kill-after', '-s', '--signal'],
+        arguments: 1,
+    },
+};
+
+/**
+ * The words of a command from the program it runs on, without assignments and
+ * wrappers such as `env X=1`, and the folders that `env -C` moves it to first.
+ * @param {string[]} words
+ * @param {string} [tool]
+ */
+export function withoutPrefixes(words, tool = 'Bash') {
+    let rest = words;
+    /** @type {string[]} */
+    const folders = [];
+    while (rest.length) {
+        const [first, second = ''] = rest;
+        const name = programName(first);
+        if (Object.hasOwn(wrappers, name)) {
+            const { options = [], arguments: count = 0 } = wrappers[name];
+            let i = 1;
+            for (; rest[i]?.startsWith('-') && rest[i] !== '--'; i++) {
+                const folder =
+                    name === 'env' &&
+                    /^(?:-C|--chdir(?:=|$))(.*)$/.exec(rest[i]);
+                if (folder) folders.push(folder[1] || (rest[i + 1] ?? '.'));
+                if (options.includes(rest[i])) i++;
+            }
+            if (rest[i] === '--') i++;
+            // `env` takes assignments itself, whichever shell runs it.
+            if (name === 'env') while (/^\w+=/.test(rest[i] ?? '')) i++;
+            rest = rest.slice(i + count);
+        } else if (tool !== 'PowerShell') {
+            if (!/^\w+(\[.*\])?\+?=/.test(first)) break;
+            rest = rest.slice(1);
+        } else if (first.startsWith('$') && /^\+?=$/.test(second)) {
+            rest = rest.slice(2);
+        } else {
+            // `$out=git status`
+            const assigned = /^\$[\w:]+\+?=(.*)$/.exec(first);
+            if (!assigned) break;
+            rest = [assigned[1], ...rest.slice(1)].filter(Boolean);
+        }
+    }
+    return { words: rest, folders };
+}
+
+/**
+ * The command text that a shell such as `bash -c` runs, and the tool whose
+ * syntax it has, if `words` start one. `eval` runs it in the current shell.
+ * @param {string[]} words
+ */
+export function nestedCommand([first, ...args]) {
+    const program = programName(first);
+    if (program === 'eval')
+        return { text: args.join(' '), tool: 'Bash', sameShell: true };
+    /** @type {Record<string, RegExp>} */
+    const flags = {
+        bash: /^-[a-z]*c$/,
+        sh: /^-[a-z]*c$/,
+        pwsh: /^-(c|command)$/i,
+        powershell: /^-(c|command)$/i,
+        cmd: /^\/{1,2}c$/i,
+    };
+    if (!Object.hasOwn(flags, program)) return undefined;
+    const at = args.findIndex((arg) => flags[program].test(arg));
+    if (at < 0) return undefined;
+    // Bash runs one string; the others run the rest of the line. For cmd,
+    // PowerShell's syntax is the closer one: a backslash is no escape.
+    return program === 'bash' || program === 'sh'
+        ? { text: args[at + 1] ?? '', tool: 'Bash', sameShell: false }
+        : {
+              text: args.slice(at + 1).join(' '),
+              tool: 'PowerShell',
+              sameShell: false,
+          };
+}

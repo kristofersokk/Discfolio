@@ -10,7 +10,7 @@
 
 | Ticket                                                                                              | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Run the full check on every ticket](./issues/01-run-the-full-check-on-every-ticket.md)         | None       | ready-for-agent |
+| [01: Run the full check on every ticket](./issues/01-run-the-full-check-on-every-ticket.md)         | None       | claimed         |
 | [02: Split the conventions by agent](./issues/02-split-the-conventions-by-agent.md)                 | 01         | ready-for-agent |
 | [03: Refuse unexplained timed waits in app tests](./issues/03-refuse-unexplained-timed-waits.md)    | None       | ready-for-agent |
 | [04: Print short extracts of failing checks](./issues/04-print-short-extracts-of-failing-checks.md) | 01         | ready-for-agent |

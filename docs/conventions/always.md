@@ -9,18 +9,13 @@ are listed in the [conventions index](../conventions.md).
   even with `--check`: it formats Markdown and tables differently, so its
   warnings are wrong for this project and its writes undo Oxfmt's formatting.
   Agents have reached for Prettier several times.
-- The checks have three levels: `npm run check:quick` (seconds),
-  `npm run check:normal` (about a minute) and `npm run check`, the full level
-  (about 2 minutes). Which one to run when is in [Check levels](workflow.md#check-levels).
+- The checks have two levels: `npm run check:quick` (seconds) and
+  `npm run check`, the full level (about 2 minutes). Which one to run
+  when is in [Check levels](workflow.md#check-levels).
   `npm run format` and `npm run lint:fix` fix most failures.
-- **ALWAYS run the full `npm run check` as a background command**, never in
-  the foreground and never chained after other commands in one foreground
-  call. It blocks the session while it runs, and a slow run is cut off at the
-  command time limit. A PreToolUse
-  hook (`scripts/full-check-guard.mjs`) enforces this: it denies a full check
-  whose call does not set `run_in_background`. Wait for its completion notice
-  instead of polling. `check:quick` and `check:normal` may
-  run in the foreground; give `check:normal` a 10-minute timeout.
+- The full check may run in the foreground, with a 10-minute timeout, or in
+  the background. In the background, wait for its completion notice instead of
+  polling.
 - Do epic and ticket work in git worktrees under `.claude/worktrees/`. The
   main repository folder stays on `main`, so the user can run `npm run dev` or
   `npm run demo` there; merge into `main` from it without switching branches.
