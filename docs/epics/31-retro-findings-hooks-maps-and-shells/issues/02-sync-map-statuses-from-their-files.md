@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `npm run status -- --sync` fixes stale status cells in both kinds of map and prints each change.
 - [ ] The sync adds missing Open follow-ups rows and removes rows of follow-ups no longer open.

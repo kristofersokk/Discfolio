@@ -28,7 +28,8 @@ its commit subjects start with the epic alone, `NN: `.
    number in the epic's `issues/` folder, with `Status: needs-triage` and a row
    in the epic's `map.md`.
 5. **Commit**, with the subject [Always](always.md) asks for.
-6. **Merge the integration branch** tip into your branch, then run the full
+6. **Merge the integration branch** tip into your branch (for a conflict in a
+   map file, see [Worktrees](coordinator.md#worktrees)), then run the full
    check once (a [docs-only ticket](#check-levels) runs the quick one instead),
    in the foreground with a 10-minute timeout: a subagent that waits for a
    background check stops, which wakes the coordinator with an empty report.

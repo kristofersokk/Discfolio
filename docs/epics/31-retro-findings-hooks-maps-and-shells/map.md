@@ -21,7 +21,7 @@
 | Ticket                                                                                                                   | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
 | [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)                  | None       | resolved        |
-| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | ready-for-agent |
+| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | claimed         |
 | [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                                        | None       | resolved        |
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | resolved        |
 | [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | resolved        |

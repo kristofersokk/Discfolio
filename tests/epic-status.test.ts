@@ -13,9 +13,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const { findMismatches, findUnclaimedEpics, setStatus } = (await import(
-    new URL('../scripts/epic-status.mjs', import.meta.url).href
-)) as typeof import('../scripts/epic-status.mjs');
+const { findMismatches, findUnclaimedEpics, setStatus, syncMaps } =
+    (await import(
+        new URL('../scripts/epic-status.mjs', import.meta.url).href
+    )) as typeof import('../scripts/epic-status.mjs');
 
 function write(root: string, path: string, text: string) {
     const full = join(root, path);
@@ -393,5 +394,272 @@ test('the check passes without a main branch or a Git repository', () => {
         git(project, 'commit', '-m', 'Plan');
         const noMain = runCheck(project);
         assert.equal(noMain.status, 0, noMain.stderr);
+    });
+});
+
+// Two epics, the first resolved. The ticket statuses are the files' own; the
+// maps are written by each test.
+function syncFixture(maps: { main: string; first?: string }) {
+    const root = mkdtempSync(join(tmpdir(), 'discfolio-sync-'));
+    const ticket = (path: string, title: string, status: string) =>
+        write(root, path, `# ${title}\n\n**Status:** ${status}\n`);
+    write(root, '01-first/spec.md', '# 01: First\n\nStatus: resolved\n');
+    ticket('01-first/issues/01-now.md', '01: Now', 'resolved');
+    ticket('01-first/issues/02-later.md', '02: Later', 'needs-triage');
+    ticket('01-first/issues/03-never.md', '03: Never', 'wontfix');
+    ticket('01-first/issues/10-last.md', '10: Read a | b', 'claimed');
+    write(root, '02-second/spec.md', '# 02: Second\n\nStatus: claimed\n');
+    ticket('02-second/issues/01-open.md', '01: Open', 'ready-for-agent');
+    write(
+        root,
+        '02-second/map.md',
+        `# 02: Second map
+
+1. [Open](./issues/01-open.md) - ready-for-agent
+`,
+    );
+    write(root, 'map.md', maps.main);
+    write(root, '01-first/map.md', maps.first ?? firstMap);
+    return root;
+}
+
+const firstMap = `# 01: First map
+
+| Ticket                            | Blocked by | Status       |
+| --------------------------------- | ---------- | ------------ |
+| [01: Now](./issues/01-now.md)     | None       | resolved     |
+| [02: Later](./issues/02-later.md) | None       | needs-triage |
+| [03: Never](./issues/03-never.md) | None       | wontfix      |
+| [10: Last](./issues/10-last.md)   | None       | claimed      |
+`;
+
+const epicTable = `# Epic map
+
+| Epic                            | Blocked by | Status   |
+| ------------------------------- | ---------- | -------- |
+| [01: First](01-first/spec.md)   |            | resolved |
+| [02: Second](02-second/spec.md) | 01         | claimed  |
+`;
+
+const followUps = `
+## Open follow-ups
+
+| Issue                                            | Status       |
+| ------------------------------------------------ | ------------ |
+| [01/02: Later](01-first/issues/02-later.md)      | needs-triage |
+| [01/10: Read a \\| b](01-first/issues/10-last.md) | claimed      |
+`;
+
+async function withSync(
+    maps: Parameters<typeof syncFixture>[0],
+    body: (root: string) => Promise<void>,
+) {
+    const root = syncFixture(maps);
+    try {
+        await body(root);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+}
+
+test('syncing maps that match their files changes nothing', async () => {
+    await withSync({ main: epicTable + followUps }, async (root) => {
+        assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+        assert.equal(read(root, '01-first/map.md'), firstMap);
+    });
+});
+
+test('the sync fixes stale cells in both kinds of map, realigns them and names each change', async () => {
+    const main = epicTable
+        .replace('| resolved |', '| ready-for-agent |')
+        .concat(followUps);
+    const first = firstMap.replace('| resolved     |', '| ready-for-agent |');
+    await withSync({ main, first }, async (root) => {
+        write(
+            root,
+            '02-second/map.md',
+            '# 02: Second map\n\n1. [Open](./issues/01-open.md) - claimed\n',
+        );
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(notes, []);
+        assert.equal(changes.length, 3);
+        assert.match(
+            changes[0] ?? '',
+            /map\.md: 01 ready-for-agent -> resolved$/,
+        );
+        assert.match(
+            changes[1] ?? '',
+            /01-first\/map\.md: 01\/01 ready-for-agent -> resolved$/,
+        );
+        assert.match(
+            changes[2] ?? '',
+            /02-second\/map\.md: 02\/01 claimed -> ready-for-agent$/,
+        );
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+        assert.equal(read(root, '01-first/map.md'), firstMap);
+        assert.match(read(root, '02-second/map.md'), / - ready-for-agent\n$/);
+        assert.deepEqual(findMismatches(root), []);
+        assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+    });
+});
+
+test('the sync rebuilds the follow-ups table from the open tickets of resolved epics', async () => {
+    const main = `${epicTable}
+## Open follow-ups
+
+| Issue | Status |
+| --- | --- |
+| [02/01: Open](02-second/issues/01-open.md) | ready-for-agent |
+| [01/10: Kept wording](01-first/issues/10-last.md) | needs-triage |
+| [01/03: Never](01-first/issues/03-never.md) | needs-triage |
+`;
+    await withSync({ main }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(notes, []);
+        assert.deepEqual(
+            changes.map((change) => change.replace(/^.*map\.md: /u, '')),
+            [
+                'removed the follow-up row of 02/01 (epic 02 is claimed): | [02/01: Open](02-second/issues/01-open.md) | ready-for-agent |',
+                '01/10 needs-triage -> claimed',
+                'removed the follow-up row of 01/03 (wontfix): | [01/03: Never](01-first/issues/03-never.md) | needs-triage |',
+                'added a follow-up row for 01/02 (needs-triage)',
+            ],
+        );
+        assert.equal(
+            read(root, 'map.md').split('## Open follow-ups\n')[1],
+            `
+| Issue                                             | Status       |
+| ------------------------------------------------- | ------------ |
+| [01/02: Later](01-first/issues/02-later.md)       | needs-triage |
+| [01/10: Kept wording](01-first/issues/10-last.md) | claimed      |
+`,
+        );
+        assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+test('the sync makes the follow-ups table when the map has none', async () => {
+    for (const main of [epicTable, `${epicTable}\n## Open follow-ups\n`])
+        await withSync({ main }, async (root) => {
+            const { changes } = await syncMaps(root);
+            assert.equal(changes.length, 2);
+            assert.equal(read(root, 'map.md'), epicTable + followUps);
+            assert.deepEqual(await syncMaps(root), { changes: [], notes: [] });
+        });
+});
+
+test('rows out of ticket order are reordered, and the sync says so', async () => {
+    const lines = followUps.trimEnd().split('\n');
+    const swapped = [...lines.slice(0, -2), lines.at(-1), lines.at(-2)];
+    const main = `${epicTable}${swapped.join('\n')}\n`;
+    await withSync({ main }, async (root) => {
+        const { changes } = await syncMaps(root);
+        assert.equal(changes.length, 1);
+        assert.match(changes[0] ?? '', /reordered/);
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+    });
+});
+
+test('rows that link no file are kept and named', async () => {
+    const main = `${epicTable}| 03: No link                     |            | claimed  |
+${followUps}| [01/09: Gone](01-first/issues/09-gone.md)        | needs-info   |
+`;
+    const first = `${firstMap}| [04: Gone](./issues/04-gone.md)   | None       | claimed      |
+`;
+    await withSync({ main, first }, async (root) => {
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(changes, []);
+        assert.equal(notes.length, 3);
+        assert.match(notes[0] ?? '', /03: No link/);
+        assert.match(notes[1] ?? '', /01\/09: Gone/);
+        assert.match(notes[2] ?? '', /01-first\/map\.md.*04: Gone/);
+        assert.equal(read(root, 'map.md'), main);
+        assert.equal(read(root, '01-first/map.md'), first);
+    });
+});
+
+test('duplicate rows get the same status, are kept and are named', async () => {
+    const row = '| [01: Now](./issues/01-now.md)     | None       |';
+    const first = `${firstMap}${row} claimed      |\n`;
+    const main = `${epicTable}${followUps}| [01/02: Later](01-first/issues/02-later.md)      | needs-info   |
+`;
+    await withSync({ main, first }, async (root) => {
+        const { notes } = await syncMaps(root);
+        assert.equal(notes.length, 2);
+        assert.match(notes[0] ?? '', /2 rows for 01\/02/);
+        assert.match(notes[1] ?? '', /01-first\/map\.md.*2 rows for 01\/01/);
+        assert.equal(
+            read(root, 'map.md').match(/02-later\.md\) +\| needs-triage/g)
+                ?.length,
+            2,
+        );
+        assert.equal(
+            read(root, '01-first/map.md').match(/01-now\.md\) +\|.*resolved/g)
+                ?.length,
+            2,
+        );
+        assert.deepEqual((await syncMaps(root)).changes, []);
+    });
+});
+
+test('a row lost from a map is named', async () => {
+    const first = firstMap.replace(/^\| \[02.*\n/mu, '');
+    const main = `${epicTable.replace(/^\| \[02.*\n/mu, '')}${followUps}`;
+    await withSync({ main, first }, async (root) => {
+        const { notes } = await syncMaps(root);
+        assert.equal(notes.length, 2);
+        assert.match(notes[0] ?? '', /no row for 02,/);
+        assert.match(notes[1] ?? '', /01-first\/map\.md.*no row for 01\/02,/);
+    });
+});
+
+test('a file without a known status leaves its rows as they are and is named', async () => {
+    await withSync({ main: epicTable + followUps }, async (root) => {
+        write(root, '01-first/issues/02-later.md', '# 02: Later\n');
+        write(
+            root,
+            '01-first/issues/10-last.md',
+            '# 10: Read a | b\n\n**Status:** done\n',
+        );
+        const { changes, notes } = await syncMaps(root);
+        assert.deepEqual(changes, []);
+        assert.equal(notes.length, 2);
+        assert.match(notes[0] ?? '', /02-later\.md has no Status line/);
+        assert.match(notes[1] ?? '', /10-last\.md .*"done"/);
+        assert.equal(read(root, 'map.md'), epicTable + followUps);
+    });
+});
+
+test('conflict markers in any map or ticket stop the sync before it writes', async () => {
+    const main = epicTable.replace('| claimed  |', '| resolved |');
+    for (const path of [
+        'map.md',
+        '01-first/map.md',
+        '01-first/issues/01-now.md',
+    ])
+        await withSync({ main }, async (root) => {
+            write(
+                root,
+                path,
+                `${read(root, path)}\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other\n`,
+            );
+            const before = read(root, 'map.md');
+            await assert.rejects(syncMaps(root), (error: Error) => {
+                assert.match(error.message, /conflict markers/);
+                assert.ok(error.message.includes(path));
+                return true;
+            });
+            assert.equal(read(root, 'map.md'), before);
+        });
+});
+
+test('a mismatch the sync can fix names it, and a missing row does not', () => {
+    withFixture({ ticket: 'resolved' }, (root) => {
+        assert.match(findMismatches(root)[0] ?? '', /npm run status -- --sync/);
+        write(root, '01-first/map.md', '# 01: First map\n');
+        const [message = ''] = findMismatches(root);
+        assert.match(message, /has no row/);
+        assert.doesNotMatch(message, /--sync/);
     });
 });
