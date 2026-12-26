@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] A check run writes a summary file naming each check, its exit code and its seconds, replaced on every run.
 - [x] A test run records each test file's duration by file name, such as with a reporter that names files.
