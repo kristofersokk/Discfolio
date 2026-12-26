@@ -10,7 +10,7 @@
 
 | Ticket                                                                                        | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [04: Record check and test file timings](./issues/04-record-check-and-test-file-timings.md)   | None       | ready-for-agent |
+| [04: Record check and test file timings](./issues/04-record-check-and-test-file-timings.md)   | None       | claimed         |
 | [01: Name app tests and guard their names](./issues/01-name-app-tests-and-guard-them.md)      | 04         | ready-for-agent |
 | [02: Add the quick and normal check levels](./issues/02-add-quick-and-normal-check-levels.md) | 01         | ready-for-agent |
 | [03: Document when each check level runs](./issues/03-document-when-each-level-runs.md)       | 02         | ready-for-agent |

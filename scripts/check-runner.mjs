@@ -1,5 +1,8 @@
 // Decides which checks run and in what order for scripts/check.mjs. The fast
 // checks run first; when one fails, the slow checks are skipped.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
 export const fastChecks = [
     'status:check',
     'format:check',
@@ -47,4 +50,23 @@ export async function runChecks(allChecks, requested, run) {
         if (code !== 0 && fastChecks.includes(name)) fastFailed = true;
     }
     return results;
+}
+
+// Writes each check's result and seconds as JSON, replacing the previous file.
+/**
+ * @param {string} path
+ * @param {Awaited<ReturnType<typeof runChecks>>} results
+ */
+export function writeSummary(path, results) {
+    const checks = results.map(({ name, code, seconds, skipped }) =>
+        skipped
+            ? { name, skipped }
+            : {
+                  name,
+                  exitCode: code,
+                  seconds: Math.round((seconds ?? 0) * 10) / 10,
+              },
+    );
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify({ checks }, null, 4)}\n`);
 }

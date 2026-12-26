@@ -1,12 +1,13 @@
 // Runs the local checks with their output in log files, printing one line per
-// check and, for a failure, only the lines that explain it. Usage:
+// check and, for a failure, only the lines that explain it. Each run writes
+// every check's exit code and seconds to summary.json beside the logs. Usage:
 //   npm run check                 all eight checks; the fast ones run first,
 //                                 and a failure there skips the slow ones
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
-import { runChecks } from './check-runner.mjs';
+import { runChecks, writeSummary } from './check-runner.mjs';
 
 const allChecks = [
     'status:check',
@@ -20,6 +21,7 @@ const allChecks = [
 ];
 const maxLines = 60;
 const logDirectory = join('.scratch', 'check-logs');
+const summaryPath = join(logDirectory, 'summary.json');
 
 const requested = process.argv.slice(2);
 const unknown = requested.filter((name) => !allChecks.includes(name));
@@ -29,6 +31,8 @@ if (unknown.length > 0) {
     process.exit(2);
 }
 mkdirSync(logDirectory, { recursive: true });
+// Emptied first, so an interrupted run does not leave the last run's results.
+writeSummary(summaryPath, []);
 
 function run(name, logPath) {
     return new Promise((resolve) => {
@@ -82,6 +86,7 @@ const results = await runChecks(allChecks, requested, async (name) => {
     }
     return code;
 });
+writeSummary(summaryPath, results);
 const skipped = results.filter((result) => result.skipped);
 if (skipped.length > 0)
     console.log(

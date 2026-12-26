@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { fastChecks, planRun, runChecks } = (await import(
+const { fastChecks, planRun, runChecks, writeSummary } = (await import(
     new URL('../scripts/check-runner.mjs', import.meta.url).href
 )) as typeof import('../scripts/check-runner.mjs');
 
@@ -59,4 +62,25 @@ test('named checks run exactly as named, even after a failure', async () => {
     );
     assert.deepEqual(ran, ['test', 'lint', 'build']);
     assert.ok(results.every((r) => !r.skipped));
+});
+
+test('the summary names each check with its exit code and seconds, replacing the last', async (context) => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-summary-'));
+    context.after(() => rmSync(directory, { recursive: true, force: true }));
+    const path = join(directory, 'logs', 'summary.json');
+    writeSummary(path, [{ name: 'build', code: 0, seconds: 99 }]);
+
+    writeSummary(path, [
+        { name: 'status:check', code: 0, seconds: 0.4567 },
+        { name: 'lint', code: 1, seconds: 2 },
+        { name: 'test', skipped: true },
+    ]);
+
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
+        checks: [
+            { name: 'status:check', exitCode: 0, seconds: 0.5 },
+            { name: 'lint', exitCode: 1, seconds: 2 },
+            { name: 'test', skipped: true },
+        ],
+    });
 });
