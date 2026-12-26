@@ -19,16 +19,20 @@ export function setUpGitHooks(
     directory,
     { env = process.env, git = 'git' } = {},
 ) {
+    const ownEnv = { ...env };
     const run = (...args) =>
         execFileSync(git, args, {
             cwd: directory,
-            env,
+            env: ownEnv,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
             windowsHide: true,
         }).trim();
     let current;
     try {
+        // Inherited variables such as GIT_DIR would name another repository.
+        for (const name of run('rev-parse', '--local-env-vars').split(/\s+/u))
+            delete ownEnv[name];
         const root = run('rev-parse', '--show-toplevel');
         if (realpathSync.native(root) !== realpathSync.native(directory))
             return undefined;

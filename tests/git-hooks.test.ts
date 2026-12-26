@@ -56,6 +56,21 @@ test('the hooks path is set to the committed folder, relative', (t) => {
     assert.equal(setUpGitHooks(repository, { env }), undefined);
 });
 
+test('inherited Git variables do not point the set-up elsewhere', (t) => {
+    const { root, repository, env, git } = scratch(t);
+    const other = join(root, 'other');
+    mkdirSync(other);
+    git(other, 'init', '--quiet');
+    const inherited = {
+        ...env,
+        GIT_DIR: join(other, '.git'),
+        GIT_WORK_TREE: repository,
+    };
+    assert.equal(setUpGitHooks(repository, { env: inherited }), undefined);
+    assert.equal(git(repository, 'config', 'core.hooksPath'), '.githooks');
+    assert.throws(() => git(other, 'config', '--local', 'core.hooksPath'));
+});
+
 test('a different hooks path is left alone with a message', (t) => {
     const { repository, env, git } = scratch(t);
     git(repository, 'config', 'core.hooksPath', 'my-hooks');
