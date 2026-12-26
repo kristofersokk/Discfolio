@@ -95,3 +95,16 @@ The retro of the session that ran epics 25, 17, 18 and 19 on 2026-12-26 found th
 - The retro of epics 29 and 30 moved 26/07, with that retry, here as 06, because the failure slows every epic.
 - The retro of epic 34 added 07 to 12 on 2026-12-26, with the user's approval, including the docs-only exception in 11.
 - Runs after [epic 34](../34-retro-findings-one-check-and-agent-conventions/spec.md), which removes the normal check level and splits the workflow conventions by agent.
+
+## Comments
+
+### Review fixes, 2026-12-26
+
+- **`worktree:clean`** recognizes the recorded demo by its process: it runs `demo-mode.mjs` and started before the record was last written. Whatever got the same process id later started after that, so a demo of another folder is told apart too. The demo's URL is no longer asked, so a slow demo is stopped like any other. A record is kept while a process has its id, and a demo that cannot be stopped keeps its worktree. `npm run demo` and `npm run shot` use the same test.
+- **`worktree:clean`** keeps a folder that Git does not list and names what it holds, unless an earlier run left it behind or `--discard` is given.
+- **`links:check`** follows block quotes and list items, so a fence ends with the one it is in. A link must name a file that Git tracks or would add, so one to an ignored file fails locally as in CI.
+- **`status -- --sync` and `status:check`** share one table test and name a table whose Status is not the last column. New follow-up rows fit the table's columns, and a second follow-ups table left by a conflict is merged into the first, or named when its columns differ.
+- **The check queue** names each next run it waits for, also one in the same worktree.
+- **[Implementer](../../conventions/implementer.md)** says to run the full check as a command of its own and to stop a check with its whole process tree.
+
+Tried on Windows on two scratch worktrees: a record with the process id of another worktree's demo left that demo running, and a demo whose server was suspended was stopped and its worktree removed in one call.
