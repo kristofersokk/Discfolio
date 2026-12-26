@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] A failing `start-detached` test leaves no detached process running.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/03](../../26-tooling-and-test-hardening/issues/03-stop-the-detached-sleeper-when-its-test-fails.md). Resolved at triage.

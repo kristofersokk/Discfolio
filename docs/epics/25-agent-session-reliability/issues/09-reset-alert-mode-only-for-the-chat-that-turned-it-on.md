@@ -6,4 +6,8 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/08](../../26-tooling-and-test-hardening/issues/08-per-session-alert-mode.md). Resolved at triage.

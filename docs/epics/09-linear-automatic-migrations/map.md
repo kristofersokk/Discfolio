@@ -39,14 +39,14 @@
 
 ## Issue order
 
-| Ticket                                                                                                                     | Blocked by | Status       |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved     |
-| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | resolved     |
-| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved     |
-| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | resolved     |
-| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | resolved     |
-| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | resolved     |
-| [07: Migration generator misreads table-level CHECK constraints](./issues/07-generator-misreads-table-level-checks.md)     | None       | needs-triage |
-| [08: Release discovery entity omits its foreign key](./issues/08-release-discovery-entity-omits-its-foreign-key.md)        | None       | needs-triage |
-| [09: Fix the flaky Artist scroll restoration](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md)              | None       | resolved     |
+| Ticket                                                                                                                     | Blocked by | Status   |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Remove the Edition-first collection reset](./issues/01-remove-the-edition-first-collection-reset.md)                  | None       | resolved |
+| [02: Squash migrations into one baseline](./issues/02-squash-migrations-into-one-baseline.md)                              | 01         | resolved |
+| [03: Apply pending migrations on startup, with a backup](./issues/03-apply-pending-migrations-on-startup-with-a-backup.md) | None       | resolved |
+| [04: Seed a database with demo data](./issues/04-seed-a-database-with-demo-data.md)                                        | 03         | resolved |
+| [05: Update the local development note in CLAUDE.md](./issues/05-update-the-claude-local-dev-note.md)                      | None       | resolved |
+| [06: Decide whether to keep the Compose `migrate` service](./issues/06-decide-on-the-compose-migrate-service.md)           | None       | resolved |
+| [07: Migration generator misreads table-level CHECK constraints](./issues/07-generator-misreads-table-level-checks.md)     | None       | resolved |
+| [08: Release discovery entity omits its foreign key](./issues/08-release-discovery-entity-omits-its-foreign-key.md)        | None       | resolved |
+| [09: Fix the flaky Artist scroll restoration](./issues/09-artist-browser-scroll-restoration-test-is-flaky.md)              | None       | resolved |

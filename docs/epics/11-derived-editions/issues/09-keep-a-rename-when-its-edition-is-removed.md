@@ -11,7 +11,7 @@ a new Edition gets the derived name and the collector's name is lost.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether a rename should outlive its Edition, for example by
       keeping a renamed Edition while it is empty, or by storing renames
@@ -20,4 +20,4 @@ a new Edition gets the derived name and the collector's name is lost.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/09](../../24-catalog-and-edition-correctness/issues/09-keep-a-renamed-edition-while-empty.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/09](../../24-catalog-and-edition-correctness/issues/09-keep-a-renamed-edition-while-empty.md). Resolved at triage.

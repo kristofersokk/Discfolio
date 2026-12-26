@@ -34,7 +34,7 @@ test('blocks switching branches in the main folder, pointing at the worktree rul
     const result = check('git checkout main');
     assert.equal(result.blocked, true);
     assert.match(result.reason ?? '', /worktree/);
-    assert.match(result.reason ?? '', /conventions\.md/);
+    assert.match(result.reason ?? '', /conventions\/always\.md/);
 });
 
 test('allows the same commands in a worktree', () => {

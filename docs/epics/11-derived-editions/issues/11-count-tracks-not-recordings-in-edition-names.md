@@ -12,11 +12,11 @@ card shows.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether names count tracks (from the Releases' track counts)
       or recordings, and say "recordings" if it stays the latter.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/11](../../24-catalog-and-edition-correctness/issues/11-count-tracks-in-edition-names.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/11](../../24-catalog-and-edition-correctness/issues/11-count-tracks-in-edition-names.md). Resolved at triage.

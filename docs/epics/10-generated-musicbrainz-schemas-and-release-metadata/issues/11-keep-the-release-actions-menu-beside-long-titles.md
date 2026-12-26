@@ -10,11 +10,11 @@ from `.release-card-heading` in `src/app/globals.css`.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Keep the menu beside the title at phone widths, chosen with the user as
       a visual design change, or fold this into spec 12.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [23/02](../../23-ui-follow-ups/issues/02-keep-the-release-actions-menu-beside-long-titles.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [23/02](../../23-ui-follow-ups/issues/02-keep-the-release-actions-menu-beside-long-titles.md). Resolved at triage.

@@ -2,7 +2,7 @@
 
 **Type:** design
 
-**Status:** needs-triage
+**Status:** resolved
 
 The Edition chip on Release rows used to say "· moved" when the collector had
 moved the Release to its Edition (ADR 0002). The grouped Releases list
@@ -14,4 +14,4 @@ a design round.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [23/03](../../23-ui-follow-ups/issues/03-show-which-releases-the-collector-moved.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [23/03](../../23-ui-follow-ups/issues/03-show-which-releases-the-collector-moved.md). Resolved at triage.

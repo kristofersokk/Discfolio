@@ -6,4 +6,8 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/09](../../26-tooling-and-test-hardening/issues/09-record-hook-input-interactively.md). Resolved at triage.

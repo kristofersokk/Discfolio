@@ -15,7 +15,7 @@ generator's `TABLE_CHECKS` keeps checks through table rebuilds.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether to name the checks (`constraint … check (…)`) in the
       baseline and declare them on the entities, which MikroORM reads
@@ -24,4 +24,4 @@ generator's `TABLE_CHECKS` keeps checks through table rebuilds.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/01](../../24-catalog-and-edition-correctness/issues/01-name-the-table-checks-on-the-entities.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/01](../../24-catalog-and-edition-correctness/issues/01-name-the-table-checks-on-the-entities.md). Resolved at triage.

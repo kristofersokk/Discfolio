@@ -12,9 +12,13 @@ always says "8 unavailable (retried on the next start)".
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Use a unique temp name (`${path}.${process.pid}.${random}.part`) and
       delete stale `.part` files at the start of a run.
 - [ ] Decide whether to remember 404s (for example a dated `missing.json`) so
       they are retried rarely, not on every start.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/10](../../26-tooling-and-test-hardening/issues/10-demo-artwork-temp-files-and-missing-covers.md). Resolved at triage.

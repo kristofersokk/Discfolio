@@ -23,7 +23,7 @@ kind. Two cases remain:
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide how a kept, emptied Edition is named and shown, such as a
       distinct name, a note that its Releases moved, or moving its Copies and
@@ -36,4 +36,4 @@ kind. Two cases remain:
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/08](../../24-catalog-and-edition-correctness/issues/08-move-whole-edition-copies-with-their-kind.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/08](../../24-catalog-and-edition-correctness/issues/08-move-whole-edition-copies-with-their-kind.md). Resolved at triage.

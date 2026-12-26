@@ -1,6 +1,6 @@
 // Claude Code PreToolUse hook (Bash and PowerShell): blocks commands that change the branch of
-// the main repository folder, which must stay on `main`. See "Agent workflow
-// and token use" in docs/conventions.md. Exit code 2 blocks with the reason on
+// the main repository folder, which must stay on `main`. See the worktree rule in
+// docs/conventions/always.md. Exit code 2 blocks with the reason on
 // stderr. Any failure to decide allows the command.
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const reason =
-    'Do not switch branches in the main repository folder: it stays on `main` for the user\'s dev and demo runs. Work in a git worktree instead, e.g. `git worktree add -b <branch> .claude/worktrees/<name> <base>` (see the worktree rule in docs/conventions.md, "Agent workflow and token use"). Restoring files is fine: if this command restores files, put `--` before the paths (`git checkout -- <path>` or `git checkout <commit> -- <path>`), or use `git restore`.';
+    "Do not switch branches in the main repository folder: it stays on `main` for the user's dev and demo runs. Work in a git worktree instead, e.g. `git worktree add -b <branch> .claude/worktrees/<name> <base>` (see the worktree rule in docs/conventions/always.md). Restoring files is fine: if this command restores files, put `--` before the paths (`git checkout -- <path>` or `git checkout <commit> -- <path>`), or use `git restore`.";
 
 /** True when `dir` is inside a repository's main working folder (not a linked worktree). */
 export function isMainFolder(dir) {

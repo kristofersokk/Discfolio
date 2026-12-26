@@ -11,7 +11,11 @@ now come through `loadVerifiedArtistImage`, which already applies the cap.)
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Check `content-length` and stream with the same 5 MiB cap, counting
       anything larger as failed; optionally check the image's magic bytes.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/11](../../26-tooling-and-test-hardening/issues/11-cap-demo-artwork-download-size.md). Resolved at triage.

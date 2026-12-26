@@ -6,6 +6,10 @@
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Subshell and env-prefixed branch switches in the main folder are blocked; the same commands in a worktree are allowed.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/04](../../26-tooling-and-test-hardening/issues/04-guard-subshells-and-env-prefixes.md). Resolved at triage.

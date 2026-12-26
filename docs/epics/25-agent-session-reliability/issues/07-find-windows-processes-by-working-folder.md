@@ -8,4 +8,8 @@ The motivating case is `npm run demo` in a worktree (review finding M3 of epic 2
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** resolved
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/07](../../26-tooling-and-test-hardening/issues/07-stop-a-worktrees-demo-in-worktree-clean.md). Resolved at triage.

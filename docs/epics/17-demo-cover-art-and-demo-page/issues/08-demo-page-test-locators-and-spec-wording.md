@@ -16,9 +16,13 @@ Found in the epic review (finding 9).
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Add `data-slot='demo-card'` / `data-slot='demo-card-description'` (or
       use `getByRole('listitem')` per region) in the test.
 - [ ] Reword the spec or ticket 03's Answer to say the cards are local to the
       page.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [26/13](../../26-tooling-and-test-hardening/issues/13-demo-page-test-locators-and-card-wording.md). Resolved at triage.

@@ -17,19 +17,19 @@
 
 ## Issue order
 
-| Ticket                                                                                                            | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Add the atomic component folders](./issues/01-add-the-atomic-component-folders.md)                           | None       | resolved     |
-| [02: Design the collection actions and buttons](./issues/02-design-the-collection-actions-and-buttons.md)         | None       | resolved     |
-| [03: Extend the shared Button](./issues/03-extend-the-shared-button.md)                                           | 01, 02, 09 | resolved     |
-| [04: Add the component gallery](./issues/04-add-the-component-gallery.md)                                         | 03         | resolved     |
-| [05: Use the shared collection actions](./issues/05-use-the-shared-collection-actions.md)                         | 03         | resolved     |
-| [06: Move the Album page buttons to Button](./issues/06-move-album-page-buttons-to-button.md)                     | 03, 05     | resolved     |
-| [07: Move the remaining buttons to Button](./issues/07-move-remaining-buttons-to-button.md)                       | 03         | resolved     |
-| [08: Forbid raw buttons in lint](./issues/08-forbid-raw-buttons-in-lint.md)                                       | 05, 06, 07 | resolved     |
-| [09: Custom colour palette only](./issues/09-custom-colour-palette-only.md)                                       | 02         | resolved     |
-| [10: Unit test the Button press guard](./issues/10-unit-test-the-button-press-guard.md)                           | 03         | needs-triage |
-| [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | resolved     |
-| [12: Lint the remaining raw button forms](./issues/12-lint-the-remaining-raw-button-forms.md)                     | 08         | needs-triage |
-| [13: Decide on the duplicate phone Release actions](./issues/13-decide-on-the-duplicate-phone-release-actions.md) | 05         | needs-triage |
-| [14: Give Button a wrapping option for the pasted overrides](./issues/14-give-button-a-wrapping-option.md)        | None       | needs-triage |
+| Ticket                                                                                                            | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Add the atomic component folders](./issues/01-add-the-atomic-component-folders.md)                           | None       | resolved |
+| [02: Design the collection actions and buttons](./issues/02-design-the-collection-actions-and-buttons.md)         | None       | resolved |
+| [03: Extend the shared Button](./issues/03-extend-the-shared-button.md)                                           | 01, 02, 09 | resolved |
+| [04: Add the component gallery](./issues/04-add-the-component-gallery.md)                                         | 03         | resolved |
+| [05: Use the shared collection actions](./issues/05-use-the-shared-collection-actions.md)                         | 03         | resolved |
+| [06: Move the Album page buttons to Button](./issues/06-move-album-page-buttons-to-button.md)                     | 03, 05     | resolved |
+| [07: Move the remaining buttons to Button](./issues/07-move-remaining-buttons-to-button.md)                       | 03         | resolved |
+| [08: Forbid raw buttons in lint](./issues/08-forbid-raw-buttons-in-lint.md)                                       | 05, 06, 07 | resolved |
+| [09: Custom colour palette only](./issues/09-custom-colour-palette-only.md)                                       | 02         | resolved |
+| [10: Unit test the Button press guard](./issues/10-unit-test-the-button-press-guard.md)                           | 03         | wontfix  |
+| [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | resolved |
+| [12: Lint the remaining raw button forms](./issues/12-lint-the-remaining-raw-button-forms.md)                     | 08         | resolved |
+| [13: Decide on the duplicate phone Release actions](./issues/13-decide-on-the-duplicate-phone-release-actions.md) | 05         | resolved |
+| [14: Give Button a wrapping option for the pasted overrides](./issues/14-give-button-a-wrapping-option.md)        | None       | resolved |

@@ -15,7 +15,7 @@ _THIS MUSIC MAY CONTAIN HOPE._ was 93 KB.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Time the browse for an Album with many Releases, such as a popular
       reissued album, and check whether MusicBrainz shortens pages that
@@ -25,4 +25,4 @@ _THIS MUSIC MAY CONTAIN HOPE._ was 93 KB.
 
 ## Comments
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/04](../../24-catalog-and-edition-correctness/issues/04-measure-the-release-browse.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/04](../../24-catalog-and-edition-correctness/issues/04-measure-the-release-browse.md). Resolved at triage.

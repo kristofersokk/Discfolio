@@ -24,8 +24,8 @@
 | [04: Fail the status check on a missing follow-up row](./issues/04-fail-the-status-check-on-a-missing-follow-up-row.md)         | None       | resolved     |
 | [05: Document the agent shells](./issues/05-document-the-agent-shells.md)                                                       | None       | resolved     |
 | [06: Test hooks against recorded hook input](./issues/06-test-hooks-against-recorded-hook-input.md)                             | 01, 02     | resolved     |
-| [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md)       | None       | needs-triage |
-| [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | needs-triage |
-| [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | needs-triage |
+| [07: Find Windows processes by working folder in worktree:clean](./issues/07-find-windows-processes-by-working-folder.md)       | None       | resolved     |
+| [08: Record the remaining hook input in an interactive session](./issues/08-record-hook-input-interactively.md)                 | None       | resolved     |
+| [09: Reset alert mode only for the chat that turned it on](./issues/09-reset-alert-mode-only-for-the-chat-that-turned-it-on.md) | None       | resolved     |
 | [10: Keep the signal window alive after the hook exits](./issues/10-keep-the-signal-window-alive-after-the-hook.md)             | None       | resolved     |
 | [11: Retry worktree removal on EPERM](./issues/11-retry-worktree-removal-on-eperm.md)                                           | None       | needs-triage |

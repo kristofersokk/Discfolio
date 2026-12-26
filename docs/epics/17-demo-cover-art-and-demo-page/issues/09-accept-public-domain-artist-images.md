@@ -9,8 +9,12 @@ the app and in the demo, although a CC0 image needs no attribution at all.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether to accept CC0 and public-domain images, and what the
       caption then shows (author when known, licence name, Commons link) given
       that the caption schema requires a `creativecommons.org/licenses/` link.
+
+## Comments
+
+- 2026-12-26: Decided in the follow-up triage; replaced by [27/02](../../27-artist-image-sources/issues/02-accept-cc0-and-public-domain-artist-images.md). Resolved at triage.

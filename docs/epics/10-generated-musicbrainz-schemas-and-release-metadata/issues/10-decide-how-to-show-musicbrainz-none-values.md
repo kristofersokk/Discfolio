@@ -21,7 +21,7 @@ data.
 
 **Blocked by:** None.
 
-**Status:** needs-triage
+**Status:** resolved
 
 - [ ] Decide whether "no barcode" should be kept apart from an unknown barcode,
       and how cards and metadata tables word Packaging `None` and `[none]`.
@@ -36,4 +36,4 @@ data.
   like missing data next to the dashed "Unknown" chip. The demo's No Jacket
   Required and Utgard digital Releases show it.
 
-- 2026-12-25: Decided in the follow-up triage; replaced by [24/05](../../24-catalog-and-edition-correctness/issues/05-show-musicbrainz-none-values.md), which resolves this issue.
+- 2026-12-25: Decided in the follow-up triage; replaced by [24/05](../../24-catalog-and-edition-correctness/issues/05-show-musicbrainz-none-values.md). Resolved at triage.

@@ -1,0 +1,25 @@
+# 26: Tooling and test hardening — issue map
+
+## Decisions-so-far
+
+- The [spec](./spec.md) defines the scope.
+- 02, 05 and 06 change `scripts/shot.mjs` and run in that order; 11 waits for 10 because both change `scripts/demo-artwork.mjs`; 08 reuses 04's command reading; 09 records the hooks 08 adds. The rest can run in any order.
+
+## Issue order
+
+| Ticket                                                                                                                               | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
+| [01: Scope page-wide skeleton counts in browser tests](./issues/01-scope-page-wide-skeleton-counts.md)                               | None       | ready-for-agent |
+| [02: Fail fast when the demo exits before it is ready](./issues/02-fail-fast-when-the-demo-exits-before-ready.md)                    | None       | ready-for-agent |
+| [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
+| [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | ready-for-agent |
+| [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | ready-for-agent |
+| [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | ready-for-agent |
+| [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | ready-for-agent |
+| [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | 04         | ready-for-agent |
+| [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | ready-for-agent |
+| [10: Unique demo artwork temp files and weekly retries of missing covers](./issues/10-demo-artwork-temp-files-and-missing-covers.md) | None       | ready-for-agent |
+| [11: Cap demo artwork download size](./issues/11-cap-demo-artwork-download-size.md)                                                  | 10         | ready-for-agent |
+| [12: Parse escaped parentheses in the mock Album search](./issues/12-mock-search-escaped-parentheses.md)                             | None       | ready-for-agent |
+| [13: Demo page test locators and card wording](./issues/13-demo-page-test-locators-and-card-wording.md)                              | None       | ready-for-agent |
+| [14: Lint role="button" and input buttons](./issues/14-lint-role-button-and-input-buttons.md)                                        | None       | ready-for-agent |
