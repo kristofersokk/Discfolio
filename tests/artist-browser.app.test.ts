@@ -1626,23 +1626,17 @@ test(
                         true,
                     );
                     await skeletonCards.first().waitFor();
-                    // Its saved status is still being checked.
-                    assert.equal(
-                        await card(96)
-                            .locator('[data-slot="skeleton"]')
-                            .count(),
-                        1,
+                    // Its saved status is still being checked. The cover
+                    // loads on its own timing, so its Skeleton is left out.
+                    const statusSkeletons = card(96).locator(
+                        ':not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
                     );
+                    assert.equal(await statusSkeletons.count(), 1);
                     releaseSaved();
                     await loading
                         .getByText('Checking saved album status...')
                         .waitFor({ state: 'detached' });
-                    assert.equal(
-                        await card(96)
-                            .locator('[data-slot="skeleton"]')
-                            .count(),
-                        0,
-                    );
+                    assert.equal(await statusSkeletons.count(), 0);
                     // The second page fails: the skeleton cards give way to
                     // the error and its Retry.
                     failNextPage = true;
