@@ -52,10 +52,19 @@ script that reads command text must handle both agent shells; see
   restore changed environment variables, and close resources and clean up.
   Do not depend on a developer's real collection or network services.
 - Name test files for Node's test discovery (for example `*.test.ts`) so
-  `npm test` runs them, including browser tests. Run `npm test` for code changes
-  and `npm run build`
-  when changes affect the application or its deployment. Also check standalone
-  deployment when changing the persistence setup.
+  `npm test` runs them. When to run which checks is in
+  [Check levels](workflow.md#check-levels).
+- An **app test** is a test file that starts the real app, a demo, a browser or
+  a build. Name it `*.app.test.ts`, for example
+  `releases-list-browser.app.test.ts`. App tests are slow, so they run only in
+  `npm test` and the full check. A test that only spawns a small script, git or
+  node is a normal test. `npm run apptest:check`, one of the fast checks, fails
+  when an app test lacks the ending, when a file with the ending starts none of
+  these, and when a test file does not end in `.test.ts`.
+- Requests to a fake MusicBrainz catalog wait a second between each other, as
+  real ones do. A test that calls the catalog in its own process imports
+  `tests/support/no-request-spacing.ts` first to skip that wait, unless it
+  asserts spacing, retries, timeouts or time budgets.
 - There is no coverage threshold; prefer meaningful tests over tests written
   solely to increase a percentage.
 - Test a UI ticket through browser tests that hold the app's API responses

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    mkdtempSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { test } from 'node:test';
 import tailwindcss from '@tailwindcss/postcss';
@@ -58,15 +64,19 @@ test('browser test servers do not rebuild when a test database in .scratch chang
             readFileSync(from, 'utf8'),
             { from },
         );
-        const watched = result.messages.flatMap((message) =>
-            message.type === 'dependency'
-                ? [String(message.file)]
-                : message.type === 'dir-dependency'
-                  ? [String(message.dir)]
-                  : [],
-        );
-        assert.ok(watched.includes(resolve('src')));
-        const scratch = resolve('.scratch');
+        // A shell on Windows may spell the drive letter in either case, so
+        // compare the paths as the file system spells them.
+        const watched = result.messages
+            .flatMap((message) =>
+                message.type === 'dependency'
+                    ? [String(message.file)]
+                    : message.type === 'dir-dependency'
+                      ? [String(message.dir)]
+                      : [],
+            )
+            .map((path) => realpathSync.native(path));
+        assert.ok(watched.includes(realpathSync.native('src')));
+        const scratch = realpathSync.native('.scratch');
         assert.deepEqual(
             watched.filter(
                 (path) => path === scratch || path.startsWith(scratch + sep),

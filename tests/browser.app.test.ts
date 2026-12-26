@@ -191,7 +191,13 @@ async function openStandard(
             .then(() => true)
             .catch(() => false);
         if (!closing) {
-            await activeDialog.getByRole('button', { name: 'Close' }).click();
+            // On a busy machine the dialog may still be closing by itself, and
+            // take its button away during the click. Only its staying open is a
+            // failure, which the wait below reports.
+            await activeDialog
+                .getByRole('button', { name: 'Close' })
+                .click({ timeout: 5000 })
+                .catch(() => undefined);
             await activeDialog.waitFor({ state: 'hidden' });
         }
     }

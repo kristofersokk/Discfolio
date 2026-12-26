@@ -6,11 +6,21 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Always says that only the full check must run in the background.
-- [ ] Workflow says which level runs when, and no longer asks for the full check once per ticket.
-- [ ] Code defines an app test and its naming in the testing rules.
-- [ ] The conventions index and `docs/development.md` mention the new commands.
-- [ ] Memory notes about running checks match the new levels.
-- [ ] `npm run check:quick` passes.
+- [x] Always says that only the full check must run in the background.
+- [x] Workflow says which level runs when, and no longer asks for the full check once per ticket.
+- [x] Code defines an app test and its naming in the testing rules.
+- [x] The conventions index and `docs/development.md` mention the new commands.
+- [x] Memory notes about running checks match the new levels.
+- [x] `npm run check:quick` passes.
+
+## Answer
+
+The new [Check levels](../../../conventions/workflow.md#check-levels) section in
+Workflow holds what each level runs, when to run it, reruns, logs and timings.
+Always keeps only the background rule for the full check and links there. Code
+defines an app test, its name and its guard, and says when a test may skip the
+wait between catalog requests. The conventions index and
+`docs/development.md` name the commands. The agent's memory notes on ticket and
+epic checks now name the normal and full levels.

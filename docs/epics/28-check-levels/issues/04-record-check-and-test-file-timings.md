@@ -6,9 +6,22 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A check run writes a summary file naming each check, its exit code and its seconds, replaced on every run.
-- [ ] A test run records each test file's duration by file name, such as with a reporter that names files.
-- [ ] The summary is tested through the check runner's exported functions, as `tests/check-runner.test.ts` does.
-- [ ] The workflow conventions say where the timings are, so that agents read them instead of the logs.
+- [x] A check run writes a summary file naming each check, its exit code and its seconds, replaced on every run.
+- [x] A test run records each test file's duration by file name, such as with a reporter that names files.
+- [x] The summary is tested through the check runner's exported functions, as `tests/check-runner.test.ts` does.
+- [x] The workflow conventions say where the timings are, so that agents read them instead of the logs.
+
+## Answer
+
+- `check.mjs` writes `.scratch/check-logs/summary.json` through
+  `writeSummary` in `scripts/check-runner.mjs`:
+  `{ "checks": [{ "name", "exitCode", "seconds" } | { "name", "skipped": true }] }`.
+  It is emptied when a run starts, so an interrupted run leaves no old results.
+- `npm test` also runs `scripts/timings-reporter.mjs`, which writes
+  `.scratch/check-logs/test-timings.json`:
+  `[{ "file", "seconds", "passed" }]`, slowest first, rewritten after each
+  file. The seconds cover the file's whole process. The spec reporter still
+  prints the results. Any other test command (ticket 02's normal level) needs
+  the same four reporter flags to record timings.
