@@ -119,6 +119,10 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
+- The message that reports a landed epic asks the user to push `main`, under
+  Needed from you, and names anything in the epic that only CI can test, such
+  as a change to the CI workflow or code that runs only on Linux. Agents do not
+  push it themselves.
 
 ## Asking for a retro
 

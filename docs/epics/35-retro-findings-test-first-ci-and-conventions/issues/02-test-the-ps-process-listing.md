@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] An exported function turns `ps` output into the process list, and `listProcesses` uses it.
 - [ ] It is tested with recorded output from Linux and macOS, including one-digit days, command lines with spaces and a line it cannot read. The Answer says where each recording came from, and names one that was written from documentation instead.
