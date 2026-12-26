@@ -67,8 +67,8 @@ session are in [Always](always.md); the other parts are listed in the
 - A spec is implemented only when every check the CI workflow runs has been run
   locally and passes: `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm test`, `npm run build`, and
-  `npm run test:standalone`. `npm run check` runs those six, the status check
-  and the windowsHide check, fast ones first, in the background as
+  `npm run test:standalone`. `npm run check` runs those six and the status,
+  windowsHide and app-test checks, fast ones first, in the background as
   [Always](always.md) requires; see
   [Agent workflow and token use](#agent-workflow-and-token-use).
 

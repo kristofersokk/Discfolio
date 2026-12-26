@@ -68,7 +68,7 @@ Fix each gap where it lives:
 - 10: `scripts/demo-artwork.mjs` writes each download to a unique temp file (`${path}.${process.pid}.${random}.part`) and deletes stale `.part` files when a run starts. A dated `missing.json` remembers 404s, and each one is retried 7 days after it was last tried (17/05).
 - 11: Demo artwork downloads check `content-length` and stream the body with the app's 5 MiB cap (`MAX_IMAGE_BYTES`), counting anything larger as failed (17/06).
 - 12: The mock Album search in `src/demo-mode/fixtures.ts` allows `\\.` inside OR-groups and field values (`\(((?:\\.|[^()\\])*\sOR\s(?:\\.|[^()\\])*)\)`) (17/07).
-- 13: The demo page's cards and descriptions get `data-slot='demo-card'` and `data-slot='demo-card-description'`, and `tests/demo-page-browser.test.ts` finds them by those hooks. Ticket 17/03's Answer is reworded to say that the cards are local to the page, not shared components (17/08).
+- 13: The demo page's cards and descriptions get `data-slot='demo-card'` and `data-slot='demo-card-description'`, and `tests/demo-page-browser.app.test.ts` finds them by those hooks. Ticket 17/03's Answer is reworded to say that the cards are local to the page, not shared components (17/08).
 - 14: `discfolio/no-raw-buttons` also fails `role='button'` and `<input type='submit'>` or `<input type='button'>` outside `src/components/`. A button class held in a variable and a spread are not caught, because catching them needs scope tracking and they have not been seen in the code (18/12).
 
 ## Testing Decisions

@@ -5,10 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const reporter = new URL(
-    '../scripts/test-timings-reporter.mjs',
-    import.meta.url,
-).href;
+const reporter = new URL('../scripts/timings-reporter.mjs', import.meta.url)
+    .href;
 
 test('a test run records how long each test file took, failing ones too', (context) => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-timings-'));

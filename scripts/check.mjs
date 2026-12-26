@@ -1,7 +1,7 @@
 // Runs the local checks with their output in log files, printing one line per
 // check and, for a failure, only the lines that explain it. Each run writes
 // every check's exit code and seconds to summary.json beside the logs. Usage:
-//   npm run check                 all eight checks; the fast ones run first,
+//   npm run check                 all nine checks; the fast ones run first,
 //                                 and a failure there skips the slow ones
 //   npm run check -- lint test    only the named checks
 import { spawn } from 'node:child_process';
@@ -15,6 +15,7 @@ const allChecks = [
     'lint',
     'typecheck',
     'windowshide:check',
+    'apptest:check',
     'test',
     'build',
     'test:standalone',

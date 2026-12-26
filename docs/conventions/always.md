@@ -14,7 +14,7 @@ are listed in the [conventions index](../conventions.md).
   The test step alone takes about 17 minutes, longer than an agent's
   10-minute command limit, so a foreground run is cut off or blocks the
   session. Wait for its completion notice instead of polling. It runs the six
-  CI checks, the status check and the windowsHide check, fast ones first, and
+  CI checks and the status, windowsHide and app-test checks, fast ones first, and
   skips the slow ones when a fast one fails; `npm run check -- lint test` runs
   some of them. `npm run format` and `npm run lint:fix` fix most failures.
   When to run and rerun it is in

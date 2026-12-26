@@ -14,6 +14,7 @@ const all = [
     'lint',
     'typecheck',
     'windowshide:check',
+    'apptest:check',
     'test',
     'build',
     'test:standalone',

@@ -38,7 +38,7 @@ Exact Release covers are stored on the server like Album covers, so a cover seen
 
 - Test behaviour through the existing seams: the Release artwork route and lookup, and the Artist image view. Point the code at a mock Cover Art Archive or Artist image route; do not test the cache map or component state directly.
 - 01: a Release cover fetched once is answered from storage, with and without a hash, while the mock Cover Art Archive counts no further requests and while it is down. A missing cover is still a 404, and a failed download is still a 503 and is not stored. Prior art: `tests/release-artwork.test.ts`, `tests/artist-image-route.test.ts`.
-- 02: a 503 shows the error and Retry, Retry after the service recovers shows the image and its credit, and a 404 shows the placeholder with no Retry. Prior art: `tests/artist-image-view.test.ts` and the Artist browser tests in `tests/artist-browser.test.ts`.
+- 02: a 503 shows the error and Retry, Retry after the service recovers shows the image and its credit, and a 404 shows the placeholder with no Retry. Prior art: `tests/artist-image-view.test.ts` and the Artist browser tests in `tests/artist-browser.app.test.ts`.
 - Screenshots of the failed Artist image with its Retry button, at 1280 and 390 wide, are attached to 02's Answer.
 
 ## Out of Scope

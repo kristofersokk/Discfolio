@@ -9,6 +9,7 @@ export const fastChecks = [
     'lint',
     'typecheck',
     'windowshide:check',
+    'apptest:check',
 ];
 
 // The order to run in: the fast checks first, the rest after. Named checks
