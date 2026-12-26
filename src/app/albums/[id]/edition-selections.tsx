@@ -487,6 +487,11 @@ export function EditionSelections({
     ) {
         const label = collectionListLabels[next];
         const target = edition === undefined ? 'Album' : edition.name;
+        const name = `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`;
+        // The hero shows "In Library" or "On Wishlist" when on, so its name
+        // starts with that label (Label in Name). The names say what a press
+        // does, so the actions are not toggles.
+        const onLabel = next === 'library' ? 'In Library' : 'On Wishlist';
         // A button that cannot work yet is not shown: a Skeleton keeps its place.
         if (loading && hero)
             return (
@@ -498,15 +503,10 @@ export function EditionSelections({
             <CollectionAction
                 list={next}
                 on={active}
-                name={`${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`}
-                pressed={active}
+                name={hero && active ? `${onLabel}: remove ${target}` : name}
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
-                title={
-                    hero
-                        ? undefined
-                        : `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`
-                }
+                title={hero ? undefined : name}
                 disabled={loading || busy || !!error}
                 onClick={() =>
                     active

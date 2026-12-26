@@ -22,13 +22,15 @@ type CollectionActionProps = Omit<
     list: CollectionList;
     /** Whether the Album, Edition or Release is in the list. */
     on: boolean;
-    /** What the action does, such as "Add to Library"; the accessible name. */
+    /**
+     * The accessible name. With a visible label it must contain that label
+     * (Label in Name), so an on action's name starts with "In Library" or
+     * "On Wishlist", such as "In Library: edit collection…".
+     */
     name: string;
     /** Shows only the icon, as a square. */
     iconOnly?: boolean;
     size?: 'sm' | 'md';
-    /** Sets `aria-pressed`, for an action that reads as a toggle. */
-    pressed?: boolean;
 };
 
 /**
@@ -44,7 +46,6 @@ function CollectionAction({
     name,
     iconOnly = false,
     size = 'md',
-    pressed,
     pending,
     className,
     ...props
@@ -55,7 +56,6 @@ function CollectionAction({
     const shared = {
         variant,
         'aria-label': name,
-        'aria-pressed': pressed,
         'data-list': list,
         'data-on': on ? 'true' : undefined,
         ...(pending === undefined ? {} : { pending }),

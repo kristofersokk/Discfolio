@@ -67,7 +67,3 @@ test('a disabled action is the outline button, disabled', () => {
     assert.match(markup, /disabled/u);
     assert.match(markup, /border-input/u);
 });
-
-test('a pressed action reports aria-pressed', () => {
-    assert.match(render({ pressed: true, on: true }), /aria-pressed="true"/u);
-});

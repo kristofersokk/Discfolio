@@ -6,7 +6,11 @@
 
 **Blocked by:** 05
 
-**Status:** needs-triage
+**Status:** resolved
 
-- [ ] Every labelled collection action's accessible name contains its visible text.
-- [ ] Browser tests find the actions by the new names.
+- [x] Every labelled collection action's accessible name contains its visible text.
+- [x] Browser tests find the actions by the new names.
+
+## Answer
+
+Fixed in the epic's review fixes. The Album hero's on actions are named "In Library: remove Album" and "On Wishlist: remove Album", so each name starts with the visible label; the off names ("Add Album to Library") already contain "Library" or "Wishlist". Release row actions already met it ("Add to Library", "In Library: edit collection…"). Edition card actions are icon-only, so their names are unchanged. The hero and Edition card actions no longer set `aria-pressed`, since their names say what a press does ("…, toggle button, pressed" contradicted "Remove"); `CollectionAction` lost its `pressed` prop. `tests/edition-selection-browser.test.ts` finds the hero by the new name and checks no action is a toggle.

@@ -27,5 +27,5 @@
 | [08: Forbid raw buttons in lint](./issues/08-forbid-raw-buttons-in-lint.md)                                       | 05, 06, 07 | resolved     |
 | [09: Custom colour palette only](./issues/09-custom-colour-palette-only.md)                                       | 02         | resolved     |
 | [10: Unit test the Button press guard](./issues/10-unit-test-the-button-press-guard.md)                           | 03         | needs-triage |
-| [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | needs-triage |
+| [11: Match collection action names to their labels](./issues/11-match-collection-action-names-to-their-labels.md) | 05         | resolved     |
 | [12: Lint the remaining raw button forms](./issues/12-lint-the-remaining-raw-button-forms.md)                     | 08         | needs-triage |

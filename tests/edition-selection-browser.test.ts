@@ -224,16 +224,13 @@ test(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,
                 '/search',
             );
-            const heroActions: [string, string][] = [
-                ['Add Album to Library', 'false'],
-                ['Add Album to Wishlist', 'false'],
-            ];
-            for (const [name, pressed] of heroActions) {
+            // The names say the action, so no collection action is a toggle.
+            for (const name of [
+                'Add Album to Library',
+                'Add Album to Wishlist',
+            ]) {
                 const action = albumHero.getByRole('button', { name });
-                assert.equal(
-                    await action.getAttribute('aria-pressed'),
-                    pressed,
-                );
+                assert.equal(await action.getAttribute('aria-pressed'), null);
             }
             const libraryAction = albumHero.getByRole('button', {
                 name: 'Add Album to Library',
@@ -347,7 +344,7 @@ test(
             assert.equal(
                 await albumHero
                     .getByRole('button', {
-                        name: 'Remove Album from Library',
+                        name: 'In Library: remove Album',
                     })
                     .evaluate((element) => element === document.activeElement),
                 true,
@@ -366,19 +363,18 @@ test(
                     .length,
                 2,
             );
-            assert.equal(
-                await albumHero
-                    .getByRole('button', {
-                        name: 'Remove Album from Library',
-                    })
-                    .getAttribute('aria-pressed'),
-                'true',
-            );
+            // The on hero action's name starts with its visible label.
+            const inLibrary = albumHero.getByRole('button', {
+                name: 'In Library: remove Album',
+                exact: true,
+            });
+            assert.equal(await inLibrary.textContent(), 'In Library');
+            assert.equal(await inLibrary.getAttribute('aria-pressed'), null);
             assert.equal(
                 await albumHero
                     .getByRole('button', { name: 'Add Album to Wishlist' })
                     .getAttribute('aria-pressed'),
-                'false',
+                null,
             );
             assert.equal(
                 await page
@@ -386,7 +382,7 @@ test(
                         name: 'Remove Standard edition from Library',
                     })
                     .getAttribute('aria-pressed'),
-                'true',
+                null,
             );
             await page
                 .getByRole('link', { name: 'Library', description: '1 album' })
@@ -776,7 +772,7 @@ test(
                 confirmation.accept();
             });
             await page
-                .getByRole('button', { name: 'Remove Album from Library' })
+                .getByRole('button', { name: 'In Library: remove Album' })
                 .click();
             await page
                 .locator('[data-toast-kind="success"]')
