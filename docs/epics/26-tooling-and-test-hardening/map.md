@@ -8,6 +8,7 @@
 - [08](./issues/08-per-session-alert-mode.md#answer): `alert-mode-on` lists session ids, a PreToolUse hook changes it, and the alerts command reports whether that worked.
 - [02](./issues/02-fail-fast-when-the-demo-exits-before-ready.md#answer): `shot` watches the demo's process and prints the end of `.scratch/demo.log` when it exits early.
 - [05](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md#answer): an init script hides the dev indicator on every page the shot browser loads.
+- [06](./issues/06-validate-recipe-values-like-flags.md#answer): a recipe's `widths`, `height` and `timeout` go through the same checks as the flags.
 
 ## Issue order
 
@@ -18,7 +19,7 @@
 | [03: Stop the detached sleeper when its test fails early](./issues/03-stop-the-detached-sleeper-when-its-test-fails.md)              | None       | ready-for-agent |
 | [04: Guard subshells and env prefixes in the branch guard](./issues/04-guard-subshells-and-env-prefixes.md)                          | None       | resolved        |
 | [05: Keep the dev indicator hidden after a click navigates](./issues/05-keep-the-dev-indicator-hidden-after-a-click-navigates.md)    | 02         | resolved        |
-| [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | claimed         |
+| [06: Validate recipe values like command-line flags](./issues/06-validate-recipe-values-like-flags.md)                               | 05         | resolved        |
 | [07: Stop a worktree's demo in worktree:clean](./issues/07-stop-a-worktrees-demo-in-worktree-clean.md)                               | None       | resolved        |
 | [08: Per-session alert mode](./issues/08-per-session-alert-mode.md)                                                                  | None       | resolved        |
 | [09: Record the remaining hook input in an interactive session](./issues/09-record-hook-input-interactively.md)                      | 08         | ready-for-agent |
