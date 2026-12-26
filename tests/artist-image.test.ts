@@ -1,13 +1,14 @@
 import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
+import { MikroORM } from '@mikro-orm/sqlite';
 import { loadVerifiedArtistImage } from '@/catalog/artist-image';
+import { createDatabaseConfig } from '@/db/config';
 import { getArtistImage } from '@/library/artist-image';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
@@ -194,6 +195,9 @@ test('an unknown author of a public-domain image is not credited', async () => {
         null,
         'Unknown author<span style="display: none;">Unknown author</span>',
         'Unknown',
+        'Unknown photographer',
+        'unknown artist',
+        '<span>Anonymous</span>',
     ]) {
         const image = await loadLicensed('Public domain', null, author);
         assert.equal(image?.license, 'Public domain');
@@ -304,33 +308,51 @@ test('a Wikidata identity linked to the artist can identify its Commons image', 
     }
 });
 
-test('a permitted image survives provider failure and database reopening', async () => {
-    const directory = join(process.cwd(), 'tests');
-    const path = join(directory, 'discfolio.sqlite');
-    assert.equal(existsSync(path), false, 'test database path must be unused');
-    const previous = process.env.DISCFOLIO_CONFIG_DIR;
-    process.env.DISCFOLIO_CONFIG_DIR = directory;
-    const database = new DatabaseSync(path);
-    database.exec(
-        'create table cached_artist_images (artist_id text primary key, content_type text not null, data text not null, credit text not null, license text not null, license_url text not null, source_url text not null)',
-    );
-    database.close();
+/** Creates the app's database in a configuration directory. */
+async function createDatabase(directory: string) {
+    const orm = await MikroORM.init(createDatabaseConfig(directory));
     try {
-        mock.method(globalThis, 'fetch', providerResponses('Photographer'));
-        const first = await getArtistImage(artistId);
-        assert.equal(first?.credit, 'Photographer');
+        await orm.migrator.up();
+    } finally {
+        await orm.close();
+    }
+}
+
+/** Loads an image once and reads it again while the providers fail. */
+async function loadThenReadOffline(provider: typeof fetch) {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    try {
+        await createDatabase(directory);
+        mock.method(globalThis, 'fetch', provider);
+        const loaded = await getArtistImage(artistId);
         mock.restoreAll();
         mock.method(globalThis, 'fetch', async () => {
             throw new Error('offline');
         });
-        assert.deepEqual(await getArtistImage(artistId), first);
+        return { loaded, stored: await getArtistImage(artistId) };
     } finally {
         mock.restoreAll();
-        if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
-        else process.env.DISCFOLIO_CONFIG_DIR = previous;
-        for (const suffix of ['', '-wal', '-shm'])
-            rmSync(path + suffix, { force: true });
+        restore();
+        rmSync(directory, { recursive: true, force: true });
     }
+}
+
+test('a permitted image survives provider failure and database reopening', async () => {
+    const { loaded, stored } = await loadThenReadOffline(
+        providerResponses('Photographer'),
+    );
+    assert.equal(loaded?.credit, 'Photographer');
+    assert.deepEqual(stored, loaded);
+});
+
+test('a public-domain image without author or licence link is stored and read', async () => {
+    const { loaded, stored } = await loadThenReadOffline(
+        providerResponses(null, null, {}, 'Public domain'),
+    );
+    assert.equal(loaded?.credit, null);
+    assert.equal(loaded?.licenseUrl, null);
+    assert.deepEqual(stored, loaded);
 });
 
 /** Sets environment variables for one test and returns what restores them. */
@@ -471,11 +493,7 @@ test('demo mode loads its downloaded Artist image through the mock services', as
         )) as typeof import('../scripts/demo-artwork.mjs');
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-demo-image-'));
     const artwork = join(directory, 'artwork');
-    const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));
-    database.exec(
-        'create table cached_artist_images (artist_id text primary key, content_type text not null, data text not null, credit text not null, license text not null, license_url text not null, source_url text not null)',
-    );
-    database.close();
+    await createDatabase(directory);
     const portrait = {
         contentType: 'image/png',
         data: pixel.toString('base64'),

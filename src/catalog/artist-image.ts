@@ -318,7 +318,10 @@ export async function loadVerifiedArtistImage(
         if (!accepted) continue;
         const { license, licenseUrl, needsAuthor } = accepted;
         const authorKnown =
-            credit !== '' && !/^unknown(?: author)?$/iu.test(credit);
+            credit !== '' &&
+            !/^(?:unknown(?: author| photographer| artist)?|anonymous)$/iu.test(
+                credit,
+            );
         if (
             (needsAuthor && !credit) ||
             credit.length > 1000 ||
