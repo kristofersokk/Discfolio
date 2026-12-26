@@ -198,7 +198,7 @@ test('only lowercase MBIDs are accepted as IDs', async (t) => {
         },
     );
     assert.equal(
-        logged().filter((message) => message.includes('release-groups.0.id'))
+        logged().filter((message) => message.includes('release-groups.0 in'))
             .length,
         2,
     );
