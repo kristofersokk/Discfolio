@@ -25,6 +25,6 @@
 | [06: Check commit subjects](./issues/06-check-commit-subjects.md)                                                           | None       | resolved        |
 | [07: Make the tdd skill optional and name the failing tests of a review fix](./issues/07-make-the-tdd-skill-optional.md)    | None       | resolved        |
 | [08: Start only one demo at a time](./issues/08-start-only-one-demo-at-a-time.md)                                           | None       | resolved        |
-| [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | ready-for-agent |
+| [09: Keep the epic map formatted and free of blocker cycles](./issues/09-keep-the-epic-map-formatted-and-free-of-cycles.md) | None       | claimed         |
 | [10: Close the likely gaps of the branch guard](./issues/10-close-the-likely-gaps-of-the-branch-guard.md)                   | None       | ready-for-agent |
 | [11: Check that dependencies match the lockfile](./issues/11-check-that-dependencies-match-the-lockfile.md)                 | None       | ready-for-agent |

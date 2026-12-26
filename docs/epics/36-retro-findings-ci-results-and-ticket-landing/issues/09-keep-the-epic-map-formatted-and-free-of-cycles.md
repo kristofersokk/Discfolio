@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] After `npm run status -- NN/MM resolved` or `wontfix`, the epic map is formatted as Oxfmt formats it, also when the removed row was the widest of its table. The existing `formatMap` does this.
 - [ ] `npm run status -- NN --blocked-by` refuses blockers that lead back to the epic, directly or through other epics, and changes nothing. The message shows the cycle, such as `26 → 27 → 26`.

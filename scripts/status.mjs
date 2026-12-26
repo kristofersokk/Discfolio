@@ -138,7 +138,7 @@ async function run(args) {
     else if (command === 'sync 0') await sync();
     else if (command === '2')
         printUpdated(
-            setStatus(root, positionals[0], positionals[1], console.warn),
+            await setStatus(root, positionals[0], positionals[1], console.warn),
         );
     else if (command === 'note 2')
         printUpdated(
