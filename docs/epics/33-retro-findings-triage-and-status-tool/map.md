@@ -5,6 +5,7 @@
 - The [spec](./spec.md) defines the scope.
 - 01 is docs only and blocks nothing.
 - 03 waits for 02 because both change the status tool's command-line parsing.
+- 04 was added on 2026-12-26 from the retro of epic 28, and waits for 03 for the same reason.
 
 ## Issue order
 
@@ -13,3 +14,4 @@
 | [01: Let triage and retro write their tickets](./issues/01-let-triage-and-retro-write-their-tickets.md) | None       | ready-for-agent |
 | [02: List issues by status](./issues/02-list-issues-by-status.md)                                       | None       | ready-for-agent |
 | [03: Add epic rows and set blockers](./issues/03-add-epic-rows-and-set-blockers.md)                     | 02         | ready-for-agent |
+| [04: Record a decision when resolving a ticket](./issues/04-record-a-decision-when-resolving.md)        | 03         | ready-for-agent |

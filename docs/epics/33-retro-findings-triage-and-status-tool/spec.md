@@ -8,9 +8,11 @@ Triage stalls on a rule meant for grilling. The triage workflow says a follow-up
 
 Finding work by status is slow. No command lists issues by status, and specs write `Status:` while tickets write `**Status:**`, so a first search for untriaged work reported about 250 files as unlabeled before the real three were found. Adding an epic to the epic map is manual too: `npm run status` warns about a missing row but cannot add one, so epic 32's row and epic 20's new blocker were written by an ad-hoc script.
 
+Resolving a ticket also takes a hand edit: the issue tracker workflow asks for a line in the map's Decisions-so-far, and in epic 28 a one-off script wrote it for each of the four tickets.
+
 ## Solution
 
-Triage and retro sessions write their agreed epics and tickets themselves; only a grilling session still ends with the user running `/plan-epic` or `/deliver-epic`. Every triage comment carries the AI disclaimer. `npm run status` lists issues and specs by status, and adds an epic to the epic map with its blockers.
+Triage and retro sessions write their agreed epics and tickets themselves; only a grilling session still ends with the user running `/plan-epic` or `/deliver-epic`. Every triage comment carries the AI disclaimer. `npm run status` lists issues and specs by status, and adds an epic to the epic map with its blockers, and records a ticket's decision when resolving it.
 
 ## User Stories
 
@@ -24,6 +26,7 @@ Triage and retro sessions write their agreed epics and tickets themselves; only 
 8. As an agent creating an epic, I want a command that adds its row to the epic map after a named epic, with the blockers I give, so that I do not edit the table by hand.
 9. As an agent, I want to change an existing epic's blockers with the same tool, so that a new epic slotted into the chain also moves the next epic's blocker when that is wanted.
 10. As the user, I want the tool never to change another epic's blockers on its own, so that an epic that does not depend on the previous one keeps its own blockers.
+11. As an agent, I want to record a ticket's decision in the command that resolves it, so that the map is never edited by hand for it.
 
 ## Implementation Decisions
 
@@ -42,10 +45,13 @@ Triage and retro sessions write their agreed epics and tickets themselves; only 
     - `npm run status -- NN --blocked-by AA,BB` (or `--blocked-by none`) sets an existing epic's blockers in the epic map.
     - Neither command changes any other epic's blockers. An epic often does not depend on the epic above it, so the agent decides each blocker.
     - It refuses an epic number with no spec, an unknown `--after` epic, a blocker with no epic and a row that already exists.
+- 04, decision notes:
+    - `npm run status -- NN/MM resolved --note "<text>"` adds `- [MM](./issues/<file>): <text>` at the end of Decisions-so-far in the epic's map, then formats the map as Oxfmt does.
+    - It refuses, without writing anything, a note on an epic or with another status, an empty note, and a map without that section.
 
 ## Testing Decisions
 
-- 02 and 03 are tested through the exported functions of the status module with fixture epic folders, as `tests/epic-status.test.ts` does: both status forms, ordering, an empty result, adding a row after a named epic, setting blockers, and each refusal.
+- 02, 03 and 04 are tested through the exported functions of the status module with fixture epic folders, as `tests/epic-status.test.ts` does: both status forms, ordering, an empty result, adding a row after a named epic, setting blockers, adding a decision note, and each refusal.
 - 01 is a docs change: its Answer quotes the new rule lines, and `npm run check:quick` passes.
 
 ## Out of Scope
@@ -57,4 +63,4 @@ Triage and retro sessions write their agreed epics and tickets themselves; only 
 
 - From the retro on 2026-12-26 of the session that triaged 19/05, 19/06 and 29 and planned epics 32 and 29. Written by the retro itself, as 01 allows from now on.
 - Blocked by epic 31, whose 02 also changes the status tool. Epic 26 stays blocked by 31, not by this epic.
-- 03 waits for 02 because both change the status tool's command-line parsing.
+- 03 waits for 02 because both change the status tool's command-line parsing, and 04 waits for 03 for the same reason. 04 comes from the retro of epic 28 on 2026-12-26.
