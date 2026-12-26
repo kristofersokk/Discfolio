@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] The Answer records the Albums tried, page sizes, response sizes and times.
 - [x] The budget or page size is set from the measurement, with a test of the chosen value where it is used.

@@ -7,6 +7,7 @@
 - [01](./issues/01-name-the-table-checks-on-the-entities.md): Table checks are named and declared on the entities, written in the form MikroORM reads back; `TABLE_CHECKS` is gone
 - [02](./issues/02-map-the-release-discovery-album-relation.md): Release discovery maps its Album as a one-to-one primary key that cascades, so the baseline test has no exceptions
 - [03](./issues/03-use-strict-mbids-and-drop-release-level-types.md): The narrowed schemas use the generated `zMbid`, which also accepts the version 3 MBIDs that MusicBrainz still has; classifications come only from the Release Group
+- [04](./issues/04-measure-the-release-browse.md): MusicBrainz ends Release browse pages near 500 tracks and answers in about 0.6 seconds, so the page size stays 100 and the budget 8 seconds, both pinned by a test
 
 ## Issue order
 
@@ -15,7 +16,7 @@
 | [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                 | None       | resolved        |
 | [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)           | 01         | resolved        |
 | [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md) | None       | resolved        |
-| [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | claimed         |
+| [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                       | None       | resolved        |
 | [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                 | 02         | ready-for-agent |
 | [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)               | 03         | ready-for-agent |
 | [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md) | None       | ready-for-agent |
