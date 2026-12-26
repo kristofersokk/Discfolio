@@ -15,13 +15,14 @@
 - [04](./issues/04-keep-the-coordinator-in-the-main-folder.md): the coordinator keeps its shell in the main folder; see Worktrees in the coordinator conventions.
 - [05](./issues/05-stop-background-commands-before-reporting.md): implementers stop background commands too before reporting.
 - [10](./issues/10-point-every-agent-to-the-safe-delete-rule.md): the safe-delete pointer is in Always, for every agent.
+- [02](./issues/02-sync-map-statuses-from-their-files.md): after a map conflict, keep both sides' rows once each and run `npm run status -- --sync` (`syncMaps` in `scripts/epic-status.mjs`).
 
 ## Issue order
 
 | Ticket                                                                                                                   | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------- |
 | [01: Document that hooks lose their processes](./issues/01-document-that-hooks-lose-their-processes.md)                  | None       | resolved        |
-| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | claimed         |
+| [02: Sync map statuses from their files](./issues/02-sync-map-statuses-from-their-files.md)                              | None       | resolved        |
 | [03: Queue overlapping full checks](./issues/03-queue-overlapping-full-checks.md)                                        | None       | resolved        |
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                    | None       | resolved        |
 | [05: Stop background commands before reporting](./issues/05-stop-background-commands-before-reporting.md)                | None       | resolved        |
