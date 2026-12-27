@@ -117,7 +117,8 @@ function selectionSnapshot(rows: Draft[]): string {
 /**
  * The row after a Release of its Edition was moved here. An Edition that was
  * switched on only to reach its exact Releases is switched off again, with
- * those still open, so that saving adds nothing for the whole Edition.
+ * those still open, so that saving adds nothing for the whole Edition. Where
+ * they were open without the switch, it was switched on for the Edition itself.
  */
 function rowAfterMove(row: Draft, releaseId: string): Draft {
     const others = (ids: string[]) => ids.filter((id) => id !== releaseId);
@@ -130,6 +131,7 @@ function rowAfterMove(row: Draft, releaseId: string): Draft {
     if (
         !row.selected ||
         row.saved ||
+        row.exactRelease !== null ||
         row.formats.length > 0 ||
         row.includeUnspecified
     )
@@ -138,7 +140,7 @@ function rowAfterMove(row: Draft, releaseId: string): Draft {
         ...kept,
         selected: false,
         removeWish: false,
-        exactRelease: row.exactRelease ?? releaseId,
+        exactRelease: releaseId,
     };
 }
 
@@ -222,6 +224,8 @@ export function EditionSelections({
     const [initial, setInitial] = useState<Draft[]>([]);
     // The Editions the draft was made from; `editions` can change under it.
     const [draftEditions, setDraftEditions] = useState<EditionSelection[]>([]);
+    // Counts the drafts, so that a late answer can tell whether its own is open.
+    const draftNumber = useRef(0);
     const [busy, setBusy] = useState(false);
     // The list and Edition whose removal is running (`null`: the Album).
     const [removing, setRemoving] = useState<{
@@ -369,6 +373,7 @@ export function EditionSelections({
     }
 
     function startDraft(rows: Draft[], madeFrom: EditionSelection[]) {
+        draftNumber.current += 1;
         setDraft(rows);
         setInitial(rows);
         setDraftEditions(madeFrom);
@@ -493,7 +498,8 @@ export function EditionSelections({
     /**
      * Moves the Release's Copies and wish here from the Albums that listed it
      * before. It is saved at once, also in the dialog, whose other unsaved
-     * choices stay: the move changes no Edition of this Album.
+     * choices stay: the move changes no Edition of this Album. The dialog can be
+     * closed meanwhile, and a draft started since is left alone.
      */
     async function moveEntriesHere(release: RowRelease) {
         const request = async (init?: RequestInit) =>
@@ -506,6 +512,7 @@ export function EditionSelections({
                     'Editions',
                 ),
             );
+        const movedIn = draftNumber.current;
         setMoving(release.id);
         setMoveErrors(({ [release.id]: _previous, ...rest }) => rest);
         try {
@@ -527,16 +534,18 @@ export function EditionSelections({
                 if (state.elsewhere || !(state.library || state.wishlist))
                     throw caught;
             }
-            setRemovedReleaseIds((ids) =>
-                ids.filter((id) => id !== release.id),
-            );
-            setDraft((current) =>
-                current.map((row) =>
-                    row.editionId === release.editionId
-                        ? rowAfterMove(row, release.id)
-                        : row,
-                ),
-            );
+            if (draftNumber.current === movedIn) {
+                setRemovedReleaseIds((ids) =>
+                    ids.filter((id) => id !== release.id),
+                );
+                setDraft((current) =>
+                    current.map((row) =>
+                        row.editionId === release.editionId
+                            ? rowAfterMove(row, release.id)
+                            : row,
+                    ),
+                );
+            }
             notify(`${release.title} moved to this Album.`);
         } catch (caught) {
             const message = notifyError(

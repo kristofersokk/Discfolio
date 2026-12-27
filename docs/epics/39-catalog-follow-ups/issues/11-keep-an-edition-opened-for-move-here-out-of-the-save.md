@@ -18,10 +18,14 @@
 
 After a successful move, an Edition that was switched on only to reach its exact Releases is switched off again, with the picker still open and the moved Release ticked. This is what the dialog shows when it is opened again later. Without outlines, at 1280 and 390 px: Wishlist ([1280](../screenshots/39-11/wishlist-after-move-1280.png), [390](../screenshots/39-11/wishlist-after-move-390.png)) and Library ([1280](../screenshots/39-11/library-after-move-1280.png), [390](../screenshots/39-11/library-after-move-390.png)).
 
-- The switch stays on when the Edition had a whole-Edition entry when the dialog opened, when a format is ticked, or when "Also add an unspecified Release" is ticked.
+- The switch stays on when the Edition had a whole-Edition entry when the dialog opened, when its exact Releases were already open without the switch (the dialog was opened from a Release row, or an earlier move switched it off), so that the user switched it on for the Edition itself, when a format is ticked, or when "Also add an unspecified Release" is ticked.
 - Other exact Releases that were ticked stay ticked and are saved, with the switch off. To also want or own the whole Edition, the user switches it on again.
 - A format that is ticked before the move and unticked after it leaves the switch on, and so a wish for any format: ticking it had chosen the whole Edition, and the switch shows it.
 - "Remove … from Wishlist" for an exact Release is now saved also while its Edition is switched off. Before, such a tick was dropped when the dialog was opened from a Release row.
+
+- The answer to a move changes only the draft it was pressed in. The dialog can be closed before the answer comes, and one opened since keeps its choices.
+
+The epic's review found the last point and the case of the already open Releases; both were fixed after it.
 
 Tests seen failing first, in `moved-release-draft-browser.app.test.ts`:
 

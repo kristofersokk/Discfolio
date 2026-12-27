@@ -60,8 +60,13 @@ themselves do not have a MusicBrainz identity. Each Release card names the
 Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep
 their Edition; one that names an exact Release follows that Release. When
 MusicBrainz moves a Release to another Album you have saved, the Release moves
-there, but Copies and wishes that name it stay where you saved them. If nothing
-else is in their Edition, its card says that its Releases are no longer listed.
+there, but Copies and wishes that name it stay where you saved them. The card of
+their Edition then says “Release moved”, with a **Go to** button for the new
+Album. There, the Release says “In your Library under” or “On your Wishlist
+under” and the old Album's title, and cannot be added again. Press **Move here**,
+in the Releases section or among the exact Releases of the selection editor, to
+move all its Copies and its wish to the new Album. The move is saved at once and
+keeps the dates they were added.
 
 Catalog Release Formats describe the catalog issuing,
 not personal ownership. The Releases section keeps Format tabs and title,

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Page } from 'playwright';
 import { unlistedRelease, unlistedWishedRelease } from '@/demo-mode/fixtures';
 import { withDemoApp } from './support/demo-app.ts';
+import { heldRequests } from './support/held-requests.ts';
 
 type List = 'library' | 'wishlist';
 type Moved = typeof unlistedRelease;
@@ -119,13 +120,20 @@ function dialogOf(page: Page, list: List, moved: Moved) {
     };
 }
 
+const releasesList = (page: Page) =>
+    page.getByRole('region', { name: 'Releases', exact: true });
+
 /** Opens the new Album's dialog, its Edition switched on, at its Releases. */
 async function openPicker(page: Page, base: string, list: List, moved: Moved) {
     await page.goto(`${base}/albums/${moved.movedTo.id}`);
-    await page
-        .getByRole('region', { name: 'Releases', exact: true })
+    await releasesList(page)
         .locator('[data-slot="release-elsewhere"]')
+        .first()
         .waitFor();
+    return openPickerHere(page, list, moved);
+}
+
+async function openPickerHere(page: Page, list: List, moved: Moved) {
     await page.getByRole('button', { name: 'Album actions' }).click();
     await page
         .getByRole('menuitem', {
@@ -279,6 +287,105 @@ test(
 );
 
 test(
+    'a move keeps an Edition switched on while its Releases were already open',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('moved-release-draft', async (base, page, database) => {
+            const moved = unlistedWishedRelease;
+            const albumId = moved.movedTo.id;
+            await withoutCovers(page);
+            const questions = recordQuestions(page);
+            const putBack = movableEntry(database, 'wishlist', moved);
+            addSecondRelease(database, moved);
+            const wishForSecond = (sameEntryAs: string) =>
+                withDatabase(database, (db) => {
+                    db.prepare(
+                        'delete from wishlist_selections where release_id = ?',
+                    ).run(second.id);
+                    db.prepare(
+                        `insert into wishlist_selections (id, album_id, edition_id, release_id, formats)
+                         select ?, album_id, edition_id, ?, '[]' from ${sameEntryAs} = ?`,
+                    ).run(
+                        '40000000-0000-4000-8000-000000000999',
+                        second.id,
+                        moved.id,
+                    );
+                });
+            const wholeEditionAndBoth = [
+                [null, '[]'],
+                [moved.id, '[]'],
+                [second.id, '[]'],
+            ];
+            const releasesAndFormats = () =>
+                savedEntries(database, 'wishlist', albumId).map(
+                    ({ release, format }) => [release, format],
+                );
+
+            // Opened from the row of a Release that is wished for here.
+            wishForSecond('catalog_releases where id');
+            await page.goto(`${base}/albums/${albumId}`);
+            await releasesList(page)
+                .getByRole('listitem')
+                .filter({ hasText: second.title })
+                .getByRole('button', { name: 'On Wishlist: edit collection…' })
+                .click();
+            const dialog = dialogOf(page, 'wishlist', moved);
+            await dialog.edition.check();
+            await dialog.move();
+            assert.equal(await dialog.edition.isChecked(), true);
+            await dialog.save();
+            assert.deepEqual(releasesAndFormats(), wholeEditionAndBoth);
+
+            // Switched on again after a first move, before a second one.
+            putBack();
+            wishForSecond('wishlist_selections where release_id');
+            await openPicker(page, base, 'wishlist', moved);
+            assert.equal(await dialog.strip.count(), 2);
+            await dialog.strip
+                .first()
+                .getByRole('button', { name: 'Move here' })
+                .click();
+            await dialog.strip.nth(1).waitFor({ state: 'detached' });
+            assert.equal(await dialog.edition.isChecked(), false);
+            await dialog.edition.check();
+            await dialog.move();
+            assert.equal(await dialog.edition.isChecked(), true);
+            await dialog.save();
+            assert.deepEqual(releasesAndFormats(), wholeEditionAndBoth);
+            assert.deepEqual(questions, []);
+        }),
+);
+
+test(
+    'the answer to a move leaves a dialog opened after it alone',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('moved-release-draft', async (base, page) => {
+            const moved = unlistedWishedRelease;
+            await withoutCovers(page);
+            const moves = heldRequests();
+            await page.route('**/selections', async (route) => {
+                if (route.request().method() === 'POST') await moves.hold();
+                await route.continue();
+            });
+            const dialog = await openPicker(page, base, 'wishlist', moved);
+            await dialog.strip
+                .getByRole('button', { name: 'Move here' })
+                .click();
+            await moves.held();
+            // The dialog can be closed although the answer has not come.
+            page.once('dialog', (question) => void question.accept());
+            await dialog.close();
+
+            await openPickerHere(page, 'wishlist', moved);
+            moves.releaseAll();
+            await dialog.strip.waitFor({ state: 'detached' });
+            assert.equal(await dialog.moved.isChecked(), true);
+            assert.equal(await dialog.edition.isChecked(), true);
+        }),
+);
+
+test(
     'a wish ticked for removal is removed while its Edition is switched off',
     { timeout: 180_000 },
     () =>
@@ -301,8 +408,7 @@ test(
                     ).run(id, second.id);
             });
             await page.goto(`${base}/albums/${moved.movedTo.id}`);
-            await page
-                .getByRole('region', { name: 'Releases', exact: true })
+            await releasesList(page)
                 .getByRole('listitem')
                 .filter({ hasText: second.title })
                 .getByRole('button', { name: 'In Library: edit collection…' })
