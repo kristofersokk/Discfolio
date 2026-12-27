@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { register } from 'tsx/esm/api';
@@ -12,13 +13,16 @@ register();
 
 const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
+const { catalogReleaseSchema } = await import('@/library/schemas');
 const { listSelectedAlbums, saveEditionSelections } =
     await import('@/library/selections');
+const { draftEditions } = await import('./support/draft-editions.ts');
 
 /** Saves a CD Copy of the Album's Unknown edition in the Library. */
-function saveToLibrary(id: string) {
+async function saveToLibrary(id: string) {
     return saveEditionSelections(id, {
         list: 'library',
+        draftEditions: await draftEditions(id),
         removeReleaseIds: [],
         album: {
             id,
@@ -92,7 +96,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
                                             'secondary-types': ['EP'],
                                         },
                                         media: incomplete
-                                            ? []
+                                            ? [null]
                                             : [
                                                   { format: 'CD', tracks: [] },
                                                   {
@@ -173,10 +177,35 @@ test('discovering Releases for an unsaved Album caches results without collectio
             200,
         );
         assert.deepEqual(cachedPage.releases[0].classifications, [
-            { name: 'Album', appliesTo: 'album-group' },
-            { name: 'EP', appliesTo: 'album-group' },
+            { name: 'Album' },
+            { name: 'EP' },
         ]);
+        // Releases stored before the scope of classifications was dropped
+        // still have it.
+        const stored = new DatabaseSync(join(directory, 'discfolio.sqlite'));
+        try {
+            stored
+                .prepare(
+                    'update catalog_releases set classifications = ? where id = ?',
+                )
+                .run(
+                    JSON.stringify([
+                        { name: 'Album', appliesTo: 'album-group' },
+                    ]),
+                    releaseId,
+                );
+        } finally {
+            stored.close();
+        }
+        const scoped = await GET(new Request(url), context);
+        assert.equal(scoped.status, 200);
+        assert.deepEqual(
+            catalogReleaseSchema.parse((await scoped.json()).releases[0])
+                .classifications,
+            [{ name: 'Album' }],
+        );
         assert.equal(cachedPage.fresh, true);
+        assert.equal(cachedPage.incomplete, false);
         const now = Date.now;
         try {
             const started = now();
@@ -268,7 +297,8 @@ test('discovering Releases for an unsaved Album caches results without collectio
             true,
         );
         current = await (await GET(new Request(url), context)).json();
-        assert.equal(current.fresh, false);
+        assert.equal(current.fresh, true);
+        assert.equal(current.incomplete, true);
         assert.equal(current.releases[0].vinylCount, 1);
         assert.deepEqual(current.releases[0].vinylSizes, ['12-inch']);
         paged = true;
@@ -297,10 +327,9 @@ test('discovering Releases for an unsaved Album caches results without collectio
             await PUT(new Request(nextUrl, { method: 'PUT' }), context)
         ).json();
         assert.equal(lastPage.incomplete, true);
-        assert.equal(
-            (await (await GET(new Request(url), context)).json()).fresh,
-            false,
-        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.fresh, true);
+        assert.equal(current.incomplete, true);
         offline = true;
         assert.equal(
             (await PUT(new Request(url, { method: 'PUT' }), context)).status,

@@ -1,5 +1,17 @@
 import { z } from 'zod';
 import { savedAlbumSchema, wishedAlbumSchema } from '@/library/schemas';
+import { editionsChangedCode } from '@/library/store';
+
+/** Whether a save was refused because its draft's Editions are outdated. */
+export async function editionsChanged(response: Response): Promise<boolean> {
+    if (response.status !== 409) return false;
+    const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+    return z.object({ code: z.literal(editionsChangedCode) }).safeParse(body)
+        .success;
+}
 
 export async function readLibraryResponse(
     response: Response,

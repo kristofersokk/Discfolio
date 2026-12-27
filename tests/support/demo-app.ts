@@ -10,11 +10,12 @@ import { waitForServer } from './wait-for-server.ts';
 
 /**
  * Starts the app on a fresh demo database, opens a browser page limited to
- * it, and runs `work` with them, closing everything afterwards.
+ * it, and runs `work` with them and the path of the database, closing
+ * everything afterwards.
  */
 export async function withDemoApp(
     name: string,
-    work: (base: string, page: Page) => Promise<void>,
+    work: (base: string, page: Page, database: string) => Promise<void>,
 ) {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', `${name}-`));
     const configDirectory = join(directory, 'config');
@@ -67,7 +68,7 @@ export async function withDemoApp(
                 ? route.continue()
                 : route.abort(),
         );
-        await work(base, page);
+        await work(base, page, join(configDirectory, 'discfolio.sqlite'));
     } catch (error) {
         throw new Error(`${String(error)}\n${logs}`, { cause: error });
     } finally {

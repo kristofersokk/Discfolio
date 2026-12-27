@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     releaseCollectionState,
+    releaseElsewhereText,
     removeReleaseAction,
 } from '@/library/release-collection';
+import { movedReleasesNote } from '@/library/edition-presentation';
 import type { EditionSelection } from '@/library/schemas';
 
 const deluxe = '00000000-0000-4000-8000-00000000000d';
@@ -23,7 +25,7 @@ function edition(
         name: id === deluxe ? 'Deluxe edition' : 'Expanded edition',
         derivedName: 'Edition',
         formats: ['cd', 'vinyl'],
-        releasesUnlisted: false,
+        movedReleases: [],
         libraryFormats,
         wishlistFormats,
         libraryCopyCount: libraryFormats?.length ?? 0,
@@ -35,6 +37,7 @@ function edition(
 const selections = {
     libraryReleaseIds: [owned],
     wishlistReleaseIds: [wanted],
+    releasesElsewhere: [],
     editions: [edition(deluxe, ['vinyl'], null), edition(expanded, null, [])],
 };
 
@@ -42,17 +45,20 @@ test('a Release is in the Library or Wishlist when it is saved there exactly', (
     assert.deepEqual(releaseCollectionState(selections, owned), {
         library: true,
         wishlist: false,
-        canWish: false,
+        elsewhere: null,
+        blocked: { library: null, wishlist: 'Already in your Library' },
     });
     assert.deepEqual(releaseCollectionState(selections, wanted), {
         library: false,
         wishlist: true,
-        canWish: true,
+        elsewhere: null,
+        blocked: { library: null, wishlist: null },
     });
     assert.deepEqual(releaseCollectionState(selections, other), {
         library: false,
         wishlist: false,
-        canWish: true,
+        elsewhere: null,
+        blocked: { library: null, wishlist: null },
     });
 });
 
@@ -61,9 +67,102 @@ test('an owned Release wished for before wishes were blocked can still be unwish
         releaseCollectionState(
             { ...selections, wishlistReleaseIds: [owned] },
             owned,
-        ).canWish,
-        true,
+        ).blocked.wishlist,
+        null,
     );
+});
+
+const first = { id: deluxe, title: 'First' };
+const second = { id: expanded, title: 'Second' };
+
+test('a Release that another Album holds is not added here, but an entry it has here can be removed', () => {
+    const elsewhere = { releaseId: other, library: [first], wishlist: [] };
+    const state = (releaseIds: Partial<typeof selections>) =>
+        releaseCollectionState(
+            { ...selections, releasesElsewhere: [elsewhere], ...releaseIds },
+            other,
+        );
+    const reason = 'In your Library under First';
+    assert.deepEqual(state({}), {
+        library: false,
+        wishlist: false,
+        elsewhere,
+        blocked: { library: reason, wishlist: reason },
+    });
+    assert.deepEqual(state({ libraryReleaseIds: [other] }).blocked, {
+        library: null,
+        wishlist: 'Already in your Library',
+    });
+    assert.deepEqual(state({ wishlistReleaseIds: [other] }).blocked, {
+        library: reason,
+        wishlist: null,
+    });
+});
+
+test('one sentence names every Album that holds the Release', () => {
+    for (const [library, wishlist, text] of [
+        [[], [first], 'On your Wishlist under First'],
+        [[first, second], [], 'In your Library under First and Second'],
+        [
+            [first],
+            [second],
+            'In your Library under First and on your Wishlist under Second',
+        ],
+        [[first], [first], 'In your Library and on your Wishlist under First'],
+    ] as const)
+        assert.equal(
+            releaseElsewhereText({
+                library: [...library],
+                wishlist: [...wishlist],
+            }),
+            text,
+        );
+});
+
+test('the note on an Edition says which entries name Releases of other Albums', () => {
+    const entry = (copies: number, wishes: number, album = first) => ({
+        copies,
+        wishes,
+        album,
+    });
+    assert.equal(movedReleasesNote([]), null);
+    for (const [moved, heading, text, albums] of [
+        [
+            [entry(1, 0)],
+            'Release moved',
+            'Your Copy’s Release is now on another Album.',
+            [first],
+        ],
+        [
+            [entry(0, 1)],
+            'Release moved',
+            'Your wish’s Release is now on another Album.',
+            [first],
+        ],
+        [
+            [entry(2, 1)],
+            'Release moved',
+            'Your Copies’ and wish’s Release is now on another Album.',
+            [first],
+        ],
+        [
+            [entry(1, 0), entry(1, 0)],
+            'Releases moved',
+            'Your Copies’ Releases are now on another Album.',
+            [first],
+        ],
+        [
+            [entry(1, 0), entry(0, 1, second)],
+            'Releases moved',
+            'Your Copy’s and wish’s Releases are now on other Albums.',
+            [first, second],
+        ],
+    ] as const)
+        assert.deepEqual(movedReleasesNote([...moved]), {
+            heading,
+            text,
+            albums,
+        });
 });
 
 test('removing from the Library always goes through the collection dialog', () => {

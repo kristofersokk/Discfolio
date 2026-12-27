@@ -13,12 +13,14 @@ import {
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
+    sameEditions,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
 } from '@/library/schemas';
+import { editionsChangedMessage } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
-import { readLibraryResponse } from '@/app/library-response';
+import { editionsChanged, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
@@ -51,7 +53,6 @@ import {
 } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
-import { unlistedEditionNote } from '@/library/edition-presentation';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -69,7 +70,9 @@ import {
 import {
     ReleaseCollectionContext,
     type ReleaseCollection,
+    type RowRelease,
 } from './release-collection-context';
+import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
 import {
     albumRefreshMenuActions,
     editionReleases,
@@ -84,6 +87,8 @@ type Draft = {
     editionId: string | null;
     name: string;
     selected: boolean;
+    /** Whether the Edition had an Edition-level selection when the draft started. */
+    saved: boolean;
     formats: OwnedFormat[];
     removeWish: boolean;
     removeWishReleaseIds: string[];
@@ -91,9 +96,9 @@ type Draft = {
     includeUnspecified: boolean;
     releaseFilter: FormatFilter;
     /**
-     * The Release the dialog was opened for from its row, in its Edition's
-     * row: the exact Releases are shown open, even for an Edition that has
-     * no Edition-level selection.
+     * The Release the dialog was opened for from its row, or that was moved
+     * here in the dialog, in its Edition's row: the exact Releases are shown
+     * open, even for an Edition that has no Edition-level selection.
      */
     exactRelease: string | null;
 };
@@ -101,9 +106,43 @@ type Draft = {
 function selectionSnapshot(rows: Draft[]): string {
     return JSON.stringify(
         rows.map(
-            ({ releaseFilter: _releaseFilter, ...selection }) => selection,
+            ({
+                releaseFilter: _releaseFilter,
+                exactRelease: _exactRelease,
+                ...selection
+            }) => selection,
         ),
     );
+}
+
+/**
+ * The row after a Release of its Edition was moved here. An Edition that was
+ * switched on only to reach its exact Releases is switched off again, with
+ * those still open, so that saving adds nothing for the whole Edition. Where
+ * they were open without the switch, it was switched on for the Edition itself.
+ */
+function rowAfterMove(row: Draft, releaseId: string): Draft {
+    const others = (ids: string[]) => ids.filter((id) => id !== releaseId);
+    // Choices about this Release were made before it was here.
+    const kept = {
+        ...row,
+        releaseIds: others(row.releaseIds),
+        removeWishReleaseIds: others(row.removeWishReleaseIds),
+    };
+    if (
+        !row.selected ||
+        row.saved ||
+        row.exactRelease !== null ||
+        row.formats.length > 0 ||
+        row.includeUnspecified
+    )
+        return kept;
+    return {
+        ...kept,
+        selected: false,
+        removeWish: false,
+        exactRelease: releaseId,
+    };
 }
 
 function readSelections(value: unknown) {
@@ -127,6 +166,7 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
             editionId: id,
             name,
             selected: formats != null,
+            saved: formats != null,
             formats: formats ?? [],
             removeWish: false,
             removeWishReleaseIds: [],
@@ -183,6 +223,10 @@ export function EditionSelections({
     const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
+    // The Editions the draft was made from; `editions` can change under it.
+    const [draftEditions, setDraftEditions] = useState<EditionSelection[]>([]);
+    // Counts the drafts, so that a late answer can tell whether its own is open.
+    const draftNumber = useRef(0);
     const [busy, setBusy] = useState(false);
     // The list and Edition whose removal is running (`null`: the Album).
     const [removing, setRemoving] = useState<{
@@ -201,11 +245,18 @@ export function EditionSelections({
     const [removedReleaseIds, setRemovedReleaseIds] = useState<string[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
+    const [releaseAttempt, setReleaseAttempt] = useState(0);
     const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const [rowPending, setRowPending] =
         useState<ReleaseCollection['pending']>(null);
     const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+    const [releasesElsewhere, setReleasesElsewhere] = useState<
+        ReturnType<typeof readSelections>['releasesElsewhere']
+    >([]);
+    // The Release whose entries are being moved here from another Album.
+    const [moving, setMoving] = useState<string | null>(null);
+    const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
     // The exact Release choice to focus once the dialog has loaded it.
     const exactReleaseChoice = useRef<HTMLInputElement | null>(null);
     const focusExactRelease = useRef(false);
@@ -298,7 +349,7 @@ export function EditionSelections({
             }
         })();
         return () => controller.abort();
-    }, [album.id, list, releaseRevision, notify]);
+    }, [album.id, list, releaseRevision, releaseAttempt, notify]);
 
     function open(
         next: List,
@@ -318,11 +369,44 @@ export function EditionSelections({
                 ? { ...row, exactRelease }
                 : row,
         );
-        setDraft(rows);
-        setRemovedReleaseIds([]);
-        setInitial(rows);
+        startDraft(rows, editions);
         setError('');
         setList(next);
+    }
+
+    function startDraft(rows: Draft[], madeFrom: EditionSelection[]) {
+        draftNumber.current += 1;
+        setDraft(rows);
+        setInitial(rows);
+        setDraftEditions(madeFrom);
+        setRemovedReleaseIds([]);
+    }
+
+    /**
+     * Replaces an outdated draft with the current Editions and their saved
+     * selections, and asks to choose again. The unsaved choices are dropped:
+     * which Edition they are meant for now would be a guess. All Editions are
+     * shown, as the one the dialog was opened for may be gone.
+     */
+    async function restartDraft(next: List) {
+        let message = `${editionsChangedMessage} Check the current ones and choose again.`;
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(album.id)}/selections`,
+            );
+            const current = readSelections(
+                await readLibraryResponse(response, 'Editions'),
+            );
+            applySelections(current);
+            startDraft(makeDraft(next, current.editions), current.editions);
+            setScope(undefined);
+            setOpenPickers({});
+            setReleaseAttempt((value) => value + 1);
+        } catch {
+            message = `${editionsChangedMessage} The current ones could not be loaded. Please retry.`;
+        }
+        setError(message);
+        notify(message, 'error');
     }
 
     /**
@@ -338,6 +422,7 @@ export function EditionSelections({
             library: data.libraryReleaseIds,
             wishlist: data.wishlistReleaseIds,
         });
+        setReleasesElsewhere(data.releasesElsewhere);
         setReleaseCopyCounts(data.libraryReleaseCopyCounts);
         setMembership({
             hasLibrary: data.hasLibrary,
@@ -349,16 +434,17 @@ export function EditionSelections({
     const releaseSelections = {
         libraryReleaseIds: savedReleases.library,
         wishlistReleaseIds: savedReleases.wishlist,
+        releasesElsewhere,
         editions,
     };
     /**
-     * In the Wishlist dialog, an owned Release cannot be wished for; one
-     * wished for before that rule can still be removed.
+     * Why the Release cannot be chosen in the open dialog, or null: it is
+     * owned, in the Wishlist dialog, or another Album holds it.
      */
-    const ownedNotWished = (releaseId: string) =>
-        list === 'wishlist' &&
-        savedReleases.library.includes(releaseId) &&
-        !savedReleases.wishlist.includes(releaseId);
+    const choiceBlocked = (releaseId: string) =>
+        releaseCollectionState(releaseSelections, releaseId).blocked[
+            list ?? 'library'
+        ];
 
     /** The date each Release shows: its year, or month and year when Releases of its Edition share the year. */
     const releaseDates = new Map<string, string>();
@@ -384,6 +470,7 @@ export function EditionSelections({
     ) {
         setRowPending({ list: next, releaseId });
         setRowErrors(({ [releaseId]: _previous, ...rest }) => rest);
+        setMoveErrors(({ [releaseId]: _previous, ...rest }) => rest);
         try {
             const response = await fetch(
                 `/api/albums/${encodeURIComponent(album.id)}/selections`,
@@ -410,8 +497,79 @@ export function EditionSelections({
         }
     }
 
+    /**
+     * Moves the Release's Copies and wish here from the Albums that listed it
+     * before. It is saved at once, also in the dialog, whose other unsaved
+     * choices stay: the move changes no Edition of this Album. The dialog can be
+     * closed meanwhile, and a draft started since is left alone.
+     */
+    async function moveEntriesHere(release: RowRelease) {
+        const request = async (init?: RequestInit) =>
+            readSelections(
+                await readLibraryResponse(
+                    await fetch(
+                        `/api/albums/${encodeURIComponent(album.id)}/selections`,
+                        init,
+                    ),
+                    'Editions',
+                ),
+            );
+        const movedIn = draftNumber.current;
+        setMoving(release.id);
+        setMoveErrors(({ [release.id]: _previous, ...rest }) => rest);
+        try {
+            try {
+                applySelections(
+                    await request({
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ releaseId: release.id }),
+                    }),
+                );
+            } catch (caught) {
+                // The answer to a finished move may be lost, and the entry may
+                // be gone, so what is saved now is shown.
+                const current = await request().catch(() => null);
+                if (!current) throw caught;
+                applySelections(current);
+                const state = releaseCollectionState(current, release.id);
+                if (state.elsewhere || !(state.library || state.wishlist))
+                    throw caught;
+            }
+            if (draftNumber.current === movedIn) {
+                setRemovedReleaseIds((ids) =>
+                    ids.filter((id) => id !== release.id),
+                );
+                setDraft((current) =>
+                    current.map((row) =>
+                        row.editionId === release.editionId
+                            ? rowAfterMove(row, release.id)
+                            : row,
+                    ),
+                );
+            }
+            notify(`${release.title} moved to this Album.`);
+        } catch (caught) {
+            const message = notifyError(
+                notify,
+                caught,
+                `${release.title} could not be moved to this Album. Please retry.`,
+            );
+            setMoveErrors((current) => ({ ...current, [release.id]: message }));
+        } finally {
+            setMoving(null);
+        }
+    }
+
     const releaseCollection: ReleaseCollection = {
-        available: !loading && !error && !statusUnknown && !rowPending,
+        available:
+            !loading && !error && !statusUnknown && !rowPending && !moving,
+        // A dialog's error does not stop a move.
+        canMove: !loading && !busy && !statusUnknown && !rowPending && !moving,
+        moving,
+        moveErrors,
+        move: (release) => void moveEntriesHere(release),
+        ownPath,
         state: (releaseId) =>
             releaseCollectionState(releaseSelections, releaseId),
         pending: rowPending,
@@ -557,29 +715,46 @@ export function EditionSelections({
             });
     }
 
+    /** Whether the draft has no unsaved choices, or they may be dropped. */
+    function discardConfirmed() {
+        return (
+            (selectionSnapshot(draft) === selectionSnapshot(initial) &&
+                removedReleaseIds.length === 0) ||
+            window.confirm('Discard unsaved Edition changes?')
+        );
+    }
+
     function close() {
-        if (busy) return;
-        if (
-            (selectionSnapshot(draft) !== selectionSnapshot(initial) ||
-                removedReleaseIds.length > 0) &&
-            !window.confirm('Discard unsaved Edition changes?')
-        )
-            return;
+        if (busy || !discardConfirmed()) return;
         closeDialogAndRestoreFocus();
         if (!statusUnknown) setError('');
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!list) return;
+        if (!list || moving) return;
+        // Known without asking the server, and before a question about removing
+        // what only seems deselected.
+        if (!sameEditions(editions, draftEditions)) {
+            setBusy(true);
+            setError('');
+            await restartDraft(list);
+            setBusy(false);
+            return;
+        }
         const value = {
             list,
+            draftEditions: draftEditions.map(({ id, kind }) => ({ id, kind })),
             album: { ...album, credits: album.credits ?? [] },
             removeReleaseIds: removedReleaseIds,
             selections: draft
                 .filter((item) => {
                     // Shown only for its exact Releases: saves only those.
-                    if (!item.selected) return item.releaseIds.length > 0;
+                    if (!item.selected)
+                        return (
+                            item.releaseIds.length > 0 ||
+                            item.removeWishReleaseIds.length > 0
+                        );
                     const hasSavedRelease = releases.some(
                         (release) =>
                             savedReleases[list].includes(release.id) &&
@@ -682,6 +857,10 @@ export function EditionSelections({
                     }),
                 },
             );
+            if (await editionsChanged(response)) {
+                await restartDraft(list);
+                return;
+            }
             applySelections(
                 readSelections(await readLibraryResponse(response, 'Editions')),
             );
@@ -765,7 +944,7 @@ export function EditionSelections({
     }
 
     return (
-        <>
+        <ReleaseCollectionContext.Provider value={releaseCollection}>
             <section className='album-hero' aria-label='Album details'>
                 <AlbumArtwork
                     id={album.id}
@@ -1006,11 +1185,10 @@ export function EditionSelections({
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
-                                    {selected?.releasesUnlisted && (
-                                        <p className='m-0 text-sm text-muted-foreground'>
-                                            {unlistedEditionNote(selected)}
-                                        </p>
-                                    )}
+                                    <MovedReleasesGroup
+                                        moved={selected?.movedReleases ?? []}
+                                        ownPath={ownPath}
+                                    />
                                     {cardErrors.map((message) => (
                                         <p
                                             key={message}
@@ -1630,16 +1808,21 @@ export function EditionSelections({
                                                                                                     saved
                                                                                                 </span>
                                                                                             )}
-                                                                                            {ownedNotWished(
-                                                                                                release.id,
-                                                                                            ) && (
-                                                                                                <span>
-                                                                                                    Already
-                                                                                                    in
-                                                                                                    your
-                                                                                                    Library
-                                                                                                </span>
-                                                                                            )}
+                                                                                            {list ===
+                                                                                                'wishlist' &&
+                                                                                                savedReleases.library.includes(
+                                                                                                    release.id,
+                                                                                                ) &&
+                                                                                                !savedReleases.wishlist.includes(
+                                                                                                    release.id,
+                                                                                                ) && (
+                                                                                                    <span>
+                                                                                                        Already
+                                                                                                        in
+                                                                                                        your
+                                                                                                        Library
+                                                                                                    </span>
+                                                                                                )}
                                                                                             {list ===
                                                                                                 'library' &&
                                                                                                 copyCount(
@@ -1690,9 +1873,16 @@ export function EditionSelections({
                                                                                     <input
                                                                                         aria-labelledby={`release-pick-${index}-${release.id}-title release-pick-${index}-${release.id}-formats release-pick-${index}-${release.id}-note release-pick-${index}-${release.id}-details`}
                                                                                         type='checkbox'
-                                                                                        disabled={ownedNotWished(
-                                                                                            release.id,
-                                                                                        )}
+                                                                                        id={`release-pick-${index}-${release.id}-choice`}
+                                                                                        disabled={
+                                                                                            choiceBlocked(
+                                                                                                release.id,
+                                                                                            ) !==
+                                                                                                null &&
+                                                                                            !item.releaseIds.includes(
+                                                                                                release.id,
+                                                                                            )
+                                                                                        }
                                                                                         ref={
                                                                                             release.id ===
                                                                                             item.exactRelease
@@ -1820,6 +2010,40 @@ export function EditionSelections({
                                                                                         }
                                                                                         hideUnknown
                                                                                     />
+                                                                                    <div className='release-pick-elsewhere'>
+                                                                                        <ReleaseElsewhereStrip
+                                                                                            release={
+                                                                                                release
+                                                                                            }
+                                                                                            buttonVariant='filled'
+                                                                                            focusAfterMove={() => {
+                                                                                                const choice =
+                                                                                                    document.getElementById(
+                                                                                                        `release-pick-${index}-${release.id}-choice`,
+                                                                                                    );
+                                                                                                return choice?.matches(
+                                                                                                    ':disabled',
+                                                                                                )
+                                                                                                    ? choice
+                                                                                                          .closest(
+                                                                                                              'details',
+                                                                                                          )
+                                                                                                          ?.querySelector(
+                                                                                                              'summary',
+                                                                                                          )
+                                                                                                    : choice;
+                                                                                            }}
+                                                                                            onNavigate={(
+                                                                                                event,
+                                                                                            ) => {
+                                                                                                if (
+                                                                                                    busy ||
+                                                                                                    !discardConfirmed()
+                                                                                                )
+                                                                                                    event.preventDefault();
+                                                                                            }}
+                                                                                        />
+                                                                                    </div>
                                                                                 </div>
                                                                                 {list ===
                                                                                     'library' &&
@@ -1954,7 +2178,7 @@ export function EditionSelections({
                                 <Button
                                     type='submit'
                                     pending={busy}
-                                    disabled={statusUnknown}
+                                    disabled={statusUnknown || moving !== null}
                                 >
                                     Save selections
                                 </Button>
@@ -1971,9 +2195,7 @@ export function EditionSelections({
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>
-            <ReleaseCollectionContext.Provider value={releaseCollection}>
-                {children}
-            </ReleaseCollectionContext.Provider>
-        </>
+            {children}
+        </ReleaseCollectionContext.Provider>
     );
 }

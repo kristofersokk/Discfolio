@@ -26,6 +26,16 @@ export type ReleaseCollection = {
     pending: { list: CollectionList; releaseId: string } | null;
     /** A failed row action's message, shown in that row. */
     errors: Readonly<Record<string, string>>;
+    /** Whether a move can start: nothing else is loading or being saved. */
+    canMove: boolean;
+    /** The Release whose entries are being moved here from another Album. */
+    moving: string | null;
+    /** A failed move's message, shown with that Release. */
+    moveErrors: Readonly<Record<string, string>>;
+    /** Moves the Release's Copies and wish here from other Albums at once. */
+    move: (release: RowRelease) => void;
+    /** The path of this Album page, for the back link of a linked Album. */
+    ownPath: string;
     add: (list: CollectionList, release: RowRelease) => void;
     /** Opens the collection dialog at the Release, where it can be removed. */
     edit: (

@@ -71,23 +71,25 @@ async function wishForWanted(base: string) {
         (release) => release.id === wantedId,
     );
     assert.ok(wanted);
-    const wished = await fetch(
-        `${base}/api/albums/${noJacketRequired}/selections`,
-        {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                list: 'wishlist',
-                selections: [
-                    {
-                        editionId: wanted.editionId,
-                        formats: null,
-                        releaseIds: [wanted.id],
-                    },
-                ],
-            }),
-        },
-    );
+    const selections = `${base}/api/albums/${noJacketRequired}/selections`;
+    const { editions } = (await (await fetch(selections)).json()) as {
+        editions: { id: string; kind: string }[];
+    };
+    const wished = await fetch(selections, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            list: 'wishlist',
+            draftEditions: editions,
+            selections: [
+                {
+                    editionId: wanted.editionId,
+                    formats: null,
+                    releaseIds: [wanted.id],
+                },
+            ],
+        }),
+    });
     assert.equal(wished.status, 200, await wished.text());
 }
 

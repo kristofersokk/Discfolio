@@ -1,14 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
 import type { Album } from '@/catalog/musicbrainz';
 import {
     editionsResponseSchema,
     refreshCursorSchema,
+    refreshResultSchema,
     type Edition,
     type CatalogRelease,
     type RefreshCursor,
+    type RefreshResult,
 } from '@/library/schemas';
 import { albumHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
@@ -160,7 +161,7 @@ export function AlbumDetail({
                     if (parsed.success) cursor = parsed.data;
                 }
             } catch {}
-            let result: { incomplete: boolean; next: RefreshCursor | null };
+            let result: RefreshResult;
             do {
                 setRefreshProgress(
                     cursor?.phase === 'releases'
@@ -194,14 +195,9 @@ export function AlbumDetail({
                         sessionStorage.removeItem(key);
                     } catch {}
                 }
-                result = z
-                    .object({
-                        incomplete: z.boolean(),
-                        next: refreshCursorSchema.nullable(),
-                    })
-                    .parse(
-                        await readLibraryResponse(response, 'Catalog refresh'),
-                    );
+                result = refreshResultSchema.parse(
+                    await readLibraryResponse(response, 'Catalog refresh'),
+                );
                 cursor = result.next ?? undefined;
                 refreshCursor.current = cursor;
                 try {
@@ -226,12 +222,17 @@ export function AlbumDetail({
             }
             setCatalogRevision((value) => value + 1);
             artworkChanged();
-            if (result.incomplete) {
+            if (result.retryable) {
                 const message =
                     'Catalog refresh is incomplete. Some information could not be updated; please retry.';
                 setRefreshProgress('');
                 setRefreshError(message);
                 notify('Catalog refresh incomplete.', 'error');
+            } else if (result.incomplete) {
+                setRefreshProgress(
+                    'Catalog refresh finished, but some details from MusicBrainz could not be read.',
+                );
+                notify('Catalog refreshed. Some details could not be read.');
             } else {
                 setRefreshProgress('');
                 notify('Catalog metadata refreshed.');

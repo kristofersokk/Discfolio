@@ -20,13 +20,16 @@ import {
 import { refreshSavedAlbum } from '@/library/refresh';
 import {
     discoverReleasePage,
-    releasesAreFresh,
+    storedDiscovery,
 } from '@/library/release-discovery';
+import * as selectionsRoute from '@/app/api/albums/[id]/selections/route';
 import {
+    changeReleaseCollection,
     listEditionSelections,
     removeScopedCollection,
     saveEditionSelections,
 } from '@/library/selections';
+import { draftEditions } from './support/draft-editions.ts';
 
 // MusicBrainz moves a Release to another Release Group, and both Albums are
 // saved.
@@ -188,6 +191,7 @@ async function select(
 ) {
     await saveEditionSelections(album, {
         list,
+        draftEditions: await draftEditions(album),
         selections: [
             {
                 editionId: await editionIdOf(album, releaseId),
@@ -208,7 +212,7 @@ async function entries(album: string) {
         edition.name,
         edition.libraryCount,
         edition.wishlistCount,
-        edition.releasesUnlisted,
+        edition.movedReleases.length > 0,
     ]);
 }
 
@@ -234,7 +238,7 @@ for (const [how, relist] of [
             (await editions(newAlbum)).flatMap(([, ids]) => ids).toSorted(),
             [moving, native],
         );
-        assert.equal(await releasesAreFresh(oldAlbum), true);
+        assert.equal((await storedDiscovery(oldAlbum)).fresh, true);
     });
 
     test(`${how} leaves a Copy and a wish naming the moved Release in their old Album, whose Edition has the note`, async (t) => {
@@ -481,9 +485,10 @@ for (const [how, removeLast] of [
     ],
     [
         'the dialog',
-        (list: 'library' | 'wishlist') =>
+        async (list: 'library' | 'wishlist') =>
             saveEditionSelections(oldAlbum, {
                 list,
+                draftEditions: await draftEditions(oldAlbum),
                 selections: [],
                 removeReleaseIds: [moving],
                 confirmRemoval: true,
@@ -499,7 +504,7 @@ for (const [how, removeLast] of [
             catalog.moveTo(newAlbum);
             await discover(newAlbum);
             const kept = (await listEditionSelections(oldAlbum)).editions.find(
-                (edition) => edition.releasesUnlisted,
+                (edition) => edition.movedReleases.length > 0,
             );
             assert.ok(kept);
 
@@ -529,9 +534,13 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
 
     catalog.listed[newAlbum] = [];
     await discover(newAlbum);
-    const save = (editionId: string | null) =>
+    const save = async (
+        editionId: string | null,
+        openedWith?: Awaited<ReturnType<typeof draftEditions>>,
+    ) =>
         saveEditionSelections(newAlbum, {
             list: 'library',
+            draftEditions: openedWith ?? (await draftEditions(newAlbum)),
             selections: [
                 {
                     editionId,
@@ -552,10 +561,14 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     const [unknown] = (await save(null)).editions;
     assert.ok(unknown);
     assert.deepEqual((await removeAll()).editions, []);
-    // From the page that shows none, and from one that still has the old ID.
     assert.equal((await save(null)).editions[0]?.id, unknown.id);
+    // A dialog that still shows the Edition is outdated once it is hidden.
     await removeAll();
-    assert.equal((await save(unknown.id)).editions[0]?.id, unknown.id);
+    await assert.rejects(
+        save(unknown.id, [{ id: unknown.id, kind: 'unknown' }]),
+        { status: 409 },
+    );
+    await assert.rejects(save(unknown.id), { status: 409 });
 });
 
 for (const [how, keep] of [
@@ -598,3 +611,339 @@ for (const [how, keep] of [
         await discover(oldAlbum);
         assert.equal(await editionIdOf(oldAlbum, moving), unknownId);
     });
+
+async function sql<T>(query: string, params: unknown[] = []): Promise<T[]> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        return await orm.em.getConnection().execute<T[]>(query, params);
+    } finally {
+        await orm.close();
+    }
+}
+
+const thirdAlbum = '00000000-0000-4000-8000-000000000003';
+const thirdEdition = '00000000-0000-4000-8000-0000000000e3';
+const early = '2020-01-01T00:00:00.000Z';
+const late = '2021-01-01T00:00:00.000Z';
+
+/** Another Album that listed the moving Release once. */
+async function addThirdAlbum() {
+    await sql(
+        "insert into saved_albums (id, title, artist, credits) values (?, 'Third', 'Artist', '[]')",
+        [thirdAlbum],
+    );
+    await sql(
+        "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
+        [thirdEdition, thirdAlbum],
+    );
+}
+
+let nextEntry = 1;
+/** Saves a Copy or wish for the moving Release, as before MusicBrainz moved it. */
+async function addEntry(
+    table: 'copies' | 'wishlist_selections',
+    album: string,
+    edition: string,
+    dateAdded: string | null,
+) {
+    const id = `entry-${nextEntry++}`;
+    await sql(
+        table === 'copies'
+            ? 'insert into copies (id, album_id, edition_id, release_id, date_added) values (?, ?, ?, ?, ?)'
+            : "insert into wishlist_selections (id, album_id, edition_id, release_id, date_added, formats) values (?, ?, ?, ?, ?, '[]')",
+        [id, album, edition, moving, dateAdded],
+    );
+    return id;
+}
+
+/** Every Copy and wish that names the moving Release. */
+async function storedEntries() {
+    const columns =
+        'id, album_id as album, edition_id as edition, date_added as dateAdded';
+    const stored = (table: string) =>
+        sql<{
+            id: string;
+            album: string;
+            edition: string;
+            dateAdded: string | null;
+        }>(`select ${columns} from ${table} where release_id = ? order by id`, [
+            moving,
+        ]);
+    return {
+        copies: await stored('copies'),
+        wishes: await stored('wishlist_selections'),
+    };
+}
+
+async function moveHere(album = newAlbum, body: unknown = undefined) {
+    return selectionsRoute.POST(
+        new Request('http://localhost', {
+            method: 'POST',
+            body: JSON.stringify(body ?? { releaseId: moving }),
+        }),
+        { params: Promise.resolve({ id: album }) },
+    );
+}
+
+/** Both Albums are discovered, and `save` runs before the Release moves. */
+async function withMovedRelease(
+    t: TestContext,
+    save: (oldEdition: string) => Promise<unknown>,
+) {
+    const catalog = await withCatalog(t);
+    // The Edition keeps another Release when the first one moves.
+    catalog.listed[oldAlbum]![1] = release(staying, oldAlbum, [1, 2]);
+    await discover(oldAlbum);
+    await discover(newAlbum);
+    const oldEdition = await editionIdOf(oldAlbum, moving);
+    await save(oldEdition);
+    catalog.moveTo(newAlbum);
+    await discover(newAlbum);
+    return {
+        catalog,
+        oldEdition,
+        newEdition: await editionIdOf(newAlbum, moving),
+    };
+}
+
+for (const list of ['library', 'wishlist'] as const) {
+    test(`a Release that a ${list} entry of its old Album names is shown there and in the new Album, and cannot be added again`, async (t) => {
+        await withMovedRelease(t, () => select(oldAlbum, list, moving));
+        const before = await listEditionSelections(newAlbum);
+        const inOldAlbum = [{ id: oldAlbum, title: 'Album' }];
+        assert.deepEqual(before.releasesElsewhere, [
+            {
+                releaseId: moving,
+                library: list === 'library' ? inOldAlbum : [],
+                wishlist: list === 'wishlist' ? inOldAlbum : [],
+            },
+        ]);
+        const old = await listEditionSelections(oldAlbum);
+        assert.deepEqual(old.releasesElsewhere, []);
+        assert.deepEqual(
+            old.editions.map(({ name, formats, movedReleases }) => [
+                name,
+                formats,
+                movedReleases,
+            ]),
+            [
+                [
+                    'Standard edition',
+                    ['cd'],
+                    [
+                        {
+                            copies: list === 'library' ? 1 : 0,
+                            wishes: list === 'wishlist' ? 1 : 0,
+                            album: { id: newAlbum, title: 'Album' },
+                        },
+                    ],
+                ],
+            ],
+        );
+
+        for (const next of ['library', 'wishlist'] as const) {
+            await assert.rejects(select(newAlbum, next, moving), {
+                status: 409,
+                message: /under Album\. Move it here instead\.$/u,
+            });
+            await assert.rejects(
+                changeReleaseCollection(newAlbum, {
+                    list: next,
+                    action: 'add',
+                    releaseId: moving,
+                }),
+                { status: 409 },
+            );
+        }
+        assert.deepEqual(await listEditionSelections(newAlbum), before);
+    });
+}
+
+test('moving takes every Copy to the new Album with its date, keeps other entries, and lets an open dialog save', async (t) => {
+    const ids: string[] = [];
+    const { oldEdition, newEdition } = await withMovedRelease(
+        t,
+        async (edition) => {
+            ids.push(await addEntry('copies', oldAlbum, edition, early));
+            ids.push(await addEntry('copies', oldAlbum, edition, null));
+            await saveEditionSelections(oldAlbum, {
+                list: 'library',
+                draftEditions: await draftEditions(oldAlbum),
+                selections: [
+                    {
+                        editionId: edition,
+                        formats: ['vinyl'],
+                        releaseIds: [staying],
+                        removeWishReleaseIds: [],
+                    },
+                ],
+                removeReleaseIds: [],
+            });
+        },
+    );
+    const openedWith = await draftEditions(newAlbum);
+    const response = await moveHere();
+    assert.equal(response.status, 200, await response.clone().text());
+    const moved = await response.json();
+    assert.deepEqual(moved.libraryReleaseIds, [moving]);
+    assert.deepEqual(moved.releasesElsewhere, []);
+    const stored = await storedEntries();
+    assert.deepEqual(stored, {
+        copies: [
+            {
+                id: ids[0],
+                album: newAlbum,
+                edition: newEdition,
+                dateAdded: early,
+            },
+            {
+                id: ids[1],
+                album: newAlbum,
+                edition: newEdition,
+                dateAdded: null,
+            },
+        ],
+        wishes: [],
+    });
+    const old = await listEditionSelections(oldAlbum);
+    assert.deepEqual(old.libraryReleaseIds, [staying]);
+    assert.deepEqual(
+        old.editions.map((edition) => [
+            edition.id,
+            edition.libraryFormats,
+            edition.movedReleases,
+        ]),
+        [[oldEdition, ['vinyl'], []]],
+    );
+
+    // The dialog that was open sends the Editions it was opened with.
+    await saveEditionSelections(newAlbum, {
+        list: 'library',
+        draftEditions: openedWith,
+        selections: [
+            {
+                editionId: newEdition,
+                formats: ['cd'],
+                releaseIds: [],
+                removeWishReleaseIds: [],
+            },
+        ],
+        removeReleaseIds: [],
+    });
+    assert.deepEqual(await storedEntries(), stored);
+
+    // A repeated press changes nothing.
+    assert.equal((await moveHere()).status, 200);
+    assert.deepEqual(await storedEntries(), stored);
+});
+
+test('moving a wish keeps its date, and wishes in several Albums become one', async (t) => {
+    let earliest = '';
+    const { newEdition } = await withMovedRelease(t, async (edition) => {
+        await addThirdAlbum();
+        await addEntry('wishlist_selections', oldAlbum, edition, null);
+        await addEntry('wishlist_selections', oldAlbum, edition, late);
+        earliest = await addEntry(
+            'wishlist_selections',
+            thirdAlbum,
+            thirdEdition,
+            early,
+        );
+    });
+    assert.deepEqual(
+        (
+            await listEditionSelections(newAlbum)
+        ).releasesElsewhere[0]?.wishlist.map(({ title }) => title),
+        ['Album', 'Third'],
+    );
+    assert.equal((await moveHere()).status, 200);
+    assert.deepEqual(await storedEntries(), {
+        copies: [],
+        wishes: [
+            {
+                id: earliest,
+                album: newAlbum,
+                edition: newEdition,
+                dateAdded: early,
+            },
+        ],
+    });
+});
+
+test('moving a Copy removes the wish, whichever Album has it, and changes nothing when it fails halfway', async (t) => {
+    let copy = '';
+    const { newEdition } = await withMovedRelease(t, async (edition) => {
+        await addThirdAlbum();
+        copy = await addEntry('copies', oldAlbum, edition, late);
+        await addEntry('wishlist_selections', oldAlbum, edition, early);
+        await addEntry('wishlist_selections', thirdAlbum, thirdEdition, early);
+    });
+    const before = await storedEntries();
+    assert.equal(before.wishes.length, 2);
+    await sql(
+        "create trigger refuse_removal before delete on wishlist_selections when old.album_id = '" +
+            thirdAlbum +
+            "' begin select raise(abort, 'stuck'); end",
+    );
+    t.mock.method(console, 'error', () => undefined);
+    const failed = await moveHere();
+    assert.equal(failed.status, 500);
+    assert.deepEqual(await storedEntries(), before);
+
+    await sql('drop trigger refuse_removal');
+    assert.equal((await moveHere()).status, 200);
+    assert.deepEqual(await storedEntries(), {
+        copies: [
+            {
+                id: copy,
+                album: newAlbum,
+                edition: newEdition,
+                dateAdded: late,
+            },
+        ],
+        wishes: [],
+    });
+});
+
+test('a move is refused when the entry was removed or the Release moved on meanwhile', async (t) => {
+    const { catalog, oldEdition } = await withMovedRelease(t, () =>
+        select(oldAlbum, 'library', moving),
+    );
+    assert.equal((await moveHere(newAlbum, { releaseId: 'x' })).status, 400);
+
+    // The Release is back in its old Album.
+    catalog.moveTo(oldAlbum);
+    await discover(oldAlbum);
+    const stored = await storedEntries();
+    const away = await moveHere();
+    assert.equal(away.status, 409);
+    assert.match((await away.json()).error, /not in this Album/u);
+    assert.deepEqual(await storedEntries(), stored);
+
+    catalog.moveTo(newAlbum);
+    await discover(newAlbum);
+    await removeScopedCollection(oldAlbum, {
+        list: 'library',
+        editionId: oldEdition,
+        confirmRemoval: true,
+    });
+    const gone = await moveHere();
+    assert.equal(gone.status, 409);
+    assert.match((await gone.json()).error, /no longer in your Library/u);
+    assert.deepEqual(await storedEntries(), { copies: [], wishes: [] });
+});
+
+test('presses at the same time move the entry once', async (t) => {
+    await withMovedRelease(t, () => select(oldAlbum, 'wishlist', moving));
+    const responses = await Promise.all([moveHere(), moveHere()]);
+    assert.deepEqual(
+        responses.map(({ status }) => status),
+        [200, 200],
+    );
+    const { copies, wishes } = await storedEntries();
+    assert.deepEqual(copies, []);
+    assert.deepEqual(
+        wishes.map(({ album }) => album),
+        [newAlbum],
+    );
+});

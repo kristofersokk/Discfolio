@@ -1,5 +1,6 @@
 import './support/no-request-spacing.ts';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -9,6 +10,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { GET as searchAlbums } from '@/app/api/albums/search/route';
 import { GET as browseDiscography } from '@/app/api/artists/[id]/albums/route';
 import { GET as searchArtists } from '@/app/api/artists/search/route';
+import { readAlbumPage, readArtistPage } from '@/app/catalog-response';
 import { createDatabaseConfig } from '@/db/config';
 
 // Lenient parsing drops an invalid list item, such as `null`. These tests
@@ -243,4 +245,176 @@ test('a search result with an invalid ID is dropped without the others, but not 
     assert.equal(page.nextOffset, 2);
     groups = [invalid];
     assert.equal((await search('amnesiac')).status, 502);
+});
+
+test('a search page says that it lost an item, also from the search cache', async (t) => {
+    let lost: null[] = [null];
+    const requests = await withCatalog(t, (url) =>
+        url.pathname === '/artist'
+            ? {
+                  count: 1 + lost.length,
+                  artists: [{ id: artistId, name: 'Radiohead' }, ...lost],
+              }
+            : {
+                  count: 1 + lost.length,
+                  'release-groups': [albumGroup, ...lost],
+              },
+    );
+    const search = async (query: string) => [
+        readArtistPage(
+            await json(
+                await searchArtists(
+                    new Request(
+                        `http://localhost/api/artists/search?q=${query}`,
+                    ),
+                ),
+            ),
+        ),
+        readAlbumPage(
+            await json(
+                await searchAlbums(
+                    new Request(
+                        `http://localhost/api/albums/search?q=${query}`,
+                    ),
+                ),
+            ),
+        ),
+    ];
+    const states = async (query: string) =>
+        (await search(query)).map(({ cacheState, incomplete }) => [
+            cacheState,
+            incomplete ?? false,
+        ]);
+    assert.deepEqual(await states('radio'), [
+        ['live', true],
+        ['live', true],
+    ]);
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: Date.now() + 23 * 60 * 60 * 1000,
+    });
+    assert.deepEqual(await states('radio'), [
+        ['fresh', true],
+        ['fresh', true],
+    ]);
+    assert.equal(requests.length, 2);
+    t.mock.timers.reset();
+
+    lost = [];
+    assert.deepEqual(await states('head'), [
+        ['live', false],
+        ['live', false],
+    ]);
+});
+
+test('a search page saved before pages said whether they lost an item still loads', async (t) => {
+    await withCatalog(t, () => {
+        throw new Error('The saved pages need no request.');
+    });
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const save = (kind: string, query: object, page: object) =>
+            orm.em.getConnection().execute(
+                `insert into catalog_search_cache
+                    (id, kind, query_hash, offset, page, completed_at)
+                    values (?, ?, ?, 0, ?, ?)`,
+                [
+                    `${kind}:${hash(query)}:0`,
+                    kind,
+                    hash(query),
+                    JSON.stringify(page),
+                    new Date().toISOString(),
+                ],
+            );
+        const hash = (query: object) =>
+            createHash('sha256').update(JSON.stringify(query)).digest('hex');
+        await save(
+            'artist',
+            { query: 'old' },
+            {
+                artists: [
+                    {
+                        id: artistId,
+                        name: 'Radiohead',
+                        disambiguation: null,
+                        type: null,
+                        country: null,
+                    },
+                ],
+                nextOffset: null,
+            },
+        );
+        await save(
+            'album',
+            { query: 'old', artist: '', album: '' },
+            {
+                albums: [
+                    {
+                        id: albumId,
+                        title: 'Kid A',
+                        artist: 'Radiohead',
+                        year: '2000',
+                    },
+                ],
+                nextOffset: null,
+            },
+        );
+    } finally {
+        await orm.close();
+    }
+    const artists = readArtistPage(
+        await json(
+            await searchArtists(
+                new Request('http://localhost/api/artists/search?q=old'),
+            ),
+        ),
+    );
+    const albums = readAlbumPage(
+        await json(
+            await searchAlbums(
+                new Request('http://localhost/api/albums/search?q=old'),
+            ),
+        ),
+    );
+    assert.deepEqual(
+        [artists.cacheState, artists.artists.length, artists.incomplete],
+        ['fresh', 1, undefined],
+    );
+    assert.deepEqual(
+        [albums.cacheState, albums.albums.length, albums.incomplete],
+        ['fresh', 1, undefined],
+    );
+});
+
+test('a discography page says that it lost an Album', async (t) => {
+    let lost: null[] = [null];
+    await withCatalog(t, (url) =>
+        url.pathname === '/release-group'
+            ? {
+                  'release-group-count': 1 + lost.length,
+                  'release-groups': [albumGroup, ...lost],
+              }
+            : {
+                  'release-count': 1,
+                  releases: [
+                      {
+                          status: 'Official',
+                          'release-group': { id: albumId },
+                      },
+                  ],
+              },
+    );
+    const incomplete = async () => {
+        const page = await json(
+            await browseDiscography(
+                new Request(`http://localhost/api/artists/${artistId}/albums`),
+                { params: Promise.resolve({ id: artistId }) },
+            ),
+        );
+        assert.equal(page.nextOffset, null);
+        return page.incomplete;
+    };
+    assert.equal(await incomplete(), true);
+    lost = [];
+    assert.equal(await incomplete(), false);
 });

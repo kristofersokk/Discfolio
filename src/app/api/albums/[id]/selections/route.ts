@@ -2,15 +2,21 @@ import { albumIdSchema } from '@/catalog/schemas';
 import {
     editionSelectionsChangeSchema,
     releaseCollectionChangeSchema,
+    releaseEntriesMoveSchema,
     scopedCollectionRemovalSchema,
 } from '@/library/schemas';
 import {
     changeReleaseCollection,
     listEditionSelections,
+    moveReleaseEntries,
     saveEditionSelections,
     removeScopedCollection,
 } from '@/library/selections';
-import { LibraryError } from '@/library/store';
+import {
+    EditionsChangedError,
+    editionsChangedCode,
+    LibraryError,
+} from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -97,6 +103,11 @@ export async function PUT(
     try {
         return Response.json(await saveEditionSelections(id.data, change.data));
     } catch (error) {
+        if (error instanceof EditionsChangedError)
+            return Response.json(
+                { error: error.message, code: editionsChangedCode },
+                { status: error.status },
+            );
         if (error instanceof LibraryError)
             return Response.json(
                 { error: error.message },
@@ -148,6 +159,41 @@ export async function PATCH(
         console.error('Release collection change failed:', error);
         return Response.json(
             { error: 'The change was not saved. Please retry.' },
+            { status: 500 },
+        );
+    }
+}
+
+/** Moves a Release's Copies and wish here from other Albums; see `moveReleaseEntries`. */
+export async function POST(
+    request: Request,
+    { params }: Context,
+): Promise<Response> {
+    const id = albumIdSchema.safeParse((await params).id);
+    if (!id.success)
+        return Response.json({ error: 'Invalid album ID.' }, { status: 400 });
+    let body: unknown;
+    try {
+        body = await request.json();
+    } catch {
+        return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+    }
+    const move = releaseEntriesMoveSchema.safeParse(body);
+    if (!move.success)
+        return Response.json({ error: 'Invalid move.' }, { status: 400 });
+    try {
+        return Response.json(
+            await moveReleaseEntries(id.data, move.data.releaseId),
+        );
+    } catch (error) {
+        if (error instanceof LibraryError)
+            return Response.json(
+                { error: error.message },
+                { status: error.status },
+            );
+        console.error('Moving Release entries failed:', error);
+        return Response.json(
+            { error: 'Nothing was moved. Please retry.' },
             { status: 500 },
         );
     }

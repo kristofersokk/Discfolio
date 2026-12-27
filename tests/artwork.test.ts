@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
+import { draftEditions } from './support/draft-editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -42,6 +43,7 @@ async function saveSelection(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
+                draftEditions: await draftEditions(albumId),
                 album: {
                     id: albumId,
                     title: 'Kid A',
@@ -211,7 +213,7 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
     }
 });
 
-test('saved album artwork is available after the artwork service goes offline', async () => {
+test('saved album artwork is available after the artwork service goes offline', async (t) => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artwork-'));
     const database = join(directory, 'discfolio.sqlite');
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
@@ -226,7 +228,6 @@ test('saved album artwork is available after the artwork service goes offline', 
     let releaseArtwork = editionPixel;
     let failReleasePage = false;
     let withoutTracks = false;
-    let stallMetadata = false;
     let albumRequests = 0;
     let artworkRequests = 0;
     const server = createServer((request, response) => {
@@ -295,14 +296,6 @@ test('saved album artwork is available after the artwork service goes offline', 
             );
         } else {
             albumRequests += 1;
-            if (stallMetadata) {
-                const timer = setTimeout(
-                    () => response.writeHead(500).end(),
-                    20_000,
-                );
-                request.on('close', () => clearTimeout(timer));
-                return;
-            }
             response.setHeader('Content-Type', 'application/json');
             response.end(
                 JSON.stringify({
@@ -427,6 +420,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         const { refreshSavedAlbum } = await import('@/library/refresh');
         const firstRefresh = await refreshSavedAlbum(id);
         assert.equal(firstRefresh.incomplete, true);
+        assert.equal(firstRefresh.retryable, false);
         assert.ok(firstRefresh.next);
         const { listSelectedAlbums } = await import('@/library/selections');
         assert.equal(
@@ -444,6 +438,9 @@ test('saved album artwork is available after the artwork service goes offline', 
             incomplete: false,
         });
         assert.equal(failedArtwork.incomplete, true);
+        // Only a cover that failed to load can be fixed by a retry.
+        assert.equal(failedArtwork.retryable, true);
+        assert.equal(failedArtwork.next?.retryable, true);
         assert.equal(await artworkVersion(), initialVersion);
         assert.deepEqual(
             Buffer.from(await (await image()).arrayBuffer()),
@@ -473,6 +470,9 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.ok(releaseBatch.next);
         const eligibilityBatch = await refreshSavedAlbum(id, releaseBatch.next);
         assert.ok(eligibilityBatch.next);
+        // The blank title still counts, but only the cover is worth a retry.
+        assert.equal(eligibilityBatch.incomplete, true);
+        assert.equal(eligibilityBatch.retryable, false);
         const releaseArtworkBatch = await refreshSavedAlbum(
             id,
             eligibilityBatch.next,
@@ -480,6 +480,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(artworkRequests, artworkBeforeRetry + 3);
         assert.equal(releaseArtworkBatch.next, null);
         assert.equal(releaseArtworkBatch.incomplete, true);
+        assert.equal(releaseArtworkBatch.retryable, true);
         await assert.rejects(
             refreshSavedAlbum(id, firstRefresh.next),
             /expired/iu,
@@ -491,11 +492,29 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(blankRelease.incomplete, true);
         assert.equal(blankRelease.releases[0]?.title, 'Kid A');
         blankReleaseTitle = false;
-        stallMetadata = true;
-        const stalledAt = Date.now();
-        await assert.rejects(refreshSavedAlbum(id));
-        assert.ok(Date.now() - stalledAt < 12_000);
-        stallMetadata = false;
+        // A refresh ends although MusicBrainz never answers. The clock is fake,
+        // so that the test does not wait for the time limit.
+        const stalled = Promise.withResolvers<Response>();
+        t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+        const stalledFetch = t.mock.method(
+            globalThis,
+            'fetch',
+            () => stalled.promise,
+        );
+        const stalledRefresh = assert.rejects(
+            refreshSavedAlbum(id),
+            /timed out/u,
+        );
+        while (stalledFetch.mock.callCount() === 0) {
+            t.mock.timers.tick(10);
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+        t.mock.timers.tick(14_000);
+        await stalledRefresh;
+        t.mock.timers.reset();
+        stalledFetch.mock.restore();
+        // The next request waits for this one to end.
+        stalled.resolve(new Response('{}', { status: 500 }));
         const clearRefreshArtwork = new DatabaseSync(database);
         clearRefreshArtwork
             .prepare('delete from cached_artwork where source = ?')

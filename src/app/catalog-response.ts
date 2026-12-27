@@ -21,6 +21,7 @@ const artistPageSchema = z.object({
         }),
     ),
     nextOffset: z.number().int().nonnegative().nullable(),
+    incomplete: z.boolean().optional(),
     cacheState: z.enum(['live', 'fresh', 'stale']).optional(),
     cachedAt: z.string().datetime().optional(),
     refreshFailed: z.boolean().optional(),
@@ -105,6 +106,9 @@ export function readAlbumPage(
     return {
         albums: value.albums,
         nextOffset: value.nextOffset,
+        ...('incomplete' in value && typeof value.incomplete === 'boolean'
+            ? { incomplete: value.incomplete }
+            : {}),
         ...('cacheState' in value &&
         (value.cacheState === 'live' ||
             value.cacheState === 'fresh' ||

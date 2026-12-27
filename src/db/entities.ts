@@ -54,7 +54,6 @@ export const CatalogReleaseEntity = defineEntity({
             .json<
                 {
                     name: 'Album' | 'EP' | 'Single';
-                    appliesTo: 'release' | 'album-group';
                 }[]
             >()
             .defaultRaw("'[]'"),

@@ -4,7 +4,7 @@ import { albumIdSchema } from '@/catalog/schemas';
 import { listCachedCatalogReleases } from '@/library/editions';
 import {
     discoverReleasePage,
-    releasesAreFresh,
+    storedDiscovery,
 } from '@/library/release-discovery';
 import { catalogReleasePageSchema } from '@/library/schemas';
 import { LibraryError } from '@/library/store';
@@ -52,12 +52,11 @@ export async function GET(
         );
     try {
         const page = await listCachedCatalogReleases(id.data, offset);
-        const fresh = await releasesAreFresh(id.data);
+        const discovery = await storedDiscovery(id.data);
         return Response.json(
             catalogReleasePageSchema.parse({
                 ...page,
-                fresh,
-                incomplete: !fresh,
+                ...discovery,
             }),
             {
                 headers: { 'Cache-Control': 'no-store' },

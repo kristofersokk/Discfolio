@@ -12,7 +12,7 @@ import { listCatalogReleases } from '@/library/editions';
 import { recordAlbumEligibility } from '@/library/eligibility';
 import { updateAlbumMetadataRecord } from '@/library/metadata';
 import { LibraryError } from '@/library/store';
-import type { RefreshCursor } from '@/library/schemas';
+import type { RefreshCursor, RefreshResult } from '@/library/schemas';
 
 async function refreshToken(id: string, token?: string): Promise<string> {
     const orm = await MikroORM.init(createDatabaseConfig());
@@ -44,24 +44,39 @@ async function refreshToken(id: string, token?: string): Promise<string> {
     }
 }
 
+/**
+ * Runs one step of an Album's refresh. Only a cover that failed to load is
+ * retryable: MusicBrainz sends the same answer again, and a request that
+ * failed throws instead.
+ */
 export async function refreshSavedAlbum(
     id: string,
     cursor?: RefreshCursor,
-): Promise<{ incomplete: boolean; next: RefreshCursor | null }> {
+): Promise<RefreshResult> {
     const token = await refreshToken(id, cursor?.token);
     if (cursor?.phase === 'album-artwork') {
         const artwork = await refreshArtwork(id, null, token);
         const incomplete = cursor.incomplete || artwork.failed;
+        const retryable = cursor.retryable || artwork.failed;
         return {
             incomplete,
-            next: { phase: 'releases', token, offset: 0, incomplete },
+            retryable,
+            next: {
+                phase: 'releases',
+                token,
+                offset: 0,
+                incomplete,
+                retryable,
+            },
         };
     }
     if (cursor?.phase === 'releases') {
         const page = await listCatalogReleases(id, cursor.offset, true, token);
         const incomplete = cursor.incomplete || page.incomplete;
+        const { retryable } = cursor;
         return {
             incomplete,
+            retryable,
             next:
                 page.nextOffset === null
                     ? {
@@ -71,12 +86,14 @@ export async function refreshSavedAlbum(
                           sawPseudo: false,
                           unknown: false,
                           incomplete,
+                          retryable,
                       }
                     : {
                           phase: 'releases',
                           token,
                           offset: page.nextOffset,
                           incomplete,
+                          retryable,
                       },
         };
     }
@@ -94,8 +111,10 @@ export async function refreshSavedAlbum(
         const incomplete =
             cursor.incomplete ||
             (page.nextOffset === null && !page.eligible && unknown);
+        const { retryable } = cursor;
         return {
             incomplete,
+            retryable,
             next:
                 !page.eligible && page.nextOffset !== null
                     ? {
@@ -105,6 +124,7 @@ export async function refreshSavedAlbum(
                           sawPseudo,
                           unknown,
                           incomplete,
+                          retryable,
                       }
                     : {
                           phase: 'artwork',
@@ -112,12 +132,14 @@ export async function refreshSavedAlbum(
                           after: 'group',
                           processed: 0,
                           incomplete,
+                          retryable,
                       },
         };
     }
     if (cursor?.phase === 'artwork') {
         const artwork = await refreshArtwork(id, cursor.after, token);
         const incomplete = cursor.incomplete || artwork.failed;
+        const retryable = cursor.retryable || artwork.failed;
         if (artwork.nextAfter === null) {
             const orm = await MikroORM.init(createDatabaseConfig());
             try {
@@ -133,6 +155,7 @@ export async function refreshSavedAlbum(
         }
         return {
             incomplete,
+            retryable,
             next:
                 artwork.nextAfter === null
                     ? null
@@ -142,6 +165,7 @@ export async function refreshSavedAlbum(
                           after: artwork.nextAfter,
                           processed: cursor.processed + 1,
                           incomplete,
+                          retryable,
                       },
         };
     }
@@ -176,9 +200,11 @@ export async function refreshSavedAlbum(
             await em.flush();
         });
         const incomplete = !creditsComplete || !source.title.trim();
+        const retryable = false;
         return {
             incomplete,
-            next: { phase: 'album-artwork', token, incomplete },
+            retryable,
+            next: { phase: 'album-artwork', token, incomplete, retryable },
         };
     } finally {
         await orm.close();

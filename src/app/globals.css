@@ -1189,6 +1189,10 @@ h2 {
     flex-direction: column;
     gap: 0.5rem;
 }
+/* The strip that says another Album holds the Release, below its chips. */
+.release-row-content > [data-slot='release-elsewhere'] {
+    margin-top: 0.75rem;
+}
 /* A Release row's Library and Wishlist actions (the shared CollectionAction),
    which phone rows have in the ⋯ menu instead. */
 .release-collection-buttons {
@@ -1459,6 +1463,11 @@ h2 {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
 }
+/* One that cannot be chosen; not those a running save disables for a moment. */
+.release-pick > input[disabled] {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
 .release-picker {
     --release-picker-padding: 0.85rem;
     background: color-mix(in srgb, var(--color-background) 45%, transparent);
@@ -1557,6 +1566,12 @@ h2 {
     grid-column: 1 / -1;
     grid-row: 2;
     margin: 0;
+}
+.release-pick > .release-pick-elsewhere {
+    grid-column: 1 / -1;
+}
+.release-pick > .release-pick-elsewhere:empty {
+    display: none;
 }
 @media (max-width: 47.99rem) {
     .release-picker {

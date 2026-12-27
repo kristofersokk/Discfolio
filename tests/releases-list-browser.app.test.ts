@@ -494,7 +494,9 @@ test(
                     }),
             );
             await page.route(`**/api/albums/*/refresh`, (route) =>
-                route.fulfill({ json: { incomplete: false, next: null } }),
+                route.fulfill({
+                    json: { incomplete: false, retryable: false, next: null },
+                }),
             );
             await page.goto(`${base}/albums/${noJacketRequired}`);
             await page.evaluate(() => {

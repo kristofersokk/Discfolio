@@ -10,6 +10,8 @@ import {
     previewReleases,
     previewWishlistAlbums,
     unlistedRelease,
+    unlistedWishedRelease,
+    unreadableItemArtist,
 } from '@/demo-mode/fixtures';
 
 export default function DemoPage() {
@@ -55,8 +57,23 @@ export default function DemoPage() {
                 />
                 <DemoCard
                     href={`/albums/${unlistedRelease.albumId}`}
-                    title='Edition without listed Releases'
-                    description='Open an Album with a Copy of a Release that MusicBrainz no longer lists for it.'
+                    title='Copy whose Release moved away'
+                    description='Open an Album with a Copy of a Release that MusicBrainz lists for another Album now, and follow its Edition card there.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedRelease.movedTo.id}`}
+                    title='Album a Release moved to'
+                    description='Open the Album that lists the Release now, and move the Copy there from its row or the collection dialog.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedWishedRelease.albumId}`}
+                    title='Wish whose Release moved away'
+                    description='Open an Album with a wish for a moved Release, in an Edition that still has another Release.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedWishedRelease.movedTo.id}`}
+                    title='Album a wished Release moved to'
+                    description='Open the Album that lists the wished Release now, and move the wish there.'
                 />
                 <DemoCard
                     href={`/albums/${movedRelease.albumId}`}
@@ -93,6 +110,16 @@ export default function DemoPage() {
                     href='/search?q=Tom%20Misch'
                     title='Tom Misch search'
                     description='Search results with Release placeholders for missing data.'
+                />
+                <DemoCard
+                    href={`/search?${new URLSearchParams({ q: unreadableItemArtist.name })}`}
+                    title='Search with unreadable results'
+                    description='Artist and Album search results that each lost an item MusicBrainz sent in an unreadable form.'
+                />
+                <DemoCard
+                    href={`/artists/${unreadableItemArtist.id}`}
+                    title='Discography with an unreadable Album'
+                    description={`The ${unreadableItemArtist.name} page, which does not say that the discography is complete.`}
                 />
             </DemoSection>
 

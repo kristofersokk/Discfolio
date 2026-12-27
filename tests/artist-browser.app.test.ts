@@ -441,16 +441,21 @@ test(
                             `${base}/api/albums/${albumId(number)}`,
                         )
                     ).json();
-                    const response = await page.request.put(
-                        `${base}/api/albums/${albumId(number)}/selections`,
-                        {
-                            data: {
-                                list,
-                                album,
-                                selections: [{ editionId: null, formats }],
-                            },
+                    const selections = `${base}/api/albums/${albumId(number)}/selections`;
+                    const { editions } = (await (
+                        await page.request.get(selections)
+                    ).json()) as { editions: { id: string; kind: string }[] };
+                    const response = await page.request.put(selections, {
+                        data: {
+                            list,
+                            draftEditions: editions.map(({ id, kind }) => ({
+                                id,
+                                kind,
+                            })),
+                            album,
+                            selections: [{ editionId: null, formats }],
                         },
-                    );
+                    });
                     assert.equal(response.status(), 200, await response.text());
                 };
                 await save(5, 'library', ['cd']);
@@ -1880,6 +1885,119 @@ test(
                     await loading.getByText('Discography complete.').waitFor();
                 } finally {
                     await loading.close();
+                }
+                const unreadable = await browser.newPage();
+                try {
+                    // A discography whose first page lost an Album is loaded,
+                    // but not complete, so a saved Album may be the lost one.
+                    const unreadableArtistId = albumId(99);
+                    let incomplete = true;
+                    const unreadableAlbum = (number: number) => ({
+                        id: albumId(number),
+                        title: `Readable album ${number}`,
+                        artist: 'Unreadable artist',
+                        year: '2020',
+                        credits: [
+                            {
+                                id: unreadableArtistId,
+                                name: 'Unreadable artist',
+                                joinPhrase: '',
+                            },
+                        ],
+                    });
+                    await unreadable.route(
+                        `**/api/artists/${unreadableArtistId}`,
+                        (route) =>
+                            route.fulfill({
+                                json: {
+                                    id: unreadableArtistId,
+                                    name: 'Unreadable artist',
+                                    disambiguation: null,
+                                    type: 'Person',
+                                    country: null,
+                                },
+                            }),
+                    );
+                    await unreadable.route(
+                        `**/api/artists/${unreadableArtistId}/eligibility`,
+                        (route) =>
+                            route.fulfill({
+                                json: { ineligibleIds: [], eligibleIds: [] },
+                            }),
+                    );
+                    await unreadable.route('**/api/wishlist', (route) =>
+                        route.fulfill({
+                            json: [{ ...unreadableAlbum(103), formats: [] }],
+                        }),
+                    );
+                    await unreadable.route(
+                        `**/api/artists/${unreadableArtistId}/albums?*`,
+                        (route) => {
+                            const first = route
+                                .request()
+                                .url()
+                                .endsWith('offset=0');
+                            return route.fulfill({
+                                json: {
+                                    albums: [
+                                        unreadableAlbum(first ? 101 : 102),
+                                    ],
+                                    ineligibleIds: [],
+                                    nextOffset: first ? 2 : null,
+                                    total: 3,
+                                    incomplete: incomplete && first,
+                                },
+                            });
+                        },
+                    );
+                    await unreadable.goto(
+                        `${base}/artists/${unreadableArtistId}`,
+                    );
+                    const status = unreadable
+                        .getByRole('status')
+                        .filter({ hasText: 'Discography' });
+                    const text =
+                        'Discography loaded. Some albums from MusicBrainz could not be read.';
+                    await unreadable.getByText(text, { exact: true }).waitFor();
+                    assert.equal(await status.textContent(), text);
+                    assert.ok(((await status.boundingBox())?.height ?? 0) > 0);
+                    assert.equal(
+                        await unreadable.getByText(/complete/u).count(),
+                        0,
+                    );
+                    const saved = unreadable
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Readable album 103' });
+                    await saved.getByText('On Wishlist').waitFor();
+                    assert.equal(
+                        await saved.getByText('Saved-only').count(),
+                        0,
+                    );
+
+                    // The refresh reports it too, until nothing is lost.
+                    const refresh = async () => {
+                        await openArtistMenu(unreadable, 'Unreadable artist');
+                        await unreadable
+                            .getByRole('menuitem', {
+                                name: 'Refresh discography',
+                            })
+                            .click();
+                    };
+                    await refresh();
+                    await unreadable
+                        .getByText(
+                            'Discography refreshed. Some albums could not be read.',
+                        )
+                        .waitFor();
+                    await unreadable.getByText(text, { exact: true }).waitFor();
+                    incomplete = false;
+                    await refresh();
+                    await unreadable
+                        .getByText('Discography complete.')
+                        .waitFor();
+                    await saved.getByText('Saved-only').waitFor();
+                } finally {
+                    await unreadable.close();
                 }
                 const portrait = await browser.newPage();
                 try {

@@ -60,8 +60,13 @@ themselves do not have a MusicBrainz identity. Each Release card names the
 Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep
 their Edition; one that names an exact Release follows that Release. When
 MusicBrainz moves a Release to another Album you have saved, the Release moves
-there, but Copies and wishes that name it stay where you saved them. If nothing
-else is in their Edition, its card says that its Releases are no longer listed.
+there, but Copies and wishes that name it stay where you saved them. The card of
+their Edition then says “Release moved”, with a **Go to** button for the new
+Album. There, the Release says “In your Library under” or “On your Wishlist
+under” and the old Album's title, and cannot be added again. Press **Move here**,
+in the Releases section or among the exact Releases of the selection editor, to
+move all its Copies and its wish to the new Album. The move is saved at once and
+keeps the dates they were added.
 
 Catalog Release Formats describe the catalog issuing,
 not personal ownership. The Releases section keeps Format tabs and title,
@@ -70,10 +75,9 @@ newest-first ordering; choose title order to scan alphabetically. Incomplete
 Release discovery is identified because filtered results may omit matches.
 Each Release uses only its own front cover: confirmed missing art has a
 placeholder, and retrieval failures can be retried. Supported vinyl sizes are
-shown separately from source classifications and labeled with their scope
-(Release or Album group). LP counts appear only when the source identifies LP
-media; other known vinyl counts are distinguished, and incomplete medium data
-does not produce a count. Each Release card also shows its number of discs,
+shown separately from source classifications, such as Album or EP. LP counts
+appear only when the source identifies LP media; other known vinyl counts are
+distinguished, and incomplete medium data does not produce a count. Each Release card also shows its number of discs,
 the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
 count; its metadata table lists each disc's position, format, title and track
 count. Cards also show the Release's Packaging, such as Gatefold Cover, and
@@ -92,13 +96,15 @@ remains unknown.
 
 The Artist tab searches names and aliases. Open an artist or an identifiable
 album credit to browse their album-level discography. Discographies load
-automatically, indicate when results are incomplete or a request fails, and
-default to newest year first with unknown years last. Filter by Album or Artist
+automatically, indicate when results are incomplete or a request fails, say
+when some albums from MusicBrainz could not be read, and default to newest year
+first with unknown years last. Filter by Album or Artist
 text and sort by newest year, oldest year, or title. **Refresh discography** in
 the Artist actions menu loads the catalog again. Filtering and sorting remain available while more pages load;
 returning to an Artist restores its completed catalog and position or resumes
 an incomplete catalog from saved progress. Saved-only Albums are identified
-only after catalog discovery completes.
+only after catalog discovery completes without losing an Album. Search says
+in the same way when some of its results could not be read.
 
 Saved album details and formats remain available when MusicBrainz is offline.
 Use the Artist, Album, Release, or Edition three-dot menu to open the
@@ -114,13 +120,17 @@ normalized selection retains cached artwork.
 
 Opening an album starts Release discovery without adding it to either list.
 Cached and incremental results remain usable while discovery continues;
-completed discovery is fresh for 30 days. Incomplete or failed discovery can
-be retried without losing shown results. From the Album actions menu, **Refresh
+completed discovery is fresh for 30 days, or for one day when part of
+MusicBrainz's answer could not be read; the page then says that results may be
+incomplete. Incomplete or failed discovery can be retried without losing shown
+results. From the Album actions menu, **Refresh
 releases** forces a new discovery without refreshing album metadata.
 
 For a saved album, **Refresh album metadata** separately updates saved source
 details and artwork. The refresh actions are distinct and available in the
-Album actions menu. Metadata refresh preserves ownership and wishes. Previously saved information remains
+Album actions menu. A metadata refresh asks you to retry only when a retry can
+help, as after a cover that failed to load; when MusicBrainz sent details that
+could not be read, it finishes and says so. Metadata refresh preserves ownership and wishes. Previously saved information remains
 available offline.
 
 Choose **View metadata** in an Artist, Album, Edition, or Release actions
