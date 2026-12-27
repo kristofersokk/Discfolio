@@ -9,6 +9,7 @@ import {
     metadataValuesWithFallback,
     releaseDetailValues,
 } from '@/library/metadata';
+import { usePhoneLayout } from '@/app/phone-layout';
 import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseCollectionButtons,
@@ -87,6 +88,7 @@ export function ReleaseRow({
     artworkRevision: number;
 }) {
     const collection = useReleaseCollection();
+    const phone = usePhoneLayout();
     const details = releaseCardDetails(release);
     return (
         <article className='release-row' role='listitem'>
@@ -103,6 +105,10 @@ export function ReleaseRow({
                         triggerRef={menuTriggerRef}
                         label={`Release actions for ${release.title}`}
                         compact
+                        pending={
+                            phone &&
+                            collection.pending?.releaseId === release.id
+                        }
                         metadata={{
                             title: 'Release metadata',
                             values: metadataValuesWithFallback(

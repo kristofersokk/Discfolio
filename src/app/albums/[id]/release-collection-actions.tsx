@@ -16,17 +16,19 @@ const lists = ['library', 'wishlist'] as const;
 const ownedWishReason = 'Already in your Library';
 
 /**
- * A Release row's Library and Wishlist actions, on for the lists that hold the
- * exact Release. An off action adds the Release; an on action opens the
+ * A Release row's Library and Wishlist actions on wider screens, on for the
+ * lists that hold the exact Release. An off action adds the Release; an on action opens the
  * collection dialog, where removing it is a deliberate step, so neither is a
  * toggle and each is named for what it does. An owned Release cannot be
- * wished for. Labelled on wider screens, icon-only on phones.
+ * wished for. Phone rows offer these actions in the Release menu instead (see
+ * `ReleaseCollectionMenuItems`).
  */
 export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
     const collection = useReleaseCollection();
     const phone = usePhoneLayout();
     const state = collection.state(release.id);
     const reasonId = useId();
+    if (phone) return null;
     return (
         <span className='release-collection-buttons'>
             {lists.map((list) => {
@@ -42,7 +44,6 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                         list={list}
                         on={on}
                         size='sm'
-                        iconOnly={phone}
                         name={
                             on
                                 ? `${list === 'library' ? 'In' : 'On'} ${label}: edit collection…`
@@ -81,9 +82,9 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
 
 /**
  * The Release menu's Add and Remove items for the Library and Wishlist, on
- * phones only. Phone rows also have icon-only Library and Wishlist buttons,
- * so these repeat them with words (18/05 keeps both; see 18/13). An owned
- * Release cannot be wished for, and its item says why.
+ * phones only, where the row has no buttons for them (see
+ * `ReleaseCollectionButtons`). An owned Release cannot be wished for, and its
+ * item says why.
  */
 export function ReleaseCollectionMenuItems({
     release,

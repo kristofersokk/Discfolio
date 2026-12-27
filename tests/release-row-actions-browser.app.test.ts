@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
+import { heldRequests } from './support/held-requests.ts';
 
 // A demo Library Album whose Library Copy names its 1985 European CD.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -210,53 +211,54 @@ test(
                 .locator(`time[datetime="${otherDate}"]`)
                 .waitFor();
             await expectPressed(page, otherDate, 'Library', true);
+        }),
+);
 
-            // Phones: icon-only buttons beside the menu, and the menu's items.
-            await page.setViewportSize({ width: 390, height: 844 });
-            await page.waitForFunction(
-                () => document.documentElement.clientWidth <= 390,
+test(
+    'on phones a Release row keeps its collection actions in its menu only',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('release-row-actions-browser', async (base, page) => {
+            await wishForWanted(base);
+            // No covers: a failed one adds an alert of its own to the row.
+            await page.route('**/api/releases/*/artwork*', (route) =>
+                route.fulfill({ status: 404 }),
             );
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`${base}/albums/${noJacketRequired}`);
             const ownedRow = releaseRow(page, ownedDate);
             const wantedRow = releaseRow(page, wantedDate);
-            await listButton(page, ownedDate, 'Library', true).waitFor();
-            await listButton(page, wantedDate, 'Wishlist', true).waitFor();
-            // Icon-only: the name is there, the visible label is not, and each
-            // is a 32 px square.
-            for (const button of [
-                listButton(page, ownedDate, 'Library', true),
-                listButton(page, wantedDate, 'Wishlist', true),
-            ]) {
-                assert.equal((await button.innerText()).trim(), '');
-                const box = await button.boundingBox();
-                assert.ok(box);
-                assert.deepEqual([box.width, box.height], [32, 32]);
-            }
-            assert.equal(
-                await ownedRow
-                    .getByRole('button', { name: /^On Wishlist/u })
-                    .count(),
-                0,
-            );
-            const menuItems = async (row: typeof ownedRow) => {
-                await row
-                    .getByRole('button', {
-                        name: 'Release actions for No Jacket Required',
-                    })
-                    .click();
+            const trigger = (row: Locator) =>
+                row.getByRole('button', {
+                    name: 'Release actions for No Jacket Required',
+                });
+            const menuItems = async (row: Locator) => {
+                await trigger(row).click();
                 const items = page.getByRole('menuitem');
                 await items.first().waitFor();
                 return (await items.allTextContents()).slice(0, 3);
             };
-            assert.deepEqual(await menuItems(wantedRow), [
-                'Add to Library',
-                'Remove from Wishlist',
-                'Move to Edition…',
-            ]);
-            // A wish without details is removed directly.
+            const expectTriggerFocused = async (row: Locator) => {
+                const element = await trigger(row).elementHandle();
+                await page.waitForFunction(
+                    (expected) => document.activeElement === expected,
+                    element,
+                );
+            };
+            await trigger(wantedRow).waitFor();
             await page
-                .getByRole('menuitem', { name: 'Remove from Wishlist' })
-                .click();
-            await listButton(page, wantedDate, 'Wishlist', false).waitFor();
+                .getByRole('status')
+                .filter({ hasText: 'Editions loaded.' })
+                .waitFor({ state: 'attached' });
+            assert.deepEqual(
+                await page
+                    .getByRole('region', { name: 'Releases', exact: true })
+                    .getByRole('listitem')
+                    .getByRole('button', { name: /Library|Wishlist/u })
+                    .count(),
+                0,
+                'no row has Library or Wishlist buttons',
+            );
 
             assert.deepEqual(await menuItems(ownedRow), [
                 'Remove from Library',
@@ -278,15 +280,77 @@ test(
             );
             await page.keyboard.press('Escape');
 
-            // Removing Copies opens the collection dialog.
+            // Removing Copies opens the collection dialog, which gives the
+            // focus back to the menu button.
             await menuItems(ownedRow);
             await page
                 .getByRole('menuitem', { name: 'Remove from Library' })
                 .click();
+            const dialog = page.getByRole('dialog', {
+                name: 'Library Editions',
+            });
             await dialog.waitFor();
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'hidden' });
-            await listButton(page, ownedDate, 'Library', true).waitFor();
+            await expectTriggerFocused(ownedRow);
+
+            // A wish without details is removed directly. The menu button
+            // shows a Spinner until it is saved, and keeps the focus.
+            const requests = heldRequests();
+            let fail = true;
+            await page.route('**/selections', async (route) => {
+                if (route.request().method() !== 'PATCH')
+                    return route.continue();
+                await requests.hold();
+                return fail
+                    ? route.fulfill({
+                          status: 500,
+                          json: { error: 'The wish is stuck.' },
+                      })
+                    : route.continue();
+            });
+            const spinner = trigger(wantedRow).locator('[data-slot="spinner"]');
+            const removeWish = async () => {
+                assert.deepEqual(await menuItems(wantedRow), [
+                    'Add to Library',
+                    'Remove from Wishlist',
+                    'Move to Edition…',
+                ]);
+                await page
+                    .getByRole('menuitem', { name: 'Remove from Wishlist' })
+                    .click();
+                await requests.held();
+                await spinner.waitFor();
+                assert.equal(
+                    await trigger(wantedRow).getAttribute('aria-busy'),
+                    'true',
+                );
+                assert.equal(
+                    await page
+                        .locator('.release-row [aria-busy="true"]')
+                        .count(),
+                    1,
+                    'only the changed Release is pending',
+                );
+                await expectTriggerFocused(wantedRow);
+                requests.releaseNext();
+                await spinner.waitFor({ state: 'detached' });
+                await expectTriggerFocused(wantedRow);
+            };
+            // A failure is shown in the row.
+            await removeWish();
+            assert.match(
+                await wantedRow.getByRole('alert').innerText(),
+                /The wish is stuck\./u,
+            );
+            fail = false;
+            await removeWish();
+            assert.equal(await wantedRow.getByRole('alert').count(), 0);
+            assert.deepEqual(await menuItems(wantedRow), [
+                'Add to Library',
+                'Add to Wishlist',
+                'Move to Edition…',
+            ]);
         }),
 );
 
