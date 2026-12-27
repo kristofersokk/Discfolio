@@ -80,6 +80,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [22/10: Fit the Album page's top panel at tablet width and with large text](22-visual-consistency-pass/issues/10-fit-the-album-panel-at-tablet-width-and-with-large-text.md) | needs-triage |
 | [23/06: Keep the focus after undoing a move](23-ui-follow-ups/issues/06-keep-the-focus-after-undoing-a-move.md)                                                              | needs-triage |
 | [23/07: Fit the retry in small failed covers](23-ui-follow-ups/issues/07-fit-the-retry-in-small-failed-covers.md)                                                            | needs-triage |
+| [23/08: Keep the row buttons beside a long Release title](23-ui-follow-ups/issues/08-keep-the-row-buttons-beside-a-long-release-title.md)                                    | needs-triage |
 | [24/12: Drop the Release scope of classifications](24-catalog-and-edition-correctness/issues/12-drop-the-release-scope-of-classifications.md)                                | needs-triage |
 | [24/13: Retry busy MusicBrainz answers longer](24-catalog-and-edition-correctness/issues/13-retry-busy-musicbrainz-answers-longer.md)                                        | needs-triage |
 | [24/14: Treat dropped credits and label fields as incomplete](24-catalog-and-edition-correctness/issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md)          | needs-triage |
