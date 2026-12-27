@@ -6,7 +6,7 @@
 
 **Blocked by:** 06
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Problem
 
@@ -15,3 +15,10 @@ While the Library or Wishlist loads, `CollectionGridSkeleton` in `src/app/librar
 ## Suggestion
 
 Give the skeleton the same panel, either as a Skeleton of its layout or as the real controls, and a line for the result count, so that nothing moves when the list arrives.
+
+## Acceptance criteria
+
+The user chose on 2026-12-27 to fix this in the epic.
+
+- [ ] While the Library or Wishlist loads, the panel's and the result count's space is there, and the first card does not move when the list arrives, at 390, 768 and 1280 wide with the sidebar expanded and collapsed.
+- [ ] A browser test compares the first card's position before and after the list arrives.
