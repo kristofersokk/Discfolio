@@ -1,6 +1,6 @@
 # 37: One queue for database writes
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

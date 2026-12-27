@@ -20,6 +20,16 @@
     },
     "overrides": [
         {
+            "files": ["src/**"],
+            "excludeFiles": [
+                "src/db/startup-migration.ts",
+                "src/db/write-queue.ts"
+            ],
+            "rules": {
+                "discfolio/queued-writes": "error"
+            }
+        },
+        {
             "files": ["scripts/**"],
             "rules": {
                 "no-restricted-imports": "off"

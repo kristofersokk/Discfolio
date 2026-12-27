@@ -16,6 +16,7 @@ import {
     ReleaseMoveEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import type { EntityManager } from '@mikro-orm/sqlite';
 import { deriveEditions, hiddenEditionIds } from './edition-derivation.ts';
 import { editionFormats } from './selections.ts';
@@ -200,7 +201,7 @@ export async function listCatalogReleases(
     );
     const catalogAlbum = exists ? null : await getAlbum(albumId);
     return withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const albums = em.getRepository(AlbumEntity);
             let album = await albums.findOne({ id: albumId });
             if (!album && catalogAlbum) {
@@ -434,7 +435,7 @@ export async function moveRelease(
     editionId: string | null,
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const release = await em
                 .getRepository(CatalogReleaseEntity)
                 .findOne({ id: releaseId, album: albumId });
@@ -514,7 +515,7 @@ export async function makeEdition(
     name: string,
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const release = await em
                 .getRepository(CatalogReleaseEntity)
                 .findOne({ id: releaseId, album: albumId });
@@ -549,7 +550,7 @@ export async function deleteEdition(
     editionId: string,
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const { album, edition } = await correctionTarget(
                 em,
                 albumId,
@@ -605,7 +606,7 @@ export async function renameEdition(
     name: string | null,
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const { album, edition } = await correctionTarget(
                 em,
                 albumId,

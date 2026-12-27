@@ -8,6 +8,7 @@ import {
 } from '@/db/startup-migration';
 import { releaseIdentification, tracklistDetails } from '@/catalog/musicbrainz';
 import { AlbumEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
 import { unknownEditionName } from '@/library/schemas';
 import {
@@ -115,7 +116,7 @@ export async function seedDemoDatabase(
     const orm = await MikroORM.init(createDatabaseConfig(configDirectory));
     try {
         // One transaction, so a failing insert leaves no partial collection.
-        await orm.em.fork().transactional(async (em) => {
+        await queueWrite(orm, async (em) => {
             const run = (sql: string, params: unknown[]) =>
                 em.execute(sql, params, 'run');
             /**

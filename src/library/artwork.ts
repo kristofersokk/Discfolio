@@ -6,6 +6,7 @@ import {
     CachedArtworkEntity,
     CatalogReleaseEntity,
 } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { LibraryError } from './store.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -63,9 +64,9 @@ export async function exactReleaseArtwork(
  * refresh stored meanwhile is newer, so it is kept and returned instead.
  */
 async function storeFirst(orm: MikroORM, artwork: Artwork): Promise<Artwork> {
-    await orm.em
-        .fork()
-        .upsert(CachedArtworkEntity, artwork, { onConflictAction: 'ignore' });
+    await queueWrite(orm, (em) =>
+        em.upsert(CachedArtworkEntity, artwork, { onConflictAction: 'ignore' }),
+    );
     const stored = await orm.em
         .fork()
         .findOneOrFail(CachedArtworkEntity, { source: artwork.source });
@@ -311,7 +312,7 @@ export async function refreshArtwork(
             AbortSignal.timeout(1500),
         );
         const failed = result.failed || (!result.artwork && cached !== null);
-        await orm.em.fork().transactional(async (transaction) => {
+        await queueWrite(orm, async (transaction) => {
             const progress = await transaction
                 .getRepository(AlbumRefreshProgressEntity)
                 .findOne({ album: id, token });

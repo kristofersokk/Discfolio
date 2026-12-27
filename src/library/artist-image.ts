@@ -6,6 +6,7 @@ import {
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import { CachedArtistImageEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 
 /**
  * The Artist's image, or null when it has none. Throws when that could not be
@@ -31,7 +32,12 @@ export async function getArtistImage(
             };
         const image = await loadVerifiedArtistImage(parsed.data);
         if (!image) return null;
-        await repository.upsert({ artistId: parsed.data, ...image });
+        await queueWrite(orm, (em) =>
+            em.upsert(CachedArtistImageEntity, {
+                artistId: parsed.data,
+                ...image,
+            }),
+        );
         return image;
     } finally {
         await orm.close();
