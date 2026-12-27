@@ -60,7 +60,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | resolved        |
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | resolved        |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved        |
-| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
+| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | claimed         |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
 

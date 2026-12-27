@@ -1,6 +1,6 @@
 # 22: Visual consistency pass
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
