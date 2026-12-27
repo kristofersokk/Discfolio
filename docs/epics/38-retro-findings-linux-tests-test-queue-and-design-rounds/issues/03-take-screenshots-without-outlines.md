@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Without `--outline`, on the command line or in a recipe, the picture shows the page as it is. The recipes in `scripts/shot-recipes/` outline nothing.
 - [ ] Both places in [UI](../../../conventions/ui.md#user-flows-and-visual-clarity) that ask for outlined changes ask for plain pictures and a label instead, and say why in a few words.

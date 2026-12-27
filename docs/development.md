@@ -67,12 +67,12 @@ demo also removes `discfolio-demo-*` temporary folders older than a day, left
 by demos that crashed. A folder whose `demo.pid` names a running process is
 kept, so a long-running demo of another checkout keeps its folder.
 
-`npm run shot` takes cropped, outlined screenshots of the demo for design
+`npm run shot` takes cropped screenshots of the demo for design
 rounds and UI reviews:
 
 ```sh
 npm run shot -- --url /demo --selector "h1" --selector "h2" \
-  --outline "h2" --widths 1280,390 --out .scratch/shots/demo
+  --widths 1280,390 --out .scratch/shots/demo
 ```
 
 It writes `<out>-<width>.png` per width and prints the paths. A relative
@@ -81,7 +81,8 @@ starts one in the background and leaves it running for later shots (stop it
 with `npm run demo -- --stop`). That demo writes its output to
 `.scratch/demo.log`; if it exits before it is ready, `shot` fails at once and
 prints the end of it. The crop is the union of all `--selector`
-matches plus padding; `--outline` (default: the selectors) gets a red outline.
+matches plus padding. Nothing is drawn on the page; `--outline <css>` puts a red
+outline on its matches, for the rare picture that needs one.
 Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
 dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is

@@ -148,7 +148,6 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     if (args.selectors.length === 0)
         fail('At least one --selector is required.');
     if (!args.out) fail('--out is required.');
-    args.outline ??= args.selectors.join(', ');
     return args;
 }
 
@@ -308,7 +307,9 @@ async function main() {
                             bottom = Math.max(bottom, rect.bottom + scrollY);
                         }
                     }
-                    for (const element of document.querySelectorAll(outline)) {
+                    for (const element of outline
+                        ? document.querySelectorAll(outline)
+                        : []) {
                         element.style.outline = '3px solid red';
                         element.style.outlineOffset = '2px';
                     }

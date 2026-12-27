@@ -5,7 +5,7 @@ const { parseShotArgs } = (await import(
     new URL('../scripts/shot.mjs', import.meta.url).href
 )) as typeof import('../scripts/shot.mjs');
 
-test('parses repeated selectors, widths and defaults the outline', () => {
+test('parses repeated selectors, widths and outlines nothing by default', () => {
     const args = parseShotArgs([
         '--url',
         '/demo/library',
@@ -21,7 +21,7 @@ test('parses repeated selectors, widths and defaults the outline', () => {
     assert.equal(args.url, '/demo/library');
     assert.deepEqual(args.selectors, ['.a', '.b']);
     assert.deepEqual(args.widths, [1280, 390]);
-    assert.equal(args.outline, '.a, .b');
+    assert.equal(args.outline, undefined);
     assert.equal(args.out, '.scratch/x');
 });
 
@@ -142,6 +142,20 @@ test('the committed collection-dialog recipe is valid', () => {
     const args = parseShotArgs(['--recipe', 'collection-dialog']);
     assert.ok(args.url && args.selectors.length > 0 && args.out);
     assert.ok(args.clicks.length >= 3);
+});
+
+test('the committed recipes outline nothing', async () => {
+    const { readdirSync } = await import('node:fs');
+    const recipes = readdirSync(
+        new URL('../scripts/shot-recipes/', import.meta.url),
+    ).map((file) => file.replace(/\.json$/u, ''));
+    assert.ok(recipes.length > 0);
+    for (const name of recipes)
+        assert.equal(
+            parseShotArgs(['--recipe', name]).outline,
+            undefined,
+            name,
+        );
 });
 
 test('a recipe with a bad width, height or timeout fails like the matching flag', async (context) => {
