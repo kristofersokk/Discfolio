@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The chosen design's screenshots at 1280 and 390 wide are attached to the Answer.
 - [ ] A browser test finds the marker by its accessible name on a moved Release and not on others.
