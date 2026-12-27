@@ -12,6 +12,7 @@
 - [09](./issues/09-keep-long-commons-credits-short.md): A CC0 or public-domain credit is its first line; one stored before is fetched again once
 - [10](./issues/10-accept-the-pdm-owner-licence-name.md): PDM-owner is accepted only when the file page links the Public Domain Mark, as Commons sends no licence link for it
 - [05](./issues/05-finish-failed-image-requests.md): Both image components cancel the body of every answer they do not use; the Album artwork is left to 13
+- [04](./issues/04-keep-the-focus-after-undoing-a-move.md): "Undo move" gives the focus to the new menu button of the Release through the same `refocusRelease` as the move dialog, once the undo has succeeded
 
 ## Issue order
 
@@ -20,7 +21,7 @@
 | [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | resolved        |
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | resolved        |
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | resolved        |
-| [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | claimed         |
+| [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | resolved        |
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | resolved        |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md) | None       | ready-for-agent |
