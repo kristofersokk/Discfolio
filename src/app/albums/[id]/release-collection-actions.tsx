@@ -17,11 +17,11 @@ const ownedWishReason = 'Already in your Library';
 
 /**
  * A Release row's Library and Wishlist actions on wider screens, on for the
- * lists that hold the exact Release. An off action adds the Release; an on action opens the
- * collection dialog, where removing it is a deliberate step, so neither is a
- * toggle and each is named for what it does. An owned Release cannot be
- * wished for. Phone rows offer these actions in the Release menu instead (see
- * `ReleaseCollectionMenuItems`).
+ * lists that hold the exact Release. An off action adds the Release; an on
+ * action opens the collection dialog, where removing it is a deliberate step,
+ * so neither is a toggle and each is named for what it does. An owned Release
+ * cannot be wished for. Phone rows offer these actions in the Release menu
+ * instead (see `ReleaseCollectionMenuItems`).
  */
 export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
     const collection = useReleaseCollection();
