@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Locator, Page } from 'playwright';
+import type { Locator, Page, Route } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { readBoxes } from './support/read-boxes.ts';
@@ -64,6 +64,37 @@ async function openList(
 }
 
 const lines = (locator: Locator) => locator.locator('> div').allInnerTexts();
+/**
+ * For each Edition line, whether it wraps and whether its dot is on one line
+ * with the whole Format.
+ */
+const dots = (locator: Locator) =>
+    locator.locator('> div').evaluateAll((elements) =>
+        elements.map((element) => {
+            const walker = document.createTreeWalker(
+                element,
+                NodeFilter.SHOW_TEXT,
+            );
+            const tops: number[] = [];
+            let text = '';
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                const value = node.textContent ?? '';
+                for (let index = 0; index < value.length; index++) {
+                    const range = document.createRange();
+                    range.setStart(node, index);
+                    range.setEnd(node, index + 1);
+                    tops.push(range.getBoundingClientRect().top);
+                }
+                text += value;
+            }
+            return {
+                text,
+                wraps: tops[0] !== tops.at(-1),
+                together: tops[text.indexOf('·')] === tops.at(-1),
+            };
+        }),
+    );
 const editions = (card: Locator) => card.locator('[data-slot="card-editions"]');
 const underline = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).textDecorationLine);
@@ -127,6 +158,35 @@ test(
                     'Standard · Any format',
                 ]);
             });
+
+            for (const width of [1280, 390])
+                await t.test(
+                    `no Edition line ends in its dot at ${width}`,
+                    async () => {
+                        await page.setViewportSize({ width, height: 900 });
+                        // One letter more on each card, so that some lines
+                        // have room for the dot but not for the Format.
+                        const json = Array.from({ length: 24 }, (_, index) => ({
+                            ...album(index + 1, `Album ${index}`),
+                            editionId: id(200 + index),
+                            editionName: `Mono ${'n'.repeat(index + 1)}`,
+                            formats: [],
+                            hasUnknownFormat: true,
+                        }));
+                        const handler = (route: Route) =>
+                            route.fulfill({ json });
+                        await page.route('**/api/library', handler);
+                        const cards = await openList(page, base, 'library');
+                        const found = await dots(editions(cards));
+                        await page.unroute('**/api/library', handler);
+                        assert.equal(found.length, json.length);
+                        assert.ok(found.some(({ wraps }) => wraps));
+                        assert.deepEqual(
+                            found.filter(({ together }) => !together),
+                            [],
+                        );
+                    },
+                );
 
             await t.test('only the Library has an Unknown chip', async () => {
                 const chips = page

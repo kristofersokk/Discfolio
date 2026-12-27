@@ -6,6 +6,7 @@ import { fitsWindow } from './support/fits-window.ts';
 import { heldRequests } from './support/held-requests.ts';
 import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
+import { textStart } from './support/text-start.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -52,7 +53,14 @@ const overlap = (a: Box, b: Box) =>
 async function readLayout(page: Page, filterName: string, where: string) {
     assert.equal(await fitsWindow(page), true, `${where}: the page scrolls`);
     await settle(page);
-    const names = ['pills', 'filter label', 'filter', 'sort label', 'sort'];
+    const names = [
+        'pills',
+        'filter label',
+        'filter',
+        'sort label',
+        'sort',
+        'format label',
+    ];
     const [panel, ...boxes] = await readBoxes(
         page.locator('[data-slot="collection-controls"]'),
         page.getByRole('tablist', { name: 'Format' }),
@@ -60,6 +68,7 @@ async function readLayout(page: Page, filterName: string, where: string) {
         page.getByRole('searchbox', { name: filterName, exact: true }),
         page.getByText('Sort by', { exact: true }),
         page.getByRole('combobox', { name: 'Sort by', exact: true }),
+        page.getByText('Format', { exact: true }),
     );
     assert.ok(panel);
     const found = boxes.map((box, index) => {
@@ -80,8 +89,9 @@ async function readLayout(page: Page, filterName: string, where: string) {
                 `${where}: the ${names[index]} overlaps the ${names[other]}`,
             );
     }
-    const [pills, , filter, , sort] = found;
+    const [pills, filterLabel, filter, sortLabel, sort, formatLabel] = found;
     assert.ok(pills && filter && sort);
+    assert.ok(filterLabel && sortLabel && formatLabel);
     assert.ok(
         filter.width >= smallestFilter,
         `${where}: the filter is ${filter.width} px wide`,
@@ -90,7 +100,16 @@ async function readLayout(page: Page, filterName: string, where: string) {
         sort.width >= smallestSort,
         `${where}: the sort is ${sort.width} px wide`,
     );
-    if (filter.x >= pills.x + pills.width) return 'one row';
+    if (filter.x >= pills.x + pills.width) {
+        // Equal boxes of one text style have equal baselines.
+        for (const label of [filterLabel, sortLabel])
+            for (const side of ['y', 'height'] as const)
+                assert.ok(
+                    Math.abs(formatLabel[side] - label[side]) < 0.5,
+                    `${where}: label ${side} ${formatLabel[side]} and ${label[side]}`,
+                );
+        return 'one row';
+    }
     return sort.x >= filter.x + filter.width ? 'fields below' : 'stacked';
 }
 
@@ -142,14 +161,14 @@ async function assertCardStays(
         const card = page
             .getByRole('list', { name: /^(Library|Wishlist) albums$/u })
             .getByRole('listitem');
-        const loaded = readUntil(
-            async () => {
+        const count = await readUntil(
+            () => {
                 requests.releaseAll();
                 return card.count();
             },
-            (count) => count === 1,
+            (cards) => cards === 1,
         );
-        assert.equal(await loaded, 1, `${where}: the list did not arrive`);
+        assert.equal(count, 1, `${where}: the list did not arrive`);
         const [arrived] = await readBoxes(card);
         assert.ok(loading && arrived);
         for (const side of ['x', 'y', 'width'] as const)
@@ -234,6 +253,34 @@ test(
                             }
                         },
                     );
+
+            await t.test(
+                'the sort text starts as far in as the filter text',
+                async () => {
+                    // Below each other, the fields begin at the same pixel. Beside
+                    // each other, rounding may put their texts a pixel apart.
+                    await page.setViewportSize({ width: 390, height: 900 });
+                    await page.goto(base);
+                    const filter = page.getByRole('searchbox');
+                    await filter.fill('Album title');
+                    const sort = page.getByRole('combobox', {
+                        name: 'Sort by',
+                    });
+                    assert.equal(
+                        await sort.evaluate(
+                            (element: HTMLSelectElement) =>
+                                element.selectedOptions[0]?.text,
+                        ),
+                        'Album title',
+                    );
+                    await sort.focus();
+                    await sort.blur();
+                    assert.equal(
+                        await textStart(sort),
+                        await textStart(filter),
+                    );
+                },
+            );
 
             await t.test('larger text gets the room it needs', async () => {
                 await page.setViewportSize({ width: 1280, height: 900 });

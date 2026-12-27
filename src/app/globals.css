@@ -445,7 +445,7 @@ h2 {
 @container (min-width: 54rem) {
     /* Every pill on one line, beside fields wide enough for their text. */
     .collection-browse-controls {
-        align-items: end;
+        align-items: start;
         grid-template-columns: auto minmax(22rem, 1fr);
     }
 }

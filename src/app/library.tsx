@@ -327,11 +327,16 @@ export function Library({
                                                                         }
                                                                     >
                                                                         {entry.editionName ||
-                                                                            'Standard'}
-                                                                        {' · '}
-                                                                        {formatNames(
-                                                                            entry,
-                                                                        )}
+                                                                            'Standard'}{' '}
+                                                                        {/* Moves to the next line as a whole, so that no line ends in the dot. */}
+                                                                        <span className='inline-block'>
+                                                                            {
+                                                                                '· '
+                                                                            }
+                                                                            {formatNames(
+                                                                                entry,
+                                                                            )}
+                                                                        </span>
                                                                     </div>
                                                                 ),
                                                             )}

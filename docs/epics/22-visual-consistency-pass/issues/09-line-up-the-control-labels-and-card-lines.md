@@ -6,7 +6,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Where the controls are in one row, the "Format" label is level with the "Filter Library" (or "Filter Wishlist") and "Sort by" labels. It sat about 8 px lower at 1280 wide.
 - [ ] On cards, no line ends in the "·" between Edition and Format: when they do not fit on one line, the dot moves to the next line with the Format.

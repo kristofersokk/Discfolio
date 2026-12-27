@@ -86,7 +86,9 @@ function SortField<Value extends string>({
             {(id) => (
                 <select
                     id={id}
-                    className={controlClassName}
+                    // A browser sets a select's text 4px further in than an
+                    // input's, so the padding is that much smaller.
+                    className={cn(controlClassName, 'pl-[calc(0.8rem-4px)]')}
                     value={value}
                     onChange={(event) => {
                         const chosen = options.find(
