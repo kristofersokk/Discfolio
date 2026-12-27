@@ -25,3 +25,4 @@
 | [08: Show and move a Copy whose Release moved](./issues/08-show-and-move-a-copy-whose-release-moved.md)                         | 01, 02     | resolved        |
 | [09: Keep the focus when a dialog save fails](./issues/09-keep-the-focus-when-a-dialog-save-fails.md)                           | None       | needs-triage    |
 | [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage    |
+| [11: Keep an Edition opened for Move here out of the save](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md) | 08         | claimed         |
