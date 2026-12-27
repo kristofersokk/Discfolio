@@ -281,8 +281,8 @@ test(
                 },
             );
             for (const [width, room] of [
-                [390, 145],
-                [320, 75],
+                [390, 155],
+                [320, 85],
             ] as const) {
                 await page.setViewportSize({ width, height: 844 });
                 await page.goto(`${base}/albums/${noJacketRequired}`);

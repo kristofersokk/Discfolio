@@ -1234,6 +1234,8 @@ h2 {
        narrower line (zoomed text) the menu wraps below it. */
     .release-row-content > .release-row-heading {
         align-items: start;
+        /* The ⋯ target has room of its own around the glyph. */
+        column-gap: 0;
     }
     .release-row-content > .release-row-heading > h4 {
         flex: 1 1 0;
