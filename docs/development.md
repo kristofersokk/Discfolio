@@ -276,6 +276,11 @@ installs them.
 Linux. It needs WSL with a default distribution that has Bash; the login shell
 does not matter. An app test gets the test build and Chromium.
 
+`npm run test:linux -- --changed` runs the browser tests (`*-browser.app.test.ts`)
+that are new or differ from the merge base with `main`, committed or not. When
+there are none, it says so and succeeds. On `main` itself only uncommitted
+changes count, so run it before the epic is merged.
+
 - It copies the tracked and new files of the worktree, never a `.env` file, into
   a new folder in `/tmp`, with the line endings and file modes that a checkout on
   Linux has. The copy is removed at the end, also when the tests fail or the
@@ -286,7 +291,7 @@ does not matter. An app test gets the test build and Chromium.
   the newest release.
 - It installs nothing for the whole system. When system packages are missing, it
   names them and runs no test; install them in WSL yourself. Missing fonts stop
-  nothing, so text can be a little wider or narrower than in CI, which installs
-  the fonts Playwright recommends.
+  nothing. CI installs the fonts Playwright recommends, so text can differ a
+  little in width from there.
 - It takes its turn with [full checks](conventions/implementer.md#check-levels):
   it prints `wait` and starts when the running one ends.

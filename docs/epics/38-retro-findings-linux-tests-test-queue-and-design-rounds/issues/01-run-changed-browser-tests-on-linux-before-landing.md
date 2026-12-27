@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The Answer records whether `test:linux` catches the flaw of epic 22: `tests/release-picker-tabs-browser.app.test.ts` as of 4bbae4d, run on the code of 4bbae4d. If it passes there, the run gets the fonts that CI has, from its cache folder and without installing anything system-wide, until it fails as in CI.
 - [ ] `--changed` runs every `*-browser.app.test.ts` that is new or differs from the merge base with `main`, committed or not. With none, it says so and succeeds.
