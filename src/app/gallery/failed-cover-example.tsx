@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react';
 import { FailedCover } from '@/components/molecules/failed-cover';
 
-const sizes = [48, 64, 100, 184];
+const sizes = [48, 64, 104, 184];
 
 /** Takes the press of the Retry, which the gallery page cannot. */
 export function FailedCoverExample({

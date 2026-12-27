@@ -6,8 +6,8 @@
    could fail to hydrate. */
 @source not '../../.scratch';
 
-/* A cover of up to 100 px. Its frame is a `cover` container. */
-@custom-variant small-cover (@container cover (width <= 6.25rem));
+/* A cover of up to 104 px. Its frame is a `cover` container. */
+@custom-variant small-cover (@container cover (width <= 6.5rem));
 
 ::view-transition {
     pointer-events: none;

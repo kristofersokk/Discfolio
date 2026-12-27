@@ -89,8 +89,6 @@ test(
             const hero = page.getByRole('region', { name: 'Album details' });
             const card = page.locator('.album-card').first();
             const cardTitle = card.locator('.card-primary-link strong');
-            // Not here: a Release row's 104 px cover on desktop, whose Retry is
-            // wider than the cover until 40/02 has a design for it.
             for (const { view, width, show, area, title, size } of [
                 {
                     view: 'exact Release in the collection dialog',
@@ -124,6 +122,14 @@ test(
                     area: edition,
                     title: edition.locator('h3'),
                     size: 40,
+                },
+                {
+                    view: 'Release row',
+                    width: 1280,
+                    show: album,
+                    area: row,
+                    title: row.locator('h4'),
+                    size: 104,
                 },
                 {
                     view: 'Release row',
@@ -188,7 +194,7 @@ test(
                     assert.ok(shown.button.height >= 24, measured);
                     assert.ok(shown.pressed, measured);
                     if (size === null) {
-                        assert.ok(shown.width > 100, measured);
+                        assert.ok(shown.width > 104, measured);
                         assert.equal(shown.messageShown, true);
                         assert.ok(shown.messageOutside <= 0.5, measured);
                         assert.equal(shown.marked, false);
