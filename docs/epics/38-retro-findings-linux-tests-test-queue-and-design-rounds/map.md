@@ -7,6 +7,7 @@
 - [02](./issues/02-let-every-test-run-take-its-turn.md): Every test run takes the shared turn in `scripts/run-tests.mjs`; `DISCFOLIO_TEST_TURN` tells the tests of a full check that the turn is already theirs.
 - [03](./issues/03-take-screenshots-without-outlines.md): Screenshots outline nothing unless --outline is given, and the conventions ask for plain pictures with a label.
 - [06](./issues/06-make-comparison-sheets-with-one-command.md): npm run sheet makes a labelled comparison sheet from a JSON file, and npm run shot --hold keeps requests open for a loading state.
+- [07](./issues/07-keep-a-worktree-that-has-no-commits-yet.md): A branch counts as having commits when its Git log shows one made on it since its creation; a fast-forward, rebase or reset does not count, except a fast-forward of an `integration/*` branch to a ticket
 
 ## Issue order
 
@@ -18,5 +19,5 @@
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                     | None       | ready-for-agent |
 | [05: Plan design tickets first](./issues/05-plan-design-tickets-first.md)                                                 | None       | ready-for-agent |
 | [06: Make comparison sheets with one command](./issues/06-make-comparison-sheets-with-one-command.md)                     | 03         | resolved        |
-| [07: Keep a worktree that has no commits yet](./issues/07-keep-a-worktree-that-has-no-commits-yet.md)                     | None       | claimed         |
+| [07: Keep a worktree that has no commits yet](./issues/07-keep-a-worktree-that-has-no-commits-yet.md)                     | None       | resolved        |
 | [08: Clean up Linux tests that were stopped by force](./issues/08-clean-up-linux-tests-that-were-stopped-by-force.md)     | None       | needs-triage    |
