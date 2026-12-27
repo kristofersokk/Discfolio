@@ -14,11 +14,13 @@ const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
 const { refreshSavedAlbum } = await import('@/library/refresh');
 const { saveEditionSelections } = await import('@/library/selections');
+const { draftEditions } = await import('./support/draft-editions.ts');
 
 /** Saves the Album to the Library before its Releases are discovered. */
 async function saveAlbum(albumId: string) {
     await saveEditionSelections(albumId, {
         list: 'library',
+        draftEditions: await draftEditions(albumId),
         removeReleaseIds: [],
         album: {
             id: albumId,

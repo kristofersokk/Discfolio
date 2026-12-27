@@ -10,7 +10,11 @@ import {
     saveEditionSelections,
     removeScopedCollection,
 } from '@/library/selections';
-import { LibraryError } from '@/library/store';
+import {
+    EditionsChangedError,
+    editionsChangedCode,
+    LibraryError,
+} from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -97,6 +101,11 @@ export async function PUT(
     try {
         return Response.json(await saveEditionSelections(id.data, change.data));
     } catch (error) {
+        if (error instanceof EditionsChangedError)
+            return Response.json(
+                { error: error.message, code: editionsChangedCode },
+                { status: error.status },
+            );
         if (error instanceof LibraryError)
             return Response.json(
                 { error: error.message },

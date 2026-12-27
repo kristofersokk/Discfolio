@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test follows the steps in 24/19 and fails first: the Copy stays on its Edition with its `dateAdded`, and nothing is written.
 - [ ] The same holds for whole-Edition wishes, and for a dialog opened before the Album had any Editions.

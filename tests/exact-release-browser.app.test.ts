@@ -973,6 +973,7 @@ test(
                         {
                             data: {
                                 list: 'wishlist',
+                                draftEditions: current.editions,
                                 selections: [
                                     {
                                         editionId:

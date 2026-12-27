@@ -11,13 +11,14 @@ import {
     WishlistSelectionEntity,
 } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
-import { deriveEditions, hiddenEditionIds } from './edition-derivation.ts';
+import { hiddenEditionIds } from './edition-derivation.ts';
 import { newSavedAlbumData } from './metadata.ts';
 import {
     compareEditions,
     editionDisplayName,
     ownedFormatSchema,
     ownedFormats,
+    sameEditions,
     standardEditionName,
     unknownEditionName,
     type editionSelectionsChangeSchema,
@@ -25,7 +26,7 @@ import {
     type scopedCollectionRemovalSchema,
     type OwnedFormat,
 } from './schemas.ts';
-import { LibraryError } from './store.ts';
+import { EditionsChangedError, LibraryError } from './store.ts';
 
 type Change = z.infer<typeof editionSelectionsChangeSchema>;
 
@@ -307,7 +308,9 @@ function selectedEdition(
         editions.push(unknown);
         return unknown;
     }
-    const edition = editions.find((item) => item.id === id);
+    const edition = editions.find(
+        (item) => item.id === id && !hidden.has(item.id),
+    );
     if (!edition)
         throw new LibraryError(
             'This Edition no longer exists. Reload and try again.',
@@ -422,6 +425,11 @@ export async function changeReleaseCollection(
     return listEditionSelections(albumId);
 }
 
+/**
+ * Saves a collection dialog's draft, which replaces the list's whole-Edition
+ * Copies or wishes. It is refused when the Album's shown Editions are not the
+ * ones the draft was made from.
+ */
 export async function saveEditionSelections(albumId: string, change: Change) {
     await withDatabase((orm) =>
         queueWrite(orm, async (em) => {
@@ -431,6 +439,13 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                 .getRepository(EditionEntity)
                 .find({ album: albumId });
             const hidden = await hiddenEditionIds(em, albumId);
+            if (
+                !sameEditions(
+                    editions.filter((edition) => !hidden.has(edition.id)),
+                    change.draftEditions,
+                )
+            )
+                throw new EditionsChangedError();
             const dateAdded = new Date().toISOString();
             if (change.removeReleaseIds.length) {
                 if (change.list === 'library') {
@@ -599,13 +614,6 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                 }
             }
             await em.flush();
-            // Its rename counts again, so derived names are told apart from it.
-            if (
-                change.selections.some(
-                    ({ editionId }) => editionId && hidden.has(editionId),
-                )
-            )
-                await deriveEditions(em, album);
         }),
     );
     return listEditionSelections(albumId);

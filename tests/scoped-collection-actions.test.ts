@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import * as route from '@/app/api/albums/[id]/selections/route';
+import { draftEditions } from './support/draft-editions.ts';
 
 test('removing an Edition from Library preserves other Editions and the Wishlist', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'scoped-'));
@@ -32,12 +33,18 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), (?, ?, 'unknown', 'Unknown edition')",
             [standard, id, unknown, id],
         );
+        // A derived Edition is shown only while something uses it.
+        await db.execute(
+            "insert into catalog_releases (id, album_id, edition_id, title, formats) values ('00000000-0000-4000-8000-0000000000a1', ?, ?, 'Standard Release', '[]'), ('00000000-0000-4000-8000-0000000000a2', ?, ?, 'Unknown Release', '[]')",
+            [id, standard, id, unknown],
+        );
         for (const list of ['library', 'wishlist']) {
             assert.equal(
                 (
                     await route.PUT(
                         request('PUT', {
                             list,
+                            draftEditions: await draftEditions(id),
                             selections: [
                                 { editionId: standard, formats: ['cd'] },
                                 { editionId: unknown, formats: ['vinyl'] },

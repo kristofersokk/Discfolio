@@ -13,12 +13,14 @@ import {
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
+    sameEditions,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
 } from '@/library/schemas';
+import { editionsChangedMessage } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
-import { readLibraryResponse } from '@/app/library-response';
+import { editionsChanged, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
     FormatSelector,
@@ -182,6 +184,8 @@ export function EditionSelections({
     const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
+    // The Editions the draft was made from; `editions` can change under it.
+    const [draftEditions, setDraftEditions] = useState<EditionSelection[]>([]);
     const [busy, setBusy] = useState(false);
     // The list and Edition whose removal is running (`null`: the Album).
     const [removing, setRemoving] = useState<{
@@ -200,6 +204,7 @@ export function EditionSelections({
     const [removedReleaseIds, setRemovedReleaseIds] = useState<string[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
+    const [releaseAttempt, setReleaseAttempt] = useState(0);
     const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const [rowPending, setRowPending] =
@@ -296,7 +301,7 @@ export function EditionSelections({
             }
         })();
         return () => controller.abort();
-    }, [album.id, list, releaseRevision, notify]);
+    }, [album.id, list, releaseRevision, releaseAttempt, notify]);
 
     function open(
         next: List,
@@ -316,11 +321,43 @@ export function EditionSelections({
                 ? { ...row, exactRelease }
                 : row,
         );
-        setDraft(rows);
-        setRemovedReleaseIds([]);
-        setInitial(rows);
+        startDraft(rows, editions);
         setError('');
         setList(next);
+    }
+
+    function startDraft(rows: Draft[], madeFrom: EditionSelection[]) {
+        setDraft(rows);
+        setInitial(rows);
+        setDraftEditions(madeFrom);
+        setRemovedReleaseIds([]);
+    }
+
+    /**
+     * Replaces an outdated draft with the current Editions and their saved
+     * selections, and asks to choose again. The unsaved choices are dropped:
+     * which Edition they are meant for now would be a guess. All Editions are
+     * shown, as the one the dialog was opened for may be gone.
+     */
+    async function restartDraft(next: List) {
+        let message = `${editionsChangedMessage} Check the current ones and choose again.`;
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(album.id)}/selections`,
+            );
+            const current = readSelections(
+                await readLibraryResponse(response, 'Editions'),
+            );
+            applySelections(current);
+            startDraft(makeDraft(next, current.editions), current.editions);
+            setScope(undefined);
+            setOpenPickers({});
+            setReleaseAttempt((value) => value + 1);
+        } catch {
+            message = `${editionsChangedMessage} The current ones could not be loaded. Please retry.`;
+        }
+        setError(message);
+        notify(message, 'error');
     }
 
     /**
@@ -569,8 +606,18 @@ export function EditionSelections({
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!list) return;
+        // Known without asking the server, and before a question about removing
+        // what only seems deselected.
+        if (!sameEditions(editions, draftEditions)) {
+            setBusy(true);
+            setError('');
+            await restartDraft(list);
+            setBusy(false);
+            return;
+        }
         const value = {
             list,
+            draftEditions: draftEditions.map(({ id, kind }) => ({ id, kind })),
             album: { ...album, credits: album.credits ?? [] },
             removeReleaseIds: removedReleaseIds,
             selections: draft
@@ -679,6 +726,10 @@ export function EditionSelections({
                     }),
                 },
             );
+            if (await editionsChanged(response)) {
+                await restartDraft(list);
+                return;
+            }
             applySelections(
                 readSelections(await readLibraryResponse(response, 'Editions')),
             );

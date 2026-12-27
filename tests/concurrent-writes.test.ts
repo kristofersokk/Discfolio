@@ -13,6 +13,7 @@ import { listEditions, renameEdition } from '@/library/editions';
 import { refreshSavedAlbum } from '@/library/refresh';
 import { discoverReleasePage } from '@/library/release-discovery';
 import { saveEditionSelections } from '@/library/selections';
+import { draftEditions } from './support/draft-editions.ts';
 
 // Every write opens its own connection, as each request in the app does, so
 // two that start in the same tick meet in the database.
@@ -84,7 +85,7 @@ function newId(): string {
     return `00000000-0000-4000-8000-${String(ids).padStart(12, '0')}`;
 }
 
-/** Stores an Album with one derived Edition, which has its own id. */
+/** Stores an Album with one collector-made Edition, shown without Releases. */
 async function storedAlbum(): Promise<{ id: string; editionId: string }> {
     const album = { id: newId(), editionId: newId() };
     const connection = orm.em.getConnection();
@@ -93,7 +94,7 @@ async function storedAlbum(): Promise<{ id: string; editionId: string }> {
         [album.id],
     );
     await connection.execute(
-        "insert into editions (id, album_id, kind, name) values (?, ?, 'named', 'Deluxe edition')",
+        "insert into editions (id, album_id, kind, name) values (?, ?, 'collector', 'Tour edition')",
         [album.editionId, album.id],
     );
     return album;
@@ -107,6 +108,7 @@ async function save(): Promise<void> {
 async function saveTo(id: string, editionId: string): Promise<void> {
     await saveEditionSelections(id, {
         list: 'library',
+        draftEditions: await draftEditions(id),
         removeReleaseIds: [],
         selections: [
             {
@@ -140,7 +142,7 @@ const writes = {
         await renameEdition(id, editionId, 'My edition');
         assert.equal(
             await count(
-                "editions where corrected_name = 'My edition' and id = ?",
+                "editions where name = 'My edition' and id = ?",
                 editionId,
             ),
             1,

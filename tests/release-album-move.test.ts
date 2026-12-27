@@ -27,6 +27,7 @@ import {
     removeScopedCollection,
     saveEditionSelections,
 } from '@/library/selections';
+import { draftEditions } from './support/draft-editions.ts';
 
 // MusicBrainz moves a Release to another Release Group, and both Albums are
 // saved.
@@ -188,6 +189,7 @@ async function select(
 ) {
     await saveEditionSelections(album, {
         list,
+        draftEditions: await draftEditions(album),
         selections: [
             {
                 editionId: await editionIdOf(album, releaseId),
@@ -480,9 +482,10 @@ for (const [how, removeLast] of [
     ],
     [
         'the dialog',
-        (list: 'library' | 'wishlist') =>
+        async (list: 'library' | 'wishlist') =>
             saveEditionSelections(oldAlbum, {
                 list,
+                draftEditions: await draftEditions(oldAlbum),
                 selections: [],
                 removeReleaseIds: [moving],
                 confirmRemoval: true,
@@ -528,9 +531,13 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
 
     catalog.listed[newAlbum] = [];
     await discover(newAlbum);
-    const save = (editionId: string | null) =>
+    const save = async (
+        editionId: string | null,
+        openedWith?: Awaited<ReturnType<typeof draftEditions>>,
+    ) =>
         saveEditionSelections(newAlbum, {
             list: 'library',
+            draftEditions: openedWith ?? (await draftEditions(newAlbum)),
             selections: [
                 {
                     editionId,
@@ -551,10 +558,14 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     const [unknown] = (await save(null)).editions;
     assert.ok(unknown);
     assert.deepEqual((await removeAll()).editions, []);
-    // From the page that shows none, and from one that still has the old ID.
     assert.equal((await save(null)).editions[0]?.id, unknown.id);
+    // A dialog that still shows the Edition is outdated once it is hidden.
     await removeAll();
-    assert.equal((await save(unknown.id)).editions[0]?.id, unknown.id);
+    await assert.rejects(
+        save(unknown.id, [{ id: unknown.id, kind: 'unknown' }]),
+        { status: 409 },
+    );
+    await assert.rejects(save(unknown.id), { status: 409 });
 });
 
 for (const [how, keep] of [

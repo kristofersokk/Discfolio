@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
+import { draftEditions } from './support/draft-editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const multi = '00000000-0000-4000-8000-000000000002';
@@ -43,6 +44,7 @@ test('a Release selected in two Editions is rejected without changing either lis
                     method: 'PUT',
                     body: JSON.stringify({
                         list,
+                        draftEditions: await draftEditions(id),
                         selections: [
                             {
                                 editionId: standard,
@@ -105,12 +107,13 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 [releaseId, id, title, formats, editionId],
             );
         }
-        const save = (list: string, formats: string[] | null) =>
+        const save = async (list: string, formats: string[] | null) =>
             PUT(
                 new Request('http://localhost', {
                     method: 'PUT',
                     body: JSON.stringify({
                         list,
+                        draftEditions: await draftEditions(id),
                         selections: [
                             {
                                 editionId: standard,
@@ -127,6 +130,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
+                    draftEditions: await draftEditions(id),
                     selections: [
                         { editionId: standard, formats: null, releaseIds: [] },
                     ],
@@ -140,6 +144,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
+                    draftEditions: await draftEditions(id),
                     selections: [
                         {
                             editionId: standard,
@@ -225,6 +230,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
+                    draftEditions: await draftEditions(id),
                     selections: [
                         {
                             editionId: standard,
@@ -248,12 +254,13 @@ test('exact Releases can be saved without an implicit unspecified selection', as
             ).count,
             2,
         );
-        const remove = (confirmRemoval: boolean) =>
+        const remove = async (confirmRemoval: boolean) =>
             PUT(
                 new Request('http://localhost', {
                     method: 'PUT',
                     body: JSON.stringify({
                         list: 'library',
+                        draftEditions: await draftEditions(id),
                         selections: [{ editionId: standard, formats: ['cd'] }],
                         removeReleaseIds: [multi],
                         confirmRemoval,
@@ -301,12 +308,13 @@ test('adding a wished Release to the Library removes its wish and keeps the Edit
                 'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
                 [releaseId, id, 'Release', '["cd"]', standard],
             );
-        const save = (list: string, selection: object) =>
+        const save = async (list: string, selection: object) =>
             PUT(
                 new Request('http://localhost', {
                     method: 'PUT',
                     body: JSON.stringify({
                         list,
+                        draftEditions: await draftEditions(id),
                         selections: [{ editionId: standard, ...selection }],
                     }),
                 }),

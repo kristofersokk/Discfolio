@@ -168,11 +168,33 @@ export const albumMetadataSchema = z.object({
     sourceIds: sourceIdentifiersSchema.optional(),
 });
 
+const draftEditionSchema = z.object({ id: z.uuid(), kind: editionKindSchema });
+type DraftEdition = z.infer<typeof draftEditionSchema>;
+
+/**
+ * Whether both are the same Editions with the same kinds, in any order. A
+ * whole-Edition Copy or wish follows the kind, so a draft made from others
+ * could put it back on the wrong Edition. Names do not matter.
+ */
+export function sameEditions(
+    one: readonly DraftEdition[],
+    other: readonly DraftEdition[],
+): boolean {
+    const kinds = new Map(one.map(({ id, kind }) => [id, kind]));
+    return (
+        one.length === other.length &&
+        other.every(({ id, kind }) => kinds.get(id) === kind)
+    );
+}
+
 export const editionSelectionsChangeSchema = z
     .object({
         list: z.enum(['library', 'wishlist']),
         confirmRemoval: z.boolean().optional(),
         removeReleaseIds: z.array(z.uuid()).max(500).default([]),
+        // The shown Editions the draft was made from, none for an Album that
+        // had none. The save is refused when they are not the current ones.
+        draftEditions: z.array(draftEditionSchema).max(500),
         selections: z
             .array(
                 z.object({

@@ -441,16 +441,21 @@ test(
                             `${base}/api/albums/${albumId(number)}`,
                         )
                     ).json();
-                    const response = await page.request.put(
-                        `${base}/api/albums/${albumId(number)}/selections`,
-                        {
-                            data: {
-                                list,
-                                album,
-                                selections: [{ editionId: null, formats }],
-                            },
+                    const selections = `${base}/api/albums/${albumId(number)}/selections`;
+                    const { editions } = (await (
+                        await page.request.get(selections)
+                    ).json()) as { editions: { id: string; kind: string }[] };
+                    const response = await page.request.put(selections, {
+                        data: {
+                            list,
+                            draftEditions: editions.map(({ id, kind }) => ({
+                                id,
+                                kind,
+                            })),
+                            album,
+                            selections: [{ editionId: null, formats }],
                         },
-                    );
+                    });
                     assert.equal(response.status(), 200, await response.text());
                 };
                 await save(5, 'library', ['cd']);

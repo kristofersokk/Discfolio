@@ -10,6 +10,7 @@ import { GET as getWishlist } from '@/app/api/wishlist/route';
 import { GET as getSavedAlbum } from '@/app/api/library/[id]/route';
 import { GET as getWishedAlbum } from '@/app/api/wishlist/[id]/route';
 import { savedAlbumSchema } from '@/library/schemas';
+import { draftEditions } from './support/draft-editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const context = { params: Promise.resolve({ id }) };
@@ -20,11 +21,14 @@ type Row = {
     wishlistFormats: string[] | null;
 };
 
-function save(body: unknown) {
+async function save(body: object) {
     return PUT(
         new Request(`http://localhost/api/albums/${id}/selections`, {
             method: 'PUT',
-            body: JSON.stringify(body),
+            body: JSON.stringify({
+                draftEditions: await draftEditions(id),
+                ...body,
+            }),
         }),
         context,
     );
@@ -82,6 +86,13 @@ test('Edition selections require explicit valid Library formats and persist inde
             .execute(
                 "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
                 [standardId, id],
+            );
+        // A derived Edition is shown only while something uses it.
+        await orm.em
+            .getConnection()
+            .execute(
+                "insert into catalog_releases (id, album_id, edition_id, title, formats) values ('00000000-0000-4000-8000-0000000000a1', ?, ?, 'Standard Release', '[]')",
+                [id, standardId],
             );
         const unknownOf = (editions: Row[]): Row => {
             const edition = editions.find((item) => item.id === unknownId);
