@@ -64,7 +64,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                           | 22         | resolved        |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                                       | 27         | resolved        |
 | [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved        |
-| [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | claimed         |
+| [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | resolved        |
 | [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | claimed         |
 | [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | claimed         |
 | [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40     | ready-for-agent |
@@ -77,5 +77,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue | Status |
-| ----- | ------ |
+| Issue                                                                                                                                                                             | Status       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [38/08: Clean up Linux tests that were stopped by force](38-retro-findings-linux-tests-test-queue-and-design-rounds/issues/08-clean-up-linux-tests-that-were-stopped-by-force.md) | needs-triage |

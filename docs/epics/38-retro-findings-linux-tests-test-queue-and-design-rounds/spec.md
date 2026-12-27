@@ -1,6 +1,6 @@
 # 38: Retro findings: Linux tests, the test queue and design rounds
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

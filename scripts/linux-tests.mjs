@@ -1,6 +1,8 @@
 // Usage: npm run test:linux -- <test files>
+//        npm run test:linux -- --changed
 // Runs test files of this worktree on Linux, in WSL, with the files as they are
-// now, committed or not. An app test gets the test build, as in `npm test`.
+// now, committed or not. `--changed` runs the browser tests that differ from the
+// merge base with main. An app test gets the test build, as in `npm test`.
 // linux-tests.sh does the part in WSL: it copies the files, installs what they
 // need into folders of its own, and removes the copy. The run waits for full
 // checks, and they wait for it. The exit code is that of the tests.
@@ -8,9 +10,10 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { takeTurn } from './check-runner.mjs';
+import { takeSharedTurn } from './check-runner.mjs';
 
-const usage = 'Usage: npm run test:linux -- <test files>';
+const usage =
+    'Usage: npm run test:linux -- <test files>, or npm run test:linux -- --changed';
 // The first command after a restart also starts the virtual machine.
 const WSL_START_LIMIT_MS = 120_000;
 
@@ -41,6 +44,28 @@ export function namedTests(args, root) {
             throw new Error(`${arg} does not exist.`);
         return path;
     });
+}
+
+/**
+ * The browser tests in `root` that are new or differ from the merge base with
+ * `main`, committed or not.
+ *
+ * @param {string} root
+ */
+export function changedBrowserTests(root) {
+    const list = (/** @type {string[]} */ ...args) =>
+        git(args, root).split('\0').filter(Boolean);
+    const base = git(['merge-base', 'main', 'HEAD'], root).trim();
+    return [
+        ...list('diff', '--name-only', '--no-renames', '-z', base),
+        ...list('ls-files', '-z', '--others', '--exclude-standard'),
+    ]
+        .filter(
+            (path) =>
+                path.endsWith('-browser.app.test.ts') &&
+                existsSync(resolve(root, path)),
+        )
+        .toSorted();
 }
 
 /**
@@ -122,9 +147,13 @@ export function checkWsl(
     );
 }
 
-/** @param {string[]} args */
-function git(...args) {
+/**
+ * @param {string[]} args
+ * @param {string} [cwd]
+ */
+function git(args, cwd) {
     return execFileSync('git', args, {
+        cwd,
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
         windowsHide: true,
@@ -134,7 +163,7 @@ function git(...args) {
 /** The tracked and new files that exist, and which of them are executable. */
 function worktreeFiles() {
     const list = (/** @type {string[]} */ ...options) =>
-        git('ls-files', '-z', ...options)
+        git(['ls-files', '-z', ...options])
             .split('\0')
             .filter(Boolean);
     const files = copiedFiles(
@@ -178,22 +207,23 @@ function runInWsl({ args, input }) {
 }
 
 async function main() {
+    const root = process.cwd();
+    const args = process.argv.slice(2);
+    const changed = args.includes('--changed');
+    if (changed && args.length > 1)
+        throw new Error(`--changed takes no test files.\n${usage}`);
+    const tests = changed ? changedBrowserTests(root) : namedTests(args, root);
+    if (tests.length === 0) {
+        console.log('No browser test differs from main, so none was run.');
+        return;
+    }
     if (process.platform !== 'win32')
         throw new Error(
             'test:linux runs tests in WSL from Windows. Here, use npm run test:files -- <file>, or npm test -- <file> for an app test.',
         );
-    const root = process.cwd();
-    const tests = namedTests(process.argv.slice(2), root);
+    if (changed) console.log(`Changed browser tests:\n${tests.join('\n')}`);
     checkWsl();
-    const release = await takeTurn(['test'], {
-        directory: git(
-            'rev-parse',
-            '--path-format=absolute',
-            '--git-common-dir',
-        ).trim(),
-        worktree: root,
-        print: (line) => console.log(line),
-    });
+    const release = await takeSharedTurn(['test']);
     try {
         process.exitCode = await runInWsl(
             wslArguments({ root, ...worktreeFiles(), tests }),

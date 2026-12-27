@@ -81,8 +81,7 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
   the build would fix cannot differ between tests. Do not copy the app or
   build it in a test. Run one app test with `npm test -- <file>`, which makes the
   build first, and other test files with `npm run test:files -- <file>`, which
-  does not. Two `npm test` runs in one worktree share `.builds/test`, so run
-  only one at a time.
+  does not. Test runs [queue by themselves](implementer.md#check-levels).
 - Test files run several at a time, so a test shares nothing with another file:
   no fixed port, and no fixed file or folder name that a second file uses.
 - A browser test waits for the state it needs, such as a result, a request or a

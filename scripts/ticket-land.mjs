@@ -5,7 +5,8 @@
 // `<name>` on the new branch `<branch>` at the integration branch's new tip.
 // The integration branch of `ticket/NN-MM` is the only `integration/NN-*`;
 // `--into` names it when that is unclear. Everything that can be checked is
-// checked before anything changes, and a step that fails stops the rest. After
+// checked before anything changes, also that the branch has commits, since one
+// without them looks landed although an agent may be at work there. A step that fails stops the rest. After
 // a cleanup that failed, the same command goes on where it stopped.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
     assertWorktreeName,
     cleanWorktree,
+    hasOwnCommits,
     isSameFolder,
     listWorktrees,
     openMainFolder,
@@ -91,9 +93,13 @@ function assertCreatable(git, folder, { name, branch }) {
         throw new Error(`The next branch ${branch} already exists.`);
 }
 
+/** The worktree that has the branch `integration` checked out, if any. */
+const holderOf = (git, integration) =>
+    listWorktrees(git).find((w) => w.branch === integration);
+
 /** Moves `integration` to `branch`, in the worktree that has it, if any. */
 function fastForward(git, integration, branch) {
-    const holder = listWorktrees(git).find((w) => w.branch === integration);
+    const holder = holderOf(git, integration);
     try {
         git(
             holder
@@ -172,6 +178,11 @@ export async function landTicket({
     const integration = findIntegrationBranch(git, branch, into);
     // An earlier run may have stopped after this step.
     const landed = isAncestor(git, branch, integration);
+    if (landed && !hasOwnCommits(git, branch))
+        throw new Error(
+            `Kept ${folder}: Git's log of its branch ${branch} shows no commit made on it, so there is nothing to land and someone may have just started there. ` +
+                `Check the name. To throw the worktree and the branch away: ${cleanCommand} --discard`,
+        );
 
     const dirty = git(['-C', folder, 'status', '--porcelain']).trimEnd();
     if (dirty)
@@ -187,6 +198,25 @@ export async function landTicket({
                 `Merge ${integration} into ${branch} in ${folder}, run the check there and run the command again.`,
         );
     if (next) assertCreatable(git, folderOf(next.name), next);
+    const createCommand =
+        next &&
+        `git worktree add -b ${next.branch} "${folderOf(next.name)}" ${integration}`;
+    // The cleanup would refuse this branch after the fast-forward.
+    if (!landed && !hasOwnCommits(git, branch)) {
+        const holder = holderOf(git, integration);
+        const steps = [
+            holder
+                ? `git -C "${holder.path}" merge --ff-only refs/heads/${branch}`
+                : `git fetch . refs/heads/${branch}:refs/heads/${integration}`,
+            `${cleanCommand} --discard`,
+            createCommand,
+        ].filter(Boolean);
+        throw new Error(
+            `Kept ${folder}: ${integration} lacks commits of its branch ${branch}, but Git's log of the branch shows no commit made on it. ` +
+                'Either the branch was created from one that already had them and someone may have just started there, or its log has expired. ' +
+                `If they are the finished ticket, land it by hand:\n${steps.join('\n')}`,
+        );
+    }
 
     if (landed) log(`${integration} already contains ${branch}`);
     else {
@@ -202,9 +232,6 @@ export async function landTicket({
         folderOf(next.name),
         `refs/heads/${integration}`,
     ];
-    const createCommand =
-        next &&
-        `git worktree add -b ${next.branch} "${folderOf(next.name)}" ${integration}`;
     try {
         await cleanWorktree({ ...cleanOptions, repo, name, git, log });
     } catch (error) {
