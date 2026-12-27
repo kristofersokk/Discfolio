@@ -47,6 +47,7 @@ import {
 import { CatalogSourceMenu, MetadataDialog } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
+import { unlistedEditionNote } from '@/library/edition-presentation';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -993,14 +994,13 @@ export function EditionSelections({
                                             {selected.derivedName}
                                         </p>
                                     )}
-                                    {selected?.releasesUnlisted ? (
-                                        <p className='muted m-0'>
-                                            Its Releases are no longer listed.
+                                    <EditionFormatLine
+                                        formats={selected?.formats ?? []}
+                                    />
+                                    {selected?.releasesUnlisted && (
+                                        <p className='m-0 text-sm text-muted-foreground'>
+                                            {unlistedEditionNote(selected)}
                                         </p>
-                                    ) : (
-                                        <EditionFormatLine
-                                            formats={selected?.formats ?? []}
-                                        />
                                     )}
                                     {cardErrors.map((message) => (
                                         <p

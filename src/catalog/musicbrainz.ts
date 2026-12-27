@@ -136,6 +136,12 @@ export type CatalogReleasePage = {
          * lists no tracks.
          */
         tracklistFingerprint: string[] | null;
+        /**
+         * The Album (Release Group) the Release belongs to; null while
+         * unknown. It can differ from the browsed Album, as when that one was
+         * merged into another.
+         */
+        albumId: string | null;
     })[];
     nextOffset: number | null;
     /**
@@ -761,6 +767,7 @@ export async function browseReleases(
         releases.push({
             ...release,
             tracklistFingerprint: tracklist.tracklistFingerprint,
+            albumId: value['release-group'].id ?? null,
             metadataSources: metadataProvenance(
                 metadataValues,
                 releaseMetadataFields,

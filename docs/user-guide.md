@@ -52,7 +52,10 @@ to edit selections or choose exact Releases without removing the whole scope.
 An Edition's actions also list its associated catalog Releases; Editions
 themselves do not have a MusicBrainz identity. Each Release card names the
 Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep
-their Edition; one that names an exact Release follows that Release.
+their Edition; one that names an exact Release follows that Release. When
+MusicBrainz moves a Release to another Album you have saved, the Release moves
+there, but Copies and wishes that name it stay where you saved them. If nothing
+else is in their Edition, its card says that its Releases are no longer listed.
 
 Catalog Release Formats describe the catalog issuing,
 not personal ownership. The Releases section keeps Format tabs and title,

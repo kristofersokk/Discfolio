@@ -170,6 +170,15 @@ export type CatalogReleaseWithAssociation = CatalogRelease & {
     editionMoved: boolean;
 };
 
+/**
+ * Browses a page of the Album's Releases, stores it and derives the Editions
+ * again. A Release stored under another Album moves here with its cover when
+ * MusicBrainz says that it belongs to this Album. Only that moves it, never a
+ * list that lacks it, and one that belongs elsewhere stays there, so that two
+ * Albums that both list a Release do not take it from each other. Copies and
+ * wishes naming it stay in the old Album, and so does the collector's move of
+ * it, which applies again if the Release comes back.
+ */
 export async function listCatalogReleases(
     albumId: string,
     offset: number,
@@ -216,11 +225,17 @@ export async function listCatalogReleases(
                 );
             const releases = em.getRepository(CatalogReleaseEntity);
             const pageReleases: InferEntity<typeof CatalogReleaseEntity>[] = [];
+            const previousAlbumIds = new Set<string>();
+            let unknownAlbum = false;
             for (const release of page.releases) {
-                let stored = await releases.findOne({
-                    id: release.id,
-                    album: albumId,
-                });
+                let stored = await releases.findOne({ id: release.id });
+                if (stored && stored.album.id !== albumId) {
+                    unknownAlbum ||= release.albumId === null;
+                    if (release.albumId !== albumId) continue;
+                    previousAlbumIds.add(stored.album.id);
+                    stored.album = album;
+                    stored.edition = null;
+                }
                 if (!stored) {
                     if (!release.title.trim()) continue;
                     const metadataValues = mergeMetadataValues(
@@ -343,6 +358,8 @@ export async function listCatalogReleases(
             }
             await em.flush();
             await deriveEditions(em, album);
+            for (const id of previousAlbumIds)
+                await deriveEditions(em, await albums.findOneOrFail({ id }));
             const moved = await movedReleaseIds(em, albumId);
             return {
                 releases: pageReleases.map((release) =>
@@ -351,6 +368,7 @@ export async function listCatalogReleases(
                 nextOffset: page.nextOffset,
                 incomplete:
                     page.incomplete ||
+                    unknownAlbum ||
                     page.releases.some(
                         (release) =>
                             !release.formatsKnown || !release.title.trim(),
@@ -422,11 +440,16 @@ export async function moveRelease(
                 .findOne({ id: releaseId, album: albumId });
             if (!release) throw new LibraryError('Release not found.', 404);
             const moves = em.getRepository(ReleaseMoveEntity);
-            const existing = await moves.findOne({ release: releaseId });
+            const existing = await moves.findOne(
+                { release: releaseId },
+                { populate: ['edition'] },
+            );
             let album = release.album;
-            const undone = editionId === null && existing !== null;
+            // A move made in another Album waits for the Release to return.
+            const undone =
+                editionId === null && existing?.edition.album.id === albumId;
             if (editionId === null) {
-                if (existing) em.remove(existing);
+                if (existing && undone) em.remove(existing);
             } else {
                 const target = await correctionTarget(em, albumId, editionId);
                 album = target.album;
@@ -513,7 +536,8 @@ export async function makeEdition(
 
 /**
  * Deletes a collector-made Edition. Refused while a Release, Copy or wish
- * uses it, and for a derived Edition, which derivation keeps or removes.
+ * uses it, and for a derived Edition, which derivation keeps or removes. A
+ * move into it of a Release that is in another Album now does not count.
  * Derives the Editions again, as a derived name may use the free name.
  */
 export async function deleteEdition(
@@ -537,7 +561,9 @@ export async function deleteEdition(
                 (await em
                     .getRepository(CatalogReleaseEntity)
                     .count({ edition })) ||
-                (await em.getRepository(ReleaseMoveEntity).count({ edition }))
+                (await em
+                    .getRepository(ReleaseMoveEntity)
+                    .count({ edition, release: { album: albumId } }))
             )
                 throw new LibraryError(
                     `${name} has Releases. Move its Releases out first.`,

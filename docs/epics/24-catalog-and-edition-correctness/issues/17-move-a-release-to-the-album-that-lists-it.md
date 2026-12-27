@@ -6,7 +6,7 @@
 
 **Blocked by:** 11
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Discovering or refreshing an Album that lists a Release stored under another Album moves the Release there and finishes, and both Albums derive their Editions again.
 - [ ] A Copy or wish that names the Release stays in its old Album. An Edition kept only by such Copies and wishes shows the note, now also outside the demo.

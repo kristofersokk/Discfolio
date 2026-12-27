@@ -87,7 +87,8 @@ as a specific **Release**.
 A **Copy** or wish that names no **Release**. One for a **Standard edition** or
 an **Unknown edition** means that kind of Edition of its **Album**, so it
 follows the kind to whichever Edition holds it now. A Copy or wish that names
-a **Release** stays with that Release's Edition.
+a **Release** stays with that Release's Edition. When MusicBrainz moves the
+Release to another saved Album, it stays in its old Album and Edition.
 
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never

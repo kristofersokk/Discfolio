@@ -14,15 +14,17 @@ test(
                     .getByRole('region', { name: 'Editions', exact: true })
                     .getByRole('article')
                     .filter({ has: page.getByRole('heading', { name }) });
-            const note = 'Its Releases are no longer listed.';
+            const note =
+                'Kept for your Copy: its Releases are no longer listed.';
             await card('Standard edition').getByText(note).waitFor();
-            // The note takes the place of the Formats line.
             assert.equal(
                 await card('Standard edition').getByText('No Releases').count(),
-                0,
+                1,
             );
             assert.equal(
-                await card('Unknown edition').getByText(note).count(),
+                await card('Unknown edition')
+                    .getByText('no longer listed')
+                    .count(),
                 0,
             );
             assert.equal(
