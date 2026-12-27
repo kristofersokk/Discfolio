@@ -31,7 +31,7 @@
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                       | None       | resolved     |
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                                   | None       | resolved     |
 | [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                       | None       | needs-triage |
-| [12: Half of the PDM-owner files have no Mark link](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)           | None       | needs-triage |
+| [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)              | 10         | claimed      |
 | [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                             | None       | needs-triage |
 | [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)  | None       | needs-triage |
 | [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md) | None       | needs-triage |

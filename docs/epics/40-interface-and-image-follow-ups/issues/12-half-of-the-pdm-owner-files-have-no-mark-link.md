@@ -1,9 +1,18 @@
-# 12: Half of the PDM-owner files have no Mark link
+# 12: Accept PDM-owner by its licence name alone
 
-**Status:** needs-triage
+**Type:** implementation
 
-Commons gives no licence link for `PDM-owner` files, so [40/10](./10-accept-the-pdm-owner-licence-name.md) accepts one only when its file page has the Public Domain Mark among its external links. In a sample of 200 files on 2026-12-27, 93 had it; the other 107 are still refused, such as `File:Walter Flex.jpg` and `File:HMS Ulven.jpg`.
+**What to build:** `acceptedLicense` in `src/catalog/artist-image.ts` accepts the Commons licence name `PDM-owner` without a link, as it does "Public domain", shown as "Public domain" with a link to the Public Domain Mark that the app supplies. The lookup of the file page's external links (`prop=extlinks`) that [40/10](./10-accept-the-pdm-owner-licence-name.md) added for this case goes, with its tests. See the [spec](../spec.md).
 
-To decide: whether the licence name alone is enough, as it is for "Public domain" without a link, with the app supplying the Mark's link.
+**Blocked by:** 10
 
-Found while building [40/10](./10-accept-the-pdm-owner-licence-name.md).
+**Status:** claimed
+
+Commons gives no licence link for `PDM-owner` files, so 40/10 accepted one only when its file page has the Public Domain Mark among its external links. In a sample of 200 files on 2026-12-27, 93 had it; the other 107 were refused, such as `File:Walter Flex.jpg` and `File:HMS Ulven.jpg`.
+
+Decided with the user on 2026-12-27: the licence name `PDM-owner` alone is enough.
+
+- [ ] A `PDM-owner` file with no licence link is accepted, shown as "Public domain" and linked to `https://creativecommons.org/publicdomain/mark/1.0/`, whatever its file page links.
+- [ ] The file page's external links are no longer asked for or read.
+- [ ] Other names that start with "PDM" are still refused.
+- [ ] The Answer says when an Artist image that was refused before is tried again, and 40/10's Answer says that 40/12 replaced its rule.
