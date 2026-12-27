@@ -280,7 +280,8 @@ test(
                                 ' ',
                             ).length,
                     ),
-                    width <= 672 ? 1 : 2,
+                    // At 768 the sidebar leaves the panel too little room.
+                    width <= 768 ? 1 : 2,
                 );
             }
             await page.setViewportSize({ width: 390, height: 844 });
