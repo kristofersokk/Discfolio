@@ -402,6 +402,22 @@ const WRITING_METHODS = new Set([
     'upsert',
     'upsertMany',
 ]);
+// Methods of `orm.schema` that change the database.
+const SCHEMA_METHODS = new Set([
+    'clear',
+    'create',
+    'createDatabase',
+    'createNamespace',
+    'drop',
+    'dropDatabase',
+    'dropNamespace',
+    'dropTableIfExists',
+    'ensureDatabase',
+    'ensureIndexes',
+    'execute',
+    'refresh',
+    'update',
+]);
 const READING_SQL = /^\s*(?:select\s|pragma\s+schema_version\s*$)/i;
 
 function isReadingSql(node) {
@@ -420,21 +436,50 @@ function findVariable(scope, name) {
     return undefined;
 }
 
-// Whether a parameter is the entity manager of a queued write: the one
-// `queueWrite` passes to its callback, or one with the type of it.
-function isQueuedParameter({ name, node: fn }) {
-    const type = name.typeAnnotation?.typeAnnotation;
-    if (
+function hasQueuedType(parameter) {
+    const type = parameter.typeAnnotation?.typeAnnotation;
+    return (
         type?.type === 'TSTypeReference' &&
         type.typeName.name === WRITE_ENTITY_MANAGER
-    )
-        return true;
+    );
+}
+
+function isQueueCallback(fn) {
     const call = fn.parent;
     return (
-        fn.params[0] === name &&
         call?.type === 'CallExpression' &&
         call.callee.name === 'queueWrite' &&
         call.arguments[1] === fn
+    );
+}
+
+// Whether a parameter is the entity manager of a queued write: the one
+// `queueWrite` passes to its callback, or one with the type of it.
+function isQueuedParameter({ name, node: fn }) {
+    return (
+        hasQueuedType(name) || (fn.params[0] === name && isQueueCallback(fn))
+    );
+}
+
+// Whether the code runs inside a queued write: in the callback of
+// `queueWrite`, or in a function that takes the write's entity manager.
+function isInQueuedWrite(node) {
+    for (let current = node.parent; current; current = current.parent)
+        if (
+            isQueueCallback(current) ||
+            (current.params?.some?.(hasQueuedType) ?? false)
+        )
+            return true;
+    return false;
+}
+
+// Whether a call is one such as `orm.migrator.up()` or `orm.schema.update()`.
+function changesSchema(callee) {
+    const owner = memberName(unwrapped(callee.object));
+    return (
+        owner === 'migrator' ||
+        owner === 'seeder' ||
+        (owner === 'schema' && SCHEMA_METHODS.has(memberName(callee)))
     );
 }
 
@@ -465,31 +510,50 @@ const queuedWrites = {
         type: 'problem',
         docs: {
             description:
-                'Forbid a database write that does not use the entity manager of a queued write (`queueWrite` in src/db/write-queue.ts).',
+                'Forbid a database write that does not use the entity manager of a queued write (`queueWrite` in src/db/write-queue.ts), and another entity manager inside one.',
         },
         schema: [],
     },
     create(context) {
+        const refuseDriver = (node) => {
+            if (SQLITE_DRIVER.test(node.source.value))
+                context.report({
+                    node,
+                    message:
+                        'Use MikroORM, and `queueWrite` from `@/db/write-queue` to write, not the SQLite driver.',
+                });
+        };
+        const refuseAssertion = (node) => {
+            if (node.typeAnnotation.typeName?.name === WRITE_ENTITY_MANAGER)
+                context.report({
+                    node,
+                    message:
+                        'Only `queueWrite` makes a WriteEntityManager. Take it as a parameter instead of asserting it.',
+                });
+        };
         return {
-            ImportDeclaration(node) {
-                if (SQLITE_DRIVER.test(node.source.value))
-                    context.report({
-                        node,
-                        message:
-                            'Use MikroORM, and `queueWrite` from `@/db/write-queue` to write, not the SQLite driver.',
-                    });
-            },
-            TSAsExpression(node) {
-                if (node.typeAnnotation.typeName?.name === WRITE_ENTITY_MANAGER)
-                    context.report({
-                        node,
-                        message:
-                            'Only `queueWrite` makes a WriteEntityManager. Take it as a parameter instead of asserting it.',
-                    });
-            },
+            ImportDeclaration: refuseDriver,
+            ImportExpression: refuseDriver,
+            TSAsExpression: refuseAssertion,
+            TSTypeAssertion: refuseAssertion,
             CallExpression(node) {
                 if (node.callee.type !== 'MemberExpression') return;
                 const name = memberName(node.callee);
+                const opens =
+                    name === 'fork' ||
+                    (name === 'init' && node.callee.object.name === 'MikroORM');
+                if (opens && isInQueuedWrite(node))
+                    context.report({
+                        node: node.callee.property,
+                        message:
+                            'Use the entity manager of the queued write. Another one may wait forever for the connection that the write holds.',
+                    });
+                if (changesSchema(node.callee))
+                    context.report({
+                        node: node.callee.property,
+                        message:
+                            'Only the startup migration uses the migrator, the schema generator or a seeder.',
+                    });
                 const writes =
                     WRITING_METHODS.has(name) ||
                     (name === 'execute' && !isReadingSql(node.arguments[0]));

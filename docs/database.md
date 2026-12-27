@@ -28,6 +28,11 @@ failed with "database is locked", some after the server froze for 5 seconds.
 - Write on the entity manager that `queueWrite` passes to its callback. Reads
   that decide what to write belong inside too; other reads stay outside the
   queue.
+- Inside a queued write, read on that entity manager too, and never call a
+  function that opens the database, such as `listEditions`. A read on another
+  one may wait for the connection the write holds, and then no write runs again
+  until a restart. `createDatabaseConfig` throws inside a queued write for this
+  reason, but `orm.em.fork()` on an open connection does not.
 - A write that fails is rolled back, its caller gets the error, and the next
   one runs.
 - Never wait for the network inside a queued write, because every other write
@@ -40,7 +45,7 @@ failed with "database is locked", some after the server froze for 5 seconds.
 - The lint rule `discfolio/queued-writes` refuses writing calls in `src/` on
   anything but these entity managers. It knows MikroORM's writing methods by
   name, and treats raw SQL as a write unless it is a literal that starts with
-  `select`.
+  `select`. Inside a queued write it also refuses `fork()` and `MikroORM.init`.
 
 The startup migration stays outside the queue: it ends before the server
 starts. The demo seed also runs before that or in a process of its own, and

@@ -100,16 +100,43 @@ test(
     },
 );
 
-test('work that a write started may write once that write has ended', async () => {
-    const ended = Promise.withResolvers<void>();
-    let late: Promise<unknown> | undefined;
-    await queueWrite(first, async () => {
-        late = ended.promise.then(() => add(second, 'late'));
-    });
-    ended.resolve();
-    await late;
-    assert.deepEqual(await notes('late'), ['late']);
-});
+test(
+    'work that outlives its write uses its own database connection',
+    { timeout: 3000 },
+    async () => {
+        // A database of its own shows which connection the late work uses.
+        const lateDirectory = join(directory, 'late');
+        const config = createDatabaseConfig(lateDirectory);
+        const setup = await MikroORM.init(config);
+        await setup.em
+            .getConnection()
+            .execute('create table notes (text text)');
+        await setup.close();
+        const ended = Promise.withResolvers<void>();
+        const lateWork = async () => {
+            await ended.promise;
+            const orm = await MikroORM.init(
+                createDatabaseConfig(lateDirectory),
+            );
+            try {
+                await add(orm, 'late');
+                return await orm.em.fork().execute('select text from notes');
+            } finally {
+                await orm.close();
+            }
+        };
+        let late: Promise<unknown> | undefined;
+        const outer = await connect();
+        await queueWrite(outer, async () => {
+            late = lateWork();
+        });
+        await outer.close();
+        ended.resolve();
+        assert.deepEqual(await late, [{ text: 'late' }]);
+        assert.deepEqual(await notes('late'), []);
+        assert.equal(await outer.isConnected(), false);
+    },
+);
 
 test('a second copy of the module shares the queue', async () => {
     const url = `${pathToFileURL(resolve('src/db/write-queue.ts')).href}?copy`;

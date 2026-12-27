@@ -17,6 +17,7 @@ import {
     WishlistSelectionEntity,
 } from './entities.ts';
 import { NumberedMigrationGenerator } from './migration-generator.ts';
+import { refuseInQueuedWrite } from './write-queue.ts';
 
 /**
  * The configuration directory: `DISCFOLIO_CONFIG_DIR`, or `.data` in the
@@ -32,9 +33,11 @@ export function getDatabasePath(
     return join(configDirectory, 'discfolio.sqlite');
 }
 
+/** The options every connection is opened with. Throws in a queued write. */
 export function createDatabaseConfig(
     configDirectory = getConfigDirectory(),
 ): Options {
+    refuseInQueuedWrite();
     mkdirSync(configDirectory, { recursive: true });
 
     return defineConfig({

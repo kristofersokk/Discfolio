@@ -19,6 +19,20 @@ const queue = (globalThis.discfolioWriteQueue ??= {
     current: new AsyncLocalStorage(),
 });
 
+/** Whether the current code runs in a queued write that has not ended. */
+function isInQueuedWrite(): boolean {
+    const write = queue.current.getStore();
+    return write !== undefined && !write.ended;
+}
+
+/** Throws when code in a queued write opens the database (see `queueWrite`). */
+export function refuseInQueuedWrite(): void {
+    if (isInQueuedWrite())
+        throw new Error(
+            'The database was opened inside a queued write, which could wait for itself forever. Use the entity manager of the write.',
+        );
+}
+
 declare const queued: unique symbol;
 
 /**
@@ -38,26 +52,34 @@ export type WriteEntityManager = EntityManager & { readonly [queued]: true };
  * another connection's lock, so that the transaction it waits for cannot end.
  *
  * Every other write waits meanwhile, so read from the network before queueing
- * the write, never inside it. A write queued inside another would wait for
- * itself forever and is refused with an error: pass the outer one's entity
- * manager on instead.
+ * the write, never inside it. Inside it, read on its entity manager too, and
+ * never call a function that opens the database: a read on another one may wait
+ * for the connection that this write holds, and then no write runs again. A
+ * write queued inside another would wait for itself forever. Both throw an
+ * error: pass the outer write's entity manager on instead.
  */
 export async function queueWrite<T>(
     orm: MikroORM,
     write: (em: WriteEntityManager) => Promise<T>,
 ): Promise<T> {
-    const outer = queue.current.getStore();
-    if (outer && !outer.ended)
+    if (isInQueuedWrite())
         throw new Error(
             'A write was queued inside another queued write, which would wait forever. Use the entity manager of the outer write.',
         );
     const current: Write = { ended: false };
     const result = queue.tail.then(() =>
         queue.current.run(current, async () => {
+            // MikroORM makes every `fork()` in a transaction's async context,
+            // of another ORM too, use that transaction's connection. Work
+            // that outlives the write would reopen it, so the write runs
+            // outside that context.
+            const outsideTransaction = AsyncLocalStorage.snapshot();
             try {
                 return await orm.em
-                    .fork()
-                    .transactional((em) => write(em as WriteEntityManager));
+                    .fork({ disableContextResolution: true })
+                    .transactional((em) =>
+                        outsideTransaction(write, em as WriteEntityManager),
+                    );
             } finally {
                 current.ended = true;
             }

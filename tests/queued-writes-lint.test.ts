@@ -90,10 +90,27 @@ const outsideTheQueue = [
     'store(orm.em.fork() as WriteEntityManager);',
     "import Database from 'better-sqlite3'; new Database('a');",
     "import { DatabaseSync } from 'node:sqlite'; new DatabaseSync('a');",
+    "const { default: Database } = await import('better-sqlite3');",
+    'store(<WriteEntityManager>orm.em.fork());',
+    'await orm.migrator.up();',
+    'await orm.schema.update();',
+    'await orm.seeder.seed(A);',
+];
+
+// Reads that would wait for the connection the write holds.
+const besideTheWrite = [
+    'await queueWrite(orm, async (em) => { await orm.em.fork().findOne(A, {}); });',
+    'await queueWrite(orm, async () => { const all = async () => orm.em.fork().find(A, {}); await all(); });',
+    'await queueWrite(orm, async (em) => { const other = await MikroORM.init(config); });',
+    'export async function store(em: WriteEntityManager) { await em.fork().findOne(A, {}); }',
 ];
 
 test('a write outside the queue fails', () => {
     assert.deepEqual(refused(outsideTheQueue), outsideTheQueue);
+});
+
+test('a queued write that reads on another entity manager fails', () => {
+    assert.deepEqual(refused(besideTheWrite), besideTheWrite);
 });
 
 test('queued writes and reads pass', () => {
@@ -105,6 +122,8 @@ test('queued writes and reads pass', () => {
             'await queueWrite(orm, async (em) => { const run = () => em.execute(sql); await run(); });',
             "export async function store(em: WriteEntityManager) { await em.getConnection().execute('delete from copies'); }",
             'await orm.em.fork().findOne(A, {});',
+            'const orm = await MikroORM.init(config); await queueWrite(orm, (em) => em.upsert(A, {}));',
+            'definition.schema.parse(input);',
             "await orm.em.getConnection().execute('select 1');",
             'await em.execute<Row[]>(`select id from editions where ${unused}`, [id]);',
             "await orm.em.getConnection().execute('PRAGMA schema_version');",

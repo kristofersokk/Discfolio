@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
+import { queueWrite } from '@/db/write-queue';
 import { refreshArtwork } from '@/library/artwork';
-import { renameEdition } from '@/library/editions';
+import { listEditions, renameEdition } from '@/library/editions';
 import { refreshSavedAlbum } from '@/library/refresh';
 import { discoverReleasePage } from '@/library/release-discovery';
 import { saveEditionSelections } from '@/library/selections';
@@ -209,3 +210,16 @@ test('another write succeeds while a discovery or refresh waits for the network'
         beforeResponse = async () => {};
     }
 });
+
+test(
+    'a read that opens the database inside a write is refused, and later writes run',
+    { timeout: 3000 },
+    async () => {
+        const { id } = await storedAlbum();
+        await assert.rejects(
+            queueWrite(orm, () => listEditions(id)),
+            /opened inside a queued write/,
+        );
+        await save();
+    },
+);
