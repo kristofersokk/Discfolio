@@ -6,6 +6,6 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test with a Release that repeats a recording names its Edition with the track count its card shows.

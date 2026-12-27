@@ -8,6 +8,7 @@ import {
     ReleaseMoveEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import { usualTrackCount } from './release-groups.ts';
 import { countryName } from './release-region.ts';
 import {
     editionDisplayName,
@@ -27,6 +28,10 @@ type Group = {
     trackCount: number | null;
     releases: Release[];
 };
+/** What a stored Edition is recognized by. */
+type Identity = Pick<Group, 'kind' | 'parts' | 'trackCount'>;
+/** Counts the tracks of the tracklist the Releases share. */
+type TrackCounter = (releases: Release[]) => number;
 
 /**
  * The keywords that name an Edition, most specific first: the first one
@@ -116,6 +121,20 @@ function standardTracklist(tracklists: Release[][]): Release[] | undefined {
                 ),
         )[0]?.releases;
 }
+
+/**
+ * The recordings in the tracklist these Releases share, each counted once.
+ * Editions stored before 24/11 have this count.
+ */
+const recordingCountOf: TrackCounter = (releases) =>
+    releases[0]?.tracklistFingerprint?.length ?? 0;
+
+/**
+ * The tracks of the tracklist these Releases share, as most of their cards
+ * show. A recording that a Release repeats counts each time.
+ */
+const trackCountOf: TrackCounter = (releases) =>
+    usualTrackCount(releases) ?? recordingCountOf(releases);
 
 function tracksLabel(count: number): string {
     return count === 1 ? '1 track' : `${count} tracks`;
@@ -248,6 +267,7 @@ function nameApartFrom(group: Group, taken: ReadonlySet<string>): string {
 function nameTracklists(
     tracklists: Release[][],
     standard: Release[] | undefined,
+    countOf: TrackCounter,
 ): { groups: Group[]; unknown: Release[] } {
     const standardRecordings = new Set(standard?.[0]?.tracklistFingerprint);
     const groups: Group[] = [];
@@ -255,8 +275,8 @@ function nameTracklists(
     for (const releases of tracklists) {
         const recordings = releases[0]!.tracklistFingerprint ?? [];
         const keyword = keywordName(releases);
-        const extra = recordings.length - standardRecordings.size;
-        const group = { trackCount: recordings.length, releases };
+        const trackCount = countOf(releases);
+        const group = { trackCount, releases };
         if (keyword)
             groups.push({
                 ...group,
@@ -265,18 +285,24 @@ function nameTracklists(
             });
         else if (
             standard &&
-            extra > 0 &&
+            recordings.length > standardRecordings.size &&
             [...standardRecordings].every((id) => recordings.includes(id))
-        )
+        ) {
+            const extra = trackCount - countOf(standard);
             groups.push({
                 ...group,
                 kind: 'expanded',
                 parts: {
                     base: 'Expanded edition',
-                    details: [`+${tracksLabel(extra)}`],
+                    // Repeats can give the Standard edition as many tracks.
+                    details: [
+                        extra > 0
+                            ? `+${tracksLabel(extra)}`
+                            : tracksLabel(trackCount),
+                    ],
                 },
             });
-        else unknown.push(...releases);
+        } else unknown.push(...releases);
     }
     disambiguate(groups);
     return { groups, unknown };
@@ -285,9 +311,10 @@ function nameTracklists(
 /**
  * Groups an Album's Releases into Editions by tracklist fingerprint: the
  * Standard edition, named and Expanded editions, and one Unknown edition
- * for every other Release.
+ * for every other Release. `countOf` decides only their track counts and
+ * names, not the groups or their order.
  */
-function groupReleases(releases: Release[]): Group[] {
+function groupReleases(releases: Release[], countOf: TrackCounter): Group[] {
     const tracklists = new Map<string, Release[]>();
     const unknown: Release[] = [];
     for (const release of releases) {
@@ -302,6 +329,7 @@ function groupReleases(releases: Release[]): Group[] {
     const others = nameTracklists(
         [...tracklists.values()].filter((tracklist) => tracklist !== standard),
         standard,
+        countOf,
     );
     unknown.push(...others.unknown);
     return [
@@ -310,7 +338,7 @@ function groupReleases(releases: Release[]): Group[] {
                   {
                       kind: 'standard' as const,
                       parts: { base: standardEditionName, details: [] },
-                      trackCount: standard[0]!.tracklistFingerprint!.length,
+                      trackCount: countOf(standard),
                       releases: standard,
                   },
               ]
@@ -329,6 +357,42 @@ function groupReleases(releases: Release[]): Group[] {
     ];
 }
 
+/** Whether only the details in the names of the two may differ. */
+function isAlike(identity: Identity, edition: Edition): boolean {
+    return (
+        edition.kind === identity.kind &&
+        edition.trackCount === identity.trackCount &&
+        splitName(edition.name).base === identity.parts.base
+    );
+}
+
+/**
+ * How the groups may be stored: with track counts, or with the recording
+ * counts used before 24/11, which an Edition keeps until a group holds it
+ * again. The one that fits more of the Album's stored Editions comes first,
+ * since the old count of one Edition can be the new count of another.
+ */
+function storedIdentities(
+    groups: Group[],
+    releases: Release[],
+    stored: Edition[],
+): Map<Group, Identity>[] {
+    const recorded = groupReleases(releases, recordingCountOf);
+    const byTracks = new Map<Group, Identity>(
+        groups.map((group) => [group, group]),
+    );
+    const byRecordings = new Map<Group, Identity>(
+        groups.map((group, index) => [group, recorded[index]!]),
+    );
+    const fitting = (identities: Map<Group, Identity>) =>
+        stored.filter((edition) =>
+            [...identities.values()].some((item) => isAlike(item, edition)),
+        ).length;
+    return fitting(byRecordings) > fitting(byTracks)
+        ? [byRecordings, byTracks]
+        : [byTracks, byRecordings];
+}
+
 /**
  * Matches each group to the stored Edition it shares the most member
  * Releases with, so the Edition keeps its identity. Moved Releases are not
@@ -337,7 +401,8 @@ function groupReleases(releases: Release[]): Group[] {
  * group takes one of its kind, so an Album never has two of those. An
  * Edition is also found by keyword and track count when only the details in
  * its derived name differ, as when it is told apart from a collector's name,
- * if just one group and one Edition fit. Before
+ * if just one group and one Edition fit. Names and track counts are compared
+ * in both ways of counting (see `storedIdentities`). Before
  * any Release has an Edition, any group otherwise takes the Unknown
  * edition a selection made before discovery. An emptied Edition is never
  * renamed by a group of another kind afterwards, so a Copy or wish keeping
@@ -374,40 +439,44 @@ function matchStoredEditions(
     // Until a Release has an Edition, the only stored derived Edition is
     // the Unknown one a selection made before discovery.
     const beforeDiscovery = releases.every((release) => !release.edition);
-    for (const fits of [
-        (group: Group, edition: Edition) =>
-            edition.kind === group.kind &&
-            edition.name === renderName(group.parts),
-        (group: Group, edition: Edition) =>
-            (group.kind === 'standard' || group.kind === 'unknown') &&
-            edition.kind === group.kind,
-        (_group: Group, edition: Edition) =>
-            beforeDiscovery && edition.kind === 'unknown',
-    ])
-        for (const group of groups) {
-            if (matched.has(group)) continue;
-            const edition = stored.find(
-                (item) => !taken.has(item) && fits(group, item),
+    for (const identities of storedIdentities(groups, releases, stored)) {
+        for (const fits of [
+            ({ kind, parts }: Identity, edition: Edition) =>
+                edition.kind === kind && edition.name === renderName(parts),
+            ({ kind }: Identity, edition: Edition) =>
+                (kind === 'standard' || kind === 'unknown') &&
+                edition.kind === kind,
+            (_identity: Identity, edition: Edition) =>
+                beforeDiscovery && edition.kind === 'unknown',
+        ])
+            for (const group of groups) {
+                if (matched.has(group)) continue;
+                const edition = stored.find(
+                    (item) =>
+                        !taken.has(item) && fits(identities.get(group)!, item),
+                );
+                if (edition) {
+                    matched.set(group, edition);
+                    taken.add(edition);
+                }
+            }
+        const left = stored.filter((edition) => !taken.has(edition));
+        const unmatched = groups.filter((group) => !matched.has(group));
+        for (const group of unmatched) {
+            const [edition, ...others] = left.filter((item) =>
+                isAlike(identities.get(group)!, item),
             );
-            if (edition) {
+            if (
+                edition &&
+                !others.length &&
+                unmatched.filter((item) =>
+                    isAlike(identities.get(item)!, edition),
+                ).length === 1
+            ) {
                 matched.set(group, edition);
                 taken.add(edition);
             }
         }
-    const left = stored.filter((edition) => !taken.has(edition));
-    const unmatched = groups.filter((group) => !matched.has(group));
-    const alike = (group: Group, edition: Edition) =>
-        edition.kind === group.kind &&
-        edition.trackCount === group.trackCount &&
-        splitName(edition.name).base === group.parts.base;
-    for (const group of unmatched) {
-        const [edition, ...others] = left.filter((item) => alike(group, item));
-        if (
-            edition &&
-            !others.length &&
-            unmatched.filter((item) => alike(item, edition)).length === 1
-        )
-            matched.set(group, edition);
     }
     return matched;
 }
@@ -559,7 +628,7 @@ export async function deriveEditions(
             (move) => [move.release.id, move],
         ),
     );
-    const groups = groupReleases(releases);
+    const groups = groupReleases(releases, trackCountOf);
     // Collector-made Editions are corrections: no group takes their
     // identity, and they are kept until the collector deletes them.
     const derived = stored.filter((edition) => edition.kind !== 'collector');

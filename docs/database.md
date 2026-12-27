@@ -17,7 +17,8 @@ tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)
 an `editions` row has an id, its Album, a `kind` (`standard`, `named` for
 a keyword such as Deluxe, `expanded`, `unknown`, or `collector` for one the
 collector made), its derived `name` and
-the `track_count` of its tracklist, and each Release points at its Edition
+the `track_count` of its tracklist (the track total most of its Releases
+show, with repeated recordings counted each time), and each Release points at its Edition
 through a nullable `edition_id`. Release discovery and refresh derive the
 Editions again. Each group keeps the id of the stored Edition it shares the
 most Releases with, so Copies and wishes keep their Edition when MusicBrainz
@@ -27,7 +28,9 @@ Releases, such as the Unknown edition a selection created before discovery. A
 derived Edition that no Release, Copy or wish uses is removed, unless it has a
 rename: then it is kept but hidden, and a group of its kind takes it, with the
 rename, when its Releases come back. Giving its name to another Edition removes
-it. A derived Edition that no
+it. Editions stored before `track_count` counted tracks have the number of
+recordings instead, so derivation looks for a stored Edition by either count.
+A derived Edition that no
 group holds but that is still used is numbered, such as "Standard edition 2",
 when another has its name. A derived name that matches one the collector gave
 another Edition shown on the Album, compared without case, gives way: it gets

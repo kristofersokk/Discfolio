@@ -2497,3 +2497,258 @@ test('an emptied Edition that a Copy keeps is told apart from a collector name',
         ['Standard edition', 'Deluxe edition 2', 'Deluxe edition'],
     );
 });
+
+/** A Release whose last tracks repeat the first of its recordings. */
+function repeatingRelease(
+    id: string,
+    recordings: string[],
+    repeats: number,
+    disambiguation: string | null = null,
+): Json {
+    return {
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...recordings, ...recordings.slice(0, repeats)],
+        }),
+        disambiguation,
+    };
+}
+
+test('an Edition name counts the tracks its Release cards show, repeated recordings included', async (t) => {
+    const bonus = '00000000-0000-4000-8000-0000000000d2';
+    const expanded = '00000000-0000-4000-8000-0000000000d3';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        repeatingRelease(
+            deluxeId,
+            [...standardRecordings(), ...recordingIds(3, 'd500')],
+            2,
+            'Deluxe',
+        ),
+        repeatingRelease(
+            bonus,
+            [...standardRecordings(), ...recordingIds(8, 'd600')],
+            0,
+            'Deluxe',
+        ),
+        repeatingRelease(
+            expanded,
+            [...standardRecordings(), ...recordingIds(1, 'd700')],
+            1,
+        ),
+    ]);
+    const { body } = await catalog.discover();
+    assert.deepEqual(
+        Object.fromEntries(
+            body.releases.map(({ id, trackCount }: Json) => [id, trackCount]),
+        ),
+        { [cd]: 17, [deluxeId]: 22, [bonus]: 25, [expanded]: 19 },
+    );
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition (22 tracks)',
+        [bonus]: 'Deluxe edition (25 tracks)',
+        [expanded]: 'Expanded edition (+2 tracks)',
+    });
+});
+
+test('an Expanded edition without more tracks than the Standard edition is named by all its tracks', async (t) => {
+    const expanded = '00000000-0000-4000-8000-0000000000d3';
+    const catalog = await withCatalog(t, [
+        {
+            ...repeatingRelease(cd, standardRecordings(), 3),
+            date: '2026-03-27',
+        },
+        repeatingRelease(
+            expanded,
+            [...standardRecordings(), ...recordingIds(1, 'd700')],
+            0,
+        ),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition',
+        [expanded]: 'Expanded edition (18 tracks)',
+    });
+});
+
+test('an Edition whose Releases differ in tracks has the count most of them show, the lowest on a tie', async (t) => {
+    const second = '00000000-0000-4000-8000-0000000000d2';
+    const third = '00000000-0000-4000-8000-0000000000d3';
+    const recordings = [...standardRecordings(), ...recordingIds(1, 'd700')];
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        repeatingRelease(deluxeId, recordings, 2),
+        repeatingRelease(second, recordings, 0),
+    ]);
+    await catalog.discover();
+    assert.equal(
+        editionOf(await catalog.editions(), second).name,
+        'Expanded edition (+1 track)',
+    );
+    catalog.state.releases.push(repeatingRelease(third, recordings, 2));
+    await catalog.refresh();
+    assert.equal(
+        editionOf(await catalog.editions(), second).name,
+        'Expanded edition (+3 tracks)',
+    );
+});
+
+/** Stores Editions as before 24/11, which counted recordings, not tracks. */
+async function storeRecordingCounts(
+    editions: { id: string; name: string; count: number }[],
+): Promise<void> {
+    const orm = await MikroORM.init(
+        createDatabaseConfig(process.env.DISCFOLIO_CONFIG_DIR!),
+    );
+    try {
+        for (const { id, name, count } of editions)
+            await orm.em
+                .fork()
+                .execute(
+                    'update editions set name = ?, track_count = ? where id = ?',
+                    [name, count, id],
+                    'run',
+                );
+    } finally {
+        await orm.close();
+    }
+}
+
+for (const first of ['a refresh', 'undoing the move'])
+    test(`Editions stored with recording counts keep their renames, Copies and wishes when ${first} derives them first`, async (t) => {
+        // The first Deluxe tracklist has as many tracks as the second has
+        // recordings, so the old count of one is the new count of the other.
+        const bonus = '00000000-0000-4000-8000-0000000000d2';
+        const expanded = '00000000-0000-4000-8000-0000000000d3';
+        const catalog = await withCatalog(t, [
+            hopeRelease(cd),
+            repeatingRelease(
+                deluxeId,
+                [...standardRecordings(), ...recordingIds(3, 'd500')],
+                2,
+                'Deluxe',
+            ),
+            repeatingRelease(
+                bonus,
+                [...standardRecordings(), ...recordingIds(5, 'd600')],
+                2,
+                'Deluxe',
+            ),
+            repeatingRelease(
+                expanded,
+                [...standardRecordings(), ...recordingIds(1, 'd700')],
+                1,
+            ),
+        ]);
+        await catalog.discover();
+        const derived = await catalog.editions();
+        const ids = Object.fromEntries(
+            [cd, deluxeId, bonus, expanded].map((id) => [
+                id,
+                editionOf(derived, id).id,
+            ]),
+        );
+        await catalog.rename(ids[deluxeId]!, 'Tour edition');
+        await catalog.rename(ids[bonus]!, 'Box set');
+        await catalog.select({
+            list: 'library',
+            selections: [{ editionId: ids[bonus], formats: ['cd'] }],
+        });
+        await catalog.select({
+            list: 'wishlist',
+            selections: [{ editionId: ids[expanded], formats: ['cd'] }],
+        });
+        const moved = [deluxeId, bonus, expanded];
+        for (const id of moved) await catalog.move(id, ids[cd]!);
+        await storeRecordingCounts([
+            {
+                id: ids[deluxeId]!,
+                name: 'Deluxe edition (20 tracks)',
+                count: 20,
+            },
+            { id: ids[bonus]!, name: 'Deluxe edition (22 tracks)', count: 22 },
+            {
+                id: ids[expanded]!,
+                name: 'Expanded edition (+1 track)',
+                count: 18,
+            },
+        ]);
+
+        if (first === 'a refresh') await catalog.refresh();
+        for (const id of moved) await catalog.move(id, null);
+        const editions = await catalog.editions();
+        assert.deepEqual(
+            moved.map((id) => {
+                const {
+                    id: found,
+                    name,
+                    derivedName,
+                } = editionOf(editions, id);
+                return [found, name, derivedName];
+            }),
+            [
+                [ids[deluxeId], 'Tour edition', 'Deluxe edition (22 tracks)'],
+                [ids[bonus], 'Box set', 'Deluxe edition (24 tracks)'],
+                [
+                    ids[expanded],
+                    'Expanded edition (+2 tracks)',
+                    'Expanded edition (+2 tracks)',
+                ],
+            ],
+        );
+        const saved = (await catalog.selections()).editions;
+        assert.equal(
+            saved.find(({ id }: Json) => id === ids[bonus]).libraryCount,
+            1,
+        );
+        assert.deepEqual(
+            saved.find(({ id }: Json) => id === ids[expanded]).wishlistFormats,
+            ['cd'],
+        );
+    });
+
+test('an Edition stored with its recording count is found after the others count tracks', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000000d2';
+    const deluxe = repeatingRelease(
+        deluxeId,
+        [...standardRecordings(), ...recordingIds(3, 'd500')],
+        2,
+        'Deluxe',
+    );
+    // Its Edition has tracks counted, so most of the Album's Editions do.
+    const expanded = repeatingRelease(
+        '00000000-0000-4000-8000-0000000000d3',
+        [...standardRecordings(), ...recordingIds(1, 'd700')],
+        1,
+    );
+    const catalog = await withCatalog(t, [hopeRelease(cd), expanded, deluxe]);
+    await catalog.discover();
+    const edition = editionOf(await catalog.editions(), deluxeId);
+    await catalog.rename(edition.id, 'Tour edition');
+    // The Release has the Standard tracklist for a while.
+    catalog.state.releases = [
+        hopeRelease(cd),
+        expanded,
+        { ...hopeRelease(cd), id: deluxeId },
+    ];
+    await catalog.refresh();
+    await storeRecordingCounts([
+        { id: edition.id, name: 'Deluxe edition', count: 20 },
+    ]);
+    await catalog.refresh();
+    catalog.state.releases = [
+        hopeRelease(cd),
+        expanded,
+        deluxe,
+        repeatingRelease(
+            other,
+            [...standardRecordings(), ...recordingIds(8, 'd600')],
+            0,
+            'Deluxe',
+        ),
+    ];
+    await catalog.refresh();
+    const found = editionOf(await catalog.editions(), deluxeId);
+    assert.deepEqual([found.id, found.name], [edition.id, 'Tour edition']);
+});

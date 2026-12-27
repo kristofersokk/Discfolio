@@ -37,7 +37,9 @@ The **Edition** with the tracklist of the **Album's** earliest official
 **Expanded edition**:
 An **Edition** whose tracklist holds all of the **Standard edition's**
 recordings and more, with no keyword such as Deluxe in its **Releases**;
-named with its number of extra tracks, such as "Expanded edition (+1 track)".
+named with its number of extra tracks, such as "Expanded edition (+1 track)",
+or with all its tracks when the Standard edition repeats recordings and has as
+many.
 
 **Unknown edition**:
 Where an **Album's** **Releases** go when their **Edition** cannot be

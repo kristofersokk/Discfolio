@@ -29,7 +29,7 @@
 | [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | resolved        |
 | [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | resolved        |
 | [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | resolved        |
-| [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | ready-for-agent |
+| [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | claimed         |
 | [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)                       | 03         | needs-triage    |
 | [13: Retry busy MusicBrainz answers longer](./issues/13-retry-busy-musicbrainz-answers-longer.md)                               | 04         | needs-triage    |
 | [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | needs-triage    |
