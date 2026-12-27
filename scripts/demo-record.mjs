@@ -7,7 +7,8 @@ import {
     writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { listProcesses } from './processes.mjs';
+import { lockText, tryLock, unlock } from './lock-file.mjs';
+import { listProcesses, pidAlive } from './processes.mjs';
 
 /**
  * The record is named after the demo's build, `demo` unless
@@ -22,32 +23,46 @@ export function recordPath(root = process.cwd()) {
     return join(root, recordName());
 }
 
-export function readRecord(root = process.cwd()) {
+/**
+ * The text of the record, when it was written, and what it says, if it is
+ * complete. The time is read first: a record replaced in between is then taken
+ * for older than it is, which `removeStaleRecord` notices.
+ */
+function lookAtRecord(root) {
     try {
-        const value = JSON.parse(readFileSync(recordPath(root), 'utf8'));
+        const writtenAt = statSync(recordPath(root)).mtimeMs;
+        const text = readFileSync(recordPath(root), 'utf8');
+        return { text, writtenAt, record: parseRecord(text) };
+    } catch {
+        // Missing, or Windows refuses access while another process removes it.
+        return undefined;
+    }
+}
+
+function parseRecord(text) {
+    try {
+        const value = JSON.parse(text);
         if (Number.isInteger(value?.pid)) return value;
     } catch {
-        // Missing or unreadable record: no demo is recorded.
+        // Damaged, or not fully written yet.
     }
     return undefined;
 }
 
-export function writeRecord(record, root = process.cwd()) {
+/** The recorded demo, or undefined if the record is missing or unreadable. */
+export function readRecord(root = process.cwd()) {
+    return lookAtRecord(root)?.record;
+}
+
+export function writeRecord(record, root = process.cwd(), { flag = 'w' } = {}) {
     mkdirSync(join(root, '.scratch'), { recursive: true });
-    writeFileSync(recordPath(root), `${JSON.stringify(record, null, 2)}\n`);
+    writeFileSync(recordPath(root), `${JSON.stringify(record, null, 2)}\n`, {
+        flag,
+    });
 }
 
 export function removeRecord(root = process.cwd()) {
     rmSync(recordPath(root), { force: true });
-}
-
-export function pidAlive(pid) {
-    try {
-        process.kill(pid, 0);
-        return true;
-    } catch (error) {
-        return error?.code === 'EPERM';
-    }
 }
 
 // The file times and process times compared below differ by up to a second on
@@ -55,7 +70,7 @@ export function pidAlive(pid) {
 const clockToleranceMs = 1000;
 
 /**
- * Whether the process that wrote the record in `root` still runs: "gone",
+ * Whether the process that wrote the record still runs: "gone",
  * "running", or "reused" when its id now belongs to another process. It does
  * not ask the demo's URL, which a demo under load answers too late.
  *
@@ -65,12 +80,11 @@ const clockToleranceMs = 1000;
  * started after.
  *
  * @param {{ pid: number }} record
- * @param {string} root
+ * @param {number} writtenAt when the record was written
  * @param {import('./processes.mjs').Process[] | undefined} processes
  */
-function demoState(record, root, processes) {
+function demoState(record, writtenAt, processes) {
     if (!pidAlive(record.pid)) return 'gone';
-    const writtenAt = statSync(recordPath(root)).mtimeMs;
     const found = (processes ?? listProcesses()).find(
         ({ pid }) => pid === record.pid,
     );
@@ -83,19 +97,88 @@ function demoState(record, root, processes) {
     return isDemo ? 'running' : 'reused';
 }
 
+// Windows refuses access for a moment while another process handles a file.
+function isRefusal(error) {
+    return ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code);
+}
+
+/**
+ * Removes a record found to be stale, with a message, unless it has changed
+ * since `seen`: another demo may have replaced it with its own. The lock keeps
+ * two demos from doing this at once, where one could remove the new record of
+ * the other. When it cannot be removed right now, it is left.
+ */
+function removeStaleRecord(seen, root) {
+    const lock = `${recordPath(root)}.takeover`;
+    const text = lockText({});
+    try {
+        if (!tryLock(lock, text).taken) return;
+        const now = lookAtRecord(root);
+        if (now?.text !== seen.text || now.writtenAt !== seen.writtenAt) return;
+        removeRecord(root);
+    } catch (error) {
+        if (!isRefusal(error)) throw error;
+        return;
+    } finally {
+        unlock(lock, text);
+    }
+    console.log(
+        seen.record
+            ? `Removed a stale demo record (process ${seen.record.pid} is no longer its demo).`
+            : 'Removed a stale demo record that could not be read.',
+    );
+}
+
 /**
  * The recorded demo, if it is running. A stale record is removed, with a
  * message, and nothing is killed.
  */
 export async function runningDemo(root = process.cwd()) {
-    const record = readRecord(root);
-    if (!record) return undefined;
-    if (demoState(record, root) === 'running') return record;
-    removeRecord(root);
-    console.log(
-        `Removed a stale demo record (process ${record.pid} is no longer its demo).`,
-    );
+    const seen = lookAtRecord(root);
+    if (!seen?.record) return undefined;
+    if (demoState(seen.record, seen.writtenAt) === 'running')
+        return seen.record;
+    removeStaleRecord(seen, root);
     return undefined;
+}
+
+// A demo writes its record at once, so one that stays incomplete was damaged.
+const incompleteForMs = 10_000;
+const claimForMs = 30_000;
+
+/**
+ * Records a demo that is starting. Returns undefined when `record` is written,
+ * and otherwise the demo that is running or starting already, without a `pid`
+ * while its record is not fully written. Of demos that start together only one
+ * gets the record, because creating it fails when there is one. A stale record
+ * is removed first.
+ *
+ * @param {{ status?: string, pid: number, startedAt?: number }} record
+ * @param {string} [root]
+ * @returns {Promise<{ status?: string, pid?: number, url?: string } | undefined>}
+ */
+export async function claimRecord(record, root = process.cwd()) {
+    const deadline = Date.now() + claimForMs;
+    while (true) {
+        try {
+            writeRecord(record, root, { flag: 'wx' });
+            return undefined;
+        } catch (error) {
+            if (error?.code !== 'EEXIST' && !isRefusal(error)) throw error;
+            // Refused for this long, it is a real problem.
+            if (Date.now() > deadline) throw error;
+        }
+        const seen = lookAtRecord(root);
+        if (seen) {
+            if (seen.record) {
+                if (demoState(seen.record, seen.writtenAt) === 'running')
+                    return seen.record;
+            } else if (Date.now() - seen.writtenAt < incompleteForMs)
+                return { status: 'starting' };
+            removeStaleRecord(seen, root);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
 }
 
 /**
@@ -108,12 +191,13 @@ export async function runningDemo(root = process.cwd()) {
  *   `processes` is the process list, if the caller has read it already.
  */
 export async function stopDemo(root = process.cwd(), { processes } = {}) {
-    const record = readRecord(root);
-    if (!record) {
+    const seen = lookAtRecord(root);
+    if (!seen?.record) {
         console.log(`No demo is recorded in ${recordName()}; nothing to stop.`);
         return true;
     }
-    const state = demoState(record, root, processes);
+    const { record, writtenAt } = seen;
+    const state = demoState(record, writtenAt, processes);
     if (state === 'gone') {
         removeRecord(root);
         console.log(

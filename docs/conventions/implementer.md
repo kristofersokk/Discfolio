@@ -25,8 +25,8 @@ the last ticket is resolved.
    command and edit. The main folder and its branch stay as they are.
 2. **Install and claim.** Run `npm ci --silent`, then
    `npm run status -- NN/MM claimed`.
-3. **Build test-first** with the `mattpocock-skills:tdd` skill. This step is
-   done when every acceptance criterion is met and every new or changed
+3. **Build test-first**; the `mattpocock-skills:tdd` skill can help. This step
+   is done when every acceptance criterion is met and every new or changed
    behavior has a test that you saw fail for the expected reason. Run only the
    test files being changed, with the quick check.
 4. **Record what is out of scope.** An issue, recommendation or technical debt
@@ -40,8 +40,8 @@ the last ticket is resolved.
    in the foreground with a 10-minute timeout, because a subagent that waits
    for a background check stops. Run it as a command of its own, not chained to
    the merge or a commit, whose hook prints `checks passed` too. Fix every
-   failure, including one that was there before you. If the check is still
-   queued at the timeout, see [Check levels](#check-levels).
+   failure, including one that was there before you. If it is moved
+   to the background, see [Check levels](#check-levels).
 7. **Resolve.** Tick the acceptance criteria that are met and append an
    `## Answer` to the ticket. For a code ticket, the Answer names the tests
    seen failing in step 3 and their failure in a line or two; docs-only
@@ -56,6 +56,8 @@ the last ticket is resolved.
    merges your branch into the integration branch and removes the worktree.
 9. **Report briefly**: the commits, the result of the check, decisions the
    ticket did not settle, the issues you recorded, and what you did not verify.
+   The report of a review fix also names the tests seen failing in step 3 and
+   their failure, with the exemptions of step 7.
 
 ## Check levels
 
@@ -74,13 +76,25 @@ The full level includes the quick one.
 - Commits and merges run the quick level: Git hooks (`.githooks/pre-commit`,
   and `.githooks/pre-merge-commit` for a merge without conflicts) run
   `npm run check:quick` on the whole working tree, not only the staged files,
-  and refuse the commit when it fails, or when dependencies are not installed.
+  and refuse the commit when it fails, or when the installed dependencies are
+  missing or do not match `package-lock.json`; then run `npm ci`.
   Rebases, cherry-picks and fast-forwards do not run it. `npm ci` sets the
   hooks up through `core.hooksPath`, which every worktree shares; a checkout
   without the folder has no hooks. Do not skip them with `--no-verify`.
+- A third hook, `.githooks/commit-msg`, refuses a commit that changes
+  `docs/epics/NN-*/` unless its subject starts with `NN: `, `NN/MM: `, or a list
+  of epics and ranges such as `28, 30: ` or `21-22, 24: `; the number of one
+  changed epic is enough. It does not check merge commits, and
+  reads the subject inside Git's own `fixup!` and `Revert "…"`.
 - A refused merge stays in progress: fix the problem, `git add` the fix and run
   `git commit` to finish it, or `git merge --abort` to drop it.
 - App tests are defined in [Testing](code.md#testing).
+- Code or tests that behave differently on Linux, such as with paths, processes,
+  signals or file modes, also run there before the ticket's full check:
+  `npm run test:linux -- <test files>`, described in
+  [Tests on Linux from Windows](../development.md#tests-on-linux-from-windows).
+  It waits for a full check and a full check waits for it, so run it in the
+  foreground with a 10-minute timeout too, and not beside a plain `npm test`.
 - Implementers run the full check as [step 6](#building-a-ticket) says; other
   sessions may run it either way [Always](always.md) allows.
 - Only one run that includes the `test` check goes at a time on the machine,
@@ -92,17 +106,17 @@ The full level includes the quick one.
   which happens when the system reuses a dead check's id. The quick level and
   named checks without `test` do not wait. A plain `npm test` does not queue
   either, so do not run one beside a full check.
-- An implementer's check that is still queued at the timeout of
-  [step 6](#building-a-ticket) is not cut off but moved to the background,
-  where it goes on waiting; if its subagent ends the turn, the coordinator gets
-  an empty report. Start no second one and do not end your turn: wait in the
-  foreground until its output file says `checks passed` or `checks failed`,
-  repeating, with the same 10-minute timeout, a loop that ends before it, such
-  as
-  `for i in $(seq 57); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
-  and reading the file after each in case the run broke off. A `checks passed`
-  from a commit or merge hook is not this run's result. If you give up on it,
-  stop it as the next bullet says.
+- A subagent's foreground command is moved to the background after about 180
+  seconds, queued or running, whatever its timeout. If it is the check of
+  [step 6](#building-a-ticket) or `test:linux`, start no second one and do not
+  end your turn, or the coordinator gets an empty report. Repeat a foreground
+  loop such as
+  `for i in $(seq 16); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
+  reading the file after each in case the run broke off, until it has the result.
+  `test:linux` never prints `checks passed`: wait for its closing `ℹ fail` count
+  (`grep -q '^ℹ fail '`) or its completion notice. A `checks passed` from a
+  Git hook is not this run's result. If you give up, stop it as the
+  next bullet says.
 - Stop a check of yours with its whole process tree. Killed alone, it frees the
   queue while its tests run on, and the next run's tests then overlap with
   them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the

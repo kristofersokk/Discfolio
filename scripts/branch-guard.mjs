@@ -63,26 +63,70 @@ const locationCommands = new Set([
     'push-location',
 ]);
 
+/** Those that also save the current folder for `popd` or `Pop-Location`. */
+const pushCommands = new Set(['pushd', 'push-location']);
+const popCommands = new Set(['popd', 'pop-location']);
+
 /** The folder a location command moves to, or undefined if it is unclear. */
 function locationTarget(words) {
-    if (!locationCommands.has(words[0].toLowerCase())) return undefined;
     for (let i = 1; i < words.length; i++) {
         const word = words[i];
         if (/^-(path|literalpath)$/i.test(word)) return words[i + 1];
         // cmd's `cd /d <folder>`; on its own, `/d` is a drive in Git Bash.
         if (/^\/d$/i.test(word) && i + 1 < words.length) continue;
-        if (!word.startsWith('-')) return word;
+        if (word === '-' || !word.startsWith('-')) return word;
     }
     return undefined;
 }
 
-const optionsWithValue = new Set([
-    '-C',
-    '-c',
-    '--git-dir',
-    '--work-tree',
-    '--namespace',
-]);
+/**
+ * Where a shell is: its folder, the folders it was in before, and the ones
+ * saved by `pushd`, both with the latest last.
+ * @typedef {{ dir: string, earlier: string[], saved: string[] }} Place
+ */
+
+/**
+ * The place after the location command in `words`, or undefined if they are
+ * another command or it is unclear where they go.
+ * @param {string[]} words
+ * @param {Place} place
+ * @param {string} shell
+ * @returns {Place | undefined}
+ */
+function nextPlace(words, { dir, earlier, saved }, shell) {
+    const name = words[0].toLowerCase();
+    const moved = (to, stack = saved) => ({
+        dir: to,
+        earlier: [...earlier, dir],
+        saved: stack,
+    });
+    if (popCommands.has(name))
+        return saved.length
+            ? moved(saved.at(-1), saved.slice(0, -1))
+            : undefined;
+    if (!locationCommands.has(name)) return undefined;
+    const target = locationTarget(words);
+    const pushes = pushCommands.has(name);
+    if (target === '-' && !pushes) {
+        if (!earlier.length) return undefined;
+        const back = earlier.at(-1);
+        // PowerShell goes one step further back each time; Bash goes to and fro.
+        return shell === 'PowerShell'
+            ? { dir: back, earlier: earlier.slice(0, -1), saved }
+            : moved(back);
+    }
+    if (target)
+        return moved(resolveDir(dir, target), pushes ? [...saved, dir] : saved);
+    if (!pushes) return undefined;
+    // On its own, PowerShell's saves the folder and Bash's swaps the last two.
+    if (shell === 'PowerShell') return { dir, earlier, saved: [...saved, dir] };
+    return saved.length
+        ? moved(saved.at(-1), [...saved.slice(0, -1), dir])
+        : undefined;
+}
+
+/** Options of `git` itself with a value, besides those the guard follows. */
+const optionsWithValue = new Set(['-c', '--work-tree', '--namespace']);
 
 /** True when `arg` names a file or folder in `dir` and not a commit. */
 export function isPath(dir, arg) {
@@ -99,31 +143,33 @@ export function isPath(dir, arg) {
     }
 }
 
-/** `git checkout` options that create, switch or detach a branch. */
-const branchOptions = new Set([
-    '-b',
-    '-B',
-    '--orphan',
-    '--detach',
-    '-t',
-    '--track',
-]);
+/**
+ * `git checkout` options that create, switch or detach a branch. The short ones
+ * may follow others in one word and have their value joined on, as in `-qbfoo`.
+ */
+const branchOption = /^(?:-[qflm]*[bBdt].*|--orphan|--detach|--track)$/;
 
 /**
  * Whether git `args` (after the subcommand) run in `dir` change the branch.
- * A checkout restores files when it has `--`, `-p`, `.`, a commit followed by
- * paths, or one argument that is a path on disk; otherwise it switches.
+ * A checkout restores files when it has a `--` with a path after it, `-p`,
+ * `.`, a commit followed by paths, or one argument that is a path on disk;
+ * otherwise it switches. With `-h`, git only prints help.
  */
 function changesBranch(sub, args, dir, pathTest) {
+    if (sub !== 'switch' && sub !== 'checkout') return false;
+    const dashes = args.indexOf('--');
+    const before = dashes < 0 ? args : args.slice(0, dashes);
+    if (before.some((arg) => arg === '-h' || arg === '--help')) return false;
     if (sub === 'switch') return true;
-    if (sub !== 'checkout') return false;
-    if (args.includes('--')) return false;
-    if (args.some((arg) => branchOptions.has(arg))) return true;
-    if (args.some((arg) => arg === '-p' || arg === '--patch')) return false;
-    if (args.some((arg) => arg.startsWith('--pathspec-from-file')))
+    if (dashes >= 0 && dashes < args.length - 1) return false;
+    if (before.some((arg) => branchOption.test(arg))) return true;
+    if (before.some((arg) => arg === '-p' || arg === '--patch')) return false;
+    if (before.some((arg) => arg.startsWith('--pathspec-from-file')))
         return false;
-    const names = args.filter((arg) => !arg.startsWith('-') || arg === '-');
+    const names = before.filter((arg) => !arg.startsWith('-') || arg === '-');
     if (names.length !== 1) return false;
+    // What stands before a `--` is never a path.
+    if (dashes >= 0) return true;
     const [name] = names;
     return !(name === '.' || pathTest(dir, name));
 }
@@ -140,10 +186,15 @@ export function checkCommand(
     pathTest = isPath,
     tool = 'Bash',
 ) {
-    // The folder of each subshell that changed it; others use their parent's.
-    const dirs = new Map();
-    const dirOf = (scope) =>
-        scope ? (dirs.get(scope) ?? dirOf(scope.parent)) : cwd;
+    // The place of each subshell that changed it; others use their parent's.
+    const places = new Map();
+    const placeOf = (scope) =>
+        scope
+            ? (places.get(scope) ?? placeOf(scope.parent))
+            : { dir: cwd, earlier: [], saved: [] };
+    /** Starts `scope` in `dir`, with the history of the scope around it. */
+    const startIn = (scope, dir) =>
+        places.set(scope, { ...placeOf(scope.parent), dir });
     /**
      * Whether a command of `text`, run in the scope `outer` and with the
      * `GIT_DIR` `outerGitDir`, is blocked.
@@ -158,37 +209,46 @@ export function checkCommand(
             let scope = found.scope;
             if (folders.length) {
                 // The folder of `env -C` is for this command only.
-                const dir = folders.reduce(resolveDir, dirOf(scope));
+                const dir = folders.reduce(resolveDir, placeOf(scope).dir);
                 scope = { parent: scope };
-                dirs.set(scope, dir);
+                startIn(scope, dir);
             }
             const gitDir = variables.get('GIT_DIR') ?? outerGitDir;
             const nested = nestedCommand(words);
             if (nested) {
                 const inner = nested.sameShell ? scope : { parent: scope };
                 if (nested.folder)
-                    dirs.set(inner, resolveDir(dirOf(scope), nested.folder));
+                    startIn(
+                        inner,
+                        resolveDir(placeOf(scope).dir, nested.folder),
+                    );
                 if (blocks(nested.text, nested.tool, inner, gitDir))
                     return true;
                 continue;
             }
-            const dir = dirOf(scope);
-            const location = locationTarget(words);
-            if (location) {
-                dirs.set(scope, resolveDir(dir, location));
+            const place = placeOf(scope);
+            const next = nextPlace(words, place, shell);
+            if (next) {
+                places.set(scope, next);
                 continue;
             }
             if (programName(words[0]) !== 'git') continue;
-            let target = dir;
+            let target = place.dir;
+            // The option wins over the variable.
+            let repository = gitDir;
             let i = 1;
             for (; i < words.length && words[i].startsWith('-'); i++) {
                 if (words[i] === '-C')
                     target = resolveDir(target, words[++i] ?? '.');
+                else if (words[i] === '--git-dir') repository = words[++i];
+                else if (words[i].startsWith('--git-dir='))
+                    repository = words[i].slice('--git-dir='.length);
                 else if (optionsWithValue.has(words[i])) i++;
             }
             if (
                 changesBranch(words[i], words.slice(i + 1), target, pathTest) &&
-                (main(target) || (gitDir && main(resolveDir(target, gitDir))))
+                (main(target) ||
+                    (repository && main(resolveDir(target, repository))))
             )
                 return true;
         }

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium, type Route } from 'playwright';
+import { chromium, type Page, type Route } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
@@ -39,6 +39,11 @@ const group = (
     'artist-credit': [{ artist: { id: artistId, name: 'Thom Yorke' } }],
     ...extra,
 });
+async function openArtistMenu(page: Page, name: string) {
+    await page
+        .getByRole('button', { name: `Artist actions for ${name}` })
+        .click();
+}
 const pages = [
     [
         group(1, 'Later', '2005'),
@@ -687,7 +692,7 @@ test(
                     () => page.getByLabel('Artist or album').fill('debounce'),
                 );
                 assert.ok(debounced >= 950, `searched after ${debounced} ms`);
-                await page.getByText('No artists found.').waitFor();
+                await page.getByText('No artists found').waitFor();
                 await page.getByLabel('Artist or album').fill('fault');
                 await page.getByLabel('Artist or album').press('Enter');
                 await page
@@ -696,7 +701,7 @@ test(
                 await page
                     .getByRole('button', { name: 'Retry artist search' })
                     .click();
-                await page.getByText('No artists found.').waitFor();
+                await page.getByText('No artists found').waitFor();
                 await page.getByLabel('Artist or album').fill('stale');
                 await page.getByLabel('Artist or album').press('Enter');
                 await staleSearch.promise;
@@ -871,8 +876,9 @@ test(
                         await route.continue();
                     },
                 );
+                await openArtistMenu(page, 'Thom Yorke');
                 await page
-                    .getByRole('button', { name: 'Refresh discography' })
+                    .getByRole('menuitem', { name: 'Refresh discography' })
                     .click();
                 await albums
                     .getByRole('listitem')
@@ -1672,6 +1678,132 @@ test(
                             .count(),
                         0,
                     );
+
+                    // The menu refreshes the discography, showing its
+                    // progress on the page and a Spinner in its item.
+                    const refreshItem = loading.getByRole('menuitem', {
+                        name: 'Refresh discography',
+                    });
+                    const startRefresh = async () => {
+                        await openArtistMenu(loading, 'Loading artist');
+                        await refreshItem.click();
+                        await refreshItem.waitFor({ state: 'hidden' });
+                        await pages.held();
+                    };
+                    assert.equal(
+                        await loading
+                            .getByRole('button', {
+                                name: 'Refresh discography',
+                            })
+                            .count(),
+                        0,
+                    );
+                    await startRefresh();
+                    assert.equal(
+                        await visuallyHidden('Refreshing discography...'),
+                        false,
+                    );
+                    await card(97).waitFor();
+                    await openArtistMenu(loading, 'Loading artist');
+                    assert.equal(
+                        await refreshItem.getAttribute('aria-disabled'),
+                        'true',
+                    );
+                    await refreshItem
+                        .locator('[data-slot="spinner"]')
+                        .waitFor();
+                    await loading.keyboard.press('Escape');
+                    await refreshItem.waitFor({ state: 'hidden' });
+                    pages.releaseNext();
+                    await loading
+                        .getByText(
+                            'Refreshing discography: 1 of 2 catalog entries loaded...',
+                        )
+                        .waitFor();
+                    await pages.held();
+                    pages.releaseAll();
+                    await loading.getByText('Discography refreshed.').waitFor();
+                    await loading.getByText('Discography complete.').waitFor();
+                    assert.equal(await discography.locator('li').count(), 2);
+
+                    // A failed refresh keeps the Albums and the error beside
+                    // them, and the menu can start it again.
+                    failNextPage = true;
+                    await startRefresh();
+                    pages.releaseAll();
+                    await loading
+                        .getByText('Discography refresh failed.')
+                        .waitFor();
+                    await loading
+                        .getByRole('alert')
+                        .getByText('Catalog unavailable. Please retry.')
+                        .waitFor();
+                    assert.equal(
+                        await loading
+                            .getByText(/^Refreshing discography/u)
+                            .count(),
+                        0,
+                    );
+                    const failedStatus =
+                        'Discography incomplete. The last request failed.';
+                    assert.equal(
+                        await loading
+                            .getByRole('status')
+                            .filter({ hasText: failedStatus })
+                            .textContent(),
+                        failedStatus,
+                    );
+                    await card(96).waitFor();
+                    await card(97).waitFor();
+
+                    // Retry goes on with the refresh, and reports like it.
+                    const dismiss = loading.getByRole('button', {
+                        name: 'Dismiss notification',
+                    });
+                    while ((await dismiss.count()) > 0)
+                        await dismiss.first().click();
+                    await loading
+                        .getByRole('button', { name: 'Retry', exact: true })
+                        .click();
+                    await pages.held();
+                    await loading
+                        .getByText('Refreshing discography...', {
+                            exact: true,
+                        })
+                        .waitFor({ timeout: 5000 });
+                    pages.releaseNext();
+                    await loading
+                        .getByText(
+                            'Refreshing discography: 1 of 2 catalog entries loaded...',
+                        )
+                        .waitFor();
+                    await pages.held();
+                    pages.releaseAll();
+                    await loading.getByText('Discography refreshed.').waitFor();
+                    await loading.getByText('Discography complete.').waitFor();
+
+                    failNextPage = true;
+                    await startRefresh();
+                    pages.releaseAll();
+                    await loading
+                        .getByText('Catalog unavailable. Please retry.')
+                        .waitFor();
+                    await startRefresh();
+                    assert.equal(
+                        await loading
+                            .getByText('Catalog unavailable. Please retry.')
+                            .count(),
+                        0,
+                    );
+                    pages.releaseNext();
+                    await loading
+                        .getByText(
+                            'Refreshing discography: 1 of 2 catalog entries loaded...',
+                        )
+                        .waitFor();
+                    await pages.held();
+                    pages.releaseAll();
+                    await loading.getByText('Discography complete.').waitFor();
                 } finally {
                     await loading.close();
                 }

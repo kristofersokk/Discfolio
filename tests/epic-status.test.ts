@@ -83,26 +83,26 @@ function fixture(
     return root;
 }
 
-function withFixture(
+async function withFixture(
     overrides: Parameters<typeof fixture>[0],
-    body: (root: string) => void,
+    body: (root: string) => void | Promise<void>,
 ) {
     const root = fixture(overrides);
     try {
-        body(root);
+        await body(root);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 }
 
-test('matching statuses pass', () => {
-    withFixture({ epic: 'claimed' }, (root) => {
+test('matching statuses pass', async () => {
+    await withFixture({ epic: 'claimed' }, (root) => {
         assert.deepEqual(findMismatches(root), []);
     });
 });
 
-test('a ticket that differs from its epic map is named with both files', () => {
-    withFixture({ ticket: 'resolved' }, (root) => {
+test('a ticket that differs from its epic map is named with both files', async () => {
+    await withFixture({ ticket: 'resolved' }, (root) => {
         const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /01-now\.md says resolved/);
@@ -110,8 +110,8 @@ test('a ticket that differs from its epic map is named with both files', () => {
     });
 });
 
-test('an epic that differs from the main map is named with both files', () => {
-    withFixture({ epic: 'resolved' }, (root) => {
+test('an epic that differs from the main map is named with both files', async () => {
+    await withFixture({ epic: 'resolved' }, (root) => {
         const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /01-first\/spec\.md says claimed/);
@@ -119,8 +119,8 @@ test('an epic that differs from the main map is named with both files', () => {
     });
 });
 
-test('an open follow-up that differs from its issue is reported', () => {
-    withFixture({ followUp: 'wontfix' }, (root) => {
+test('an open follow-up that differs from its issue is reported', async () => {
+    await withFixture({ followUp: 'wontfix' }, (root) => {
         const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
         assert.match(message, /02-later\.md says needs-triage/);
@@ -128,9 +128,9 @@ test('an open follow-up that differs from its issue is reported', () => {
     });
 });
 
-test('setting a ticket status updates the issue, the epic map and the follow-up row', () => {
-    withFixture({}, (root) => {
-        const changed = setStatus(root, '01/02', 'ready-for-agent');
+test('setting a ticket status updates the issue, the epic map and the follow-up row', async () => {
+    await withFixture({}, async (root) => {
+        const changed = await setStatus(root, '01/02', 'ready-for-agent');
         assert.equal(changed.length, 3);
         assert.match(
             read(root, '01-first/issues/02-later.md'),
@@ -146,9 +146,9 @@ test('setting a ticket status updates the issue, the epic map and the follow-up 
     });
 });
 
-test('a longer status widens the column so the table stays aligned', () => {
-    withFixture({}, (root) => {
-        setStatus(root, '01', 'ready-for-agent');
+test('a longer status widens the column so the table stays aligned', async () => {
+    await withFixture({}, async (root) => {
+        await setStatus(root, '01', 'ready-for-agent');
         const table = read(root, 'map.md')
             .split('\n')
             .filter(
@@ -163,20 +163,20 @@ test('a longer status widens the column so the table stays aligned', () => {
     });
 });
 
-test('setting an epic status updates the spec and the main map', () => {
-    withFixture({}, (root) => {
-        setStatus(root, '01/01', 'resolved');
-        setStatus(root, '01', 'resolved');
+test('setting an epic status updates the spec and the main map', async () => {
+    await withFixture({}, async (root) => {
+        await setStatus(root, '01/01', 'resolved');
+        await setStatus(root, '01', 'resolved');
         assert.match(read(root, '01-first/spec.md'), /^Status: resolved$/m);
         assert.match(read(root, 'map.md'), /\| resolved\s+\|\n\n## Open/);
         assert.deepEqual(findMismatches(root), []);
     });
 });
 
-test('an unknown status is refused and nothing changes', () => {
-    withFixture({}, (root) => {
-        assert.throws(
-            () => setStatus(root, '01/01', 'done'),
+test('an unknown status is refused and nothing changes', async () => {
+    await withFixture({}, async (root) => {
+        await assert.rejects(
+            setStatus(root, '01/01', 'done'),
             /Unknown status "done"/,
         );
         assert.deepEqual(findMismatches(root), []);
@@ -187,20 +187,20 @@ test('an unknown status is refused and nothing changes', () => {
     });
 });
 
-test('an unknown ticket or epic is refused', () => {
-    withFixture({}, (root) => {
-        assert.throws(
-            () => setStatus(root, '01/09', 'resolved'),
+test('an unknown ticket or epic is refused', async () => {
+    await withFixture({}, async (root) => {
+        await assert.rejects(
+            setStatus(root, '01/09', 'resolved'),
             /No ticket 01\/09/,
         );
-        assert.throws(() => setStatus(root, '09', 'resolved'), /No epic 09/);
-        assert.throws(() => setStatus(root, 'abc', 'resolved'), /Expected NN/);
+        await assert.rejects(setStatus(root, '09', 'resolved'), /No epic 09/);
+        await assert.rejects(setStatus(root, 'abc', 'resolved'), /Expected NN/);
     });
 });
 
-test('resolving a ticket removes its open follow-up row', () => {
-    withFixture({}, (root) => {
-        setStatus(root, '01/02', 'resolved');
+test('resolving a ticket removes its open follow-up row', async () => {
+    await withFixture({}, async (root) => {
+        await setStatus(root, '01/02', 'resolved');
         const main = read(root, 'map.md');
         assert.doesNotMatch(main, /02-later\.md/);
         assert.match(main, /\| Issue /);
@@ -216,12 +216,66 @@ test('resolving a ticket removes its open follow-up row', () => {
     });
 });
 
-test('a missing map row is reported as a warning', () => {
-    withFixture({}, (root) => {
+// Two follow-ups, of which 01/02 is the widest row.
+const wideFollowUps = `# Epic map
+
+| Epic                          | Blocked by | Status  |
+| ----------------------------- | ---------- | ------- |
+| [01: First](01-first/spec.md) |            | claimed |
+
+## Open follow-ups
+
+| Issue                                                                | Status       |
+| -------------------------------------------------------------------- | ------------ |
+| [01/01: Now](01-first/issues/01-now.md)                              | needs-info   |
+| [01/02: Later, with a much longer title](01-first/issues/02-later.md) | needs-triage |
+`;
+
+test('closing the ticket of the widest follow-up row leaves the epic map formatted', async () => {
+    for (const status of ['resolved', 'wontfix'])
+        await withFixture({}, async (root) => {
+            write(root, 'map.md', wideFollowUps);
+            const changed = await setStatus(root, '01/02', status);
+            assert.equal(changed.length, 3);
+            assert.equal(
+                read(root, 'map.md'),
+                `# Epic map
+
+| Epic                          | Blocked by | Status  |
+| ----------------------------- | ---------- | ------- |
+| [01: First](01-first/spec.md) |            | claimed |
+
+## Open follow-ups
+
+| Issue                                   | Status     |
+| --------------------------------------- | ---------- |
+| [01/01: Now](01-first/issues/01-now.md) | needs-info |
+`,
+            );
+        });
+});
+
+test('a follow-up is not removed from a map with conflict markers, and nothing is written', async () => {
+    await withFixture({}, async (root) => {
+        const conflicted = `${wideFollowUps}<<<<<<< HEAD\n=======\n>>>>>>> other\n`;
+        write(root, 'map.md', conflicted);
+        await assert.rejects(setStatus(root, '01/02', 'resolved'), {
+            message: /conflict markers/u,
+        });
+        assert.equal(read(root, 'map.md'), conflicted);
+        assert.match(
+            read(root, '01-first/issues/02-later.md'),
+            /\*\*Status:\*\* needs-triage\n/,
+        );
+    });
+});
+
+test('a missing map row is reported as a warning', async () => {
+    await withFixture({}, async (root) => {
         write(root, '01-first/map.md', '# 01: First map\n');
         write(root, 'map.md', '# Epic map\n');
         const warnings: string[] = [];
-        const changed = setStatus(root, '01/01', 'claimed', (message) =>
+        const changed = await setStatus(root, '01/01', 'claimed', (message) =>
             warnings.push(message),
         );
         assert.equal(changed.length, 1);
@@ -230,7 +284,9 @@ test('a missing map row is reported as a warning', () => {
             warnings[0] ?? '',
             /01-first\/map\.md has no row for ticket 01\/01/,
         );
-        setStatus(root, '01', 'resolved', (message) => warnings.push(message));
+        await setStatus(root, '01', 'resolved', (message) =>
+            warnings.push(message),
+        );
         assert.match(warnings[1] ?? '', /map\.md has no row for epic 01/);
     });
 });
@@ -260,8 +316,8 @@ function resolvedWithoutFollowUp(root: string) {
     write(root, 'map.md', main);
 }
 
-test('an open ticket in a resolved epic without a follow-up row is named', () => {
-    withFixture({}, (root) => {
+test('an open ticket in a resolved epic without a follow-up row is named', async () => {
+    await withFixture({}, (root) => {
         resolvedWithoutFollowUp(root);
         const [message = '', ...rest] = findMismatches(root);
         assert.equal(rest.length, 0);
@@ -270,16 +326,16 @@ test('an open ticket in a resolved epic without a follow-up row is named', () =>
     });
 });
 
-test('a resolved epic whose open ticket has a follow-up row passes', () => {
-    withFixture({ epic: 'resolved' }, (root) => {
+test('a resolved epic whose open ticket has a follow-up row passes', async () => {
+    await withFixture({ epic: 'resolved' }, (root) => {
         setStatus(root, '01/01', 'resolved');
         write(root, '01-first/spec.md', '# 01: First\n\nStatus: resolved\n');
         assert.deepEqual(findMismatches(root), []);
     });
 });
 
-test('an open ticket in an unresolved epic needs no follow-up row', () => {
-    withFixture({}, (root) => {
+test('an open ticket in an unresolved epic needs no follow-up row', async () => {
+    await withFixture({}, (root) => {
         const main = read(root, 'map.md').replace(/^\| \[01\/02.*\n/mu, '');
         write(root, 'map.md', main);
         assert.deepEqual(findMismatches(root), []);
@@ -288,8 +344,8 @@ test('an open ticket in an unresolved epic needs no follow-up row', () => {
 
 const integration = 'integration/01-first';
 
-test('an integration branch for an epic main shows as ready-for-agent is named with the fix', () => {
-    withFixture({ epic: 'ready-for-agent' }, (root) => {
+test('an integration branch for an epic main shows as ready-for-agent is named with the fix', async () => {
+    await withFixture({ epic: 'ready-for-agent' }, (root) => {
         const mainMap = read(root, 'map.md');
         const [message = '', ...rest] = findUnclaimedEpics(mainMap, [
             integration,
@@ -302,9 +358,9 @@ test('an integration branch for an epic main shows as ready-for-agent is named w
     });
 });
 
-test('claimed and resolved epics with integration branches pass', () => {
+test('claimed and resolved epics with integration branches pass', async () => {
     for (const epic of ['claimed', 'resolved'])
-        withFixture({ epic }, (root) => {
+        await withFixture({ epic }, (root) => {
             const mainMap = read(root, 'map.md');
             assert.deepEqual(findUnclaimedEpics(mainMap, [integration]), []);
         });
@@ -667,8 +723,8 @@ test('conflict markers in any map or ticket stop the sync before it writes', asy
         });
 });
 
-test('a mismatch the sync can fix names it, and a missing row does not', () => {
-    withFixture({ ticket: 'resolved' }, (root) => {
+test('a mismatch the sync can fix names it, and a missing row does not', async () => {
+    await withFixture({ ticket: 'resolved' }, (root) => {
         assert.match(findMismatches(root)[0] ?? '', /npm run status -- --sync/);
         write(root, '01-first/map.md', '# 01: First map\n');
         const [message = ''] = findMismatches(root);
@@ -827,8 +883,8 @@ test('the list has specs and tickets of both status forms in epic map order', as
     });
 });
 
-test('listing an unknown status, or none, is refused with the valid ones', () => {
-    withFixture({}, (root) => {
+test('listing an unknown status, or none, is refused with the valid ones', async () => {
+    await withFixture({}, (root) => {
         assert.throws(
             () => listByStatus(root, ['claimed', 'done']),
             /Unknown status "done".*needs-triage.*resolved/u,
@@ -979,6 +1035,58 @@ test('setting blockers is refused, and nothing is written, for each wrong input'
         await refused('09', ['01'], /No epic 09/u);
         await refused('01/01', ['02'], /Expected NN, got "01\/01"/u);
         await refused('03', ['01'], /no row for epic 03/u);
+    });
+});
+
+// A map where 02 waits for 01, and 03 for 02 and 04. Epic 04 has no row yet.
+async function withChain(body: (root: string) => Promise<void>) {
+    const root = mkdtempSync(join(tmpdir(), 'discfolio-status-'));
+    try {
+        for (const name of ['01-a', '02-b', '03-c', '04-d'])
+            write(root, `${name}/spec.md`, '# Epic\n\nStatus: needs-info\n');
+        write(
+            root,
+            'map.md',
+            `# Epic map
+
+| Epic                 | Blocked by | Status     |
+| -------------------- | ---------- | ---------- |
+| [01: A](01-a/spec.md) |            | needs-info |
+| [02: B](02-b/spec.md) | 01         | needs-info |
+| [03: C](03-c/spec.md) | 02, 04     | needs-info |
+`,
+        );
+        await body(root);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+}
+
+test('blockers that lead back to the epic are refused with the cycle, and nothing is written', async () => {
+    await withChain(async (root) => {
+        const before = read(root, 'map.md');
+        const refused = async (change: Promise<string[]>, cycle: string) => {
+            await assert.rejects(change, (error: Error) => {
+                assert.ok(error.message.endsWith(`: ${cycle}`), error.message);
+                return true;
+            });
+            assert.equal(read(root, 'map.md'), before);
+        };
+        await refused(setBlockers(root, '01', ['02']), '01 → 02 → 01');
+        await refused(setBlockers(root, '1', ['4', '3']), '01 → 03 → 02 → 01');
+        await refused(
+            addEpic(root, '04', { after: '03', blockedBy: ['01', '03'] }),
+            '04 → 03 → 04',
+        );
+    });
+});
+
+test('blockers are accepted beside a cycle that does not include the epic', async () => {
+    await withChain(async (root) => {
+        const map = read(root, 'map.md');
+        write(root, 'map.md', map.replace('|            |', '| 02         |'));
+        await setBlockers(root, '03', ['01', '02']);
+        assert.match(read(root, 'map.md'), /03-c\/spec\.md\) \| 01, 02 /u);
     });
 });
 
@@ -1220,6 +1328,13 @@ test('a note is refused, and nothing is written, for each wrong input', async ()
             root,
             '01-first/map.md',
             `${decisionsMap}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
+        );
+        await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
+        write(root, '01-first/map.md', decisionsMap);
+        write(
+            root,
+            'map.md',
+            `${maps.main}<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
         );
         await refused('01/02', 'resolved', 'Done.', /conflict markers/u);
         rmSync(join(root, '01-first/map.md'));

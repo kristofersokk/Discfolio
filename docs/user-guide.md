@@ -6,10 +6,11 @@ Search accepts one query and shows Artist matches before Album matches. Either
 result type remains available when the other search fails; retries and
 pagination are independent. Completed pages are saved across restarts. Pages
 remain fresh for 24 hours; stale pages can be reused for up to 30 days while
-the app refreshes them. Use **Refresh artist results** or **Refresh album results** to
-request updates, or **Clear cached searches** to remove saved search pages
-without changing your Library or Wishlist. Open an Album result and choose
-Editions before saving Library or Wishlist selections.
+the app refreshes them. The line above the results says when saved results were
+saved. Press **Search** to fetch fresh results, also for an unchanged query. If
+a refresh fails, for example because MusicBrainz is down, the page shows the
+saved results, if there are any, and the line offers **Retry**. Open an Album
+result and choose Editions before saving Library or Wishlist selections.
 Editions are derived from the Releases' tracklists: the Standard edition holds
 the Releases with the original tracklist, and the Unknown edition holds every
 other Release, including those whose tracks MusicBrainz does not list. The
@@ -88,8 +89,8 @@ The Artist tab searches names and aliases. Open an artist or an identifiable
 album credit to browse their album-level discography. Discographies load
 automatically, indicate when results are incomplete or a request fails, and
 default to newest year first with unknown years last. Filter by Album or Artist
-text, sort by newest year, oldest year, or title, and refresh the catalog
-deliberately. Filtering and sorting remain available while more pages load;
+text and sort by newest year, oldest year, or title. **Refresh discography** in
+the Artist actions menu loads the catalog again. Filtering and sorting remain available while more pages load;
 returning to an Artist restores its completed catalog and position or resumes
 an incomplete catalog from saved progress. Saved-only Albums are identified
 only after catalog discovery completes.

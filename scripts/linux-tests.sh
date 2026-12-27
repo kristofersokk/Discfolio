@@ -1,0 +1,163 @@
+#!/bin/bash
+# The part of `npm run test:linux` that runs in WSL; linux-tests.mjs starts it in
+# the worktree. Arguments: the length in bytes of the list of files to copy, that
+# of the list of executable ones, `browser` or `no-browser`, and the command.
+# The input holds both lists, and then stays open for as long as the run is wanted.
+#
+# It writes only to its cache folder in the home folder, which it keeps, and to a
+# new folder in /tmp, which it removes. It installs nothing for the whole system.
+set -euo pipefail
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/discfolio-linux-tests"
+worktree="$PWD"
+exec 3<&0 </dev/null
+
+fail() {
+    echo "test:linux: $*" >&2
+    exit 1
+}
+
+# The Debian and Ubuntu packages of the programs that are missing.
+check_programs() {
+    local entry missing=()
+    for entry in git:git curl:curl tar:tar gzip:gzip ps:procps \
+        make:make g++:g++ python3:python3; do
+        command -v "${entry%%:*}" >/dev/null || missing+=("${entry#*:}")
+    done
+    [[ ${#missing[@]} -eq 0 ]] ||
+        fail "Missing system packages in WSL: ${missing[*]}. Install them there, for example with: sudo apt-get install ${missing[*]}"
+}
+
+# Git reads the listed files from the worktree into a new repository and checks
+# them out there, so they get the line endings and modes of a checkout on Linux.
+copy_worktree() {
+    local repo="$run/repo"
+    git init --quiet --initial-branch=main "$repo"
+    local from_worktree=(git "--git-dir=$repo/.git" "--work-tree=$worktree"
+        -c core.autocrlf=input -c core.safecrlf=false -c core.fileMode=false
+        --literal-pathspecs)
+    head -c "$1" <&3 | "${from_worktree[@]}" add --force \
+        --pathspec-from-file=- --pathspec-file-nul
+    head -c "$2" <&3 | "${from_worktree[@]}" update-index --chmod=+x -z --stdin
+    git -C "$repo" -c user.name=test -c user.email=test@example.com \
+        commit --quiet --message='Copy of the worktree'
+    git -C "$repo" reset --quiet --hard
+    echo "Copied $(git -C "$repo" ls-files | wc -l) files to $repo."
+}
+
+# Puts the Node.js version of .nvmrc first in PATH: the newest one in the cache
+# that fits, or else a download from nodejs.org.
+use_node() {
+    local version arch folder release line archive
+    version=$(tr -d 'v[:space:]' <.nvmrc)
+    [[ $version =~ ^[0-9]+(\.[0-9]+\.[0-9]+)?$ ]] ||
+        fail "Cannot read the version in .nvmrc: $version"
+    case $(uname -m) in
+        x86_64) arch=x64 ;;
+        aarch64) arch=arm64 ;;
+        *) fail "No Node.js download is known for $(uname -m)." ;;
+    esac
+    mkdir -p "$cache/node"
+    folder=$(find "$cache/node" -mindepth 1 -maxdepth 1 \
+        \( -name "v$version" -o -name "v$version.*" \) | sort -V | tail -n 1)
+    if [[ -z $folder ]]; then
+        release="latest-v$version.x"
+        [[ $version != *.* ]] || release="v$version"
+        release="https://nodejs.org/dist/$release"
+        curl -fsS --retry 3 -o "$run/node-sums" "$release/SHASUMS256.txt"
+        line=$(grep -E " node-v[0-9.]+-linux-$arch\.tar\.gz$" "$run/node-sums")
+        archive=${line##* }
+        curl -fsS --retry 3 -o "$run/$archive" "$release/$archive"
+        (cd "$run" && sha256sum --check --quiet <<<"$line")
+        folder=${archive#node-}
+        folder="$cache/node/${folder%%-*}"
+        # Renamed when it is complete, so a run that is stopped leaves no half.
+        rm -rf "${cache:?}/node/partial"
+        mkdir "$cache/node/partial"
+        tar -xzf "$run/$archive" --strip-components=1 -C "$cache/node/partial"
+        mv -T "$cache/node/partial" "$folder"
+    fi
+    export PATH="$folder/bin:$PATH"
+    echo "Node.js $(node --version) from $folder."
+}
+
+# Starts Chromium once, before the test build, and names the system packages that
+# are missing when it does not start. The dry run only asks apt-get.
+check_browser() {
+    npx playwright install chromium
+    if ! node --input-type=module --eval "
+        import { chromium } from 'playwright';
+        try {
+            await (await chromium.launch()).close();
+        } catch (error) {
+            console.error(error.message);
+            process.exit(1);
+        }"; then
+        npx playwright install-deps --dry-run chromium || true
+        fail 'Chromium does not start in WSL, so no test was run. Install the missing system packages named above there.'
+    fi
+}
+
+run_tests() {
+    local browser=$1
+    shift
+    cd "$run/repo"
+    use_node
+    export npm_config_cache="$cache/npm"
+    export npm_config_update_notifier=false
+    export PLAYWRIGHT_BROWSERS_PATH="$cache/ms-playwright"
+    npm ci --no-audit --no-fund --loglevel=error
+    [[ $browser == no-browser ]] || check_browser
+    "$@"
+}
+
+# Stops every process that works in the run's folder, detached ones included.
+stop_processes() {
+    local _ folder pid found
+    for _ in 1 2 3 4 5; do
+        found=
+        for folder in /proc/[0-9]*; do
+            pid=${folder#/proc/}
+            [[ $(readlink "$folder/cwd") == "$run"/* && $pid != "$$" ]] || continue
+            kill -KILL "$pid"
+            found=1
+        done
+        [[ -n $found ]] || return 0
+        sleep 0.2
+    done
+}
+
+clean_up() {
+    set +e
+    trap '' HUP INT TERM
+    [[ -z ${watcher:-} ]] || kill "$watcher"
+    stop_processes
+    rm -rf "${run:?}"
+} 2>/dev/null
+
+# Windows folders in PATH would offer programs that a Linux system does not have.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The settings of this account, such as signing or hooks, are not the tests'.
+export GIT_CONFIG_GLOBAL=/dev/null
+export LANG=C.UTF-8
+
+check_programs
+run=$(mktemp -d /tmp/discfolio-linux-XXXXXX)
+trap clean_up EXIT
+trap 'exit 143' HUP INT TERM
+mkdir "$run/tmp"
+export TMPDIR="$run/tmp"
+
+copy_worktree "$1" "$2"
+shift 2
+run_tests "$@" 3<&- &
+tests=$!
+# Nothing more is written, so the read ends when the Windows side is gone.
+(
+    read -r <&3 || true
+    kill -TERM "$$"
+) &
+watcher=$!
+code=0
+wait "$tests" || code=$?
+exit "$code"

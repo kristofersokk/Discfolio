@@ -233,7 +233,11 @@ test('saved album artwork is available after the artwork service goes offline', 
         if (request.url?.includes('front-250')) {
             artworkRequests += 1;
             if (request.url.includes(releaseId) && delayRelease) {
-                setTimeout(() => response.writeHead(503).end(), 3000);
+                const timer = setTimeout(
+                    () => response.writeHead(503).end(),
+                    20_000,
+                );
+                response.on('close', () => clearTimeout(timer));
                 return;
             }
             if (
@@ -569,7 +573,9 @@ test('saved album artwork is available after the artwork service goes offline', 
             Buffer.from(await (await namedImage()).arrayBuffer()),
             pixel,
         );
-        assert.ok(Date.now() - start < 2500);
+        // The Release's cover has 1.5 seconds. The limit here leaves room for a
+        // busy machine, and is below the 8 seconds that the Album's cover has.
+        assert.ok(Date.now() - start < 7000);
         delayRelease = false;
         assert.deepEqual(
             Buffer.from(await (await namedImage()).arrayBuffer()),

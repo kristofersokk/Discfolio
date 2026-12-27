@@ -375,3 +375,132 @@ test('follows GIT_DIR into the main folder', () => {
         true,
     );
 });
+
+test('takes only a -- followed by a path for a file restore', () => {
+    // A file that has the name of a branch on the remote alone.
+    const guard = (command: string, cwd = '/repo') =>
+        checkCommand(command, cwd, mainOnly, () => true).blocked;
+    for (const command of [
+        'git checkout main --',
+        'git checkout -b x --',
+        'git checkout -b x main --',
+        'git checkout main -- && npm test',
+    ]) {
+        assert.equal(guard(command), true, command);
+        assert.equal(guard(command, '/wt'), false, command);
+    }
+    for (const command of [
+        'git checkout main -- src/a.ts',
+        'git checkout -- src/a.ts docs',
+        'git checkout main -- .',
+        'git checkout --',
+    ])
+        assert.equal(guard(command), false, command);
+});
+
+test('reads branch options joined with their value or with other options', () => {
+    for (const command of [
+        'git checkout -bfoo',
+        'git checkout -Bfoo origin/foo',
+        'git checkout -bfoo origin/foo',
+        'git checkout -qb foo main',
+    ]) {
+        assert.equal(check(command).blocked, true, command);
+        assert.equal(check(command, '/wt').blocked, false, command);
+    }
+    assert.equal(check('git checkout -qf main a.ts').blocked, false);
+});
+
+test('allows a branch command that only prints help', () => {
+    for (const command of [
+        'git switch -h',
+        'git switch --help',
+        'git checkout -h',
+    ])
+        assert.equal(check(command).blocked, false, command);
+});
+
+test('follows a return to the earlier folder', () => {
+    const guard = (command: string, cwd: string, tool: string) =>
+        checkCommand(command, cwd, mainOnly, () => false, tool).blocked;
+    // From the folder `a`, each ends in `a` again.
+    const returns = (b: string) =>
+        [
+            [
+                'Bash',
+                [
+                    `cd ${b} && cd - && git switch x`,
+                    `cd ${b} && npm test; cd - > /dev/null; git switch x`,
+                    `cd ${b}; cd -; cd -; cd -; git switch x`,
+                    `cd ${b}; (cd - && git switch x)`,
+                    `pushd ${b}; popd; git switch x`,
+                    `pushd ${b} >/dev/null && ls && popd >/dev/null && git switch x`,
+                    `pushd ${b}; pushd /other; popd; popd; git switch x`,
+                    `pushd ${b}; cd /other; popd; git switch x`,
+                    `pushd ${b}; pushd; git switch x`,
+                    `cd ${b}; bash -c "cd -; git switch x"`,
+                ],
+            ],
+            [
+                'PowerShell',
+                [
+                    `Push-Location ${b}; Pop-Location; git switch x`,
+                    `Push-Location -Path ${b}; npm test; pop-location; git switch x`,
+                    `Push-Location; Set-Location ${b}; Pop-Location; git switch x`,
+                    `pushd ${b}; popd; git switch x`,
+                    `cd ${b}; cd -; git switch x`,
+                    // Each `cd -` goes one step further back.
+                    `cd ${b}; cd /other; cd -; cd -; git switch x`,
+                ],
+            ],
+        ] as const;
+    for (const [tool, commands] of returns('/wt'))
+        for (const command of commands)
+            assert.equal(guard(command, '/repo', tool), true, command);
+    for (const [tool, commands] of returns('/repo'))
+        for (const command of commands)
+            assert.equal(guard(command, '/wt', tool), false, command);
+    // A subshell's own stack ends with it.
+    assert.equal(
+        guard('(pushd /repo); popd; git switch x', '/wt', 'Bash'),
+        false,
+    );
+});
+
+test('follows --git-dir into the main folder', () => {
+    const guard = (command: string, cwd: string) =>
+        checkCommand(
+            command,
+            cwd,
+            (dir) => mainOnly(dir) || mainOnly(dir.replace(/[\\/]\.git$/, '')),
+            () => false,
+        ).blocked;
+    for (const command of [
+        'git --git-dir=/repo/.git switch x',
+        'git --git-dir /repo/.git switch x',
+        'git --git-dir="/repo/.git" --work-tree=/wt checkout main',
+        'git --git-dir=.git -C /repo switch x',
+        'GIT_DIR=/repo/.git/worktrees/wt git --git-dir=/repo/.git switch x',
+    ])
+        assert.equal(guard(command, '/wt'), true, command);
+    for (const command of [
+        'git --git-dir=/repo/.git status',
+        'git --git-dir=/repo/.git checkout main -- a.ts',
+        'git --git-dir=/repo/.git/worktrees/wt switch x',
+        'git --git-dir /repo/.git/worktrees/wt switch x',
+    ])
+        assert.equal(guard(command, '/wt'), false, command);
+});
+
+test('allows the commands that landing a ticket needs in the main folder', () => {
+    for (const command of [
+        'git -C /wt switch x',
+        'git -C /wt checkout -b x --',
+        'git worktree add -b ticket/x .claude/worktrees/x integration/y',
+        'git fetch . ticket/x:integration/y',
+        'git checkout -- src/a.ts',
+        'git merge --no-ff integration/y',
+        'pushd /wt && git switch x; popd; git merge integration/y',
+    ])
+        assert.equal(check(command).blocked, false, command);
+});

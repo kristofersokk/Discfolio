@@ -52,12 +52,13 @@ the next start, and a cover the source does not have after 7 days; delete
 `DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.
 
-Once the server is ready, the demo records its URL and process ID in
-`.scratch/demo.json` and removes the file on every exit. A demo with another
+A demo records its process ID in `.scratch/demo.json` as soon as it starts,
+adds its URL once the server is ready, and removes the file on every exit. A demo with another
 build name in `DISCFOLIO_NEXT_DIST_DIR`, as tests start, uses
 `.scratch/<name>.json` instead, so the two do not see each other. Starting
 `npm run demo` while a recorded demo is still running prints that demo's URL
-instead of starting a second one. `npm run demo -- --stop` stops the recorded
+instead of starting a second one, or says that the demo is still starting; of
+demos started at the same time only one runs. `npm run demo -- --stop` stops the recorded
 process tree and removes the record; it says so if no demo is recorded or the
 process is already gone (and then removes the stale record). The recorded
 process counts as the demo when it runs `demo-mode.mjs` and started before the
@@ -183,7 +184,13 @@ Oxfmt formats the project; run `npm run lint:fix` or `npm run format` to apply
 fixes. Both run independently of the Next.js build.
 
 GitHub Actions runs `npm run check` on pushes and pull requests, and uploads
-`.scratch/check-logs/` as the `check-logs` artifact when a check fails.
+`.scratch/check-logs/` as the `check-logs` artifact when a check fails. GitHub
+shows logs and artifacts only when signed in, so there the check also prints an
+annotation for each failing test, or for a failed check without tests, up to the
+10 that GitHub keeps for a step. `npm run ci:status` waits for the run of the
+commit at `origin/main` and prints its result, link and annotations. It needs no
+account, and makes at most one request a minute while it waits, because GitHub
+allows 60 an hour without one.
 
 `npm test` discovers tests automatically,
 including browser tests that start an isolated application with a temporary
@@ -204,3 +211,24 @@ and hyphens). `npm run typecheck` runs `next typegen` first because
 `next-env.d.ts` is generated and not tracked. On Linux, Playwright may
 also require system libraries; `npx playwright install --with-deps chromium`
 installs them.
+
+### Tests on Linux from Windows
+
+`npm run test:linux -- <test files>` runs test files in WSL, as CI runs them on
+Linux. It needs WSL with a default distribution that has Bash; the login shell
+does not matter. An app test gets the test build and Chromium.
+
+- It copies the tracked and new files of the worktree, never a `.env` file, into
+  a new folder in `/tmp`, with the line endings and file modes that a checkout on
+  Linux has. The copy is removed at the end, also when the tests fail or the
+  command is stopped, together with any process still working in it.
+- Node.js in the version of `.nvmrc`, Playwright's Chromium and npm's cache are in
+  `~/.cache/discfolio-linux-tests` in WSL. The first run downloads them. A
+  Node.js that fits `.nvmrc` stays in use; delete `node` in that folder to get
+  the newest release.
+- It installs nothing for the whole system. When system packages are missing, it
+  names them and runs no test; install them in WSL yourself. Missing fonts stop
+  nothing, so text can be a little wider or narrower than in CI, which installs
+  the fonts Playwright recommends.
+- It takes its turn with [full checks](conventions/implementer.md#check-levels):
+  it prints `wait` and starts when the running one ends.

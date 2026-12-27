@@ -24,7 +24,8 @@ holds only temporary local files, such as test databases, never epics. See
     - update the status when a spec is claimed, resolved or re-triaged, keeping
       it the same as the spec's `Status:` line;
     - update the blockers when they change, with
-      `npm run status -- NN --blocked-by AA,BB` (or `none`). Neither command
+      `npm run status -- NN --blocked-by AA,BB` (or `none`). Both refuse
+      blockers that lead back to the epic. Neither command
       changes another epic's blockers, and an epic is not always blocked by
       the one above it: decide each epic's blockers yourself, also those of the
       epic after a new one;

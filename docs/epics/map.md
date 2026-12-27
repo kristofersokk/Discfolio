@@ -55,12 +55,12 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)    | 31         | resolved        |
 | [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                    | 31         | resolved        |
 | [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                        | 31         | resolved        |
-| [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | claimed         |
+| [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | resolved        |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | resolved        |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | resolved        |
-| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | claimed         |
+| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | resolved        |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved        |
-| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
+| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | claimed         |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
 
@@ -70,12 +70,14 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                         | Status       |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)            | needs-triage |
-| [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md) | needs-triage |
-| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                | needs-triage |
-| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                      | needs-triage |
-| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                     | needs-triage |
-| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md)      | needs-triage |
-| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                                | needs-triage |
+| Issue                                                                                                                                                        | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| [20/05: Retry on the Artist page loses the keyboard focus](20-search-and-refresh-controls/issues/05-discography-retry-loses-focus.md)                        | needs-triage |
+| [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)                           | needs-triage |
+| [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md)                | needs-triage |
+| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                               | needs-triage |
+| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                                     | needs-triage |
+| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                                    | needs-triage |
+| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md)                     | needs-triage |
+| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                                               | needs-triage |
+| [36/12: Keep a ticket worktree that has no commits yet](36-retro-findings-ci-results-and-ticket-landing/issues/12-keep-a-ticket-worktree-without-commits.md) | needs-triage |
