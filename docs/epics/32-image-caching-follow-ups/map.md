@@ -9,10 +9,10 @@
 
 ## Issue order
 
-| Ticket                                                                                                      | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Store Release covers on the server](./issues/01-store-release-covers-on-the-server.md)                 | None       | resolved     |
-| [02: Retry an Artist image that failed to load](./issues/02-retry-an-artist-image-that-failed-to-load.md)   | None       | resolved     |
-| [03: Check image bytes before storing them](./issues/03-check-image-bytes-before-storing.md)                | None       | needs-triage |
-| [04: Keep focus when Retry removes its own button](./issues/04-keep-focus-when-retry-removes-its-button.md) | None       | needs-triage |
-| [05: Finish a failed image request](./issues/05-finish-a-failed-image-request.md)                           | None       | needs-triage |
+| Ticket                                                                                                      | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Store Release covers on the server](./issues/01-store-release-covers-on-the-server.md)                 | None       | resolved |
+| [02: Retry an Artist image that failed to load](./issues/02-retry-an-artist-image-that-failed-to-load.md)   | None       | resolved |
+| [03: Check image bytes before storing them](./issues/03-check-image-bytes-before-storing.md)                | None       | resolved |
+| [04: Keep focus when Retry removes its own button](./issues/04-keep-focus-when-retry-removes-its-button.md) | None       | resolved |
+| [05: Finish a failed image request](./issues/05-finish-a-failed-image-request.md)                           | None       | resolved |

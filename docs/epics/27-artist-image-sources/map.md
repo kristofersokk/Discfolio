@@ -9,9 +9,9 @@
 
 ## Issue order
 
-| Ticket                                                                                                            | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Run the real Artist image loader in demo mode](./issues/01-run-the-real-artist-image-loader-in-demo-mode.md) | None       | resolved     |
-| [02: Accept CC0 and public-domain Artist images](./issues/02-accept-cc0-and-public-domain-artist-images.md)       | 01         | resolved     |
-| [03: Keep long Commons credits short](./issues/03-keep-long-commons-credits-short.md)                             | None       | needs-triage |
-| [04: Decide on the PDM-owner licence name](./issues/04-decide-on-the-pdm-owner-licence-name.md)                   | None       | needs-triage |
+| Ticket                                                                                                            | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Run the real Artist image loader in demo mode](./issues/01-run-the-real-artist-image-loader-in-demo-mode.md) | None       | resolved |
+| [02: Accept CC0 and public-domain Artist images](./issues/02-accept-cc0-and-public-domain-artist-images.md)       | 01         | resolved |
+| [03: Keep long Commons credits short](./issues/03-keep-long-commons-credits-short.md)                             | None       | resolved |
+| [04: Decide on the PDM-owner licence name](./issues/04-decide-on-the-pdm-owner-licence-name.md)                   | None       | resolved |

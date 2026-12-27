@@ -19,26 +19,26 @@
 
 ## Issue order
 
-| Ticket                                                                                                                          | Blocked by | Status       |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                               | None       | resolved     |
-| [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)                         | 01         | resolved     |
-| [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md)               | None       | resolved     |
-| [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                                     | None       | resolved     |
-| [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                               | 02         | resolved     |
-| [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved     |
-| [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | resolved     |
-| [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | resolved     |
-| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | resolved     |
-| [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | resolved     |
-| [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | resolved     |
-| [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)                       | 03         | needs-triage |
-| [13: Retry busy MusicBrainz answers longer](./issues/13-retry-busy-musicbrainz-answers-longer.md)                               | 04         | needs-triage |
-| [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | needs-triage |
-| [15: Keep a save from failing on a locked database](./issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | 07         | resolved     |
-| [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | needs-triage |
-| [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | resolved     |
-| [18: Show a Copy whose Release moved to another Album](./issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | 17         | needs-triage |
-| [19: Refuse a save from an out-of-date Edition dialog](./issues/19-refuse-a-save-from-an-out-of-date-edition-dialog.md)         | 08         | needs-triage |
-| [20: Treat an incomplete discovery as fresh for a while](./issues/20-treat-an-incomplete-discovery-as-fresh-for-a-while.md)     | 06         | needs-triage |
-| [21: Say when search or a discography lost an item](./issues/21-say-when-search-or-a-discography-lost-an-item.md)               | 06         | needs-triage |
+| Ticket                                                                                                                          | Blocked by | Status   |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Name the table checks on the entities](./issues/01-name-the-table-checks-on-the-entities.md)                               | None       | resolved |
+| [02: Map the Release discovery Album relation](./issues/02-map-the-release-discovery-album-relation.md)                         | 01         | resolved |
+| [03: Use strict MBIDs and drop Release-level types](./issues/03-use-strict-mbids-and-drop-release-level-types.md)               | None       | resolved |
+| [04: Measure the Release browse](./issues/04-measure-the-release-browse.md)                                                     | None       | resolved |
+| [05: Show MusicBrainz "none" values](./issues/05-show-musicbrainz-none-values.md)                                               | 02         | resolved |
+| [06: Treat dropped list items as incomplete](./issues/06-treat-dropped-list-items-as-incomplete.md)                             | 03         | resolved |
+| [07: Remove unreferenced Editions in one statement](./issues/07-remove-unreferenced-editions-in-one-statement.md)               | None       | resolved |
+| [08: Move whole-Edition Copies with their kind](./issues/08-move-whole-edition-copies-with-their-kind.md)                       | 07         | resolved |
+| [09: Keep a renamed Edition while empty](./issues/09-keep-a-renamed-edition-while-empty.md)                                     | 08         | resolved |
+| [10: Tell derived names apart from collector names](./issues/10-tell-derived-names-apart-from-collector-names.md)               | 09         | resolved |
+| [11: Count tracks in Edition names](./issues/11-count-tracks-in-edition-names.md)                                               | 10         | resolved |
+| [12: Drop the Release scope of classifications](./issues/12-drop-the-release-scope-of-classifications.md)                       | 03         | resolved |
+| [13: Retry busy MusicBrainz answers longer](./issues/13-retry-busy-musicbrainz-answers-longer.md)                               | 04         | resolved |
+| [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | resolved |
+| [15: Keep a save from failing on a locked database](./issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | 07         | resolved |
+| [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | wontfix  |
+| [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | resolved |
+| [18: Show a Copy whose Release moved to another Album](./issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | 17         | resolved |
+| [19: Refuse a save from an out-of-date Edition dialog](./issues/19-refuse-a-save-from-an-out-of-date-edition-dialog.md)         | 08         | resolved |
+| [20: Treat an incomplete discovery as fresh for a while](./issues/20-treat-an-incomplete-discovery-as-fresh-for-a-while.md)     | 06         | resolved |
+| [21: Say when search or a discography lost an item](./issues/21-say-when-search-or-a-discography-lost-an-item.md)               | 06         | resolved |

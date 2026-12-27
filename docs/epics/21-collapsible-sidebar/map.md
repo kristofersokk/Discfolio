@@ -10,11 +10,11 @@
 
 ## Issue order
 
-| Ticket                                                                                                  | Blocked by | Status       |
-| ------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Design the sidebar and phone navigation](./issues/01-design-the-sidebar-and-phone-navigation.md)   | None       | resolved     |
-| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | resolved     |
-| [03: Build the phone navigation](./issues/03-build-the-phone-navigation.md)                             | 02         | resolved     |
-| [04: Browse controls overlap at tablet widths](./issues/04-browse-controls-overlap-at-tablet-widths.md) | None       | resolved     |
-| [05: Safari may forget the sidebar state](./issues/05-safari-may-forget-the-sidebar-state.md)           | None       | needs-triage |
-| [06: Phone bar labels are cut with large text](./issues/06-phone-bar-labels-cut-with-large-text.md)     | None       | needs-triage |
+| Ticket                                                                                                  | Blocked by | Status   |
+| ------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Design the sidebar and phone navigation](./issues/01-design-the-sidebar-and-phone-navigation.md)   | None       | resolved |
+| [02: Build the collapsible sidebar](./issues/02-build-the-collapsible-sidebar.md)                       | 01         | resolved |
+| [03: Build the phone navigation](./issues/03-build-the-phone-navigation.md)                             | 02         | resolved |
+| [04: Browse controls overlap at tablet widths](./issues/04-browse-controls-overlap-at-tablet-widths.md) | None       | resolved |
+| [05: Safari may forget the sidebar state](./issues/05-safari-may-forget-the-sidebar-state.md)           | None       | wontfix  |
+| [06: Phone bar labels are cut with large text](./issues/06-phone-bar-labels-cut-with-large-text.md)     | None       | wontfix  |

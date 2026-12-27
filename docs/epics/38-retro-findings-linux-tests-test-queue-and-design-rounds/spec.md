@@ -12,6 +12,7 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 - **The coordinator's shell drifted into worktrees.** A bare `cd` moved it there twice, once for 45 minutes. One subagent's command was refused because its working folder, inherited from the coordinator, had been removed. At the end, `worktree:clean` could not remove the worktree that the session itself was in. The rule in [Worktrees](../../conventions/coordinator.md#worktrees) did not prevent it.
 - **Epics that changed the look had no design ticket.** In epics 20 and 22 the coordinator had to add the design rounds during the run.
 - **Every agent wrote its own script for comparison sheets.** At least six agents and the coordinator each put screenshots side by side with code of their own. `npm run shot` also cannot hold a loading state, so agents scripted that by hand too.
+- **A mistyped name can remove a worktree in use.** `ticket:land` and `worktree:clean` take a branch without commits for one that has landed (found in the review of epic 36).
 
 ## Solution
 
@@ -21,6 +22,7 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 - The branch guard refuses a command that would leave the coordinator's shell in a worktree.
 - A spec that changes the look plans its design ticket first.
 - `npm run sheet` puts labelled screenshots on one sheet, and `npm run shot` can hold a request to show a loading state.
+- `ticket:land` and `worktree:clean` keep a worktree whose branch never had a commit.
 
 ## User Stories
 
@@ -30,6 +32,7 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 4. As a coordinator, I want to be stopped before my shell moves into a worktree, so that the worktree can be cleaned and subagents start in a folder that stays.
 5. As the user, I want design choices put to me before the build starts, so that nothing is built twice.
 6. As a prototype agent, I want one command that makes a comparison sheet, so that I spend my time on the designs.
+7. As a coordinator, I want a worktree without commits kept, so that a mistyped name does not stop the agent working there.
 
 ## Implementation Decisions
 
@@ -39,6 +42,7 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 - 04: Subagents share the coordinator's session and use `cd <worktree> && …` in every command, which must keep working. The ticket first records whether the hook input tells a subagent from the coordinator. If it does not, the ticket stops at `needs-info` with what was found.
 - 05: A design ticket (`Type: design`) blocks the tickets that build what it decides. A change with one sensible answer needs none, as with review fixes in [Design rounds](../../conventions/coordinator.md#design-rounds).
 - 06: The sheet has one row per change and one column per candidate, such as Today, A and B, with a label above each picture and nothing drawn over the pictures.
+- 07: `worktree:clean --discard` is the way to remove such a worktree on purpose.
 
 ## Testing Decisions
 
@@ -46,6 +50,7 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 - 03 tests that no element is outlined by default.
 - 04 is tested through `checkCommand` with recorded hook input, and tried once in a real session, as [Reviewer](../../conventions/reviewer.md#checks-only-a-review-makes) asks.
 - 05 changes docs only.
+- 07 is tested as `tests/ticket-land.test.ts` and `tests/worktree-clean.test.ts` do.
 
 ## Out of Scope
 
@@ -56,3 +61,4 @@ The retro of the run that built epics 20 to 24, 27, 32, 36 and 37 on 2026-12-27 
 ## Further Notes
 
 - Written from the retro on 2026-12-27 with the user's approval of all six findings.
+- 07 was added on 2026-12-27 in the follow-up triage with the user. It replaces 36/12, which was resolved at triage.

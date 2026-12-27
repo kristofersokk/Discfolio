@@ -88,13 +88,15 @@ A **Copy** or wish that names no **Release**. One for a **Standard edition** or
 an **Unknown edition** means that kind of Edition of its **Album**, so it
 follows the kind to whichever Edition holds it now. A Copy or wish that names
 a **Release** stays with that Release's Edition. When MusicBrainz moves the
-Release to another saved Album, it stays in its old Album and Edition.
+Release to another saved Album, it stays in its old Album and Edition until the
+collector moves it to the new one.
 
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never
 both owned and wanted: adding it to the Library removes the **Wishlist**'s wish
 for that exact Release in the same save, and a Release in the Library cannot
-be wished for. A wish for its whole **Edition** is kept.
+be wished for. This holds across Albums, such as when the Copy is still in the
+Album that listed the Release before. A wish for its whole **Edition** is kept.
 
 **Wishlist**:
 The collection of **Editions** or specific **Releases** a person wants,

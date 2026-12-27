@@ -15,3 +15,4 @@
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                     | None       | ready-for-agent |
 | [05: Plan design tickets first](./issues/05-plan-design-tickets-first.md)                                                 | None       | ready-for-agent |
 | [06: Make comparison sheets with one command](./issues/06-make-comparison-sheets-with-one-command.md)                     | 03         | ready-for-agent |
+| [07: Keep a worktree that has no commits yet](./issues/07-keep-a-worktree-that-has-no-commits-yet.md)                     | None       | ready-for-agent |

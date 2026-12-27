@@ -12,13 +12,13 @@
 
 ## Issue order
 
-| Ticket                                                                                                                  | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Remove nested thin borders](./issues/01-remove-nested-thin-borders.md)                                             | None       | resolved     |
-| [02: Keep the Release actions menu beside long titles](./issues/02-keep-the-release-actions-menu-beside-long-titles.md) | None       | resolved     |
-| [03: Show which Releases the collector moved](./issues/03-show-which-releases-the-collector-moved.md)                   | None       | resolved     |
-| [04: Decide on the duplicate phone Release actions](./issues/04-decide-on-the-duplicate-phone-release-actions.md)       | None       | resolved     |
-| [05: Give Button a wrapping option](./issues/05-give-button-a-wrapping-option.md)                                       | None       | resolved     |
-| [06: Keep the focus after undoing a move](./issues/06-keep-the-focus-after-undoing-a-move.md)                           | None       | needs-triage |
-| [07: Fit the retry in small failed covers](./issues/07-fit-the-retry-in-small-failed-covers.md)                         | None       | needs-triage |
-| [08: Keep the row buttons beside a long Release title](./issues/08-keep-the-row-buttons-beside-a-long-release-title.md) | None       | needs-triage |
+| Ticket                                                                                                                  | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Remove nested thin borders](./issues/01-remove-nested-thin-borders.md)                                             | None       | resolved |
+| [02: Keep the Release actions menu beside long titles](./issues/02-keep-the-release-actions-menu-beside-long-titles.md) | None       | resolved |
+| [03: Show which Releases the collector moved](./issues/03-show-which-releases-the-collector-moved.md)                   | None       | resolved |
+| [04: Decide on the duplicate phone Release actions](./issues/04-decide-on-the-duplicate-phone-release-actions.md)       | None       | resolved |
+| [05: Give Button a wrapping option](./issues/05-give-button-a-wrapping-option.md)                                       | None       | resolved |
+| [06: Keep the focus after undoing a move](./issues/06-keep-the-focus-after-undoing-a-move.md)                           | None       | resolved |
+| [07: Fit the retry in small failed covers](./issues/07-fit-the-retry-in-small-failed-covers.md)                         | None       | resolved |
+| [08: Keep the row buttons beside a long Release title](./issues/08-keep-the-row-buttons-beside-a-long-release-title.md) | None       | resolved |
