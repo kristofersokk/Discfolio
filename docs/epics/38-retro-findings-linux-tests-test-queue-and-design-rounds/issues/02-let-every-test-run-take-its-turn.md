@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] While another process holds the lock, a plain test run prints the `wait` line and starts when the lock is free. For an app test, the test build waits too.
 - [ ] The tests that the full check starts run without waiting for the check itself.

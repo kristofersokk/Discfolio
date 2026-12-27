@@ -8,7 +8,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { takeTurn } from './check-runner.mjs';
+import { takeSharedTurn } from './check-runner.mjs';
 
 const usage = 'Usage: npm run test:linux -- <test files>';
 // The first command after a restart also starts the virtual machine.
@@ -185,15 +185,7 @@ async function main() {
     const root = process.cwd();
     const tests = namedTests(process.argv.slice(2), root);
     checkWsl();
-    const release = await takeTurn(['test'], {
-        directory: git(
-            'rev-parse',
-            '--path-format=absolute',
-            '--git-common-dir',
-        ).trim(),
-        worktree: root,
-        print: (line) => console.log(line),
-    });
+    const release = await takeSharedTurn(['test']);
     try {
         process.exitCode = await runInWsl(
             wslArguments({ root, ...worktreeFiles(), tests }),
