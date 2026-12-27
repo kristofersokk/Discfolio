@@ -163,28 +163,36 @@ export function Library({
             >
                 {(formatSelector) => (
                     <>
-                        <div className='collection-browse-controls'>
-                            {formatSelector}
-                            <div className='collection-browse-fields'>
-                                <FilterField
-                                    label={
-                                        wishlist
-                                            ? 'Filter Wishlist'
-                                            : 'Filter Library'
-                                    }
-                                    placeholder='Album, artist, or edition'
-                                    value={browse.query}
-                                    onValueChange={(query) =>
-                                        updateBrowse({ ...browse, query }, true)
-                                    }
-                                />
-                                <SortField
-                                    options={collectionSortOptions}
-                                    value={browse.sort}
-                                    onValueChange={(sort) =>
-                                        updateBrowse({ ...browse, sort })
-                                    }
-                                />
+                        <div className='collection-browse'>
+                            <div
+                                className='collection-browse-controls'
+                                data-slot='collection-controls'
+                            >
+                                {formatSelector}
+                                <div className='collection-browse-fields'>
+                                    <FilterField
+                                        label={
+                                            wishlist
+                                                ? 'Filter Wishlist'
+                                                : 'Filter Library'
+                                        }
+                                        placeholder='Album, artist, or edition'
+                                        value={browse.query}
+                                        onValueChange={(query) =>
+                                            updateBrowse(
+                                                { ...browse, query },
+                                                true,
+                                            )
+                                        }
+                                    />
+                                    <SortField
+                                        options={collectionSortOptions}
+                                        value={browse.sort}
+                                        onValueChange={(sort) =>
+                                            updateBrowse({ ...browse, sort })
+                                        }
+                                    />
+                                </div>
                             </div>
                         </div>
                         <FormatSelectorPanel value={browse.format}>

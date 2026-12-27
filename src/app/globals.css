@@ -382,13 +382,18 @@ h2 {
 .collection-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
+/* The controls are placed by the room they have here, not by the window's
+   width, because the sidebar takes a part of the window that varies. */
+.collection-browse {
+    container-type: inline-size;
+    margin-top: 1.5rem;
+}
 .collection-browse-controls {
     background: var(--color-surface);
     border-radius: 0.75rem;
     display: grid;
     gap: 1.25rem;
     grid-template-columns: minmax(0, 1fr);
-    margin: 1.5rem 0 0;
     padding: 1rem;
 }
 .format-pills-label {
@@ -429,7 +434,20 @@ h2 {
 .collection-browse-fields {
     display: grid;
     gap: 0.75rem;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 25rem) {
+    /* The sort field's least width shows its longest option in full. */
+    .collection-browse-fields {
+        grid-template-columns: minmax(0, 2fr) minmax(8.5rem, 1fr);
+    }
+}
+@container (min-width: 54rem) {
+    /* Every pill on one line, beside fields wide enough for their text. */
+    .collection-browse-controls {
+        align-items: end;
+        grid-template-columns: auto minmax(22rem, 1fr);
+    }
 }
 .collection-result-count {
     color: var(--color-muted-foreground);
@@ -1501,10 +1519,6 @@ h2 {
     }
 }
 @media (min-width: 48rem) {
-    .collection-browse-controls {
-        align-items: end;
-        grid-template-columns: auto minmax(0, 1fr);
-    }
     .collection-grid {
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
     }
@@ -1513,11 +1527,6 @@ h2 {
     }
     .main-content {
         padding: 3rem;
-    }
-}
-@media (max-width: 28rem) {
-    .collection-browse-fields {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (prefers-reduced-motion: reduce) {
