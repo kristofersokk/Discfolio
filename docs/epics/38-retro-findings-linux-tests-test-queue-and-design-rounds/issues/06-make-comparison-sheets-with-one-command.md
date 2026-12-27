@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The command takes rows of labelled pictures, such as Today, A and B, and writes one PNG. Pictures keep their size, and each label stands above its picture.
 - [ ] It adds no dependency: Playwright, which `shot` uses, can render the sheet.

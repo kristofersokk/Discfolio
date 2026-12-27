@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -21,13 +21,35 @@ const page = `<!doctype html>
 <main><a href="/next">Next</a></main>
 <nextjs-portal></nextjs-portal>`;
 
+// Loads its content when the button is pressed: a 100 px box that pulses for as
+// long as the request for the content is open, and a 200 px one afterwards.
+const loadingPage = `<!doctype html>
+<style>
+    body { margin: 0; }
+    main { width: 100px; height: 100px; }
+    .loading { width: 100px; height: 100px; animation: pulse 1s infinite; }
+    .loaded { height: 200px; }
+    @keyframes pulse { 50% { opacity: 0.5; } }
+</style>
+<button>Load</button>
+<main></main>
+<script>
+    document.querySelector('button').addEventListener('click', async () => {
+        const main = document.querySelector('main');
+        main.innerHTML = '<div class="loading"></div>';
+        await fetch('/data');
+        main.className = 'loaded';
+        main.innerHTML = '';
+    });
+</script>`;
+
 /** Serves `page` and shoots it at 800 px; a shot returns the PNG it wrote. */
-async function serveShots(context: TestContext) {
+async function serveShots(context: TestContext, body = page) {
     const requested: string[] = [];
     const server = createServer((request, response) => {
         requested.push(request.url ?? '');
         response.writeHead(200, { 'Content-Type': 'text/html' });
-        response.end(page);
+        response.end(body);
     }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const dir = mkdtempSync(join(tmpdir(), 'discfolio-shot-'));
@@ -38,7 +60,7 @@ async function serveShots(context: TestContext) {
     });
     const { port } = server.address() as AddressInfo;
 
-    async function shot(name: string, ...options: string[]) {
+    async function run(name: string, ...options: string[]) {
         const child = spawn(
             process.execPath,
             [
@@ -51,14 +73,23 @@ async function serveShots(context: TestContext) {
                 join(dir, name),
                 ...options,
             ],
-            { stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true },
+            { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true },
         );
-        const [status] = (await once(child, 'exit')) as [number | null];
-        assert.equal(status, 0);
+        let errors = '';
+        child.stderr.on('data', (data: Buffer) => {
+            errors += data.toString();
+        });
+        const [status] = (await once(child, 'close')) as [number | null];
+        return { status, errors };
+    }
+
+    async function shot(name: string, ...options: string[]) {
+        const { status, errors } = await run(name, ...options);
+        assert.equal(status, 0, errors);
         return readFileSync(join(dir, `${name}-800.png`));
     }
 
-    return { requested, shot };
+    return { dir, requested, run, shot };
 }
 
 test('a shot hides the dev indicator, also after a click loads another page', async (context) => {
@@ -115,4 +146,41 @@ test('a shot outlines nothing unless --outline is given', async (context) => {
             await shot('outlined', '--selector', 'main', '--outline', 'main'),
         )) > 0,
     );
+});
+
+test('--hold keeps a request open while the picture is taken', async (context) => {
+    const { dir, requested, run, shot } = await serveShots(
+        context,
+        loadingPage,
+    );
+    const height = async (name: string, ...options: string[]) =>
+        (
+            await shot(
+                name,
+                '--selector',
+                'main',
+                '--click',
+                'button',
+                ...options,
+            )
+        ).readUInt32BE(20);
+
+    // The crop has 16 px of padding, of which the button's line covers the top.
+    const loaded = await height('loaded');
+    requested.length = 0;
+    assert.equal(await height('held', '--hold', '**/data'), loaded - 100);
+    assert.ok(!requested.includes('/data'), 'the server got no held request');
+
+    const unmatched = await run(
+        'unmatched',
+        '--selector',
+        'main',
+        '--hold',
+        '**/other',
+        '--timeout',
+        '3000',
+    );
+    assert.notEqual(unmatched.status, 0);
+    assert.match(unmatched.errors, /No request matched --hold \*\*\/other/u);
+    assert.ok(!existsSync(join(dir, 'unmatched-800.png')));
 });

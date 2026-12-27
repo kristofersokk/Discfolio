@@ -45,8 +45,10 @@ parts are listed in the [conventions index](../conventions.md).
        view; a short label says what changed (`npm run shot`; see
        [Demo mode](../development.md#demo-mode); use a named recipe from
        `scripts/shot-recipes/` with `--recipe <name>` where one fits, and
-       add a recipe when a view will be shot again): at desktop width first, and at
-       mobile width too once a direction is chosen.
+       add a recipe when a view will be shot again; show a loading state with
+       `--hold`). Put them on one sheet with `npm run sheet`, one row per
+       change and one column each for today and the candidates: at desktop
+       width first, and at mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the
        user likes the design and has no further suggestions.

@@ -83,6 +83,7 @@ test('a recipe supplies the options and flags override them', async () => {
                 url: '/albums/1',
                 clicks: ['role=button[name="A"]', 'text=B'],
                 selectors: ['[role=dialog]'],
+                holds: ['**/api/a'],
                 outline: '.x',
                 widths: [800],
                 height: 1400,
@@ -98,6 +99,7 @@ test('a recipe supplies the options and flags override them', async () => {
             'text=B',
         ]);
         assert.deepEqual(fromRecipe.selectors, ['[role=dialog]']);
+        assert.deepEqual(fromRecipe.holds, ['**/api/a']);
         assert.equal(fromRecipe.outline, '.x');
         assert.deepEqual(fromRecipe.widths, [800]);
         assert.equal(fromRecipe.height, 1400);
@@ -115,12 +117,17 @@ test('a recipe supplies the options and flags override them', async () => {
                 'o',
                 '--click',
                 '.c',
+                '--hold',
+                '**/b',
+                '--hold',
+                '**/c',
             ],
             { recipeDir: dir },
         );
         assert.deepEqual(overridden.widths, [390]);
         assert.deepEqual(overridden.selectors, ['.y']);
         assert.deepEqual(overridden.clicks, ['.c']);
+        assert.deepEqual(overridden.holds, ['**/b', '**/c']);
         assert.equal(overridden.out, 'o');
         assert.equal(overridden.outline, '.x');
         assert.equal(overridden.url, '/albums/1');

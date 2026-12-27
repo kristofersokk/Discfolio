@@ -13,7 +13,8 @@ import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
          [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>]
-         [--click <css> ...] [--timeout <ms>] [--height <px>]
+         [--click <css> ...] [--hold <url-pattern> ...] [--timeout <ms>]
+         [--height <px>]
        npm run shot -- --recipe <name> [any option above, overriding the recipe]
 Recipes are JSON files in scripts/shot-recipes/.`;
 
@@ -44,6 +45,7 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
         out: undefined,
         wait: undefined,
         clicks: [],
+        holds: [],
         timeout: 30_000,
         height: undefined,
     };
@@ -115,6 +117,11 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 given.add('--click-seen');
                 args.clicks.push(value);
                 break;
+            case '--hold':
+                if (!given.has('--hold-seen')) args.holds = [];
+                given.add('--hold-seen');
+                args.holds.push(value);
+                break;
             case '--widths':
                 args.widths = numbers.widths(value);
                 break;
@@ -135,6 +142,7 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
             out: '--out',
             wait: '--wait',
             clicks: '--click-seen',
+            holds: '--hold-seen',
             timeout: '--timeout',
             height: '--height',
         };
@@ -240,6 +248,55 @@ async function resolveUrl(url) {
     return new URL(url, base.origin).href;
 }
 
+/**
+ * Leaves the requests that match the patterns unanswered, so the page keeps its
+ * loading state. `settled` stands in for the network idle wait, which a held
+ * request never lets happen: it waits until no other request has been open for
+ * half a second. `check` fails if a pattern has held nothing.
+ */
+async function holdRequests(page, patterns, timeout) {
+    const open = new Set();
+    let changed = Date.now();
+    const finished = (request) => {
+        open.delete(request);
+        changed = Date.now();
+    };
+    page.on('request', (request) => {
+        open.add(request);
+        changed = Date.now();
+    });
+    page.on('requestfinished', finished);
+    page.on('requestfailed', finished);
+    const unmatched = new Set(patterns);
+    for (const pattern of patterns)
+        await page.route(pattern, (route) => {
+            unmatched.delete(pattern);
+            finished(route.request());
+        });
+    const until = async (done, message) => {
+        const deadline = Date.now() + timeout;
+        while (!done()) {
+            if (Date.now() >= deadline) throw new Error(message());
+            await page.waitForTimeout(50);
+        }
+    };
+    const quiet = () => open.size === 0 && Date.now() - changed >= 500;
+    return {
+        settled: () => {
+            changed = Date.now();
+            return until(
+                quiet,
+                () => `The page did not settle in ${timeout} ms.`,
+            );
+        },
+        check: () =>
+            until(
+                () => unmatched.size === 0,
+                () => `No request matched --hold ${[...unmatched].join(', ')}.`,
+            ),
+    };
+}
+
 async function main() {
     const args = parseShotArgs(process.argv.slice(2));
     const target = await resolveUrl(args.url);
@@ -267,22 +324,38 @@ async function main() {
                 );
                 document.adoptedStyleSheets.push(sheet);
             });
-            await page.goto(target, { waitUntil: 'networkidle' });
+            const held =
+                args.holds.length > 0
+                    ? await holdRequests(page, args.holds, args.timeout)
+                    : undefined;
+            const settled =
+                held?.settled ?? (() => page.waitForLoadState('networkidle'));
+            await page.goto(target, {
+                waitUntil: held ? 'load' : 'networkidle',
+            });
+            if (held) await settled();
             if (args.wait) await page.waitForSelector(args.wait);
             for (const selector of args.clicks) {
                 await page.click(selector);
-                await page.waitForLoadState('networkidle');
+                await settled();
                 // Let a dialog or menu finish opening before the next step.
                 await page.evaluate(() =>
                     Promise.all(
                         document
                             .getAnimations()
+                            // A loading state may pulse or spin forever.
+                            .filter(
+                                (animation) =>
+                                    animation.effect?.getComputedTiming()
+                                        .endTime !== Infinity,
+                            )
                             .map((animation) =>
                                 animation.finished.catch(() => undefined),
                             ),
                     ),
                 );
             }
+            await held?.check();
             // Moves the pointer off the page content so no hover state shows.
             await page.mouse.move(0, 0);
             await page.waitForTimeout(200);
@@ -337,7 +410,13 @@ async function main() {
             const file = resolve(`${args.out}-${width}.png`);
             mkdirSync(dirname(file), { recursive: true });
             const { fits, ...clip } = box;
-            await page.screenshot({ path: file, clip, fullPage: !fits });
+            await page.screenshot({
+                path: file,
+                clip,
+                fullPage: !fits,
+                // Takes a pulsing or spinning loading state at its start.
+                animations: held ? 'disabled' : 'allow',
+            });
             written.push(file);
             await page.close();
         }

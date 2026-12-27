@@ -94,11 +94,25 @@ still shows it to people browsing. The pointer is moved off the page before the
 crop, so no hover state shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a
 leading `/` in `--url` is rewritten into a Windows path.
 
+`--hold <url-pattern>` (repeatable) leaves the matching requests unanswered
+while the picture is taken, to show a loading state:
+
+```sh
+npm run shot -- --url / --hold "**/api/library" --selector main \
+  --out .scratch/shots/library-loading
+```
+
+The pattern is a [Playwright URL glob](https://playwright.dev/docs/network#glob-url-patterns),
+matched against the whole URL. A pattern that no request matches fails the
+shot. With `--hold`, `shot` does not wait for the network to be idle, only for
+half a second without any other open request, and a pulsing or spinning element
+is taken at the start of its animation.
+
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
 (keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
-`timeout`, `height`); any flag on the command line replaces the recipe's value
-(`--selector` and `--click` replace the whole list). Clicks and `wait` may be
-Playwright selectors such as `role=button[name="Album actions"]`, but
+`holds`, `timeout`, `height`); any flag on the command line replaces the
+recipe's value (`--selector`, `--click` and `--hold` replace the whole list).
+Clicks and `wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
 `selectors` and `outline` must be CSS (they are measured with
 `document.querySelectorAll`). `collection-dialog` shows the Library dialog of the demo
 album with three Editions, two exact Release pickers open:
@@ -109,6 +123,46 @@ npm run shot -- --recipe collection-dialog --widths 390 --out .scratch/shots/aft
 ```
 
 `component-gallery` shows the component gallery at `/gallery`, which lists every shared component in all its variants and states. The route works in `npm run dev` and in demo mode (the demo page links to it) and is not found in production builds.
+
+`npm run sheet` puts screenshots on one labelled sheet, for a design round:
+
+```sh
+npm run sheet -- .scratch/sheet.json .scratch/sheet.png
+```
+
+```json
+{
+    "title": "Release row",
+    "columns": ["Today", "A", "B"],
+    "rows": [
+        {
+            "name": "Library, 390 wide",
+            "cells": [
+                ".scratch/shots/today-390.png",
+                {
+                    "label": "A: tinted strip",
+                    "picture": ".scratch/shots/a-390.png"
+                },
+                {
+                    "label": "B: badge, enlarged 3x below",
+                    "picture": [
+                        ".scratch/shots/b-390.png",
+                        ".scratch/shots/b-3x.png"
+                    ]
+                }
+            ]
+        }
+    ]
+}
+```
+
+Each row has one cell per column. A cell is a picture's path, an object with a
+`label` and one `picture` or a list of them, stacked, or `null` for none; cells
+left off the end of a row are empty too. `title` and `label` are optional, and
+`\n` breaks a row's `name`. Paths are relative to the current folder, and
+pictures are PNG or JPEG. Pictures keep their size, with the column headings
+and labels above them and nothing drawn over them. A missing picture fails with
+its path, and nothing is written.
 
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses
