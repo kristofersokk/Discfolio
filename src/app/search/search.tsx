@@ -600,14 +600,16 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         >
                                             <strong>{item.title}</strong>
                                         </Link>
-                                        <span className='muted block'>
+                                        <span
+                                            className='muted block'
+                                            data-slot='card-artist'
+                                        >
                                             <ArtistCredits
                                                 credits={item.credits}
                                                 fallback={item.artist}
+                                                year={item.year}
                                                 ownPath={ownPath}
                                             />
-                                            {item.year ? ' · ' : ''}
-                                            {item.year}
                                         </span>
                                     </span>
                                 </div>

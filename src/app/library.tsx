@@ -304,14 +304,13 @@ export function Library({
                                                                 fallback={
                                                                     album.artist
                                                                 }
+                                                                year={
+                                                                    album.year
+                                                                }
                                                                 ownPath={
                                                                     sourcePath
                                                                 }
                                                             />
-                                                            {album.year
-                                                                ? ` · `
-                                                                : ''}
-                                                            {album.year}
                                                         </span>
                                                         <div
                                                             className='collection-editions'

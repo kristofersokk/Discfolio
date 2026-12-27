@@ -845,17 +845,18 @@ function AlbumCardDetails({
         album.credits.length === 1 && album.credits[0]?.id === artistId;
     if (byArtistAlone && !album.year) return null;
     return (
-        <span className='muted block'>
-            {!byArtistAlone && (
+        <span className='muted block' data-slot='card-artist'>
+            {byArtistAlone ? (
+                album.year
+            ) : (
                 <ArtistCredits
                     credits={album.credits}
                     fallback={album.artist}
+                    year={album.year}
                     currentArtistId={artistId}
                     ownPath={ownPath}
                 />
             )}
-            {!byArtistAlone && album.year ? ' · ' : ''}
-            {album.year}
         </span>
     );
 }

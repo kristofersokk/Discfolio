@@ -65,11 +65,11 @@ async function openList(
 
 const lines = (locator: Locator) => locator.locator('> div').allInnerTexts();
 /**
- * For each Edition line, whether it wraps and whether its dot is on one line
- * with the whole Format.
+ * For each line of details, whether it wraps and whether its dot is on one
+ * line with everything after it.
  */
-const dots = (locator: Locator) =>
-    locator.locator('> div').evaluateAll((elements) =>
+const dots = (details: Locator) =>
+    details.evaluateAll((elements) =>
         elements.map((element) => {
             const walker = document.createTreeWalker(
                 element,
@@ -177,7 +177,9 @@ test(
                             route.fulfill({ json });
                         await page.route('**/api/library', handler);
                         const cards = await openList(page, base, 'library');
-                        const found = await dots(editions(cards));
+                        const found = await dots(
+                            editions(cards).locator('> div'),
+                        );
                         await page.unroute('**/api/library', handler);
                         assert.equal(found.length, json.length);
                         assert.ok(found.some(({ wraps }) => wraps));
@@ -187,6 +189,124 @@ test(
                         );
                     },
                 );
+
+            await t.test('no Artist line ends in its dot', async () => {
+                const artist = {
+                    id: linked.id,
+                    name: linked.name,
+                    disambiguation: null,
+                    type: null,
+                    country: null,
+                };
+                // One letter more on each card, so that some lines have room
+                // for the dot but not for the year.
+                const albums = Array.from({ length: 40 }, (_, index) => {
+                    const name = `The ${'n'.repeat(index + 1)}`;
+                    return {
+                        ...album(index + 1, `Album ${index}`),
+                        artist: name,
+                        credits: [{ ...unlinked, name }],
+                    };
+                });
+                const eligibleIds = albums.map((item) => item.id);
+                const saved = albums.map((item) => ({
+                    ...item,
+                    formats: ['cd'],
+                    hasUnknownFormat: false,
+                }));
+                const heroAlbum = {
+                    ...albums[0]!,
+                    artist: 'The Known Band',
+                    credits: [{ ...unlinked, name: 'The Known Band' }],
+                };
+                const answers: [string, unknown][] = [
+                    ['**/api/library', saved],
+                    ['**/api/wishlist', saved],
+                    [
+                        '**/api/artists/search?*',
+                        { artists: [], nextOffset: null, cacheState: 'fresh' },
+                    ],
+                    [
+                        '**/api/albums/search?*',
+                        { albums, nextOffset: null, cacheState: 'fresh' },
+                    ],
+                    [`**/api/artists/${artist.id}`, artist],
+                    [
+                        `**/api/artists/${artist.id}/albums?*`,
+                        {
+                            albums,
+                            ineligibleIds: [],
+                            eligibleIds,
+                            nextOffset: null,
+                            total: albums.length,
+                        },
+                    ],
+                    [
+                        `**/api/artists/${artist.id}/eligibility`,
+                        { ineligibleIds: [], eligibleIds },
+                    ],
+                    [`**/api/albums/${heroAlbum.id}`, { album: heroAlbum }],
+                    [
+                        `**/api/albums/${heroAlbum.id}/editions`,
+                        { album: heroAlbum, editions: [] },
+                    ],
+                ];
+                const handlers = answers.map(
+                    ([url, json]) =>
+                        [
+                            url,
+                            (route: Route) => route.fulfill({ json }),
+                        ] as const,
+                );
+                for (const [url, handler] of handlers)
+                    await page.route(url, handler);
+
+                const artistLines = page.locator('[data-slot="card-artist"]');
+                /** Per place, its lines that wrap and those that end in the dot. */
+                const places: { where: string; wraps: boolean; bad: number }[] =
+                    [];
+                const collect = (
+                    found: Awaited<ReturnType<typeof dots>>,
+                    where: string,
+                ) =>
+                    places.push({
+                        where,
+                        wraps: found.some(({ wraps }) => wraps),
+                        bad: found.filter(({ together }) => !together).length,
+                    });
+                for (const width of [1280, 390]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    for (const path of [
+                        '/',
+                        '/wishlist',
+                        '/search?q=test',
+                        `/artists/${artist.id}`,
+                    ]) {
+                        await page.goto(`${base}${path}`);
+                        await artistLines.nth(albums.length - 1).waitFor();
+                        collect(await dots(artistLines), `${path} at ${width}`);
+                    }
+                }
+
+                // The Album page has one such line, so the width changes.
+                await page.goto(`${base}/albums/${heroAlbum.id}`);
+                const heroLine = page.locator('[data-slot="album-artist"]');
+                await heroLine.waitFor();
+                const found = [];
+                for (let width = 60; width <= 180; width += 4) {
+                    await heroLine.evaluate((element, size) => {
+                        element.style.width = `${size}px`;
+                    }, width);
+                    found.push(...(await dots(heroLine)));
+                }
+                collect(found, 'the Album page');
+                for (const [url, handler] of handlers)
+                    await page.unroute(url, handler);
+                assert.deepEqual(
+                    places.filter(({ wraps, bad }) => !wraps || bad > 0),
+                    [],
+                );
+            });
 
             await t.test('only the Library has an Unknown chip', async () => {
                 const chips = page

@@ -770,14 +770,13 @@ export function EditionSelections({
                 />
                 <div className='album-hero-content'>
                     <h1>{album.title}</h1>
-                    <p className='muted'>
+                    <p className='muted' data-slot='album-artist'>
                         <ArtistCredits
                             credits={album.credits}
                             fallback={album.artist}
+                            year={album.year}
                             ownPath={ownPath}
                         />
-                        {album.year ? ' · ' : ''}
-                        {album.year}
                     </p>
                     <div className='album-hero-actions'>
                         {action(

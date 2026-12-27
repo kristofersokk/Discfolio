@@ -321,7 +321,7 @@ function Component({
     );
 }
 
-/** An Artist with a page, then one without. */
+/** An Artist with a page, then one without, and the year. */
 function CreditsExample() {
     return (
         <p className='muted'>
@@ -335,6 +335,7 @@ function CreditsExample() {
                     { id: null, name: 'Unlinked Artist', joinPhrase: '' },
                 ]}
                 fallback=''
+                year='2001'
                 ownPath='/'
             />
         </p>
