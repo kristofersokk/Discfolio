@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A download whose bytes fail the check counts as a failed load, not as a missing image, and nothing is stored.
 - [ ] Bytes of another accepted type than the content type says are stored with the type that the bytes show.

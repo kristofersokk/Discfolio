@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { imageTypeOf } from '@/lib/image-type';
 import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -175,8 +176,9 @@ function isCommonsFile(url: URL): boolean {
     );
 }
 
+/** The bytes of a file, or null when it is too large. */
 async function imageBytes(response: Response): Promise<Buffer | null> {
-    if (!response.body) return null;
+    if (!response.body) return Buffer.alloc(0);
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let size = 0;
@@ -190,7 +192,7 @@ async function imageBytes(response: Response): Promise<Buffer | null> {
         }
         chunks.push(Buffer.from(value));
     }
-    return size ? Buffer.concat(chunks, size) : null;
+    return Buffer.concat(chunks, size);
 }
 
 /**
@@ -308,7 +310,8 @@ async function wikidataImages(
 
 /**
  * The image of a Commons file page, or null when there is none with an
- * accepted licence. Throws when Commons failed.
+ * accepted licence. Throws when Commons failed, or sent a file with broken
+ * bytes.
  */
 async function commonsImage(
     resource: string,
@@ -364,17 +367,17 @@ async function commonsImage(
     if (!isCommonsFile(imageUrl)) return null;
     const image = await request(imageUrl);
     if (!image) return null;
-    if (
-        image.headers.get('content-type')?.split(';')[0]?.trim() !==
-            info.mime ||
-        Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES
-    )
+    if (Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES)
         return null;
-    const data = await imageBytes(image);
-    if (!data) return null;
+    const bytes = await imageBytes(image);
+    if (!bytes) return null;
+    const data = bytes.toString('base64');
+    const contentType = imageTypeOf(data);
+    if (!contentType)
+        throw new Error(`${imageUrl.hostname} sent a file that is no image.`);
     return {
-        contentType: info.mime,
-        data: data.toString('base64'),
+        contentType,
+        data,
         credit: needsAuthor || authorKnown ? credit : null,
         license,
         licenseUrl,

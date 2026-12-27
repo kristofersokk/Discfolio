@@ -19,7 +19,7 @@
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md) | None       | ready-for-agent |
-| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | ready-for-agent |
+| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | claimed         |
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                   | None       | ready-for-agent |
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                               | None       | ready-for-agent |
 | [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                   | None       | needs-triage    |
