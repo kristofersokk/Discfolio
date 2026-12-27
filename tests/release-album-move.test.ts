@@ -324,6 +324,7 @@ test('a discovery that no longer lists a Release leaves it in its Album', async 
 });
 
 test('a moved Release keeps its cover', async (t) => {
+    const pngData = 'iVBORw0KGgo=';
     const catalog = await withCatalog(t);
     await discover(oldAlbum);
     await discover(newAlbum);
@@ -332,7 +333,7 @@ test('a moved Release keeps its cover', async (t) => {
         await orm.em.fork().insert(CachedArtworkEntity, {
             source: `release:${moving}`,
             contentType: 'image/png',
-            data: 'cover',
+            data: pngData,
         });
     } finally {
         await orm.close();
@@ -345,7 +346,7 @@ test('a moved Release keeps its cover', async (t) => {
         newAlbum,
         await editionIdOf(newAlbum, moving),
     );
-    assert.equal(cover?.data, 'cover');
+    assert.equal(cover?.data, pngData);
     // The Edition it left no longer shows it.
     assert.equal(await cachedAlbumArtwork(oldAlbum, oldEdition), null);
 });

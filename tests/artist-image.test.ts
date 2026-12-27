@@ -9,6 +9,7 @@ import { mock, test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { loadVerifiedArtistImage } from '@/catalog/artist-image';
 import { createDatabaseConfig } from '@/db/config';
+import { CachedArtistImageEntity } from '@/db/entities';
 import { getArtistImage } from '@/library/artist-image';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
@@ -457,6 +458,9 @@ const brokenBody = () =>
         }),
         { headers: { 'Content-Type': 'image/png' } },
     );
+/** A file sent as a PNG, whatever its bytes are. */
+const sentAsPng = (body: string | Uint8Array<ArrayBuffer>) => () =>
+    new Response(body, { headers: { 'Content-Type': 'image/png' } });
 /** A MediaWiki error, which is sent with status 200. */
 const mediaWikiError = (code: string) => () =>
     Response.json({ error: { code, info: 'An error.' } });
@@ -472,6 +476,9 @@ for (const [first, failure, answer] of [
     ['commons', 'a MediaWiki error', mediaWikiError('ratelimited')],
     ['file', 'a network error', networkError],
     ['file', 'a broken body', brokenBody],
+    ['file', 'a body that is not an image', sentAsPng('<html>')],
+    ['file', 'an empty body', sentAsPng('')],
+    ['file', 'a web page', () => new Response('<html>')],
 ] as const)
     test(`${failure} at the first source (${first}) is an error unless another source has the image`, async () => {
         const image = await loadWithFirstSource(first, answer, true);
@@ -484,6 +491,13 @@ for (const [first, failure, answer] of [
             /Artist image could not be loaded/u,
         );
     });
+
+test('an Artist image of another type than its content type says has the type of its bytes', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const image = await loadWithFirstSource('file', sentAsPng(jpeg), false);
+    assert.equal(image?.contentType, 'image/jpeg');
+    assert.equal(image.data, Buffer.from(jpeg).toString('base64'));
+});
 
 test('an answer that Wikidata has no such item, or without the expected values, is a missing image', async () => {
     for (const answer of [
@@ -545,6 +559,45 @@ test('a public-domain image without author or licence link is stored and read', 
     assert.equal(loaded?.credit, null);
     assert.equal(loaded?.licenseUrl, null);
     assert.deepEqual(stored, loaded);
+});
+
+test('a stored Artist image with broken bytes is replaced by a good download', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    const offline = async () => {
+        throw new Error('offline');
+    };
+    try {
+        await createDatabase(directory);
+        const orm = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await orm.em.fork().insert(CachedArtistImageEntity, {
+                artistId,
+                contentType: 'image/png',
+                data: Buffer.from('broken').toString('base64'),
+                credit: 'Photographer',
+                license: 'CC BY 4.0',
+                licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+                sourceUrl:
+                    'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            });
+        } finally {
+            await orm.close();
+        }
+        mock.method(globalThis, 'fetch', offline);
+        await assert.rejects(getArtistImage(artistId));
+        mock.restoreAll();
+        mock.method(globalThis, 'fetch', providerResponses('Photographer'));
+        const loaded = await getArtistImage(artistId);
+        assert.equal(loaded?.data, pixel.toString('base64'));
+        mock.restoreAll();
+        mock.method(globalThis, 'fetch', offline);
+        assert.deepEqual(await getArtistImage(artistId), loaded);
+    } finally {
+        mock.restoreAll();
+        restore();
+        rmSync(directory, { recursive: true, force: true });
+    }
 });
 
 /** Sets environment variables for one test and returns what restores them. */

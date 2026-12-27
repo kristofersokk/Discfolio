@@ -14,7 +14,9 @@ import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
 const releaseId = '00000000-0000-4000-8000-00000000000a';
-const image = Buffer.from('release-front-cover');
+const png = Buffer.from('iVBORw0KGgo=', 'base64');
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const image = Buffer.concat([png, Buffer.from('release-front-cover')]);
 // The revision is a hash of the image bytes.
 const revision = createHash('sha256').update(image).digest('hex');
 const current = `/api/releases/${releaseId}/artwork?v=${revision}`;
@@ -22,6 +24,8 @@ const current = `/api/releases/${releaseId}/artwork?v=${revision}`;
 type CoverArtArchive = {
     mode: 'found' | 'missing' | 'failed';
     paths: string[];
+    /** The bytes of a found cover, always sent as a PNG. */
+    body: Buffer;
     /** Runs while a cover is being downloaded, before it is answered. */
     duringDownload?: () => void;
 };
@@ -38,14 +42,20 @@ async function withArchive(run: (archive: CoverArtArchive) => Promise<void>) {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-release-artwork-'));
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
     const previousArtwork = process.env.DISCFOLIO_ARTWORK_URL;
-    const archive: CoverArtArchive = { mode: 'found', paths: [] };
+    const archive: CoverArtArchive = {
+        mode: 'found',
+        paths: [],
+        body: image,
+    };
     const server = createServer((request, response) => {
         archive.paths.push(request.url ?? '');
         archive.duringDownload?.();
         if (archive.mode === 'missing') response.writeHead(404).end();
         else if (archive.mode === 'failed') response.writeHead(503).end();
         else
-            response.writeHead(200, { 'Content-Type': 'image/png' }).end(image);
+            response
+                .writeHead(200, { 'Content-Type': 'image/png' })
+                .end(archive.body);
     });
     try {
         server.listen(0, '127.0.0.1');
@@ -90,6 +100,68 @@ async function withArchive(run: (archive: CoverArtArchive) => Promise<void>) {
             rmSync(directory, { recursive: true, force: true });
         }
     }
+}
+
+/** Requests the Album's cover, whose Album has the ID of the Release. */
+function requestAlbumCover(hash?: string) {
+    const url = new URL(`http://localhost/api/albums/${releaseId}/artwork`);
+    if (hash) url.searchParams.set('v', hash);
+    return getAlbumCover(new Request(url), {
+        params: Promise.resolve({ id: releaseId }),
+    });
+}
+
+/** Both kinds of cover: the key it is stored under, and its request. */
+const covers = [
+    [`release:${releaseId}`, requestCover],
+    [`group:${releaseId}`, requestAlbumCover],
+] as const;
+
+function withDatabase<T>(run: (database: DatabaseSync) => T): T {
+    const database = new DatabaseSync(
+        join(process.env.DISCFOLIO_CONFIG_DIR!, 'discfolio.sqlite'),
+    );
+    try {
+        return run(database);
+    } finally {
+        database.close();
+    }
+}
+
+/** Stores the bytes as a PNG cover, whatever they are. */
+function store(source: string, bytes: Buffer) {
+    withDatabase((database) =>
+        database
+            .prepare(
+                'insert or replace into cached_artwork (source, content_type, data) values (?, ?, ?)',
+            )
+            .run(source, 'image/png', bytes.toString('base64')),
+    );
+}
+
+/** The stored cover, or undefined when there is none. */
+function storedCover(source: string) {
+    const row = withDatabase((database) =>
+        database
+            .prepare(
+                'select content_type, data from cached_artwork where source = ?',
+            )
+            .get(source),
+    );
+    return (
+        row && {
+            contentType: row.content_type,
+            bytes: Buffer.from(String(row.data), 'base64'),
+        }
+    );
+}
+
+function hashOf(response: Response): string {
+    assert.equal(response.status, 307);
+    return new URL(
+        response.headers.get('location')!,
+        'http://localhost',
+    ).searchParams.get('v')!;
 }
 
 function assertRedirect(response: Response) {
@@ -140,44 +212,14 @@ test('a Release cover first requested with its hash is stored', () =>
 
 test('a cover that a refresh stores during a first download is kept and answered', () =>
     withArchive(async (archive) => {
-        const newer = Buffer.from('newer-front-cover');
+        const newer = Buffer.concat([png, Buffer.from('newer-front-cover')]);
         const newerRevision = createHash('sha256').update(newer).digest('hex');
-        const requestAlbumCover = () =>
-            getAlbumCover(
-                new Request(`http://localhost/api/albums/${releaseId}/artwork`),
-                { params: Promise.resolve({ id: releaseId }) },
-            );
-        for (const [source, request] of [
-            [`release:${releaseId}`, () => requestCover()],
-            [`group:${releaseId}`, requestAlbumCover],
-        ] as const) {
-            archive.duringDownload = () => {
-                const database = new DatabaseSync(
-                    join(process.env.DISCFOLIO_CONFIG_DIR!, 'discfolio.sqlite'),
-                );
-                try {
-                    database
-                        .prepare(
-                            'insert into cached_artwork (source, content_type, data) values (?, ?, ?)',
-                        )
-                        .run(source, 'image/png', newer.toString('base64'));
-                } finally {
-                    database.close();
-                }
-            };
+        for (const [source, request] of covers) {
+            archive.duringDownload = () => store(source, newer);
             // The first request downloads the older cover, the second reads
             // the stored one.
             for (let count = 0; count < 2; count += 1) {
-                const response = await request();
-                assert.equal(response.status, 307);
-                assert.equal(
-                    new URL(
-                        response.headers.get('location')!,
-                        'http://localhost',
-                    ).searchParams.get('v'),
-                    newerRevision,
-                    source,
-                );
+                assert.equal(hashOf(await request()), newerRevision, source);
             }
         }
         assert.equal(archive.paths.length, 2);
@@ -200,6 +242,64 @@ test('missing and failed Release covers stay distinct and are not stored', () =>
         archive.mode = 'found';
         assertRedirect(await requestCover());
         assert.equal(archive.paths.length, 5);
+    }));
+
+test('a downloaded cover with broken bytes is a failed load and is not stored', () =>
+    withArchive(async (archive) => {
+        for (const [source, request] of covers)
+            for (const body of [
+                Buffer.from('<html>Not an image</html>'),
+                Buffer.alloc(0),
+                Buffer.concat([Buffer.from([0]), image]),
+            ]) {
+                archive.body = body;
+                assert.equal((await request()).status, 503, source);
+                assert.equal(storedCover(source), undefined, source);
+            }
+    }));
+
+test('a cover of another type than its content type says is stored with the type of its bytes', () =>
+    withArchive(async (archive) => {
+        archive.body = jpeg;
+        for (const [source, request] of covers) {
+            const response = await request(hashOf(await request()));
+            assert.equal(response.status, 200);
+            assert.equal(response.headers.get('content-type'), 'image/jpeg');
+            assert.deepEqual(storedCover(source), {
+                contentType: 'image/jpeg',
+                bytes: jpeg,
+            });
+        }
+    }));
+
+test('a stored cover with broken bytes is replaced by a good download', () =>
+    withArchive(async (archive) => {
+        const broken = Buffer.from('broken');
+        const brokenHash = createHash('sha256').update(broken).digest('hex');
+        for (const [source, request] of covers)
+            for (const hash of [undefined, brokenHash]) {
+                store(source, broken);
+                for (const [mode, status] of [
+                    ['failed', 503],
+                    ['missing', 404],
+                ] as const) {
+                    archive.mode = mode;
+                    assert.equal((await request(hash)).status, status, source);
+                }
+                archive.mode = 'found';
+                assert.equal(hashOf(await request(hash)), revision, source);
+                assert.deepEqual(storedCover(source)?.bytes, image, source);
+            }
+    }));
+
+test('a stored cover with the wrong type is answered with the type of its bytes', () =>
+    withArchive(async (archive) => {
+        for (const [source, request] of covers) {
+            store(source, jpeg);
+            const response = await request(hashOf(await request()));
+            assert.equal(response.headers.get('content-type'), 'image/jpeg');
+        }
+        assert.equal(archive.paths.length, 0);
     }));
 
 test('Release artwork requests reject an invalid Release ID and hash', async () => {

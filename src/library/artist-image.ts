@@ -7,6 +7,7 @@ import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import { CachedArtistImageEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
+import { imageTypeOf } from '@/lib/image-type';
 
 /**
  * The Artist's image, or null when it has none. Throws when that could not be
@@ -21,9 +22,11 @@ export async function getArtistImage(
     try {
         const repository = orm.em.fork().getRepository(CachedArtistImageEntity);
         const cached = await repository.findOne({ artistId: parsed.data });
-        if (cached)
+        // An image with broken bytes counts as not stored.
+        const contentType = cached && imageTypeOf(cached.data);
+        if (contentType)
             return {
-                contentType: cached.contentType,
+                contentType,
                 data: cached.data,
                 credit: cached.credit ?? null,
                 license: cached.license,

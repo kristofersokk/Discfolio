@@ -64,17 +64,15 @@ export async function GET(
         );
     let image;
     try {
-        image = requestedRevision.data
-            ? await cachedAlbumArtwork(
-                  id.data,
-                  edition.data,
-                  release.data?.toLowerCase(),
-              )
-            : await albumArtwork(
-                  id.data,
-                  edition.data,
-                  release.data?.toLowerCase(),
-              );
+        const cover = [
+            id.data,
+            edition.data,
+            release.data?.toLowerCase(),
+        ] as const;
+        // With a hash, any stored cover will do; without one, load it.
+        image =
+            (requestedRevision.data && (await cachedAlbumArtwork(...cover))) ||
+            (await albumArtwork(...cover));
     } catch (error) {
         if (error instanceof ArtworkUnavailableError)
             return Response.json(
