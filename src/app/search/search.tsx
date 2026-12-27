@@ -539,7 +539,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 {artists.nextOffset !== null && !hasFailedPage(artists) && (
                     <Button
                         variant='outline'
-                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
+                        wrap
                         type='button'
                         pending={isRunning(artists, 'more')}
                         disabled={artists.status === 'loading'}
@@ -629,7 +629,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 {albums.nextOffset !== null && !hasFailedPage(albums) && (
                     <Button
                         variant='outline'
-                        className='h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2'
+                        wrap
                         type='button'
                         pending={isRunning(albums, 'more')}
                         disabled={albums.status === 'loading'}

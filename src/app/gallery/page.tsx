@@ -16,6 +16,10 @@ import { isGalleryAvailable } from './availability';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
 
+function longLabel(size: string) {
+    return `Load more ${size} Albums by Godspeed You! Black Emperor and the London Contemporary Orchestra`;
+}
+
 const variants = [
     'primary',
     'secondary',
@@ -128,6 +132,31 @@ export default function GalleryPage() {
                         <Button key={variant} variant={variant} disabled>
                             {variant}
                         </Button>
+                    ))}
+                </Group>
+                <Group scope='button' title='Wrapping'>
+                    {(['sm', 'md', 'lg'] as const).map((size) => (
+                        <Row key={size}>
+                            <Button variant='outline' size={size}>
+                                {`Load more ${size}`}
+                            </Button>
+                            <Button variant='outline' size={size} wrap>
+                                {`Load more ${size}`}
+                            </Button>
+                            <div className='flex w-60 flex-col items-center gap-3'>
+                                <Button variant='outline' size={size} wrap>
+                                    {longLabel(size)}
+                                </Button>
+                                <Button
+                                    variant='outline'
+                                    size={size}
+                                    wrap
+                                    pending
+                                >
+                                    {longLabel(size)}
+                                </Button>
+                            </div>
+                        </Row>
                     ))}
                 </Group>
                 <Group scope='button' title='As a link' row>

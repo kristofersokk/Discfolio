@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The user's approved design is recorded in the Answer, with screenshots at 1280 and 390 wide.
 - [ ] The pasted overrides are gone from `search.tsx` and `discography.tsx`.

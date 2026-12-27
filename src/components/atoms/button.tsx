@@ -50,7 +50,31 @@ const buttonVariants = cva(
                 // status line (`search.tsx`), which reads as part of the text.
                 inherit: 'h-auto whitespace-normal text-[length:inherit]',
             },
+            // Long text breaks into centred, balanced, tight lines. The size
+            // is then a least height, so one line looks like any button.
+            wrap: {
+                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center leading-tight',
+            },
         },
+        // `data-wrapped` is set while the label takes more than one line. Its
+        // roomier padding would otherwise also make a one-line button taller.
+        compoundVariants: [
+            {
+                wrap: true,
+                size: 'sm',
+                className: 'min-h-8 data-wrapped:py-[0.45rem]',
+            },
+            {
+                wrap: true,
+                size: 'md',
+                className: 'min-h-9 data-wrapped:py-[0.6rem]',
+            },
+            {
+                wrap: true,
+                size: 'lg',
+                className: 'min-h-11 data-wrapped:py-[0.75rem]',
+            },
+        ],
         defaultVariants: {
             variant: 'primary',
             size: 'md',
@@ -65,6 +89,11 @@ type AccessibleName = { 'aria-label': string } | { 'aria-labelledby': string };
 type CommonProps = {
     variant?: Variant;
     className?: string;
+    /**
+     * Lets a long label break into lines, at the `sm`, `md` and `lg` sizes.
+     * One that fits on one line looks as without it.
+     */
+    wrap?: boolean;
     /** An icon before the label. While `pending`, the Spinner replaces it. */
     leadingIcon?: ReactNode;
     /** An icon after the label. */
@@ -116,15 +145,21 @@ function Button({
     leadingIcon,
     trailingIcon,
     children,
+    wrap,
     ...props
 }: CommonProps & (ButtonOnlyProps | LinkOnlyProps) & SizeProps) {
     const pressed = usePressGuard(pending);
-    const classes = cn(buttonVariants({ variant, size, className }));
+    // The other sizes are squares, or wrap with their surrounding text.
+    const wraps = wrap && (size === 'sm' || size === 'md' || size === 'lg');
+    const classes = cn(
+        buttonVariants({ variant, size, wrap: wraps, className }),
+    );
     const content = (
         <ButtonContent
             pending={pending}
             leadingIcon={leadingIcon}
             trailingIcon={trailingIcon}
+            wrap={wraps}
         >
             {children}
         </ButtonContent>
@@ -194,18 +229,22 @@ function ButtonContent({
     pending,
     leadingIcon,
     trailingIcon,
+    wrap,
     children,
 }: {
     pending: boolean | undefined;
     leadingIcon: ReactNode;
     trailingIcon: ReactNode;
+    wrap: boolean | undefined;
     children: ReactNode;
 }) {
+    // A wrapping button's label is an element of its own, to be measured.
+    const label = wrap ? <span ref={watchWrapping}>{children}</span> : children;
     if (pending === undefined) {
         return (
             <>
                 {leadingIcon}
-                {children}
+                {label}
                 {trailingIcon}
             </>
         );
@@ -214,7 +253,7 @@ function ButtonContent({
         return (
             <>
                 {pending ? <Spinner /> : leadingIcon}
-                {children}
+                {label}
                 {trailingIcon}
             </>
         );
@@ -223,11 +262,25 @@ function ButtonContent({
         <>
             <span className='button-pending-content'>
                 <Spinner />
-                <span>{children}</span>
+                <span ref={wrap ? watchWrapping : undefined}>{children}</span>
             </span>
             {trailingIcon}
         </>
     );
+}
+
+/** Keeps `data-wrapped` on the button that holds this label. */
+function watchWrapping(label: HTMLSpanElement) {
+    const button = label.closest('[data-slot="button"]');
+    const observer = new ResizeObserver(() => {
+        const { lineHeight } = getComputedStyle(label);
+        button?.toggleAttribute(
+            'data-wrapped',
+            label.offsetHeight > 1.5 * parseFloat(lineHeight),
+        );
+    });
+    observer.observe(label);
+    return () => observer.disconnect();
 }
 
 /**

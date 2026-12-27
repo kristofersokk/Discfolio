@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, type Locator } from 'playwright';
 import { assertFilterRow } from './support/filter-row.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -39,6 +39,85 @@ const variants = [
 ];
 
 import { readUntil } from './support/read-until.ts';
+
+function readLook(button: Locator) {
+    return button.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const { width, height } = element.getBoundingClientRect();
+        return {
+            width,
+            height,
+            padding: parseFloat(style.paddingTop),
+            lineHeight: parseFloat(style.lineHeight),
+            align: style.textAlign,
+            wrapStyle: style.getPropertyValue('text-wrap-style'),
+        };
+    });
+}
+
+/**
+ * A wrapping button looks like a normal one while its label fits one line, and
+ * gets roomier, centred and balanced once it wraps.
+ */
+async function assertWrapping(group: Locator) {
+    for (const [size, height, padding] of [
+        ['sm', 32, 7.2],
+        ['md', 36, 9.6],
+        ['lg', 44, 12],
+    ] as const) {
+        const short = group.getByRole('button', { name: `Load more ${size}` });
+        const [normal, wrapping] = await Promise.all([
+            readLook(short.nth(0)),
+            readLook(short.nth(1)),
+        ]);
+        assert.equal(normal.height, height, size);
+        assert.equal(wrapping.height, height, size);
+        assert.equal(wrapping.width, normal.width, size);
+
+        const long = group.getByRole('button', {
+            name: new RegExp(`^Load more ${size} Albums by`, 'u'),
+        });
+        const look = await readUntil(
+            () => readLook(long.first()),
+            (read) => Math.abs(read.padding - padding) < 0.1,
+        );
+        assert.ok(look.height > height + 10, `${size} wraps`);
+        assert.ok(look.width <= 240, `${size} stays in its box`);
+        assert.ok(Math.abs(look.padding - padding) < 0.1, `${size} padding`);
+        assert.equal(look.align, 'center', size);
+        assert.equal(look.wrapStyle, 'balance', size);
+    }
+
+    // Pending keeps the size, and shows the Spinner before the label.
+    const long = group.getByRole('button', {
+        name: /^Load more md Albums by/u,
+    });
+    const [idle, pending] = await Promise.all([
+        readLook(long.nth(0)),
+        readLook(long.nth(1)),
+    ]);
+    assert.equal(pending.width, idle.width);
+    assert.equal(pending.height, idle.height);
+    assert.equal(pending.lineHeight, 17.5);
+    const [spinnerRight, labelLeft] = await long.nth(1).evaluate((element) => {
+        const spinner = element.querySelector('[data-slot="spinner"]')!;
+        return [
+            spinner.getBoundingClientRect().right,
+            spinner.nextElementSibling!.getBoundingClientRect().left,
+        ];
+    });
+    assert.ok(spinnerRight! <= labelLeft!);
+
+    // With room for one line again, it looks like a normal button again.
+    await long.nth(0).evaluate((element) => {
+        element.parentElement!.style.width = '60rem';
+    });
+    const roomy = await readUntil(
+        () => readLook(long.nth(0)),
+        (read) => read.height === 36,
+    );
+    assert.equal(roomy.height, 36);
+}
 
 test(
     'the component gallery shows every shared component in demo mode',
@@ -155,6 +234,7 @@ test(
                 'Pending',
                 'Disabled',
                 'As a link',
+                'Wrapping',
             ]) {
                 await button.getByRole('heading', { level: 3, name }).waitFor();
             }
@@ -222,6 +302,10 @@ test(
                     .getByRole('link', { name: 'Disabled link' })
                     .getAttribute('aria-disabled'),
                 'true',
+            );
+
+            await assertWrapping(
+                button.getByRole('region', { name: 'Wrapping' }),
             );
 
             // A tooltip opens on keyboard focus, on the side it is given. The

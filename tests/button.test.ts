@@ -157,3 +157,28 @@ test('an idle button with a pending state is enabled and not pending', () => {
     assert.doesNotMatch(markup, /<button[^>]* disabled(?:=""|[ >])/u);
     assert.doesNotMatch(markup, / data-pending=""/u);
 });
+
+test('a wrapping button grows from the least height of its size', () => {
+    for (const [size, least] of [
+        ['sm', 'min-h-8'],
+        ['md', 'min-h-9'],
+        ['lg', 'min-h-11'],
+    ] as const) {
+        const markup = render({ wrap: true, size, children: 'Go' });
+        for (const className of [
+            least,
+            'h-auto',
+            'whitespace-normal',
+            'text-center',
+            'text-balance',
+            'leading-tight',
+        ])
+            assert.match(
+                markup,
+                new RegExp(`[" ]${className}[" ]`, 'u'),
+                `${size} ${className}`,
+            );
+        assert.doesNotMatch(markup, /whitespace-nowrap/u, size);
+    }
+    assert.match(render({ children: 'Go' }), /whitespace-nowrap/u);
+});
