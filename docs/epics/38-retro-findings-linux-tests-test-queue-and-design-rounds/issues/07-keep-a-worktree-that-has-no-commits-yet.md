@@ -23,7 +23,7 @@ A branch's log with only its creation in it does not hold as the test: a branch 
 - An `integration/*` branch gets its commits by fast-forward from ticket branches, so there a fast-forward from anything but `main` counts.
 - A log that has expired shows nothing, and the worktree is then kept; `--discard` removes it.
 
-`ticket:land` refuses only when the integration branch already contains the ticket's branch. `worktree:clean` skips the check when an earlier run left its note, so a rerun finishes; a note older than the worktree's `.git` file is of an earlier worktree of the same name and no longer counts.
+`ticket:land` refuses a branch without commits of its own before anything changes. When the integration branch lacks some of the branch's commits, because it was created from a branch that had them or its log has expired, the message gives the commands that land it by hand (added by the epic's review: it used to fast-forward first, and the cleanup then refused). `worktree:clean` skips the check when an earlier run left its note, so a rerun finishes; a note older than the worktree's `.git` file is of an earlier worktree of the same name and no longer counts.
 
 Not covered: `git checkout -B` of an old branch name to the commit it already points at writes no log entry, so the old branch's commits still count. A worktree without a branch is cleaned as before.
 

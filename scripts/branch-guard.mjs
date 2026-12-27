@@ -74,6 +74,10 @@ const locationCommands = new Set([
 const pushCommands = new Set(['pushd', 'push-location']);
 const popCommands = new Set(['popd', 'pop-location']);
 
+/** PowerShell's parameters, besides the folder, whose value is the next word. */
+const valueParameter =
+    /^-(?:stackname|erroraction|ea|warningaction|wa|informationaction|infa|progressaction|proga|errorvariable|ev|warningvariable|wv|informationvariable|iv|outvariable|ov|outbuffer|ob|pipelinevariable|pv)$/i;
+
 /** The folder a location command moves to, or undefined if it is unclear. */
 function locationTarget(words) {
     for (let i = 1; i < words.length; i++) {
@@ -81,7 +85,8 @@ function locationTarget(words) {
         if (/^-(path|literalpath)$/i.test(word)) return words[i + 1];
         // cmd's `cd /d <folder>`; on its own, `/d` is a drive in Git Bash.
         if (/^\/d$/i.test(word) && i + 1 < words.length) continue;
-        if (word === '-' || !word.startsWith('-')) return word;
+        if (valueParameter.test(word)) i++;
+        else if (word === '-' || !word.startsWith('-')) return word;
     }
     return undefined;
 }

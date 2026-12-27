@@ -154,6 +154,8 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
         const groups = [];
         /** Where the group that was just closed starts, if one was. */
         let closed;
+        /** Whether a `( … )` of Bash was closed since the last operator. */
+        let subshellClosed = false;
         const closeGroup = () => {
             closed = groups.pop();
             if (closed) listStart = closed.listStart;
@@ -244,7 +246,8 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 return add('()');
             }
             endCommand();
-            return list(inner, true);
+            list(inner, true);
+            subshellClosed = true;
         };
 
         while (at < source.length) {
@@ -255,7 +258,9 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
             } else if (c === '\n') {
                 at++;
                 // A line may end in `&&`, and the list then goes on.
-                const ends = started || words.length > 0 || closed;
+                const ends =
+                    started || words.length > 0 || closed || subshellClosed;
+                subshellClosed = false;
                 endCommand();
                 if (ends) listStart = commands.length;
                 skipHeredocs();
@@ -297,6 +302,7 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 else if (closed && /^\|&?$/.test(operator))
                     inSubshell(closed.start);
                 closed = undefined;
+                subshellClosed = false;
                 if (operator === '&' || operator === ';')
                     listStart = commands.length;
             } else if (c === '(') {

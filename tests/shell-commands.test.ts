@@ -116,10 +116,16 @@ test('gives a piped or background group a scope of its own in Bash', () => {
         'cd a && npm run demo > log 2>&1 &\npwd',
         '{ cd a; ls; } & pwd',
         'cd a &&\n  npm run demo & pwd',
+        'cd a && (ls) &&\n  npm run demo & pwd',
+        'cd a && (ls) |\n  tail & pwd',
+        '{ cd a && (ls)\nls; } & pwd',
     ])
         assert.equal(shared(text), false, text);
     for (const text of [
         'cd a && ls | tail; pwd',
+        'cd a && (ls)\nnpm run demo & pwd',
+        'cd a && ( ls ) # note\n(npm run demo) & pwd',
+        'cd a && (ls) > log\nnpm run demo & pwd',
         'cd a; npm run demo & pwd',
         'cd a\nnpm run demo & pwd',
         '{ cd a; }; ls | tail; pwd',

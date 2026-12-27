@@ -54,6 +54,14 @@ test('follows cd and -C into the main folder from elsewhere', () => {
     assert.equal(check('git -C "/repo" checkout x', '/wt').blocked, true);
 });
 
+test('keeps the folder of a line that ends in a subshell for the next lines', () => {
+    for (const command of [
+        'cd /wt && ( ls )\nnpm run demo &\nsleep 1\ngit checkout -b x',
+        'cd /wt && (npx x)\n(npx y) &\ngit checkout -b x',
+    ])
+        assert.equal(check(command).blocked, false, command);
+});
+
 test('allows file checkouts, worktree creation and other commands', () => {
     for (const command of [
         'git checkout -- src/a.ts',
@@ -142,6 +150,26 @@ test('follows PowerShell location changes and separators', () => {
     }
     assert.equal(check('Set-Location /wt; git checkout main').blocked, false);
     assert.equal(check('Push-Location -Path /wt; git switch x').blocked, false);
+});
+
+test('reads past the values of other PowerShell parameters to the folder', () => {
+    for (const parameter of [
+        '-ErrorAction Stop',
+        '-ea SilentlyContinue',
+        '-PassThru -ErrorVariable failed',
+        '-ErrorAction:Stop',
+    ]) {
+        const branch = (folder: string, cwd: string) =>
+            checkCommand(
+                `Set-Location ${parameter} ${folder}; git checkout -b x`,
+                cwd,
+                mainOnly,
+                () => false,
+                'PowerShell',
+            ).blocked;
+        assert.equal(branch('/wt', '/repo'), false, parameter);
+        assert.equal(branch('/repo', '/wt'), true, parameter);
+    }
 });
 
 test('reads comments, subshells, redirections and PowerShell blocks', () => {
@@ -528,6 +556,7 @@ test('refuses a command that leaves the shell in a worktree', () => {
         'cd .claude/worktrees/a && cd ../b && ls',
         '(cd /elsewhere); cd .claude/worktrees/a',
         'eval "cd .claude/worktrees/a"',
+        'cd .claude/worktrees/a && (ls)\nsleep 0 &\nwait',
         '{ cd .claude/worktrees/a; ls; }',
         'for w in a b; do cd /repo/.claude/worktrees/$w; done',
     ])
@@ -539,6 +568,7 @@ test('refuses a command that leaves the shell in a worktree', () => {
         ),
         `Set-Location -LiteralPath "${worktrees}/23-01"`,
         'Push-Location .claude/worktrees/a; npm test',
+        'Set-Location -ErrorAction Stop .claude/worktrees/a',
         'cd .claude/worktrees/a && npm test',
         // PowerShell's parentheses are no subshell.
         '(cd .claude/worktrees/a)',

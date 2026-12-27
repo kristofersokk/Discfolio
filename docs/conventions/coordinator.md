@@ -89,7 +89,15 @@ unless the user says otherwise.
   `--into <branch>`. It changes nothing when the ticket's branch has no
   commit of its own yet, when the worktree has uncommitted files or when the
   integration branch has moved on, in which case the ticket's branch merges it
-  first. A failed step stops the rest, and the message says how to finish.
+  first. It also changes nothing when Git's log shows no commit made on the
+  branch, although the integration branch lacks some of its commits: the branch
+  was created from one that had them, or its log has expired. The message then
+  gives the commands that land it by hand. A failed step stops the rest, and
+  the message says how to finish.
+- Create a worktree that only a reviewer uses without a branch, with
+  `git worktree add --detach .claude/worktrees/<name> <integration branch>`:
+  `worktree:clean` refuses a branch that never got a commit, but removes a
+  worktree without a branch once its commit is in the integration branch.
 - After any other merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and
@@ -105,7 +113,8 @@ unless the user says otherwise.
   and a folder that Git does not list and no earlier run left behind. After an
   unmerged branch, look at the merge first: it may have stopped on a conflict.
   `--discard` removes the worktree anyway, with the files Git ignores, and
-  still keeps an unmerged branch. When a hold outlasts the retries, it fails
+  still keeps an unmerged branch. It deletes a merged one, and so also one that
+  never had a commit of its own. When a hold outlasts the retries, it fails
   and names what may cause it; stop that and run the command again, which
   finishes the rest, branch included.
 

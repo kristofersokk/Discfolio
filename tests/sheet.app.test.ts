@@ -53,6 +53,21 @@ async function pictures(context: TestContext) {
     return { dir, page, picture, sheet };
 }
 
+test('a sheet takes a JPEG picture with either ending', async (context) => {
+    const { dir, page } = await pictures(context);
+    for (const name of ['a.jpg', 'b.jpeg'])
+        await page.screenshot({ path: join(dir, name), type: 'jpeg' });
+    writeFileSync(
+        join(dir, 'sheet.json'),
+        JSON.stringify({
+            columns: ['Today', 'A'],
+            rows: [{ name: 'Row', cells: ['a.jpg', 'b.jpeg'] }],
+        }),
+    );
+    await showSheet(page, loadSheet(join(dir, 'sheet.json'), dir));
+    assert.equal(await page.locator('img[src^="data:image/jpeg;"]').count(), 2);
+});
+
 test('a sheet keeps the pictures their size, each below its labels', async (context) => {
     const { dir, page, picture } = await pictures(context);
     await picture('today.png', 120, 80, '#ff0000');

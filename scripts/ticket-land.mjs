@@ -93,9 +93,13 @@ function assertCreatable(git, folder, { name, branch }) {
         throw new Error(`The next branch ${branch} already exists.`);
 }
 
+/** The worktree that has the branch `integration` checked out, if any. */
+const holderOf = (git, integration) =>
+    listWorktrees(git).find((w) => w.branch === integration);
+
 /** Moves `integration` to `branch`, in the worktree that has it, if any. */
 function fastForward(git, integration, branch) {
-    const holder = listWorktrees(git).find((w) => w.branch === integration);
+    const holder = holderOf(git, integration);
     try {
         git(
             holder
@@ -194,6 +198,25 @@ export async function landTicket({
                 `Merge ${integration} into ${branch} in ${folder}, run the check there and run the command again.`,
         );
     if (next) assertCreatable(git, folderOf(next.name), next);
+    const createCommand =
+        next &&
+        `git worktree add -b ${next.branch} "${folderOf(next.name)}" ${integration}`;
+    // The cleanup would refuse this branch after the fast-forward.
+    if (!landed && !hasOwnCommits(git, branch)) {
+        const holder = holderOf(git, integration);
+        const steps = [
+            holder
+                ? `git -C "${holder.path}" merge --ff-only refs/heads/${branch}`
+                : `git fetch . refs/heads/${branch}:refs/heads/${integration}`,
+            `${cleanCommand} --discard`,
+            createCommand,
+        ].filter(Boolean);
+        throw new Error(
+            `Kept ${folder}: ${integration} lacks commits of its branch ${branch}, but Git's log of the branch shows no commit made on it. ` +
+                'Either the branch was created from one that already had them and someone may have just started there, or its log has expired. ' +
+                `If they are the finished ticket, land it by hand:\n${steps.join('\n')}`,
+        );
+    }
 
     if (landed) log(`${integration} already contains ${branch}`);
     else {
@@ -209,9 +232,6 @@ export async function landTicket({
         folderOf(next.name),
         `refs/heads/${integration}`,
     ];
-    const createCommand =
-        next &&
-        `git worktree add -b ${next.branch} "${folderOf(next.name)}" ${integration}`;
     try {
         await cleanWorktree({ ...cleanOptions, repo, name, git, log });
     } catch (error) {

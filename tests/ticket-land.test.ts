@@ -226,6 +226,46 @@ test('refuses a worktree whose branch has no commits yet, and says how to discar
     assert.ok(existsSync(next));
 });
 
+test('refuses commits that the log of the branch does not show as its own, and says how to land them', async (t) => {
+    const { root, worktrees, work, land } = setup(t);
+    const next = { name: '36-03', branch: 'ticket/36-03' };
+    const refused = (name: string) =>
+        assertRefused(
+            root,
+            () => land({ name, next }),
+            new RegExp(
+                `ticket/${name}.*no commit.*fetch \\. refs/heads/ticket/${name}:refs/heads/integration/36-x.*worktree:clean -- ${name} --discard.*worktree add -b ticket/36-03`,
+                'su',
+            ),
+        );
+    // Created from a branch that already held the commits.
+    const folder = join(worktrees, '36-02');
+    git(
+        root,
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'ticket/36-02',
+        folder,
+        'ticket/36-01',
+    );
+    await refused('36-02');
+    assert.ok(existsSync(folder));
+    // A log that has expired.
+    git(root, 'reflog', 'expire', '--expire=all', 'refs/heads/ticket/36-01');
+    await refused('36-01');
+    // Git does not fetch into a branch that is checked out.
+    const integration = join(worktrees, '36');
+    git(root, 'worktree', 'add', '-q', integration, 'integration/36-x');
+    await assertRefused(
+        root,
+        land,
+        /git -C ".*36" merge --ff-only refs\/heads\/ticket\/36-01/u,
+    );
+    assert.notEqual(tip(root, 'integration/36-x'), work);
+});
+
 test('changes nothing when the next worktree cannot be created', async (t) => {
     const { root, worktrees, land } = setup(t);
     mkdirSync(join(worktrees, 'taken'));

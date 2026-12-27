@@ -8,7 +8,11 @@ The JSON file: { "title": "...", "columns": ["Today", "A"], "rows": [
   { "name": "Library, 390 wide", "cells": [
     "today.png", { "label": "A: what changed", "picture": ["a.png", "a-3x.png"] } ] } ] }`;
 
-const types = { '.png': 'image/png', '.jpg': 'image/jpeg' };
+const types = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+};
 
 const picturePath = z.string().min(1);
 // A cell is a picture, a labelled picture, several pictures stacked, or empty.

@@ -26,10 +26,18 @@ Also seen in the recordings:
 
 **What the guard does.** It refuses a Bash or PowerShell command of the main session that moves its shell into a worktree under `.claude/worktrees/` of the folder the session started in. The message names `git -C <path>` and `( cd <path> && … )`, and `Push-Location …; Pop-Location` for PowerShell, whose parentheses are no subshell. `shellCommands` now gives `{ …; } | tail`, `for …; done | tail` and `… &` a scope of their own in Bash, as Bash does, so these are allowed.
 
-Limits, all on the side of allowing:
+Limits on the side of allowing:
 
 - A shell that already is in a worktree is not stopped there, because the input is the same after `EnterWorktree`. Only a move into another worktree is refused.
 - A folder that starts with a variable, `$(…)` or `~` is unknown, so `cd "$DIR"` is allowed.
+- `cd <worktree> && while …; do …; done & git checkout -b x` is allowed, as before this epic, though Bash runs the `cd` in the background and the checkout in the main folder: the `;` of the loop ends the list that `&` is taken to cover.
+
+Limits on the side of refusing. These commands of the main session do not move its shell, but the guard reads them as if they did. A subagent's are allowed:
+
+- a `cd` in a pipe without braces, such as `cd <worktree> | cat` or `echo x | while read l; do cd <worktree>; done`;
+- `if …; then cd <worktree>; fi &`, for the same reason as the loop above;
+- a function that is only defined, such as `f() { cd <worktree>; }`;
+- PowerShell's `Start-Job { Set-Location <worktree> }`, whose block runs in another process.
 
 **Trial.** A real headless session in a scratch project with this guard as its only hook: `cd .claude/worktrees/w1 && git status --short` (Bash) and `Set-Location .claude/worktrees/w1; …` (PowerShell) were refused, `( cd .claude/worktrees/w1 && pwd )` ran, both forms ran in its subagent, and `pwd` afterwards was still the main folder.
 
