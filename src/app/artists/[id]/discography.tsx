@@ -741,6 +741,8 @@ export function ArtistDiscography({
                     className='results browse-results'
                     aria-label='Discography'
                     aria-busy={loadingCatalog}
+                    // Before any link or card in the list opens its page.
+                    onClickCapture={rememberScrollPosition}
                 >
                     {visibleAlbums.map((album) => (
                         <li key={album.id}>
@@ -749,7 +751,6 @@ export function ArtistDiscography({
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    rememberScrollPosition();
                                     router.push(albumHref(album.id, ownPath));
                                 }}
                             >
@@ -766,11 +767,6 @@ export function ArtistDiscography({
                                     <Link
                                         className='card-primary-link'
                                         href={albumHref(album.id, ownPath)}
-                                        onPointerDown={rememberScrollPosition}
-                                        onClick={(event) => {
-                                            if (event.detail === 0)
-                                                rememberScrollPosition();
-                                        }}
                                     >
                                         <strong>{album.title}</strong>
                                     </Link>

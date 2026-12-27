@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { readBoxes } from './support/read-boxes.ts';
+import { readUntil } from './support/read-until.ts';
 import { transitionDone } from './support/transition-done.ts';
 
 const artist = {
@@ -169,6 +170,73 @@ test(
                     assert.equal(pathOf(page), '/', path);
                 }
             });
+
+            await t.test(
+                'to where an Artist page was left through another Artist',
+                async () => {
+                    const other = {
+                        ...artist,
+                        id: '00000000-0000-4000-8000-000000000003',
+                        name: 'Other Artist',
+                    };
+                    const albums = Array.from({ length: 30 }, (_, index) => ({
+                        ...album,
+                        id: `00000000-0000-4000-8000-${String(100 + index).padStart(12, '0')}`,
+                        title: `Shared Album ${index}`,
+                        artist: `${artist.name} & ${other.name}`,
+                        credits: [
+                            {
+                                id: artist.id,
+                                name: artist.name,
+                                joinPhrase: ' & ',
+                            },
+                            { id: other.id, name: other.name, joinPhrase: '' },
+                        ],
+                    }));
+                    const eligibleIds = albums.map(({ id }) => id);
+                    await page.route(`**/api/artists/${other.id}`, (route) =>
+                        route.fulfill({ json: other }),
+                    );
+                    await page.route('**/api/artists/*/albums?*', (route) =>
+                        route.fulfill({
+                            json: {
+                                albums,
+                                ineligibleIds: [],
+                                eligibleIds,
+                                nextOffset: null,
+                                total: albums.length,
+                            },
+                        }),
+                    );
+                    await page.route('**/api/artists/*/eligibility', (route) =>
+                        route.fulfill({
+                            json: { ineligibleIds: [], eligibleIds },
+                        }),
+                    );
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.goto(`${base}/artists/${artist.id}`);
+                    const names = page
+                        .getByRole('list', { name: 'Discography' })
+                        .getByRole('link', { name: other.name, exact: true });
+                    // The second time, a position is already remembered.
+                    for (const index of [20, 10]) {
+                        await names.nth(index).scrollIntoViewIfNeeded();
+                        const left = await page.evaluate(() => window.scrollY);
+                        assert.ok(left > 300, `${left}`);
+                        await follow(page, names.nth(index), other.name);
+                        await goBack(page, artist.name);
+                        const returned = await readUntil(
+                            () => page.evaluate(() => window.scrollY),
+                            (now) => Math.abs(now - left) < 2,
+                        );
+                        assert.ok(
+                            Math.abs(returned - left) < 2,
+                            `left at ${left}, returned to ${returned}`,
+                        );
+                        await transitionDone(page);
+                    }
+                },
+            );
 
             await t.test('it is the same on both pages', async () => {
                 for (const width of [390, 1280]) {
