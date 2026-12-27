@@ -18,6 +18,12 @@ test(
             for (const width of [1280, 390]) {
                 await page.setViewportSize({ width, height: 900 });
                 await page.goto(`${base}/albums/${album}`);
+                // In some fonts bold is much wider than normal, so a tab grows
+                // when it is selected. This gives every system such a font.
+                await page.addStyleTag({
+                    content:
+                        '[role="tab"][aria-selected="true"]:last-child { letter-spacing: 1px }',
+                });
                 await page
                     .getByRole('button', { name: 'Album actions' })
                     .click();

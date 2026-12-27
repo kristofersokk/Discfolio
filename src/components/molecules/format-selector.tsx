@@ -45,9 +45,11 @@ const scrollSides = [
  */
 function SegmentedTabsList({
     label,
+    value,
     children,
 }: {
     label: string;
+    value: FormatFilter;
     children: ReactNode;
 }) {
     const list = useRef<HTMLDivElement>(null);
@@ -75,6 +77,13 @@ function SegmentedTabsList({
             observer.observe(element);
         return () => observer.disconnect();
     }, [children]);
+    // The focus scrolls a tab into view before it is selected. Selected, it is
+    // bold and so wider, which can put its edge back under a fade.
+    useEffect(() => {
+        const tab = document.activeElement;
+        if (tab?.role === 'tab' && list.current?.contains(tab))
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, [value]);
     return (
         <div className='segmented-tabs-frame' data-slot='segmented-tabs-frame'>
             <Tabs.List
@@ -180,7 +189,9 @@ export function FormatSelector({
     ));
     const selector =
         look === 'segmented' ? (
-            <SegmentedTabsList label={label}>{tabs}</SegmentedTabsList>
+            <SegmentedTabsList label={label} value={value}>
+                {tabs}
+            </SegmentedTabsList>
         ) : (
             <div className='format-pills-group'>
                 <span className='format-pills-label' id={labelId}>
