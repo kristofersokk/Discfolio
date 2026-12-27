@@ -129,6 +129,7 @@ test(
             let pageAttempts = 0;
             let offline = false;
             let fresh = false;
+            let storedIncomplete = false;
             let discoveries = 0;
             const artworkRequests: string[] = [];
             const externalArtworkRequests: string[] = [];
@@ -347,7 +348,7 @@ test(
                                     release(2, 'Cached release'),
                                 ],
                                 nextOffset: null,
-                                incomplete: !fresh,
+                                incomplete: !fresh || storedIncomplete,
                                 fresh,
                             },
                         });
@@ -1127,6 +1128,21 @@ test(
             assert.equal(writes, 0);
             fresh = true;
             const beforeReload = discoveries;
+            // A fresh discovery that lost items is not repeated, but the page
+            // says so and offers a retry.
+            storedIncomplete = true;
+            await page.reload();
+            await section
+                .getByRole('button', { name: 'Retry', exact: true })
+                .waitFor();
+            assert.equal(
+                await section
+                    .getByText(/Catalog results may be incomplete/u)
+                    .isVisible(),
+                true,
+            );
+            assert.equal(discoveries, beforeReload);
+            storedIncomplete = false;
             await page.reload();
             await section.getByText('Cached release').waitFor();
             await openAlbumMenuItem(page, 'Refresh releases');

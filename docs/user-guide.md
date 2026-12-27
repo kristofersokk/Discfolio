@@ -114,13 +114,17 @@ normalized selection retains cached artwork.
 
 Opening an album starts Release discovery without adding it to either list.
 Cached and incremental results remain usable while discovery continues;
-completed discovery is fresh for 30 days. Incomplete or failed discovery can
-be retried without losing shown results. From the Album actions menu, **Refresh
+completed discovery is fresh for 30 days, or for one day when part of
+MusicBrainz's answer could not be read; the page then says that results may be
+incomplete. Incomplete or failed discovery can be retried without losing shown
+results. From the Album actions menu, **Refresh
 releases** forces a new discovery without refreshing album metadata.
 
 For a saved album, **Refresh album metadata** separately updates saved source
 details and artwork. The refresh actions are distinct and available in the
-Album actions menu. Metadata refresh preserves ownership and wishes. Previously saved information remains
+Album actions menu. A metadata refresh asks you to retry only when a retry can
+help, as after a cover that failed to load; when MusicBrainz sent details that
+could not be read, it finishes and says so. Metadata refresh preserves ownership and wishes. Previously saved information remains
 available offline.
 
 Choose **View metadata** in an Artist, Album, Edition, or Release actions

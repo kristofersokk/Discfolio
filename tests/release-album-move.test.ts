@@ -20,7 +20,7 @@ import {
 import { refreshSavedAlbum } from '@/library/refresh';
 import {
     discoverReleasePage,
-    releasesAreFresh,
+    storedDiscovery,
 } from '@/library/release-discovery';
 import {
     listEditionSelections,
@@ -236,7 +236,7 @@ for (const [how, relist] of [
             (await editions(newAlbum)).flatMap(([, ids]) => ids).toSorted(),
             [moving, native],
         );
-        assert.equal(await releasesAreFresh(oldAlbum), true);
+        assert.equal((await storedDiscovery(oldAlbum)).fresh, true);
     });
 
     test(`${how} leaves a Copy and a wish naming the moved Release in their old Album, whose Edition has the note`, async (t) => {

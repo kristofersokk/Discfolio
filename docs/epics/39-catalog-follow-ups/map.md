@@ -13,10 +13,11 @@
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose how a moved Release shows its Copy](./issues/01-choose-how-a-moved-release-shows-its-copy.md)                       | None       | ready-for-agent |
 | [02: Refuse a save from an outdated Edition dialog](./issues/02-refuse-a-save-from-an-outdated-edition-dialog.md)               | None       | resolved        |
-| [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | ready-for-agent |
+| [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | claimed         |
 | [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | ready-for-agent |
 | [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | ready-for-agent |
 | [06: Retry busy MusicBrainz answers with a slight backoff](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md) | None       | ready-for-agent |
 | [07: Drop the Release scope of classifications](./issues/07-drop-the-release-scope-of-classifications.md)                       | None       | ready-for-agent |
 | [08: Show and move a Copy whose Release moved](./issues/08-show-and-move-a-copy-whose-release-moved.md)                         | 01, 02     | ready-for-agent |
 | [09: Keep the focus when a dialog save fails](./issues/09-keep-the-focus-when-a-dialog-save-fails.md)                           | None       | needs-triage    |
+| [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage    |

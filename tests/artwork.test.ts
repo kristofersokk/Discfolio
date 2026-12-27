@@ -429,6 +429,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         const { refreshSavedAlbum } = await import('@/library/refresh');
         const firstRefresh = await refreshSavedAlbum(id);
         assert.equal(firstRefresh.incomplete, true);
+        assert.equal(firstRefresh.retryable, false);
         assert.ok(firstRefresh.next);
         const { listSelectedAlbums } = await import('@/library/selections');
         assert.equal(
@@ -446,6 +447,9 @@ test('saved album artwork is available after the artwork service goes offline', 
             incomplete: false,
         });
         assert.equal(failedArtwork.incomplete, true);
+        // Only a cover that failed to load can be fixed by a retry.
+        assert.equal(failedArtwork.retryable, true);
+        assert.equal(failedArtwork.next?.retryable, true);
         assert.equal(await artworkVersion(), initialVersion);
         assert.deepEqual(
             Buffer.from(await (await image()).arrayBuffer()),
@@ -475,6 +479,9 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.ok(releaseBatch.next);
         const eligibilityBatch = await refreshSavedAlbum(id, releaseBatch.next);
         assert.ok(eligibilityBatch.next);
+        // The blank title still counts, but only the cover is worth a retry.
+        assert.equal(eligibilityBatch.incomplete, true);
+        assert.equal(eligibilityBatch.retryable, false);
         const releaseArtworkBatch = await refreshSavedAlbum(
             id,
             eligibilityBatch.next,
@@ -482,6 +489,7 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(artworkRequests, artworkBeforeRetry + 3);
         assert.equal(releaseArtworkBatch.next, null);
         assert.equal(releaseArtworkBatch.incomplete, true);
+        assert.equal(releaseArtworkBatch.retryable, true);
         await assert.rejects(
             refreshSavedAlbum(id, firstRefresh.next),
             /expired/iu,

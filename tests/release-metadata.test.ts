@@ -235,6 +235,7 @@ async function refreshReleases(albumId: string) {
         token: started.next.token,
         offset: 0,
         incomplete: false,
+        retryable: false,
     });
 }
 
@@ -831,13 +832,18 @@ test('a Release dropped from a page marks discovery incomplete until a complete 
         );
         assert.equal(last.status, 200, await last.clone().text());
         const cached = await GET(new Request(catalog.url), catalog.context);
+        const { fresh, incomplete } = await cached.json();
         return {
             first: firstPage.incomplete,
             last: (await last.json()).incomplete,
-            fresh: (await cached.json()).fresh,
+            stored: { fresh, incomplete },
         };
     };
-    const partial = { first: true, last: true, fresh: false };
+    const partial = {
+        first: true,
+        last: true,
+        stored: { fresh: true, incomplete: true },
+    };
     assert.deepEqual(await discover(), partial, 'null');
     dropped = invalidId;
     assert.deepEqual(await discover(), partial, 'invalid ID');
@@ -846,8 +852,95 @@ test('a Release dropped from a page marks discovery incomplete until a complete 
     assert.deepEqual(await discover(), {
         first: false,
         last: false,
-        fresh: true,
+        stored: { fresh: true, incomplete: false },
     });
+});
+
+test('an incomplete discovery is fresh for a day and a complete one for 30 days', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    let releases: (Json | null)[] = [];
+    const catalog = await withCatalog(t, () => ({
+        'release-count': releases.length,
+        'release-offset': 0,
+        releases,
+    }));
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    const discover = async () => {
+        const response = await PUT(
+            new Request(catalog.url, { method: 'PUT' }),
+            catalog.context,
+        );
+        assert.equal(response.status, 200, await response.clone().text());
+    };
+    const storedAfter = async (elapsed: number) => {
+        const now = Date.now() + elapsed;
+        const clock = t.mock.method(Date, 'now', () => now);
+        try {
+            const cached = await GET(new Request(catalog.url), catalog.context);
+            const { fresh, incomplete } = await cached.json();
+            return { fresh, incomplete };
+        } finally {
+            clock.mock.restore();
+        }
+    };
+    releases = [hopeRelease(marigoldVinyl), null];
+    await discover();
+    assert.deepEqual(await storedAfter(day - minute), {
+        fresh: true,
+        incomplete: true,
+    });
+    assert.deepEqual(await storedAfter(day), {
+        fresh: false,
+        incomplete: true,
+    });
+    releases = [hopeRelease(marigoldVinyl)];
+    await discover();
+    assert.deepEqual(await storedAfter(30 * day - minute), {
+        fresh: true,
+        incomplete: false,
+    });
+    assert.equal((await storedAfter(30 * day)).fresh, false);
+});
+
+test('a Disc without a format leaves discovery complete, but one whose format was unreadable does not', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const vinyl = hopeRelease(marigoldVinyl);
+    const media = vinyl.media as Json[];
+    let release = vinyl;
+    const catalog = await withCatalog(t, () => browse([release]));
+    const discover = async () => {
+        const response = await PUT(
+            new Request(catalog.url, { method: 'PUT' }),
+            catalog.context,
+        );
+        assert.equal(response.status, 200, await response.clone().text());
+        const stored = byId(await cachedReleases(catalog), marigoldVinyl);
+        return {
+            incomplete: (await response.json()).incomplete,
+            formats: stored.formats,
+            mediaKnown: stored.mediaKnown,
+        };
+    };
+    const unknown = { formats: [], mediaKnown: false };
+    for (const [name, format, incomplete] of [
+        ['null', null, false],
+        ['left out', undefined, false],
+        ['blank', ' ', false],
+        ['unreadable', 42, true],
+    ] as const) {
+        release = {
+            ...vinyl,
+            media: media.map((disc) => ({ ...disc, format })),
+        };
+        assert.deepEqual(await discover(), { ...unknown, incomplete }, name);
+    }
+    release = { ...vinyl, media: [] };
+    assert.deepEqual(
+        await discover(),
+        { ...unknown, incomplete: false },
+        'no Discs listed',
+    );
 });
 
 test('a label or release event list with a dropped item is unknown and keeps the stored one', async (t) => {
@@ -857,7 +950,10 @@ test('a label or release event list with a dropped item is unknown and keeps the
     const catalog = await withCatalog(t, () => browse([release]));
     await saveAlbum(catalog.albumId);
     const stored = async () => {
-        const { incomplete } = await refreshReleases(catalog.albumId);
+        const { incomplete, retryable } = await refreshReleases(
+            catalog.albumId,
+        );
+        assert.equal(retryable, false);
         const { labels, releaseEvents } = byId(
             await cachedReleases(catalog),
             marigoldVinyl,

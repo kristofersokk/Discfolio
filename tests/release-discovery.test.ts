@@ -94,7 +94,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
                                             'secondary-types': ['EP'],
                                         },
                                         media: incomplete
-                                            ? []
+                                            ? [null]
                                             : [
                                                   { format: 'CD', tracks: [] },
                                                   {
@@ -179,6 +179,7 @@ test('discovering Releases for an unsaved Album caches results without collectio
             { name: 'EP', appliesTo: 'album-group' },
         ]);
         assert.equal(cachedPage.fresh, true);
+        assert.equal(cachedPage.incomplete, false);
         const now = Date.now;
         try {
             const started = now();
@@ -270,7 +271,8 @@ test('discovering Releases for an unsaved Album caches results without collectio
             true,
         );
         current = await (await GET(new Request(url), context)).json();
-        assert.equal(current.fresh, false);
+        assert.equal(current.fresh, true);
+        assert.equal(current.incomplete, true);
         assert.equal(current.releases[0].vinylCount, 1);
         assert.deepEqual(current.releases[0].vinylSizes, ['12-inch']);
         paged = true;
@@ -299,10 +301,9 @@ test('discovering Releases for an unsaved Album caches results without collectio
             await PUT(new Request(nextUrl, { method: 'PUT' }), context)
         ).json();
         assert.equal(lastPage.incomplete, true);
-        assert.equal(
-            (await (await GET(new Request(url), context)).json()).fresh,
-            false,
-        );
+        current = await (await GET(new Request(url), context)).json();
+        assert.equal(current.fresh, true);
+        assert.equal(current.incomplete, true);
         offline = true;
         assert.equal(
             (await PUT(new Request(url, { method: 'PUT' }), context)).status,

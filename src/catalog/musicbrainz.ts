@@ -145,8 +145,9 @@ export type CatalogReleasePage = {
     })[];
     nextOffset: number | null;
     /**
-     * Whether parsing dropped a Release, or a label or release event of one.
-     * A page with fewer Releases than its limit is not incomplete.
+     * Whether parsing dropped a Release, or a disc, a disc's format, a label
+     * or a release event of one. A page with fewer Releases than its limit is
+     * not incomplete, nor is a disc whose format MusicBrainz does not know.
      */
     incomplete: boolean;
 };
@@ -782,6 +783,10 @@ export async function browseReleases(
             lostItems(data.releases) ||
             data.releases.some(
                 (release) =>
+                    lostItems(release.media) ||
+                    release.media.some((medium) =>
+                        droppedFields(medium).has('format'),
+                    ) ||
                     lostItems(release['label-info']) ||
                     lostItems(release['release-events']) ||
                     droppedFields(release).has('release-events'),

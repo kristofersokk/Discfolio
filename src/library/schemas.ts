@@ -98,17 +98,24 @@ export const editionSchema = z.object({
 });
 export type Edition = z.infer<typeof editionSchema>;
 
+const refreshGaps = {
+    /** Whether the refresh could not update everything so far. */
+    incomplete: z.boolean(),
+    /** Whether a retry may fix some of that, such as a cover that failed. */
+    retryable: z.boolean(),
+};
+
 export const refreshCursorSchema = z.discriminatedUnion('phase', [
     z.object({
         phase: z.literal('album-artwork'),
         token: z.uuid(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('releases'),
         token: z.uuid(),
         offset: z.number().int().nonnegative().safe(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('eligibility'),
@@ -116,17 +123,24 @@ export const refreshCursorSchema = z.discriminatedUnion('phase', [
         offset: z.number().int().nonnegative().safe(),
         sawPseudo: z.boolean(),
         unknown: z.boolean(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('artwork'),
         token: z.uuid(),
         after: z.union([z.literal('group'), z.uuid()]).nullable(),
         processed: z.number().int().nonnegative().safe(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
 ]);
 export type RefreshCursor = z.infer<typeof refreshCursorSchema>;
+
+/** What a step of a refresh answers; `next` is null after the last one. */
+export const refreshResultSchema = z.object({
+    ...refreshGaps,
+    next: refreshCursorSchema.nullable(),
+});
+export type RefreshResult = z.infer<typeof refreshResultSchema>;
 
 const editionFormatsSchema = z
     .array(ownedFormatSchema)

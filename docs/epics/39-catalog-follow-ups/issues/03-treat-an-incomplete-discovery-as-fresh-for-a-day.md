@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Visiting an Album within a day of such a discovery starts no new one; after a day it does. A complete discovery stays fresh for 30 days.
 - [ ] The page still says that results may be incomplete while the stored discovery is. The releases route no longer derives this from freshness alone.

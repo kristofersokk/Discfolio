@@ -228,7 +228,11 @@ test(
                 route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify({ incomplete: false, next: null }),
+                    body: JSON.stringify({
+                        incomplete: false,
+                        retryable: false,
+                        next: null,
+                    }),
                 }),
             );
             await page.goto(`${base}/albums/${id}`);

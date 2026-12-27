@@ -1431,8 +1431,12 @@ test(
         let failLaterReleasePage = false;
         let twoReleasePages = false;
         let creditMode: 'normal' | 'partial' | 'missing-id' = 'normal';
-        let mediaMode: 'normal' | 'missing' | 'blank' | 'unsupported' =
-            'normal';
+        let mediaMode:
+            | 'normal'
+            | 'missing'
+            | 'blank'
+            | 'unreadable'
+            | 'unsupported' = 'normal';
         const artworkRequests: string[] = [];
         let releaseRequests = 0;
         let generation = 0;
@@ -1578,11 +1582,14 @@ test(
                                                       mediaMode === 'blank'
                                                           ? ' '
                                                           : mediaMode ===
-                                                              'unsupported'
-                                                            ? 'SACD'
-                                                            : refreshedRelease
-                                                              ? 'Cassette'
-                                                              : 'CD',
+                                                              'unreadable'
+                                                            ? 42
+                                                            : mediaMode ===
+                                                                'unsupported'
+                                                              ? 'SACD'
+                                                              : refreshedRelease
+                                                                ? 'Cassette'
+                                                                : 'CD',
                                               },
                                           ],
                                       }),
@@ -4115,33 +4122,54 @@ test(
                         true,
                     );
                     await dialog.getByRole('button', { name: 'Close' }).click();
-                    mediaMode = 'missing';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText(/Catalog refresh is incomplete/u)
-                        .waitFor({ timeout: 30_000 });
-                    await releases
-                        .getByRole('tabpanel')
-                        .getByRole('list', { name: 'Release details' })
-                        .getByRole('listitem')
-                        .filter({ hasText: /^Cassette$/u })
-                        .waitFor();
-                    mediaMode = 'blank';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText(/Catalog refresh is incomplete/u)
-                        .waitFor({ timeout: 30_000 });
-                    await releases
-                        .getByRole('tabpanel')
-                        .getByRole('list', { name: 'Release details' })
-                        .getByRole('listitem')
-                        .filter({ hasText: /^Cassette$/u })
-                        .waitFor();
+                    const refreshed = async () => {
+                        const last = page.waitForResponse(
+                            async (response) =>
+                                response.url().endsWith('/refresh') &&
+                                (await response.json()).next === null,
+                        );
+                        await openAlbumMenuItem(page, 'Refresh album metadata');
+                        await last;
+                        await page
+                            .getByText(/^(?:Refreshing|Checking) .*\.\.\.$/u)
+                            .waitFor({ state: 'detached' });
+                    };
+                    const refreshMessage = page.getByText(
+                        /^Catalog refresh (?:is incomplete|finished, but)/u,
+                    );
+                    const keepsCassette = () =>
+                        releases
+                            .getByRole('tabpanel')
+                            .getByRole('list', { name: 'Release details' })
+                            .getByRole('listitem')
+                            .filter({ hasText: /^Cassette$/u })
+                            .waitFor();
+                    // MusicBrainz does not know the format, so nothing was
+                    // lost.
+                    for (const mode of ['missing', 'blank'] as const) {
+                        mediaMode = mode;
+                        await refreshed();
+                        assert.equal(await refreshMessage.count(), 0, mode);
+                        await keepsCassette();
+                    }
+                    mediaMode = 'unreadable';
+                    await refreshed();
+                    assert.equal(
+                        await refreshMessage.textContent(),
+                        'Catalog refresh finished, but some details from MusicBrainz could not be read.',
+                    );
+                    await keepsCassette();
+                    // A cover that failed to load can be retried.
+                    artworkOffline = true;
+                    await refreshed();
+                    assert.equal(
+                        await refreshMessage.textContent(),
+                        'Catalog refresh is incomplete. Some information could not be updated; please retry.',
+                    );
+                    artworkOffline = false;
                     mediaMode = 'unsupported';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText('Catalog metadata refreshed.')
-                        .waitFor({ timeout: 30_000 });
+                    await refreshed();
+                    assert.equal(await refreshMessage.count(), 0);
                     await releases
                         .getByText('Released formats unknown')
                         .waitFor();

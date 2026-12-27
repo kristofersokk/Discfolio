@@ -9,9 +9,19 @@ import { listCatalogReleases } from '@/library/editions';
 import { LibraryError } from '@/library/store';
 import { newSavedAlbumData } from '@/library/metadata';
 
-const FRESH_FOR = 30 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const FRESH_FOR = 30 * DAY;
+// A repeat rarely gets back what a discovery lost, so it waits a day.
+const INCOMPLETE_FRESH_FOR = DAY;
 
-export async function releasesAreFresh(albumId: string): Promise<boolean> {
+/**
+ * Whether the Album's stored discovery is recent enough not to repeat, and
+ * whether its Releases may be incomplete: when it is not fresh, or lost
+ * something that MusicBrainz sent.
+ */
+export async function storedDiscovery(
+    albumId: string,
+): Promise<{ fresh: boolean; incomplete: boolean }> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const state = await orm.em.fork().findOne(ReleaseDiscoveryEntity, {
@@ -21,11 +31,11 @@ export async function releasesAreFresh(albumId: string): Promise<boolean> {
             ? Date.parse(state.completedAt)
             : NaN;
         const age = Date.now() - completed;
-        return (
+        const fresh =
             age >= 0 &&
-            age < FRESH_FOR &&
-            Boolean(await orm.em.fork().findOne(AlbumEntity, { id: albumId }))
-        );
+            age < (state?.incomplete ? INCOMPLETE_FRESH_FOR : FRESH_FOR) &&
+            Boolean(await orm.em.fork().findOne(AlbumEntity, { id: albumId }));
+        return { fresh, incomplete: !fresh || state?.incomplete === true };
     } finally {
         await orm.close();
     }
@@ -90,7 +100,7 @@ export async function discoverReleasePage(
                 { album: albumId, token, nextOffset: offset },
                 {
                     completedAt:
-                        page.nextOffset === null && !incomplete
+                        page.nextOffset === null
                             ? new Date().toISOString()
                             : null,
                     token: page.nextOffset === null ? null : token,
