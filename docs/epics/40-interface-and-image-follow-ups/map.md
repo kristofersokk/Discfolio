@@ -7,6 +7,7 @@
 - 03 and 05 change the same two image components, and 09 and 10 the same module, so do not build either pair at the same time.
 - [01](./issues/01-choose-the-retry-of-small-failed-covers.md): A failed cover of up to 100 px is one button filling the cover, with the error mark above "Retry"; larger covers stay as they are.
 - [03](./issues/03-keep-the-focus-when-retry-removes-its-button.md): A pressed Retry moves the focus to a named area that stays while its content changes, through `focusAfterRetry` in `src/app/retry-focus.ts`.
+- [08](./issues/08-check-image-bytes-when-storing-and-reading.md): The first bytes alone decide whether an image is stored or read, and its type; the content type sent is ignored
 
 ## Issue order
 
@@ -19,7 +20,7 @@
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md) | None       | ready-for-agent |
-| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | claimed         |
+| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | resolved        |
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                   | None       | ready-for-agent |
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                               | None       | ready-for-agent |
 | [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                   | None       | needs-triage    |
