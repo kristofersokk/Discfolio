@@ -7,6 +7,7 @@
 - 04 waits for 03 because both decide what counts as incomplete; 08 also waits for 02 because both change the saving of selections.
 - [02](./issues/02-refuse-a-save-from-an-outdated-edition-dialog.md): A save names the Editions its draft was made from and is refused with 409 when the shown ones differ; the dialog then starts over from the current ones.
 - [01](./issues/01-choose-how-a-moved-release-shows-its-copy.md): A tinted strip with "Move here" in the Release row and the dialog, which moves at once, and a "Release moved" group with a button in the old Edition card.
+- [03](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md): A discovery that lost something MusicBrainz sent is stored and fresh for a day; a format MusicBrainz does not know is no loss, and only a cover that failed to load makes a refresh ask for a retry.
 
 ## Issue order
 
@@ -14,7 +15,7 @@
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose how a moved Release shows its Copy](./issues/01-choose-how-a-moved-release-shows-its-copy.md)                       | None       | resolved        |
 | [02: Refuse a save from an outdated Edition dialog](./issues/02-refuse-a-save-from-an-outdated-edition-dialog.md)               | None       | resolved        |
-| [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | claimed         |
+| [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | resolved        |
 | [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | ready-for-agent |
 | [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | ready-for-agent |
 | [06: Retry busy MusicBrainz answers with a slight backoff](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md) | None       | ready-for-agent |
