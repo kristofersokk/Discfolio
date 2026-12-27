@@ -65,7 +65,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                                       | 27         | resolved        |
 | [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved        |
 | [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | claimed         |
-| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | ready-for-agent |
+| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | claimed         |
 | [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
