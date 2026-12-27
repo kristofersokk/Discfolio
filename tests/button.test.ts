@@ -171,7 +171,7 @@ test('a wrapping button grows from the least height of its size', () => {
             'whitespace-normal',
             'text-center',
             'text-balance',
-            'data-wrapped:leading-tight',
+            'leading-tight',
         ])
             assert.match(
                 markup,

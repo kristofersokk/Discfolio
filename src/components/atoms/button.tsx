@@ -53,27 +53,15 @@ const buttonVariants = cva(
             // Long text breaks into centred, balanced, tight lines. The size
             // is then a least height, so one line looks like any button.
             wrap: {
-                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center data-wrapped:leading-tight',
+                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center leading-tight',
             },
         },
-        // `data-wrapped` is set while the label takes more than one line. Its
-        // roomier padding would otherwise also make a one-line button taller.
+        // Vertical padding small enough that one line stays within the least
+        // height, so it is as high as any button of its size.
         compoundVariants: [
-            {
-                wrap: true,
-                size: 'sm',
-                className: 'min-h-8 py-1 data-wrapped:py-[0.45rem]',
-            },
-            {
-                wrap: true,
-                size: 'md',
-                className: 'min-h-9 py-1 data-wrapped:py-[0.6rem]',
-            },
-            {
-                wrap: true,
-                size: 'lg',
-                className: 'min-h-11 py-1 data-wrapped:py-[0.75rem]',
-            },
+            { wrap: true, size: 'sm', className: 'min-h-8 py-[0.45rem]' },
+            { wrap: true, size: 'md', className: 'min-h-9 py-2' },
+            { wrap: true, size: 'lg', className: 'min-h-11 py-3' },
         ],
         defaultVariants: {
             variant: 'primary',
@@ -159,7 +147,6 @@ function Button({
             pending={pending}
             leadingIcon={leadingIcon}
             trailingIcon={trailingIcon}
-            wrap={wraps}
         >
             {children}
         </ButtonContent>
@@ -229,22 +216,18 @@ function ButtonContent({
     pending,
     leadingIcon,
     trailingIcon,
-    wrap,
     children,
 }: {
     pending: boolean | undefined;
     leadingIcon: ReactNode;
     trailingIcon: ReactNode;
-    wrap: boolean | undefined;
     children: ReactNode;
 }) {
-    // A wrapping button's label is an element of its own, to be measured.
-    const label = wrap ? <span ref={watchWrapping}>{children}</span> : children;
     if (pending === undefined) {
         return (
             <>
                 {leadingIcon}
-                {label}
+                {children}
                 {trailingIcon}
             </>
         );
@@ -253,7 +236,7 @@ function ButtonContent({
         return (
             <>
                 {pending ? <Spinner /> : leadingIcon}
-                {label}
+                {children}
                 {trailingIcon}
             </>
         );
@@ -262,25 +245,11 @@ function ButtonContent({
         <>
             <span className='button-pending-content'>
                 <Spinner />
-                <span ref={wrap ? watchWrapping : undefined}>{children}</span>
+                <span>{children}</span>
             </span>
             {trailingIcon}
         </>
     );
-}
-
-/** Keeps `data-wrapped` on the button that holds this label. */
-function watchWrapping(label: HTMLSpanElement) {
-    const button = label.closest('[data-slot="button"]');
-    const observer = new ResizeObserver(() => {
-        const { lineHeight } = getComputedStyle(label);
-        button?.toggleAttribute(
-            'data-wrapped',
-            label.offsetHeight > 1.5 * parseFloat(lineHeight),
-        );
-    });
-    observer.observe(label);
-    return () => observer.disconnect();
 }
 
 /**
