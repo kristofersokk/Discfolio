@@ -208,7 +208,7 @@ test(
                 '.release-tabs .segmented-tabs-list',
             );
             await releaseTabList.waitFor();
-            // A phone shows a fade instead of the scrollbar.
+            // The track shows a fade instead of a scrollbar.
             assert.deepEqual(
                 await releaseTabList.evaluate((element) => {
                     const style = getComputedStyle(element);

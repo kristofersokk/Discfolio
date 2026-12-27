@@ -37,8 +37,8 @@ const scrollSides = [
 
 /**
  * The segmented look's track, which scrolls sideways where the tabs do not
- * fit. On phones it fades out, with a chevron, on each side that has more tabs.
- * The chevrons scroll for a mouse, as the track has no scrollbar there; the
+ * fit. There it fades out, with a chevron, on each side that has more tabs.
+ * The chevrons scroll for a mouse, as the track has no scrollbar; the
  * arrow, Home and End keys reach every tab without them, so they are hidden
  * from the keyboard and assistive technology.
  */
@@ -132,8 +132,8 @@ function SegmentedTabsList({
 /**
  * The shared Format selector, built on tabs so the arrow, Home and End keys
  * move between choices. The segmented look is a compact track with a hidden
- * label, which scrolls sideways where it does not fit; the pills look shows its label as a subsection heading above
- * borderless pills that wrap.
+ * label, which scrolls sideways where it does not fit; the pills look shows its
+ * label as a subsection heading above borderless pills that wrap.
  *
  * The children render function places the selector, so the content it filters
  * can sit in a FormatSelectorPanel elsewhere inside the same tabs.

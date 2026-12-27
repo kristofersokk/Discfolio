@@ -38,6 +38,8 @@ const variants = [
     'link',
 ];
 
+import { readUntil } from './support/read-until.ts';
+
 test(
     'the component gallery shows every shared component in demo mode',
     { timeout: 180_000 },
@@ -126,6 +128,23 @@ test(
                     6,
                     name,
                 );
+            // Only a selector with too little room shows that it has more.
+            for (const [name, shown] of [
+                ['Segmented', 0],
+                ['Segmented, too narrow', 1],
+            ] as const) {
+                const chevrons = formatSelector
+                    .getByRole('region', { name, exact: true })
+                    .locator('[data-slot="segmented-tabs-scroll"]:visible');
+                assert.equal(
+                    await readUntil(
+                        () => chevrons.count(),
+                        (count) => count === shown,
+                    ),
+                    shown,
+                    name,
+                );
+            }
 
             const button = page.getByRole('region', { name: 'Button' });
             for (const name of [

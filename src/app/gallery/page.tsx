@@ -223,6 +223,11 @@ export default function GalleryPage() {
                 <Group scope='format-selector' title='Segmented'>
                     <FormatSelectorExample look='segmented' />
                 </Group>
+                <Group scope='format-selector' title='Segmented, too narrow'>
+                    <div className='max-w-64'>
+                        <FormatSelectorExample look='segmented' />
+                    </div>
+                </Group>
                 <Group scope='format-selector' title='Pills'>
                     <FormatSelectorExample look='pills' />
                 </Group>

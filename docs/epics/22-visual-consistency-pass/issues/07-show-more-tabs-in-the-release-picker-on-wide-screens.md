@@ -6,7 +6,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] At any window width, tabs that do not fit show the fade and chevron on each side with more tabs, and tabs that fit show neither.
 - [ ] A browser test covers the Release picker in the dialog at 1280 wide.

@@ -878,6 +878,7 @@ h2 {
     min-width: 0;
 }
 .segmented-tabs-frame {
+    --segmented-tabs-fade: 3.5rem;
     max-width: 100%;
     position: relative;
     width: max-content;
@@ -895,10 +896,9 @@ h2 {
     padding: 0.2rem;
     /* The tabs measure their offset from it to scroll into view. */
     position: relative;
-    scrollbar-width: thin;
-}
-.segmented-tabs-scroll {
-    display: none;
+    /* Keeps a focused or chosen tab clear of the fades. */
+    scroll-padding-inline: var(--segmented-tabs-fade);
+    scrollbar-width: none;
 }
 .segmented-tabs-tab {
     background: transparent;
@@ -919,75 +919,61 @@ h2 {
 .segmented-tabs-tab:focus-visible {
     outline-offset: -2px;
 }
-/* On phones the track fades out, with a chevron, on each side that has more
-   tabs, instead of showing a scrollbar. */
-@media (max-width: 30rem) {
-    .segmented-tabs-frame {
-        --segmented-tabs-fade: 3.5rem;
-    }
-    .segmented-tabs-list {
-        /* Keeps a focused or chosen tab clear of the fades. */
-        scroll-padding-inline: var(--segmented-tabs-fade);
-        scrollbar-width: none;
-    }
-    .segmented-tabs-scroll {
-        align-items: center;
-        background: none;
-        border: 0;
-        color: var(--color-foreground);
-        cursor: pointer;
-        display: flex;
-        inset-block: 1px;
-        justify-content: center;
-        opacity: 0;
-        padding: 0;
-        position: absolute;
-        visibility: hidden;
-        width: 1.75rem;
-    }
-    .segmented-tabs-scroll[data-shown='true'] {
-        opacity: 1;
-        visibility: visible;
-    }
-    .segmented-tabs-scroll[data-side='before'] {
-        left: 1px;
-    }
-    .segmented-tabs-scroll[data-side='after'] {
-        right: 1px;
-    }
-    /* The fade is wider than the chevron and lets a press through to its tab. */
-    .segmented-tabs-scroll::before {
-        content: '';
-        inset-block: 0;
-        pointer-events: none;
-        position: absolute;
-        width: var(--segmented-tabs-fade);
-    }
-    .segmented-tabs-scroll[data-side='before']::before {
-        background: linear-gradient(
-            to left,
-            transparent,
-            var(--color-surface) 65%
-        );
-        border-radius: 0.6rem 0 0 0.6rem;
-        left: 0;
-    }
-    .segmented-tabs-scroll[data-side='after']::before {
-        background: linear-gradient(
-            to right,
-            transparent,
-            var(--color-surface) 65%
-        );
-        border-radius: 0 0.6rem 0.6rem 0;
-        right: 0;
-    }
-    .segmented-tabs-scroll svg {
-        height: 1.1rem;
-        position: relative;
-        width: 1.1rem;
-    }
+/* The track fades out, with a chevron, on each side that has more tabs,
+   instead of showing a scrollbar. */
+.segmented-tabs-scroll {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: var(--color-foreground);
+    cursor: pointer;
+    display: flex;
+    inset-block: 1px;
+    justify-content: center;
+    opacity: 0;
+    padding: 0;
+    position: absolute;
+    visibility: hidden;
+    width: 1.75rem;
 }
-@media (max-width: 30rem) and (prefers-reduced-motion: no-preference) {
+.segmented-tabs-scroll[data-shown='true'] {
+    opacity: 1;
+    visibility: visible;
+}
+.segmented-tabs-scroll[data-side='before'] {
+    left: 1px;
+}
+.segmented-tabs-scroll[data-side='after'] {
+    right: 1px;
+}
+/* The fade is wider than the chevron and lets a press through to its tab. */
+.segmented-tabs-scroll::before {
+    content: '';
+    inset-block: 0;
+    pointer-events: none;
+    position: absolute;
+    width: var(--segmented-tabs-fade);
+}
+.segmented-tabs-scroll[data-side='before']::before {
+    background: linear-gradient(to left, transparent, var(--color-surface) 65%);
+    border-radius: 0.6rem 0 0 0.6rem;
+    left: 0;
+}
+.segmented-tabs-scroll[data-side='after']::before {
+    background: linear-gradient(
+        to right,
+        transparent,
+        var(--color-surface) 65%
+    );
+    border-radius: 0 0.6rem 0.6rem 0;
+    right: 0;
+}
+.segmented-tabs-scroll svg {
+    height: 1.1rem;
+    position: relative;
+    width: 1.1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
     .segmented-tabs-scroll {
         transition:
             opacity 150ms ease,
