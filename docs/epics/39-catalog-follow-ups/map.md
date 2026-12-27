@@ -13,6 +13,7 @@
 - [11](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md): After "Move here" an Edition switched on only to reach its exact Releases is switched off again, so a save adds nothing for the whole Edition; one with a saved whole-Edition entry or a ticked format stays on.
 - [06](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md): A busy MusicBrainz answer is retried up to four times, after 1, 1.5, 2.25 and 3.4 seconds or a longer `Retry-After`, within a budget of 14 seconds; after giving up, the next request waits only its usual second.
 - [07](./issues/07-drop-the-release-scope-of-classifications.md): Classifications are names alone, without `appliesTo`; a stored value that still has it is read, and no migration was added.
+- [05](./issues/05-say-when-search-or-a-discography-lost-an-item.md): A search page or discography page that lost a whole item is `incomplete`, and the page says once that some results could not be read; a discography that lost one is loaded, not complete.
 
 ## Issue order
 
@@ -22,7 +23,7 @@
 | [02: Refuse a save from an outdated Edition dialog](./issues/02-refuse-a-save-from-an-outdated-edition-dialog.md)               | None       | resolved     |
 | [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | resolved     |
 | [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | resolved     |
-| [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | claimed      |
+| [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | resolved     |
 | [06: Retry busy MusicBrainz answers with a slight backoff](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md) | None       | resolved     |
 | [07: Drop the Release scope of classifications](./issues/07-drop-the-release-scope-of-classifications.md)                       | None       | resolved     |
 | [08: Show and move a Copy whose Release moved](./issues/08-show-and-move-a-copy-whose-release-moved.md)                         | 01, 02     | resolved     |
