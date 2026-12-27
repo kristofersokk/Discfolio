@@ -468,6 +468,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 <div className='search-actions'>
                     <Button
                         type='submit'
+                        // As tall as the field where it sits beside it.
+                        className='min-[30.01rem]:h-full min-[30.01rem]:min-w-32'
                         // Not for a typed search: a disabled button would
                         // also block Enter, which asks for fresh results.
                         pending={

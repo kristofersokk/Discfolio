@@ -407,7 +407,8 @@ function CardTitle({
 
 /**
  * A Skeleton of the controls, the result count and the cards, shown while the
- * Library or Wishlist loads, so that nothing moves when the list arrives. The busy region announces the load to screen readers only.
+ * Library or Wishlist loads, so that nothing moves when the list arrives. The
+ * busy region announces the load to screen readers only.
  */
 function CollectionGridSkeleton({
     wishlist,

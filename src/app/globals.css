@@ -140,7 +140,7 @@ h2 {
     font-weight: 600;
 }
 .search-field input {
-    background: var(--color-surface);
+    background: var(--color-background);
     border: 1px solid var(--color-input);
     border-radius: 0.4rem;
     color: var(--color-foreground);
@@ -184,9 +184,6 @@ h2 {
     border-radius: 0.75rem;
     padding: 1rem;
 }
-.browse-page .search-field input {
-    background: var(--color-background);
-}
 .browse-page .search-status {
     color: var(--color-muted-foreground);
     overflow-wrap: anywhere;
@@ -202,10 +199,6 @@ h2 {
     }
     .search-field label {
         grid-column: 1 / -1;
-    }
-    .search-actions button {
-        height: 100%;
-        min-width: 8rem;
     }
 }
 .search-result-section {
