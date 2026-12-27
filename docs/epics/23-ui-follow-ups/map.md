@@ -19,3 +19,4 @@
 | [04: Decide on the duplicate phone Release actions](./issues/04-decide-on-the-duplicate-phone-release-actions.md)       | None       | resolved     |
 | [05: Give Button a wrapping option](./issues/05-give-button-a-wrapping-option.md)                                       | None       | resolved     |
 | [06: Keep the focus after undoing a move](./issues/06-keep-the-focus-after-undoing-a-move.md)                           | None       | needs-triage |
+| [07: Fit the retry in small failed covers](./issues/07-fit-the-retry-in-small-failed-covers.md)                         | None       | needs-triage |
