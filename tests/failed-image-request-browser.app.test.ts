@@ -75,6 +75,7 @@ test(
                     pattern: '**/api/artists/*/image',
                     path: `/artists/${artistId}`,
                     missing: 'Artist image missing',
+                    frame: /Artist image$/u,
                     failure: 'Artist image could not be loaded.',
                     answers: [
                         ...unused,
@@ -92,6 +93,8 @@ test(
                     pattern: '**/api/releases/*/artwork*',
                     path: `/albums/${albumId}`,
                     missing: 'Release cover missing',
+                    // The Album artwork above can show the same failure.
+                    frame: /Release artwork$/u,
                     failure: 'Artwork could not be loaded.',
                     answers: unused,
                 },
@@ -108,7 +111,11 @@ test(
                                 ? page.getByRole('img', {
                                       name: component.missing,
                                   })
-                                : page.getByText(component.failure)
+                                : page
+                                      .getByRole('group', {
+                                          name: component.frame,
+                                      })
+                                      .getByText(component.failure)
                         )
                             .first()
                             .waitFor();
