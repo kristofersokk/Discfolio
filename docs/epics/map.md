@@ -63,6 +63,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | claimed         |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | resolved        |
+| [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                  | 24         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
@@ -78,7 +79,6 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [24/12: Drop the Release scope of classifications](24-catalog-and-edition-correctness/issues/12-drop-the-release-scope-of-classifications.md)                       | needs-triage |
 | [24/13: Retry busy MusicBrainz answers longer](24-catalog-and-edition-correctness/issues/13-retry-busy-musicbrainz-answers-longer.md)                               | needs-triage |
 | [24/14: Treat dropped credits and label fields as incomplete](24-catalog-and-edition-correctness/issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | needs-triage |
-| [24/15: Keep a save from failing on a locked database](24-catalog-and-edition-correctness/issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | needs-triage |
 | [24/16: Notice Releases that an Album no longer has](24-catalog-and-edition-correctness/issues/16-notice-releases-that-an-album-no-longer-has.md)                   | needs-triage |
 | [24/18: Show a Copy whose Release moved to another Album](24-catalog-and-edition-correctness/issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | needs-triage |
 | [24/19: Refuse a save from an out-of-date Edition dialog](24-catalog-and-edition-correctness/issues/19-refuse-a-save-from-an-out-of-date-edition-dialog.md)         | needs-triage |
