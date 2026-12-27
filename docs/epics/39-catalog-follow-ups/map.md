@@ -12,6 +12,7 @@
 - [04](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md): A label, release event or Album credit that lost any part, however deep, keeps the whole stored list and makes the refresh or discovery incomplete; a value sent as null is not a loss.
 - [11](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md): After "Move here" an Edition switched on only to reach its exact Releases is switched off again, so a save adds nothing for the whole Edition; one with a saved whole-Edition entry or a ticked format stays on.
 - [06](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md): A busy MusicBrainz answer is retried up to four times, after 1, 1.5, 2.25 and 3.4 seconds or a longer `Retry-After`, within a budget of 14 seconds; after giving up, the next request waits only its usual second.
+- [07](./issues/07-drop-the-release-scope-of-classifications.md): Classifications are names alone, without `appliesTo`; a stored value that still has it is read, and no migration was added.
 
 ## Issue order
 
@@ -23,7 +24,7 @@
 | [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | resolved        |
 | [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | ready-for-agent |
 | [06: Retry busy MusicBrainz answers with a slight backoff](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md) | None       | resolved        |
-| [07: Drop the Release scope of classifications](./issues/07-drop-the-release-scope-of-classifications.md)                       | None       | claimed         |
+| [07: Drop the Release scope of classifications](./issues/07-drop-the-release-scope-of-classifications.md)                       | None       | resolved        |
 | [08: Show and move a Copy whose Release moved](./issues/08-show-and-move-a-copy-whose-release-moved.md)                         | 01, 02     | resolved        |
 | [09: Keep the focus when a dialog save fails](./issues/09-keep-the-focus-when-a-dialog-save-fails.md)                           | None       | needs-triage    |
 | [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage    |
