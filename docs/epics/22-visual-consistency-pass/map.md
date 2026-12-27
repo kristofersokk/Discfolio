@@ -6,6 +6,7 @@
 - 04 waits for 01 and 02 because they change the Artist page; 05 waits for 02 because both change the Releases list header; 06 waits for 02 because both change the Library and Wishlist controls.
 - [01](./issues/01-use-one-back-link.md): One shared BackLink returns to the previous page through a nested returnTo in the URL, and to the Library without one
 - [02](./issues/02-use-one-filter-field.md): One FilterField and one SortField, always labelled "Sort by", serve the Library, Wishlist, Artist page and Releases list
+- [03](./issues/03-even-library-and-wishlist-cards.md): Library and Wishlist cards show Edition and Format in even rows, with titles cut to two lines; only the Library has an Unknown chip
 
 ## Issue order
 
@@ -13,7 +14,7 @@
 | ----------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Use one back link](./issues/01-use-one-back-link.md)                                       | None       | resolved        |
 | [02: Use one filter field](./issues/02-use-one-filter-field.md)                                 | None       | resolved        |
-| [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)           | None       | claimed         |
+| [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)           | None       | resolved        |
 | [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md)         | 01, 02     | ready-for-agent |
 | [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)           | 02         | ready-for-agent |
 | [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md) | 02         | ready-for-agent |
