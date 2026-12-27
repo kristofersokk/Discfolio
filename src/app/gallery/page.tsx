@@ -12,6 +12,7 @@ import {
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
+import { FilterRowExample } from './filter-row-example';
 
 const variants = [
     'primary',
@@ -185,6 +186,15 @@ export default function GalleryPage() {
                 >
                     <BackLink returnTo='/search?q=RAYE' />
                     <BackLink returnTo={null} />
+                </Group>
+            </Component>
+
+            <Component title='Filter field'>
+                <Group scope='filter-field' title='Empty'>
+                    <FilterRowExample initialValue='' />
+                </Group>
+                <Group scope='filter-field' title='Filled'>
+                    <FilterRowExample initialValue='Thriller' />
                 </Group>
             </Component>
 

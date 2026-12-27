@@ -24,6 +24,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
+import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
     BrowseCardSkeletons,
@@ -53,7 +54,11 @@ const artistSchema = z.object({
     type: z.string().nullable(),
     country: z.string().nullable(),
 });
-const discographySortSchema = z.enum(['year-desc', 'year-asc', 'title']);
+const discographySortOptions = [
+    { value: 'year-desc', label: 'Newest year first' },
+    { value: 'year-asc', label: 'Oldest year first' },
+    { value: 'title', label: 'Title A–Z' },
+] as const;
 const discographyFilterSchema = z.string().max(200);
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
@@ -661,38 +666,21 @@ export function ArtistDiscography({
                 )}
             </p>
             <div className='discography-controls'>
-                <label className='search-field'>
-                    Filter discography
-                    <input
-                        type='search'
-                        value={filter}
-                        maxLength={200}
-                        onChange={(event) => {
-                            const parsed = discographyFilterSchema.safeParse(
-                                event.target.value,
-                            );
-                            if (parsed.success) setFilter(parsed.data);
-                        }}
-                        aria-label='Filter discography'
-                    />
-                </label>
-                <label className='search-field'>
-                    Sort discography
-                    <select
-                        value={sort}
-                        onChange={(event) => {
-                            const parsed = discographySortSchema.safeParse(
-                                event.target.value,
-                            );
-                            if (parsed.success) setSort(parsed.data);
-                        }}
-                        aria-label='Sort discography'
-                    >
-                        <option value='year-desc'>Newest year first</option>
-                        <option value='year-asc'>Oldest year first</option>
-                        <option value='title'>Title A–Z</option>
-                    </select>
-                </label>
+                <FilterField
+                    label='Filter discography'
+                    placeholder='Title or artist'
+                    value={filter}
+                    maxLength={200}
+                    onValueChange={(value) => {
+                        const parsed = discographyFilterSchema.safeParse(value);
+                        if (parsed.success) setFilter(parsed.data);
+                    }}
+                />
+                <SortField
+                    options={discographySortOptions}
+                    value={sort}
+                    onValueChange={setSort}
+                />
             </div>
             {error && (
                 <div role='alert'>

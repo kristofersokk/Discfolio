@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { assertFilterRow } from './support/filter-row.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 async function freePort() {
@@ -98,6 +99,18 @@ test(
                     await missing.getByRole('img', { name }).count(),
                     4,
                     name,
+                );
+
+            const filterField = page.getByRole('region', {
+                name: 'Filter field',
+            });
+            for (const name of ['Empty', 'Filled'])
+                await assertFilterRow(
+                    filterField.getByRole('region', { name }),
+                    {
+                        label: 'Filter Library',
+                        placeholder: 'Album, artist, or edition',
+                    },
                 );
 
             const button = page.getByRole('region', { name: 'Button' });

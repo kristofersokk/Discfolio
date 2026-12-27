@@ -12,6 +12,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { albumHref, artistHref } from '@/app/detail-navigation';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
+import { assertFilterRow } from './support/filter-row.ts';
 import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
@@ -759,6 +760,13 @@ test(
                 const discography = page.getByRole('list', {
                     name: 'Discography',
                 });
+                // The fields are below each other on a phone.
+                await page.setViewportSize({ width: 1280, height: 844 });
+                await assertFilterRow(page, {
+                    label: 'Filter discography',
+                    placeholder: 'Title or artist',
+                });
+                await page.setViewportSize({ width: 390, height: 844 });
                 await page.getByLabel('Filter discography').fill('Later');
                 await page.waitForFunction(
                     () =>
@@ -838,7 +846,7 @@ test(
                         'Unknown',
                     ],
                 );
-                const discographySort = page.getByLabel('Sort discography');
+                const discographySort = page.getByLabel('Sort by');
                 await discographySort.selectOption('year-asc');
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),

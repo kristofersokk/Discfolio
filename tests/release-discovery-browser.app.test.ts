@@ -907,7 +907,7 @@ test(
                 .getByText('A tied', { exact: true })
                 .waitFor({ state: 'detached' });
             await expectCachedTitles(['Newest']);
-            await section.getByLabel('Sort Releases').selectOption('title');
+            await section.getByLabel('Sort by').selectOption('title');
             await releaseFilter.fill('tied');
             await section
                 .getByText('Newest', { exact: true })
@@ -919,7 +919,7 @@ test(
                 .getByText('No Releases match “no matching release”.')
                 .waitFor();
             await releaseFilter.fill('');
-            await section.getByLabel('Sort Releases').selectOption('date');
+            await section.getByLabel('Sort by').selectOption('date');
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
             await page.waitForFunction(
                 () =>

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Every filter has a placeholder.
 - [ ] A browser test checks the Artist page label baselines match.

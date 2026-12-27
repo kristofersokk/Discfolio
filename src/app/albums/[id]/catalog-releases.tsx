@@ -10,6 +10,7 @@ import {
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
+import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseDateLabels, releaseGroups } from '@/library/release-groups';
 import { notifyError, useToasts } from '@/app/toasts';
@@ -25,6 +26,11 @@ import { MoveReleaseDialog } from './edition-corrections';
 import { ReleaseListSkeleton } from './release-list-skeleton';
 
 const releaseFormats = formatFilterOptions(true);
+
+const releaseSortOptions = [
+    { value: 'date', label: 'Newest first' },
+    { value: 'title', label: 'Title A to Z' },
+] as const;
 
 /** Says which filter hid every Release, such as "No CD Releases match “live”." */
 function emptyReleasesMessage(format: FormatFilter, query: string) {
@@ -277,37 +283,17 @@ export function CatalogReleases({
                             aria-busy={busy}
                         >
                             <div className='release-list-controls'>
-                                <label className='search-field'>
-                                    Filter Releases
-                                    <input
-                                        type='search'
-                                        value={filter}
-                                        onChange={(event) =>
-                                            setFilter(event.target.value)
-                                        }
-                                        placeholder='Title, country, or date'
-                                    />
-                                </label>
-                                <label className='search-field'>
-                                    Sort Releases
-                                    <select
-                                        value={sort}
-                                        onChange={(event) =>
-                                            setSort(
-                                                event.target.value === 'title'
-                                                    ? 'title'
-                                                    : 'date',
-                                            )
-                                        }
-                                    >
-                                        <option value='date'>
-                                            Newest first
-                                        </option>
-                                        <option value='title'>
-                                            Title A to Z
-                                        </option>
-                                    </select>
-                                </label>
+                                <FilterField
+                                    label='Filter Releases'
+                                    placeholder='Title, country, or date'
+                                    value={filter}
+                                    onValueChange={setFilter}
+                                />
+                                <SortField
+                                    options={releaseSortOptions}
+                                    value={sort}
+                                    onValueChange={setSort}
+                                />
                             </div>
                             {visibleReleases.length === 0 &&
                                 hasReleaseFilters && (

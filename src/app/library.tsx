@@ -10,6 +10,7 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
+import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { albumHref } from './detail-navigation';
 import { AlbumArtwork } from './album-artwork';
@@ -33,6 +34,12 @@ import {
     serializeCollectionBrowseState,
     type CollectionBrowseState,
 } from '@/library/collection-browsing';
+
+const collectionSortOptions = [
+    { value: 'title', label: 'Album title' },
+    { value: 'artist', label: 'Artist' },
+    { value: 'dateAdded', label: 'Date added' },
+] as const;
 
 const collectionCache = new Map<
     'library' | 'wishlist',
@@ -158,55 +165,25 @@ export function Library({
                         <div className='collection-browse-controls'>
                             {formatSelector}
                             <div className='collection-browse-fields'>
-                                <div>
-                                    <label htmlFor='collection-search'>
-                                        Search album, artist, or edition
-                                    </label>
-                                    <input
-                                        id='collection-search'
-                                        type='search'
-                                        value={browse.query}
-                                        onChange={(event) => {
-                                            const query =
-                                                event.currentTarget.value;
-                                            updateBrowse(
-                                                { ...browse, query },
-                                                true,
-                                            );
-                                        }}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor='collection-sort'>
-                                        Sort by
-                                    </label>
-                                    <select
-                                        id='collection-sort'
-                                        value={browse.sort}
-                                        onChange={(event) =>
-                                            updateBrowse({
-                                                ...browse,
-                                                sort:
-                                                    event.currentTarget
-                                                        .value === 'artist'
-                                                        ? 'artist'
-                                                        : event.currentTarget
-                                                                .value ===
-                                                            'dateAdded'
-                                                          ? 'dateAdded'
-                                                          : 'title',
-                                            })
-                                        }
-                                    >
-                                        <option value='title'>
-                                            Album title
-                                        </option>
-                                        <option value='artist'>Artist</option>
-                                        <option value='dateAdded'>
-                                            Date added
-                                        </option>
-                                    </select>
-                                </div>
+                                <FilterField
+                                    label={
+                                        wishlist
+                                            ? 'Filter Wishlist'
+                                            : 'Filter Library'
+                                    }
+                                    placeholder='Album, artist, or edition'
+                                    value={browse.query}
+                                    onValueChange={(query) =>
+                                        updateBrowse({ ...browse, query }, true)
+                                    }
+                                />
+                                <SortField
+                                    options={collectionSortOptions}
+                                    value={browse.sort}
+                                    onValueChange={(sort) =>
+                                        updateBrowse({ ...browse, sort })
+                                    }
+                                />
                             </div>
                         </div>
                         <FormatSelectorPanel value={browse.format}>

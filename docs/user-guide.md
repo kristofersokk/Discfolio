@@ -28,8 +28,8 @@ unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 
-Use the Format segments and search field on the Library and Wishlist pages to
-find matching entries. Search checks Album title, Artist, and Edition name;
+Use the Format segments and filter field on the Library and Wishlist pages to
+find matching entries. The filter checks Album title, Artist, and Edition name;
 matching an Album or Artist includes all its matching Editions. An any-Format
 Wishlist entry matches every specific Format. Sort by Album title, Artist, or
 date added; date sorting uses the newest matching entry for each Album and puts
