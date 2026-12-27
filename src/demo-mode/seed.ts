@@ -19,6 +19,7 @@ import {
     previewReleases,
     previewWishlistAlbums,
     unlistedRelease,
+    unlistedWishedRelease,
 } from '@/demo-mode/fixtures';
 
 function editionId(index: number) {
@@ -206,21 +207,24 @@ export async function seedDemoDatabase(
                 );
             }
 
-            // Listed until its Copy is saved, so that it gets an Edition.
-            await run(
-                `insert into catalog_releases
+            // Listed until their Copy or wish is saved, so that they get an
+            // Edition.
+            const unlistedReleases = [unlistedRelease, unlistedWishedRelease];
+            for (const release of unlistedReleases)
+                await run(
+                    `insert into catalog_releases
                     (id, album_id, title, status, date, formats, uncertain, source_ids, track_count, tracklist_fingerprint)
                  values (?, ?, ?, 'Official', ?, '["cd"]', 0, ?, ?, ?)`,
-                [
-                    unlistedRelease.id,
-                    unlistedRelease.albumId,
-                    unlistedRelease.title,
-                    unlistedRelease.date,
-                    sourceIds(unlistedRelease.id),
-                    unlistedRelease.recordings.length,
-                    JSON.stringify(unlistedRelease.recordings),
-                ],
-            );
+                    [
+                        release.id,
+                        release.albumId,
+                        release.title,
+                        release.date,
+                        sourceIds(release.id),
+                        release.recordings.length,
+                        JSON.stringify(release.recordings),
+                    ],
+                );
 
             const derive = async (albumId: string) =>
                 deriveEditions(
@@ -290,24 +294,38 @@ export async function seedDemoDatabase(
                 [movedRelease.id, movedRelease.edition.id],
             );
 
-            const { movedTo } = unlistedRelease;
             await run(
-                `insert into saved_albums (id, title, artist, credits, source_ids)
-                 select ?, ?, artist, credits, ? from saved_albums where id = ?`,
+                `insert into wishlist_selections
+                    (id, album_id, edition_id, release_id, formats)
+                 values (?, ?, ?, ?, '[]')`,
                 [
-                    movedTo.id,
-                    movedTo.title,
-                    sourceIds(movedTo.id),
-                    unlistedRelease.albumId,
+                    wishId(previewWishlistAlbums.length),
+                    unlistedWishedRelease.albumId,
+                    await editionFor(
+                        unlistedWishedRelease.albumId,
+                        unlistedWishedRelease.id,
+                        editionId(201),
+                    ),
+                    unlistedWishedRelease.id,
                 ],
             );
-            await run(
-                'update catalog_releases set album_id = ?, edition_id = null where id = ?',
-                [movedTo.id, unlistedRelease.id],
-            );
-            // The entities loaded before still have the Release.
+            for (const { id, albumId, movedTo } of unlistedReleases) {
+                await run(
+                    `insert into saved_albums (id, title, artist, credits, source_ids)
+                 select ?, ?, artist, credits, ? from saved_albums where id = ?`,
+                    [movedTo.id, movedTo.title, sourceIds(movedTo.id), albumId],
+                );
+                await run(
+                    'update catalog_releases set album_id = ?, edition_id = null where id = ?',
+                    [movedTo.id, id],
+                );
+            }
+            // The entities loaded before still have the Releases.
             em.clear();
-            await derive(unlistedRelease.albumId);
+            for (const { albumId, movedTo } of unlistedReleases) {
+                await derive(albumId);
+                await derive(movedTo.id);
+            }
             await derive(movedRelease.albumId);
         });
         return {

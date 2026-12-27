@@ -44,6 +44,8 @@ type SearchResults<T> = {
     loaded: boolean;
     /** When each page that came from the saved searches was saved, by offset. */
     savedAt: Record<number, string>;
+    /** The offsets of the pages that lost items. */
+    incompletePages: number[];
     /** The latest page request: the running one, or the one that failed. */
     request?: SearchRequest;
 };
@@ -51,6 +53,8 @@ type SearchResults<T> = {
 type SearchPage<T> = {
     items: T[];
     nextOffset: number | null;
+    /** Whether an item of the page could not be read. */
+    incomplete?: boolean;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
     /** Fresh results were asked for but failed: this is the saved page. */
@@ -72,6 +76,7 @@ function emptyResults<T>(): SearchResults<T> {
         error: '',
         loaded: false,
         savedAt: {},
+        incompletePages: [],
     };
 }
 
@@ -191,6 +196,7 @@ async function requestArtistPage(
     return {
         items: page.artists,
         nextOffset: page.nextOffset,
+        incomplete: page.incomplete ?? false,
         ...(page.cacheState ? { cacheState: page.cacheState } : {}),
         ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
         ...(page.refreshFailed ? { refreshFailed: true } : {}),
@@ -222,6 +228,7 @@ async function requestAlbumPage(
     return {
         items: page.albums,
         nextOffset: page.nextOffset,
+        incomplete: page.incomplete ?? false,
         ...(page.cacheState ? { cacheState: page.cacheState } : {}),
         ...(page.cachedAt ? { cachedAt: page.cachedAt } : {}),
         ...(page.refreshFailed ? { refreshFailed: true } : {}),
@@ -233,12 +240,16 @@ function mergeSearchPage<T extends { id: string }>(
     page: SearchPage<T>,
     offset: number,
 ): SearchResults<T> {
-    // The first page starts the list, and its saved times, again.
+    // The first page starts the list, and what is known of its pages, again.
     const items = offset > 0 ? previous.items : [];
     const savedAt = offset > 0 ? { ...previous.savedAt } : {};
     if (page.cacheState !== 'live' && page.cachedAt)
         savedAt[offset] = page.cachedAt;
     else delete savedAt[offset];
+    const incompletePages = (offset > 0 ? previous.incompletePages : []).filter(
+        (other) => other !== offset,
+    );
+    if (page.incomplete) incompletePages.push(offset);
     const ids = new Set(items.map((item) => item.id));
     return {
         items: [...items, ...page.items.filter((item) => !ids.has(item.id))],
@@ -247,6 +258,7 @@ function mergeSearchPage<T extends { id: string }>(
         error: '',
         loaded: true,
         savedAt,
+        incompletePages,
     };
 }
 
@@ -316,6 +328,16 @@ function SearchStatusLine<T>({
                     Retry {kind} search
                 </Button>
             )}
+            {/* Outside the line, and there before its text, so that it is
+                announced once instead of with every page. */}
+            <p
+                className='search-status'
+                data-slot='unreadable-note'
+                aria-live='polite'
+            >
+                {results.incompletePages.length > 0 &&
+                    `Some ${kind}s from MusicBrainz could not be read.`}
+            </p>
         </>
     );
 }

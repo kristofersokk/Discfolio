@@ -10,11 +10,12 @@ import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as listWishlist } from '@/app/api/wishlist/route';
 import { GET as getWish } from '@/app/api/wishlist/[id]/route';
 import { createDatabaseConfig } from '@/db/config';
+import { draftEditions } from './support/draft-editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const secondId = '00000000-0000-4000-8000-000000000002';
 
-function save(
+async function save(
     list: 'library' | 'wishlist',
     formats: string[] | undefined,
     albumId = id,
@@ -26,6 +27,7 @@ function save(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
+                draftEditions: await draftEditions(albumId),
                 album: {
                     id: albumId,
                     title: albumId === id ? 'Zulu' : 'Alpha',

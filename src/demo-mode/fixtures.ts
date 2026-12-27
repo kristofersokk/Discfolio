@@ -965,6 +965,22 @@ export const unlistedRelease = {
         title: 'McCartney III (moved Release)',
     },
 };
+/**
+ * A made-up Release of Ten that MusicBrainz moved to another Album after it
+ * was wished for. It had the tracklist of the deluxe 2CD that the demo also
+ * wishes for, so their Edition still has that Release.
+ */
+export const unlistedWishedRelease = {
+    id: '50000000-0000-4000-8000-000000000011',
+    albumId: '3d22d747-fada-49f5-b649-ca1901beb3f2',
+    title: 'Ten',
+    date: '2012-11-26',
+    recordings: [...tenRecordings, ...tenDeluxeDisc].toSorted(),
+    movedTo: {
+        id: '50000000-0000-4000-8000-000000000012',
+        title: 'Ten (moved Release)',
+    },
+};
 /** A Release that the demo's collector moved to an Edition they made. */
 export const movedRelease = {
     id: '6c5a4490-af82-4ab7-840f-e65e6c922bc0',
@@ -1113,10 +1129,26 @@ export const failedImageArtist = previewArtists.find(
     country: null,
 };
 
+const unreadableItemArtistId = 'f0a10584-12ac-4c69-886a-78d21c56aa67';
+
 /**
- * The Artists the demo page links to, except `failedImageArtist`: its Artist
- * page, the Artists its searches find and those of the Albums it links to. The
- * demo downloads their portraits.
+ * The Artist whose searches and discography lose an item in the demo: the mock
+ * MusicBrainz ends them with one that cannot be read.
+ */
+export const unreadableItemArtist = previewArtists.find(
+    (artist) => artist.id === unreadableItemArtistId,
+) ?? {
+    id: unreadableItemArtistId,
+    name: 'Eugene Nesci',
+    disambiguation: null,
+    type: null,
+    country: null,
+};
+
+/**
+ * The Artists the demo page links to, except `failedImageArtist` and
+ * `unreadableItemArtist`: its Artist page, the Artists its other searches find
+ * and those of the Albums it links to. The demo downloads their portraits.
  */
 export const demoPageArtistIds = [
     ...new Set(

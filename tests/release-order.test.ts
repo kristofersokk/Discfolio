@@ -140,9 +140,9 @@ test('Release card chips distinguish sourced LP counts and deduplicate classific
     item.lpCount = 2;
     item.mediaKnown = true;
     item.classifications = [
-        { name: 'Album', appliesTo: 'release' },
-        { name: 'Album', appliesTo: 'album-group' },
-        { name: 'EP', appliesTo: 'album-group' },
+        { name: 'Album' },
+        { name: 'Album' },
+        { name: 'EP' },
     ];
     const unknownDetails = [
         '? Discs unknown',
@@ -166,16 +166,6 @@ test('Release card chips distinguish sourced LP counts and deduplicate classific
         chipLabels(item),
         withFormat('? Released formats unknown'),
     );
-});
-
-test('Album-group classifications precede distinct Release classifications', () => {
-    const item = release('5', 'Pressing', null, null, ['cd']);
-    item.classifications = [
-        { name: 'Single', appliesTo: 'release' },
-        { name: 'Album', appliesTo: 'album-group' },
-        { name: 'Single', appliesTo: 'album-group' },
-    ];
-    assert.deepEqual(chipLabels(item).slice(-2), ['Album', 'Single']);
 });
 
 test('Release card chips show the disc count, disc formats, tracks and Packaging, or name them unknown', () => {

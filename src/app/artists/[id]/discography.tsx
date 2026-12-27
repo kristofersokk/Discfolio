@@ -68,6 +68,7 @@ const pageSchema = z.object({
     eligibilityError: z.boolean().default(false),
     nextOffset: z.number().int().nonnegative().nullable(),
     total: z.number().int().nonnegative(),
+    incomplete: z.boolean().default(false),
 });
 type Discography = {
     artist: Artist | null;
@@ -78,7 +79,10 @@ type Discography = {
     pseudoOnlyIds: string[];
     offset: number;
     total: number | null;
+    /** Whether every page has loaded. */
     complete: boolean;
+    /** Whether a loaded page lost an Album that could not be read. */
+    lostAlbums: boolean;
     scroll: number;
 };
 type SavedState<T> = { items: T[]; pending: boolean; error: string };
@@ -100,6 +104,7 @@ function initial(id: string): Discography {
             offset: 0,
             total: null,
             complete: false,
+            lostAlbums: false,
             scroll: 0,
         }
     );
@@ -457,6 +462,7 @@ export function ArtistDiscography({
                         offset: page.nextOffset ?? page.total,
                         total: page.total,
                         complete: page.nextOffset === null,
+                        lostAlbums: current.lostAlbums || page.incomplete,
                         staleAlbums:
                             page.nextOffset === null ? [] : current.staleAlbums,
                     };
@@ -465,7 +471,11 @@ export function ArtistDiscography({
                 }
                 if (refreshToReport.current && !controller.signal.aborted) {
                     refreshToReport.current = false;
-                    notify('Discography refreshed.');
+                    notify(
+                        current.lostAlbums
+                            ? 'Discography refreshed. Some albums could not be read.'
+                            : 'Discography refreshed.',
+                    );
                 }
             } catch (caught) {
                 if (controller.signal.aborted) return;
@@ -504,26 +514,32 @@ export function ArtistDiscography({
     const albums = sortDiscography([...merged.values()], sort);
     const visibleAlbums = filterDiscography(albums, filter);
     const savedPending = library.pending || wishlist.pending;
+    // One that lost an Album has loaded, but is not complete.
+    const done = data.lostAlbums ? 'loaded' : 'complete';
+    const lostNote = data.lostAlbums
+        ? ' Some albums from MusicBrainz could not be read.'
+        : '';
     const statusText = error
         ? `Discography incomplete. The last request failed.${data.total === null ? '' : ` Loaded ${data.offset} of ${data.total} catalog entries.`}`
         : data.complete && eligibilityChecking
-          ? 'Catalog complete. Checking saved album eligibility...'
+          ? `Catalog ${done}. Checking saved album eligibility...`
           : data.complete && eligibilityError
-            ? 'Catalog complete. Saved album eligibility could not be verified.'
+            ? `Catalog ${done}. Saved album eligibility could not be verified.${lostNote}`
             : data.complete
               ? albums.length
-                  ? 'Discography complete.'
+                  ? `Discography ${done}.${lostNote}`
                   : savedPending
-                    ? 'Discography complete. Checking saved albums...'
+                    ? `Discography ${done}. Checking saved albums...`
                     : library.error || wishlist.error
-                      ? 'No catalog albums found. Saved albums could not be verified.'
-                      : 'No albums found.'
+                      ? `No catalog albums found. Saved albums could not be verified.${lostNote}`
+                      : `No albums found.${lostNote}`
               : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`;
     const loadingCatalog = !data.complete && !error;
     // A complete discography needs no status line, so its status is only
     // announced, without a Skeleton for a line that will not come.
     const statusUnseen =
         data.complete &&
+        !data.lostAlbums &&
         !error &&
         albums.length > 0 &&
         (eligibilityChecking || !eligibilityError);
@@ -559,6 +575,7 @@ export function ArtistDiscography({
             offset: 0,
             total: null,
             complete: false,
+            lostAlbums: false,
         };
         cache.set(id, refreshed);
         setData(refreshed);
@@ -792,6 +809,7 @@ export function ArtistDiscography({
                                             </span>
                                         )}
                                     {data.complete &&
+                                        !data.lostAlbums &&
                                         !eligibilityChecking &&
                                         !eligibilityError &&
                                         !catalogIds.has(album.id) &&

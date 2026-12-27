@@ -210,7 +210,7 @@ export function CatalogReleases({
                         };
                     } else if (phase === 'cache') {
                         if (parsed.data.fresh) {
-                            setIncomplete(false);
+                            setIncomplete(parsed.data.incomplete);
                             cursor.current = { phase: 'discovery', offset: 0 };
                             break;
                         }

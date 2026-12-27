@@ -11,6 +11,7 @@ import {
     demoPageArtistIds,
     failedImageArtist,
     previewArtists,
+    unreadableItemArtist,
 } from '@/demo-mode/fixtures';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -59,7 +60,8 @@ test(
             .filter(
                 (id) =>
                     !demoPageArtistIds.includes(id) &&
-                    id !== failedImageArtist.id,
+                    id !== failedImageArtist.id &&
+                    id !== unreadableItemArtist.id,
             );
         assert.ok(cc0ArtistId && publicDomainArtistId);
         for (const [id, image] of [
@@ -118,7 +120,7 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 13);
+            assert.equal(hrefs.length, 18);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
@@ -126,11 +128,11 @@ test(
             assert.ok(hrefs.includes('/search?q=Tom%20Misch'));
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/albums/')).length,
-                6,
+                9,
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,
-                2,
+                3,
             );
             // Each card has a title link and a separate description.
             for (const card of await cards.all()) {
@@ -177,6 +179,27 @@ test(
                 .click();
             assert.equal((await retried).status(), 503);
             await failure.waitFor();
+            // The mock catalog sends an item that cannot be read.
+            for (const [link, texts] of [
+                [
+                    'Search with unreadable results',
+                    [
+                        'Some artists from MusicBrainz could not be read.',
+                        'Some albums from MusicBrainz could not be read.',
+                    ],
+                ],
+                [
+                    'Discography with an unreadable Album',
+                    [
+                        'Discography loaded. Some albums from MusicBrainz could not be read.',
+                    ],
+                ],
+            ] as const) {
+                await page.goto(`${base}/demo`);
+                await page.getByRole('link', { name: link }).click();
+                for (const text of texts)
+                    await page.getByText(text, { exact: true }).waitFor();
+            }
             // CC0 and public-domain captions show only the parts there are.
             for (const [id, image, caption] of [
                 [

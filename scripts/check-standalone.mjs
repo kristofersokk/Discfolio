@@ -107,12 +107,18 @@ try {
         throw new Error(`Standalone failed to start:\n${logs}`);
     }
     // Saves the Album's Unknown edition, as it has no Releases.
-    const save = (list, formats) =>
-        fetch(`${base}/api/albums/${id}/selections`, {
+    const save = async (list, formats) => {
+        const selections = `${base}/api/albums/${id}/selections`;
+        const { editions } = await (await fetch(selections)).json();
+        return fetch(selections, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
+                draftEditions: editions.map((edition) => ({
+                    id: edition.id,
+                    kind: edition.kind,
+                })),
                 album: {
                     id,
                     title: 'Standalone album',
@@ -124,6 +130,7 @@ try {
                 confirmRemoval: true,
             }),
         });
+    };
 
     await start();
     let response = await fetch(`${base}/api/albums/${id}/artwork`, {

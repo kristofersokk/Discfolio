@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { GET, PATCH, PUT } from '@/app/api/albums/[id]/selections/route';
+import { draftEditions } from './support/draft-editions.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const standard = '00000000-0000-4000-8000-0000000000e1';
@@ -73,8 +74,11 @@ function request(method: 'PATCH' | 'PUT', body: unknown) {
 
 const changeRow = (body: unknown) => PATCH(request('PATCH', body), context);
 
-async function save(body: unknown) {
-    const response = await PUT(request('PUT', body), context);
+async function save(body: object) {
+    const response = await PUT(
+        request('PUT', { draftEditions: await draftEditions(id), ...body }),
+        context,
+    );
     assert.equal(response.status, 200, await response.clone().text());
 }
 
@@ -190,6 +194,7 @@ test('a Release in the Library cannot be wished for', () =>
         const fromDialog = await PUT(
             request('PUT', {
                 list: 'wishlist',
+                draftEditions: await draftEditions(id),
                 selections: [
                     { editionId: standard, formats: null, releaseIds: [cd] },
                 ],

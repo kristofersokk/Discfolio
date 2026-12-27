@@ -370,10 +370,7 @@ export async function listCatalogReleases(
                 incomplete:
                     page.incomplete ||
                     unknownAlbum ||
-                    page.releases.some(
-                        (release) =>
-                            !release.formatsKnown || !release.title.trim(),
-                    ),
+                    page.releases.some((release) => !release.title.trim()),
             };
         }),
     );

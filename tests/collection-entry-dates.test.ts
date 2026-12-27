@@ -7,13 +7,14 @@ import { GET as getLibrary } from '@/app/api/library/route';
 import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as getWishlist } from '@/app/api/wishlist/route';
 import { createDatabaseConfig } from '@/db/config';
+import { draftEditions } from './support/draft-editions.ts';
 
 const legacyId = '00000000-0000-4000-8000-000000000001';
 const albumId = '00000000-0000-4000-8000-000000000002';
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 const legacyDate = '2000-01-01T00:00:00.000Z';
 
-function save(
+async function save(
     id: string,
     list: 'library' | 'wishlist',
     selections: Array<{ editionId: null; formats: string[] }>,
@@ -22,7 +23,12 @@ function save(
         new Request(`http://localhost/api/albums/${id}/selections`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ list, selections, confirmRemoval: true }),
+            body: JSON.stringify({
+                list,
+                draftEditions: await draftEditions(id),
+                selections,
+                confirmRemoval: true,
+            }),
         }),
         context(id),
     );

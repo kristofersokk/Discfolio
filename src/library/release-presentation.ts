@@ -27,17 +27,12 @@ function releaseFormatLabels(release: CatalogRelease): string[] {
     });
 }
 
-/** Album-group classifications, then distinct Release classifications. */
-function releaseClassificationNames(release: CatalogRelease): string[] {
-    return [
-        ...new Set(
-            (['album-group', 'release'] as const).flatMap((scope) =>
-                release.classifications
-                    .filter(({ appliesTo }) => appliesTo === scope)
-                    .map(({ name }) => name),
-            ),
-        ),
-    ];
+/**
+ * The Release's classifications, such as Album. One stored before classifications
+ * lost their scope can be there twice, so each name is listed once.
+ */
+export function releaseClassificationNames(release: CatalogRelease): string[] {
+    return [...new Set(release.classifications.map(({ name }) => name))];
 }
 
 /** Per-disc formats, such as 2× 12" Vinyl or CD + DVD; null while discs are unknown. */

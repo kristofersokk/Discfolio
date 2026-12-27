@@ -22,6 +22,7 @@ import {
 import {
     droppedFields,
     lostItems,
+    lostParts,
     parseMusicBrainzResponse,
     receivedCount,
 } from './musicbrainz-response.ts';
@@ -53,12 +54,14 @@ const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
-const MAX_RETRIES = 2;
+// The waits after busy answers, so a request is tried once more than these.
+const RETRY_DELAYS = [1_000, 1_500, 2_250, 3_400];
 const MAX_RETRY_DELAY = 30_000;
-// Covers waiting for a turn, both retries of a busy answer and the answer. The
-// largest Release browse pages took about 0.6 seconds, so the whole takes under
-// 5 seconds.
-const REFRESH_REQUEST_BUDGET = 8_000;
+// Covers all five tries: a second for the request's turn, 8.15 seconds of
+// RETRY_DELAYS and five answers. The largest Release browse pages took about
+// 0.6 seconds, so the whole takes about 12.3 seconds. A longer Retry-After can
+// end the request before its last try.
+const REFRESH_REQUEST_BUDGET = 14_000;
 
 export type Album = {
     id: string;
@@ -78,6 +81,11 @@ export type AlbumDetail = Album & {
 export type AlbumSearchPage = {
     albums: Album[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped an Album of this page. A page saved before this
+     * was recorded lacks it.
+     */
+    incomplete?: boolean;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
 };
@@ -93,6 +101,11 @@ export type Artist = {
 export type ArtistSearchPage = {
     artists: Artist[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped an Artist of this page. A page saved before this
+     * was recorded lacks it.
+     */
+    incomplete?: boolean;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
 };
@@ -104,6 +117,8 @@ export type DiscographyPage = {
     eligibleIds: string[];
     nextOffset: number | null;
     total: number;
+    /** Whether parsing dropped a Release Group of this page. */
+    incomplete: boolean;
 };
 
 export type CatalogRelease = {
@@ -117,10 +132,7 @@ export type CatalogRelease = {
     vinylCount: number | null;
     lpCount: number | null;
     mediaKnown: boolean;
-    classifications: {
-        name: 'Album' | 'EP' | 'Single';
-        appliesTo: 'release' | 'album-group';
-    }[];
+    classifications: { name: 'Album' | 'EP' | 'Single' }[];
     formatDescriptions: string[];
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
@@ -145,8 +157,10 @@ export type CatalogReleasePage = {
     })[];
     nextOffset: number | null;
     /**
-     * Whether parsing dropped a Release, or a label or release event of one.
-     * A page with fewer Releases than its limit is not incomplete.
+     * Whether parsing dropped a Release, or a disc, a disc's format, or any
+     * part of a label or a release event of one. A page with fewer Releases
+     * than its limit is not incomplete, nor is a disc whose format MusicBrainz
+     * does not know.
      */
     incomplete: boolean;
 };
@@ -198,7 +212,7 @@ function sleep(milliseconds: number): Promise<void> {
 
 function retryDelay(response: Response, attempt: number): number {
     const header = response.headers.get('retry-after');
-    let delay = 1000 * 2 ** attempt;
+    let delay = RETRY_DELAYS[attempt] ?? REQUEST_INTERVAL;
     if (header) {
         const seconds = Number(header);
         const date = Date.parse(header);
@@ -267,7 +281,8 @@ async function request(
                     queue.nextRequestAt,
                     Date.now() + delay,
                 );
-                if (attempt < MAX_RETRIES && delay <= MAX_RETRY_DELAY) continue;
+                if (attempt < RETRY_DELAYS.length && delay <= MAX_RETRY_DELAY)
+                    continue;
                 throw new CatalogError(
                     'MusicBrainz is busy or rate-limiting requests. Please retry.',
                     503,
@@ -475,7 +490,7 @@ function releaseClassifications(
     const types = [group['primary-type'], ...(group['secondary-types'] ?? [])];
     return (['Album', 'EP', 'Single'] as const)
         .filter((name) => types.includes(name))
-        .map((name) => ({ name, appliesTo: 'album-group' }));
+        .map((name) => ({ name }));
 }
 
 function isVinylFormat(format: string): boolean {
@@ -672,7 +687,8 @@ function knownText(value: string | null | undefined): string | null {
  * quality as MusicBrainz lists them. Empty values and empty lists are
  * unknown, because MusicBrainz sends them for details nobody entered, apart
  * from an empty barcode, which says that the Release has none. A list that
- * lost an item is unknown too, so that it never replaces a complete one.
+ * lost an item, or any part of one, is unknown too, so that it never replaces
+ * a complete one.
  */
 export function releaseIdentification(
     release: ReleaseIdentificationSource,
@@ -691,11 +707,11 @@ export function releaseIdentification(
         disambiguation: knownText(release.disambiguation),
         barcode: release.barcode?.trim() ?? null,
         labels:
-            labels.length > 0 && !lostItems(release['label-info'])
+            labels.length > 0 && !lostParts(release['label-info'])
                 ? labels
                 : null,
         releaseEvents:
-            releaseEvents.length > 0 && !lostItems(release['release-events'])
+            releaseEvents.length > 0 && !lostParts(release['release-events'])
                 ? releaseEvents
                 : null,
         quality: release.quality ?? null,
@@ -782,8 +798,12 @@ export async function browseReleases(
             lostItems(data.releases) ||
             data.releases.some(
                 (release) =>
-                    lostItems(release['label-info']) ||
-                    lostItems(release['release-events']) ||
+                    lostItems(release.media) ||
+                    release.media.some((medium) =>
+                        droppedFields(medium).has('format'),
+                    ) ||
+                    lostParts(release['label-info']) ||
+                    lostParts(release['release-events']) ||
                     droppedFields(release).has('release-events'),
             ),
     };
@@ -801,6 +821,11 @@ export async function getAlbumForRefresh(
     bounded = false,
 ): Promise<{
     album: AlbumDetail;
+    /**
+     * Whether the credits can replace stored ones: parsing dropped no part of
+     * them, and each has a name and an Artist ID, also when MusicBrainz is
+     * what left it out.
+     */
     creditsComplete: boolean;
 }> {
     const parsed = albumIdSchema.safeParse(id);
@@ -822,6 +847,7 @@ export async function getAlbumForRefresh(
         album: { ...album, credits },
         creditsComplete:
             rawCredits.length > 0 &&
+            !lostParts(rawCredits) &&
             rawCredits.length === credits.length &&
             credits.every(
                 (credit) => credit.id !== null && credit.name.trim().length > 0,
@@ -872,14 +898,14 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
         artistSearch,
     );
     const received = receivedCount(data.artists);
-    // A search page cannot say that it lost items, so one that lost them all
-    // is an error instead of an empty page.
+    // A page that lost all its items is an error instead of an empty page.
     if (data.artists.length === 0 && offset < data.count)
         throw new CatalogError(artistSearch.invalid, 502);
     const next = offset + received;
     return {
         artists: data.artists.map(artist),
         nextOffset: next < data.count && received > 0 ? next : null,
+        incomplete: lostItems(data.artists),
     };
 }
 
@@ -1206,6 +1232,7 @@ export async function browseDiscography(
         nextOffset:
             next < data['release-group-count'] && received > 0 ? next : null,
         total: data['release-group-count'],
+        incomplete: lostItems(groups),
     };
 }
 
@@ -1266,5 +1293,6 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     return {
         albums,
         nextOffset: received > 0 && next < data.count ? next : null,
+        incomplete: lostItems(groups),
     };
 }

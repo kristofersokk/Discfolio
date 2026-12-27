@@ -165,8 +165,18 @@ test('saved albums retain only confirmed eligibility evidence', async () => {
         assert.deepEqual(await check(), [album]);
         const { refreshSavedAlbum } = await import('@/library/refresh');
         let batch = await refreshSavedAlbum(album);
-        while (batch.next) batch = await refreshSavedAlbum(album, batch.next);
+        while (batch.next && batch.next.phase !== 'eligibility')
+            batch = await refreshSavedAlbum(album, batch.next);
+        assert.ok(batch.next);
+        // A retry does not make MusicBrainz know the status.
+        batch = await refreshSavedAlbum(album, {
+            ...batch.next,
+            incomplete: false,
+            retryable: false,
+        });
         assert.equal(batch.incomplete, true);
+        assert.equal(batch.retryable, false);
+        while (batch.next) batch = await refreshSavedAlbum(album, batch.next);
         assert.deepEqual(await check(), [album]);
         status = 'Official';
         const database = new DatabaseSync(join(directory, 'discfolio.sqlite'));

@@ -63,6 +63,7 @@ const {
     searchPreviewArtists,
     searchPreviewReleaseGroups,
     searchPreviewReleases,
+    unreadableItemArtist,
 } = await tsImport('../src/demo-mode/fixtures.ts', import.meta.url);
 const { loadVerifiedArtistImage } = await tsImport(
     '../src/catalog/artist-image.ts',
@@ -113,6 +114,23 @@ function limit(url, fallback) {
     return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
+/** Ends the last page about only `unreadableItemArtist` with an unreadable item. */
+function withUnreadableItem(page, artistIds) {
+    const lost =
+        page.nextOffset === null &&
+        page.items.length > 0 &&
+        page.items.every((item) =>
+            artistIds(item).includes(unreadableItemArtist.id),
+        );
+    return lost
+        ? { ...page, items: [...page.items, null], total: page.total + 1 }
+        : page;
+}
+
+function creditedArtistIds(group) {
+    return group['artist-credit'].map((credit) => credit.artist.id);
+}
+
 function releasePayload(release) {
     const releaseGroup = previewReleaseGroup(release.albumId);
     return {
@@ -157,10 +175,13 @@ function catalogResponse(request, response) {
     }
 
     if (path === '/ws/2/artist') {
-        const page = searchPreviewArtists(
-            url.searchParams.get('query') ?? '',
-            offset(url),
-            limit(url, 25),
+        const page = withUnreadableItem(
+            searchPreviewArtists(
+                url.searchParams.get('query') ?? '',
+                offset(url),
+                limit(url, 25),
+            ),
+            (artist) => [artist.id],
         );
         json(response, 200, { count: page.total, artists: page.items });
         return;
@@ -179,20 +200,26 @@ function catalogResponse(request, response) {
     }
     if (path === '/ws/2/release-group') {
         if (url.searchParams.has('artist')) {
-            const page = browsePreviewReleaseGroupsByArtist(
-                url.searchParams.get('artist') ?? '',
-                offset(url),
-                limit(url, 25),
+            const page = withUnreadableItem(
+                browsePreviewReleaseGroupsByArtist(
+                    url.searchParams.get('artist') ?? '',
+                    offset(url),
+                    limit(url, 25),
+                ),
+                creditedArtistIds,
             );
             json(response, 200, {
                 'release-group-count': page.total,
                 'release-groups': page.items,
             });
         } else {
-            const page = searchPreviewReleaseGroups(
-                url.searchParams.get('query') ?? '',
-                offset(url),
-                limit(url, 25),
+            const page = withUnreadableItem(
+                searchPreviewReleaseGroups(
+                    url.searchParams.get('query') ?? '',
+                    offset(url),
+                    limit(url, 25),
+                ),
+                creditedArtistIds,
             );
             json(response, 200, {
                 count: page.total,

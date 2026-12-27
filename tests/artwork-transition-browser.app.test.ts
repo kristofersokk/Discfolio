@@ -217,7 +217,7 @@ test(
             await page.route('**/api/albums/*/refresh', async (route) => {
                 artworkRefreshAttempt += 1;
                 await route.fulfill({
-                    json: { incomplete: false, next: null },
+                    json: { incomplete: false, retryable: false, next: null },
                 });
             });
             await page.route('**/api/albums/search?*', (route) =>

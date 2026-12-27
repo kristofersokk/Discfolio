@@ -144,9 +144,7 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
             assert.deepEqual(release.formats, ['cd']);
             assert.deepEqual(release.formatDescriptions, ['CD']);
             assert.equal(release.mediaKnown, false);
-            assert.deepEqual(release.classifications, [
-                { name: 'Album', appliesTo: 'album-group' },
-            ]);
+            assert.deepEqual(release.classifications, [{ name: 'Album' }]);
         },
     );
     const messages = logged();

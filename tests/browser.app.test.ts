@@ -1431,8 +1431,12 @@ test(
         let failLaterReleasePage = false;
         let twoReleasePages = false;
         let creditMode: 'normal' | 'partial' | 'missing-id' = 'normal';
-        let mediaMode: 'normal' | 'missing' | 'blank' | 'unsupported' =
-            'normal';
+        let mediaMode:
+            | 'normal'
+            | 'missing'
+            | 'blank'
+            | 'unreadable'
+            | 'unsupported' = 'normal';
         const artworkRequests: string[] = [];
         let releaseRequests = 0;
         let generation = 0;
@@ -1578,11 +1582,14 @@ test(
                                                       mediaMode === 'blank'
                                                           ? ' '
                                                           : mediaMode ===
-                                                              'unsupported'
-                                                            ? 'SACD'
-                                                            : refreshedRelease
-                                                              ? 'Cassette'
-                                                              : 'CD',
+                                                              'unreadable'
+                                                            ? 42
+                                                            : mediaMode ===
+                                                                'unsupported'
+                                                              ? 'SACD'
+                                                              : refreshedRelease
+                                                                ? 'Cassette'
+                                                                : 'CD',
                                               },
                                           ],
                                       }),
@@ -2610,6 +2617,89 @@ test(
                         .getByText('2 artists found', { exact: true })
                         .waitFor();
                     assert.equal(await announced(), '2 artists found');
+                },
+            );
+
+            await t.test(
+                'a search says once that some results could not be read',
+                async (unreadTest) => {
+                    await page.goto(`${base}/search`);
+                    let unreadable = true;
+                    const unroute = await routeSearches(
+                        async ({ kind, offset }) => {
+                            if (kind === 'album') return noAlbums;
+                            return {
+                                json: {
+                                    artists: [
+                                        offset === '0'
+                                            ? savedArtist
+                                            : { ...savedArtist, id: id(64) },
+                                    ],
+                                    nextOffset: offset === '0' ? 25 : null,
+                                    cacheState: 'fresh',
+                                    cachedAt: new Date().toISOString(),
+                                    incomplete: unreadable,
+                                },
+                            };
+                        },
+                    );
+                    unreadTest.after(unroute);
+                    const text =
+                        'Some artists from MusicBrainz could not be read.';
+                    const note = artistsRegion.getByText(text, {
+                        exact: true,
+                    });
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('unreadable');
+                    // Screen readers announce changes of an element that is
+                    // there already, so it is on the page before its text.
+                    const region = await artistsRegion
+                        .locator('[data-slot="unreadable-note"]')
+                        .elementHandle();
+                    assert.ok(region);
+                    assert.equal(await region.textContent(), '');
+                    assert.equal(
+                        await region.getAttribute('aria-live'),
+                        'polite',
+                    );
+                    await input.press('Enter');
+                    await note.waitFor();
+                    assert.equal(await region.textContent(), text);
+
+                    // Another page that lost an item does not announce it again.
+                    const changes = await region.evaluateHandle((element) => {
+                        const seen: MutationRecord[] = [];
+                        new MutationObserver((records) =>
+                            seen.push(...records),
+                        ).observe(element, {
+                            childList: true,
+                            characterData: true,
+                            subtree: true,
+                        });
+                        return seen;
+                    });
+                    await artistsRegion
+                        .getByRole('button', { name: 'Load more artists' })
+                        .click();
+                    await artistsRegion
+                        .getByText(/^2 artists found/u)
+                        .waitFor();
+                    assert.equal(await region.textContent(), text);
+                    assert.equal(
+                        await changes.evaluate((seen) => seen.length),
+                        0,
+                    );
+                    assert.equal(
+                        await page
+                            .getByText(/albums from MusicBrainz could not/u)
+                            .count(),
+                        0,
+                    );
+
+                    // Fresh results without a loss take the note away.
+                    unreadable = false;
+                    await input.press('Enter');
+                    await note.waitFor({ state: 'detached' });
                 },
             );
 
@@ -4115,33 +4205,54 @@ test(
                         true,
                     );
                     await dialog.getByRole('button', { name: 'Close' }).click();
-                    mediaMode = 'missing';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText(/Catalog refresh is incomplete/u)
-                        .waitFor({ timeout: 30_000 });
-                    await releases
-                        .getByRole('tabpanel')
-                        .getByRole('list', { name: 'Release details' })
-                        .getByRole('listitem')
-                        .filter({ hasText: /^Cassette$/u })
-                        .waitFor();
-                    mediaMode = 'blank';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText(/Catalog refresh is incomplete/u)
-                        .waitFor({ timeout: 30_000 });
-                    await releases
-                        .getByRole('tabpanel')
-                        .getByRole('list', { name: 'Release details' })
-                        .getByRole('listitem')
-                        .filter({ hasText: /^Cassette$/u })
-                        .waitFor();
+                    const refreshed = async () => {
+                        const last = page.waitForResponse(
+                            async (response) =>
+                                response.url().endsWith('/refresh') &&
+                                (await response.json()).next === null,
+                        );
+                        await openAlbumMenuItem(page, 'Refresh album metadata');
+                        await last;
+                        await page
+                            .getByText(/^(?:Refreshing|Checking) .*\.\.\.$/u)
+                            .waitFor({ state: 'detached' });
+                    };
+                    const refreshMessage = page.getByText(
+                        /^Catalog refresh (?:is incomplete|finished, but)/u,
+                    );
+                    const keepsCassette = () =>
+                        releases
+                            .getByRole('tabpanel')
+                            .getByRole('list', { name: 'Release details' })
+                            .getByRole('listitem')
+                            .filter({ hasText: /^Cassette$/u })
+                            .waitFor();
+                    // MusicBrainz does not know the format, so nothing was
+                    // lost.
+                    for (const mode of ['missing', 'blank'] as const) {
+                        mediaMode = mode;
+                        await refreshed();
+                        assert.equal(await refreshMessage.count(), 0, mode);
+                        await keepsCassette();
+                    }
+                    mediaMode = 'unreadable';
+                    await refreshed();
+                    assert.equal(
+                        await refreshMessage.textContent(),
+                        'Catalog refresh finished, but some details from MusicBrainz could not be read.',
+                    );
+                    await keepsCassette();
+                    // A cover that failed to load can be retried.
+                    artworkOffline = true;
+                    await refreshed();
+                    assert.equal(
+                        await refreshMessage.textContent(),
+                        'Catalog refresh is incomplete. Some information could not be updated; please retry.',
+                    );
+                    artworkOffline = false;
                     mediaMode = 'unsupported';
-                    await openAlbumMenuItem(page, 'Refresh album metadata');
-                    await page
-                        .getByText('Catalog metadata refreshed.')
-                        .waitFor({ timeout: 30_000 });
+                    await refreshed();
+                    assert.equal(await refreshMessage.count(), 0);
                     await releases
                         .getByText('Released formats unknown')
                         .waitFor();

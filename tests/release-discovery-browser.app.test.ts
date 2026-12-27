@@ -129,6 +129,7 @@ test(
             let pageAttempts = 0;
             let offline = false;
             let fresh = false;
+            let storedIncomplete = false;
             let discoveries = 0;
             const artworkRequests: string[] = [];
             const externalArtworkRequests: string[] = [];
@@ -317,15 +318,12 @@ test(
                                         classifications: [
                                             {
                                                 name: 'Album',
-                                                appliesTo: 'album-group',
                                             },
                                             {
                                                 name: 'Single',
-                                                appliesTo: 'release',
                                             },
                                             {
                                                 name: 'Album',
-                                                appliesTo: 'release',
                                             },
                                         ],
                                     },
@@ -347,7 +345,7 @@ test(
                                     release(2, 'Cached release'),
                                 ],
                                 nextOffset: null,
-                                incomplete: !fresh,
+                                incomplete: !fresh || storedIncomplete,
                                 fresh,
                             },
                         });
@@ -804,6 +802,8 @@ test(
                 'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',
                 'Release events Europe, 2021-06-02; GB, date unknown MusicBrainz · Displayed',
                 'Data quality High MusicBrainz · Displayed',
+                // A classification is its name alone, listed once.
+                'Classifications Album, Single Unknown · Displayed',
                 // Status is displayed without a stored source value.
                 'Status Official Unknown · Displayed',
                 // Packaging is the one identification detail nobody knows.
@@ -1127,6 +1127,21 @@ test(
             assert.equal(writes, 0);
             fresh = true;
             const beforeReload = discoveries;
+            // A fresh discovery that lost items is not repeated, but the page
+            // says so and offers a retry.
+            storedIncomplete = true;
+            await page.reload();
+            await section
+                .getByRole('button', { name: 'Retry', exact: true })
+                .waitFor();
+            assert.equal(
+                await section
+                    .getByText(/Catalog results may be incomplete/u)
+                    .isVisible(),
+                true,
+            );
+            assert.equal(discoveries, beforeReload);
+            storedIncomplete = false;
             await page.reload();
             await section.getByText('Cached release').waitFor();
             await openAlbumMenuItem(page, 'Refresh releases');

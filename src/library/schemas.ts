@@ -98,17 +98,24 @@ export const editionSchema = z.object({
 });
 export type Edition = z.infer<typeof editionSchema>;
 
+const refreshGaps = {
+    /** Whether the refresh could not update everything so far. */
+    incomplete: z.boolean(),
+    /** Whether a retry may fix some of that, such as a cover that failed. */
+    retryable: z.boolean(),
+};
+
 export const refreshCursorSchema = z.discriminatedUnion('phase', [
     z.object({
         phase: z.literal('album-artwork'),
         token: z.uuid(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('releases'),
         token: z.uuid(),
         offset: z.number().int().nonnegative().safe(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('eligibility'),
@@ -116,17 +123,24 @@ export const refreshCursorSchema = z.discriminatedUnion('phase', [
         offset: z.number().int().nonnegative().safe(),
         sawPseudo: z.boolean(),
         unknown: z.boolean(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
     z.object({
         phase: z.literal('artwork'),
         token: z.uuid(),
         after: z.union([z.literal('group'), z.uuid()]).nullable(),
         processed: z.number().int().nonnegative().safe(),
-        incomplete: z.boolean(),
+        ...refreshGaps,
     }),
 ]);
 export type RefreshCursor = z.infer<typeof refreshCursorSchema>;
+
+/** What a step of a refresh answers; `next` is null after the last one. */
+export const refreshResultSchema = z.object({
+    ...refreshGaps,
+    next: refreshCursorSchema.nullable(),
+});
+export type RefreshResult = z.infer<typeof refreshResultSchema>;
 
 const editionFormatsSchema = z
     .array(ownedFormatSchema)
@@ -168,11 +182,33 @@ export const albumMetadataSchema = z.object({
     sourceIds: sourceIdentifiersSchema.optional(),
 });
 
+const draftEditionSchema = z.object({ id: z.uuid(), kind: editionKindSchema });
+type DraftEdition = z.infer<typeof draftEditionSchema>;
+
+/**
+ * Whether both are the same Editions with the same kinds, in any order. A
+ * whole-Edition Copy or wish follows the kind, so a draft made from others
+ * could put it back on the wrong Edition. Names do not matter.
+ */
+export function sameEditions(
+    one: readonly DraftEdition[],
+    other: readonly DraftEdition[],
+): boolean {
+    const kinds = new Map(one.map(({ id, kind }) => [id, kind]));
+    return (
+        one.length === other.length &&
+        other.every(({ id, kind }) => kinds.get(id) === kind)
+    );
+}
+
 export const editionSelectionsChangeSchema = z
     .object({
         list: z.enum(['library', 'wishlist']),
         confirmRemoval: z.boolean().optional(),
         removeReleaseIds: z.array(z.uuid()).max(500).default([]),
+        // The shown Editions the draft was made from, none for an Album that
+        // had none. The save is refused when they are not the current ones.
+        draftEditions: z.array(draftEditionSchema).max(500),
         selections: z
             .array(
                 z.object({
@@ -258,11 +294,20 @@ export const releaseCollectionChangeSchema = z
         message: 'Remove Copies in the collection dialog.',
     });
 
+/**
+ * The Release whose Copies and wish are moved to the Album that lists it now,
+ * from the one that listed it before (see `moveReleaseEntries`).
+ */
+export const releaseEntriesMoveSchema = z.strictObject({ releaseId: z.uuid() });
+
 export const scopedCollectionRemovalSchema = z.strictObject({
     list: z.enum(['library', 'wishlist']),
     editionId: z.uuid().optional(),
     confirmRemoval: z.boolean().optional(),
 });
+
+const albumLinkSchema = z.object({ id: albumIdSchema, title: z.string() });
+export type AlbumLink = z.infer<typeof albumLinkSchema>;
 
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
@@ -277,6 +322,19 @@ export const editionSelectionsResponseSchema = z.object({
         )
         .default([]),
     wishlistReleaseIds: z.array(z.uuid()).default([]),
+    /**
+     * The Album's Releases that a Copy or wish in another Album names, with
+     * those Albums: MusicBrainz moved the Release here from them.
+     */
+    releasesElsewhere: z
+        .array(
+            z.object({
+                releaseId: z.uuid(),
+                library: z.array(albumLinkSchema),
+                wishlist: z.array(albumLinkSchema),
+            }),
+        )
+        .default([]),
     editions: z.array(
         z.object({
             id: z.uuid(),
@@ -287,10 +345,18 @@ export const editionSelectionsResponseSchema = z.object({
             /** The Formats the Edition's Releases come in. */
             formats: z.array(ownedFormatSchema),
             /**
-             * It has no Releases, but a Copy or wish names a Release it had
-             * that the Album no longer has.
+             * The Releases that the Edition's Copies and wishes name and that
+             * another Album lists now, with that Album.
              */
-            releasesUnlisted: z.boolean().default(false),
+            movedReleases: z
+                .array(
+                    z.object({
+                        copies: z.number().int().nonnegative(),
+                        wishes: z.number().int().nonnegative(),
+                        album: albumLinkSchema,
+                    }),
+                )
+                .default([]),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),
@@ -299,6 +365,13 @@ export const editionSelectionsResponseSchema = z.object({
         }),
     ),
 });
+/** The Albums other than its own in which Copies and wishes name a Release. */
+export type ReleaseElsewhere = Pick<
+    z.infer<
+        typeof editionSelectionsResponseSchema
+    >['releasesElsewhere'][number],
+    'library' | 'wishlist'
+>;
 export type EditionSelection = z.infer<
     typeof editionSelectionsResponseSchema
 >['editions'][number];
@@ -318,7 +391,6 @@ export const catalogReleaseSchema = z.object({
         .array(
             z.object({
                 name: z.enum(['Album', 'EP', 'Single']),
-                appliesTo: z.enum(['release', 'album-group']),
             }),
         )
         .default([]),

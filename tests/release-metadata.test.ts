@@ -14,11 +14,13 @@ const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
 const { refreshSavedAlbum } = await import('@/library/refresh');
 const { saveEditionSelections } = await import('@/library/selections');
+const { draftEditions } = await import('./support/draft-editions.ts');
 
 /** Saves the Album to the Library before its Releases are discovered. */
 async function saveAlbum(albumId: string) {
     await saveEditionSelections(albumId, {
         list: 'library',
+        draftEditions: await draftEditions(albumId),
         removeReleaseIds: [],
         album: {
             id: albumId,
@@ -92,12 +94,14 @@ function hopeRelease(id: string): Json {
 }
 
 /**
- * Serves the Release Group lookup and answers every other request, the
- * Release browse among them, with `releases()`; `null` is an outage.
+ * Serves the Release Group lookup with `group()` and answers every other
+ * request, the Release browse among them, with `releases()`; `null` is an
+ * outage.
  */
 async function withCatalog(
     t: TestContext,
     releases: () => Json | null,
+    group: () => Json = () => releaseGroup(hopeId),
 ): Promise<{
     albumId: string;
     url: string;
@@ -105,7 +109,7 @@ async function withCatalog(
     requests: URL[];
     fingerprints: () => Promise<Map<string, string[] | null>>;
     correct: (releaseId: string, fields: Json) => Promise<void>;
-    execute: (sql: string, params: unknown[]) => Promise<void>;
+    execute: (sql: string, params: unknown[]) => Promise<Json[]>;
 }> {
     const directory = mkdtempSync(
         join(process.cwd(), '.scratch', 'release-metadata-'),
@@ -115,7 +119,7 @@ async function withCatalog(
         const url = new URL(request.url ?? '/', 'http://localhost');
         requests.push(url);
         const body = url.pathname.startsWith('/release-group/')
-            ? releaseGroup(hopeId)
+            ? group()
             : releases();
         if (body === null) {
             response.writeHead(500).end();
@@ -207,7 +211,7 @@ async function withCatalog(
         execute: async (sql, params) => {
             const db = await MikroORM.init(createDatabaseConfig(directory));
             try {
-                await db.em.getConnection().execute(sql, params);
+                return await db.em.getConnection().execute(sql, params);
             } finally {
                 await db.close();
             }
@@ -233,6 +237,7 @@ async function refreshReleases(albumId: string) {
         token: started.next.token,
         offset: 0,
         incomplete: false,
+        retryable: false,
     });
 }
 
@@ -829,13 +834,18 @@ test('a Release dropped from a page marks discovery incomplete until a complete 
         );
         assert.equal(last.status, 200, await last.clone().text());
         const cached = await GET(new Request(catalog.url), catalog.context);
+        const { fresh, incomplete } = await cached.json();
         return {
             first: firstPage.incomplete,
             last: (await last.json()).incomplete,
-            fresh: (await cached.json()).fresh,
+            stored: { fresh, incomplete },
         };
     };
-    const partial = { first: true, last: true, fresh: false };
+    const partial = {
+        first: true,
+        last: true,
+        stored: { fresh: true, incomplete: true },
+    };
     assert.deepEqual(await discover(), partial, 'null');
     dropped = invalidId;
     assert.deepEqual(await discover(), partial, 'invalid ID');
@@ -844,8 +854,95 @@ test('a Release dropped from a page marks discovery incomplete until a complete 
     assert.deepEqual(await discover(), {
         first: false,
         last: false,
-        fresh: true,
+        stored: { fresh: true, incomplete: false },
     });
+});
+
+test('an incomplete discovery is fresh for a day and a complete one for 30 days', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    let releases: (Json | null)[] = [];
+    const catalog = await withCatalog(t, () => ({
+        'release-count': releases.length,
+        'release-offset': 0,
+        releases,
+    }));
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    const discover = async () => {
+        const response = await PUT(
+            new Request(catalog.url, { method: 'PUT' }),
+            catalog.context,
+        );
+        assert.equal(response.status, 200, await response.clone().text());
+    };
+    const storedAfter = async (elapsed: number) => {
+        const now = Date.now() + elapsed;
+        const clock = t.mock.method(Date, 'now', () => now);
+        try {
+            const cached = await GET(new Request(catalog.url), catalog.context);
+            const { fresh, incomplete } = await cached.json();
+            return { fresh, incomplete };
+        } finally {
+            clock.mock.restore();
+        }
+    };
+    releases = [hopeRelease(marigoldVinyl), null];
+    await discover();
+    assert.deepEqual(await storedAfter(day - minute), {
+        fresh: true,
+        incomplete: true,
+    });
+    assert.deepEqual(await storedAfter(day), {
+        fresh: false,
+        incomplete: true,
+    });
+    releases = [hopeRelease(marigoldVinyl)];
+    await discover();
+    assert.deepEqual(await storedAfter(30 * day - minute), {
+        fresh: true,
+        incomplete: false,
+    });
+    assert.equal((await storedAfter(30 * day)).fresh, false);
+});
+
+test('a Disc without a format leaves discovery complete, but one whose format was unreadable does not', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const vinyl = hopeRelease(marigoldVinyl);
+    const media = vinyl.media as Json[];
+    let release = vinyl;
+    const catalog = await withCatalog(t, () => browse([release]));
+    const discover = async () => {
+        const response = await PUT(
+            new Request(catalog.url, { method: 'PUT' }),
+            catalog.context,
+        );
+        assert.equal(response.status, 200, await response.clone().text());
+        const stored = byId(await cachedReleases(catalog), marigoldVinyl);
+        return {
+            incomplete: (await response.json()).incomplete,
+            formats: stored.formats,
+            mediaKnown: stored.mediaKnown,
+        };
+    };
+    const unknown = { formats: [], mediaKnown: false };
+    for (const [name, format, incomplete] of [
+        ['null', null, false],
+        ['left out', undefined, false],
+        ['blank', ' ', false],
+        ['unreadable', 42, true],
+    ] as const) {
+        release = {
+            ...vinyl,
+            media: media.map((disc) => ({ ...disc, format })),
+        };
+        assert.deepEqual(await discover(), { ...unknown, incomplete }, name);
+    }
+    release = { ...vinyl, media: [] };
+    assert.deepEqual(
+        await discover(),
+        { ...unknown, incomplete: false },
+        'no Discs listed',
+    );
 });
 
 test('a label or release event list with a dropped item is unknown and keeps the stored one', async (t) => {
@@ -855,7 +952,10 @@ test('a label or release event list with a dropped item is unknown and keeps the
     const catalog = await withCatalog(t, () => browse([release]));
     await saveAlbum(catalog.albumId);
     const stored = async () => {
-        const { incomplete } = await refreshReleases(catalog.albumId);
+        const { incomplete, retryable } = await refreshReleases(
+            catalog.albumId,
+        );
+        assert.equal(retryable, false);
         const { labels, releaseEvents } = byId(
             await cachedReleases(catalog),
             marigoldVinyl,
@@ -892,6 +992,211 @@ test('a label or release event list with a dropped item is unknown and keeps the
         release = partial;
         assert.deepEqual(await stored(), { ...before, incomplete: true }, name);
     }
+});
+
+test('a label or release event list whose item lost a value keeps the stored one', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const label = {
+        id: 'c4f89a2b-8b94-4557-947a-75dc25b0a655',
+        name: 'Human Re Sources',
+    };
+    const area = {
+        id: '8a754a16-0027-3a29-b6d7-2b40ea0481ed',
+        name: 'United Kingdom',
+        'iso-3166-1-codes': ['GB'],
+    };
+    const labels = (item: Json) => ({ 'label-info': [item] });
+    const events = (item: Json) => ({ 'release-events': [item] });
+    const complete = {
+        ...hopeRelease(marigoldVinyl),
+        ...labels({ 'catalog-number': 'ONE', label }),
+        ...events({ date: '2026-04-03', area }),
+    };
+    let release: Json = complete;
+    const catalog = await withCatalog(t, () => browse([release]));
+    await saveAlbum(catalog.albumId);
+    const refreshed = async (changes: Json) => {
+        release = { ...complete, ...changes };
+        const { incomplete, retryable } = await refreshReleases(
+            catalog.albumId,
+        );
+        assert.equal(retryable, false);
+        const stored = byId(await cachedReleases(catalog), marigoldVinyl);
+        return {
+            incomplete,
+            labels: stored.labels,
+            releaseEvents: stored.releaseEvents,
+        };
+    };
+    const before = {
+        incomplete: false,
+        labels: [{ ...label, catalogNumber: 'ONE' }],
+        releaseEvents: [{ country: 'GB', date: '2026-04-03' }],
+    };
+    assert.deepEqual(await refreshed({}), before);
+
+    const number = { 'catalog-number': 'TWO' };
+    const date = { date: '1999' };
+    for (const [name, changes] of [
+        ['label ID', labels({ ...number, label: { ...label, id: 'no' } })],
+        ['label name', labels({ ...number, label: { ...label, name: 1 } })],
+        ['label', labels({ ...number, label: 'Human Re Sources' })],
+        ['catalog number', labels({ 'catalog-number': 2, label })],
+        [
+            'inside the label area',
+            labels({
+                ...number,
+                label: { ...label, area: { ...area, id: 1 } },
+            }),
+        ],
+        ['event area', events({ ...date, area: 'GB' })],
+        ['event date', events({ date: 1999, area: { ...area, name: 'UK' } })],
+        [
+            'event country codes',
+            events({ ...date, area: { ...area, 'iso-3166-1-codes': 'GB' } }),
+        ],
+        [
+            'an event country code',
+            events({ ...date, area: { ...area, 'iso-3166-1-codes': [1] } }),
+        ],
+    ] as const)
+        assert.deepEqual(
+            await refreshed(changes),
+            { ...before, incomplete: true },
+            name,
+        );
+
+    for (const [name, missing] of [
+        ['null', null],
+        ['left out', undefined],
+    ] as const) {
+        assert.deepEqual(
+            await refreshed({
+                ...labels({ ...number, label: { id: missing, name: 'New' } }),
+                ...events({ date: missing, area }),
+            }),
+            {
+                incomplete: false,
+                labels: [{ id: null, name: 'New', catalogNumber: 'TWO' }],
+                releaseEvents: [{ country: 'GB', date: null }],
+            },
+            name,
+        );
+        assert.deepEqual(
+            await refreshed({
+                ...labels({ 'catalog-number': missing, label }),
+                ...events({ ...date, area: missing }),
+            }),
+            {
+                incomplete: false,
+                labels: [{ ...label, catalogNumber: null }],
+                releaseEvents: [{ country: null, date: '1999' }],
+            },
+            name,
+        );
+    }
+    // Without a list there is nothing to replace the stored one with.
+    const kept = await refreshed({});
+    assert.deepEqual(await refreshed({ 'release-events': null }), kept);
+});
+
+test('Album credits that lost a credit or a value inside one keep the stored credits and artist name', async (t) => {
+    t.mock.method(console, 'warn', () => undefined);
+    const raye = {
+        id: '8be564c3-dfba-440b-af8c-4ffbceeef45e',
+        name: 'RAYE',
+    };
+    const guest = {
+        id: '00000000-0000-4000-8000-000000000090',
+        name: 'Guest',
+    };
+    const first = { name: 'RAYE', joinphrase: ' & ', artist: raye };
+    const second = { name: 'Guest', joinphrase: '', artist: guest };
+    let credits: unknown[] = [first, second];
+    const catalog = await withCatalog(
+        t,
+        () => browse([]),
+        () => ({ ...releaseGroup(hopeId), 'artist-credit': credits }),
+    );
+    await saveAlbum(catalog.albumId);
+    const refreshed = async (sent: unknown[]) => {
+        credits = sent;
+        const { incomplete, retryable } = await refreshSavedAlbum(
+            catalog.albumId,
+        );
+        assert.equal(retryable, false);
+        const [row] = await catalog.execute(
+            'select artist, credits from saved_albums where id = ?',
+            [catalog.albumId],
+        );
+        assert.ok(row);
+        return {
+            incomplete,
+            artist: row.artist,
+            credits: JSON.parse(String(row.credits)),
+        };
+    };
+    const before = {
+        incomplete: false,
+        artist: 'RAYE & Guest',
+        credits: [
+            { ...raye, joinPhrase: ' & ' },
+            { ...guest, joinPhrase: '' },
+        ],
+    };
+    assert.deepEqual(await refreshed([first, second]), before);
+
+    const renamed = { ...second, name: 'Renamed' };
+    for (const [name, sent] of [
+        ['credit', [renamed, null]],
+        [
+            'Artist ID',
+            [first, { ...renamed, artist: { ...guest, id: 'not an MBID' } }],
+        ],
+        ['Artist', [first, { ...renamed, artist: 'Guest' }]],
+        ['credited name', [first, { ...second, name: 1 }]],
+        ['join phrase', [{ ...first, joinphrase: 1 }, renamed]],
+        [
+            'inside the Artist',
+            [first, { ...renamed, artist: { ...guest, aliases: [null] } }],
+        ],
+    ] as const)
+        assert.deepEqual(
+            await refreshed([...sent]),
+            { ...before, incomplete: true },
+            name,
+        );
+
+    for (const [name, missing] of [
+        ['null', null],
+        ['left out', undefined],
+    ] as const)
+        assert.deepEqual(
+            await refreshed([
+                first,
+                {
+                    name: missing,
+                    joinphrase: missing,
+                    artist: { ...guest, name: 'New', type: missing },
+                },
+            ]),
+            {
+                incomplete: false,
+                artist: 'RAYE & New',
+                credits: [
+                    { ...raye, joinPhrase: ' & ' },
+                    { ...guest, name: 'New', joinPhrase: '' },
+                ],
+            },
+            name,
+        );
+
+    // Nothing is lost here, but a known Artist ID is not given up for none.
+    const kept = await refreshed([first, second]);
+    assert.deepEqual(
+        await refreshed([first, { ...renamed, artist: { name: 'Guest' } }]),
+        { ...kept, incomplete: true },
+    );
 });
 
 test('a Release with a dropped disc has unknown discs, track counts, fingerprint and formats', async (t) => {

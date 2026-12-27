@@ -57,9 +57,9 @@ function droppable(data: unknown, path: Path, dropped: Dropped): Drop | null {
 type Dropped = {
     /** How many items each list lost. */
     items: Map<readonly unknown[], number>;
-    /** Which properties each object lost. */
+    /** Which properties each object lost, apart from those sent as null. */
     properties: Map<object, Set<string>>;
-    /** Those of `properties` that were invalid or held an invalid value. */
+    /** Which properties were dropped as invalid, or for what they held. */
     invalid: Map<object, Set<string>>;
 };
 
@@ -83,10 +83,23 @@ export function lostItems(list: readonly unknown[] | undefined): boolean {
 
 /**
  * The properties of an object in a parsed response that MusicBrainz sent but
- * parsing dropped as invalid.
+ * parsing dropped as invalid. One sent as null is not among them, because it
+ * had no value to lose.
  */
 export function droppedFields(value: object): ReadonlySet<string> {
     return droppedProperties.get(value) ?? none;
+}
+
+/**
+ * Whether parsing dropped anything from a value of a parsed response, however
+ * deep: an item of a list or a property of an object.
+ */
+export function lostParts(value: unknown): boolean {
+    if (Array.isArray(value)) return lostItems(value) || value.some(lostParts);
+    return (
+        isRecord(value) &&
+        (droppedFields(value).size > 0 || Object.values(value).some(lostParts))
+    );
 }
 
 /** Records what `source` lost on the matching values of `output`. */
@@ -125,8 +138,8 @@ function drop(data: unknown, drops: Drop[], dropped: Dropped): void {
         if (Array.isArray(parent) && typeof key === 'number')
             items.set(parent, (items.get(parent) ?? new Set()).add(key));
         else if (isRecord(parent) && typeof key === 'string') {
+            if (parent[key] !== null) addKey(dropped.properties, parent, key);
             delete parent[key];
-            addKey(dropped.properties, parent, key);
             if (invalid) addKey(dropped.invalid, parent, key);
         }
     }
@@ -146,7 +159,8 @@ function drop(data: unknown, drops: Drop[], dropped: Dropped): void {
  * and logged, so that an optional field becomes unknown and a list item
  * without a valid required field, such as its ID, is lost; once a dropped value
  * leaves a required field missing at the top level, the response is invalid.
- * `receivedCount`, `lostItems` and `droppedFields` tell what was dropped.
+ * `receivedCount`, `lostItems`, `droppedFields` and `lostParts` tell what was
+ * dropped.
  */
 export function parseMusicBrainzResponse<S extends z.ZodType>(
     schema: S,

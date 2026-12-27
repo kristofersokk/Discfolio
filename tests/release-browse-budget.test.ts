@@ -17,14 +17,21 @@ function after<T>(milliseconds: number, value: () => T): Promise<T> {
 async function browseOnFakeClock(
     t: TestContext,
     answer: (attempt: number) => Promise<Response>,
-): Promise<{ outcome: unknown; elapsed: number; urls: URL[] }> {
+): Promise<{
+    outcome: unknown;
+    elapsed: number;
+    urls: URL[];
+    times: number[];
+}> {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
     const queue = globalThis.discfolioMusicBrainzQueue;
     assert.ok(queue);
     queue.nextRequestAt = requestInterval;
     const urls: URL[] = [];
+    const times: number[] = [];
     t.mock.method(globalThis, 'fetch', (url: URL) => {
         urls.push(url);
+        times.push(Date.now());
         return answer(urls.length);
     });
     let settled = false;
@@ -40,32 +47,76 @@ async function browseOnFakeClock(
         t.mock.timers.tick(10);
     }
     assert.ok(settled, 'the browse ended');
-    return { outcome: await result, elapsed, urls };
+    return { outcome: await result, elapsed, urls, times };
 }
 
-test('a bounded Release browse outlasts its turn, two busy answers and the slowest page', async (t) => {
-    const { outcome, elapsed, urls } = await browseOnFakeClock(t, (attempt) =>
-        attempt < 3
-            ? after(50, () => new Response('{}', { status: 503 }))
-            : after(slowestPage, () =>
-                  Response.json({ 'release-count': 0, releases: [] }),
-              ),
+const emptyPage = { releases: [], nextOffset: null, incomplete: false };
+
+const page = () =>
+    after(slowestPage, () =>
+        Response.json({ 'release-count': 0, releases: [] }),
     );
-    assert.deepEqual(outcome, {
-        releases: [],
-        nextOffset: null,
-        incomplete: false,
-    });
-    assert.equal(urls.length, 3);
+
+const busy = (delay: number, headers: Record<string, string> = {}) =>
+    after(delay, () => new Response('{}', { status: 503, headers }));
+
+/** The time from each busy answer, sent `delay` after its try, to the next try. */
+function waits(times: number[], delay: number): number[] {
+    return times
+        .slice(1)
+        .map((time, index) => time - (times[index] ?? 0) - delay);
+}
+
+test('a bounded Release browse outlasts its turn, four slow busy answers and the slowest page', async (t) => {
+    const { outcome, elapsed, urls, times } = await browseOnFakeClock(
+        t,
+        (attempt) => (attempt < 5 ? busy(slowestPage) : page()),
+    );
+    assert.deepEqual(outcome, emptyPage);
     assert.equal(urls[0]?.searchParams.get('limit'), '100');
-    assert.ok(elapsed < 8_000, `took ${elapsed} ms`);
+    assert.deepEqual(waits(times, slowestPage), [1_000, 1_500, 2_250, 3_400]);
+    assert.ok(elapsed < 14_000, `took ${elapsed} ms`);
 });
 
-test('a bounded Release browse gives up after 8 seconds', async (t) => {
+test('a Release browse gives up after five busy answers', async (t) => {
+    const { outcome, elapsed, times } = await browseOnFakeClock(t, () =>
+        busy(50),
+    );
+    assert.ok(outcome instanceof CatalogError);
+    assert.match(outcome.message, /busy or rate-limiting/u);
+    assert.equal(times.length, 5);
+    // The next request waits only its usual turn, so that it has room for all
+    // of its own tries.
+    assert.equal(
+        globalThis.discfolioMusicBrainzQueue?.nextRequestAt,
+        elapsed + requestInterval,
+    );
+});
+
+test('a busy answer is retried after its Retry-After only when that is longer', async (t) => {
+    const asked = ['3', '1'];
+    const { outcome, times } = await browseOnFakeClock(t, (attempt) => {
+        const seconds = asked[attempt - 1];
+        return seconds ? busy(50, { 'Retry-After': seconds }) : page();
+    });
+    assert.deepEqual(outcome, emptyPage);
+    assert.deepEqual(waits(times, 50), [3_000, 1_500]);
+});
+
+test('a Retry-After above the longest wait gives up at once', async (t) => {
+    const { outcome, times } = await browseOnFakeClock(t, () =>
+        busy(50, { 'Retry-After': '31' }),
+    );
+    assert.ok(outcome instanceof CatalogError);
+    assert.match(outcome.message, /busy or rate-limiting/u);
+    assert.equal(times.length, 1);
+});
+
+test('a bounded Release browse gives up after 14 seconds', async (t) => {
     const { outcome, elapsed } = await browseOnFakeClock(t, () =>
-        after(10_000, () => new Response('{}')),
+        after(20_000, () => new Response('{}')),
     );
     assert.ok(outcome instanceof CatalogError);
     assert.match(outcome.message, /timed out/u);
-    assert.equal(elapsed, 8_000);
+    assert.equal(elapsed, 14_000);
 });
