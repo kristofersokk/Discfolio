@@ -7,10 +7,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium, type Page, type Route } from 'playwright';
+import { chromium, type Locator, type Page, type Route } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
+import { assertFilterRow } from './support/filter-row.ts';
 import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
@@ -26,6 +28,9 @@ const pixel = Buffer.from(
 );
 const albumId = (number: number) =>
     `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+/** The path of the page a link opens, without its way back. */
+const pathOf = async (link: Locator) =>
+    new URL((await link.getAttribute('href'))!, 'http://localhost').pathname;
 const group = (
     number: number,
     title: string,
@@ -613,7 +618,10 @@ test(
                             exact: true,
                         })
                         .getAttribute('href'),
-                    `/albums/${albumId(94)}?returnTo=%2Fartists%2F${albumId(93)}&fromArtist=${albumId(93)}`,
+                    albumHref(
+                        albumId(94),
+                        artistHref(albumId(93), '/search?q=long'),
+                    ),
                 );
                 await page.goto(`${base}/search`);
                 await page.setViewportSize({ width: 390, height: 844 });
@@ -752,6 +760,13 @@ test(
                 const discography = page.getByRole('list', {
                     name: 'Discography',
                 });
+                // The fields are below each other on a phone.
+                await page.setViewportSize({ width: 1280, height: 844 });
+                await assertFilterRow(page, {
+                    label: 'Filter discography',
+                    placeholder: 'Title or artist',
+                });
+                await page.setViewportSize({ width: 390, height: 844 });
                 await page.getByLabel('Filter discography').fill('Later');
                 await page.waitForFunction(
                     () =>
@@ -831,7 +846,7 @@ test(
                         'Unknown',
                     ],
                 );
-                const discographySort = page.getByLabel('Sort discography');
+                const discographySort = page.getByLabel('Sort by');
                 await discographySort.selectOption('year-asc');
                 assert.deepEqual(
                     await albums.locator('strong').allTextContents(),
@@ -923,14 +938,33 @@ test(
                         .count(),
                     0,
                 );
-                assert.match(await collaboration.innerText(), /Thom Yorke/u);
+                // Only an Album by several Artists names them, all of them.
+                assert.match(
+                    await collaboration.innerText(),
+                    /Collaborator & Thom Yorke · 1999/u,
+                );
+                const cardText = (title: string) =>
+                    albums
+                        .getByRole('listitem')
+                        .filter({
+                            has: page.getByRole('link', {
+                                name: title,
+                                exact: true,
+                            }),
+                        })
+                        .innerText();
+                assert.match(
+                    await cardText('Later'),
+                    /^Later\s+2005\s+In Library$/u,
+                );
+                assert.equal(await cardText('Unknown'), 'Unknown');
                 assert.equal(
-                    await collaboration
-                        .getByRole('link', {
+                    await pathOf(
+                        collaboration.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 const completedPageRequestCount =
@@ -971,18 +1005,21 @@ test(
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor({ timeout: 15_000 });
                 assert.equal(
-                    await page
-                        .getByRole('link', {
+                    await pathOf(
+                        page.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 assert.equal(
-                    await page
-                        .getByRole('link', { name: 'Thom Yorke', exact: true })
-                        .getAttribute('href'),
+                    await pathOf(
+                        page.getByRole('link', {
+                            name: 'Thom Yorke',
+                            exact: true,
+                        }),
+                    ),
                     `/artists/${artistId}`,
                 );
                 await page.goBack();
@@ -1122,7 +1159,7 @@ test(
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
                 await page.getByRole('link', { name: 'Back' }).click();
-                await page.waitForURL(`${base}/search`);
+                await page.waitForURL(`${base}/search?*`);
                 let cachedReturnFetches = 0;
                 await page.route('**/api/artists/*/albums?*', (route) => {
                     cachedReturnFetches += 1;
@@ -1272,24 +1309,27 @@ test(
                     .getByRole('link', { name: 'Collaborator', exact: true })
                     .waitFor({ timeout: 15_000 });
                 assert.equal(
-                    await results
-                        .getByRole('link', {
+                    await pathOf(
+                        results.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 assert.equal(
-                    await results
-                        .getByRole('link', { name: 'Thom Yorke', exact: true })
-                        .getAttribute('href'),
+                    await pathOf(
+                        results.getByRole('link', {
+                            name: 'Thom Yorke',
+                            exact: true,
+                        }),
+                    ),
                     `/artists/${artistId}`,
                 );
                 await results
                     .getByRole('link', { name: 'Collaborator', exact: true })
                     .click();
-                await page.waitForURL(`**/artists/${albumId(91)}`);
+                await page.waitForURL(`**/artists/${albumId(91)}?*`);
                 await page.goto(`${base}/search`);
                 await page.getByLabel('Artist or album').fill('collaboration');
                 await page.getByLabel('Artist or album').press('Enter');
@@ -1361,10 +1401,8 @@ test(
                         .getByRole('alert')
                         .getByText('Injected page failure.')
                         .waitFor();
-                    await resume
-                        .getByRole('link', { name: 'Back to search' })
-                        .click();
-                    await resume.waitForURL(`${base}/search`);
+                    await resume.getByRole('link', { name: 'Back' }).click();
+                    await resume.waitForURL(`${base}/`);
                     const requestsBeforeReturn = resumePageRequests;
                     failResumePage = false;
                     await resume.goBack();
@@ -1663,10 +1701,15 @@ test(
                     pages.releaseAll();
                     await card(97).waitFor();
                     await loading.getByText('Discography complete.').waitFor();
+                    // A complete discography is announced but shows no line.
                     assert.equal(
                         await visuallyHidden('Discography complete.'),
-                        false,
+                        true,
                     );
+                    const status = loading
+                        .getByRole('status')
+                        .filter({ hasText: 'Discography complete.' });
+                    assert.equal((await status.boundingBox())?.height ?? 0, 0);
                     assert.notEqual(
                         await discography.getAttribute('aria-busy'),
                         'true',
@@ -1804,6 +1847,37 @@ test(
                     await pages.held();
                     pages.releaseAll();
                     await loading.getByText('Discography complete.').waitFor();
+
+                    // A late eligibility check makes no room for a line that
+                    // will not come.
+                    const eligibility = heldRequests();
+                    await loading.route(
+                        `**/api/artists/${loadingArtistId}/eligibility`,
+                        async (route) => {
+                            await eligibility.hold();
+                            await route.fulfill({
+                                json: { ineligibleIds: [], eligibleIds: [] },
+                            });
+                        },
+                    );
+                    await startRefresh();
+                    pages.releaseNext();
+                    await pages.held();
+                    pages.releaseAll();
+                    const checking =
+                        'Catalog complete. Checking saved album eligibility...';
+                    await loading.getByText(checking).waitFor();
+                    assert.equal(await visuallyHidden(checking), true);
+                    assert.equal(
+                        await loading
+                            .getByRole('status')
+                            .filter({ hasText: checking })
+                            .locator('[data-slot="skeleton"]')
+                            .count(),
+                        0,
+                    );
+                    eligibility.releaseAll();
+                    await loading.getByText('Discography complete.').waitFor();
                 } finally {
                     await loading.close();
                 }
@@ -1925,9 +1999,7 @@ test(
 
                     // The ready image is kept: coming back asks for nothing.
                     const requestsWhenReady = imageRequests;
-                    await portrait
-                        .getByRole('link', { name: 'Back to search' })
-                        .click();
+                    await portrait.getByRole('link', { name: 'Back' }).click();
                     await image.waitFor({ state: 'detached' });
                     await portrait.goBack();
                     await image.waitFor();

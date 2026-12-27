@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { assertFilterRow } from './support/filter-row.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 async function freePort() {
@@ -36,6 +37,8 @@ const variants = [
     'destructive',
     'link',
 ];
+
+import { readUntil } from './support/read-until.ts';
 
 test(
     'the component gallery shows every shared component in demo mode',
@@ -99,6 +102,49 @@ test(
                     4,
                     name,
                 );
+
+            const filterField = page.getByRole('region', {
+                name: 'Filter field',
+            });
+            for (const name of ['Empty', 'Filled'])
+                await assertFilterRow(
+                    filterField.getByRole('region', { name }),
+                    {
+                        label: 'Filter Library',
+                        placeholder: 'Album, artist, or edition',
+                    },
+                );
+
+            const formatSelector = page.getByRole('region', {
+                name: 'Format selector',
+            });
+            for (const name of ['Segmented', 'Pills'])
+                assert.equal(
+                    await formatSelector
+                        .getByRole('region', { name, exact: true })
+                        .getByRole('tablist', { name: 'Formats' })
+                        .getByRole('tab')
+                        .count(),
+                    6,
+                    name,
+                );
+            // Only a selector with too little room shows that it has more.
+            for (const [name, shown] of [
+                ['Segmented', 0],
+                ['Segmented, too narrow', 1],
+            ] as const) {
+                const chevrons = formatSelector
+                    .getByRole('region', { name, exact: true })
+                    .locator('[data-slot="segmented-tabs-scroll"]:visible');
+                assert.equal(
+                    await readUntil(
+                        () => chevrons.count(),
+                        (count) => count === shown,
+                    ),
+                    shown,
+                    name,
+                );
+            }
 
             const button = page.getByRole('region', { name: 'Button' });
             for (const name of [
@@ -191,6 +237,21 @@ test(
                     .waitFor();
             }
 
+            await tooltips.getByRole('button', { name: 'long' }).focus();
+            await page
+                .locator('[data-slot="tooltip"]')
+                .getByText('A long text, such as the whole title')
+                .waitFor();
+
+            const credits = page.getByRole('region', {
+                name: 'Artist credits',
+            });
+            for (const name of ['On a card', 'Elsewhere'])
+                await credits
+                    .getByRole('region', { name })
+                    .getByRole('link', { name: 'Linked Artist' })
+                    .waitFor();
+
             // The Collection action molecule in every state, labelled and
             // icon-only.
             const actions = page.getByRole('region', {
@@ -227,6 +288,17 @@ test(
                 .getByRole('region', { name: 'Brand' })
                 .getByRole('link', { name: 'Discfolio', exact: true });
             assert.deepEqual(await brands.allInnerTexts(), ['Discfolio', '']);
+
+            // The back link, with a page to return to and without one.
+            const backLinks = page
+                .getByRole('region', { name: 'Back link' })
+                .getByRole('link', { name: 'Back', exact: true });
+            assert.deepEqual(
+                await backLinks.evaluateAll((links) =>
+                    links.map((link) => link.getAttribute('href')),
+                ),
+                ['/search?q=RAYE', '/'],
+            );
 
             // The navigation link in each layout: active and inactive, with
             // each state of its count and without one.

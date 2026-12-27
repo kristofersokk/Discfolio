@@ -11,7 +11,8 @@ export const ungroupedReleasesName = 'Not in an Edition yet';
 /**
  * One Edition's Releases under a sticky header that names the Edition, its
  * track count, Formats and number of shown Releases. The header's button
- * collapses and expands the group.
+ * collapses and expands the group. On phones the number of Releases sits at the
+ * right of the name's line, and the other details are on a line below.
  *
  * The section keeps `--release-group-header-height` at the header's measured
  * height, so focused Releases scroll clear of it however it wraps or zooms.
@@ -82,23 +83,37 @@ export function ReleaseGroupSection({
                     </Button>
                 </h3>
                 <div className='release-group-details' id={detailsId}>
-                    {group.trackCount !== null && (
-                        <span className='muted'>
-                            {group.trackCount}{' '}
-                            {group.trackCount === 1 ? 'track' : 'tracks'}
-                        </span>
-                    )}
-                    {formats.length > 0 && (
-                        <ul
-                            className='release-group-formats'
-                            aria-label='Formats'
+                    {(group.trackCount !== null || formats.length > 0) && (
+                        <div
+                            className='release-group-facts'
+                            data-slot='release-group-facts'
                         >
-                            {formats.map((format) => (
-                                <li key={format}>{formatLabels[format]}</li>
-                            ))}
-                        </ul>
+                            {group.trackCount !== null && (
+                                <span className='muted'>
+                                    {group.trackCount}{' '}
+                                    {group.trackCount === 1
+                                        ? 'track'
+                                        : 'tracks'}
+                                </span>
+                            )}
+                            {formats.length > 0 && (
+                                <ul
+                                    className='release-group-formats'
+                                    aria-label='Formats'
+                                >
+                                    {formats.map((format) => (
+                                        <li key={format}>
+                                            {formatLabels[format]}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     )}
-                    <span className='release-group-count muted'>
+                    <span
+                        className='release-group-count muted'
+                        data-slot='release-count'
+                    >
                         {count} {count === 1 ? 'Release' : 'Releases'}
                     </span>
                 </div>

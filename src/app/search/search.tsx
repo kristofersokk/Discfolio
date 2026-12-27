@@ -8,13 +8,13 @@ import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/atoms/button';
 import { Spinner } from '@/components/atoms/spinner';
-import { albumHref } from '@/app/album-navigation';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
     BrowseCardSkeletons,
     LoadingStatusText,
 } from '@/app/browse-card-skeleton';
-import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
 import {
@@ -415,7 +415,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const albumListRef = useListAnimation<HTMLUListElement>();
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
-    const returnTo = `/search?${new URLSearchParams({ q: query })}`;
+    const ownPath = `/search?${new URLSearchParams({ q: query })}`;
     function invalidateSearches() {
         resetArtists();
         resetAlbums();
@@ -468,6 +468,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 <div className='search-actions'>
                     <Button
                         type='submit'
+                        // As tall as the field where it sits beside it.
+                        className='min-[30.01rem]:h-full min-[30.01rem]:min-w-32'
                         // Not for a typed search: a disabled button would
                         // also block Enter, which asks for fresh results.
                         pending={
@@ -504,7 +506,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                             <li key={item.id}>
                                 <Link
                                     className='album-card'
-                                    href={`/artists/${item.id}`}
+                                    href={artistHref(item.id, ownPath)}
                                 >
                                     <span>
                                         <span className='browse-badge'>
@@ -584,7 +586,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         )
                                             return;
                                         router.push(
-                                            albumHref(item.id, returnTo),
+                                            albumHref(item.id, ownPath),
                                         );
                                     }}
                                 >
@@ -595,18 +597,21 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         </span>
                                         <Link
                                             className='card-primary-link'
-                                            href={albumHref(item.id, returnTo)}
+                                            href={albumHref(item.id, ownPath)}
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
                                         </Link>
-                                        <span className='muted block'>
+                                        <span
+                                            className='muted block'
+                                            data-slot='card-artist'
+                                        >
                                             <ArtistCredits
                                                 credits={item.credits}
                                                 fallback={item.artist}
+                                                year={item.year}
+                                                ownPath={ownPath}
                                             />
-                                            {item.year ? ' · ' : ''}
-                                            {item.year}
                                         </span>
                                     </span>
                                 </div>

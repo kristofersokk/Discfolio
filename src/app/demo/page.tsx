@@ -11,8 +11,6 @@ import {
     unlistedRelease,
 } from '@/demo-mode/fixtures';
 
-const returnTo = encodeURIComponent('/demo');
-
 export default function DemoPage() {
     if (process.env.DISCFOLIO_DEMO_MODE !== '1') notFound();
 
@@ -45,17 +43,17 @@ export default function DemoPage() {
                     description={`${previewWishlistAlbums.length} distinct real Albums on the Wishlist.`}
                 />
                 <DemoCard
-                    href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    href={`/albums/${previewAlbums[0]?.id ?? 'unknown'}`}
                     title={`${previewAlbums[0]?.title ?? 'Featured'} album details`}
                     description='Open the first Library Album and inspect its catalog, Edition, and collection actions.'
                 />
                 <DemoCard
-                    href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}?returnTo=${returnTo}`}
+                    href={`/albums/${previewAlbums[1]?.id ?? 'unknown'}`}
                     title={`${previewAlbums[1]?.title ?? 'Second featured'} album details`}
                     description='Open the second Library Album and compare its Editions and Releases.'
                 />
                 <DemoCard
-                    href={`/albums/${unlistedRelease.albumId}?returnTo=${returnTo}`}
+                    href={`/albums/${unlistedRelease.albumId}`}
                     title='Edition without listed Releases'
                     description='Open an Album with a Copy of a Release that MusicBrainz no longer lists for it.'
                 />
@@ -65,7 +63,7 @@ export default function DemoPage() {
                 {demoFeaturedAlbums.map((album) => (
                     <DemoCard
                         key={album.id}
-                        href={`/albums/${album.id}?returnTo=${returnTo}`}
+                        href={`/albums/${album.id}`}
                         title={`${album.artistName} — ${album.title}`}
                         description='Open this Album from the Library.'
                     />

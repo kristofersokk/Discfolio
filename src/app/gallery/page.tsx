@@ -4,6 +4,8 @@ import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { Tooltip } from '@/components/atoms/tooltip';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
+import { BackLink } from '@/components/molecules/back-link';
 import { Brand } from '@/components/molecules/brand';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import {
@@ -11,6 +13,8 @@ import {
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
+import { FilterRowExample } from './filter-row-example';
+import { FormatSelectorExample } from './format-selector-example';
 
 const variants = [
     'primary',
@@ -167,12 +171,65 @@ export default function GalleryPage() {
                         ),
                     )}
                 </Group>
+                <Group scope='tooltip' title='In lines' row>
+                    <Tooltip
+                        wraps
+                        content='A long text, such as the whole title of an Album, breaks into lines'
+                    >
+                        <Button variant='outline'>long</Button>
+                    </Tooltip>
+                </Group>
+            </Component>
+
+            <Component title='Artist credits'>
+                <Group scope='artist-credits' title='On a card'>
+                    <div className='album-card w-fit'>
+                        <CreditsExample />
+                    </div>
+                </Group>
+                <Group scope='artist-credits' title='Elsewhere'>
+                    <CreditsExample />
+                </Group>
             </Component>
 
             <Component title='Brand'>
                 <Group scope='brand' title='With and without the name' row>
                     <Brand />
                     <Brand markOnly />
+                </Group>
+            </Component>
+
+            <Component title='Back link'>
+                <Group
+                    scope='back-link'
+                    title='To a page and to the Library'
+                    row
+                >
+                    <BackLink returnTo='/search?q=RAYE' />
+                    <BackLink returnTo={null} />
+                </Group>
+            </Component>
+
+            <Component title='Filter field'>
+                <Group scope='filter-field' title='Empty'>
+                    <FilterRowExample initialValue='' />
+                </Group>
+                <Group scope='filter-field' title='Filled'>
+                    <FilterRowExample initialValue='Thriller' />
+                </Group>
+            </Component>
+
+            <Component title='Format selector'>
+                <Group scope='format-selector' title='Segmented'>
+                    <FormatSelectorExample look='segmented' />
+                </Group>
+                <Group scope='format-selector' title='Segmented, too narrow'>
+                    <div className='max-w-64'>
+                        <FormatSelectorExample look='segmented' />
+                    </div>
+                </Group>
+                <Group scope='format-selector' title='Pills'>
+                    <FormatSelectorExample look='pills' />
                 </Group>
             </Component>
 
@@ -261,6 +318,27 @@ function Component({
             </h2>
             <div className='grid gap-6'>{children}</div>
         </section>
+    );
+}
+
+/** An Artist with a page, then one without, and the year. */
+function CreditsExample() {
+    return (
+        <p className='muted'>
+            <ArtistCredits
+                credits={[
+                    {
+                        id: '10000000-0000-4000-8000-000000000001',
+                        name: 'Linked Artist',
+                        joinPhrase: ' & ',
+                    },
+                    { id: null, name: 'Unlinked Artist', joinPhrase: '' },
+                ]}
+                fallback=''
+                year='2001'
+                ownPath='/'
+            />
+        </p>
     );
 }
 

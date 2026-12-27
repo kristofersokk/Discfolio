@@ -208,16 +208,17 @@ test(
                 '.release-tabs .segmented-tabs-list',
             );
             await releaseTabList.waitFor();
+            // The track shows a fade instead of a scrollbar.
             assert.deepEqual(
                 await releaseTabList.evaluate((element) => {
                     const style = getComputedStyle(element);
                     return [style.scrollbarWidth, style.overflowX];
                 }),
-                ['thin', 'auto'],
+                ['none', 'auto'],
             );
             assert.equal(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,
-                '/search',
+                '/',
             );
             // The names say the action, so no collection action is a toggle.
             for (const name of [

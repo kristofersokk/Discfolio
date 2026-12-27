@@ -25,7 +25,7 @@ import {
     FormatSelectorPanel,
     formatFilterOptions,
     type FormatFilter,
-} from '@/app/format-selector';
+} from '@/components/molecules/format-selector';
 import { Button } from '@/components/atoms/button';
 import { Skeleton } from '@/components/atoms/skeleton';
 import {
@@ -48,7 +48,7 @@ import {
     MetadataDialog,
     RefreshMenuItem,
 } from '@/app/catalog-source-menu';
-import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { unlistedEditionNote } from '@/library/edition-presentation';
 import { compareReleases } from '@/library/release-order';
@@ -139,6 +139,7 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
 
 export function EditionSelections({
     album,
+    ownPath,
     catalogReleases,
     editionRevision,
     releaseRevision,
@@ -149,6 +150,8 @@ export function EditionSelections({
     children,
 }: {
     album: Album;
+    /** The path of this Album page, its way back included. */
+    ownPath: string;
     catalogReleases: CatalogRelease[];
     /** Changes when Release discovery or a refresh derived the Editions again. */
     editionRevision: number;
@@ -767,13 +770,13 @@ export function EditionSelections({
                 />
                 <div className='album-hero-content'>
                     <h1>{album.title}</h1>
-                    <p className='muted'>
+                    <p className='muted' data-slot='album-artist'>
                         <ArtistCredits
                             credits={album.credits}
                             fallback={album.artist}
+                            year={album.year}
+                            ownPath={ownPath}
                         />
-                        {album.year ? ' · ' : ''}
-                        {album.year}
                     </p>
                     <div className='album-hero-actions'>
                         {action(

@@ -28,13 +28,18 @@ unknown Formats. Select multiple Releases if needed; a multi-Format
 Release is one selection. Choosing an exact Release does not add an unspecified
 entry unless you also choose Formats or explicitly add one.
 
-Use the Format segments and search field on the Library and Wishlist pages to
-find matching entries. Search checks Album title, Artist, and Edition name;
+Use the Format segments and filter field on the Library and Wishlist pages to
+find matching entries. The filter checks Album title, Artist, and Edition name;
 matching an Album or Artist includes all its matching Editions. An any-Format
 Wishlist entry matches every specific Format. Sort by Album title, Artist, or
 date added; date sorting uses the newest matching entry for each Album and puts
 undated entries last. The URL keeps these choices when you reload or return
 from an Album, and the total Album count is not changed by filters.
+
+Each card lists its Editions with their Formats. A Library Edition with a Copy of
+no known Format says “Unknown format”, and a Wishlist Edition without chosen
+Formats says “Any format”. A long title is cut to two lines; point at it or focus
+it to read it whole.
 
 New Copies and Wishlist selections record when they were added. Editing an
 existing entry preserves its date; removing it and adding it again records a

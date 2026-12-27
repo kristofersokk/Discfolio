@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
+import { assertFilterRow } from './support/filter-row.ts';
 import { readUntil } from './support/read-until.ts';
 
 // A demo Library Album whose Releases fall into three Editions.
@@ -160,6 +161,10 @@ test(
                 'Expanded edition (+1 track)',
             ]);
             // Search and sort work with it.
+            await assertFilterRow(releases, {
+                label: 'Filter Releases',
+                placeholder: 'Title, country, or date',
+            });
             const search = releases.getByRole('searchbox', {
                 name: 'Filter Releases',
             });
@@ -167,7 +172,7 @@ test(
             await expectHeaders(['Expanded edition (+1 track)']);
             await search.fill('');
             await releases
-                .getByRole('combobox', { name: 'Sort Releases' })
+                .getByRole('combobox', { name: 'Sort by' })
                 .selectOption('title');
             await expectHeaders([
                 'Deluxe edition',

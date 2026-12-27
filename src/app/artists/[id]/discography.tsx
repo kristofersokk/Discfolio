@@ -18,12 +18,13 @@ import {
     sortDiscography,
     type DiscographySort,
 } from '@/app/artists/discography-utils';
-import { albumHref } from '@/app/album-navigation';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import {
     albumMetadataSchema,
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
+import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
     BrowseCardSkeletons,
@@ -31,7 +32,8 @@ import {
     SavedStatusSkeleton,
 } from '@/app/browse-card-skeleton';
 import { Button } from '@/components/atoms/button';
-import { ArtistCredits } from '@/app/artist-credits';
+import { BackLink } from '@/components/molecules/back-link';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
@@ -52,7 +54,11 @@ const artistSchema = z.object({
     type: z.string().nullable(),
     country: z.string().nullable(),
 });
-const discographySortSchema = z.enum(['year-desc', 'year-asc', 'title']);
+const discographySortOptions = [
+    { value: 'year-desc', label: 'Newest year first' },
+    { value: 'year-asc', label: 'Oldest year first' },
+    { value: 'title', label: 'Title A–Z' },
+] as const;
 const discographyFilterSchema = z.string().max(200);
 const pageSchema = z.object({
     albums: z.array(albumMetadataSchema),
@@ -99,7 +105,15 @@ function initial(id: string): Discography {
     );
 }
 
-export function ArtistDiscography({ id }: { id: string }) {
+export function ArtistDiscography({
+    id,
+    returnTo,
+}: {
+    id: string;
+    /** The page to go back to, or null if there is none. */
+    returnTo: string | null;
+}) {
+    const ownPath = artistHref(id, returnTo);
     const router = useRouter();
     const pathname = usePathname();
     const notify = useToasts();
@@ -506,6 +520,13 @@ export function ArtistDiscography({ id }: { id: string }) {
                       : 'No albums found.'
               : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`;
     const loadingCatalog = !data.complete && !error;
+    // A complete discography needs no status line, so its status is only
+    // announced, without a Skeleton for a line that will not come.
+    const statusUnseen =
+        data.complete &&
+        !error &&
+        albums.length > 0 &&
+        (eligibilityChecking || !eligibilityError);
     // Loading messages are announced but not shown; results and failures are.
     const statusLoading =
         loadingCatalog ||
@@ -559,9 +580,7 @@ export function ArtistDiscography({ id }: { id: string }) {
 
     return (
         <section ref={sectionRef} className='browse-page artist-discography'>
-            <Button variant='outline' href='/search' className='mb-4'>
-                Back to search
-            </Button>
+            <BackLink returnTo={returnTo} />
             {(data.artist?.name || savedArtistName) && (
                 <ArtistImage
                     id={id}
@@ -647,6 +666,8 @@ export function ArtistDiscography({ id }: { id: string }) {
             <p className='search-status' role='status' aria-live='polite'>
                 {refreshText ? (
                     refreshText
+                ) : statusUnseen ? (
+                    <span className='sr-only'>{statusText}</span>
                 ) : statusLoading ? (
                     <LoadingStatusText>{statusText}</LoadingStatusText>
                 ) : (
@@ -654,38 +675,21 @@ export function ArtistDiscography({ id }: { id: string }) {
                 )}
             </p>
             <div className='discography-controls'>
-                <label className='search-field'>
-                    Filter discography
-                    <input
-                        type='search'
-                        value={filter}
-                        maxLength={200}
-                        onChange={(event) => {
-                            const parsed = discographyFilterSchema.safeParse(
-                                event.target.value,
-                            );
-                            if (parsed.success) setFilter(parsed.data);
-                        }}
-                        aria-label='Filter discography'
-                    />
-                </label>
-                <label className='search-field'>
-                    Sort discography
-                    <select
-                        value={sort}
-                        onChange={(event) => {
-                            const parsed = discographySortSchema.safeParse(
-                                event.target.value,
-                            );
-                            if (parsed.success) setSort(parsed.data);
-                        }}
-                        aria-label='Sort discography'
-                    >
-                        <option value='year-desc'>Newest year first</option>
-                        <option value='year-asc'>Oldest year first</option>
-                        <option value='title'>Title A–Z</option>
-                    </select>
-                </label>
+                <FilterField
+                    label='Filter discography'
+                    placeholder='Title or artist'
+                    value={filter}
+                    maxLength={200}
+                    onValueChange={(value) => {
+                        const parsed = discographyFilterSchema.safeParse(value);
+                        if (parsed.success) setFilter(parsed.data);
+                    }}
+                />
+                <SortField
+                    options={discographySortOptions}
+                    value={sort}
+                    onValueChange={setSort}
+                />
             </div>
             {error && (
                 <div role='alert'>
@@ -737,6 +741,8 @@ export function ArtistDiscography({ id }: { id: string }) {
                     className='results browse-results'
                     aria-label='Discography'
                     aria-busy={loadingCatalog}
+                    // Before any link or card in the list opens its page.
+                    onClickCapture={rememberScrollPosition}
                 >
                     {visibleAlbums.map((album) => (
                         <li key={album.id}>
@@ -745,14 +751,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 onClick={(event) => {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
-                                    rememberScrollPosition();
-                                    router.push(
-                                        albumHref(
-                                            album.id,
-                                            `/artists/${id}`,
-                                            id,
-                                        ),
-                                    );
+                                    router.push(albumHref(album.id, ownPath));
                                 }}
                             >
                                 <AlbumArtwork
@@ -767,28 +766,15 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 <span>
                                     <Link
                                         className='card-primary-link'
-                                        href={albumHref(
-                                            album.id,
-                                            `/artists/${id}`,
-                                            id,
-                                        )}
-                                        onPointerDown={rememberScrollPosition}
-                                        onClick={(event) => {
-                                            if (event.detail === 0)
-                                                rememberScrollPosition();
-                                        }}
+                                        href={albumHref(album.id, ownPath)}
                                     >
                                         <strong>{album.title}</strong>
                                     </Link>
-                                    <span className='muted block'>
-                                        <ArtistCredits
-                                            credits={album.credits}
-                                            fallback={album.artist}
-                                            currentArtistId={id}
-                                        />
-                                        {album.year ? ' · ' : ''}
-                                        {album.year}
-                                    </span>
+                                    <AlbumCardDetails
+                                        album={album}
+                                        artistId={id}
+                                        ownPath={ownPath}
+                                    />
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,
@@ -839,5 +825,38 @@ export function ArtistDiscography({ id }: { id: string }) {
                 <p>No albums match this filter.</p>
             )}
         </section>
+    );
+}
+
+/**
+ * The Artists and year under an Album's title. An Album by the page's Artist
+ * alone leaves the name out; one by several Artists names them all.
+ */
+function AlbumCardDetails({
+    album,
+    artistId,
+    ownPath,
+}: {
+    album: AlbumDetail;
+    artistId: string;
+    ownPath: string;
+}) {
+    const byArtistAlone =
+        album.credits.length === 1 && album.credits[0]?.id === artistId;
+    if (byArtistAlone && !album.year) return null;
+    return (
+        <span className='muted block' data-slot='card-artist'>
+            {byArtistAlone ? (
+                album.year
+            ) : (
+                <ArtistCredits
+                    credits={album.credits}
+                    fallback={album.artist}
+                    year={album.year}
+                    currentArtistId={artistId}
+                    ownPath={ownPath}
+                />
+            )}
+        </span>
     );
 }

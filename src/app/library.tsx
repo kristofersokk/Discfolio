@@ -4,24 +4,32 @@ import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { Button } from '@/components/atoms/button';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     formatLabels,
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
+import {
+    BrowseFieldSkeleton,
+    FilterField,
+    SortField,
+} from '@/components/molecules/browse-field';
 import { Skeleton } from '@/components/atoms/skeleton';
-import { albumHref } from './album-navigation';
+import { Tooltip } from '@/components/atoms/tooltip';
+import { albumHref } from './detail-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {
+    FormatPillsSkeleton,
     FormatSelector,
     FormatSelectorPanel,
     formatFilterOptions,
-} from './format-selector';
-import { ArtistCredits } from './artist-credits';
+} from '@/components/molecules/format-selector';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { rememberUnknownFormat } from './unknown-format-cookie';
 import {
     readLibrary,
     readLibraryResponse,
@@ -34,6 +42,12 @@ import {
     type CollectionBrowseState,
 } from '@/library/collection-browsing';
 
+const collectionSortOptions = [
+    { value: 'title', label: 'Album title' },
+    { value: 'artist', label: 'Artist' },
+    { value: 'dateAdded', label: 'Date added' },
+] as const;
+
 const collectionCache = new Map<
     'library' | 'wishlist',
     Array<SavedAlbum | WishedAlbum>
@@ -42,9 +56,12 @@ const collectionCache = new Map<
 export function Library({
     wishlist = false,
     initialBrowse,
+    expectUnknownFormat = false,
 }: {
     wishlist?: boolean;
     initialBrowse: CollectionBrowseState;
+    /** Leaves room for the Unknown pill while the Library loads. */
+    expectUnknownFormat?: boolean;
 }) {
     const router = useRouter();
     const collectionPath = wishlist ? '/wishlist' : '/';
@@ -79,6 +96,8 @@ export function Library({
                         wishlist ? 'wishlist' : 'library',
                         result,
                     );
+                    if (!wishlist)
+                        rememberUnknownFormat(hasUnknownFormat(result));
                     setAlbums(result);
                 }
             } catch (caught) {
@@ -113,19 +132,21 @@ export function Library({
             </div>
         );
     }
-    if (!albums) return <CollectionGridSkeleton wishlist={wishlist} />;
+    if (!albums)
+        return (
+            <CollectionGridSkeleton
+                wishlist={wishlist}
+                format={browse.format}
+                expectUnknownFormat={expectUnknownFormat}
+            />
+        );
     const updateBrowse = (next: CollectionBrowseState, replace = false) => {
         const href = `${collectionPath}${serializeCollectionBrowseState(next)}`;
         if (replace) router.replace(href, { scroll: false });
         else router.push(href, { scroll: false });
     };
-    const hasUnknown =
-        !wishlist &&
-        albums.some(
-            (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
-        );
     const formatOptions = formatFilterOptions(
-        hasUnknown || browse.format === 'unknown',
+        hasUnknownFormat(albums) || browse.format === 'unknown',
     );
     const matchingEntries = filterAndSortCollectionEntries(
         albums,
@@ -155,57 +176,35 @@ export function Library({
             >
                 {(formatSelector) => (
                     <>
-                        <div className='collection-browse-controls'>
-                            {formatSelector}
-                            <div className='collection-browse-fields'>
-                                <div>
-                                    <label htmlFor='collection-search'>
-                                        Search album, artist, or edition
-                                    </label>
-                                    <input
-                                        id='collection-search'
-                                        type='search'
+                        <div className='collection-browse'>
+                            <div
+                                className='collection-browse-controls'
+                                data-slot='collection-controls'
+                            >
+                                {formatSelector}
+                                <div className='collection-browse-fields'>
+                                    <FilterField
+                                        label={
+                                            wishlist
+                                                ? 'Filter Wishlist'
+                                                : 'Filter Library'
+                                        }
+                                        placeholder='Album, artist, or edition'
                                         value={browse.query}
-                                        onChange={(event) => {
-                                            const query =
-                                                event.currentTarget.value;
+                                        onValueChange={(query) =>
                                             updateBrowse(
                                                 { ...browse, query },
                                                 true,
-                                            );
-                                        }}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor='collection-sort'>
-                                        Sort by
-                                    </label>
-                                    <select
-                                        id='collection-sort'
-                                        value={browse.sort}
-                                        onChange={(event) =>
-                                            updateBrowse({
-                                                ...browse,
-                                                sort:
-                                                    event.currentTarget
-                                                        .value === 'artist'
-                                                        ? 'artist'
-                                                        : event.currentTarget
-                                                                .value ===
-                                                            'dateAdded'
-                                                          ? 'dateAdded'
-                                                          : 'title',
-                                            })
+                                            )
                                         }
-                                    >
-                                        <option value='title'>
-                                            Album title
-                                        </option>
-                                        <option value='artist'>Artist</option>
-                                        <option value='dateAdded'>
-                                            Date added
-                                        </option>
-                                    </select>
+                                    />
+                                    <SortField
+                                        options={collectionSortOptions}
+                                        value={browse.sort}
+                                        onValueChange={(sort) =>
+                                            updateBrowse({ ...browse, sort })
+                                        }
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -288,24 +287,16 @@ export function Library({
                                                         transition
                                                     />
                                                     <div className='collection-card-details'>
-                                                        <Link
-                                                            className='card-primary-link'
-                                                            href={albumHref(
-                                                                album.id,
-                                                                sourcePath,
-                                                            )}
-                                                            id={`album-${album.id}`}
-                                                            aria-labelledby={`album-${album.id} editions-${album.id}`}
+                                                        <CardTitle
+                                                            album={album}
+                                                            sourcePath={
+                                                                sourcePath
+                                                            }
+                                                        />
+                                                        <span
+                                                            className='muted block'
+                                                            data-slot='card-artist'
                                                         >
-                                                            <strong>
-                                                                {album.title}
-                                                            </strong>
-                                                            <span className='sr-only'>
-                                                                {' '}
-                                                                {album.artist}
-                                                            </span>
-                                                        </Link>
-                                                        <span className='muted block'>
                                                             <ArtistCredits
                                                                 credits={
                                                                     album.credits
@@ -313,14 +304,17 @@ export function Library({
                                                                 fallback={
                                                                     album.artist
                                                                 }
+                                                                year={
+                                                                    album.year
+                                                                }
+                                                                ownPath={
+                                                                    sourcePath
+                                                                }
                                                             />
-                                                            {album.year
-                                                                ? ` · `
-                                                                : ''}
-                                                            {album.year}
                                                         </span>
                                                         <div
                                                             className='collection-editions'
+                                                            data-slot='card-editions'
                                                             id={`editions-${album.id}`}
                                                         >
                                                             {entries.map(
@@ -332,31 +326,16 @@ export function Library({
                                                                         }
                                                                     >
                                                                         {entry.editionName ||
-                                                                            'Standard'}
-                                                                        {wishlist && (
-                                                                            <>
-                                                                                {
-                                                                                    ' · '
-                                                                                }
-                                                                                {entry
-                                                                                    .formats
-                                                                                    .length ===
-                                                                                0
-                                                                                    ? 'Any format'
-                                                                                    : entry.formats
-                                                                                          .map(
-                                                                                              (
-                                                                                                  format,
-                                                                                              ) =>
-                                                                                                  formatLabels[
-                                                                                                      format
-                                                                                                  ],
-                                                                                          )
-                                                                                          .join(
-                                                                                              ', ',
-                                                                                          )}
-                                                                            </>
-                                                                        )}
+                                                                            'Standard'}{' '}
+                                                                        {/* Moves to the next line as a whole, so that no line ends in the dot. */}
+                                                                        <span className='inline-block'>
+                                                                            {
+                                                                                '· '
+                                                                            }
+                                                                            {formatNames(
+                                                                                entry,
+                                                                            )}
+                                                                        </span>
                                                                     </div>
                                                                 ),
                                                             )}
@@ -376,15 +355,93 @@ export function Library({
     );
 }
 
+/** Whether an Album has an unknown Format; only Library entries can. */
+function hasUnknownFormat(albums: Array<SavedAlbum | WishedAlbum>): boolean {
+    return albums.some(
+        (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
+    );
+}
+
+/** The Formats of a card's Edition, for the end of its Edition line. */
+function formatNames(entry: SavedAlbum | WishedAlbum): string {
+    const names = entry.formats.map((format) => formatLabels[format]);
+    // Only Library entries have the field: a wish has chosen Formats or any.
+    if (!('hasUnknownFormat' in entry)) return names.join(', ') || 'Any format';
+    if (entry.hasUnknownFormat || names.length === 0)
+        names.push('Unknown format');
+    return names.join(', ');
+}
+
+/** The Album link of a card. A title cut to two lines has a tooltip. */
+function CardTitle({
+    album,
+    sourcePath,
+}: {
+    album: SavedAlbum | WishedAlbum;
+    sourcePath: string;
+}) {
+    const title = useRef<HTMLElement>(null);
+    return (
+        <Tooltip
+            content={album.title}
+            wraps
+            opensWhen={() =>
+                title.current !== null &&
+                title.current.scrollHeight > title.current.clientHeight
+            }
+        >
+            <Link
+                className='card-primary-link'
+                href={albumHref(album.id, sourcePath)}
+                id={`album-${album.id}`}
+                aria-labelledby={`album-${album.id} editions-${album.id}`}
+            >
+                <strong ref={title} className='line-clamp-2'>
+                    {album.title}
+                </strong>
+                <span className='sr-only'> {album.artist}</span>
+            </Link>
+        </Tooltip>
+    );
+}
+
 /**
- * Skeleton cards in the collection grid's layout, shown while the Library or
- * Wishlist loads. The busy region announces the load to screen readers only.
+ * A Skeleton of the controls, the result count and the cards, shown while the
+ * Library or Wishlist loads, so that nothing moves when the list arrives. The
+ * busy region announces the load to screen readers only.
  */
-function CollectionGridSkeleton({ wishlist }: { wishlist: boolean }) {
+function CollectionGridSkeleton({
+    wishlist,
+    format,
+    expectUnknownFormat,
+}: {
+    wishlist: boolean;
+    format: CollectionBrowseState['format'];
+    expectUnknownFormat: boolean;
+}) {
     return (
         <div className='collection-grid-skeleton' aria-busy='true'>
             <p className='sr-only' role='status'>
                 Loading {wishlist ? 'Wishlist' : 'Library'}...
+            </p>
+            <div className='collection-browse'>
+                <div className='collection-browse-controls'>
+                    <FormatPillsSkeleton
+                        options={formatFilterOptions(
+                            expectUnknownFormat || format === 'unknown',
+                        )}
+                        value={format}
+                    />
+                    <div className='collection-browse-fields'>
+                        <BrowseFieldSkeleton />
+                        <BrowseFieldSkeleton />
+                    </div>
+                </div>
+            </div>
+            <p className='collection-result-count' aria-hidden='true'>
+                <span className='flex h-[1lh] items-center'>
+                    <Skeleton className='h-[0.9em] w-52' />
+                </span>
             </p>
             <ul className='results collection-grid' aria-hidden='true'>
                 {Array.from({ length: 12 }, (_, index) => (

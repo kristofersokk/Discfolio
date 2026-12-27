@@ -17,13 +17,16 @@ function TooltipProvider({ children }: { children: ReactNode }) {
  * A pill beside its child, shown on hover and keyboard focus. It repeats for
  * the eye what the child already tells assistive technology, so the child
  * needs an accessible name of its own. The child must pass on its props and
- * ref. While `disabled` it never opens.
+ * ref. While `disabled` it never opens; `opensWhen` is asked each time it is
+ * about to open. `wraps` breaks a long content into lines.
  */
 function Tooltip({
     content,
     side = 'top',
     sideOffset = 10,
     disabled = false,
+    opensWhen,
+    wraps = false,
     children,
 }: {
     content: ReactNode;
@@ -31,10 +34,17 @@ function Tooltip({
     /** The distance from the child in pixels. */
     sideOffset?: number;
     disabled?: boolean;
+    opensWhen?: () => boolean;
+    wraps?: boolean;
     children: ReactElement;
 }) {
     return (
-        <TooltipPrimitive.Root disabled={disabled}>
+        <TooltipPrimitive.Root
+            disabled={disabled}
+            onOpenChange={(open, details) => {
+                if (open && opensWhen && !opensWhen()) details.cancel();
+            }}
+        >
             <TooltipPrimitive.Trigger render={children} />
             <TooltipPrimitive.Portal>
                 <TooltipPrimitive.Positioner
@@ -45,7 +55,12 @@ function Tooltip({
                     <TooltipPrimitive.Popup
                         data-slot='tooltip'
                         aria-hidden='true'
-                        className='flex items-baseline gap-2 rounded-full border border-input bg-surface px-[0.85rem] py-[0.4rem] text-sm whitespace-nowrap text-foreground motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0'
+                        className={cn(
+                            'flex items-baseline gap-2 border border-input bg-surface px-[0.85rem] py-[0.4rem] text-sm text-foreground motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0',
+                            wraps
+                                ? 'max-w-60 rounded-2xl wrap-anywhere'
+                                : 'rounded-full whitespace-nowrap',
+                        )}
                     >
                         <TooltipPrimitive.Arrow
                             className={cn(
