@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 03
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] Nothing of the message or Retry is cut off or sticks out at any cover size, at 1280 and 390 wide.
 - [x] Retry has an accessible name that says which cover it loads, and the failure is still announced.
