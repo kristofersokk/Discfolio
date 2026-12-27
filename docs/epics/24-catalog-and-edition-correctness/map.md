@@ -39,3 +39,6 @@
 | [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | needs-triage |
 | [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | resolved     |
 | [18: Show a Copy whose Release moved to another Album](./issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | 17         | needs-triage |
+| [19: Refuse a save from an out-of-date Edition dialog](./issues/19-refuse-a-save-from-an-out-of-date-edition-dialog.md)         | 08         | needs-triage |
+| [20: Treat an incomplete discovery as fresh for a while](./issues/20-treat-an-incomplete-discovery-as-fresh-for-a-while.md)     | 06         | needs-triage |
+| [21: Say when search or a discography lost an item](./issues/21-say-when-search-or-a-discography-lost-an-item.md)               | 06         | needs-triage |
