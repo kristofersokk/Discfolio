@@ -590,7 +590,11 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         );
                                     }}
                                 >
-                                    <AlbumArtwork id={item.id} transition />
+                                    <AlbumArtwork
+                                        id={item.id}
+                                        title={item.title}
+                                        transition
+                                    />
                                     <span>
                                         <span className='browse-badge'>
                                             Album

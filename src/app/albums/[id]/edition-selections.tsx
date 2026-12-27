@@ -768,6 +768,7 @@ export function EditionSelections({
             <section className='album-hero' aria-label='Album details'>
                 <AlbumArtwork
                     id={album.id}
+                    title={album.title}
                     transition
                     revision={releaseRevision}
                 />
@@ -977,6 +978,7 @@ export function EditionSelections({
                             >
                                 <AlbumArtwork
                                     id={album.id}
+                                    title={item.name}
                                     edition={item.editionId ?? undefined}
                                     revision={releaseRevision}
                                 />

@@ -325,6 +325,7 @@ export function AlbumDetail({
                 <div className='album-hero' aria-busy='true'>
                     <AlbumArtwork
                         id={id}
+                        title='this Album'
                         transition
                         revision={artworkRevision}
                     />

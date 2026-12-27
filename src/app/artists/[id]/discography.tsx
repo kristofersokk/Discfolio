@@ -758,6 +758,7 @@ export function ArtistDiscography({
                             >
                                 <AlbumArtwork
                                     id={album.id}
+                                    title={album.title}
                                     transition
                                     edition={
                                         savedEntries.find(

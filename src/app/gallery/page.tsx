@@ -13,6 +13,7 @@ import {
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
+import { FailedCoverExample } from './failed-cover-example';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
 
@@ -184,6 +185,24 @@ export default function GalleryPage() {
                 </Group>
                 <Group scope='missing-image' title='Portrait, on the page' row>
                     <MissingImageSizes kind='artist' />
+                </Group>
+            </Component>
+
+            <Component title='Failed cover'>
+                <Group scope='failed-cover' title='Covers, on the page' row>
+                    <FailedCoverExample
+                        variant='outline'
+                        label='Retry artwork'
+                    />
+                </Group>
+                <Group scope='failed-cover' title='Covers, on a card'>
+                    <div className='flex flex-wrap items-start gap-3 rounded-xl bg-surface p-4'>
+                        <FailedCoverExample
+                            variant='filled'
+                            label='Retry artwork'
+                        />
+                        <FailedCoverExample variant='link' />
+                    </div>
                 </Group>
             </Component>
 
