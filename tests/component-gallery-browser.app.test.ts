@@ -33,6 +33,8 @@ const variants = [
     'secondary',
     'tertiary',
     'outline',
+    'filled',
+    'wishlist',
     'ghost',
     'destructive',
     'link',

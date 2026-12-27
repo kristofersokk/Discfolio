@@ -19,6 +19,8 @@ test('every variant renders its own colours', () => {
         secondary: 'bg-secondary',
         tertiary: 'bg-tertiary',
         outline: 'border-input',
+        filled: 'bg-filled',
+        wishlist: 'bg-wishlist',
         ghost: 'hover:bg-border',
         destructive: 'bg-destructive',
         link: 'underline',

@@ -101,14 +101,19 @@ parts are listed in the [conventions index](../conventions.md).
 - Show shared components in a dev-only gallery page rather than Storybook.
   Revisit Storybook when there are more than about 30 shared components or
   when visual regression tests are wanted.
+- A button always has an outline or a background that differs from what
+  surrounds it, unless its variant is meant to have neither, such as `link` or
+  `ghost`. On the page or a borderless surface use the `outline` variant;
+  inside an outlined box, such as a card, dialog, empty state or toast, use
+  `filled`, as a second outline would be nested.
 - Never nest thin borders: a bordered item must not sit inside a bordered
-  container, such as an outlined card inside an outlined panel. Chips, badges
-  and form fields are small inline elements and are exempt. Separate each
-  level by one means only, for example dividers between plain rows in one
-  container, borderless surfaces, or outlined cards with no outer box. New UI
-  must follow this, and existing UI that still has the pattern loses it when
-  that UI is next changed. Known places are tracked in
-  [12/05](../epics/12-releases-list-and-shared-format-selector/issues/05-remove-nested-thin-borders-elsewhere.md).
+  container, such as an outlined card inside an outlined panel. Chips, badges,
+  form fields, checkboxes and switches are small inline elements and are
+  exempt. Covers have no frame; a missing one has the page colour, so that it
+  still shows as a square. Separate each level by one means only, for example
+  dividers between plain rows in one container, borderless surfaces, or
+  outlined cards with no outer box. `tests/nested-outlines-browser.app.test.ts`
+  checks the main views.
 - Show subsections as groups. When a form, dialog or panel has a subsection,
   such as a choice with its options or a text field with its label and hint,
   keep the group's elements close together and leave clearly more space

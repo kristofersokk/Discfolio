@@ -286,7 +286,7 @@ export function MetadataDialog({
                         </tbody>
                     </table>
                     <Dialog.Close
-                        render={<Button variant='outline' className='mt-4' />}
+                        render={<Button variant='filled' className='mt-4' />}
                     >
                         Close
                     </Dialog.Close>

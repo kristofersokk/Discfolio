@@ -30,6 +30,12 @@ const buttonVariants = cva(
                     'bg-tertiary text-tertiary-foreground not-data-disabled:hover:bg-tertiary/90',
                 outline:
                     'border-input bg-background text-foreground not-data-disabled:hover:bg-border',
+                // Replaces `outline` inside an outlined box, such as a card,
+                // dialog or toast, where a second outline would be nested.
+                filled: 'bg-filled text-foreground not-data-disabled:hover:bg-filled-hover',
+                // The "On Wishlist" state, as `secondary` is "In Library".
+                wishlist:
+                    'bg-wishlist text-wishlist-foreground not-data-disabled:hover:bg-wishlist/85',
                 ghost: 'text-foreground not-data-disabled:hover:bg-border',
                 destructive:
                     'bg-destructive text-destructive-foreground not-data-disabled:hover:bg-destructive/90',

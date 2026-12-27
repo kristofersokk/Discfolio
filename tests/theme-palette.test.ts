@@ -33,7 +33,8 @@ const tokens = [
     'tertiary-foreground',
     'wishlist',
     'wishlist-foreground',
-    'wishlist-mark',
+    'filled',
+    'filled-hover',
     'destructive',
     'destructive-foreground',
     'ring',
@@ -73,6 +74,7 @@ test('removed tokens produce no CSS and are not referenced', async () => {
         'popover',
         'error-indicator',
         'wishlist-hover',
+        'wishlist-mark',
     ];
     const css = await build(removed.map((name) => `bg-${name}`));
     for (const name of removed) {
@@ -81,6 +83,6 @@ test('removed tokens produce no CSS and are not referenced', async () => {
     const globals = readFileSync(join(appDir, 'globals.css'), 'utf8');
     assert.doesNotMatch(
         globals,
-        /--color-(brand|library|accent|muted\)|muted;|card|popover|error-indicator|wishlist-hover)/,
+        /--color-(brand|library|accent|muted\)|muted;|card|popover|error-indicator|wishlist-hover|wishlist-mark)/,
     );
 });

@@ -527,6 +527,7 @@ export function EditionSelections({
                 name={hero && active ? `${onLabel}: remove ${target}` : name}
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
+                offVariant='filled'
                 title={hero ? undefined : name}
                 pending={
                     removing?.list === next &&
@@ -1567,6 +1568,7 @@ export function EditionSelections({
                                                                                     item.exactRelease !==
                                                                                         null) ? (
                                                                                         <ReleaseArtwork
+                                                                                            retryVariant='filled'
                                                                                             releaseId={
                                                                                                 release.id
                                                                                             }
@@ -1920,7 +1922,7 @@ export function EditionSelections({
                             {statusUnknown && (
                                 <Button
                                     type='button'
-                                    variant='outline'
+                                    variant='filled'
                                     onClick={() => window.location.reload()}
                                 >
                                     Reload page
@@ -1941,7 +1943,7 @@ export function EditionSelections({
                                 </Button>
                                 <Button
                                     type='button'
-                                    variant='outline'
+                                    variant='filled'
                                     disabled={busy}
                                     onClick={close}
                                 >

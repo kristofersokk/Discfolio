@@ -31,15 +31,16 @@ type CollectionActionProps = Omit<
     /** Shows only the icon, as a square. */
     iconOnly?: boolean;
     size?: 'sm' | 'md';
+    /** The look when off: `filled` inside an outlined box, such as a card. */
+    offVariant?: 'outline' | 'filled';
 };
 
 /**
  * The Library or Wishlist action, the same everywhere. Off: an outline button
- * with the outlined icon. On: the Library is solid secondary with the filled
- * icon and "In Library"; the Wishlist is a gold outline with a filled heart
- * and "On Wishlist". Pending shows a Spinner in a tertiary outline (an owned Library action stays
- * solid secondary), and a
- * disabled action is the outline button faded.
+ * (filled inside an outlined box) with the outlined icon. On: a solid button
+ * with the filled icon, secondary with "In Library" or gold with "On
+ * Wishlist". Pending shows a Spinner, and turns an off action's text and
+ * outline tertiary. A disabled action is the same button faded.
  */
 function CollectionAction({
     list,
@@ -47,13 +48,15 @@ function CollectionAction({
     name,
     iconOnly = false,
     size = 'md',
+    offVariant = 'outline',
     pending,
     className,
     ...props
 }: CollectionActionProps) {
     const label = collectionListLabels[list];
     const Icon = list === 'library' ? LibraryIcon : WishlistIcon;
-    const variant = on && list === 'library' ? 'secondary' : 'outline';
+    const onVariant = list === 'library' ? 'secondary' : 'wishlist';
+    const variant = on ? onVariant : offVariant;
     const shared = {
         variant,
         'aria-label': name,
@@ -62,13 +65,10 @@ function CollectionAction({
         ...(pending === undefined ? {} : { pending }),
         leadingIcon: <Icon filled={on} />,
         className: cn(
-            on &&
-                list === 'wishlist' &&
-                'border-wishlist text-wishlist-mark not-data-disabled:hover:bg-wishlist/15',
-            // An owned Library action keeps its solid secondary look, with
-            // the Spinner in the secondary foreground.
-            variant === 'outline' &&
-                'data-pending:border-tertiary data-pending:text-tertiary',
+            // An on action keeps its solid look, with the Spinner in its
+            // own text colour.
+            !on && 'data-pending:text-tertiary',
+            variant === 'outline' && 'data-pending:border-tertiary',
             className,
         ),
         ...props,
