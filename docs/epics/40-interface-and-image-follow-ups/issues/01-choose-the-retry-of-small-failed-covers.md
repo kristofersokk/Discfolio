@@ -6,7 +6,22 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Two candidates are shown as real screenshots at each of these sizes.
-- [ ] The choice, and from which size it applies, is recorded in the Answer, and the prototypes are deleted.
+- [x] Two candidates are shown as real screenshots at each of these sizes.
+- [x] The choice, and from which size it applies, is recorded in the Answer, and the prototypes are deleted.
+
+## Answer
+
+Chosen with the user on 2026-12-27, after one round: candidate B on the
+[sheet](../screenshots/40-01/1-failed-cover-retry.png).
+
+- A failed cover of up to 100 px is one button that fills the whole cover: the
+  shared red error mark above the word "Retry", with no other visible message.
+- A larger cover keeps today's message and "Retry artwork" button.
+- The button looks as Retry does today: `filled` in the collection dialog and
+  the Edition card, `outline` in the Release row.
+- Turned down: A, a small icon-only Retry, which does not show that something
+  failed.
+
+The prototype was injected into the demo page and is not in the code.
