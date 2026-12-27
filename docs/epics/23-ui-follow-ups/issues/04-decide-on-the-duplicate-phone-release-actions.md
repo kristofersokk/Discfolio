@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The user's choice is recorded in the Answer, with screenshots at 390 wide.
 - [ ] If the menu items go, a browser test checks that the phone menu has no collection items and the row buttons still work.
