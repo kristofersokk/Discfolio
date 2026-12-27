@@ -21,6 +21,7 @@ import {
     ReleaseDetailChips,
     ReleaseDetailsLine,
     ReleaseDisambiguation,
+    ReleaseMovedNote,
 } from './release-detail-chips';
 
 // Shown as unknown in the metadata table while no source has them. A Release
@@ -62,7 +63,8 @@ function ReleaseNotes({ notes }: { notes: string }) {
 
 /**
  * One Release in the Releases list: its cover, title, collection actions and
- * Release menu, metadata line, detail chips, errors and notes.
+ * Release menu, metadata line, note that the collector moved it, detail chips,
+ * errors and notes.
  */
 export function ReleaseRow({
     release,
@@ -76,7 +78,7 @@ export function ReleaseRow({
     artworkRevision,
 }: {
     release: CatalogRelease;
-    /** The Edition whose group shows the Release, for its badge. */
+    /** The Edition whose group shows the Release, for its badge and moved note. */
     edition: Edition | null;
     /** The Release's date as its group shows it, if shortened. */
     date: string | undefined;
@@ -189,6 +191,7 @@ export function ReleaseRow({
                     disambiguation={releaseBadge(release, edition)}
                 />
                 <ReleaseDetailsLine release={release} date={date} />
+                {edition && release.editionMoved && <ReleaseMovedNote />}
                 <ReleaseDetailChips release={release} />
                 {collection.errors[release.id] && (
                     <p role='alert'>{collection.errors[release.id]}</p>

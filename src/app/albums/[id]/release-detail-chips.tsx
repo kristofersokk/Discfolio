@@ -70,6 +70,24 @@ function Icon({ children }: { children: ReactNode }) {
     );
 }
 
+/** Says that the collector moved the Release to the Edition it is listed under. */
+export function ReleaseMovedNote() {
+    return (
+        <p className='text-sm text-muted-foreground'>
+            <span className='inline-flex gap-1.5'>
+                {/* As tall as a line, so it stays level with the first one. */}
+                <span className='inline-flex h-[1lh] items-center'>
+                    <Icon>
+                        <path d='m15 14 5-5-5-5' />
+                        <path d='M4 20v-7a4 4 0 0 1 4-4h12' />
+                    </Icon>
+                </span>
+                Moved here by you
+            </span>
+        </p>
+    );
+}
+
 const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
     discs: (
         <Icon>

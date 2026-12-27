@@ -965,6 +965,15 @@ export const unlistedRelease = {
         title: 'McCartney III (moved Release)',
     },
 };
+/** A Release that the demo's collector moved to an Edition they made. */
+export const movedRelease = {
+    id: '6c5a4490-af82-4ab7-840f-e65e6c922bc0',
+    albumId: '565bc302-648b-4f0e-a866-1794d6fa2211',
+    edition: {
+        id: '10000000-0000-4000-8000-000000000200',
+        name: 'Deluxe edition with Blu-ray',
+    },
+};
 const libraryReleaseByAlbum = new Map<string, string>([
     [
         'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3',

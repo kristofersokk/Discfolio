@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import {
     demoFeaturedAlbums,
     failedImageArtist,
+    movedRelease,
     previewAlbums,
     previewArtist,
     previewReleases,
@@ -56,6 +57,11 @@ export default function DemoPage() {
                     href={`/albums/${unlistedRelease.albumId}`}
                     title='Edition without listed Releases'
                     description='Open an Album with a Copy of a Release that MusicBrainz no longer lists for it.'
+                />
+                <DemoCard
+                    href={`/albums/${movedRelease.albumId}`}
+                    title='Release you moved'
+                    description='Open an Album with a Release moved to an Edition made by hand, and see the note on its row.'
                 />
             </DemoSection>
 

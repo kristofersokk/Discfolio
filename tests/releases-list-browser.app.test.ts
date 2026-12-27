@@ -4,10 +4,13 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { assertFilterRow } from './support/filter-row.ts';
+import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
 
 // A demo Library Album whose Releases fall into three Editions.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
+// A demo Library Album with a Release that the collector moved.
+const gimmeSomeTruth = '565bc302-648b-4f0e-a866-1794d6fa2211';
 
 /** Waits until every row of the Releases list shows its cover. */
 async function everyCoverShown(page: Page) {
@@ -552,5 +555,46 @@ test(
                 true,
             );
             await allBlue();
+        }),
+);
+
+test(
+    'a Release says that the collector moved it to its Edition',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('releases-list-browser', async (base, page) => {
+            await page.goto(`${base}/albums/${gimmeSomeTruth}`);
+            const releases = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
+            });
+            const row = (edition: string) =>
+                releases
+                    .getByRole('region', { name: edition, exact: true })
+                    .getByRole('listitem')
+                    .filter({ has: page.getByRole('heading', { level: 4 }) });
+            const marker = (container: Locator) =>
+                container.getByText('Moved here by you', { exact: true });
+            const moved = row('Deluxe edition with Blu-ray');
+            await moved.waitFor();
+            await marker(moved).waitFor();
+            assert.equal(await row('Unknown edition').count(), 1);
+            assert.equal(await marker(releases).count(), 1);
+            const [date, line, chips] = await readBoxes(
+                moved.locator('time'),
+                marker(moved),
+                moved.getByRole('list', { name: 'Release details' }),
+            );
+            assert.ok(date && line && chips);
+            assert.ok(line.y >= date.y + date.height, 'under the date');
+            assert.ok(chips.y >= line.y + line.height, 'above the chips');
+
+            // It goes away with the move.
+            await moved
+                .getByRole('button', { name: /^Release actions for/u })
+                .click();
+            await page.getByRole('menuitem', { name: /^Undo move/u }).click();
+            await row('Unknown edition').nth(1).waitFor();
+            await marker(releases).waitFor({ state: 'detached' });
         }),
 );

@@ -10,6 +10,7 @@ const fullCircle = 'e6c09cdc-f128-4c56-a00e-a1a1872947fb';
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
 const ten = '3d22d747-fada-49f5-b649-ca1901beb3f2';
 const mcCartneyIII = '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8';
+const gimmeSomeTruth = '565bc302-648b-4f0e-a866-1794d6fa2211';
 const utgard = 'c3975843-f064-4778-b341-cce2bad5c4be';
 
 type EditionsResponse = {
@@ -19,6 +20,7 @@ type EditionsResponse = {
         name: string;
         formats: string[];
         releaseIds: string[];
+        movedReleaseIds: string[];
     }[];
 };
 
@@ -172,6 +174,28 @@ test('McCartney III has a Copy in an Edition whose Releases are no longer listed
                 libraryCount: 0,
                 releasesUnlisted: false,
             },
+        ],
+    );
+});
+
+test('Gimme Some Truth. has a Release that the collector moved to an Edition they made', async () => {
+    assert.deepEqual(
+        (await editionsOf(gimmeSomeTruth)).map(
+            ({ kind, name, releaseIds, movedReleaseIds }) => ({
+                kind,
+                name,
+                releases: releaseIds.length,
+                moved: movedReleaseIds.length,
+            }),
+        ),
+        [
+            {
+                kind: 'collector',
+                name: 'Deluxe edition with Blu-ray',
+                releases: 1,
+                moved: 1,
+            },
+            { kind: 'unknown', name: 'Unknown edition', releases: 1, moved: 0 },
         ],
     );
 });
