@@ -208,12 +208,13 @@ test(
                 '.release-tabs .segmented-tabs-list',
             );
             await releaseTabList.waitFor();
+            // A phone shows a fade instead of the scrollbar.
             assert.deepEqual(
                 await releaseTabList.evaluate((element) => {
                     const style = getComputedStyle(element);
                     return [style.scrollbarWidth, style.overflowX];
                 }),
-                ['thin', 'auto'],
+                ['none', 'auto'],
             );
             assert.equal(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,

@@ -1169,16 +1169,16 @@ h2 {
         --phone-layout: 1;
     }
     /* The Edition name with the Release count at its right, and the track
-       count and Formats below. */
+       count and Formats below. The count moves below the name only where it
+       would leave the name too little room, as with zoomed text. */
     .release-group-header {
         column-gap: 0.75rem;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
     }
     .release-group-details {
         display: contents;
     }
     .release-group-heading {
+        flex: 1 1 7rem;
         font-size: 1.15rem;
     }
     /* The chevron and the count are level with the first line of a name that
@@ -1192,8 +1192,7 @@ h2 {
     .release-group-count {
         align-self: start;
         font-size: 0.875rem;
-        grid-column: 2;
-        grid-row: 1;
+        order: 1;
         /* The line and border heights of the heading's button. */
         line-height: calc(1.15rem * 1.5);
         padding-top: 1px;
@@ -1203,17 +1202,19 @@ h2 {
     .release-group-facts {
         align-items: center;
         display: flex;
+        flex: 0 0 100%;
         flex-wrap: wrap;
         font-size: 0.875rem;
         gap: 0.25rem 0.6rem;
-        grid-column: 1 / -1;
+        order: 2;
         padding-left: 2rem;
     }
     /* A big cover with the title, badge and metadata beside it; the chips
        and other details run full width below. */
     .release-row {
         column-gap: 0.9rem;
-        grid-template-columns: 6.25rem minmax(0, 1fr);
+        /* The cover shrinks for zoomed text, so the title still fits. */
+        grid-template-columns: min(6.25rem, 41%) minmax(0, 1fr);
         padding: 1rem;
         row-gap: 0;
     }
