@@ -10,6 +10,7 @@
 - [03](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md): A discovery that lost something MusicBrainz sent is stored and fresh for a day; a format MusicBrainz does not know is no loss, and only a cover that failed to load makes a refresh ask for a retry.
 - [08](./issues/08-show-and-move-a-copy-whose-release-moved.md): A Release that a Copy or wish in its old Album names cannot be added in the new Album; "Move here" moves every such entry in one write, and the old Edition card links to the new Album.
 - [04](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md): A label, release event or Album credit that lost any part, however deep, keeps the whole stored list and makes the refresh or discovery incomplete; a value sent as null is not a loss.
+- [11](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md): After "Move here" an Edition switched on only to reach its exact Releases is switched off again, so a save adds nothing for the whole Edition; one with a saved whole-Edition entry or a ticked format stays on.
 
 ## Issue order
 
@@ -25,4 +26,4 @@
 | [08: Show and move a Copy whose Release moved](./issues/08-show-and-move-a-copy-whose-release-moved.md)                         | 01, 02     | resolved        |
 | [09: Keep the focus when a dialog save fails](./issues/09-keep-the-focus-when-a-dialog-save-fails.md)                           | None       | needs-triage    |
 | [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage    |
-| [11: Keep an Edition opened for Move here out of the save](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md) | 08         | claimed         |
+| [11: Keep an Edition opened for Move here out of the save](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md) | 08         | resolved        |

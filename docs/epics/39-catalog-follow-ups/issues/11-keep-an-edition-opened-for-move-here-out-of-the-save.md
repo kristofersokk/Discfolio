@@ -6,10 +6,25 @@
 
 **Blocked by:** 08
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] Wishlist dialog: after switching the Edition on, "Move here" and "Save selections", only the moved wish exists, with its `dateAdded`.
-- [ ] The Library dialog gives the matching result: only the moved Copies, no extra Copy.
-- [ ] An Edition that already had a whole-Edition wish or other selections before the dialog opened keeps them, and anything else the user ticked, before or after the move, is still saved.
-- [ ] A failed move changes nothing in the draft.
-- [ ] The dialog shows what will be saved: the switch and checkboxes after the move agree with it, and closing without other changes does not ask to discard unsaved changes.
+- [x] Wishlist dialog: after switching the Edition on, "Move here" and "Save selections", only the moved wish exists, with its `dateAdded`.
+- [x] The Library dialog gives the matching result: only the moved Copies, no extra Copy.
+- [x] An Edition that already had a whole-Edition wish or other selections before the dialog opened keeps them, and anything else the user ticked, before or after the move, is still saved.
+- [x] A failed move changes nothing in the draft.
+- [x] The dialog shows what will be saved: the switch and checkboxes after the move agree with it, and closing without other changes does not ask to discard unsaved changes.
+
+## Answer
+
+After a successful move, an Edition that was switched on only to reach its exact Releases is switched off again, with the picker still open and the moved Release ticked. This is what the dialog shows when it is opened again later. Without outlines, at 1280 and 390 px: Wishlist ([1280](../screenshots/39-11/wishlist-after-move-1280.png), [390](../screenshots/39-11/wishlist-after-move-390.png)) and Library ([1280](../screenshots/39-11/library-after-move-1280.png), [390](../screenshots/39-11/library-after-move-390.png)).
+
+- The switch stays on when the Edition had a whole-Edition entry when the dialog opened, when a format is ticked, or when "Also add an unspecified Release" is ticked.
+- Other exact Releases that were ticked stay ticked and are saved, with the switch off. To also want or own the whole Edition, the user switches it on again.
+- A format that is ticked before the move and unticked after it leaves the switch on, and so a wish for any format: ticking it had chosen the whole Edition, and the switch shows it.
+- "Remove … from Wishlist" for an exact Release is now saved also while its Edition is switched off. Before, such a tick was dropped when the dialog was opened from a Release row.
+
+Tests seen failing first, in `moved-release-draft-browser.app.test.ts`:
+
+- Wishlist: a second wish without a Release was saved beside the moved one. The same extra wish appeared after another Release was ticked and unticked.
+- Library: the Edition was still switched on after the move. No extra Copy was saved before this ticket either.
+- The wish ticked for removal was still there after the save.
