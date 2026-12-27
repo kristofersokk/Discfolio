@@ -93,35 +93,36 @@ The full level includes the quick one.
   signals or file modes, also run there before the ticket's full check:
   `npm run test:linux -- <test files>`, described in
   [Tests on Linux from Windows](../development.md#tests-on-linux-from-windows).
-  It waits for a full check and a full check waits for it, so run it in the
-  foreground with a 10-minute timeout too, and not beside a plain `npm test`.
+  It queues as every test run does, so run it in the foreground with a
+  10-minute timeout too.
 - Implementers run the full check as [step 6](#building-a-ticket) says; other
   sessions may run it either way [Always](always.md) allows.
-- Only one run that includes the `test` check goes at a time on the machine,
-  because overlapping ones cause false timeouts. A second one prints
-  `wait  for the checks running in <worktree> (process <id>)` and starts when
-  the first ends; let it wait. The lock is `full-check.lock` in the shared git
+- Every test run queues by itself: `npm run check`, `npm run check -- test`,
+  `npm test`, `npm run test:files` and `npm run test:linux`. Only one goes at a
+  time on the machine, because overlapping ones cause false timeouts. A second
+  one prints `wait  for the checks running in <worktree> (process <id>)` and
+  starts when the first ends; let it wait. The lock is `full-check.lock` in the shared git
   folder, and the next run takes over the lock of a process that has died.
-  Delete it by hand only when the named process is alive but is not a check,
-  which happens when the system reuses a dead check's id. The quick level and
-  named checks without `test` do not wait. A plain `npm test` does not queue
-  either, so do not run one beside a full check.
+  Delete it by hand only when the named process is alive but is not a test
+  run, which happens when the system reuses a dead run's id. The quick level and
+  named checks without `test` do not wait. Tests started with `node --test`
+  directly do not queue, so start them with the commands above.
 - A subagent's foreground command is moved to the background after about 180
   seconds, queued or running, whatever its timeout. If it is the check of
-  [step 6](#building-a-ticket) or `test:linux`, start no second one and do not
+  [step 6](#building-a-ticket) or another test run, start no second one and do not
   end your turn, or the coordinator gets an empty report. Repeat a foreground
   loop such as
   `for i in $(seq 16); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
   reading the file after each in case the run broke off, until it has the result.
-  `test:linux` never prints `checks passed`: wait for its closing `ℹ fail` count
+  Only `npm run check` prints `checks passed`: for another test run, wait for its closing `ℹ fail` count
   (`grep -q '^ℹ fail '`) or its completion notice. A `checks passed` from a
   Git hook is not this run's result. If you give up, stop it as the
   next bullet says.
-- Stop a check of yours with its whole process tree. Killed alone, it frees the
-  queue while its tests run on, and the next run's tests then overlap with
-  them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the
+- Stop a check or test run of yours with its whole process tree. Killed alone,
+  it frees the queue while its tests run on, and the next run's tests then
+  overlap with them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the
   process id in `full-check.lock`, after checking that the lock names your
-  worktree; for a check still waiting, stop the background command itself.
+  worktree; for a run still waiting, stop the background command itself.
 - Fast-forwarding a branch to a checked commit needs no rerun. For merging a
   moved `main`, see
   [Several epics at a time](coordinator.md#several-epics-at-a-time). Do not

@@ -6,7 +6,8 @@
 
 /**
  * A subshell's folder changes end with it, so each has a scope of its own,
- * whose `parent` is the scope around it.
+ * whose `parent` is the scope around it. Bash also runs a piped group such as
+ * `{ …; } | tail`, and a list that `&` puts in the background, in a subshell.
  * @typedef {{ parent?: Scope }} Scope
  */
 
@@ -147,6 +148,29 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
         let target = false;
         /** The here-string or ANSI-C string just read, if any. */
         let text;
+        /** Where the commands joined by `&&`, `||` and `|` start. */
+        let listStart = commands.length;
+        /** Where each open `{` or `do` starts, and the list around it. */
+        const groups = [];
+        /** Where the group that was just closed starts, if one was. */
+        let closed;
+        /** Whether a `( … )` of Bash was closed since the last operator. */
+        let subshellClosed = false;
+        const closeGroup = () => {
+            closed = groups.pop();
+            if (closed) listStart = closed.listStart;
+        };
+        /** Gives the commands from `start` on a subshell of their own. */
+        const inSubshell = (start) => {
+            const own = { parent: scope };
+            for (const command of commands.slice(start)) {
+                if (command.scope === scope) command.scope = own;
+                let inner = command.scope;
+                while (inner !== own && inner.parent && inner.parent !== scope)
+                    inner = inner.parent;
+                if (inner !== own && inner.parent) inner.parent = own;
+            }
+        };
         const add = (value, isQuoted = false) => {
             word += value;
             started = true;
@@ -165,7 +189,16 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 words.length === 0 &&
                 reservedWords.has(word);
             if (target) target = false;
-            else if (!reserved) words.push(word);
+            else if (!reserved) {
+                closed = undefined;
+                if (!powershell && !quoted && !words.length && word === 'done')
+                    closeGroup();
+                words.push(word);
+            } else if (word === '}') closeGroup();
+            else if (word === '{' || word === 'do') {
+                groups.push({ start: commands.length, listStart });
+                listStart = commands.length;
+            }
             dropWord();
         };
         const endCommand = () => {
@@ -213,7 +246,8 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 return add('()');
             }
             endCommand();
-            return list(inner, true);
+            list(inner, true);
+            subshellClosed = true;
         };
 
         while (at < source.length) {
@@ -223,7 +257,12 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 endWord();
             } else if (c === '\n') {
                 at++;
+                // A line may end in `&&`, and the list then goes on.
+                const ends =
+                    started || words.length > 0 || closed || subshellClosed;
+                subshellClosed = false;
                 endCommand();
+                if (ends) listStart = commands.length;
                 skipHeredocs();
             } else if (c === escape) {
                 const next = source[at + 1] ?? '';
@@ -255,9 +294,17 @@ export function shellCommands(text, tool = 'Bash', outer = {}) {
                 add('()');
             } else if (redirection()) {
                 continue;
-            } else if (c === ';' || c === '&' || c === '|') {
-                at++;
+            } else if ((text = take(/&&|\|\||\|&|[;&|]/y))) {
                 endCommand();
+                const [operator] = text;
+                if (powershell) continue;
+                if (operator === '&') inSubshell(listStart);
+                else if (closed && /^\|&?$/.test(operator))
+                    inSubshell(closed.start);
+                closed = undefined;
+                subshellClosed = false;
+                if (operator === '&' || operator === ';')
+                    listStart = commands.length;
             } else if (c === '(') {
                 parentheses();
             } else if (c === ')') {

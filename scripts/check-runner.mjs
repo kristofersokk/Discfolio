@@ -3,6 +3,7 @@
 // fails, the slow checks are skipped. A failed check's log is cut to a short
 // extract, and in GitHub Actions also becomes annotations, which can be read
 // without signing in.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -28,6 +29,8 @@ const levels = {
 };
 const FULL_LIMIT_SECONDS = 5 * 60;
 const LOCK_NAME = 'full-check.lock';
+// Tells the processes that a run starts which turn they are part of.
+const TURN_VARIABLE = 'DISCFOLIO_TEST_TURN';
 const LOCK_POLL_MS = 2000;
 const LOCK_REFUSED_LIMIT_MS = 30_000;
 const MOST_LINES = 20;
@@ -68,21 +71,38 @@ export function planRun(allChecks, requested) {
 
 // Waits until no other run on this machine is running the tests, and takes the
 // turn with a lock file in `directory`, because the tests of two runs at once
-// time out under the load. Prints the run it waits for, and each next one. Returns a function
-// that ends the turn; the turn also ends when the process exits or is
-// interrupted. A run without the tests needs no turn.
+// time out under the load. Prints the run it waits for, and each next one.
+// Returns a function that ends the turn; the turn also ends when the process
+// exits or is interrupted. A run without the tests needs no turn, and neither does one
+// started by the run that has it, such as the tests of a full check: `env`,
+// which the started processes get, says which turn that is.
 /**
  * @param {string[]} names the checks of the run
- * @param {{ directory: string, worktree: string, print: (line: string) => void, pollMs?: number }} options
+ * @param {{
+ *   directory: string,
+ *   worktree: string,
+ *   print: (line: string) => void,
+ *   pollMs?: number,
+ *   env?: Record<string, string | undefined>,
+ *   exitOnSignal?: boolean,
+ * }} options `exitOnSignal` is false for a caller that handles signals itself
  * @returns {Promise<() => void>}
  */
 export async function takeTurn(
     names,
-    { directory, worktree, print, pollMs = LOCK_POLL_MS },
+    {
+        directory,
+        worktree,
+        print,
+        pollMs = LOCK_POLL_MS,
+        env = process.env,
+        exitOnSignal = true,
+    },
 ) {
     if (!names.includes('test')) return () => {};
     const path = join(directory, LOCK_NAME);
     const text = lockText({ worktree });
+    const partOf = env[TURN_VARIABLE];
     let waitingFor;
     let refusedSince;
     while (true) {
@@ -90,6 +110,7 @@ export async function takeTurn(
             const { taken, holder } = tryLock(path, text);
             if (taken) break;
             refusedSince = undefined;
+            if (holder && partOf && holder.id === partOf) return () => {};
             if (holder && holder.id !== waitingFor) {
                 waitingFor = holder.id;
                 print(
@@ -105,9 +126,11 @@ export async function takeTurn(
         await sleep(pollMs);
     }
 
+    env[TURN_VARIABLE] = JSON.parse(text).id;
     const signals = /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP']);
     const release = () => {
         unlock(path, text);
+        delete env[TURN_VARIABLE];
         process.off('exit', release);
         for (const signal of signals) process.off(signal, interrupt);
     };
@@ -115,8 +138,29 @@ export async function takeTurn(
     const interrupt = (/** @type {NodeJS.Signals} */ signal) =>
         process.exit(128 + constants.signals[signal]);
     process.on('exit', release);
-    for (const signal of signals) process.on(signal, interrupt);
+    if (exitOnSignal)
+        for (const signal of signals) process.on(signal, interrupt);
     return release;
+}
+
+// Takes the turn that all worktrees of this repository share, as `takeTurn`.
+/**
+ * @param {string[]} names
+ * @param {{ exitOnSignal?: boolean }} [options]
+ */
+export async function takeSharedTurn(names, options = {}) {
+    if (!names.includes('test')) return () => {};
+    const gitPath = (/** @type {string} */ option) =>
+        execFileSync('git', ['rev-parse', '--path-format=absolute', option], {
+            encoding: 'utf8',
+            windowsHide: true,
+        }).trim();
+    return takeTurn(names, {
+        directory: gitPath('--git-common-dir'),
+        worktree: gitPath('--show-toplevel'),
+        print: (line) => console.log(line),
+        ...options,
+    });
 }
 
 // Runs the planned checks with `run(name)` resolving to an exit code. Returns
