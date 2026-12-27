@@ -28,6 +28,13 @@ Find every remaining nested thin border and remove the pattern place by place th
 - 05 is chosen in a design round and added to Button and the component gallery; the pasted `h-auto min-h-9 max-w-full min-w-0 whitespace-normal py-2` overrides in `src/app/search/search.tsx` and `src/app/artists/[id]/discography.tsx` go.
 - Components a ticket touches move into the atomic folders per the conventions' sharing rule, and design rounds use shared components.
 
+The user chose these designs from sheets on 2026-12-27:
+
+- 01: Covers lose their frames everywhere. Outlined buttons inside an outlined box become filled ones. The format tabs in the collection dialog get a tinted track without an outline. A second round settles whether the cards keep their outline and how "On Wishlist" looks. The user's rule for buttons, to be added to the UI conventions: a button always has an outline or a background that differs from what surrounds it, unless its variant is meant to have neither, such as a link.
+- 02 and 04: On phones a Release row has no Library and Wishlist icon buttons. The "..." menu keeps its collection items and stays at the top right, level with the title's first line. Wider screens keep their row buttons.
+- 03: A moved Release shows an arrow and "Moved here by you" on a line of its own under the date.
+- 05: A Button that wraps its text is centred, with tighter lines, more padding and balanced line lengths.
+
 ## Testing Decisions
 
 - Screenshots at 1280 and 390 wide are attached to each ticket's Answer.
