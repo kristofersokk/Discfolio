@@ -49,4 +49,4 @@ describes, unless the user says otherwise.
    `ready-for-human`. One stopped epic does not stop the others.
 6. **Report** the resolved epics, where work stopped and why, and any
    follow-up issues left `needs-triage`. Ask the user to run
-   `/mattpocock-skills:retro`.
+   `/mattpocock-skills:retro`, then `/cleanup`.
