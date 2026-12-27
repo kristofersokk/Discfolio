@@ -64,9 +64,19 @@ export type VerifiedArtistImage = {
     sourceUrl: string;
 };
 
-function plainCredit(html: string): string {
+/** Elements that start a line of their own where Commons shows a credit. */
+const blockElements = new Set(
+    'br p div ul ol li dl dt dd table tr blockquote h1 h2 h3 h4 h5 h6'.split(
+        ' ',
+    ),
+);
+
+/** The lines of a credit as Commons shows it, without the empty ones. */
+function creditLines(html: string): string[] {
     function text(node: DefaultTreeAdapterMap['childNode']): string {
-        if (node.nodeName === '#text' && 'value' in node) return node.value;
+        // A line break in the HTML source is shown as a space.
+        if (node.nodeName === '#text' && 'value' in node)
+            return node.value.replace(/[\t\n\f\r ]+/gu, ' ');
         if (
             node.nodeName === 'script' ||
             node.nodeName === 'style' ||
@@ -82,9 +92,18 @@ function plainCredit(html: string): string {
             )
         )
             return '';
-        return 'childNodes' in node ? node.childNodes.map(text).join('') : '';
+        const content =
+            'childNodes' in node ? node.childNodes.map(text).join('') : '';
+        if (node.nodeName === 'td' || node.nodeName === 'th')
+            return ` ${content} `;
+        return blockElements.has(node.nodeName) ? `\n${content}\n` : content;
     }
-    return parseFragment(html).childNodes.map(text).join('').trim();
+    return parseFragment(html)
+        .childNodes.map(text)
+        .join('')
+        .split('\n')
+        .map((line) => line.replace(/ {2,}/gu, ' ').trim())
+        .filter((line) => line !== '');
 }
 
 /** The licence as the caption shows it, or null when it is not accepted. */
@@ -338,13 +357,16 @@ async function commonsImage(
     if (!info) return null;
     const creditHtml =
         info.extmetadata.Attribution?.value ?? info.extmetadata.Artist?.value;
-    const credit = creditHtml ? plainCredit(creditHtml) : '';
     const accepted = acceptedLicense(
         info.extmetadata.LicenseShortName?.value,
         info.extmetadata.LicenseUrl?.value,
     );
     if (!accepted) return null;
     const { license, licenseUrl, needsAuthor } = accepted;
+    const lines = creditHtml ? creditLines(creditHtml) : [];
+    // CC BY and CC BY-SA require the credit, so it stays whole. CC0 and public
+    // domain do not, and the lines after the name are mostly archive notes.
+    const credit = needsAuthor ? lines.join(' ') : (lines[0] ?? '');
     const authorKnown =
         credit !== '' &&
         !/^(?:unknown(?: author| photographer| artist)?|anonymous)$/iu.test(

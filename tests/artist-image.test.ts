@@ -235,6 +235,49 @@ test('images under other licences or with mismatched links are refused', async (
         );
 });
 
+// The credits of two files as Commons sends them.
+const elvisCredit =
+    '<a href="https://en.wikipedia.org/wiki/Metro-Goldwyn-Mayer" class="extiw" title="w:Metro-Goldwyn-Mayer">Metro-Goldwyn-Mayer, Inc.</a><br> Reproduction Number: LC-USZ6-2067<br> Location: NYWTS -- BIOG';
+const fabsCredit =
+    '<p>United Press International (UPI Telephoto)<br>\n</p>\nCropping and retouching: User:Indopug and User:Misterweiss';
+
+test('a CC0 or public-domain credit is only its first line', async () => {
+    for (const [license, link] of [
+        ['CC0', cc0],
+        ['Public domain', null],
+    ] as const)
+        for (const [author, credit] of [
+            [elvisCredit, 'Metro-Goldwyn-Mayer, Inc.'],
+            [fabsCredit, 'United Press International (UPI Telephoto)'],
+            ['<div>Jane\nDoe</div><div>Archive note</div>', 'Jane Doe'],
+            ['<br>\n<p> </p><p>Jane Doe</p>Archive note', 'Jane Doe'],
+            [`Jane Doe<br>${'note '.repeat(300)}`, 'Jane Doe'],
+            ['Unknown author<br>Scanned by an archive', null],
+        ] as const)
+            assert.equal(
+                (await loadLicensed(license, link, author))?.credit,
+                credit,
+                `${license}: ${author.slice(0, 80)}`,
+            );
+});
+
+test('a CC BY or CC BY-SA credit of several lines stays whole', async () => {
+    for (const [license, path] of [
+        ['CC BY 4.0', 'by/4.0'],
+        ['CC BY-SA 3.0', 'by-sa/3.0'],
+    ] as const) {
+        const link = `https://creativecommons.org/licenses/${path}/`;
+        assert.equal(
+            (await loadLicensed(license, link, elvisCredit))?.credit,
+            'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067 Location: NYWTS -- BIOG',
+        );
+        assert.equal(
+            (await loadLicensed(license, link, fabsCredit))?.credit,
+            'United Press International (UPI Telephoto) Cropping and retouching: User:Indopug and User:Misterweiss',
+        );
+    }
+});
+
 test('a CC BY image without an author is refused', async () => {
     assert.equal(
         await loadLicensed(
@@ -561,12 +604,98 @@ test('a public-domain image without author or licence link is stored and read', 
     assert.deepEqual(stored, loaded);
 });
 
+/** Reads an Artist image stored before credits were shortened. */
+async function readStoredBefore(
+    license: string,
+    credit: string,
+    run: () => Promise<void>,
+) {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    try {
+        await createDatabase(directory);
+        const orm = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await orm.em.fork().insert(CachedArtistImageEntity, {
+                artistId,
+                contentType: 'image/png',
+                data: pixel.toString('base64'),
+                credit,
+                license,
+                licenseUrl: null,
+                sourceUrl:
+                    'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            });
+        } finally {
+            await orm.close();
+        }
+        await run();
+    } finally {
+        mock.restoreAll();
+        restore();
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+const offline = async () => {
+    throw new Error('offline');
+};
+
+test('a CC0 or public-domain image stored before shows the short credit', async () => {
+    for (const license of ['CC0', 'Public domain'])
+        // As it was stored: the line break of `<br>` is already lost.
+        await readStoredBefore(
+            license,
+            'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067',
+            async () => {
+                mock.method(
+                    globalThis,
+                    'fetch',
+                    providerResponses(
+                        elvisCredit,
+                        license === 'CC0' ? cc0 : null,
+                        {},
+                        license,
+                    ),
+                );
+                const read = await getArtistImage(artistId);
+                assert.equal(read?.credit, 'Metro-Goldwyn-Mayer, Inc.');
+                mock.restoreAll();
+                mock.method(globalThis, 'fetch', offline);
+                assert.deepEqual(await getArtistImage(artistId), read);
+            },
+        );
+});
+
+test('an image stored before is still shown, with its first stored line, while its source fails', async () => {
+    await readStoredBefore(
+        'Public domain',
+        'United Press International (UPI Telephoto)\n\n\nCropping and retouching',
+        async () => {
+            mock.method(globalThis, 'fetch', offline);
+            const read = await getArtistImage(artistId);
+            assert.equal(
+                read?.credit,
+                'United Press International (UPI Telephoto)',
+            );
+            assert.equal(read.data, pixel.toString('base64'));
+        },
+    );
+});
+
+test('a stored CC BY credit is read whole without asking its source', async () => {
+    for (const license of ['CC BY 4.0', 'CC BY-SA 3.0'])
+        await readStoredBefore(license, 'Jane Doe\nArchive', async () => {
+            const fetch = mock.method(globalThis, 'fetch', offline);
+            const read = await getArtistImage(artistId);
+            assert.equal(read?.credit, 'Jane Doe\nArchive');
+            assert.equal(fetch.mock.callCount(), 0);
+        });
+});
+
 test('a stored Artist image with broken bytes is replaced by a good download', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
     const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
-    const offline = async () => {
-        throw new Error('offline');
-    };
     try {
         await createDatabase(directory);
         const orm = await MikroORM.init(createDatabaseConfig(directory));

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The credits of the two files named in 27/03 are checked as Commons sends them. If their notes are on the same line as the name, the credit is cut at a fixed length instead, at a word's end and with an ellipsis; the Answer says which.
 - [ ] An empty first line is skipped.
