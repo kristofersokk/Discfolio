@@ -391,7 +391,6 @@ export const catalogReleaseSchema = z.object({
         .array(
             z.object({
                 name: z.enum(['Album', 'EP', 'Single']),
-                appliesTo: z.enum(['release', 'album-group']),
             }),
         )
         .default([]),

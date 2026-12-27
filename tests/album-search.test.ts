@@ -108,9 +108,9 @@ test('catalog release discovery maps supported formats and paginates', async () 
         assert.equal(first.releases[0]?.vinylCount, 3);
         assert.equal(first.releases[0]?.lpCount, 1);
         assert.deepEqual(first.releases[0]?.classifications, [
-            { name: 'Album', appliesTo: 'album-group' },
-            { name: 'EP', appliesTo: 'album-group' },
-            { name: 'Single', appliesTo: 'album-group' },
+            { name: 'Album' },
+            { name: 'EP' },
+            { name: 'Single' },
         ]);
         assert.equal(first.releases[1]?.uncertain, true);
         // MusicBrainz has types only on the Release Group.

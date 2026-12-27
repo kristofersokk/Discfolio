@@ -120,10 +120,7 @@ export type CatalogRelease = {
     vinylCount: number | null;
     lpCount: number | null;
     mediaKnown: boolean;
-    classifications: {
-        name: 'Album' | 'EP' | 'Single';
-        appliesTo: 'release' | 'album-group';
-    }[];
+    classifications: { name: 'Album' | 'EP' | 'Single' }[];
     formatDescriptions: string[];
     uncertain: boolean;
     metadataSources?: MetadataProvenance | undefined;
@@ -481,7 +478,7 @@ function releaseClassifications(
     const types = [group['primary-type'], ...(group['secondary-types'] ?? [])];
     return (['Album', 'EP', 'Single'] as const)
         .filter((name) => types.includes(name))
-        .map((name) => ({ name, appliesTo: 'album-group' }));
+        .map((name) => ({ name }));
 }
 
 function isVinylFormat(format: string): boolean {

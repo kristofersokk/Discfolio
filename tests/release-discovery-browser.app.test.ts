@@ -318,15 +318,12 @@ test(
                                         classifications: [
                                             {
                                                 name: 'Album',
-                                                appliesTo: 'album-group',
                                             },
                                             {
                                                 name: 'Single',
-                                                appliesTo: 'release',
                                             },
                                             {
                                                 name: 'Album',
-                                                appliesTo: 'release',
                                             },
                                         ],
                                     },
@@ -805,6 +802,8 @@ test(
                 'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',
                 'Release events Europe, 2021-06-02; GB, date unknown MusicBrainz · Displayed',
                 'Data quality High MusicBrainz · Displayed',
+                // A classification is its name alone, listed once.
+                'Classifications Album, Single Unknown · Displayed',
                 // Status is displayed without a stored source value.
                 'Status Official Unknown · Displayed',
                 // Packaging is the one identification detail nobody knows.

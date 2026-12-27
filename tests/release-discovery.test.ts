@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { register } from 'tsx/esm/api';
@@ -12,6 +13,7 @@ register();
 
 const { GET, PUT } = await import('@/app/api/albums/[id]/releases/route');
 const { createDatabaseConfig } = await import('@/db/config');
+const { catalogReleaseSchema } = await import('@/library/schemas');
 const { listSelectedAlbums, saveEditionSelections } =
     await import('@/library/selections');
 const { draftEditions } = await import('./support/draft-editions.ts');
@@ -175,9 +177,33 @@ test('discovering Releases for an unsaved Album caches results without collectio
             200,
         );
         assert.deepEqual(cachedPage.releases[0].classifications, [
-            { name: 'Album', appliesTo: 'album-group' },
-            { name: 'EP', appliesTo: 'album-group' },
+            { name: 'Album' },
+            { name: 'EP' },
         ]);
+        // Releases stored before the scope of classifications was dropped
+        // still have it.
+        const stored = new DatabaseSync(join(directory, 'discfolio.sqlite'));
+        try {
+            stored
+                .prepare(
+                    'update catalog_releases set classifications = ? where id = ?',
+                )
+                .run(
+                    JSON.stringify([
+                        { name: 'Album', appliesTo: 'album-group' },
+                    ]),
+                    releaseId,
+                );
+        } finally {
+            stored.close();
+        }
+        const scoped = await GET(new Request(url), context);
+        assert.equal(scoped.status, 200);
+        assert.deepEqual(
+            catalogReleaseSchema.parse((await scoped.json()).releases[0])
+                .classifications,
+            [{ name: 'Album' }],
+        );
         assert.equal(cachedPage.fresh, true);
         assert.equal(cachedPage.incomplete, false);
         const now = Date.now;

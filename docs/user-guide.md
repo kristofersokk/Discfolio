@@ -70,10 +70,9 @@ newest-first ordering; choose title order to scan alphabetically. Incomplete
 Release discovery is identified because filtered results may omit matches.
 Each Release uses only its own front cover: confirmed missing art has a
 placeholder, and retrieval failures can be retried. Supported vinyl sizes are
-shown separately from source classifications and labeled with their scope
-(Release or Album group). LP counts appear only when the source identifies LP
-media; other known vinyl counts are distinguished, and incomplete medium data
-does not produce a count. Each Release card also shows its number of discs,
+shown separately from source classifications, such as Album or EP. LP counts
+appear only when the source identifies LP media; other known vinyl counts are
+distinguished, and incomplete medium data does not produce a count. Each Release card also shows its number of discs,
 the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
 count; its metadata table lists each disc's position, format, title and track
 count. Cards also show the Release's Packaging, such as Gatefold Cover, and

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] No code or test names `appliesTo`, apart from the test below.
 - [ ] The metadata table shows a classification by its name alone, such as "Album".
