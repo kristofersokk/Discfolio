@@ -4,6 +4,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/atoms/button';
+import { Spinner } from '@/components/atoms/spinner';
 import type { ComponentProps, ReactNode } from 'react';
 import {
     metadataSources,
@@ -110,6 +111,39 @@ export function CatalogSourceMenu({
                 />
             )}
         </>
+    );
+}
+
+/**
+ * A menu item that refreshes catalog data. While `refreshing` it is disabled
+ * and shows the Spinner by its label, since choosing it closes the menu.
+ */
+export function RefreshMenuItem({
+    label,
+    refreshing,
+    disabled = false,
+    onClick,
+}: {
+    label: string;
+    refreshing: boolean;
+    disabled?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <Menu.Item
+            className='collection-menu-item'
+            disabled={refreshing || disabled}
+            onClick={onClick}
+        >
+            {refreshing ? (
+                <span className='inline-flex items-center gap-2'>
+                    <Spinner />
+                    {label}
+                </span>
+            ) : (
+                label
+            )}
+        </Menu.Item>
     );
 }
 

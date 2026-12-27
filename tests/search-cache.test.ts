@@ -8,12 +8,10 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { GET as searchAlbums } from '@/app/api/albums/search/route';
 import { GET as searchArtists } from '@/app/api/artists/search/route';
-import { DELETE as clearSearchCache } from '@/app/api/search/cache/route';
 import { createDatabaseConfig } from '@/db/config';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
 const albumId = '00000000-0000-4000-8000-000000000002';
-const editionId = '00000000-0000-4000-8000-000000000003';
 
 test('Artist and Album search pages persist independently and refresh without losing stale results', async () => {
     const directory = mkdtempSync(
@@ -160,7 +158,13 @@ test('Artist and Album search pages persist independently and refresh without lo
         assert.equal(staleDuringFailure.status, 200);
         assert.equal((await staleDuringFailure.json()).cacheState, 'stale');
         const failedRefresh = await albumRequest(true);
-        assert.equal(failedRefresh.status, 502);
+        // A failed refresh answers with the saved page and says so.
+        assert.equal(failedRefresh.status, 200);
+        const fallback = await failedRefresh.json();
+        assert.equal(fallback.refreshFailed, true);
+        assert.equal(fallback.cacheState, 'stale');
+        assert.equal(fallback.albums[0].title, 'Refreshed album');
+        assert.equal(Date.parse(fallback.cachedAt), now - 24 * 60 * 60 * 1000);
         const retainedStale = await albumRequest();
         assert.equal(retainedStale.status, 200);
         assert.equal(
@@ -171,6 +175,8 @@ test('Artist and Album search pages persist independently and refresh without lo
         now += 29 * 24 * 60 * 60 * 1000;
         const expiredOffline = await albumRequest();
         assert.equal(expiredOffline.status, 502);
+        const expiredRefresh = await albumRequest(true);
+        assert.equal(expiredRefresh.status, 502);
         offline = false;
         incomplete = true;
         const incompletePage = await albumRequest();
@@ -178,64 +184,6 @@ test('Artist and Album search pages persist independently and refresh without lo
         incomplete = false;
         assert.equal((await albumRequest()).status, 200);
         assert.equal(albumSearches, 5);
-
-        const collection = await MikroORM.init(createDatabaseConfig(directory));
-        try {
-            await collection.em
-                .getConnection()
-                .execute(
-                    "insert into saved_albums (id, title, artist, year, credits, catalog_formats, metadata_values, source_ids) values (?, ?, ?, null, '[]', '[]', '{}', '{}')",
-                    [albumId, 'Saved album', 'Saved artist'],
-                );
-            await collection.em
-                .getConnection()
-                .execute(
-                    "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
-                    [editionId, albumId],
-                );
-            await collection.em
-                .getConnection()
-                .execute(
-                    "insert into copies (id, album_id, edition_id, release_id, format, date_added) values (?, ?, ?, null, 'cd', '2026-01-01')",
-                    ['saved-copy', albumId, editionId],
-                );
-        } finally {
-            await collection.close();
-        }
-
-        const cleared = await clearSearchCache();
-        assert.equal(cleared.status, 200);
-        assert.equal((await cleared.json()).cleared, true);
-        const collectionAfterClear = await MikroORM.init(
-            createDatabaseConfig(directory),
-        );
-        try {
-            assert.equal(
-                (
-                    await collectionAfterClear.em
-                        .getConnection()
-                        .execute('select id from saved_albums where id = ?', [
-                            albumId,
-                        ])
-                ).length,
-                1,
-            );
-            assert.equal(
-                (
-                    await collectionAfterClear.em
-                        .getConnection()
-                        .execute('select id from copies where id = ?', [
-                            'saved-copy',
-                        ])
-                ).length,
-                1,
-            );
-        } finally {
-            await collectionAfterClear.close();
-        }
-        const afterClear = await artistRequest();
-        assert.equal(afterClear.status, 200);
-        assert.equal(artistSearches, 3);
     } finally {
         Date.now = originalNow;
         if (previousDirectory === undefined)

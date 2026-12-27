@@ -28,7 +28,6 @@ import {
 } from '@/app/format-selector';
 import { Button } from '@/components/atoms/button';
 import { Skeleton } from '@/components/atoms/skeleton';
-import { Spinner } from '@/components/atoms/spinner';
 import {
     EditionCardSkeletons,
     ReleasePickerSkeleton,
@@ -44,7 +43,11 @@ import {
     metadataValuesWithFallback,
     type MetadataValues,
 } from '@/library/metadata';
-import { CatalogSourceMenu, MetadataDialog } from '@/app/catalog-source-menu';
+import {
+    CatalogSourceMenu,
+    MetadataDialog,
+    RefreshMenuItem,
+} from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/app/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
@@ -832,29 +835,17 @@ export function EditionSelections({
                                 refreshingAlbum: refreshingAlbumMetadata,
                                 refreshingReleases,
                             }).map((action) => (
-                                <Menu.Item
+                                <RefreshMenuItem
                                     key={action.action}
-                                    className='collection-menu-item'
-                                    disabled={
-                                        action.disabled || loading || !!error
-                                    }
+                                    label={action.label}
+                                    refreshing={action.disabled}
+                                    disabled={loading || !!error}
                                     onClick={
                                         action.action === 'metadata'
                                             ? onRefreshAlbumMetadata
                                             : onRefreshReleases
                                     }
-                                >
-                                    {action.disabled ? (
-                                        // A refresh is running: the item
-                                        // shows the Spinner by its label.
-                                        <span className='inline-flex items-center gap-2'>
-                                            <Spinner />
-                                            {action.label}
-                                        </span>
-                                    ) : (
-                                        action.label
-                                    )}
-                                </Menu.Item>
+                                />
                             ))}
                         </CatalogSourceMenu>
                     </div>
