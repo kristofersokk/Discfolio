@@ -30,27 +30,48 @@ const pathOrigin = 'https://discfolio.invalid';
  */
 const longestReturnPath = 2000;
 
-/** The path without the page furthest back in it, or null if it has none. */
-function withoutOldestPage(path: string): string | null {
-    const url = new URL(path, pathOrigin);
-    const previous = url.searchParams.get('returnTo');
-    if (previous === null) return null;
-    const shorter = withoutOldestPage(previous);
-    if (shorter === null) url.searchParams.delete('returnTo');
-    else url.searchParams.set('returnTo', shorter);
-    return `${url.pathname}${url.search}`;
+/**
+ * The page of a path and the pages further back in it, nearest first, each
+ * without its own way back. Stops at one that is not a page to return to.
+ */
+function pagesBack(path: string): URL[] {
+    const pages: URL[] = [];
+    let next: string | null = path;
+    while (next !== null) {
+        const page: URL = new URL(next, pathOrigin);
+        next = safeReturnPath(page.searchParams.get('returnTo'));
+        page.searchParams.delete('returnTo');
+        pages.push(page);
+    }
+    return pages;
+}
+
+/** The path of the first page, with the others as its way back. */
+function nestedPath(pages: URL[]): string {
+    return pages.reduceRight<string | null>((returnTo, page) => {
+        const url = new URL(page);
+        if (returnTo !== null) url.searchParams.set('returnTo', returnTo);
+        return `${url.pathname}${url.search}`;
+    }, null)!;
+}
+
+/** The path without the oldest pages in it that make it too long. */
+function shortened(path: string): string {
+    const pages = pagesBack(path);
+    let shorter = nestedPath(pages.slice(0, 1));
+    for (let count = 2; count <= pages.length; count += 1) {
+        const longer = nestedPath(pages.slice(0, count));
+        if (longer.length > longestReturnPath) break;
+        shorter = longer;
+    }
+    return shorter;
 }
 
 function detailHref(pathname: string, returnTo: string | null): string {
-    let path = returnTo;
-    while (path !== null && path.length > longestReturnPath) {
-        const shorter = withoutOldestPage(path);
-        if (shorter === null) break;
-        path = shorter;
-    }
-    return path === null
-        ? pathname
-        : `${pathname}?${new URLSearchParams({ returnTo: path })}`;
+    if (returnTo === null) return pathname;
+    const path =
+        returnTo.length > longestReturnPath ? shortened(returnTo) : returnTo;
+    return `${pathname}?${new URLSearchParams({ returnTo: path })}`;
 }
 
 /**

@@ -100,3 +100,24 @@ test('a long way back drops its oldest pages, not the previous one', () => {
     }
     assert.ok(pagesBack(href).length >= 5);
 });
+
+test('a long way back drops a page in it that is not one to return to', () => {
+    const long = `q=${'a'.repeat(2000)}`;
+    for (const crafted of [
+        `http://[${'a'.repeat(2000)}`,
+        `https://example.invalid/?${long}`,
+        `/settings?${long}`,
+    ]) {
+        const inAlbum = `/albums/${albumId}?${new URLSearchParams({ returnTo: crafted })}`;
+        assert.equal(
+            artistHref(artistId, inAlbum),
+            artistHref(artistId, `/albums/${albumId}`),
+        );
+        // Also further back than the previous page.
+        const inArtist = `/artists/${artistId}?${new URLSearchParams({ returnTo: inAlbum })}`;
+        assert.equal(
+            albumHref(albumId, inArtist),
+            albumHref(albumId, artistHref(artistId, `/albums/${albumId}`)),
+        );
+    }
+});
