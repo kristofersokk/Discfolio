@@ -209,6 +209,14 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
             const ended = new Promise((resolve) => child.on('close', resolve));
             const { pid } = child;
             assert.ok(pid);
+            context.after(() => {
+                // After a failure the group still runs, and would hold up this file.
+                try {
+                    process.kill(-pid, 'SIGKILL');
+                } catch {
+                    // It has ended.
+                }
+            });
             assert.ok(await readUntil(async () => run.started(), Boolean));
             assert.equal(run.note('test').holder, pid);
             // Ctrl+C reaches the whole group, the other signals only the run.
