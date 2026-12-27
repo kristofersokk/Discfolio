@@ -4,13 +4,14 @@
 
 - The [spec](./spec.md) defines the scope.
 - 06 waits for 03 because both change `scripts/shot.mjs`. The rest can run in any order.
+- [02](./issues/02-let-every-test-run-take-its-turn.md): Every test run takes the shared turn in `scripts/run-tests.mjs`; `DISCFOLIO_TEST_TURN` tells the tests of a full check that the turn is already theirs.
 
 ## Issue order
 
 | Ticket                                                                                                                    | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Run changed browser tests on Linux before landing](./issues/01-run-changed-browser-tests-on-linux-before-landing.md) | None       | ready-for-agent |
-| [02: Let every test run take its turn](./issues/02-let-every-test-run-take-its-turn.md)                                   | None       | claimed         |
+| [02: Let every test run take its turn](./issues/02-let-every-test-run-take-its-turn.md)                                   | None       | resolved        |
 | [03: Take screenshots without outlines](./issues/03-take-screenshots-without-outlines.md)                                 | None       | ready-for-agent |
 | [04: Keep the coordinator in the main folder](./issues/04-keep-the-coordinator-in-the-main-folder.md)                     | None       | ready-for-agent |
 | [05: Plan design tickets first](./issues/05-plan-design-tickets-first.md)                                                 | None       | ready-for-agent |
