@@ -8,6 +8,8 @@
 // integration branch "not fully merged".
 // A worktree whose branch is not merged is kept, before anything is stopped or
 // deleted, unless `--discard` is given, which still keeps the branch. So is one
+// whose branch never had a commit of its own, which would look merged although
+// an agent may have just started in it (`--discard` deletes that branch), one
 // with uncommitted or untracked files, which are named, and a folder that Git
 // does not list and no earlier run left behind. The current process and its
 // ancestors (the shell, the agent session, an editor hosting it) are never
@@ -19,6 +21,7 @@ import {
     readdirSync,
     readFileSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -212,6 +215,44 @@ function isMerged(git, commit) {
     });
 }
 
+// How Git's log of a branch names what makes a new commit on it. A rebase, a
+// reset and a fast-forward are left out, because a branch without commits also
+// follows its integration branch with them.
+const commitEntry =
+    /^(?:commit|cherry-pick|revert|am)\b[^:]*: |^(?:merge|pull)\b.*: Merge made by /u;
+
+/**
+ * True when Git's log of `branch` shows that it got commits of its own since it
+ * was created. An `integration/*` branch gets them by fast-forward from any
+ * branch but `main`. A log that has expired shows nothing, so false can also
+ * mean unknown.
+ *
+ * @param {(args: string[]) => string} git
+ * @param {string} branch
+ */
+export function hasOwnCommits(git, branch) {
+    const entries = git([
+        'reflog',
+        'show',
+        '--format=%gs',
+        `refs/heads/${branch}`,
+        '--',
+    ]).split(/\r?\n/u);
+    // Newest first. What is older than a reset of the name, as by
+    // `git checkout -B`, belongs to an earlier branch.
+    const created = entries.findIndex((entry) =>
+        /^branch: (?:Created from|Reset to) /u.test(entry),
+    );
+    const isIntegration = branch.startsWith('integration/');
+    return (created === -1 ? entries : entries.slice(0, created)).some(
+        (entry) =>
+            commitEntry.test(entry) ||
+            (isIntegration &&
+                /^(?:merge|pull|fetch)\b.*: fast-forward$/iu.test(entry) &&
+                !/[\s/]main:/u.test(entry)),
+    );
+}
+
 /**
  * Why the worktree in `folder` must be kept, one text per reason.
  *
@@ -242,6 +283,11 @@ function reasonsToKeep({ git, folder, branch, head, resumed }) {
                 : `it has no branch, and its commit ${head} is not merged into main or an integration/* branch. ` +
                       'Give it a branch first; --discard loses the commits that no branch has',
         );
+    else if (branch && !resumed && !hasOwnCommits(git, branch))
+        reasons.push(
+            `Git's log of its branch ${branch} shows no commit made on it, so someone may have just started there. ` +
+                '--discard deletes the branch too',
+        );
     const dirty = git(['-C', folder, 'status', '--porcelain'])
         .split(/\r?\n/u)
         // Files that the earlier run had deleted when it stopped.
@@ -266,7 +312,7 @@ function reasonsToKeep({ git, folder, branch, head, resumed }) {
  *   git: (args: string[]) => string,
  *   log?: (message: string) => void,
  * }} options `repo` is the main folder; `discard` removes a worktree with
- *   an unmerged branch (which stays) or uncommitted or untracked files, or a
+ *   an unmerged branch (which stays), a branch without commits or uncommitted or untracked files, or a
  *   folder Git does not list, instead of stopping.
  */
 export async function cleanWorktree({
@@ -316,8 +362,13 @@ export async function cleanWorktree({
         );
     }
 
-    // A note of another branch is of an older worktree of this name.
-    const resumed = registered && noted === (branch ?? '');
+    // A note of another branch, or one older than the worktree's `.git` file, is
+    // of an older worktree of this name.
+    const gitFile = statSync(join(folder, '.git'), { throwIfNoEntry: false });
+    const resumed =
+        registered &&
+        noted === (branch ?? '') &&
+        !(gitFile && gitFile.mtimeMs > statSync(branchNote).mtimeMs);
     if (registered && !discard && existsSync(folder)) {
         const reasons = reasonsToKeep({
             git,

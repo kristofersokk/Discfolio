@@ -1,12 +1,54 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const { checkWsl, copiedFiles, linuxCommand, namedTests, wslArguments } =
-    (await import(
-        new URL('../scripts/linux-tests.mjs', import.meta.url).href
-    )) as typeof import('../scripts/linux-tests.mjs');
+const scriptUrl = new URL('../scripts/linux-tests.mjs', import.meta.url);
+const {
+    changedBrowserTests,
+    checkWsl,
+    copiedFiles,
+    linuxCommand,
+    namedTests,
+    wslArguments,
+} = (await import(
+    scriptUrl.href
+)) as typeof import('../scripts/linux-tests.mjs');
+
+/** A repository on a branch `work`, which starts at the only commit of `main`. */
+function repository(t: TestContext) {
+    const root = mkdtempSync(join(tmpdir(), 'discfolio-linux-changed-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const git = (...args: string[]) =>
+        execFileSync(
+            'git',
+            [
+                '-c',
+                'user.name=test',
+                '-c',
+                'user.email=test@example.com',
+                ...args,
+            ],
+            { cwd: root, encoding: 'utf8', stdio: 'pipe', windowsHide: true },
+        );
+    const write = (name: string, text: string) =>
+        writeFileSync(join(root, 'tests', name), text);
+    const commit = (message: string) => {
+        git('add', '--all');
+        git('commit', '--quiet', `--message=${message}`);
+    };
+    git('init', '--quiet', '--initial-branch=main');
+    mkdirSync(join(root, 'tests'));
+    for (const name of ['same', 'committed', 'edited', 'staged', 'gone', 'old'])
+        write(`${name}-browser.app.test.ts`, `// ${name}\n`);
+    write('library.test.ts', '// library\n');
+    commit('Start');
+    git('checkout', '--quiet', '-b', 'work');
+    return { root, git, write, commit };
+}
 
 test('the copy leaves out .env files, whatever their folder, ending or case', () => {
     assert.deepEqual(
@@ -63,6 +105,58 @@ test('a run without test files, or with something else, is refused', () => {
     refused(['package.json'], /Not a test file.*package\.json/u);
     refused(['tests/no-such.test.ts'], /no-such\.test\.ts does not exist/u);
     refused(['../other/tests/a.test.ts'], /outside this worktree/u);
+});
+
+test('the changed browser tests are those that differ from the merge base with main', (t) => {
+    const { root, git, write, commit } = repository(t);
+    assert.deepEqual(changedBrowserTests(root), []);
+
+    write('committed-browser.app.test.ts', '// changed\n');
+    write('new-committed-browser.app.test.ts', '// new\n');
+    write('library.test.ts', '// changed\n');
+    write('demo-mode.app.test.ts', '// an app test without a browser\n');
+    commit('Change tests');
+    // What changes on main after the branch started is not the branch's.
+    git('checkout', '--quiet', 'main');
+    write('same-browser.app.test.ts', '// changed on main\n');
+    commit('Change on main');
+    git('checkout', '--quiet', 'work');
+
+    write('edited-browser.app.test.ts', '// changed\n');
+    write('staged-browser.app.test.ts', '// changed\n');
+    git('add', 'tests/staged-browser.app.test.ts');
+    write('é new-browser.app.test.ts', '// new\n');
+    rmSync(join(root, 'tests', 'gone-browser.app.test.ts'));
+    git(
+        'mv',
+        'tests/old-browser.app.test.ts',
+        'tests/renamed-browser.app.test.ts',
+    );
+    assert.deepEqual(changedBrowserTests(root), [
+        'tests/committed-browser.app.test.ts',
+        'tests/edited-browser.app.test.ts',
+        'tests/new-committed-browser.app.test.ts',
+        'tests/renamed-browser.app.test.ts',
+        'tests/staged-browser.app.test.ts',
+        'tests/é new-browser.app.test.ts',
+    ]);
+});
+
+test('a run of the changed browser tests succeeds and says so when there are none', (t) => {
+    const { root } = repository(t);
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [fileURLToPath(scriptUrl), ...args], {
+            cwd: root,
+            encoding: 'utf8',
+            windowsHide: true,
+        });
+    const none = run('--changed');
+    assert.equal(none.status, 0, none.stderr);
+    assert.match(none.stdout, /No browser test differs from main/u);
+
+    const mixed = run('--changed', 'tests/same-browser.app.test.ts');
+    assert.equal(mixed.status, 1);
+    assert.match(mixed.stderr, /--changed takes no test files/u);
 });
 
 test('only a run with an app test makes the test build', () => {

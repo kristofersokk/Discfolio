@@ -33,6 +33,8 @@ function ask(directory: string, worktree: string, names = full) {
         worktree,
         print: (line) => lines.push(line),
         pollMs: 10,
+        // Each run asks for itself, not as a part of the one before it.
+        env: {},
     }).then((value) => {
         turn.taken = true;
         return value;

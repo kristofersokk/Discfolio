@@ -9,7 +9,6 @@
         "[role=dialog] summary >> nth=1"
     ],
     "selectors": ["[role=dialog]"],
-    "outline": "[role=dialog] summary",
     "widths": [1280, 390],
     "height": 1400,
     "out": ".scratch/shots/collection-dialog"

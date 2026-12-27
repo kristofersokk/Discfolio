@@ -21,6 +21,12 @@ CC0 or public domain. Each is credited with its author when known, its licence
 and a link to its Commons file. An Artist without one shows a placeholder.
 _Avoid_: Artist portrait, Artist photo
 
+**Artist description**:
+A short text about an **Artist**: the introduction of their English Wikipedia
+article, credited with a link to the article and its licence. An Artist without
+such an article has none.
+_Avoid_: Artist biography, Artist bio
+
 **Album artist**:
 An **Artist** credited to an **Album** as a whole, alone or with other artists.
 
@@ -39,7 +45,9 @@ An **Edition** whose tracklist holds all of the **Standard edition's**
 recordings and more, with no keyword such as Deluxe in its **Releases**;
 named with its number of extra tracks, such as "Expanded edition (+1 track)",
 or with all its tracks when the Standard edition repeats recordings and has as
-many.
+many. Two with the same name are told apart by what differs: the title of an
+extra **Disc**, else the **Format**, else the country or date, such as
+"Expanded edition (+4 tracks, Acoustic EP)".
 
 **Unknown edition**:
 Where an **Album's** **Releases** go when their **Edition** cannot be
@@ -91,16 +99,24 @@ a **Release** stays with that Release's Edition. When MusicBrainz moves the
 Release to another saved Album, it stays in its old Album and Edition until the
 collector moves it to the new one.
 
+**Album wish**:
+A wish for an **Album** in any **Edition**, optionally only in some
+**Formats**. It names neither an Edition nor a **Release**, and is separate from
+wishes for the Album's Editions and Releases: adding or removing one leaves the
+others as they are.
+
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never
 both owned and wanted: adding it to the Library removes the **Wishlist**'s wish
 for that exact Release in the same save, and a Release in the Library cannot
 be wished for. This holds across Albums, such as when the Copy is still in the
-Album that listed the Release before. A wish for its whole **Edition** is kept.
+Album that listed the Release before. A wish for its whole **Edition** and an
+**Album wish** are kept until the collector removes them.
 
 **Wishlist**:
-The collection of **Editions** or specific **Releases** a person wants,
-optionally specifying desired **Formats**. An **Edition** can be on the
-wishlist and in the **Library**, but an exact **Release** is never both: it
-leaves the wishlist when it is added to the Library, and a Release in the
-Library cannot be added to the wishlist. A wish for its whole Edition stays.
+The collection of **Albums**, **Editions** and specific **Releases** a person
+wants. A wish for an Album or an Edition can specify desired **Formats**. An
+**Edition** can be on the wishlist and in the **Library**, but an exact
+**Release** is never both: it leaves the wishlist when it is added to the
+Library, and a Release in the Library cannot be added to the wishlist. A wish
+for its whole Edition and an **Album wish** stay.

@@ -12,6 +12,7 @@
         "dev": "node scripts/run-server.mjs dev",
         "demo": "node scripts/demo-mode.mjs",
         "shot": "node scripts/shot.mjs",
+        "sheet": "node scripts/sheet.mjs",
         "build": "next build",
         "lint": "oxlint --deny-warnings",
         "lint:fix": "oxlint --fix --deny-warnings",

@@ -67,12 +67,12 @@ demo also removes `discfolio-demo-*` temporary folders older than a day, left
 by demos that crashed. A folder whose `demo.pid` names a running process is
 kept, so a long-running demo of another checkout keeps its folder.
 
-`npm run shot` takes cropped, outlined screenshots of the demo for design
+`npm run shot` takes cropped screenshots of the demo for design
 rounds and UI reviews:
 
 ```sh
 npm run shot -- --url /demo --selector "h1" --selector "h2" \
-  --outline "h2" --widths 1280,390 --out .scratch/shots/demo
+  --widths 1280,390 --out .scratch/shots/demo
 ```
 
 It writes `<out>-<width>.png` per width and prints the paths. A relative
@@ -81,7 +81,8 @@ starts one in the background and leaves it running for later shots (stop it
 with `npm run demo -- --stop`). That demo writes its output to
 `.scratch/demo.log`; if it exits before it is ready, `shot` fails at once and
 prints the end of it. The crop is the union of all `--selector`
-matches plus padding; `--outline` (default: the selectors) gets a red outline.
+matches plus padding. Nothing is drawn on the page; `--outline <css>` puts a red
+outline on its matches, for the rare picture that needs one.
 Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
 clicks an element before the crop is measured, such as a button that opens a
 dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
@@ -93,11 +94,25 @@ still shows it to people browsing. The pointer is moved off the page before the
 crop, so no hover state shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a
 leading `/` in `--url` is rewritten into a Windows path.
 
+`--hold <url-pattern>` (repeatable) leaves the matching requests unanswered
+while the picture is taken, to show a loading state:
+
+```sh
+npm run shot -- --url / --hold "**/api/library" --selector main \
+  --out .scratch/shots/library-loading
+```
+
+The pattern is a [Playwright URL glob](https://playwright.dev/docs/network#glob-url-patterns),
+matched against the whole URL. A pattern that no request matches fails the
+shot. With `--hold`, `shot` does not wait for the network to be idle, only for
+half a second without any other open request, and a pulsing or spinning element
+is taken at the start of its animation.
+
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
 (keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
-`timeout`, `height`); any flag on the command line replaces the recipe's value
-(`--selector` and `--click` replace the whole list). Clicks and `wait` may be
-Playwright selectors such as `role=button[name="Album actions"]`, but
+`holds`, `timeout`, `height`); any flag on the command line replaces the
+recipe's value (`--selector`, `--click` and `--hold` replace the whole list).
+Clicks and `wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
 `selectors` and `outline` must be CSS (they are measured with
 `document.querySelectorAll`). `collection-dialog` shows the Library dialog of the demo
 album with three Editions, two exact Release pickers open:
@@ -108,6 +123,46 @@ npm run shot -- --recipe collection-dialog --widths 390 --out .scratch/shots/aft
 ```
 
 `component-gallery` shows the component gallery at `/gallery`, which lists every shared component in all its variants and states. The route works in `npm run dev` and in demo mode (the demo page links to it) and is not found in production builds.
+
+`npm run sheet` puts screenshots on one labelled sheet, for a design round:
+
+```sh
+npm run sheet -- .scratch/sheet.json .scratch/sheet.png
+```
+
+```json
+{
+    "title": "Release row",
+    "columns": ["Today", "A", "B"],
+    "rows": [
+        {
+            "name": "Library, 390 wide",
+            "cells": [
+                ".scratch/shots/today-390.png",
+                {
+                    "label": "A: tinted strip",
+                    "picture": ".scratch/shots/a-390.png"
+                },
+                {
+                    "label": "B: badge, enlarged 3x below",
+                    "picture": [
+                        ".scratch/shots/b-390.png",
+                        ".scratch/shots/b-3x.png"
+                    ]
+                }
+            ]
+        }
+    ]
+}
+```
+
+Each row has one cell per column. A cell is a picture's path, an object with a
+`label` and one `picture` or a list of them, stacked, or `null` for none; cells
+left off the end of a row are empty too. `title` and `label` are optional, and
+`\n` breaks a row's `name`. Paths are relative to the current folder, and
+pictures are PNG or JPEG. Pictures keep their size, with the column headings
+and labels above them and nothing drawn over them. A missing picture fails with
+its path, and nothing is written.
 
 To try the app with the same demo collection in the local database instead,
 run `npm run db:seed-with-demo-data`, then `npm run dev`. The command uses
@@ -203,6 +258,9 @@ browser tests start production servers, so they can run alongside
 `npm run dev`. `npm run test:files -- <file>` runs test files without that
 build, for tests that do not start the app, and refuses a named app test. Both run several test files at a
 time: half the cores, at most six, so that other work still has room.
+Both also
+[wait for other test runs and full checks](conventions/implementer.md#check-levels)
+on the machine to end.
 `DISCFOLIO_TEST_CONCURRENCY` sets another number, for example 1 to debug one
 file after another. Each test process has a throwaway config directory of its
 own. Every Next build other than `.next` lives under
@@ -218,6 +276,11 @@ installs them.
 Linux. It needs WSL with a default distribution that has Bash; the login shell
 does not matter. An app test gets the test build and Chromium.
 
+`npm run test:linux -- --changed` runs the browser tests (`*-browser.app.test.ts`)
+that are new or differ from the merge base with `main`, committed or not. When
+there are none, it says so and succeeds. On `main` itself only uncommitted
+changes count, so run it before the epic is merged.
+
 - It copies the tracked and new files of the worktree, never a `.env` file, into
   a new folder in `/tmp`, with the line endings and file modes that a checkout on
   Linux has. The copy is removed at the end, also when the tests fail or the
@@ -228,7 +291,7 @@ does not matter. An app test gets the test build and Chromium.
   the newest release.
 - It installs nothing for the whole system. When system packages are missing, it
   names them and runs no test; install them in WSL yourself. Missing fonts stop
-  nothing, so text can be a little wider or narrower than in CI, which installs
-  the fonts Playwright recommends.
+  nothing. CI installs the fonts Playwright recommends, so text can differ a
+  little in width from there.
 - It takes its turn with [full checks](conventions/implementer.md#check-levels):
   it prints `wait` and starts when the running one ends.

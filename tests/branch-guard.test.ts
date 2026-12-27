@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { checkCommand, isMainFolder } = (await import(
+const { checkCommand, driftReason, isMainFolder } = (await import(
     new URL('../scripts/branch-guard.mjs', import.meta.url).href
 )) as typeof import('../scripts/branch-guard.mjs');
 
@@ -26,6 +26,7 @@ test('blocks switching branches in the main folder, pointing at the worktree rul
         'npm run lint && git checkout other',
         'git -C /repo checkout x',
         'cd /repo && git switch y',
+        '{ cd /repo; (git switch y); } | tail',
     ]) {
         const result = check(command, '/elsewhere');
         const direct = check(command);
@@ -51,6 +52,14 @@ test('follows cd and -C into the main folder from elsewhere', () => {
     assert.equal(check('cd /repo && git checkout main', '/wt').blocked, true);
     assert.equal(check('git -C /repo switch x', '/wt').blocked, true);
     assert.equal(check('git -C "/repo" checkout x', '/wt').blocked, true);
+});
+
+test('keeps the folder of a line that ends in a subshell for the next lines', () => {
+    for (const command of [
+        'cd /wt && ( ls )\nnpm run demo &\nsleep 1\ngit checkout -b x',
+        'cd /wt && (npx x)\n(npx y) &\ngit checkout -b x',
+    ])
+        assert.equal(check(command).blocked, false, command);
 });
 
 test('allows file checkouts, worktree creation and other commands', () => {
@@ -141,6 +150,26 @@ test('follows PowerShell location changes and separators', () => {
     }
     assert.equal(check('Set-Location /wt; git checkout main').blocked, false);
     assert.equal(check('Push-Location -Path /wt; git switch x').blocked, false);
+});
+
+test('reads past the values of other PowerShell parameters to the folder', () => {
+    for (const parameter of [
+        '-ErrorAction Stop',
+        '-ea SilentlyContinue',
+        '-PassThru -ErrorVariable failed',
+        '-ErrorAction:Stop',
+    ]) {
+        const branch = (folder: string, cwd: string) =>
+            checkCommand(
+                `Set-Location ${parameter} ${folder}; git checkout -b x`,
+                cwd,
+                mainOnly,
+                () => false,
+                'PowerShell',
+            ).blocked;
+        assert.equal(branch('/wt', '/repo'), false, parameter);
+        assert.equal(branch('/repo', '/wt'), true, parameter);
+    }
 });
 
 test('reads comments, subshells, redirections and PowerShell blocks', () => {
@@ -504,3 +533,112 @@ test('allows the commands that landing a ticket needs in the main folder', () =>
     ])
         assert.equal(check(command).blocked, false, command);
 });
+
+const worktrees = '/repo/.claude/worktrees';
+const drifts = (
+    command: string,
+    {
+        cwd = '/repo',
+        tool = 'Bash',
+        start = '/repo' as string | undefined,
+    } = {},
+) =>
+    checkCommand(command, cwd, mainOnly, () => false, tool, start).reason ===
+    driftReason;
+
+test('refuses a command that leaves the shell in a worktree', () => {
+    for (const command of [
+        'cd .claude/worktrees/23-01 && git status',
+        'cd .claude/worktrees/23-01',
+        `cd ${worktrees}/23-01/docs; ls | tail -5`,
+        'cd .claude/worktrees && cd 23-01',
+        'pushd .claude/worktrees/23-01 && ls',
+        'cd .claude/worktrees/a && cd ../b && ls',
+        '(cd /elsewhere); cd .claude/worktrees/a',
+        'eval "cd .claude/worktrees/a"',
+        'cd .claude/worktrees/a && (ls)\nsleep 0 &\nwait',
+        '{ cd .claude/worktrees/a; ls; }',
+        'for w in a b; do cd /repo/.claude/worktrees/$w; done',
+    ])
+        assert.equal(drifts(command), true, command);
+    for (const command of [
+        'Set-Location .claude\\worktrees\\23-01; git status'.replaceAll(
+            '\\',
+            process.platform === 'win32' ? '\\' : '/',
+        ),
+        `Set-Location -LiteralPath "${worktrees}/23-01"`,
+        'Push-Location .claude/worktrees/a; npm test',
+        'Set-Location -ErrorAction Stop .claude/worktrees/a',
+        'cd .claude/worktrees/a && npm test',
+        // PowerShell's parentheses are no subshell.
+        '(cd .claude/worktrees/a)',
+    ])
+        assert.equal(drifts(command, { tool: 'PowerShell' }), true, command);
+    assert.equal(
+        drifts('cd ../b', { cwd: `${worktrees}/a` }),
+        true,
+        'from one worktree to another',
+    );
+    assert.match(driftReason, /git -C <path>/);
+    assert.match(driftReason, /\( cd <path> && … \)/);
+});
+
+test('allows a command that does not leave the shell in a worktree', () => {
+    for (const command of [
+        '( cd .claude/worktrees/a && git status )',
+        '(cd .claude/worktrees/a && npm test) | tail',
+        '{ cd .claude/worktrees/a && npm test; } 2>&1 | tail',
+        'for w in a b; do cd .claude/worktrees/$w; ls; cd -; done | head',
+        'cd .claude/worktrees/a && npm run demo &',
+        'cd .claude/worktrees/a && git status; cd /repo',
+        'cd .claude/worktrees/a && git status && cd ../../..',
+        'cd .claude/worktrees/a; ls; cd - >/dev/null',
+        'pushd .claude/worktrees/a; ls; popd',
+        "bash -c 'cd .claude/worktrees/a && ls'",
+        'env -C .claude/worktrees/a ls',
+        'git -C .claude/worktrees/a status',
+        'cd .claude/worktrees && ls',
+        'cd docs/epics; ls',
+        'echo cd .claude/worktrees/a',
+        // Where these go is unclear.
+        'cd .claude/worktrees/a; ls; cd "$ROOT"',
+        'cd .claude/worktrees/a; ls; cd "$(git rev-parse --show-toplevel)/.."',
+        'cd .claude/worktrees/a; ls; cd ~/project',
+        'cd .claude/worktrees/a; ls; cd',
+        'cd "$WORKTREE" && ls',
+    ])
+        assert.equal(drifts(command), false, command);
+    for (const command of [
+        'Push-Location .claude/worktrees/a; npm test; Pop-Location',
+        'Set-Location .claude/worktrees/a; ls; Set-Location $root',
+        'pwsh -c "cd .claude/worktrees/a; ls"',
+    ])
+        assert.equal(drifts(command, { tool: 'PowerShell' }), false, command);
+});
+
+test('allows a shell that already is in the worktree, and unknown sessions', () => {
+    // The EnterWorktree tool puts a session there on purpose.
+    const cwd = `${worktrees}/a`;
+    for (const command of ['git status', 'cd docs && ls', 'cd /repo'])
+        assert.equal(drifts(command, { cwd }), false, command);
+    const command = `cd ${worktrees}/b && ls`;
+    // A session that was started in a worktree.
+    assert.equal(drifts(command, { cwd, start: cwd }), false);
+    assert.equal(
+        checkCommand(command, '/repo', mainOnly, () => false).blocked,
+        false,
+    );
+});
+
+test(
+    'reads drive paths into a worktree on Windows',
+    { skip: process.platform !== 'win32' },
+    () => {
+        const session = { cwd: 'C:\\repo', start: 'c:/repo' };
+        for (const command of [
+            'cd /c/repo/.claude/worktrees/a && ls',
+            'cd "C:\\Repo\\.claude\\worktrees\\a"',
+        ])
+            assert.equal(drifts(command, session), true, command);
+    },
+);

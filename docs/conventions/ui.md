@@ -41,11 +41,14 @@ parts are listed in the [conventions index](../conventions.md).
        them into the running demo page (for example a style or DOM change
        made through Playwright) instead of editing source.
     2. Show each candidate as real screenshots, cropped to the part of the UI
-       that changed, with the changes outlined (`npm run shot`; see
+       that changed, with nothing drawn over it, because outlines block the
+       view; a short label says what changed (`npm run shot`; see
        [Demo mode](../development.md#demo-mode); use a named recipe from
        `scripts/shot-recipes/` with `--recipe <name>` where one fits, and
-       add a recipe when a view will be shot again): at desktop width first, and at
-       mobile width too once a direction is chosen.
+       add a recipe when a view will be shot again; show a loading state with
+       `--hold`). Put them on one sheet with `npm run sheet`, one row per
+       change and one column each for today and the candidates: at desktop
+       width first, and at mobile width too once a direction is chosen.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the
        user likes the design and has no further suggestions.
@@ -59,8 +62,8 @@ parts are listed in the [conventions index](../conventions.md).
   or not it went through a design round: start `npm run demo`, check the
   change at desktop (1280 px wide) and mobile (390 px wide) widths, and attach
   screenshots at both widths to the issue's Answer, taken with
-  `npm run shot` (cropped to the changed part with the changes outlined, as in
-  step 2).
+  `npm run shot` (cropped to the changed part, not outlined so that the view
+  stays clear, with a short label that says what changed, as in step 2).
 - The agent never picks a design on the user's behalf; when the work runs in
   subagents, the orchestrating agent shows the candidates and relays the
   feedback. The agent that takes the screenshots checks them; the

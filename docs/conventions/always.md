@@ -47,6 +47,13 @@ are listed in the [conventions index](../conventions.md).
   short answer to a question needs no headings. Leaving out Needed from you
   means nothing is needed. Background detail goes under Done or Next, never
   under Needed from you.
+- In every chat message to the user, make each mention of an epic or ticket a
+  Markdown link to its file, with a path relative to the repository root: a
+  ticket to its file in `issues/`, as in
+  `[12/04](docs/epics/12-releases-list-and-shared-format-selector/issues/04-act-on-releases-from-their-rows.md)`,
+  and an epic to its `spec.md`, or its `map.md` if it has no spec. Look the
+  path up instead of guessing it. If the file is not on `main` yet, link to it
+  in its worktree and name the branch. If no file exists, write plain text.
 - A discussion or grilling session never writes an epic (spec, map, tickets or
   map rows), and never offers to, unless the user runs `/plan-epic` or
   `/deliver-epic`. When it ends with agreed work, summarize it and tell the

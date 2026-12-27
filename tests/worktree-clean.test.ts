@@ -8,6 +8,7 @@ import {
     readFileSync,
     realpathSync,
     rmSync,
+    utimesSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -158,9 +159,18 @@ function setup() {
     return root;
 }
 
-function addWorktree(root: string, name: string, branch: string) {
+/** A worktree on a new branch that has no commit of its own yet. */
+function addFreshWorktree(root: string, name: string, branch: string) {
     const folder = join(root, '.claude', 'worktrees', name);
     git(root, 'worktree', 'add', '-q', '-b', branch, folder, 'main');
+    return folder;
+}
+
+/** A worktree on a new branch whose one commit has landed in `main`. */
+function addWorktree(root: string, name: string, branch: string) {
+    const folder = addFreshWorktree(root, name, branch);
+    git(folder, 'commit', '-q', '--allow-empty', '-m', `work of ${name}`);
+    git(root, 'merge', '-q', '--ff-only', branch);
     return folder;
 }
 
@@ -749,6 +759,192 @@ test('a rerun also finishes a worktree that had no branch', async () => {
         });
         assert.equal(existsSync(folder), false);
         assert.equal(report.branch, undefined);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+/** Cleans `name`, and asserts that nothing is stopped or changed. */
+async function assertKeptWithoutCommits(
+    root: string,
+    name: string,
+    branch: string,
+) {
+    const state = () =>
+        git(root, 'for-each-ref') +
+        git(root, 'worktree', 'list', '--porcelain');
+    const folder = join(root, '.claude', 'worktrees', name);
+    const before = state();
+    await assert.rejects(
+        cleanWorktree({
+            repo: root,
+            name,
+            listProcesses: () => [
+                { pid: 4249, commandLine: `node ${folder}/server.js` },
+            ],
+            kill: () => assert.fail('stopped a process'),
+            stopDemo: async () => assert.fail('stopped the demo'),
+            git: (args: string[]) => git(root, ...args),
+        }),
+        (error: Error) => {
+            assert.match(error.message, /no commit/u);
+            assert.ok(error.message.includes(folder));
+            assert.ok(error.message.includes(branch));
+            assert.match(error.message, /--discard/u);
+            return true;
+        },
+    );
+    assert.equal(state(), before);
+    assert.ok(existsSync(join(folder, 'a.txt')));
+}
+
+test('keeps a worktree whose branch never had a commit, unless told to discard', async () => {
+    const root = setup();
+    try {
+        const folder = addFreshWorktree(root, 't20', '9/20-t20');
+        recordDemo(root, folder, 4250);
+        await assertKeptWithoutCommits(root, 't20', '9/20-t20');
+
+        const report = await cleanWorktree({
+            repo: root,
+            name: 't20',
+            discard: true,
+            listProcesses: noProcesses,
+            stopDemo: async () => true,
+            git: (args: string[]) => git(root, ...args),
+        });
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branchDeleted, true);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a branch that only followed another branch still has no commits', async () => {
+    const root = setup();
+    try {
+        for (const [name, follow] of [
+            ['t21', ['merge', '-q', 'main']],
+            ['t22', ['rebase', '-q', 'main']],
+            ['t23', ['reset', '-q', '--hard', 'main']],
+        ] as const) {
+            const folder = addFreshWorktree(root, name, `9/old-${name}`);
+            git(folder, 'branch', '-m', `9/${name}`);
+            git(root, 'commit', '-q', '--allow-empty', '-m', 'merge x: y');
+            git(folder, ...follow);
+            await assertKeptWithoutCommits(root, name, `9/${name}`);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a branch name used before, or a log that has expired, does not pass for commits', async () => {
+    const root = setup();
+    try {
+        const reused = addWorktree(root, 't25', '9/25-t25');
+        git(root, 'commit', '-q', '--allow-empty', '-m', 'other');
+        git(reused, 'checkout', '-q', '-B', '9/25-t25', 'main');
+        await assertKeptWithoutCommits(root, 't25', '9/25-t25');
+
+        addFreshWorktree(root, 't26', '9/26-t26');
+        git(root, 'reflog', 'expire', '--expire=all', 'refs/heads/9/26-t26');
+        await assertKeptWithoutCommits(root, 't26', '9/26-t26');
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('cleans a branch whose commits landed after a rebase, or whose creation has left the log', async () => {
+    const root = setup();
+    try {
+        for (const name of ['t27', 't28']) {
+            const branch = `9/${name}`;
+            const folder = addFreshWorktree(root, name, branch);
+            git(root, 'commit', '-q', '--allow-empty', '-m', 'other');
+            writeFileSync(join(folder, `${name}.txt`), 'x');
+            git(folder, 'add', '.');
+            git(folder, 'commit', '-qm', 'work');
+            git(folder, 'rebase', '-q', 'main');
+            git(root, 'merge', '-q', '--ff-only', branch);
+            if (name === 't28')
+                git(root, 'reflog', 'delete', `refs/heads/${branch}@{2}`);
+            const report = await cleanWorktree({
+                repo: root,
+                name,
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            });
+            assert.equal(existsSync(folder), false);
+            assert.equal(report.branchDeleted, true);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('cleans a merged integration branch that only got its commits by fast-forward', async () => {
+    const root = setup();
+    try {
+        for (const [name, checkedOut] of [
+            ['30', true],
+            ['31', false],
+        ] as const) {
+            const branch = `integration/${name}-x`;
+            const folder = addFreshWorktree(root, name, branch);
+            // Following main brings no work of the epic.
+            git(root, 'commit', '-q', '--allow-empty', '-m', 'other');
+            git(folder, 'merge', '-q', '--ff-only', 'main');
+            await assertKeptWithoutCommits(root, name, branch);
+
+            const ticket = addFreshWorktree(root, `${name}-01`, `9/${name}`);
+            git(ticket, 'commit', '-q', '--allow-empty', '-m', 'work');
+            if (checkedOut) {
+                git(folder, 'merge', '-q', '--ff-only', `refs/heads/9/${name}`);
+            } else {
+                git(folder, 'checkout', '-q', '--detach');
+                git(root, 'fetch', '-q', '.', `9/${name}:${branch}`);
+                git(folder, 'checkout', '-q', branch);
+            }
+            git(root, 'merge', '-q', '--ff-only', branch);
+            const report = await cleanWorktree({
+                repo: root,
+                name,
+                listProcesses: noProcesses,
+                git: (args: string[]) => git(root, ...args),
+            });
+            assert.equal(existsSync(folder), false);
+            assert.equal(report.branchDeleted, true);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a rerun finishes a discarded worktree without commits, but not a new one with its name and branch', async () => {
+    const root = setup();
+    try {
+        const branch = '9/32-t32';
+        const folder = addFreshWorktree(root, 't32', branch);
+        await stopHalfway(root, 't32', true, () =>
+            rmSync(join(folder, 'a.txt')),
+        );
+        const options = {
+            repo: root,
+            name: 't32',
+            listProcesses: noProcesses,
+            git: (args: string[]) => git(root, ...args),
+        };
+        const report = await cleanWorktree(options);
+        assert.equal(existsSync(folder), false);
+        assert.equal(report.branchDeleted, true);
+
+        // Left by a cleanup that was finished by hand.
+        const note = join(root, '.git', 'worktree-clean', 't32');
+        writeFileSync(note, `${branch}\n`);
+        utimesSync(note, new Date(), new Date(Date.now() - 60_000));
+        addFreshWorktree(root, 't32', branch);
+        await assertKeptWithoutCommits(root, 't32', branch);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
