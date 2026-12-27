@@ -77,7 +77,8 @@ const starters = [
 const notStarted = new Map([
     // Runs the server only to see it refuse bad settings.
     ['tests/browser-test-server.test.ts', browserTestServer],
-    // Start a few lines of their own under the demo script's name.
+    // Start a few lines of their own under the demo script's name; the first also
+    // starts the demo itself, only to see it give way to another one.
     ['tests/demo-record.test.ts', demo],
     ['tests/shot-demo-start.test.ts', demo],
     ['tests/worktree-clean.test.ts', demo],

@@ -25,9 +25,11 @@ are listed in the [conventions index](../conventions.md).
 - Start each commit subject with the work's number: `NN/MM: ` for work on
   ticket MM of epic NN, as in `12/04: Show owned Releases in their rows`, and
   `NN: ` for work on the epic as a whole, such as claiming or resolving it or
-  its review. A merge commit takes the number of the branch it lands in.
+  its review. A commit that changes several epics, such as a triage, may list
+  them: `28, 30: ` or `21-22, 24: `. A merge commit takes the number of the branch it lands in.
   Commits that belong to no epic, such as tooling or convention changes, have
-  no prefix.
+  no prefix. A `commit-msg` hook refuses a commit that changes an epic's folder
+  without its number.
 - Delete by a literal path or `"${VAR:?}"` ([why](../development.md#agent-shells)).
 - Keep command output short, for example with `npm ci --silent` and quiet git
   options.

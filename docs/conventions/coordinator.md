@@ -17,7 +17,8 @@ quality.
   history.
 - Claim an epic on `main` before making its integration branch: run
   `npm run status -- NN claimed` in the main folder and commit it there, so
-  that `main`'s epic map shows every epic in progress.
+  that `main`'s epic map shows every epic in progress. Claim each epic in a
+  commit of its own, `NN: Claim epic NN`.
 
 ## Several epics at a time
 
@@ -74,7 +75,19 @@ unless the user says otherwise.
   which sets the statuses from the spec and ticket files, rebuilds the Open
   follow-ups table and formats the maps. Fix the rows its warnings name, such
   as a duplicate or a lost row, and run it again.
-- After each merge, run `npm run worktree:clean -- <name>` for the merged
+- Land a finished ticket from the main folder with
+  `npm run ticket:land -- <worktree> --next <name> <branch>`, such as
+  `npm run ticket:land -- 12-04 --next 12-05 ticket/12-05`. It fast-forwards
+  the ticket's integration branch to the ticket's branch, whether or not a
+  worktree has it checked out, runs `worktree:clean` on the worktree, and
+  creates the next worktree and branch at the new tip; leave out `--next` when
+  no ticket follows. The integration branch of `ticket/NN-MM` is the only
+  `integration/NN-*`; for another branch name, or when there are several, add
+  `--into <branch>`. It changes nothing when the worktree has uncommitted
+  files or the integration branch has moved on, in which case the ticket's
+  branch merges it first. A failed step stops the rest, and the message says
+  how to finish.
+- After any other merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and
   processes whose command line or working folder is inside the worktree (never
@@ -82,9 +95,13 @@ unless the user says otherwise.
   when `git worktree remove` cannot, and retrying for 30 seconds while
   something holds it), prunes it and deletes
   its branch when merged: an ancestor of `main` or of another local
-  `integration/*` branch. A worktree with uncommitted or untracked files is
-  kept and the files are named, and so is a folder that Git does not list and
-  no earlier run left behind; `--discard` throws them away. When a
+  `integration/*` branch. It stops and removes nothing, says why and fails
+  for a worktree whose branch is not merged (or, without a branch, whose
+  commit is not), one with uncommitted or untracked files, and a folder that
+  Git does not list and no earlier run left behind. After an unmerged branch,
+  look at the merge first: it may have stopped on a conflict. `--discard`
+  removes the worktree anyway, with the files Git ignores, and still keeps an
+  unmerged branch. When a
   hold outlasts the retries, it fails and names what may cause it; stop that
   and run the command again, which finishes the rest, branch included.
 
@@ -115,10 +132,19 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   still counts, is in [Check levels](implementer.md#check-levels).
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
+- When the epic changes `package-lock.json`, the merge into `main` is refused
+  until `npm ci` has run in the main folder: ask the user to stop dev and demo
+  there first (Windows cannot replace a loaded native module), run `npm ci`,
+  then `git commit`.
 - The message that reports a landed epic asks the user to push `main`, under
   Needed from you, and names anything in the epic that only CI can test, such
   as a change to the CI workflow or code that runs only on Linux. Agents do not
   push it themselves.
+- After the user has pushed, run `npm run ci:status`, in the background because
+  CI can take 20 minutes. It waits for the run of the commit at `origin/main`
+  and prints its result, its link and what failed. Report a failure to the user
+  with its cause, not only the link. If the command says that `main` has
+  commits that are not pushed, the result is that of an earlier push.
 
 ## Asking for a retro
 

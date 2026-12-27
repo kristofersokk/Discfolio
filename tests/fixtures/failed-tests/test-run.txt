@@ -1,0 +1,148 @@
+✖ top, 100%: fails (1.9576ms)
+▶ suite
+  ✖ inner fails (0.1053ms)
+  ✔ ok (0.0852ms)
+✖ suite (0.4902ms)
+▶ parent
+  ✖ sub fails (0.2235ms)
+✖ parent (0.4897ms)
+⚠ todo one (0.6705ms) # TODO
+✖ cause (0.0922ms)
+✖ slow (35.4387ms)
+file:///C:/Discfolio/tests/b.test.mjs:1
+throw new Error('crash at load')
+      ^
+
+Error: crash at load
+    at file:///C:/Discfolio/tests/b.test.mjs:1:7
+    at #evaluateSync (node:internal/modules/esm/module_job:702:24)
+    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)
+    at node:internal/modules/esm/loader:383:11
+    at TracingChannel.traceSync (node:diagnostics_channel:557:14)
+    at ModuleLoader.importForEntryPoint (node:internal/modules/esm/loader:372:21)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:184:34)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v26.15.1
+✖ tests\b.test.mjs (50.8864ms)
+✔ x (0.5228ms)
+ℹ Error: Test "x" at tests\c.test.mjs:1:32 generated asynchronous activity after the test ended. This activity created the error "Error: late" and would have caused the test to fail, but instead triggered an uncaughtException event.
+✖ tests\c.test.mjs (64.713ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 2
+ℹ fail 7
+ℹ cancelled 1
+ℹ skipped 0
+ℹ todo 1
+ℹ duration_ms 276.3796
+
+✖ failing tests:
+
+test at tests\a.test.mjs:2:1
+✖ top, 100%: fails (1.9576ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   a: 1,
+  -   a: 2,
+      b: [
+        1,
+  +     2
+      ]
+    }
+  
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:2:37)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { a: 1, b: [ 1, 2 ] },
+    expected: { a: 2, b: [ 1 ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\a.test.mjs:3:23
+✖ inner fails (0.1053ms)
+  Error: boom
+  
+  ✖ odd line
+  second
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:3:51)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at node:internal/test_runner/test:1949:81
+      at node:internal/per_context/primordials:567:39
+      at new Promise (<anonymous>)
+      at node:internal/per_context/primordials:558:3
+      at Suite.run (node:internal/test_runner/test:1949:23)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+
+test at tests\a.test.mjs:4:33
+✖ sub fails (0.2235ms)
+  AssertionError [ERR_ASSERTION]: custom msg
+  
+  1 !== 2
+  
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:4:61)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at TestContext.test (node:internal/test_runner/test:409:20)
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:4:33)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Suite.postRun (node:internal/test_runner/test:1588:19) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\a.test.mjs:5:1
+⚠ todo one (0.6705ms) # TODO
+  Error: todo
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:5:40)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+
+test at tests\a.test.mjs:6:1
+✖ cause (0.0922ms)
+  Error: outer
+      at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:6:25)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      ... 4 lines matching cause stack trace ...
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    [cause]: Error: inner
+        at TestContext.<anonymous> (file:///C:/Discfolio/tests/a.test.mjs:6:50)
+        at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+        at Test.run (node:internal/test_runner/test:1446:25)
+        at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+        at Test.postRun (node:internal/test_runner/test:1588:19)
+        at Test.run (node:internal/test_runner/test:1511:12)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+  }
+
+test at tests\a.test.mjs:7:1
+✖ slow (35.4387ms)
+  'test timed out after 20ms'
+
+test at tests\b.test.mjs:1:1
+✖ tests\b.test.mjs (50.8864ms)
+  'test failed'
+
+test at tests\c.test.mjs:1:1
+✖ tests\c.test.mjs (64.713ms)
+  'test failed'

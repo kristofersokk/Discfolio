@@ -1,0 +1,213 @@
+// Usage: npm run test:linux -- <test files>
+// Runs test files of this worktree on Linux, in WSL, with the files as they are
+// now, committed or not. An app test gets the test build, as in `npm test`.
+// linux-tests.sh does the part in WSL: it copies the files, installs what they
+// need into folders of its own, and removes the copy. The run waits for full
+// checks, and they wait for it. The exit code is that of the tests.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { takeTurn } from './check-runner.mjs';
+
+const usage = 'Usage: npm run test:linux -- <test files>';
+// The first command after a restart also starts the virtual machine.
+const WSL_START_LIMIT_MS = 120_000;
+
+/**
+ * The files to copy: all but `.env` files and what is in a folder named so.
+ *
+ * @param {string[]} files
+ */
+export function copiedFiles(files) {
+    return files.filter((file) => !/(?:^|\/)\.env/iu.test(file));
+}
+
+/**
+ * The test files named in `args`, as paths from `root` with forward slashes.
+ *
+ * @param {string[]} args
+ * @param {string} root
+ */
+export function namedTests(args, root) {
+    if (args.length === 0) throw new Error(usage);
+    return args.map((arg) => {
+        if (arg.startsWith('-') || !arg.endsWith('.test.ts'))
+            throw new Error(`Not a test file: ${arg}\n${usage}`);
+        const path = relative(root, resolve(root, arg)).replaceAll('\\', '/');
+        if (path.startsWith('../') || isAbsolute(path))
+            throw new Error(`${arg} is outside this worktree, ${root}`);
+        if (!existsSync(resolve(root, path)))
+            throw new Error(`${arg} does not exist.`);
+        return path;
+    });
+}
+
+/**
+ * The command that runs `tests` in the copy, and whether it needs a browser.
+ *
+ * @param {string[]} tests
+ */
+export function linuxCommand(tests) {
+    const browser = tests.some((path) => path.endsWith('.app.test.ts'));
+    return {
+        browser,
+        command: [
+            'npm',
+            ...(browser ? ['test'] : ['run', 'test:files']),
+            '--',
+            ...tests,
+        ],
+    };
+}
+
+/**
+ * The arguments of `wsl.exe` and what it reads: the names of the files to copy,
+ * then those of the executable ones, whose mode Windows does not keep. `--exec`
+ * starts Bash directly, whatever the login shell is.
+ *
+ * @param {{ root: string, files: string[], executables: string[], tests: string[] }} run
+ */
+export function wslArguments({ root, files, executables, tests }) {
+    const [names, executableNames] = [files, executables].map((list) =>
+        Buffer.from(list.map((name) => `${name}\0`).join('')),
+    );
+    const { browser, command } = linuxCommand(tests);
+    return {
+        args: [
+            '--cd',
+            root,
+            '--exec',
+            '/bin/bash',
+            'scripts/linux-tests.sh',
+            String(names.length),
+            String(executableNames.length),
+            browser ? 'browser' : 'no-browser',
+            ...command,
+        ],
+        input: Buffer.concat([names, executableNames]),
+    };
+}
+
+/** `wsl.exe` prints UTF-16 without it. */
+const wslEnv = () => ({ ...process.env, WSL_UTF8: '1' });
+
+/**
+ * Throws unless WSL has a distribution with Bash.
+ *
+ * @param {string} [program]
+ * @param {string[]} [args]
+ */
+export function checkWsl(
+    program = 'wsl.exe',
+    args = ['--exec', '/bin/bash', '--version'],
+) {
+    const { status, error, stdout, stderr } = spawnSync(program, args, {
+        encoding: 'utf8',
+        env: wslEnv(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: WSL_START_LIMIT_MS,
+        windowsHide: true,
+    });
+    if (status === 0) return;
+    const reason =
+        error && 'code' in error && error.code === 'ENOENT'
+            ? 'There is no wsl.exe.'
+            : [error?.message, stdout, stderr]
+                  .map((text) => text?.trim())
+                  .filter(Boolean)
+                  .join('\n');
+    throw new Error(
+        `test:linux needs WSL with a Linux distribution that has Bash. ${reason}`,
+    );
+}
+
+/** @param {string[]} args */
+function git(...args) {
+    return execFileSync('git', args, {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        windowsHide: true,
+    });
+}
+
+/** The tracked and new files that exist, and which of them are executable. */
+function worktreeFiles() {
+    const list = (/** @type {string[]} */ ...options) =>
+        git('ls-files', '-z', ...options)
+            .split('\0')
+            .filter(Boolean);
+    const files = copiedFiles(
+        list('--cached', '--others', '--exclude-standard', '--deduplicate'),
+    ).filter((file) => existsSync(file));
+    const copied = new Set(files);
+    const executables = list('--stage')
+        .filter((entry) => entry.startsWith('100755 '))
+        .map((entry) => entry.slice(entry.indexOf('\t') + 1))
+        .filter((file) => copied.has(file));
+    return { files, executables };
+}
+
+/**
+ * Runs `wsl.exe` and returns its exit code. Its input stays open until it ends:
+ * when this process is stopped, the input closes, and the script in WSL then
+ * stops the tests and removes the copy. The output goes through this process,
+ * because `wsl.exe` writes over earlier output when that is a file.
+ *
+ * @param {ReturnType<typeof wslArguments>} run
+ * @returns {Promise<number>}
+ */
+function runInWsl({ args, input }) {
+    return new Promise((done, fail) => {
+        const child = spawn('wsl.exe', args, {
+            env: wslEnv(),
+            stdio: ['pipe', 'pipe', 'pipe'],
+            windowsHide: true,
+        });
+        child.stdout.pipe(process.stdout, { end: false });
+        child.stderr.pipe(process.stderr, { end: false });
+        // A script that fails early closes the pipe; its exit code says so.
+        child.stdin.on('error', () => {});
+        child.stdin.write(input);
+        child.on('error', fail);
+        child.on('close', (code) => {
+            child.stdin.destroy();
+            done(code ?? 1);
+        });
+    });
+}
+
+async function main() {
+    if (process.platform !== 'win32')
+        throw new Error(
+            'test:linux runs tests in WSL from Windows. Here, use npm run test:files -- <file>, or npm test -- <file> for an app test.',
+        );
+    const root = process.cwd();
+    const tests = namedTests(process.argv.slice(2), root);
+    checkWsl();
+    const release = await takeTurn(['test'], {
+        directory: git(
+            'rev-parse',
+            '--path-format=absolute',
+            '--git-common-dir',
+        ).trim(),
+        worktree: root,
+        print: (line) => console.log(line),
+    });
+    try {
+        process.exitCode = await runInWsl(
+            wslArguments({ root, ...worktreeFiles(), tests }),
+        );
+    } finally {
+        release();
+    }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    try {
+        await main();
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+        process.exitCode = 1;
+    }
+}

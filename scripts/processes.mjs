@@ -13,6 +13,16 @@ import { readlinkSync } from 'node:fs';
  *   to whole seconds.
  */
 
+/** @param {number} pid */
+export function pidAlive(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        return error?.code === 'EPERM';
+    }
+}
+
 /**
  * Lists the running processes, with their working folder where that is cheap.
  *

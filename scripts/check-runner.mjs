@@ -1,7 +1,8 @@
 // Decides which checks run and in what order for scripts/check.mjs. Each level
 // (quick, full) has its checks. The fast checks run first; when one
 // fails, the slow checks are skipped. A failed check's log is cut to a short
-// extract.
+// extract, and in GitHub Actions also becomes annotations, which can be read
+// without signing in.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -32,6 +33,9 @@ const LOCK_REFUSED_LIMIT_MS = 30_000;
 const MOST_LINES = 20;
 const LONGEST_LINE = 200;
 const INDENT = '    ';
+// GitHub keeps this many errors of a workflow step, and drops the rest:
+// https://github.com/actions/toolkit/blob/main/docs/problem-matchers.md#limitations
+const MOST_ANNOTATIONS = 10;
 
 /** @param {keyof typeof levels} level */
 export function levelChecks(level) {
@@ -196,6 +200,21 @@ function relevantLines(name, lines) {
         : testFailures(lines);
 }
 
+// The lines of a log that are not blank, without colour codes.
+/** @param {string} logPath */
+function readLog(logPath) {
+    return stripVTControlCharacters(readFileSync(logPath, 'utf8'))
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== '');
+}
+
+/** @param {string} line */
+function cut(line) {
+    return line.length > LONGEST_LINE
+        ? `${line.slice(0, LONGEST_LINE - 1)}…`
+        : line;
+}
+
 // The extract printed for a failed check, indented: the start of the lines that
 // explain it, each cut to length, then how many of the log's lines were left
 // out. The log itself keeps everything.
@@ -204,23 +223,150 @@ function relevantLines(name, lines) {
  * @param {string} logPath
  */
 export function failureExtract(name, logPath) {
-    const lines = stripVTControlCharacters(readFileSync(logPath, 'utf8'))
-        .split(/\r?\n/u)
-        .filter((line) => line.trim() !== '');
+    const lines = readLog(logPath);
     const shown = relevantLines(name, lines)
         .slice(0, MOST_LINES)
-        .map((line) => {
-            const indented = `${INDENT}${line}`;
-            return indented.length > LONGEST_LINE
-                ? `${indented.slice(0, LONGEST_LINE - 1)}…`
-                : indented;
-        });
+        .map((line) => cut(`${INDENT}${line}`));
     const leftOut = lines.length - shown.length;
     if (leftOut > 0)
         shown.push(
             `${INDENT}… ${leftOut} more ${leftOut === 1 ? 'line' : 'lines'} in ${logPath}`,
         );
     return shown.join('\n');
+}
+
+const TEST_PLACE = /^test at (.+):(\d+):\d+$/u;
+const FAILED_TEST = /^✖ (.+) \([\d.]+ms\)/u;
+const TEST_RESULT = /^\s*[✖✔▶⚠﹣] /u;
+const STACK_FRAME =
+    /^\s+at .*(?::\d+:\d+\)?|\((?:<anonymous>|native)\))(?: \{)?$/u;
+const ERROR_CAUSE = /^\s*\[cause\]: /u;
+
+// What a test file printed before its own result, which explains why it failed
+// outside its tests: Node.js then reports no more than 'test failed'.
+/**
+ * @param {string[]} lines the log before the summary of the failing tests
+ * @param {string} name
+ */
+function fileOutput(lines, name) {
+    const end = lines.findIndex((line) => FAILED_TEST.exec(line)?.[1] === name);
+    if (end < 0) return [];
+    const start = lines.slice(0, end).findLastIndex((l) => TEST_RESULT.test(l));
+    return lines
+        .slice(start + 1, end)
+        .filter((line) => !STACK_FRAME.test(line))
+        .slice(-MOST_LINES);
+}
+
+// The lines of a test's error up to its stack trace, and its causes.
+/** @param {string[]} lines */
+function errorLines(lines) {
+    const stack = lines.findIndex((line) => STACK_FRAME.test(line));
+    if (stack < 0) return lines;
+    return [
+        ...lines.slice(0, stack),
+        ...lines.slice(stack).filter((line) => ERROR_CAUSE.test(line)),
+    ].map((line) => (ERROR_CAUSE.test(line) ? line.trim() : line));
+}
+
+/**
+ * @typedef {{ title: string, message: string, file?: string, line?: number }} Annotation
+ */
+
+// The annotations of a failed check: one for each test in the summary of the
+// failing tests, or one for the whole check when there is none.
+/**
+ * @param {string} name
+ * @param {string} logPath
+ * @returns {Annotation[]}
+ */
+export function failureAnnotations(name, logPath) {
+    const lines = readLog(logPath);
+    const summary = lines.findIndex((l) => l.startsWith('✖ failing tests:'));
+    /** @type {Annotation[]} */
+    const annotations = [];
+    if (name === 'test' && summary >= 0) {
+        const failures = lines.slice(summary + 1);
+        // Each test's place and name stand on two lines, and its error follows.
+        const starts = failures.flatMap((line, index) =>
+            TEST_PLACE.test(line) ? [index] : [],
+        );
+        for (const [index, start] of starts.entries()) {
+            const [, file = '', line] =
+                TEST_PLACE.exec(failures[start] ?? '') ?? [];
+            const title = FAILED_TEST.exec(failures[start + 1] ?? '')?.[1];
+            // A failing `todo` test is listed too, with another mark.
+            if (!title) continue;
+            const error = errorLines(
+                failures
+                    .slice(start + 2, starts[index + 1])
+                    .map((text) => text.replace(/^ {2}/u, '')),
+            );
+            const output =
+                error.join('') === "'test failed'"
+                    ? fileOutput(lines.slice(0, summary), title)
+                    : [];
+            annotations.push({
+                title: cut(title.replaceAll('\\', '/')),
+                file: file.replaceAll('\\', '/'),
+                line: Number(line),
+                message: annotationMessage(output.length > 0 ? output : error),
+            });
+        }
+    }
+    if (annotations.length > 0) return annotations;
+    const message = annotationMessage(relevantLines(name, lines));
+    return [
+        {
+            title: `${name} failed`,
+            message: message || 'The check printed nothing.',
+        },
+    ];
+}
+
+/** @param {string[]} lines */
+function annotationMessage(lines) {
+    return lines.slice(0, MOST_LINES).map(cut).join('\n');
+}
+
+// The commands that make GitHub Actions show the annotations of the failed
+// checks, up to the number it keeps: at least one for each check, then the
+// others in order. The last one says how many were left out. The escapes are
+// those of https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
+/** @param {Annotation[][]} checks the annotations of each failed check */
+export function annotationCommands(checks) {
+    let spare = MOST_ANNOTATIONS - checks.length;
+    const shown = checks
+        .flatMap(([first, ...others]) => {
+            const extra = others.slice(0, Math.max(0, spare));
+            spare -= extra.length;
+            return first ? [first, ...extra] : [];
+        })
+        .slice(0, MOST_ANNOTATIONS);
+    const leftOut = checks.flat().length - shown.length;
+    return shown.map(({ title, file, line, message }, index) => {
+        const properties = Object.entries({ file, line, title })
+            .filter(([, value]) => value !== undefined)
+            .map(([key, value]) => `${key}=${escapeProperty(String(value))}`);
+        const note =
+            leftOut > 0 && index === shown.length - 1
+                ? `\n… ${leftOut} more ${leftOut === 1 ? 'failure is' : 'failures are'} only in the log`
+                : '';
+        return `::error ${properties.join(',')}::${escapeData(message + note)}`;
+    });
+}
+
+/** @param {string} text */
+function escapeData(text) {
+    return text
+        .replaceAll('%', '%25')
+        .replaceAll('\r', '%0D')
+        .replaceAll('\n', '%0A');
+}
+
+/** @param {string} text */
+function escapeProperty(text) {
+    return escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
 }
 
 // Writes each check's result and seconds as JSON, replacing the previous file.

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuses a commit that changes an epic's folder without that epic's number in
+# its subject. Unlike in pre-commit, the variables Git sets stay: they name the
+# index of this commit, which `git commit <file>` makes for itself.
+exec node scripts/commit-subject.mjs "$1"

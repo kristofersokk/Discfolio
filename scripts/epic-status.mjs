@@ -357,16 +357,18 @@ function setStatusLine(path, status) {
     );
 }
 
-function removeRow(lines, lineIndex) {
-    lines.splice(lineIndex, 1);
-}
-
 // `reference` is `NN/MM` for a ticket or `NN` for an epic. Returns the files
 // changed. A ticket set to `resolved` or `wontfix` leaves the main map's open
-// follow-ups table. `warn` gets a message for each map row that is missing.
-// Throws an Error with a plain message when the input is wrong.
-/** @param {(message: string) => void} [warn] */
-export function setStatus(root, reference, status, warn = () => {}) {
+// follow-ups table, and that map is left as Oxfmt formats it. `warn` gets a
+// message for each map row that is missing. Throws an Error with a plain
+// message, before writing, when the input is wrong.
+/**
+ * @param {string} root
+ * @param {string} reference
+ * @param {string} status
+ * @param {(message: string) => void} [warn]
+ */
+export async function setStatus(root, reference, status, warn = () => {}) {
     requireValidStatus(status);
     const match = /^(\d+)(?:\/(\d+))?$/u.exec(reference);
     if (!match) throw new Error(`Expected NN or NN/MM, got "${reference}"`);
@@ -395,16 +397,21 @@ export function setStatus(root, reference, status, warn = () => {}) {
         return changed;
     }
     const { ticket } = requireTicket(loaded, reference);
+    const closes = closedStatuses.includes(status);
+    let mapWithoutRow;
+    if (closes && ticket.followUp && !ticket.followUp.misplacedIn) {
+        refuseConflicts([mainMapPath]);
+        const lines = read(mainMapPath)
+            .split(/\r?\n/u)
+            .toSpliced(ticket.followUp.line, 1);
+        mapWithoutRow = await formatMap(mainMapPath, lines.join('\n'));
+    }
     setStatusLine(ticket.path, status);
     changed.push(ticket.path);
     updateRow(epic.mapPath, ticket.mapRow, `ticket ${reference}`);
-    if (closedStatuses.includes(status) && !ticket.followUp?.misplacedIn) {
-        if (ticket.followUp) {
-            editFile(mainMapPath, (lines) =>
-                removeRow(lines, ticket.followUp.line),
-            );
-            changed.push(mainMapPath);
-        }
+    if (mapWithoutRow !== undefined) {
+        writeFileSync(mainMapPath, mapWithoutRow);
+        changed.push(mainMapPath);
     } else {
         updateRow(mainMapPath, ticket.followUp);
     }
@@ -806,12 +813,53 @@ function epicMapRow({ mainMapPath }, epic) {
     return { lines, line: row.line, columns };
 }
 
-function blockersCell(loaded, epic, blockedBy) {
+// The numbers in the Blocked by column of the epic map, by epic number.
+function blockersInMap({ epics }, lines) {
+    const tables = tablesOf(lines);
+    const blockers = new Map();
+    for (const { number, mainRow } of epics) {
+        const table = tables.find((item) => item.rows.includes(mainRow?.line));
+        const column = cellsOf(table?.header ?? '').findIndex(
+            (name) => name.trim() === 'Blocked by',
+        );
+        if (column === -1) continue;
+        const cell = cellsOf(lines[mainRow.line])[column] ?? '';
+        blockers.set(Number(number), (cell.match(/\d+/gu) ?? []).map(Number));
+    }
+    return blockers;
+}
+
+// The shortest way from epic `number` through `blockedBy` and the blockers in
+// the epic map back to the epic, or undefined when there is none.
+function findCycle(loaded, lines, number, blockedBy) {
+    const blockers = blockersInMap(loaded, lines);
+    const start = Number(number);
+    const seen = new Set();
+    const paths = blockedBy.map((blocker) => [start, Number(blocker)]);
+    // `paths` grows while it is read, so shorter paths come first.
+    for (const path of paths) {
+        const last = path.at(-1);
+        if (last === start) return path;
+        if (seen.has(last)) continue;
+        seen.add(last);
+        for (const next of blockers.get(last) ?? [])
+            paths.push([...path, next]);
+    }
+    return undefined;
+}
+
+// The Blocked by cell for `epic`. `lines` are those of the epic map.
+function blockersCell(loaded, lines, epic, blockedBy) {
     const numbers = blockedBy.map(
         (number) => requireEpic(loaded, number).number,
     );
     if (numbers.includes(epic.number))
         throw new Error(`Epic ${epic.number} cannot block itself`);
+    const cycle = findCycle(loaded, lines, epic.number, numbers);
+    if (cycle)
+        throw new Error(
+            `Epic ${epic.number} would wait for itself: ${cycle.map((number) => requireEpic(loaded, String(number)).number).join(' → ')}`,
+        );
     return [...new Set(numbers)].join(', ');
 }
 
@@ -841,7 +889,7 @@ export async function addEpic(root, number, { after, blockedBy = [] }) {
         loaded,
         requireEpic(loaded, after),
     );
-    const blockers = blockersCell(loaded, epic, blockedBy);
+    const blockers = blockersCell(loaded, lines, epic, blockedBy);
     const title = titleOf(epic.specPath, epic.name).replaceAll('|', '\\|');
     const cells = columns.map((name, index) => {
         if (index === 0)
@@ -869,7 +917,7 @@ export async function setBlockers(root, number, blockedBy) {
     const { lines, line, columns } = epicMapRow(loaded, epic);
     const cells = cellsOf(lines[line]);
     cells[columns.indexOf('Blocked by') + 1] =
-        ` ${blockersCell(loaded, epic, blockedBy)} `;
+        ` ${blockersCell(loaded, lines, epic, blockedBy)} `;
     lines[line] = cells.join('|');
     writeFileSync(mainMapPath, await formatMap(mainMapPath, lines.join('\n')));
     return [mainMapPath];
@@ -931,11 +979,15 @@ export async function setStatusWithNote(root, reference, status, note, warn) {
         );
     const text = note.trim().replace(/\s+/gu, ' ');
     if (text === '') throw new Error('The note is empty');
-    const { epic, ticket } = requireTicket(loadEpics(root), reference);
+    const loaded = loadEpics(root);
+    const { epic, ticket } = requireTicket(loaded, reference);
     const { mapPath } = epic;
     if (!existsSync(mapPath))
         throw new Error(`${shown(mapPath)} does not exist`);
-    refuseConflicts([mapPath]);
+    // `setStatus` also writes the epic map when it removes a follow-up row, and
+    // would refuse its markers only after the decision is written.
+    const followUp = ticket.followUp && !ticket.followUp.misplacedIn;
+    refuseConflicts(followUp ? [mapPath, loaded.mainMapPath] : [mapPath]);
     const lines = (await formatMap(mapPath, read(mapPath))).split('\n');
     writeDecision(
         mapPath,
@@ -944,7 +996,7 @@ export async function setStatusWithNote(root, reference, status, note, warn) {
         text,
     );
     writeFileSync(mapPath, await formatMap(mapPath, lines.join('\n')));
-    const changed = setStatus(root, reference, status, warn);
+    const changed = await setStatus(root, reference, status, warn);
     // Without a row for the ticket, `setStatus` leaves the map alone.
     return changed.includes(mapPath) ? changed : [...changed, mapPath];
 }

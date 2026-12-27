@@ -98,7 +98,7 @@ test('a missing git program is not an error', (t) => {
     );
 });
 
-const hooks = ['pre-commit', 'pre-merge-commit'];
+const hooks = ['pre-commit', 'pre-merge-commit', 'commit-msg'];
 
 // A repository with the committed hooks and a stand-in quick check, which prints
 // the Git variables it sees and fails while a file named `broken` is there.
@@ -110,6 +110,18 @@ function withHooks(t: TestContext) {
         copyFileSync(new URL(`../.githooks/${name}`, import.meta.url), hook);
         chmodSync(hook, 0o755);
     }
+    mkdirSync(join(repository, 'scripts'));
+    for (const name of ['commit-subject.mjs', 'installed-packages.mjs'])
+        copyFileSync(
+            new URL(`../scripts/${name}`, import.meta.url),
+            join(repository, 'scripts', name),
+        );
+    const lock = (path: string, version: string) =>
+        writeFileSync(
+            join(repository, path),
+            JSON.stringify({ packages: { 'node_modules/react': { version } } }),
+        );
+    lock('package-lock.json', '19.3.1');
     writeFileSync(
         join(repository, 'package.json'),
         JSON.stringify({ scripts: { 'check:quick': 'node check.mjs' } }),
@@ -138,12 +150,9 @@ function withHooks(t: TestContext) {
         git(repository, 'add', 'package.json', 'check.mjs');
         return attempt('commit', '--allow-empty', '-m', 'Try');
     };
-    const installed = () => {
+    const installed = (version = '19.3.1') => {
         mkdirSync(join(repository, 'node_modules'));
-        writeFileSync(
-            join(repository, 'node_modules', '.package-lock.json'),
-            '{}',
-        );
+        lock('node_modules/.package-lock.json', version);
     };
     return { repository, env, git, attempt, commit, installed };
 }
@@ -186,6 +195,16 @@ test('a commit without installed dependencies is refused, naming npm ci', (t) =>
     assert.match(output, /npm ci/u);
 });
 
+test('a commit with outdated dependencies is refused before the quick check', (t) => {
+    const { commit, installed } = withHooks(t);
+    installed('19.0.0');
+    const { code, output } = commit();
+    assert.notEqual(code, 0);
+    assert.match(output, /react/u);
+    assert.match(output, /npm ci/u);
+    assert.doesNotMatch(output, /GIT_INDEX_FILE=/u);
+});
+
 test('a commit that fails the quick check is refused with its output', (t) => {
     const { repository, commit, installed } = withHooks(t);
     installed();
@@ -205,6 +224,15 @@ test('the check runs without the variables Git sets for hooks', (t) => {
 
 test('a merge without installed dependencies is refused, naming npm ci', (t) => {
     const { merge, parents } = withBranches(t);
+    const { code, output } = merge();
+    assert.notEqual(code, 0);
+    assert.match(output, /npm ci/u);
+    assert.equal(parents(), 1);
+});
+
+test('a merge with outdated dependencies is refused, naming npm ci', (t) => {
+    const { installed, merge, parents } = withBranches(t);
+    installed('19.0.0');
     const { code, output } = merge();
     assert.notEqual(code, 0);
     assert.match(output, /npm ci/u);
@@ -236,6 +264,107 @@ test('a merge that passes is made, its check without the variables Git sets', (t
     assert.equal(code, 0, output);
     assert.match(output, /GIT_INDEX_FILE=undefined/u);
     assert.equal(parents(), 2);
+});
+
+// Writes a file of an epic's folder, and stages it.
+function changeEpic(
+    { repository, git }: ReturnType<typeof withHooks>,
+    epic: string,
+    text = '',
+) {
+    const folder = join(repository, 'docs', 'epics', epic);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'map.md'), text);
+    git(repository, 'add', 'docs');
+}
+
+test('a commit that changes an epic needs its number in the subject', (t) => {
+    const context = withHooks(t);
+    const { attempt, installed } = context;
+    installed();
+    changeEpic(context, '36-ci');
+    const refused = attempt('commit', '-m', 'Claim epic 36');
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.output, /"36: "/u);
+    const made = attempt('commit', '-m', '36: Claim epic 36');
+    assert.equal(made.code, 0, made.output);
+});
+
+test('comment lines above the subject in the editor are not the subject', (t) => {
+    const context = withHooks(t);
+    const { repository, attempt, installed } = context;
+    installed();
+    changeEpic(context, '36-ci');
+    writeFileSync(join(repository, 'message'), '# Hint\n\n36: Claim\n');
+    const made = attempt('commit', '--cleanup=strip', '-F', 'message');
+    assert.equal(made.code, 0, made.output);
+});
+
+test('only the files of the commit count, not others that are staged', (t) => {
+    const context = withHooks(t);
+    const { repository, attempt, installed } = context;
+    installed();
+    changeEpic(context, '36-ci');
+    assert.equal(attempt('commit', '-m', '36: Start').code, 0);
+    changeEpic(context, '36-ci', 'changed');
+    writeFileSync(join(repository, 'notes'), '');
+    context.git(repository, 'add', 'notes');
+    const made = attempt('commit', '-m', 'Add notes', 'notes');
+    assert.equal(made.code, 0, made.output);
+    const refused = attempt('commit', '-m', 'Change the map', 'docs');
+    assert.notEqual(refused.code, 0);
+});
+
+test('a file moved out of an epic folder counts as a change to it', (t) => {
+    const context = withHooks(t);
+    const { repository, git, attempt, installed } = context;
+    installed();
+    changeEpic(context, '36-ci', 'text that Git finds again');
+    assert.equal(attempt('commit', '-m', '36: Start').code, 0);
+    git(repository, 'mv', 'docs/epics/36-ci/map.md', 'map.md');
+    assert.notEqual(attempt('commit', '-m', 'Move the map').code, 0);
+});
+
+test('an amended commit is checked for what the amendment changes', (t) => {
+    const context = withHooks(t);
+    const { attempt, installed } = context;
+    installed();
+    changeEpic(context, '36-ci');
+    assert.equal(attempt('commit', '-m', '36: Start').code, 0);
+    changeEpic(context, '36-ci', 'changed');
+    assert.notEqual(attempt('commit', '--amend', '-m', 'Start').code, 0);
+    const amended = attempt('commit', '--amend', '--no-edit');
+    assert.equal(amended.code, 0, amended.output);
+});
+
+test('a merge commit is not checked, with or without a conflict', (t) => {
+    const context = withHooks(t);
+    const { repository, git, attempt, installed } = context;
+    installed();
+    git(repository, 'add', 'package.json', 'check.mjs');
+    git(repository, 'commit', '--quiet', '-m', 'Start');
+    git(repository, 'branch', 'other');
+    changeEpic(context, '36-ci', 'ours');
+    git(repository, 'commit', '--quiet', '-m', '36: Ours');
+    git(repository, 'switch', '--quiet', 'other');
+    changeEpic(context, '27-art');
+    git(repository, 'commit', '--quiet', '-m', '27: Theirs');
+    git(repository, 'switch', '--quiet', '-');
+    const clean = attempt('merge', '--no-edit', 'other');
+    assert.equal(clean.code, 0, clean.output);
+
+    git(repository, 'switch', '--quiet', 'other');
+    changeEpic(context, '36-ci', 'theirs');
+    git(repository, 'commit', '--quiet', '-m', '36: Theirs');
+    git(repository, 'switch', '--quiet', '-');
+    assert.notEqual(attempt('merge', '--no-edit', 'other').code, 0);
+    changeEpic(context, '36-ci', 'both');
+    const finished = attempt('commit', '--no-edit');
+    assert.equal(finished.code, 0, finished.output);
+    assert.equal(
+        git(repository, 'log', '-1', '--format=%P').split(' ').length,
+        2,
+    );
 });
 
 // Git skips a hook that is not executable, except on Windows.

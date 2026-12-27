@@ -489,25 +489,33 @@ test(
             const contrast = await navigation
                 .getByRole('link', { name: 'Wishlist' })
                 .evaluate((link) => {
-                    const luminance = (color: string) => {
-                        const channels = color
-                            .match(/\d+/gu)!
-                            .slice(0, 3)
-                            .map(Number);
-                        return channels.reduce((sum, channel, index) => {
+                    // The active link is tinted, so its colours are read
+                    // as painted over the sidebar behind it.
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 1;
+                    canvas.height = 1;
+                    const context = canvas.getContext('2d')!;
+                    const luminance = (...colors: string[]) => {
+                        for (const color of colors) {
+                            context.fillStyle = color;
+                            context.fillRect(0, 0, 1, 1);
+                        }
+                        const [red, green, blue] = [
+                            ...context.getImageData(0, 0, 1, 1).data,
+                        ].map((channel) => {
                             const value = channel / 255;
-                            const linear =
-                                value <= 0.04045
-                                    ? value / 12.92
-                                    : ((value + 0.055) / 1.055) ** 2.4;
-                            return (
-                                sum + linear * [0.2126, 0.7152, 0.0722][index]!
-                            );
-                        }, 0);
+                            return value <= 0.04045
+                                ? value / 12.92
+                                : ((value + 0.055) / 1.055) ** 2.4;
+                        });
+                        return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
                     };
                     const style = getComputedStyle(link);
+                    const panel = getComputedStyle(
+                        link.closest('nav')!.parentElement!,
+                    ).backgroundColor;
                     const text = luminance(style.color);
-                    const background = luminance(style.backgroundColor);
+                    const background = luminance(panel, style.backgroundColor);
                     return (
                         (Math.max(text, background) + 0.05) /
                         (Math.min(text, background) + 0.05)
