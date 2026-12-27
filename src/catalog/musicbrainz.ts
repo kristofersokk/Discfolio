@@ -22,6 +22,7 @@ import {
 import {
     droppedFields,
     lostItems,
+    lostParts,
     parseMusicBrainzResponse,
     receivedCount,
 } from './musicbrainz-response.ts';
@@ -145,9 +146,10 @@ export type CatalogReleasePage = {
     })[];
     nextOffset: number | null;
     /**
-     * Whether parsing dropped a Release, or a disc, a disc's format, a label
-     * or a release event of one. A page with fewer Releases than its limit is
-     * not incomplete, nor is a disc whose format MusicBrainz does not know.
+     * Whether parsing dropped a Release, or a disc, a disc's format, or any
+     * part of a label or a release event of one. A page with fewer Releases
+     * than its limit is not incomplete, nor is a disc whose format MusicBrainz
+     * does not know.
      */
     incomplete: boolean;
 };
@@ -673,7 +675,8 @@ function knownText(value: string | null | undefined): string | null {
  * quality as MusicBrainz lists them. Empty values and empty lists are
  * unknown, because MusicBrainz sends them for details nobody entered, apart
  * from an empty barcode, which says that the Release has none. A list that
- * lost an item is unknown too, so that it never replaces a complete one.
+ * lost an item, or any part of one, is unknown too, so that it never replaces
+ * a complete one.
  */
 export function releaseIdentification(
     release: ReleaseIdentificationSource,
@@ -692,11 +695,11 @@ export function releaseIdentification(
         disambiguation: knownText(release.disambiguation),
         barcode: release.barcode?.trim() ?? null,
         labels:
-            labels.length > 0 && !lostItems(release['label-info'])
+            labels.length > 0 && !lostParts(release['label-info'])
                 ? labels
                 : null,
         releaseEvents:
-            releaseEvents.length > 0 && !lostItems(release['release-events'])
+            releaseEvents.length > 0 && !lostParts(release['release-events'])
                 ? releaseEvents
                 : null,
         quality: release.quality ?? null,
@@ -787,8 +790,8 @@ export async function browseReleases(
                     release.media.some((medium) =>
                         droppedFields(medium).has('format'),
                     ) ||
-                    lostItems(release['label-info']) ||
-                    lostItems(release['release-events']) ||
+                    lostParts(release['label-info']) ||
+                    lostParts(release['release-events']) ||
                     droppedFields(release).has('release-events'),
             ),
     };
@@ -806,6 +809,11 @@ export async function getAlbumForRefresh(
     bounded = false,
 ): Promise<{
     album: AlbumDetail;
+    /**
+     * Whether the credits can replace stored ones: parsing dropped no part of
+     * them, and each has a name. An Artist's ID that MusicBrainz did not send
+     * is unknown, not lost.
+     */
     creditsComplete: boolean;
 }> {
     const parsed = albumIdSchema.safeParse(id);
@@ -827,10 +835,9 @@ export async function getAlbumForRefresh(
         album: { ...album, credits },
         creditsComplete:
             rawCredits.length > 0 &&
+            !lostParts(rawCredits) &&
             rawCredits.length === credits.length &&
-            credits.every(
-                (credit) => credit.id !== null && credit.name.trim().length > 0,
-            ),
+            credits.every((credit) => credit.name.trim().length > 0),
     };
 }
 

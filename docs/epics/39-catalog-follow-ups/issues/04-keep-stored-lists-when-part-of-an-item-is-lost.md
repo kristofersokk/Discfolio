@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Album credits that lost a credit, or a value inside one such as the Artist's ID, keep the stored credits and artist name.
 - [ ] A label list whose item lost its ID or another value, and a release event list whose item lost its area or date, keep the stored list. So does a loss deeper inside an item.
