@@ -10,6 +10,7 @@ import {
 } from './musicbrainz.ts';
 import { createDatabaseConfig } from '@/db/config';
 import { CatalogSearchCacheEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 
 const FRESH_FOR = 24 * 60 * 60 * 1000;
 const RETAIN_FOR = 30 * 24 * 60 * 60 * 1000;
@@ -47,15 +48,19 @@ async function loadCachedPage(
     try {
         const em = orm.em.fork();
         const expiresBefore = new Date(Date.now() - RETAIN_FOR).toISOString();
-        await em.nativeDelete(CatalogSearchCacheEntity, {
-            completedAt: { $lt: expiresBefore },
-        });
+        await queueWrite(orm, (write) =>
+            write.nativeDelete(CatalogSearchCacheEntity, {
+                completedAt: { $lt: expiresBefore },
+            }),
+        );
         const { id } = cacheIdentity(kind, values);
         const cached = await em.findOne(CatalogSearchCacheEntity, { id });
         if (!cached) return null;
         const age = Date.now() - Date.parse(cached.completedAt);
         if (!Number.isFinite(age) || age >= RETAIN_FOR) {
-            await em.nativeDelete(CatalogSearchCacheEntity, { id });
+            await queueWrite(orm, (write) =>
+                write.nativeDelete(CatalogSearchCacheEntity, { id }),
+            );
             return null;
         }
         return {
@@ -76,12 +81,14 @@ async function saveSearchPage(
     try {
         const completedAt = new Date(Date.now()).toISOString();
         const identity = cacheIdentity(kind, values);
-        await orm.em.fork().upsert(CatalogSearchCacheEntity, {
-            ...identity,
-            kind,
-            page,
-            completedAt,
-        });
+        await queueWrite(orm, (em) =>
+            em.upsert(CatalogSearchCacheEntity, {
+                ...identity,
+                kind,
+                page,
+                completedAt,
+            }),
+        );
         return completedAt;
     } finally {
         await orm.close();

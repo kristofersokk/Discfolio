@@ -6,6 +6,7 @@ import {
 } from '@/catalog/musicbrainz';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity, AlbumRefreshProgressEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { refreshArtwork } from '@/library/artwork';
 import { listCatalogReleases } from '@/library/editions';
 import { recordAlbumEligibility } from '@/library/eligibility';
@@ -16,7 +17,7 @@ import type { RefreshCursor } from '@/library/schemas';
 async function refreshToken(id: string, token?: string): Promise<string> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
-        return await orm.em.fork().transactional(async (em) => {
+        return await queueWrite(orm, async (em) => {
             const album = await em.getRepository(AlbumEntity).findOne({ id });
             if (!album)
                 throw new LibraryError(
@@ -120,10 +121,12 @@ export async function refreshSavedAlbum(
         if (artwork.nextAfter === null) {
             const orm = await MikroORM.init(createDatabaseConfig());
             try {
-                await orm.em.fork().nativeDelete(AlbumRefreshProgressEntity, {
-                    album: id,
-                    token,
-                });
+                await queueWrite(orm, (em) =>
+                    em.nativeDelete(AlbumRefreshProgressEntity, {
+                        album: id,
+                        token,
+                    }),
+                );
             } finally {
                 await orm.close();
             }
@@ -154,7 +157,7 @@ export async function refreshSavedAlbum(
             id,
             true,
         );
-        await orm.em.fork().transactional(async (em) => {
+        await queueWrite(orm, async (em) => {
             const album = await em.getRepository(AlbumEntity).findOne({ id });
             const progress = await em
                 .getRepository(AlbumRefreshProgressEntity)

@@ -10,6 +10,7 @@ import {
     EditionEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { deriveEditions, hiddenEditionIds } from './edition-derivation.ts';
 import { newSavedAlbumData } from './metadata.ts';
 import {
@@ -152,7 +153,7 @@ export async function removeScopedCollection(
     change: z.infer<typeof scopedCollectionRemovalSchema>,
 ) {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const copies = await em
                 .getRepository(CopyEntity)
                 .find({ album: albumId });
@@ -361,7 +362,7 @@ export async function changeReleaseCollection(
     change: z.infer<typeof releaseCollectionChangeSchema>,
 ) {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const release = await em
                 .getRepository(CatalogReleaseEntity)
                 .findOne({ id: change.releaseId, album: albumId });
@@ -423,7 +424,7 @@ export async function changeReleaseCollection(
 
 export async function saveEditionSelections(albumId: string, change: Change) {
     await withDatabase((orm) =>
-        orm.em.fork().transactional(async (em) => {
+        queueWrite(orm, async (em) => {
             const album = await savedAlbum(em, albumId, change.album);
 
             const editions = await em

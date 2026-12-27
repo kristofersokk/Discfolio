@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Each pair of writes that the spec names, started in the same tick, succeeds in either order.
 - [ ] A failed write reaches its caller and does not stop later writes.

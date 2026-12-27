@@ -8,6 +8,7 @@ import {
     ReleaseMoveEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
+import type { WriteEntityManager } from '@/db/write-queue';
 import { usualTrackCount } from './release-groups.ts';
 import { countryName } from './release-region.ts';
 import {
@@ -593,7 +594,7 @@ export async function hiddenEditionIds(
  * changes must be flushed first.
  */
 async function removeUnusedEditions(
-    em: EntityManager,
+    em: WriteEntityManager,
     albumId: string,
 ): Promise<void> {
     await em.execute(
@@ -638,7 +639,7 @@ async function removeUnusedEditions(
  * is still the one it was moved to, so it does not count for matching.
  */
 export async function deriveEditions(
-    em: EntityManager,
+    em: WriteEntityManager,
     album: InferEntity<typeof AlbumEntity>,
     undoneMove?: string,
 ): Promise<void> {

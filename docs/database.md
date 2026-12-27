@@ -9,6 +9,44 @@ stays on the Node.js server; client components receive plain data.
 Test standalone deployment when changing persistence. The reasons for this
 choice are recorded in [ADR 0001](adr/0001-mikroorm-with-sqlite.md).
 
+## The write queue
+
+Every write of the running app goes through `queueWrite` in
+[src/db/write-queue.ts](../src/db/write-queue.ts), also one of a single
+statement. It runs one write at a time, in the order they arrive, each in a
+transaction of its own:
+
+```ts
+await queueWrite(orm, (em) => em.upsert(CachedArtworkEntity, artwork));
+```
+
+Each request opens its own connection, and better-sqlite3 blocks the event loop
+while it waits for another connection's lock. Without the queue, the
+transaction it waits for could not end, and one of two writes started together
+failed with "database is locked", some after the server froze for 5 seconds.
+
+- Write on the entity manager that `queueWrite` passes to its callback. Reads
+  that decide what to write belong inside too; other reads stay outside the
+  queue.
+- A write that fails is rolled back, its caller gets the error, and the next
+  one runs.
+- Never wait for the network inside a queued write, because every other write
+  waits for it. Fetch first, then queue the write, and check inside it that what
+  the fetch relied on still holds.
+- `queueWrite` inside a queued write throws, as it would wait for itself
+  forever. A function that writes as part of a caller's queued write takes the
+  caller's entity manager as a `WriteEntityManager`, as `deriveEditions` does;
+  the type checker refuses any other entity manager there.
+- The lint rule `discfolio/queued-writes` refuses writing calls in `src/` on
+  anything but these entity managers. It knows MikroORM's writing methods by
+  name, and treats raw SQL as a write unless it is a literal that starts with
+  `select`.
+
+The startup migration stays outside the queue: it ends before the server
+starts. The demo seed also runs before that or in a process of its own, and
+uses the queue only because it derives Editions. The queue does not cover a
+second process that writes to the same database.
+
 ## Schema
 
 The Library and Wishlist store album metadata, album artist credits, and

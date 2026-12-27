@@ -4,6 +4,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { getAlbum } from '@/catalog/musicbrainz';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity, ReleaseDiscoveryEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { listCatalogReleases } from '@/library/editions';
 import { LibraryError } from '@/library/store';
 import { newSavedAlbumData } from '@/library/metadata';
@@ -43,22 +44,25 @@ export async function discoverReleasePage(
             if (!(await em.findOne(AlbumEntity, { id: albumId }))) {
                 const album = await getAlbum(albumId);
                 try {
-                    await orm.em
-                        .fork()
-                        .insert(AlbumEntity, newSavedAlbumData(album));
+                    await queueWrite(orm, (write) =>
+                        write.insert(AlbumEntity, newSavedAlbumData(album)),
+                    );
                 } catch (error) {
                     if (!(error instanceof UniqueConstraintViolationException))
                         throw error;
                 }
             }
-            token = randomUUID();
-            await em.upsert(ReleaseDiscoveryEntity, {
-                album: albumId,
-                completedAt: null,
-                token,
-                nextOffset: 0,
-                incomplete: false,
-            });
+            const next = randomUUID();
+            await queueWrite(orm, (write) =>
+                write.upsert(ReleaseDiscoveryEntity, {
+                    album: albumId,
+                    completedAt: null,
+                    token: next,
+                    nextOffset: 0,
+                    incomplete: false,
+                }),
+            );
+            token = next;
         } else {
             const state = await em.findOne(ReleaseDiscoveryEntity, {
                 album: albumId,
@@ -80,18 +84,20 @@ export async function discoverReleasePage(
                 409,
             );
         const incomplete = state.incomplete || page.incomplete;
-        const updated = await orm.em.fork().nativeUpdate(
-            ReleaseDiscoveryEntity,
-            { album: albumId, token, nextOffset: offset },
-            {
-                completedAt:
-                    page.nextOffset === null && !incomplete
-                        ? new Date().toISOString()
-                        : null,
-                token: page.nextOffset === null ? null : token,
-                nextOffset: page.nextOffset,
-                incomplete,
-            },
+        const updated = await queueWrite(orm, (write) =>
+            write.nativeUpdate(
+                ReleaseDiscoveryEntity,
+                { album: albumId, token, nextOffset: offset },
+                {
+                    completedAt:
+                        page.nextOffset === null && !incomplete
+                            ? new Date().toISOString()
+                            : null,
+                    token: page.nextOffset === null ? null : token,
+                    nextOffset: page.nextOffset,
+                    incomplete,
+                },
+            ),
         );
         if (updated !== 1)
             throw new LibraryError(

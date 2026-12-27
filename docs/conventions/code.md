@@ -130,6 +130,8 @@ adding dependencies are in [Dependencies](implementer.md#dependencies).
 - Follow the [SQLite data access guidance](../database.md#sqlite-data-access):
   use decorator-free `defineEntity` schemas, register entities in
   `src/db/config.ts`, and use repositories on the Node.js server.
+- Write only through `queueWrite`, and never wait for the network inside it; see
+  [The write queue](../database.md#the-write-queue).
 - Generate and review migrations for schema changes, commit them with the
   related code. From the first tagged release on, test supported upgrades
   against representative existing data.

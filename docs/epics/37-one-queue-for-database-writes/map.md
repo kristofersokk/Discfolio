@@ -6,6 +6,6 @@
 
 ## Issue order
 
-| Ticket                                                                      | Blocked by | Status          |
-| --------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Queue every database write](./issues/01-queue-every-database-write.md) | None       | ready-for-agent |
+| Ticket                                                                      | Blocked by | Status  |
+| --------------------------------------------------------------------------- | ---------- | ------- |
+| [01: Queue every database write](./issues/01-queue-every-database-write.md) | None       | claimed |
