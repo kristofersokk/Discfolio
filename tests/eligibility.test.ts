@@ -11,8 +11,8 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
-const artist = '00000000-0000-0000-0000-000000000090';
-const album = '00000000-0000-0000-0000-000000000002';
+const artist = '00000000-0000-4000-8000-000000000090';
+const album = '00000000-0000-4000-8000-000000000002';
 
 test('saved albums retain only confirmed eligibility evidence', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-eligibility-'));

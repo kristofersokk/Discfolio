@@ -16,6 +16,7 @@ import {
     previewReleaseMedia,
     previewReleases,
     previewWishlistAlbums,
+    unlistedRelease,
 } from '@/demo-mode/fixtures';
 
 function editionId(index: number) {
@@ -203,11 +204,28 @@ export async function seedDemoDatabase(
                 );
             }
 
-            for (const album of allAlbums)
-                await deriveEditions(
+            // Listed until its Copy is saved, so that it gets an Edition.
+            await run(
+                `insert into catalog_releases
+                    (id, album_id, title, status, date, formats, uncertain, source_ids, track_count, tracklist_fingerprint)
+                 values (?, ?, ?, 'Official', ?, '["cd"]', 0, ?, ?, ?)`,
+                [
+                    unlistedRelease.id,
+                    unlistedRelease.albumId,
+                    unlistedRelease.title,
+                    unlistedRelease.date,
+                    sourceIds(unlistedRelease.id),
+                    unlistedRelease.recordings.length,
+                    JSON.stringify(unlistedRelease.recordings),
+                ],
+            );
+
+            const derive = async (albumId: string) =>
+                deriveEditions(
                     em,
-                    await em.findOneOrFail(AlbumEntity, { id: album.id }),
+                    await em.findOneOrFail(AlbumEntity, { id: albumId }),
                 );
+            for (const album of allAlbums) await derive(album.id);
 
             for (const [index, album] of previewAlbums.entries()) {
                 await run(
@@ -256,6 +274,25 @@ export async function seedDemoDatabase(
                     ],
                 );
             }
+
+            const { movedTo } = unlistedRelease;
+            await run(
+                `insert into saved_albums (id, title, artist, credits, source_ids)
+                 select ?, ?, artist, credits, ? from saved_albums where id = ?`,
+                [
+                    movedTo.id,
+                    movedTo.title,
+                    sourceIds(movedTo.id),
+                    unlistedRelease.albumId,
+                ],
+            );
+            await run(
+                'update catalog_releases set album_id = ?, edition_id = null where id = ?',
+                [movedTo.id, unlistedRelease.id],
+            );
+            // The entities loaded before still have the Release.
+            em.clear();
+            await derive(unlistedRelease.albumId);
         });
         return {
             libraryAlbums: previewAlbums.length,

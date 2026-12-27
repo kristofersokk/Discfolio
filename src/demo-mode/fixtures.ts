@@ -51,7 +51,8 @@ export type PreviewRelease = {
     identification?: {
         packaging: string;
         disambiguation: string;
-        barcode: string;
+        /** Empty when the Release has none; null while unknown. */
+        barcode: string | null;
         labels: {
             id: string;
             name: string;
@@ -351,7 +352,7 @@ export const previewReleases: PreviewRelease[] = [
         identification: {
             packaging: '',
             disambiguation: '',
-            barcode: '',
+            barcode: null,
             labels: [
                 {
                     id: '9cb71385-b33b-465b-bec6-72de85b6a7e1',
@@ -831,6 +832,19 @@ export const previewReleases: PreviewRelease[] = [
         date: '2020-10-01',
         country: 'US',
         formats: ['12" Vinyl'],
+        identification: {
+            packaging: 'Cardboard/Paper Sleeve',
+            disambiguation: 'test pressing',
+            barcode: '',
+            labels: [
+                {
+                    id: '98e0c44a-239f-4981-8a1f-d8b14c043f23',
+                    name: 'Capitol Music Group',
+                    catalogNumber: 'none',
+                },
+            ],
+            quality: 'normal',
+        },
         case: 'limited-placeholder',
         sourceUrl:
             'https://musicbrainz.org/release/93b4391e-5036-470d-8b3e-b319c11c116a',
@@ -935,6 +949,22 @@ const releasesByAlbum = previewReleases.reduce((map, release) => {
 const releaseById = new Map(
     previewReleases.map((release) => [release.id, release]),
 );
+/**
+ * A made-up Release of McCartney III that MusicBrainz moved to another Album
+ * after its Copy was saved. Only the database has it: the mock catalog, like
+ * MusicBrainz, no longer lists it for McCartney III.
+ */
+export const unlistedRelease = {
+    id: '50000000-0000-4000-8000-000000000001',
+    albumId: '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8',
+    title: 'McCartney III',
+    date: '2020-12-18',
+    recordings: ['50000000-0000-4000-8000-000000000003'],
+    movedTo: {
+        id: '50000000-0000-4000-8000-000000000002',
+        title: 'McCartney III (moved Release)',
+    },
+};
 const libraryReleaseByAlbum = new Map<string, string>([
     [
         'ae1ff272-3682-4e39-8f9b-2a9eb30eddc3',
@@ -954,8 +984,10 @@ const libraryReleaseByAlbum = new Map<string, string>([
         '5302ea74-3f29-31ea-88f8-e3e47eb7b510',
     ],
     [
-        '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8',
-        '1f197be5-5b40-478d-b285-710d95b466aa',
+        // The Release that the Album no longer has, so this Copy keeps an
+        // Edition without Releases.
+        unlistedRelease.albumId,
+        unlistedRelease.id,
     ],
     [
         '8e80e964-cfe8-4ccb-98df-b02b26243b57',

@@ -11,9 +11,9 @@ import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
-const id = '00000000-0000-0000-0000-000000000001';
-const artistId = '00000000-0000-0000-0000-000000000002';
-const secondId = '00000000-0000-0000-0000-000000000003';
+const id = '00000000-0000-4000-8000-000000000001';
+const artistId = '00000000-0000-4000-8000-000000000002';
+const secondId = '00000000-0000-4000-8000-000000000003';
 const context = { params: Promise.resolve({ id }) };
 
 function album(albumId: string) {

@@ -23,6 +23,7 @@ function edition(
         name: id === deluxe ? 'Deluxe edition' : 'Expanded edition',
         derivedName: 'Edition',
         formats: ['cd', 'vinyl'],
+        releasesUnlisted: false,
         libraryFormats,
         wishlistFormats,
         libraryCopyCount: libraryFormats?.length ?? 0,

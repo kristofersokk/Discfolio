@@ -162,6 +162,48 @@ test('an invalid optional MusicBrainz field becomes unknown and is logged', asyn
         );
 });
 
+test('only lowercase MBIDs are accepted as IDs', async (t) => {
+    const logged = warnings(t);
+    let id = albumId;
+    const search = async () =>
+        (
+            await searchAlbums({
+                query: 'kid a',
+                artist: '',
+                album: '',
+                offset: 0,
+            })
+        ).albums.map((album) => album.id);
+    await withCatalog(
+        () => ({
+            count: 1,
+            'release-groups': [{ id, title: 'Kid A', 'primary-type': 'Album' }],
+        }),
+        async () => {
+            assert.deepEqual(await search(), [albumId]);
+            // MusicBrainz still has version 3 MBIDs, such as the one of the
+            // Release Group No Jacket Required.
+            id = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
+            assert.deepEqual(await search(), [id]);
+            for (id of [
+                '00000000-0000-0000-0000-000000000001',
+                'ABCDEF00-0000-4000-8000-000000000001',
+            ])
+                await assert.rejects(
+                    search(),
+                    (error: unknown) =>
+                        error instanceof CatalogError && error.status === 502,
+                    id,
+                );
+        },
+    );
+    assert.equal(
+        logged().filter((message) => message.includes('release-groups.0 in'))
+            .length,
+        2,
+    );
+});
+
 test('a response missing a field that its include returns is an error', async (t) => {
     const errors = t.mock.method(console, 'error', () => undefined);
     t.mock.method(console, 'warn', () => undefined);

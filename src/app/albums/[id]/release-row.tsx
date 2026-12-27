@@ -2,7 +2,6 @@
 
 import type { CatalogRelease, Edition } from '@/library/schemas';
 import { releaseBadge } from '@/library/release-groups';
-import { releaseFormatTextDetails } from '@/library/release-presentation';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import {
@@ -41,7 +40,7 @@ function releaseCardDetails(release: CatalogRelease) {
     const values = release.metadataValues ?? {};
     const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
     return {
-        ...releaseFormatTextDetails(release.formatDescriptions),
+        descriptions: release.formatDescriptions,
         notes: typeof notesValue === 'string' ? notesValue : null,
     };
 }

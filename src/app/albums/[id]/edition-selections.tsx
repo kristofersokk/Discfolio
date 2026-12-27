@@ -50,6 +50,7 @@ import {
 } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
+import { unlistedEditionNote } from '@/library/edition-presentation';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -473,9 +474,16 @@ export function EditionSelections({
                     }),
                 },
             );
-            applySelections(
-                readSelections(await readLibraryResponse(response, 'Editions')),
+            const data = readSelections(
+                await readLibraryResponse(response, 'Editions'),
             );
+            applySelections(data);
+            // The card of an Edition that nothing uses any more is gone.
+            if (
+                edition?.editionId &&
+                !data.editions.some(({ id }) => id === edition.editionId)
+            )
+                editionsHeading.current?.focus();
             notify(
                 `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from ${label}.`,
             );
@@ -539,7 +547,9 @@ export function EditionSelections({
         setList(null);
         if (trigger)
             requestAnimationFrame(() => {
+                // Removing the last entry can remove the trigger's card.
                 if (trigger.isConnected) trigger.focus();
+                else editionsHeading.current?.focus();
             });
     }
 
@@ -991,6 +1001,11 @@ export function EditionSelections({
                                     <EditionFormatLine
                                         formats={selected?.formats ?? []}
                                     />
+                                    {selected?.releasesUnlisted && (
+                                        <p className='m-0 text-sm text-muted-foreground'>
+                                            {unlistedEditionNote(selected)}
+                                        </p>
+                                    )}
                                     {cardErrors.map((message) => (
                                         <p
                                             key={message}

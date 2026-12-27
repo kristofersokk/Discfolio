@@ -30,6 +30,14 @@ wishes keep pointing at the right Edition after MusicBrainz edits. A collector
 can move a Release to a different Edition or rename one. Those corrections are
 kept per Release and always override the derived result (see
 [ADR 0002](0002-separate-catalog-values-from-collector-corrections.md)).
+When MusicBrainz moves a Release to another saved Album, the Release moves only
+once an answer names that Album as its own; a list that lacks it proves
+nothing. Its move by the collector waits in the old Album in case it returns.
+A renamed Edition that is left empty is hidden, not removed, so its rename is
+there when its Releases come back. So is one that such a waiting move points
+to.
+When a derived name matches a name the collector gave, the collector's stays
+and the derived one is told apart, for example by its track count.
 Hand-made Editions are still not how Editions start, but a collector can make
 one for a Release the rules place wrongly and move it there. Such an Edition
 is a correction too: derivation never matches, renames or removes it.

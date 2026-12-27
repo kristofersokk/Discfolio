@@ -78,6 +78,11 @@ export function editionDisplayName(edition: {
     return edition.correctedName ?? edition.name;
 }
 
+/** An Edition name as compared with others: the case does not matter. */
+export function editionNameKey(name: string): string {
+    return name.toLocaleLowerCase('en');
+}
+
 export const editionSchema = z.object({
     id: z.uuid(),
     kind: editionKindSchema,
@@ -281,6 +286,11 @@ export const editionSelectionsResponseSchema = z.object({
             derivedName: z.string(),
             /** The Formats the Edition's Releases come in. */
             formats: z.array(ownedFormatSchema),
+            /**
+             * It has no Releases, but a Copy or wish names a Release it had
+             * that the Album no longer has.
+             */
+            releasesUnlisted: z.boolean().default(false),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),

@@ -34,7 +34,7 @@ const { Skeleton } = await import('@/components/atoms/skeleton');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = (number: number) =>
-    `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
+    `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const group = (
     number: number,
     title: string,
@@ -3042,7 +3042,7 @@ test(
                                                     JSON.stringify({
                                                         albums: [
                                                             {
-                                                                id: '00000000-0000-0000-0000-000000000099',
+                                                                id: '00000000-0000-4000-8000-000000000099',
                                                                 title: 'Stale album',
                                                                 artist: 'Old',
                                                                 year: null,

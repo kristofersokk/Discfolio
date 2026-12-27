@@ -51,19 +51,21 @@ export type ReleaseGroup = {
     releases: CatalogRelease[];
 };
 
-function usualTrackCount(releases: readonly CatalogRelease[]): number | null {
+/**
+ * The track count most of the Releases have, the lowest on a tie, or null
+ * when none is known.
+ */
+export function usualTrackCount(
+    releases: readonly { trackCount?: number | null | undefined }[],
+): number | null {
     const counts = new Map<number, number>();
     for (const { trackCount } of releases)
-        if (trackCount !== null)
+        if (trackCount != null)
             counts.set(trackCount, (counts.get(trackCount) ?? 0) + 1);
-    let usual: number | null = null;
-    let most = 0;
-    for (const [trackCount, times] of counts)
-        if (times > most) {
-            usual = trackCount;
-            most = times;
-        }
-    return usual;
+    const [usual] = [...counts].toSorted(
+        ([a, timesA], [b, timesB]) => timesB - timesA || a - b,
+    );
+    return usual?.[0] ?? null;
 }
 
 /**

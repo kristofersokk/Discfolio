@@ -15,7 +15,13 @@ import {
     type MetadataValues,
 } from '@/library/metadata';
 import { isRecord } from '@/lib/records';
-import { releaseQuality, type ReleaseQuality } from '@/library/release-details';
+import {
+    NO_BARCODE,
+    NO_CATALOG_NUMBER,
+    NO_PACKAGING,
+    releaseQuality,
+    type ReleaseQuality,
+} from '@/library/release-details';
 import { countLabel } from '@/library/release-presentation';
 import { releaseRegionName } from '@/library/release-region';
 
@@ -340,7 +346,7 @@ function formatLabel(value: MetadataValue): string | null {
     if (!isRecord(value)) return null;
     const { name, catalogNumber } = value;
     const number =
-        catalogNumber === '[none]'
+        catalogNumber === NO_CATALOG_NUMBER
             ? 'no catalog number'
             : typeof catalogNumber === 'string'
               ? catalogNumber
@@ -367,6 +373,8 @@ const qualityLabels: Record<ReleaseQuality, string> = {
 function formatMetadataValue(field: string, value: MetadataValue): string {
     const quality = field === 'quality' ? releaseQuality(value) : null;
     if (quality) return qualityLabels[quality];
+    if (field === 'barcode' && value === NO_BARCODE) return 'No barcode';
+    if (field === 'packaging' && value === NO_PACKAGING) return 'No packaging';
     for (const [listField, format] of [
         ['labels', formatLabel],
         ['releaseEvents', formatReleaseEvent],

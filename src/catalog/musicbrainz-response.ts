@@ -20,27 +20,35 @@ function describe(path: Path): string {
     return path.length > 0 ? path.map(String).join('.') : '(response)';
 }
 
+/** Something to drop, and whether an invalid value is the reason. */
+type Drop = { path: Path; invalid: boolean };
+
 /**
  * What to drop for an issue: an invalid value itself, whether an object
- * property or an array item, or, when the value is missing, the property
- * holding the object that lacks it. An array item that lacks a required
- * value is not dropped on its own, so the whole array goes. `null` means the
- * issue is at the top level and cannot be dropped.
+ * property or an array item, or, when the value is missing, what holds the
+ * object that lacks it. An array item is dropped on its own when the required
+ * value it lacks was sent but dropped as invalid. When MusicBrainz did not
+ * send the value, as with a forgotten include, the whole array goes. `null`
+ * means the issue is at the top level and cannot be dropped.
  */
-function droppable(data: unknown, path: Path): Path | null {
+function droppable(data: unknown, path: Path, dropped: Dropped): Drop | null {
     const missing = valueAt(data, path) === undefined;
     const last = path.at(-1);
-    if (
-        !missing &&
-        typeof last === 'number' &&
-        Array.isArray(valueAt(data, path.slice(0, -1)))
-    )
-        return path;
+    const holder = valueAt(data, path.slice(0, -1));
+    const invalid =
+        !missing ||
+        (isRecord(holder) &&
+            typeof last === 'string' &&
+            dropped.invalid.get(holder)?.has(last) === true);
     for (let end = missing ? path.length - 1 : path.length; end > 0; end -= 1) {
         const key = path[end - 1];
         const parent = valueAt(data, path.slice(0, end - 1));
-        if (typeof key === 'string' && isRecord(parent) && key in parent)
-            return path.slice(0, end);
+        if (
+            typeof key === 'number'
+                ? invalid && Array.isArray(parent)
+                : typeof key === 'string' && isRecord(parent) && key in parent
+        )
+            return { path: path.slice(0, end), invalid };
     }
     return null;
 }
@@ -51,6 +59,8 @@ type Dropped = {
     items: Map<readonly unknown[], number>;
     /** Which properties each object lost. */
     properties: Map<object, Set<string>>;
+    /** Those of `properties` that were invalid or held an invalid value. */
+    invalid: Map<object, Set<string>>;
 };
 
 const droppedItems = new WeakMap<readonly unknown[], number>();
@@ -64,6 +74,11 @@ const none: ReadonlySet<string> = new Set();
  */
 export function receivedCount(list: readonly unknown[]): number {
     return list.length + (droppedItems.get(list) ?? 0);
+}
+
+/** Whether parsing dropped items from a list of a parsed response. */
+export function lostItems(list: readonly unknown[] | undefined): boolean {
+    return list !== undefined && receivedCount(list) > list.length;
 }
 
 /**
@@ -94,19 +109,25 @@ function carryDropped(
     }
 }
 
-function drop(data: unknown, paths: Path[], dropped: Dropped): void {
+function addKey(
+    keys: Map<object, Set<string>>,
+    object: object,
+    key: string,
+): void {
+    keys.set(object, (keys.get(object) ?? new Set()).add(key));
+}
+
+function drop(data: unknown, drops: Drop[], dropped: Dropped): void {
     const items = new Map<unknown[], Set<number>>();
-    for (const path of paths) {
+    for (const { path, invalid } of drops) {
         const parent = valueAt(data, path.slice(0, -1));
         const key = path.at(-1);
         if (Array.isArray(parent) && typeof key === 'number')
             items.set(parent, (items.get(parent) ?? new Set()).add(key));
         else if (isRecord(parent) && typeof key === 'string') {
             delete parent[key];
-            dropped.properties.set(
-                parent,
-                (dropped.properties.get(parent) ?? new Set()).add(key),
-            );
+            addKey(dropped.properties, parent, key);
+            if (invalid) addKey(dropped.invalid, parent, key);
         }
     }
     for (const [array, indexes] of items) {
@@ -122,9 +143,10 @@ function drop(data: unknown, paths: Path[], dropped: Dropped): void {
 /**
  * Parses a MusicBrainz response leniently. Unknown keys are stripped by the
  * schema. An invalid value or list item, or an incomplete object, is dropped
- * and logged, so that an optional field becomes unknown; once a dropped
- * value leaves a required field missing at the top level, the response is
- * invalid. `receivedCount` and `droppedFields` tell what was dropped.
+ * and logged, so that an optional field becomes unknown and a list item
+ * without a valid required field, such as its ID, is lost; once a dropped value
+ * leaves a required field missing at the top level, the response is invalid.
+ * `receivedCount`, `lostItems` and `droppedFields` tell what was dropped.
  */
 export function parseMusicBrainzResponse<S extends z.ZodType>(
     schema: S,
@@ -132,7 +154,11 @@ export function parseMusicBrainzResponse<S extends z.ZodType>(
     label: string,
 ): MusicBrainzParseResult<z.output<S>> {
     const data: unknown = structuredClone(response);
-    const dropped: Dropped = { items: new Map(), properties: new Map() };
+    const dropped: Dropped = {
+        items: new Map(),
+        properties: new Map(),
+        invalid: new Map(),
+    };
     for (;;) {
         const result = schema.safeParse(data);
         if (result.success) {
@@ -140,19 +166,19 @@ export function parseMusicBrainzResponse<S extends z.ZodType>(
                 carryDropped(data, result.data, dropped);
             return { success: true, data: result.data };
         }
-        const paths: Path[] = [];
+        const drops: Drop[] = [];
         for (const issue of result.error.issues) {
-            const path = droppable(data, issue.path);
+            const found = droppable(data, issue.path, dropped);
             const problem = `${describe(issue.path)}: ${issue.message}`;
-            if (path === null) {
+            if (found === null) {
                 console.error(`Invalid MusicBrainz ${label}: ${problem}`);
                 return { success: false, problem };
             }
             console.warn(
-                `Ignored ${describe(path)} in MusicBrainz ${label}: ${problem}`,
+                `Ignored ${describe(found.path)} in MusicBrainz ${label}: ${problem}`,
             );
-            paths.push(path);
+            drops.push(found);
         }
-        drop(data, paths, dropped);
+        drop(data, drops, dropped);
     }
 }

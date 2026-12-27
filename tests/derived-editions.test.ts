@@ -20,7 +20,11 @@ const editionRoute =
 const editionNameRoute =
     await import('@/app/api/albums/[id]/editions/[editionId]/name/route');
 const { createDatabaseConfig } = await import('@/db/config');
+const { AlbumEntity, CopyEntity, WishlistSelectionEntity } =
+    await import('@/db/entities');
+const { deriveEditions } = await import('@/library/edition-derivation');
 const { refreshSavedAlbum } = await import('@/library/refresh');
+const { listSelectedAlbums } = await import('@/library/selections');
 
 type Json = Record<string, unknown>;
 type Edition = {
@@ -96,7 +100,7 @@ function recordingIds(count: number, prefix: string): string[] {
     return Array.from(
         { length: count },
         (_, index) =>
-            `00000000-0000-4000-${prefix}-${String(index).padStart(12, '0')}`,
+            `00000000-${prefix}-4000-8000-${String(index).padStart(12, '0')}`,
     );
 }
 
@@ -548,6 +552,81 @@ test('an emptied Edition is kept while a wish references it and removed otherwis
         ['standard'],
     );
 });
+
+for (const list of ['library', 'wishlist'] as const)
+    test(`an emptied Edition is kept when a ${list} entry is saved to it after derivation loaded the entries`, async (t) => {
+        const catalog = await withCatalog(t, [
+            hopeRelease(cd),
+            withoutTracks(hopeRelease(marigoldVinyl)),
+        ]);
+        await catalog.discover();
+        const discovered = await catalog.editions();
+        const unknown = editionOf(discovered, marigoldVinyl);
+        await catalog.select({
+            list: 'wishlist',
+            selections: [{ editionId: unknown.id, formats: [] }],
+        });
+        // The wish keeps the Unknown edition when it empties, then moves to
+        // the Standard edition, so nothing references the Unknown one.
+        catalog.state.releases = [hopeRelease(cd), hopeRelease(marigoldVinyl)];
+        await catalog.discover();
+        await catalog.select({
+            list: 'wishlist',
+            selections: [
+                { editionId: editionOf(discovered, cd).id, formats: [] },
+            ],
+        });
+
+        const other = await MikroORM.init(createDatabaseConfig());
+        const entry = {
+            id: '00000000-0000-4000-b000-000000000001',
+            album: hopeId,
+            edition: unknown.id,
+        };
+        let saved = false;
+        const orm = await MikroORM.init({
+            ...createDatabaseConfig(),
+            subscribers: [
+                {
+                    // Wishes are the last thing derivation loads.
+                    getSubscribedEntities: () => [WishlistSelectionEntity],
+                    async onLoad() {
+                        if (saved) return;
+                        saved = true;
+                        const em = other.em.fork();
+                        if (list === 'library')
+                            em.create(CopyEntity, { ...entry, format: 'cd' });
+                        else
+                            em.create(WishlistSelectionEntity, {
+                                ...entry,
+                                formats: [],
+                            });
+                        await em.flush();
+                    },
+                },
+            ],
+        });
+        try {
+            const em = orm.em.fork();
+            await deriveEditions(
+                em,
+                await em.findOneOrFail(AlbumEntity, { id: hopeId }),
+            );
+        } finally {
+            await orm.close();
+            await other.close();
+        }
+
+        assert.ok(saved);
+        const { editions } = await catalog.selections();
+        assert.deepEqual(
+            editions.map((edition: Json) => [edition.id, edition.libraryCount]),
+            [
+                [editionOf(discovered, cd).id, 0],
+                [unknown.id, list === 'library' ? 1 : 0],
+            ],
+        );
+    });
 
 test('offline, the stored Editions are served unchanged', async (t) => {
     const catalog = await withCatalog(t, fiveReleases());
@@ -1722,4 +1801,954 @@ test('a collector-made Edition can be deleted only while no Release, Copy or wis
         ['standard', 'unknown'],
     );
     assert.equal((await catalog.remove(collector.id)).status, 409);
+});
+
+/** A Release with a tracklist that shares nothing with the Standard one. */
+function unrelatedRelease(id: string, prefix: string, date: string): Json {
+    return otherRelease(id, { date, recordings: recordingIds(3, prefix) });
+}
+
+test('whole-Edition Copies and wishes of an emptied Unknown edition move to the Edition that is Unknown now', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000004a0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        otherRelease(other, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, 'a100')],
+        }),
+    ]);
+    await catalog.discover();
+    const discovered = await catalog.editions();
+    const unknown = editionOf(discovered, marigoldVinyl);
+    const expanded = editionOf(discovered, other);
+    assert.equal(expanded.kind, 'expanded');
+    await catalog.select({
+        list: 'library',
+        selections: [
+            { editionId: unknown.id, formats: ['vinyl', 'cd'] },
+            { editionId: expanded.id, formats: ['vinyl'] },
+        ],
+    });
+    await catalog.select({
+        list: 'wishlist',
+        selections: [
+            { editionId: unknown.id, formats: ['cassette'] },
+            { editionId: expanded.id, formats: ['vinyl'] },
+        ],
+    });
+
+    // The vinyl's tracks are listed now, and the other Release turns out to
+    // have an unrelated tracklist: its Edition becomes the Unknown one.
+    catalog.state.releases = [
+        hopeRelease(cd),
+        hopeRelease(marigoldVinyl),
+        unrelatedRelease(other, 'a200', '2026-06-01'),
+    ];
+    await catalog.refresh();
+    assert.deepEqual(
+        (await catalog.editions()).map(({ id, name }) => [id, name]),
+        [
+            [editionOf(discovered, cd).id, 'Standard edition'],
+            [expanded.id, 'Unknown edition'],
+        ],
+    );
+    // Every Copy is kept; the two wishes become one for both Formats.
+    const [, selection] = (await catalog.selections()).editions;
+    assert.deepEqual(sorted(selection.libraryFormats), ['cd', 'vinyl']);
+    assert.equal(selection.libraryCopyCount, 3);
+    assert.deepEqual(selection.wishlistFormats, ['vinyl', 'cassette']);
+    assert.equal(selection.wishlistCount, 1);
+});
+
+test('a wish for any Format stays one when a wish of the same kind joins it', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000004a0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        otherRelease(other, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, 'a100')],
+        }),
+    ]);
+    await catalog.discover();
+    const discovered = await catalog.editions();
+    await catalog.select({
+        list: 'wishlist',
+        selections: [
+            { editionId: editionOf(discovered, marigoldVinyl).id, formats: [] },
+            { editionId: editionOf(discovered, other).id, formats: ['vinyl'] },
+        ],
+    });
+    catalog.state.releases = [
+        hopeRelease(cd),
+        hopeRelease(marigoldVinyl),
+        unrelatedRelease(other, 'a200', '2026-06-01'),
+    ];
+    await catalog.refresh();
+    const [, selection] = (await catalog.selections()).editions;
+    assert.deepEqual(selection.wishlistFormats, []);
+    assert.equal(selection.wishlistCount, 1);
+});
+
+test('a whole-Edition Copy and wish stay Standard when their Standard group becomes Unknown', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        hopeRelease(digital),
+    ]);
+    await catalog.discover();
+    const [standard] = await catalog.editions();
+    assert.ok(standard);
+    await catalog.select({
+        list: 'library',
+        selections: [
+            { editionId: standard.id, formats: ['cd'], releaseIds: [digital] },
+        ],
+    });
+    await catalog.select({
+        list: 'wishlist',
+        selections: [{ editionId: standard.id, formats: ['vinyl'] }],
+    });
+
+    // An earlier Official Release brings another Standard tracklist.
+    const earlier = '00000000-0000-4000-8000-0000000004b0';
+    catalog.state.releases = [
+        ...catalog.state.releases,
+        unrelatedRelease(earlier, 'b100', '2025-01-01'),
+    ];
+    await catalog.refresh();
+    const editions = await catalog.editions();
+    assert.equal(editionOf(editions, cd).id, standard.id);
+    assert.equal(editionOf(editions, cd).kind, 'unknown');
+    // The Copy that names a Release stays with it.
+    assert.deepEqual(
+        (await catalog.selections()).editions.map((edition: Json) => [
+            edition.id,
+            edition.name,
+            edition.libraryFormats,
+            edition.wishlistFormats,
+            edition.libraryCount,
+        ]),
+        [
+            [
+                editionOf(editions, earlier).id,
+                'Standard edition',
+                ['cd'],
+                ['vinyl'],
+                1,
+            ],
+            [standard.id, 'Unknown edition', null, null, 1],
+        ],
+    );
+});
+
+test('a Copy naming a Release that left the Album keeps its Edition, with the note and a name of its own', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000004c0';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        otherRelease(other, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, 'c100')],
+        }),
+    ]);
+    await catalog.discover();
+    const discovered = await catalog.editions();
+    const standard = editionOf(discovered, cd);
+    await catalog.select({
+        list: 'library',
+        selections: [
+            { editionId: standard.id, formats: ['vinyl'], releaseIds: [cd] },
+        ],
+    });
+    const unlisted = async () =>
+        (await catalog.selections()).editions.map((edition: Json) => [
+            edition.id,
+            edition.name,
+            edition.libraryFormats,
+            edition.libraryCount,
+            edition.releasesUnlisted,
+        ]);
+    assert.deepEqual(await unlisted(), [
+        [standard.id, 'Standard edition', ['vinyl'], 2, false],
+        [
+            editionOf(discovered, other).id,
+            'Expanded edition (+2 tracks)',
+            null,
+            0,
+            false,
+        ],
+    ]);
+
+    // The CD belongs to another Album now, so this one no longer lists it.
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        const connection = orm.em.getConnection();
+        const elsewhere = '00000000-0000-4000-8000-0000000004d0';
+        await connection.execute(
+            "insert into saved_albums (id, title, artist, credits) values (?, 'Other Album', 'RAYE', '[]')",
+            [elsewhere],
+        );
+        await connection.execute(
+            'update catalog_releases set album_id = ?, edition_id = null where id = ?',
+            [elsewhere, cd],
+        );
+    } finally {
+        await orm.close();
+    }
+    catalog.state.releases = catalog.state.releases.slice(1);
+    // The other Release is the Standard one now. A second refresh changes
+    // nothing more.
+    for (let run = 0; run < 2; run += 1) {
+        await catalog.refresh();
+        assert.deepEqual(await unlisted(), [
+            [
+                editionOf(discovered, other).id,
+                'Standard edition',
+                ['vinyl'],
+                1,
+                false,
+            ],
+            [standard.id, 'Standard edition 2', null, 1, true],
+        ]);
+    }
+});
+
+test('an emptied named Edition that a Copy keeps does not share its name with another Edition', async (t) => {
+    const first = '00000000-0000-4000-8000-0000000004e0';
+    const second = '00000000-0000-4000-8000-0000000004f0';
+    const named = (id: string, prefix: string, disambiguation: string) => ({
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...standardRecordings(), ...recordingIds(2, prefix)],
+        }),
+        disambiguation,
+    });
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        named(first, 'd100', 'Anniversary'),
+        named(second, 'd200', 'Deluxe'),
+    ]);
+    await catalog.discover();
+    const discovered = await catalog.editions();
+    const anniversary = editionOf(discovered, first);
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: anniversary.id, formats: ['cd'] }],
+    });
+    catalog.state.releases = [
+        hopeRelease(cd),
+        { ...hopeRelease(cd), id: first },
+        named(second, 'd200', 'Anniversary'),
+    ];
+    for (let run = 0; run < 2; run += 1) {
+        await catalog.refresh();
+        assert.deepEqual(
+            (await catalog.selections()).editions.map((edition: Json) => [
+                edition.id,
+                edition.name,
+                edition.libraryFormats,
+                edition.releasesUnlisted,
+            ]),
+            [
+                [editionOf(discovered, cd).id, 'Standard edition', null, false],
+                [
+                    editionOf(discovered, second).id,
+                    'Anniversary edition',
+                    null,
+                    false,
+                ],
+                [anniversary.id, 'Anniversary edition 2', ['cd'], false],
+            ],
+        );
+    }
+});
+
+/** The Editions both the Album page and the collection editors list. */
+async function shownNames(
+    catalog: Awaited<ReturnType<typeof withCatalog>>,
+): Promise<string[]> {
+    const names = (await catalog.editions()).map(({ name }) => name);
+    assert.deepEqual(
+        (await catalog.selections()).editions.map(({ name }: Json) => name),
+        names,
+    );
+    return names;
+}
+
+test('a renamed Edition is hidden while empty and keeps its rename when its Release moves back', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const unknown = editionOf(derived, marigoldVinyl);
+    await catalog.rename(unknown.id, 'Marigold');
+
+    const moved = await catalog.move(marigoldVinyl, editionOf(derived, cd).id);
+    assert.deepEqual(
+        moved.body.editions.map(({ name }: Edition) => name),
+        ['Standard edition'],
+    );
+    await catalog.refresh();
+    assert.deepEqual(await shownNames(catalog), ['Standard edition']);
+
+    const undone = await catalog.move(marigoldVinyl, null);
+    const back = editionOf(undone.body.editions, marigoldVinyl);
+    assert.deepEqual(
+        [back.id, back.name, back.derivedName],
+        [unknown.id, 'Marigold', 'Unknown edition'],
+    );
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Marigold',
+    ]);
+});
+
+test('a renamed Edition without Releases is shown while a Copy keeps it, and hidden after', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const unknown = editionOf(derived, marigoldVinyl);
+    await catalog.rename(unknown.id, 'Marigold');
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: unknown.id, formats: ['vinyl'] }],
+    });
+    await catalog.move(marigoldVinyl, editionOf(derived, cd).id);
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Marigold',
+    ]);
+    await catalog.select({ list: 'library', selections: [] });
+    assert.deepEqual(await shownNames(catalog), ['Standard edition']);
+});
+
+test('undoing a move between named Editions gives each its own Edition and rename back', async (t) => {
+    const deluxe = '00000000-0000-4000-8000-0000000000d1';
+    const anniversary = '00000000-0000-4000-8000-0000000000d2';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        deluxeRelease(deluxe),
+        {
+            ...otherRelease(anniversary, {
+                date: '2026-03-27',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(2, 'd300'),
+                ],
+            }),
+            disambiguation: 'Anniversary',
+        },
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const deluxeEdition = editionOf(derived, deluxe);
+    const anniversaryEdition = editionOf(derived, anniversary);
+    await catalog.rename(deluxeEdition.id, 'Tour edition');
+    await catalog.move(deluxe, anniversaryEdition.id);
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Anniversary edition',
+    ]);
+
+    const { body } = await catalog.move(deluxe, null);
+    assert.deepEqual(
+        body.editions
+            .slice(1)
+            .map(({ id, name, releaseIds }: Edition) => [id, name, releaseIds]),
+        [
+            [anniversaryEdition.id, 'Anniversary edition', [anniversary]],
+            [deluxeEdition.id, 'Tour edition', [deluxe]],
+        ],
+    );
+});
+
+test('an empty renamed Edition is found again after its derived name gained a track count', async (t) => {
+    const deluxe = '00000000-0000-4000-8000-0000000000d1';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        deluxeRelease(deluxe),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const edition = editionOf(derived, deluxe);
+    await catalog.rename(edition.id, 'Tour edition');
+    await catalog.move(deluxe, editionOf(derived, cd).id);
+    catalog.state.releases = [
+        ...catalog.state.releases,
+        {
+            ...otherRelease('00000000-0000-4000-8000-0000000000d2', {
+                date: '2026-03-27',
+                recordings: [
+                    ...standardRecordings(),
+                    ...recordingIds(5, 'd400'),
+                ],
+            }),
+            disambiguation: 'Deluxe',
+        },
+    ];
+    await catalog.refresh();
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Deluxe edition (22 tracks)',
+    ]);
+
+    const { body } = await catalog.move(deluxe, null);
+    const back = editionOf(body.editions, deluxe);
+    assert.deepEqual(
+        [back.id, back.name, back.derivedName],
+        [edition.id, 'Tour edition', 'Deluxe edition (20 tracks)'],
+    );
+});
+
+test('the name of a hidden Edition can be given to another, which ends the old rename', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const standard = editionOf(derived, cd);
+    await catalog.rename(editionOf(derived, marigoldVinyl).id, 'Marigold');
+    await catalog.move(marigoldVinyl, standard.id);
+
+    const renamed = await catalog.rename(standard.id, 'marigold');
+    assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
+    assert.deepEqual(await shownNames(catalog), ['marigold']);
+    await catalog.move(marigoldVinyl, null);
+    assert.deepEqual(await shownNames(catalog), [
+        'marigold',
+        'Unknown edition',
+    ]);
+});
+
+test('saving to the Unknown edition uses a hidden one only while no Edition is shown', async (t) => {
+    const catalog = await withCatalog(t, []);
+    await catalog.discover();
+    const toUnknown = {
+        list: 'library',
+        selections: [{ editionId: null, formats: ['vinyl'] }],
+    };
+    const [unknown] = (await catalog.select(toUnknown)).editions;
+    await catalog.rename(unknown.id, 'Marigold');
+    await catalog.select({ list: 'library', selections: [] });
+    assert.deepEqual(await shownNames(catalog), []);
+    const [again] = (await catalog.select(toUnknown)).editions;
+    assert.deepEqual([again.id, again.name], [unknown.id, 'Marigold']);
+
+    // With a Standard edition shown and the Unknown one hidden, the save
+    // comes from a page that is out of date.
+    await catalog.select({ list: 'library', selections: [] });
+    catalog.state.releases = [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ];
+    await catalog.discover();
+    const editions = await catalog.editions();
+    const other = editionOf(editions, marigoldVinyl);
+    await catalog.rename(other.id, 'Vinyl');
+    await catalog.move(marigoldVinyl, editionOf(editions, cd).id);
+    const response = await selectionsRoute.PUT(
+        new Request(`http://localhost/api/albums/${hopeId}/selections`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(toUnknown),
+        }),
+        { params: Promise.resolve({ id: hopeId }) },
+    );
+    assert.equal(response.status, 409);
+});
+
+/** The shown name of each Edition by the first of its Releases. */
+function namesByRelease(editions: Edition[]): Record<string, string> {
+    return Object.fromEntries(
+        editions.flatMap(({ releaseIds: [first], name }) =>
+            first ? [[first, name]] : [],
+        ),
+    );
+}
+
+const deluxeId = '00000000-0000-4000-8000-0000000000d1';
+
+test('a derived name that matches a rename gets its track count, and loses it when the rename is undone', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const unknown = editionOf(await catalog.editions(), marigoldVinyl);
+    await catalog.rename(unknown.id, 'deluxe Edition');
+    catalog.state.releases.push(deluxeRelease(deluxeId));
+    let deluxe: string | undefined;
+    // A second refresh changes nothing more.
+    for (let run = 0; run < 2; run += 1) {
+        await catalog.refresh();
+        const editions = await catalog.editions();
+        assert.deepEqual(namesByRelease(editions), {
+            [cd]: 'Standard edition',
+            [deluxeId]: 'Deluxe edition (20 tracks)',
+            [marigoldVinyl]: 'deluxe Edition',
+        });
+        deluxe ??= editionOf(editions, deluxeId).id;
+        assert.equal(editionOf(editions, deluxeId).id, deluxe);
+    }
+
+    const { body } = await catalog.rename(unknown.id, null);
+    assert.deepEqual(namesByRelease(body.editions), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition',
+        [marigoldVinyl]: 'Unknown edition',
+    });
+    assert.equal(editionOf(body.editions, deluxeId).id, deluxe);
+});
+
+test('a derived name that matches a collector-made Edition gets its track count, until that Edition is deleted', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const made = await catalog.make(marigoldVinyl, 'Deluxe edition');
+    const collector = editionOf(made.body.editions, marigoldVinyl);
+    catalog.state.releases.push(deluxeRelease(deluxeId));
+    await catalog.refresh();
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition (20 tracks)',
+        [marigoldVinyl]: 'Deluxe edition',
+    });
+
+    await catalog.move(marigoldVinyl, null);
+    const { body } = await catalog.remove(collector.id);
+    assert.deepEqual(namesByRelease(body.editions), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition',
+        [marigoldVinyl]: 'Unknown edition',
+    });
+});
+
+test('a derived name whose details also match collector names gets the country, then the date, then a number', async (t) => {
+    const bonus = '00000000-0000-4000-8000-000000000540';
+    const taken: [string, string][] = [
+        [marigoldVinyl, 'Expanded edition (+1 track)'],
+        [mintVinyl, 'Expanded edition (+1 track, Japan)'],
+        [digital, 'Expanded edition (+1 track, 2026-04-01)'],
+    ];
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        ...taken.map(([id]) => withoutTracks(hopeRelease(id))),
+    ]);
+    await catalog.discover();
+    for (const [id, name] of taken)
+        assert.equal((await catalog.make(id, name)).status, 201);
+    catalog.state.releases.push(
+        bonusRelease(bonus, 'a100', { country: 'JP', date: '2026-04-01' }),
+    );
+    await catalog.refresh();
+    const name = async () => editionOf(await catalog.editions(), bonus).name;
+    assert.equal(await name(), 'Expanded edition 2 (+1 track)');
+
+    // Each name the collector gives up is used again.
+    for (const [id, freed] of taken.toReversed()) {
+        const collector = editionOf(await catalog.editions(), id);
+        await catalog.rename(collector.id, `Download ${id}`);
+        assert.equal(await name(), freed);
+    }
+});
+
+test('a hidden rename does not count as a collector name until its Edition returns', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const unknown = editionOf(derived, marigoldVinyl);
+    await catalog.rename(unknown.id, 'Deluxe edition');
+    await catalog.move(marigoldVinyl, editionOf(derived, cd).id);
+    catalog.state.releases.push(deluxeRelease(deluxeId));
+    await catalog.refresh();
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Deluxe edition',
+    ]);
+
+    // A page from before the move saves a wish to the hidden Edition.
+    const returned = ['Standard edition', 'Deluxe edition (20 tracks)'];
+    await catalog.select({
+        list: 'wishlist',
+        selections: [{ editionId: unknown.id, formats: ['vinyl'] }],
+    });
+    assert.deepEqual(await shownNames(catalog), [
+        ...returned,
+        'Deluxe edition',
+    ]);
+    await catalog.select({ list: 'wishlist', selections: [] });
+    await catalog.refresh();
+    assert.deepEqual(await shownNames(catalog), [
+        'Standard edition',
+        'Deluxe edition',
+    ]);
+
+    const { body } = await catalog.move(marigoldVinyl, null);
+    assert.deepEqual(namesByRelease(body.editions), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition (20 tracks)',
+        [marigoldVinyl]: 'Deluxe edition',
+    });
+    assert.equal(editionOf(body.editions, marigoldVinyl).id, unknown.id);
+});
+
+test('an Edition told apart from a collector name keeps its identity while its only Release is moved away', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        deluxeRelease(deluxeId),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const deluxe = editionOf(derived, deluxeId);
+    await catalog.rename(deluxe.id, 'Tour edition');
+    await catalog.make(marigoldVinyl, 'Deluxe edition');
+    await catalog.rename(deluxe.id, null);
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: deluxe.id, formats: ['cd'] }],
+    });
+    const copies = async () =>
+        (await catalog.selections()).editions
+            .filter((edition: Json) => edition.libraryCount)
+            .map((edition: Json) => [edition.id, edition.name]);
+    assert.deepEqual(await copies(), [
+        [deluxe.id, 'Deluxe edition (20 tracks)'],
+    ]);
+
+    await catalog.move(deluxeId, editionOf(derived, cd).id);
+    await catalog.refresh();
+    const { body } = await catalog.move(deluxeId, null);
+    assert.equal(editionOf(body.editions, deluxeId).id, deluxe.id);
+    assert.deepEqual(await copies(), [
+        [deluxe.id, 'Deluxe edition (20 tracks)'],
+    ]);
+});
+
+test('the Standard edition is told apart by its track count and the Unknown edition by a number, also in the Library', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        withoutTracks(hopeRelease(mintVinyl)),
+        withoutTracks(hopeRelease(digital)),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const standard = editionOf(derived, cd);
+    const unknown = editionOf(derived, digital);
+    // The derived names are free while the Editions show others.
+    await catalog.rename(standard.id, 'Original');
+    await catalog.rename(unknown.id, 'Leftovers');
+    await catalog.make(marigoldVinyl, 'Standard edition');
+    await catalog.make(mintVinyl, 'Unknown edition');
+    await catalog.rename(standard.id, null);
+    await catalog.rename(unknown.id, null);
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition (17 tracks)',
+        [marigoldVinyl]: 'Standard edition',
+        [mintVinyl]: 'Unknown edition',
+        [digital]: 'Unknown edition 2',
+    });
+
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: standard.id, formats: ['cd'] }],
+    });
+    assert.deepEqual(
+        (await listSelectedAlbums('library')).map(
+            ({ editionName }) => editionName,
+        ),
+        ['Standard edition (17 tracks)'],
+    );
+});
+
+test('an emptied Edition that a Copy keeps is told apart from a collector name', async (t) => {
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        withoutTracks(hopeRelease(marigoldVinyl)),
+        deluxeRelease(deluxeId),
+    ]);
+    await catalog.discover();
+    const derived = await catalog.editions();
+    const deluxe = editionOf(derived, deluxeId);
+    await catalog.select({
+        list: 'library',
+        selections: [{ editionId: deluxe.id, formats: ['cd'] }],
+    });
+    // The Deluxe Release turns out to have the Standard tracklist.
+    catalog.state.releases[2] = { ...hopeRelease(cd), id: deluxeId };
+    await catalog.refresh();
+    await catalog.rename(deluxe.id, 'Tour edition');
+    await catalog.make(marigoldVinyl, 'Deluxe edition');
+    const { body } = await catalog.rename(deluxe.id, null);
+    assert.deepEqual(
+        body.editions.map(({ name }: Edition) => name),
+        ['Standard edition', 'Deluxe edition 2', 'Deluxe edition'],
+    );
+});
+
+/** A Release whose last tracks repeat the first of its recordings. */
+function repeatingRelease(
+    id: string,
+    recordings: string[],
+    repeats: number,
+    disambiguation: string | null = null,
+): Json {
+    return {
+        ...otherRelease(id, {
+            date: '2026-06-01',
+            recordings: [...recordings, ...recordings.slice(0, repeats)],
+        }),
+        disambiguation,
+    };
+}
+
+test('an Edition name counts the tracks its Release cards show, repeated recordings included', async (t) => {
+    const bonus = '00000000-0000-4000-8000-0000000000d2';
+    const expanded = '00000000-0000-4000-8000-0000000000d3';
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        repeatingRelease(
+            deluxeId,
+            [...standardRecordings(), ...recordingIds(3, 'd500')],
+            2,
+            'Deluxe',
+        ),
+        repeatingRelease(
+            bonus,
+            [...standardRecordings(), ...recordingIds(8, 'd600')],
+            0,
+            'Deluxe',
+        ),
+        repeatingRelease(
+            expanded,
+            [...standardRecordings(), ...recordingIds(1, 'd700')],
+            1,
+        ),
+    ]);
+    const { body } = await catalog.discover();
+    assert.deepEqual(
+        Object.fromEntries(
+            body.releases.map(({ id, trackCount }: Json) => [id, trackCount]),
+        ),
+        { [cd]: 17, [deluxeId]: 22, [bonus]: 25, [expanded]: 19 },
+    );
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition',
+        [deluxeId]: 'Deluxe edition (22 tracks)',
+        [bonus]: 'Deluxe edition (25 tracks)',
+        [expanded]: 'Expanded edition (+2 tracks)',
+    });
+});
+
+test('an Expanded edition without more tracks than the Standard edition is named by all its tracks', async (t) => {
+    const expanded = '00000000-0000-4000-8000-0000000000d3';
+    const catalog = await withCatalog(t, [
+        {
+            ...repeatingRelease(cd, standardRecordings(), 3),
+            date: '2026-03-27',
+        },
+        repeatingRelease(
+            expanded,
+            [...standardRecordings(), ...recordingIds(1, 'd700')],
+            0,
+        ),
+    ]);
+    await catalog.discover();
+    assert.deepEqual(namesByRelease(await catalog.editions()), {
+        [cd]: 'Standard edition',
+        [expanded]: 'Expanded edition (18 tracks)',
+    });
+});
+
+test('an Edition whose Releases differ in tracks has the count most of them show, the lowest on a tie', async (t) => {
+    const second = '00000000-0000-4000-8000-0000000000d2';
+    const third = '00000000-0000-4000-8000-0000000000d3';
+    const recordings = [...standardRecordings(), ...recordingIds(1, 'd700')];
+    const catalog = await withCatalog(t, [
+        hopeRelease(cd),
+        repeatingRelease(deluxeId, recordings, 2),
+        repeatingRelease(second, recordings, 0),
+    ]);
+    await catalog.discover();
+    assert.equal(
+        editionOf(await catalog.editions(), second).name,
+        'Expanded edition (+1 track)',
+    );
+    catalog.state.releases.push(repeatingRelease(third, recordings, 2));
+    await catalog.refresh();
+    assert.equal(
+        editionOf(await catalog.editions(), second).name,
+        'Expanded edition (+3 tracks)',
+    );
+});
+
+/** Stores Editions as before 24/11, which counted recordings, not tracks. */
+async function storeRecordingCounts(
+    editions: { id: string; name: string; count: number }[],
+): Promise<void> {
+    const orm = await MikroORM.init(
+        createDatabaseConfig(process.env.DISCFOLIO_CONFIG_DIR!),
+    );
+    try {
+        for (const { id, name, count } of editions)
+            await orm.em
+                .fork()
+                .execute(
+                    'update editions set name = ?, track_count = ? where id = ?',
+                    [name, count, id],
+                    'run',
+                );
+    } finally {
+        await orm.close();
+    }
+}
+
+for (const first of ['a refresh', 'undoing the move'])
+    test(`Editions stored with recording counts keep their renames, Copies and wishes when ${first} derives them first`, async (t) => {
+        // The first Deluxe tracklist has as many tracks as the second has
+        // recordings, so the old count of one is the new count of the other.
+        const bonus = '00000000-0000-4000-8000-0000000000d2';
+        const expanded = '00000000-0000-4000-8000-0000000000d3';
+        const catalog = await withCatalog(t, [
+            hopeRelease(cd),
+            repeatingRelease(
+                deluxeId,
+                [...standardRecordings(), ...recordingIds(3, 'd500')],
+                2,
+                'Deluxe',
+            ),
+            repeatingRelease(
+                bonus,
+                [...standardRecordings(), ...recordingIds(5, 'd600')],
+                2,
+                'Deluxe',
+            ),
+            repeatingRelease(
+                expanded,
+                [...standardRecordings(), ...recordingIds(1, 'd700')],
+                1,
+            ),
+        ]);
+        await catalog.discover();
+        const derived = await catalog.editions();
+        const ids = Object.fromEntries(
+            [cd, deluxeId, bonus, expanded].map((id) => [
+                id,
+                editionOf(derived, id).id,
+            ]),
+        );
+        await catalog.rename(ids[deluxeId]!, 'Tour edition');
+        await catalog.rename(ids[bonus]!, 'Box set');
+        await catalog.select({
+            list: 'library',
+            selections: [{ editionId: ids[bonus], formats: ['cd'] }],
+        });
+        await catalog.select({
+            list: 'wishlist',
+            selections: [{ editionId: ids[expanded], formats: ['cd'] }],
+        });
+        const moved = [deluxeId, bonus, expanded];
+        for (const id of moved) await catalog.move(id, ids[cd]!);
+        await storeRecordingCounts([
+            {
+                id: ids[deluxeId]!,
+                name: 'Deluxe edition (20 tracks)',
+                count: 20,
+            },
+            { id: ids[bonus]!, name: 'Deluxe edition (22 tracks)', count: 22 },
+            {
+                id: ids[expanded]!,
+                name: 'Expanded edition (+1 track)',
+                count: 18,
+            },
+        ]);
+
+        if (first === 'a refresh') await catalog.refresh();
+        for (const id of moved) await catalog.move(id, null);
+        const editions = await catalog.editions();
+        assert.deepEqual(
+            moved.map((id) => {
+                const {
+                    id: found,
+                    name,
+                    derivedName,
+                } = editionOf(editions, id);
+                return [found, name, derivedName];
+            }),
+            [
+                [ids[deluxeId], 'Tour edition', 'Deluxe edition (22 tracks)'],
+                [ids[bonus], 'Box set', 'Deluxe edition (24 tracks)'],
+                [
+                    ids[expanded],
+                    'Expanded edition (+2 tracks)',
+                    'Expanded edition (+2 tracks)',
+                ],
+            ],
+        );
+        const saved = (await catalog.selections()).editions;
+        assert.equal(
+            saved.find(({ id }: Json) => id === ids[bonus]).libraryCount,
+            1,
+        );
+        assert.deepEqual(
+            saved.find(({ id }: Json) => id === ids[expanded]).wishlistFormats,
+            ['cd'],
+        );
+    });
+
+test('an Edition stored with its recording count is found after the others count tracks', async (t) => {
+    const other = '00000000-0000-4000-8000-0000000000d2';
+    const deluxe = repeatingRelease(
+        deluxeId,
+        [...standardRecordings(), ...recordingIds(3, 'd500')],
+        2,
+        'Deluxe',
+    );
+    // Its Edition has tracks counted, so most of the Album's Editions do.
+    const expanded = repeatingRelease(
+        '00000000-0000-4000-8000-0000000000d3',
+        [...standardRecordings(), ...recordingIds(1, 'd700')],
+        1,
+    );
+    const catalog = await withCatalog(t, [hopeRelease(cd), expanded, deluxe]);
+    await catalog.discover();
+    const edition = editionOf(await catalog.editions(), deluxeId);
+    await catalog.rename(edition.id, 'Tour edition');
+    // The Release has the Standard tracklist for a while.
+    catalog.state.releases = [
+        hopeRelease(cd),
+        expanded,
+        { ...hopeRelease(cd), id: deluxeId },
+    ];
+    await catalog.refresh();
+    await storeRecordingCounts([
+        { id: edition.id, name: 'Deluxe edition', count: 20 },
+    ]);
+    await catalog.refresh();
+    catalog.state.releases = [
+        hopeRelease(cd),
+        expanded,
+        deluxe,
+        repeatingRelease(
+            other,
+            [...standardRecordings(), ...recordingIds(8, 'd600')],
+            0,
+            'Deluxe',
+        ),
+    ];
+    await catalog.refresh();
+    const found = editionOf(await catalog.editions(), deluxeId);
+    assert.deepEqual([found.id, found.name], [edition.id, 'Tour edition']);
 });
