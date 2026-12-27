@@ -10,3 +10,11 @@
 
 - [ ] Screenshots at 1280 and 390 wide are attached to the Answer.
 - [ ] A browser test checks the menu's top is level with the title's first line at 390 wide.
+
+## Comments
+
+2026-12-27: Measured in epic 22's review. The phone inset of 22/05 made the title
+column of a Release row narrower, because the action buttons stand beside the
+title: 73 px instead of 105 at 390 wide, and 113 px instead of 145 at 430. "No
+Jacket Required" now takes three lines at 390. The layout chosen here should
+give the title more room.

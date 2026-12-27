@@ -1,6 +1,6 @@
 # 23: UI follow-ups
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
