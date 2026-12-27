@@ -1,6 +1,6 @@
 # 36: Retro findings: CI results, ticket landing and commit subjects
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
