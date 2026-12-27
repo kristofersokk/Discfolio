@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] At 768 wide with the sidebar expanded, a title such as "Required" does not break inside a word.
 - [ ] At 1280 wide with 32px root text, the Album page does not scroll sideways, and every button of the panel is inside it.

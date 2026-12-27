@@ -283,7 +283,13 @@ h2 {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 .browse-results .album-card {
+    /* With enlarged text the details go below the cover, where they have room. */
+    align-content: center;
+    flex-wrap: wrap;
     height: 100%;
+}
+.browse-results .album-card > span {
+    flex: 1 1 5rem;
 }
 .browse-results .album-art {
     border-radius: 0.35rem;
@@ -559,7 +565,10 @@ h2 {
         display: none;
     }
 }
+/* The top panel is laid out by the room it has here, not by the window's
+   width, because the sidebar takes a part of the window that varies. */
 .album-detail {
+    container: album-detail / inline-size;
     min-width: 0;
 }
 .album-hero {
@@ -668,7 +677,9 @@ h2 {
     .discography-controls {
         grid-template-columns: minmax(0, 1fr);
     }
-
+}
+/* Too narrow for the title and the buttons beside the cover. */
+@container album-detail (max-width: 39.5rem) {
     .album-hero {
         align-items: start;
         grid-template-columns: minmax(0, 1fr);

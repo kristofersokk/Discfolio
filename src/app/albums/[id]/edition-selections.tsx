@@ -529,6 +529,7 @@ export function EditionSelections({
                 name={hero && active ? `${onLabel}: remove ${target}` : name}
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
+                wrap={hero}
                 offVariant='filled'
                 title={hero ? undefined : name}
                 pending={
