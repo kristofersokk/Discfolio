@@ -71,6 +71,7 @@ export function ReleaseRow({
     menuTrigger,
     moveError,
     onMove,
+    onMoveUndone,
     onMoveError,
     artworkRevision,
 }: {
@@ -83,6 +84,7 @@ export function ReleaseRow({
     menuTrigger: () => HTMLElement | null;
     moveError: string | undefined;
     onMove: () => void;
+    onMoveUndone: () => void;
     onMoveError: (message: string) => void;
     artworkRevision: number;
 }) {
@@ -181,6 +183,7 @@ export function ReleaseRow({
                             releaseId={release.id}
                             title={release.title}
                             onOpenDialog={onMove}
+                            onUndone={onMoveUndone}
                             onError={onMoveError}
                         />
                     </CatalogSourceMenu>

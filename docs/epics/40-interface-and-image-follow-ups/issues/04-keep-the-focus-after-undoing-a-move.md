@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A browser test checks that the focus is on the Release's menu button after its move is undone.
 - [ ] An undo that fails leaves the focus on the menu button.

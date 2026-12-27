@@ -6,11 +6,12 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { chromium, type Request } from 'playwright';
+import { chromium, type Locator, type Request } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
+import { readUntil } from './support/read-until.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -154,6 +155,19 @@ test(
                             ?.textContent,
                 );
             };
+            /** Waits until the focus is on the one element. */
+            const waitForFocus = async (locator: Locator, message: string) =>
+                assert.ok(
+                    await readUntil(
+                        async () =>
+                            (await locator.count()) === 1 &&
+                            (await locator.evaluate(
+                                (element) => element === document.activeElement,
+                            )),
+                        Boolean,
+                    ),
+                    message,
+                );
             await releaseCard('Example Album (vinyl)').waitFor();
             assert.deepEqual(await editionNames(), [
                 'Standard edition',
@@ -214,15 +228,37 @@ test(
                 await groupOf('Example Album (vinyl)'),
                 'Standard edition',
             );
-            await vinylMenu.click();
-            await page
-                .getByRole('menuitem', {
-                    name: 'Undo move of Example Album (vinyl) to Standard edition',
-                })
-                .click();
+            // An undo that fails says so, and leaves the focus on the menu
+            // button.
+            const undo = page.getByRole('menuitem', {
+                name: 'Undo move of Example Album (vinyl) to Standard edition',
+            });
+            const undoWithKeyboard = async () => {
+                await vinylMenu.press('Enter');
+                await undo.press('Enter');
+            };
+            const moves = '**/api/albums/*/releases/*/edition';
+            await page.route(moves, (route) =>
+                route.fulfill({
+                    status: 503,
+                    json: { error: 'The move is stuck.' },
+                }),
+            );
+            await undoWithKeyboard();
+            await releaseCard('Example Album (vinyl)')
+                .getByRole('alert')
+                .filter({ hasText: 'The move is stuck.' })
+                .waitFor();
+            await waitForFocus(vinylMenu, 'the focus after a failed undo');
+            await page.unroute(moves);
+
+            // An undone move draws the Release again in its derived Edition,
+            // where its new menu button takes the focus.
+            await undoWithKeyboard();
             await editions
                 .getByRole('heading', { name: 'Unknown edition' })
                 .waitFor();
+            await waitForFocus(vinylMenu, 'the focus after an undone move');
             assert.equal(
                 await groupOf('Example Album (vinyl)'),
                 'Unknown edition',

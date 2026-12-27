@@ -217,17 +217,20 @@ function CorrectionMenuItem({
 
 /**
  * The Release menu's items to move the Release and to undo its move. A
- * failed undo goes to `onError`, so the card can show it beside itself.
+ * failed undo goes to `onError`, so the card can show it beside itself;
+ * `onUndone` keeps the focus on the Release, which is drawn again.
  */
 export function ReleaseMoveMenuItems({
     releaseId,
     title,
     onOpenDialog,
+    onUndone,
     onError,
 }: {
     releaseId: string;
     title: string;
     onOpenDialog: () => void;
+    onUndone: () => void;
     onError: (message: string) => void;
 }) {
     const { editions, move } = useCorrections();
@@ -248,6 +251,7 @@ export function ReleaseMoveMenuItems({
                     correct={() => move(releaseId, null)}
                     failure={`The move of ${title} could not be undone. Please retry.`}
                     onError={onError}
+                    onDone={onUndone}
                 >
                     Undo move
                 </CorrectionMenuItem>

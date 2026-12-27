@@ -92,8 +92,8 @@ export function CatalogReleases({
             if (element) menuTriggers.current.set(releaseId, element);
             else menuTriggers.current.delete(releaseId);
         };
-    // A Release moved to another Edition is drawn again in that group, so
-    // its new menu button takes the focus the old one had.
+    // A Release moved to another Edition, or back, is drawn again in that
+    // group, so its new menu button takes the focus the old one had.
     const refocusRelease = useRef<string | null>(null);
     // A correction changes the Editions without reloading the Releases, so
     // each Release takes its Edition from them.
@@ -350,6 +350,10 @@ export function CatalogReleases({
                                                     onMove={() =>
                                                         setMoving(release)
                                                     }
+                                                    onMoveUndone={() => {
+                                                        refocusRelease.current =
+                                                            release.id;
+                                                    }}
                                                     onMoveError={(message) =>
                                                         setMoveErrors(
                                                             (current) => ({
