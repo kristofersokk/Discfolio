@@ -29,6 +29,7 @@ import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { focusAfterRetry, retryAreaProps } from './retry-focus';
 import { rememberUnknownFormat } from './unknown-format-cookie';
 import {
     readLibrary,
@@ -74,6 +75,7 @@ export function Library({
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const listRef = useListAnimation<HTMLUListElement>();
+    const area = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -114,31 +116,45 @@ export function Library({
         return () => controller.abort();
     }, [attempt, wishlist]);
 
+    // Every state below returns this same element with other content, so that it
+    // can keep the focus of a pressed Retry.
+    const areaProps = {
+        ref: area,
+        ...retryAreaProps(
+            collectionListLabels[wishlist ? 'wishlist' : 'library'],
+            Boolean(error) || attempt > 0,
+        ),
+    };
     if (error) {
         return (
-            <div className='search-status' role='alert'>
-                <p>{error}</p>
-                <Button
-                    variant='outline'
-                    className='mt-4'
-                    type='button'
-                    onClick={() => {
-                        requestCollectionCountRefresh();
-                        setAttempt((value) => value + 1);
-                    }}
-                >
-                    Retry
-                </Button>
+            <div {...areaProps}>
+                <div className='search-status' role='alert'>
+                    <p>{error}</p>
+                    <Button
+                        variant='outline'
+                        className='mt-4'
+                        type='button'
+                        onClick={(event) => {
+                            focusAfterRetry(event.currentTarget, area.current);
+                            requestCollectionCountRefresh();
+                            setAttempt((value) => value + 1);
+                        }}
+                    >
+                        Retry
+                    </Button>
+                </div>
             </div>
         );
     }
     if (!albums)
         return (
-            <CollectionGridSkeleton
-                wishlist={wishlist}
-                format={browse.format}
-                expectUnknownFormat={expectUnknownFormat}
-            />
+            <div {...areaProps}>
+                <CollectionGridSkeleton
+                    wishlist={wishlist}
+                    format={browse.format}
+                    expectUnknownFormat={expectUnknownFormat}
+                />
+            </div>
         );
     const updateBrowse = (next: CollectionBrowseState, replace = false) => {
         const href = `${collectionPath}${serializeCollectionBrowseState(next)}`;
@@ -166,7 +182,7 @@ export function Library({
         ...browse,
     })}`;
     return (
-        <>
+        <div {...areaProps}>
             <FormatSelector
                 options={formatOptions}
                 value={browse.format}
@@ -351,7 +367,7 @@ export function Library({
                     </>
                 )}
             </FormatSelector>
-        </>
+        </div>
     );
 }
 

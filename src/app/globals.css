@@ -208,12 +208,14 @@ h2 {
     font-size: 1.35rem;
     margin: 0;
 }
-.artist-portrait,
-.artist-portrait-placeholder,
-.artist-portrait-error,
-.artist-portrait-loading {
+/* The frame around an Artist image in every state. */
+.artist-image {
+    border-radius: 0.75rem;
     margin: 1rem 0;
     max-width: 20rem;
+}
+.artist-portrait {
+    margin: 0;
 }
 
 .artist-portrait img,
@@ -1097,9 +1099,17 @@ h2 {
         var(--release-group-header-height, 4.5rem) + 0.5rem
     );
 }
-.release-row > img,
-.release-row > .release-artwork-placeholder,
-.release-row > .release-artwork-error {
+/* The frame around a Release cover in every state. */
+.release-artwork {
+    border-radius: 0.35rem;
+    min-width: 0;
+}
+.release-row > .release-artwork {
+    border-radius: 0.5rem;
+}
+.release-row
+    > .release-artwork
+    > :is(img, .release-artwork-placeholder, .release-artwork-error) {
     border-radius: 0.5rem;
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
 }
@@ -1120,7 +1130,7 @@ h2 {
 .release-row-content p {
     margin: 0.1rem 0 0.4rem;
 }
-.release-row > img,
+.release-artwork > img,
 .release-artwork-placeholder,
 .release-artwork-error,
 .release-artwork-loading {
@@ -1129,7 +1139,7 @@ h2 {
     min-width: 0;
     width: 100%;
 }
-.release-row > img {
+.release-artwork > img {
     object-fit: cover;
 }
 .release-artwork-error,
@@ -1229,9 +1239,7 @@ h2 {
         padding: 1rem;
         row-gap: 0;
     }
-    .release-row > img,
-    .release-row > .release-artwork-placeholder,
-    .release-row > .release-artwork-error,
+    .release-row > .release-artwork,
     .release-row > .release-row-skeleton-cover {
         grid-column: 1;
         grid-row: 1 / span 3;
@@ -1440,24 +1448,16 @@ h2 {
     padding: 0.7rem 0;
     row-gap: 0.7rem;
 }
-.release-pick
-    > :is(
-        img,
-        .release-artwork-placeholder,
-        .release-artwork-error,
-        .release-artwork-loading
-    ) {
+.release-pick > .release-artwork {
     flex: none;
     grid-column: 1;
     grid-row: 1;
     height: 4rem;
     line-height: 1.2;
-    min-width: 4rem;
-    object-fit: cover;
     width: 4rem;
 }
 /* Only the error: the missing-image placeholder keeps its shared look. */
-.release-pick > .release-artwork-error {
+.release-pick .release-artwork-error {
     font-size: 0.65rem;
     overflow: auto;
     padding: 0.25rem;
@@ -1507,19 +1507,11 @@ h2 {
         column-gap: 0.75rem;
         grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
     }
-    .release-pick
-        > :is(
-            img,
-            .release-artwork-placeholder,
-            .release-artwork-error,
-            .release-artwork-loading
-        ) {
+    .release-pick > .release-artwork {
         height: 3rem;
-        max-width: 3rem;
-        min-width: 3rem;
         width: 3rem;
     }
-    .release-pick > .release-artwork-error {
+    .release-pick .release-artwork-error {
         font-size: 0.625rem;
         padding: 0.15rem;
     }

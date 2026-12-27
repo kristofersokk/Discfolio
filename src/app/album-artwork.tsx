@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
+import { focusAfterRetry, retryAreaProps } from './retry-focus';
 
 type ArtworkState = CachedImage;
 
@@ -39,6 +40,7 @@ export function AlbumArtwork({
     )}`;
     const activeKey = `${source}\u0000${revision}`;
     const activeKeyRef = useRef(activeKey);
+    const frame = useRef<HTMLDivElement>(null);
     const [displayed, setDisplayed] = useState<ArtworkState | null>(
         () => artworkCache.get(activeKey) ?? null,
     );
@@ -171,10 +173,12 @@ export function AlbumArtwork({
     const loading = !error && !missing && !displayed;
     const artworkFrame = (
         <div
+            ref={frame}
             className='album-art'
             data-slot='album-artwork'
             data-album-id={id}
             aria-busy={loading ? true : undefined}
+            {...retryAreaProps('Album artwork', error || attempt > 0)}
         >
             {!error && !missing && displayedUrl && (
                 <>
@@ -263,7 +267,13 @@ export function AlbumArtwork({
                             type='button'
                             variant='link'
                             aria-label='Retry artwork'
-                            onClick={() => setAttempt((value) => value + 1)}
+                            onClick={(event) => {
+                                focusAfterRetry(
+                                    event.currentTarget,
+                                    frame.current,
+                                );
+                                setAttempt((value) => value + 1);
+                            }}
                         >
                             Retry
                         </Button>

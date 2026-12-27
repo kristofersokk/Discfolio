@@ -12,7 +12,7 @@
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | ready-for-agent |
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | ready-for-agent |
-| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | ready-for-agent |
+| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | claimed         |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |

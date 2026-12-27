@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] On the Artist page, Retry, "Retry eligibility" and "Retry saved albums" in `src/app/artists/[id]/discography.tsx` move the focus to the status line.
 - [ ] A failed Artist image and a failed Release cover move it to the image's own frame, which has an accessible name and keeps the focus while the image loads and once it is shown, is missing or fails again.

@@ -20,6 +20,7 @@ import {
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
     FormatSelector,
     FormatSelectorPanel,
@@ -220,6 +221,7 @@ export function EditionSelections({
         (edition) => edition.id === renaming,
     );
     const editionsHeading = useRef<HTMLHeadingElement>(null);
+    const statusArea = useRef<HTMLDivElement>(null);
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
@@ -1207,26 +1209,38 @@ export function EditionSelections({
                         : 'Not in your Wishlist'}
                 </p>
             </div>
-            {!list && error && (
-                <div role='alert'>
-                    <p>{error}</p>
-                    <Button
-                        type='button'
-                        variant='outline'
-                        onClick={() => {
-                            if (statusUnknown) {
-                                window.location.reload();
-                                return;
-                            }
-                            setLoading(true);
-                            setError('');
-                            setAttempt((value) => value + 1);
-                        }}
-                    >
-                        {statusUnknown ? 'Reload page' : 'Retry'}
-                    </Button>
-                </div>
-            )}
+            <div
+                ref={statusArea}
+                {...retryAreaProps(
+                    'Edition selections status',
+                    Boolean(error) || attempt > 0,
+                )}
+            >
+                {!list && error && (
+                    <div role='alert'>
+                        <p>{error}</p>
+                        <Button
+                            type='button'
+                            variant='outline'
+                            onClick={(event) => {
+                                if (statusUnknown) {
+                                    window.location.reload();
+                                    return;
+                                }
+                                focusAfterRetry(
+                                    event.currentTarget,
+                                    statusArea.current,
+                                );
+                                setLoading(true);
+                                setError('');
+                                setAttempt((value) => value + 1);
+                            }}
+                        >
+                            {statusUnknown ? 'Reload page' : 'Retry'}
+                        </Button>
+                    </div>
+                )}
+            </div>
             <Dialog.Root
                 open={list !== null}
                 onOpenChange={(openValue) => {

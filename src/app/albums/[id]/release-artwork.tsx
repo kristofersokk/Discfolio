@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
@@ -35,6 +36,7 @@ export function ReleaseArtwork({
     const source = `/api/releases/${encodeURIComponent(releaseId)}/artwork`;
     const key = `${source}\u0000${revision}`;
     const [attempt, setAttempt] = useState(0);
+    const frame = useRef<HTMLDivElement>(null);
     const [loaded, setLoaded] = useState<{
         key: string;
         state: ArtworkState;
@@ -98,60 +100,64 @@ export function ReleaseArtwork({
         };
     }, [attempt, key, revision, source]);
 
-    if (artwork.status === 'ready')
-        return (
-            <Image
-                src={artwork.source}
-                alt={`${title} Release front cover`}
-                width={250}
-                height={250}
-                loading='lazy'
-                unoptimized
-                onError={() => {
-                    // Forget only the image that failed, not a newer one.
-                    imageCache.forget(key, {
-                        source,
-                        revision,
-                        url: artwork.source,
-                        error: null,
-                    });
-                    setLoaded({ key, state: { status: 'failed' } });
-                }}
-            />
-        );
-    if (artwork.status === 'missing')
-        return (
-            <MissingImage
-                kind='release'
-                className='release-artwork-placeholder'
-            />
-        );
-    if (artwork.status === 'failed')
-        return (
-            <div
-                className='release-artwork-error'
-                role='group'
-                aria-label={`${title} Release artwork`}
-            >
-                <span role='status'>Artwork could not be loaded.</span>
-                <Button
-                    variant={retryVariant}
-                    type='button'
-                    onClick={() => {
-                        setLoaded(null);
-                        setAttempt((current) => current + 1);
-                    }}
-                >
-                    Retry artwork
-                </Button>
-            </div>
-        );
     return (
-        <div className='release-artwork-loading' aria-busy='true'>
-            <p className='sr-only' role='status'>
-                Loading exact cover...
-            </p>
-            <Skeleton className='release-artwork-skeleton' />
+        // The frame stays while its content changes, so that it can keep the
+        // focus of a pressed Retry.
+        <div
+            ref={frame}
+            className='release-artwork'
+            {...retryAreaProps(
+                `${title} Release artwork`,
+                artwork.status === 'failed' || attempt > 0,
+            )}
+        >
+            {artwork.status === 'ready' ? (
+                <Image
+                    src={artwork.source}
+                    alt={`${title} Release front cover`}
+                    width={250}
+                    height={250}
+                    loading='lazy'
+                    unoptimized
+                    onError={() => {
+                        // Forget only the image that failed, not a newer one.
+                        imageCache.forget(key, {
+                            source,
+                            revision,
+                            url: artwork.source,
+                            error: null,
+                        });
+                        setLoaded({ key, state: { status: 'failed' } });
+                    }}
+                />
+            ) : artwork.status === 'missing' ? (
+                <MissingImage
+                    kind='release'
+                    className='release-artwork-placeholder'
+                />
+            ) : artwork.status === 'failed' ? (
+                <div className='release-artwork-error'>
+                    <span role='status'>Artwork could not be loaded.</span>
+                    <Button
+                        variant={retryVariant}
+                        type='button'
+                        onClick={(event) => {
+                            focusAfterRetry(event.currentTarget, frame.current);
+                            setLoaded(null);
+                            setAttempt((current) => current + 1);
+                        }}
+                    >
+                        Retry artwork
+                    </Button>
+                </div>
+            ) : (
+                <div className='release-artwork-loading' aria-busy='true'>
+                    <p className='sr-only' role='status'>
+                        Loading exact cover...
+                    </p>
+                    <Skeleton className='release-artwork-skeleton' />
+                </div>
+            )}
         </div>
     );
 }

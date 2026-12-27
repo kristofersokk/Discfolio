@@ -9,6 +9,7 @@ import {
     useLayoutEffect,
     useRef,
     useState,
+    type MouseEvent,
 } from 'react';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
@@ -38,6 +39,7 @@ import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
 import { useListAnimation } from '@/app/list-animation';
+import { focusAfterRetry } from '@/app/retry-focus';
 import { CatalogSourceMenu, RefreshMenuItem } from '@/app/catalog-source-menu';
 import { useToasts } from '@/app/toasts';
 import { musicBrainzUrl } from '@/app/catalog-actions';
@@ -147,6 +149,7 @@ export function ArtistDiscography({
     // and across failures, so that a Retry reports like the refresh.
     const refreshToReport = useRef(false);
     const listRef = useListAnimation<HTMLUListElement>();
+    const statusLine = useRef<HTMLParagraphElement>(null);
 
     // Loads what is missing again. An unfinished refresh goes on as one.
     const restartLoad = useCallback(() => {
@@ -566,6 +569,11 @@ export function ArtistDiscography({
         restartLoad();
     }
 
+    function retry(event: MouseEvent<HTMLElement>) {
+        focusAfterRetry(event.currentTarget, statusLine.current);
+        restartLoad();
+    }
+
     function rememberScrollPosition() {
         cache.set(id, { ...data, scroll: window.scrollY });
     }
@@ -663,7 +671,13 @@ export function ArtistDiscography({
                 </div>
             )}
             <h2>Discography</h2>
-            <p className='search-status' role='status' aria-live='polite'>
+            <p
+                ref={statusLine}
+                className='search-status'
+                role='status'
+                aria-live='polite'
+                tabIndex={-1}
+            >
                 {refreshText ? (
                     refreshText
                 ) : statusUnseen ? (
@@ -694,11 +708,7 @@ export function ArtistDiscography({
             {error && (
                 <div role='alert'>
                     <p>{error}</p>
-                    <Button
-                        type='button'
-                        variant='outline'
-                        onClick={restartLoad}
-                    >
+                    <Button type='button' variant='outline' onClick={retry}>
                         Retry
                     </Button>
                 </div>
@@ -706,11 +716,7 @@ export function ArtistDiscography({
             {eligibilityError && (
                 <div role='alert'>
                     <p>{eligibilityError}</p>
-                    <Button
-                        type='button'
-                        variant='outline'
-                        onClick={restartLoad}
-                    >
+                    <Button type='button' variant='outline' onClick={retry}>
                         Retry eligibility
                     </Button>
                 </div>
@@ -726,11 +732,7 @@ export function ArtistDiscography({
                 <div role='alert'>
                     {library.error && <p>{library.error}</p>}
                     {wishlist.error && <p>{wishlist.error}</p>}
-                    <Button
-                        type='button'
-                        variant='outline'
-                        onClick={restartLoad}
-                    >
+                    <Button type='button' variant='outline' onClick={retry}>
                         Retry saved albums
                     </Button>
                 </div>
