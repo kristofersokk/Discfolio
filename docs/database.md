@@ -29,7 +29,10 @@ rename: then it is kept but hidden, and a group of its kind takes it, with the
 rename, when its Releases come back. Giving its name to another Edition removes
 it. A derived Edition that no
 group holds but that is still used is numbered, such as "Standard edition 2",
-when another has its name. Collector corrections are stored apart
+when another has its name. A derived name that matches one the collector gave
+another Edition shown on the Album, compared without case, gives way: it gets
+its track count, then a country or date, else a number, such as "Deluxe edition
+(20 tracks)", until the collector's name is gone. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
 an Edition's nullable `corrected_name` wins over its derived `name`, and a
 `release_moves` row puts a Release in another Edition of its Album. Moves

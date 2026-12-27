@@ -22,6 +22,7 @@ import { editionFormats } from './selections.ts';
 import {
     compareEditions,
     editionDisplayName,
+    editionNameKey,
     type Edition,
     type OwnedFormat,
 } from './schemas.ts';
@@ -464,8 +465,7 @@ async function claimName(
     const hidden = await hiddenEditionIds(em, albumId);
     const sameName = others.filter(
         (other) =>
-            editionDisplayName(other).toLocaleLowerCase('en') ===
-            name.toLocaleLowerCase('en'),
+            editionNameKey(editionDisplayName(other)) === editionNameKey(name),
     );
     for (const other of sameName) if (hidden.has(other.id)) em.remove(other);
     const taken = sameName.find((other) => !hidden.has(other.id));
@@ -514,6 +514,7 @@ export async function makeEdition(
 /**
  * Deletes a collector-made Edition. Refused while a Release, Copy or wish
  * uses it, and for a derived Edition, which derivation keeps or removes.
+ * Derives the Editions again, as a derived name may use the free name.
  */
 export async function deleteEdition(
     albumId: string,
@@ -521,7 +522,11 @@ export async function deleteEdition(
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const { edition } = await correctionTarget(em, albumId, editionId);
+            const { album, edition } = await correctionTarget(
+                em,
+                albumId,
+                editionId,
+            );
             if (edition.kind !== 'collector')
                 throw new LibraryError(
                     'Only an Edition you made can be deleted.',
@@ -550,6 +555,7 @@ export async function deleteEdition(
                 );
             em.remove(edition);
             await em.flush();
+            await deriveEditions(em, album);
         }),
     );
     return listEditions(albumId);
@@ -560,7 +566,8 @@ export async function deleteEdition(
  * name stays stored apart, so derivation and identity keep using it. A
  * name equal to the derived one removes the rename; one another Edition
  * of the Album already shows is refused. A collector-made Edition takes
- * the new name itself, and undoing leaves it unchanged.
+ * the new name itself, and undoing leaves it unchanged. Derives the
+ * Editions again, so that derived names stay apart from the collector's.
  */
 export async function renameEdition(
     albumId: string,
@@ -569,7 +576,11 @@ export async function renameEdition(
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const { edition } = await correctionTarget(em, albumId, editionId);
+            const { album, edition } = await correctionTarget(
+                em,
+                albumId,
+                editionId,
+            );
             if (name !== null) await claimName(em, albumId, name, editionId);
             // A collector-made Edition's name is the collector's already, so
             // a rename replaces it and there is no derived name to restore.
@@ -579,6 +590,7 @@ export async function renameEdition(
                 edition.correctedName =
                     name === null || name === edition.name ? null : name;
             await em.flush();
+            await deriveEditions(em, album);
         }),
     );
     return listEditions(albumId);

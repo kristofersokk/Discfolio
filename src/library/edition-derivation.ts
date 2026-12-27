@@ -10,6 +10,8 @@ import {
 } from '@/db/entities';
 import { countryName } from './release-region.ts';
 import {
+    editionDisplayName,
+    editionNameKey,
     ownedFormats,
     standardEditionName,
     unknownEditionName,
@@ -21,7 +23,7 @@ type Edition = InferEntity<typeof EditionEntity>;
 type Wish = InferEntity<typeof WishlistSelectionEntity>;
 type Group = {
     kind: EditionKind;
-    name: string;
+    parts: NameParts;
     trackCount: number | null;
     releases: Release[];
 };
@@ -156,9 +158,7 @@ function earliestRelease(releases: Release[]): Release {
 }
 
 /** Groups whose rendered names collide, by name. */
-function collisions(
-    named: { group: Group; parts: NameParts }[],
-): { group: Group; parts: NameParts }[][] {
+function collisions(named: Group[]): Group[][] {
     const byName = Map.groupBy(named, ({ parts }) => renderName(parts));
     return [...byName.values()].filter((items) => items.length > 1);
 }
@@ -177,16 +177,14 @@ function allKnownAndDifferent(values: (string | null)[]): boolean {
  * else by that Release's date; else by a number in earliest-Release order.
  * A name that is already unique is kept.
  */
-function disambiguate(named: { group: Group; parts: NameParts }[]): void {
+function disambiguate(named: Group[]): void {
     for (const items of collisions(named))
-        for (const { group, parts } of items)
-            if (group.kind === 'named')
-                parts.details.push(tracksLabel(group.trackCount ?? 0));
+        for (const { kind, parts, trackCount } of items)
+            if (kind === 'named')
+                parts.details.push(tracksLabel(trackCount ?? 0));
     // Names can still match after the track counts, so look again.
     for (const items of collisions(named)) {
-        const earliest = items.map(({ group }) =>
-            earliestRelease(group.releases),
-        );
+        const earliest = items.map(({ releases }) => earliestRelease(releases));
         const countries = earliest.map((release) =>
             countryName(release.country ?? null),
         );
@@ -207,7 +205,39 @@ function disambiguate(named: { group: Group; parts: NameParts }[]): void {
                     if (index > 0) item.parts.number = index + 1;
                 });
     }
-    for (const { group, parts } of named) group.name = renderName(parts);
+}
+
+/**
+ * The group's name when the collector already uses its derived one: told
+ * apart by the first detail that gives a free name, in the order of
+ * `disambiguate`, else by a number. The Unknown edition only gets a number,
+ * as its Releases share no tracklist that a detail could describe.
+ */
+function nameApartFrom(group: Group, taken: ReadonlySet<string>): string {
+    const { kind, parts, trackCount, releases } = group;
+    const free = (candidate: NameParts) =>
+        !taken.has(editionNameKey(renderName(candidate)));
+    if (free(parts)) return renderName(parts);
+    const withDetail = (from: NameParts, detail: string | null): NameParts =>
+        detail === null || from.details.includes(detail)
+            ? from
+            : { ...from, details: [...from.details, detail] };
+    // An Expanded edition is named by its extra tracks already.
+    const counted =
+        (kind === 'named' || kind === 'standard') && trackCount !== null
+            ? withDetail(parts, tracksLabel(trackCount))
+            : parts;
+    if (free(counted)) return renderName(counted);
+    if (kind !== 'unknown') {
+        const { country, date } = earliestRelease(releases);
+        for (const detail of [countryName(country ?? null), date ?? null]) {
+            const detailed = withDetail(counted, detail);
+            if (free(detailed)) return renderName(detailed);
+        }
+    }
+    let number = (counted.number ?? 1) + 1;
+    while (!free({ ...counted, number })) number += 1;
+    return renderName({ ...counted, number });
 }
 
 /**
@@ -220,16 +250,17 @@ function nameTracklists(
     standard: Release[] | undefined,
 ): { groups: Group[]; unknown: Release[] } {
     const standardRecordings = new Set(standard?.[0]?.tracklistFingerprint);
-    const named: { group: Group; parts: NameParts }[] = [];
+    const groups: Group[] = [];
     const unknown: Release[] = [];
     for (const releases of tracklists) {
         const recordings = releases[0]!.tracklistFingerprint ?? [];
         const keyword = keywordName(releases);
         const extra = recordings.length - standardRecordings.size;
-        const group = { trackCount: recordings.length, releases, name: '' };
+        const group = { trackCount: recordings.length, releases };
         if (keyword)
-            named.push({
-                group: { ...group, kind: 'named' },
+            groups.push({
+                ...group,
+                kind: 'named',
                 parts: { base: keyword, details: [] },
             });
         else if (
@@ -237,8 +268,9 @@ function nameTracklists(
             extra > 0 &&
             [...standardRecordings].every((id) => recordings.includes(id))
         )
-            named.push({
-                group: { ...group, kind: 'expanded' },
+            groups.push({
+                ...group,
+                kind: 'expanded',
                 parts: {
                     base: 'Expanded edition',
                     details: [`+${tracksLabel(extra)}`],
@@ -246,8 +278,8 @@ function nameTracklists(
             });
         else unknown.push(...releases);
     }
-    disambiguate(named);
-    return { groups: named.map(({ group }) => group), unknown };
+    disambiguate(groups);
+    return { groups, unknown };
 }
 
 /**
@@ -277,7 +309,7 @@ function groupReleases(releases: Release[]): Group[] {
             ? [
                   {
                       kind: 'standard' as const,
-                      name: standardEditionName,
+                      parts: { base: standardEditionName, details: [] },
                       trackCount: standard[0]!.tracklistFingerprint!.length,
                       releases: standard,
                   },
@@ -288,7 +320,7 @@ function groupReleases(releases: Release[]): Group[] {
             ? [
                   {
                       kind: 'unknown' as const,
-                      name: unknownEditionName,
+                      parts: { base: unknownEditionName, details: [] },
                       trackCount: null,
                       releases: unknown,
                   },
@@ -302,9 +334,10 @@ function groupReleases(releases: Release[]): Group[] {
  * Releases with, so the Edition keeps its identity. Moved Releases are not
  * counted: their stored Edition is the collector's, not a derived one. A group that shares
  * none takes a stored Edition of its kind and name; a Standard or Unknown
- * group takes one of its kind, so an Album never has two of those. A renamed
+ * group takes one of its kind, so an Album never has two of those. An
  * Edition is also found by keyword and track count when only the details in
- * its derived name changed, if just one group and one Edition fit. Before
+ * its derived name differ, as when it is told apart from a collector's name,
+ * if just one group and one Edition fit. Before
  * any Release has an Edition, any group otherwise takes the Unknown
  * edition a selection made before discovery. An emptied Edition is never
  * renamed by a group of another kind afterwards, so a Copy or wish keeping
@@ -343,7 +376,8 @@ function matchStoredEditions(
     const beforeDiscovery = releases.every((release) => !release.edition);
     for (const fits of [
         (group: Group, edition: Edition) =>
-            edition.kind === group.kind && edition.name === group.name,
+            edition.kind === group.kind &&
+            edition.name === renderName(group.parts),
         (group: Group, edition: Edition) =>
             (group.kind === 'standard' || group.kind === 'unknown') &&
             edition.kind === group.kind,
@@ -360,18 +394,14 @@ function matchStoredEditions(
                 taken.add(edition);
             }
         }
-    const renamed = stored.filter(
-        (edition) => !taken.has(edition) && edition.correctedName != null,
-    );
+    const left = stored.filter((edition) => !taken.has(edition));
     const unmatched = groups.filter((group) => !matched.has(group));
     const alike = (group: Group, edition: Edition) =>
         edition.kind === group.kind &&
         edition.trackCount === group.trackCount &&
-        splitName(edition.name).base === splitName(group.name).base;
+        splitName(edition.name).base === group.parts.base;
     for (const group of unmatched) {
-        const [edition, ...others] = renamed.filter((item) =>
-            alike(group, item),
-        );
+        const [edition, ...others] = left.filter((item) => alike(group, item));
         if (
             edition &&
             !others.length &&
@@ -411,20 +441,43 @@ function joinWishes(em: EntityManager, wishes: Wish[]): void {
 }
 
 /**
- * Numbers the derived names of Editions that no group holds but that are
- * still used, when another derived Edition has the name: "Standard edition
- * 2". Such an Edition may have no Release to tell it apart by. A name that
- * is unique, as after an earlier numbering, is kept.
+ * Makes every derived name differ from the other names in use on the Album:
+ * the collector's (`collectorNamed`, collector-made or renamed Editions),
+ * which stay as they are, and the other derived ones. A group's Edition is
+ * told apart by its details. One that no group holds may have no Release to
+ * tell it apart by, so it is numbered: "Standard edition 2"; its name is kept
+ * while unique, as after an earlier numbering. A renamed Edition's derived
+ * name is told apart too, so that it is free when the rename is undone.
  */
-function tellApartFromGroups(groupless: Edition[], held: Edition[]): void {
-    const taken = new Set(held.map((edition) => edition.name));
+function tellApart(
+    held: ReadonlyMap<Edition, Group>,
+    groupless: Edition[],
+    collectorNamed: Edition[],
+): void {
+    const taken = (edition: Edition, derived: Iterable<Edition>) =>
+        new Set([
+            ...collectorNamed
+                .filter((other) => other !== edition)
+                .map((other) => editionNameKey(editionDisplayName(other))),
+            ...[...derived]
+                .filter((other) => other !== edition)
+                .map((other) => editionNameKey(other.name)),
+        ]);
+    for (const [edition, group] of held)
+        edition.name = nameApartFrom(group, taken(edition, held.keys()));
+    const settled = [...held.keys()];
     for (const edition of groupless.toSorted((a, b) =>
         a.id.localeCompare(b.id),
     )) {
+        const names = taken(edition, settled);
         const { base, details } = splitName(edition.name);
-        for (let number = 2; taken.has(edition.name); number += 1)
+        for (
+            let number = 2;
+            names.has(editionNameKey(edition.name));
+            number += 1
+        )
             edition.name = `${base} ${number}${details}`;
-        taken.add(edition.name);
+        settled.push(edition);
     }
 }
 
@@ -474,8 +527,9 @@ async function removeUnusedEditions(
  * Releases with; a group without one creates an Edition. The collector's
  * Release moves are applied after that and win (ADR 0002); a move to the
  * Edition the Release is derived into is removed, as it corrects nothing.
- * Renames are kept on the Edition apart from its derived name, so they
- * play no part here. A collector-made Edition is never matched, renamed
+ * Renames are kept on the Edition apart from its derived name, and play a
+ * part only in telling names apart: a derived name never matches a name the
+ * collector gave another Edition that is shown. A collector-made Edition is never matched, renamed
  * or removed here; it holds only the Releases moved into it. Copies and
  * wishes naming a Release follow it to its Edition, and stay where they are
  * when the Album no longer has the Release. A whole-Edition Copy or wish of
@@ -486,8 +540,9 @@ async function removeUnusedEditions(
  * no group of its own, so its derived name, kind and track count stay
  * those of the group it last held; deriving them from the moved Releases
  * would let corrections drive derivation. A later group takes it again by
- * the identity rules. No two derived Editions that are shown keep the same name. Runs on Release discovery, catalog refresh and
- * correction changes, never on render.
+ * the identity rules. No two Editions that are shown have
+ * the same name. Runs on Release discovery, catalog refresh and correction
+ * changes, and when a save shows a hidden Edition again, never on render.
  *
  * `undoneMove` is the Release whose move was just undone: its stored Edition
  * is still the one it was moved to, so it does not count for matching.
@@ -518,7 +573,7 @@ export async function deriveEditions(
     const previousKinds = new Map(
         stored.map((edition) => [edition.id, edition.kind]),
     );
-    const held = new Map<Edition, EditionKind>();
+    const held = new Map<Edition, Group>();
     for (const group of groups) {
         let edition = matched.get(group);
         const kept = group.releases.filter(
@@ -534,14 +589,14 @@ export async function deriveEditions(
                 id: randomUUID(),
                 album,
                 kind: group.kind,
-                name: group.name,
+                name: renderName(group.parts),
                 trackCount: group.trackCount,
             });
         }
         edition.kind = group.kind;
-        edition.name = group.name;
+        edition.name = renderName(group.parts);
         edition.trackCount = group.trackCount;
-        held.set(edition, group.kind);
+        held.set(edition, group);
         for (const release of kept) {
             release.edition = edition;
             const move = moves.get(release.id);
@@ -571,8 +626,8 @@ export async function deriveEditions(
     );
     const kindHolders = new Map(
         [...held]
-            .filter(([, kind]) => kind === 'standard' || kind === 'unknown')
-            .map(([edition, kind]) => [kind, edition]),
+            .filter(([, { kind }]) => kind === 'standard' || kind === 'unknown')
+            .map(([edition, { kind }]) => [kind, edition]),
     );
     for (const entry of entries) {
         const kind = previousKinds.get(entry.edition.id);
@@ -586,9 +641,15 @@ export async function deriveEditions(
         ...releases.map((release) => release.edition?.id),
         ...entries.map((entry) => entry.edition.id),
     ]);
-    tellApartFromGroups(
+    // A hidden Edition's rename does not count until the Edition is used again.
+    tellApart(
+        new Map([...held].filter(([edition]) => used.has(edition.id))),
         derived.filter((edition) => !held.has(edition) && used.has(edition.id)),
-        [...held.keys()].filter((edition) => used.has(edition.id)),
+        stored.filter(
+            (edition) =>
+                edition.kind === 'collector' ||
+                (edition.correctedName != null && used.has(edition.id)),
+        ),
     );
     await em.flush();
     await removeUnusedEditions(em, album.id);

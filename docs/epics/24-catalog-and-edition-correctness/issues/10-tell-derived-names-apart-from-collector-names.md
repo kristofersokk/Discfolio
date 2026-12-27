@@ -6,6 +6,6 @@
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Tests for a matching rename and a matching collector-made Edition.

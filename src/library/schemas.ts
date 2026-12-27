@@ -78,6 +78,11 @@ export function editionDisplayName(edition: {
     return edition.correctedName ?? edition.name;
 }
 
+/** An Edition name as compared with others: the case does not matter. */
+export function editionNameKey(name: string): string {
+    return name.toLocaleLowerCase('en');
+}
+
 export const editionSchema = z.object({
     id: z.uuid(),
     kind: editionKindSchema,

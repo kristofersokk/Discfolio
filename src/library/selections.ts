@@ -10,13 +10,14 @@ import {
     EditionEntity,
     WishlistSelectionEntity,
 } from '@/db/entities';
-import { hiddenEditionIds } from './edition-derivation.ts';
+import { deriveEditions, hiddenEditionIds } from './edition-derivation.ts';
 import { newSavedAlbumData } from './metadata.ts';
 import {
     compareEditions,
     editionDisplayName,
     ownedFormatSchema,
     ownedFormats,
+    standardEditionName,
     unknownEditionName,
     type editionSelectionsChangeSchema,
     type releaseCollectionChangeSchema,
@@ -237,7 +238,7 @@ export async function listSelectedAlbums(
                     dateAdded: row.dateAdded ?? null,
                     ...(list === 'library' ? { hasUnknownFormat: false } : {}),
                     ...(row.edition.kind === 'standard' &&
-                    !row.edition.correctedName
+                    editionDisplayName(row.edition) === standardEditionName
                         ? {}
                         : {
                               editionId: row.edition.id,
@@ -597,6 +598,13 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                 }
             }
             await em.flush();
+            // Its rename counts again, so derived names are told apart from it.
+            if (
+                change.selections.some(
+                    ({ editionId }) => editionId && hidden.has(editionId),
+                )
+            )
+                await deriveEditions(em, album);
         }),
     );
     return listEditionSelections(albumId);

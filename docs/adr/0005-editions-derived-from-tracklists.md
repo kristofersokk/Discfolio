@@ -32,6 +32,8 @@ kept per Release and always override the derived result (see
 [ADR 0002](0002-separate-catalog-values-from-collector-corrections.md)).
 A renamed Edition that is left empty is hidden, not removed, so its rename is
 there when its Releases come back.
+When a derived name matches a name the collector gave, the collector's stays
+and the derived one is told apart, for example by its track count.
 Hand-made Editions are still not how Editions start, but a collector can make
 one for a Release the rules place wrongly and move it there. Such an Edition
 is a correction too: derivation never matches, renames or removes it.
