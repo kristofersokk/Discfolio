@@ -6,6 +6,7 @@
 - The tickets are separate, apart from 02, which waits for its design (01) and for 03, as both change the failed cover.
 - 03 and 05 change the same two image components, and 09 and 10 the same module, so do not build either pair at the same time.
 - [01](./issues/01-choose-the-retry-of-small-failed-covers.md): A failed cover of up to 100 px is one button filling the cover, with the error mark above "Retry"; larger covers stay as they are.
+- [03](./issues/03-keep-the-focus-when-retry-removes-its-button.md): A pressed Retry moves the focus to a named area that stays while its content changes, through `focusAfterRetry` in `src/app/retry-focus.ts`.
 
 ## Issue order
 
@@ -13,7 +14,7 @@
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | resolved        |
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | ready-for-agent |
-| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | claimed         |
+| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | resolved        |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
@@ -21,3 +22,4 @@
 | [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | ready-for-agent |
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                   | None       | ready-for-agent |
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                               | None       | ready-for-agent |
+| [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                   | None       | needs-triage    |
