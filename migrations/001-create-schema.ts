@@ -3,6 +3,10 @@ import { Migration } from '@mikro-orm/migrations';
 // The Discfolio schema in one migration. Until the first tagged release it
 // is edited in place instead of followed by new migrations; see
 // docs/database.md.
+//
+// MikroORM reads the checks back from this SQL, and only in this form: the
+// first `constraint` of a table follows the comma on the same line, and a
+// check has no space after a comma.
 export class Migration001CreateSchema extends Migration {
     override name = '001-create-schema';
 
@@ -84,8 +88,7 @@ export class Migration001CreateSchema extends Migration {
                 \`kind\` text not null,
                 \`name\` text not null,
                 \`track_count\` integer null,
-                \`corrected_name\` text null,
-                check (\`kind\` in ('standard', 'named', 'collector', 'expanded', 'unknown')),
+                \`corrected_name\` text null, constraint \`editions_kind_check\` check (\`kind\` in ('standard','named','collector','expanded','unknown')),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade
             );`,
         );
@@ -110,10 +113,9 @@ export class Migration001CreateSchema extends Migration {
                 \`edition_id\` text not null,
                 \`release_id\` text null,
                 \`format\` text null,
-                \`date_added\` text null,
-                check (\`format\` is null or \`format\` in ('vinyl', 'cd', 'digital', 'cassette')),
-                check (\`release_id\` is null or \`format\` is null),
-                check (\`release_id\` is not null or \`format\` is not null),
+                \`date_added\` text null, constraint \`copies_format_check\` check (\`format\` is null or \`format\` in ('vinyl','cd','digital','cassette')),
+                constraint \`copies_release_without_format_check\` check (\`release_id\` is null or \`format\` is null),
+                constraint \`copies_release_or_format_check\` check (\`release_id\` is not null or \`format\` is not null),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade,
                 foreign key (\`edition_id\`) references \`editions\` (\`id\`) on update cascade on delete restrict,
                 foreign key (\`release_id\`) references \`catalog_releases\` (\`id\`) on update cascade on delete restrict
@@ -135,8 +137,7 @@ export class Migration001CreateSchema extends Migration {
                 \`edition_id\` text not null,
                 \`release_id\` text null,
                 \`formats\` json not null,
-                \`date_added\` text null,
-                check (json_valid(\`formats\`) and json_type(\`formats\`) = 'array'),
+                \`date_added\` text null, constraint \`wishlist_selections_formats_check\` check (json_valid(\`formats\`) and json_type(\`formats\`) = 'array'),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade,
                 foreign key (\`edition_id\`) references \`editions\` (\`id\`) on update cascade on delete restrict,
                 foreign key (\`release_id\`) references \`catalog_releases\` (\`id\`) on update cascade on delete restrict

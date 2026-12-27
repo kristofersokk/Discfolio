@@ -182,23 +182,41 @@ test('nothing ends up behind the bottom bar', { timeout: 180_000 }, (t) =>
                     );
                     assert.ok(gap > 0, `the end is ${gap}px above`);
                     // Each control, focused from the top of the page.
-                    const covered = await bar(page).evaluate((element) => {
-                        window.scrollTo(0, 0);
-                        const { top } = element.getBoundingClientRect();
-                        return [
-                            ...document.querySelectorAll<HTMLElement>(
-                                'main :is(a[href], button, input, select, summary)',
-                            ),
-                        ]
-                            .filter((control) => {
-                                control.focus();
-                                return (
-                                    document.activeElement === control &&
-                                    control.getBoundingClientRect().bottom > top
+                    const covered = await bar(page).evaluate(
+                        async (element) => {
+                            // A list that moves to its place while albums load is
+                            // not where it ends up. Endless ones only pulse.
+                            const moving = () =>
+                                document
+                                    .getAnimations()
+                                    .filter(
+                                        ({ effect, playState }) =>
+                                            playState === 'running' &&
+                                            effect?.getComputedTiming()
+                                                .endTime !== Infinity,
+                                    );
+                            while (moving().length)
+                                await Promise.allSettled(
+                                    moving().map(({ finished }) => finished),
                                 );
-                            })
-                            .map((control) => control.outerHTML);
-                    });
+                            window.scrollTo(0, 0);
+                            const { top } = element.getBoundingClientRect();
+                            return [
+                                ...document.querySelectorAll<HTMLElement>(
+                                    'main :is(a[href], button, input, select, summary)',
+                                ),
+                            ]
+                                .filter((control) => {
+                                    control.focus();
+                                    return (
+                                        document.activeElement === control &&
+                                        control.getBoundingClientRect().bottom >
+                                            top
+                                    );
+                                })
+                                .map((control) => control.outerHTML);
+                        },
+                    );
                     assert.deepEqual(covered, []);
                 });
 

@@ -81,7 +81,7 @@ export const CatalogReleaseEntity = defineEntity({
         packaging: p.string().nullable(),
         /** The displayed disambiguation; null while the Release has none. */
         disambiguation: p.string().nullable(),
-        /** The displayed barcode; null while unknown. */
+        /** The displayed barcode; empty when the Release has none, null while unknown. */
         barcode: p.string().nullable(),
         /** The displayed labels with catalog numbers; null while unknown. */
         labels: p.json<ReleaseLabel[]>().nullable(),
@@ -95,9 +95,18 @@ export const CatalogReleaseEntity = defineEntity({
     },
 });
 
+// MikroORM cuts a check at a comma followed by a space when it reads the
+// database, so the lists of values in the checks below have no spaces.
 export const EditionEntity = defineEntity({
     name: 'Edition',
     tableName: 'editions',
+    checks: [
+        {
+            name: 'editions_kind_check',
+            expression:
+                "`kind` in ('standard','named','collector','expanded','unknown')",
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -148,6 +157,22 @@ export const ReleaseMoveEntity = defineEntity({
 export const CopyEntity = defineEntity({
     name: 'Copy',
     tableName: 'copies',
+    checks: [
+        {
+            name: 'copies_format_check',
+            expression:
+                "`format` is null or `format` in ('vinyl','cd','digital','cassette')",
+        },
+        // A Copy has either a Release or a format, never both.
+        {
+            name: 'copies_release_without_format_check',
+            expression: '`release_id` is null or `format` is null',
+        },
+        {
+            name: 'copies_release_or_format_check',
+            expression: '`release_id` is not null or `format` is not null',
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -174,6 +199,13 @@ export const CopyEntity = defineEntity({
 export const WishlistSelectionEntity = defineEntity({
     name: 'WishlistSelection',
     tableName: 'wishlist_selections',
+    checks: [
+        {
+            name: 'wishlist_selections_formats_check',
+            expression:
+                "json_valid(`formats`) and json_type(`formats`) = 'array'",
+        },
+    ],
     properties: {
         id: p.string().primary(),
         album: () =>
@@ -243,7 +275,12 @@ export const ReleaseDiscoveryEntity = defineEntity({
     name: 'ReleaseDiscovery',
     tableName: 'release_discovery',
     properties: {
-        albumId: p.string().primary(),
+        album: () =>
+            p
+                .oneToOne(AlbumEntity)
+                .primary()
+                .deleteRule('cascade')
+                .updateRule('cascade'),
         completedAt: p.string().nullable(),
         token: p.string().nullable(),
         nextOffset: p.integer().nullable(),

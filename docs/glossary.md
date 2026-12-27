@@ -37,7 +37,9 @@ The **Edition** with the tracklist of the **Album's** earliest official
 **Expanded edition**:
 An **Edition** whose tracklist holds all of the **Standard edition's**
 recordings and more, with no keyword such as Deluxe in its **Releases**;
-named with its number of extra tracks, such as "Expanded edition (+1 track)".
+named with its number of extra tracks, such as "Expanded edition (+1 track)",
+or with all its tracks when the Standard edition repeats recordings and has as
+many.
 
 **Unknown edition**:
 Where an **Album's** **Releases** go when their **Edition** cannot be
@@ -85,7 +87,8 @@ as a specific **Release**.
 A **Copy** or wish that names no **Release**. One for a **Standard edition** or
 an **Unknown edition** means that kind of Edition of its **Album**, so it
 follows the kind to whichever Edition holds it now. A Copy or wish that names
-a **Release** stays with that Release's Edition.
+a **Release** stays with that Release's Edition. When MusicBrainz moves the
+Release to another saved Album, it stays in its old Album and Edition.
 
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never

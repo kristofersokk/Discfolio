@@ -17,11 +17,12 @@ import {
     WishlistSelectionEntity,
 } from '@/db/entities';
 import type { EntityManager } from '@mikro-orm/sqlite';
-import { deriveEditions } from './edition-derivation.ts';
+import { deriveEditions, hiddenEditionIds } from './edition-derivation.ts';
 import { editionFormats } from './selections.ts';
 import {
     compareEditions,
     editionDisplayName,
+    editionNameKey,
     type Edition,
     type OwnedFormat,
 } from './schemas.ts';
@@ -107,7 +108,10 @@ async function withDatabase<T>(
     }
 }
 
-/** The Album's stored Editions in order, with their Releases. */
+/**
+ * The Album's stored Editions in order, with their Releases, without the
+ * hidden ones (see `hiddenEditionIds`).
+ */
 export async function listEditions(id: string): Promise<{
     album: AlbumDetail | null;
     editions: Edition[];
@@ -122,6 +126,7 @@ export async function listEditions(id: string): Promise<{
             .getRepository(CatalogReleaseEntity)
             .find({ album: id }, { orderBy: { id: 'asc' } });
         const moved = await movedReleaseIds(em, id);
+        const hidden = await hiddenEditionIds(em, id);
         return {
             album: album
                 ? {
@@ -136,23 +141,26 @@ export async function listEditions(id: string): Promise<{
                       metadataSources: albumDisplayedProvenance(album),
                   }
                 : null,
-            editions: editions.toSorted(compareEditions).map((edition) => ({
-                id: edition.id,
-                kind: edition.kind,
-                name: editionDisplayName(edition),
-                derivedName: edition.name,
-                formats: editionFormats(releases, edition.id),
-                releaseIds: releases
-                    .filter((release) => release.edition?.id === edition.id)
-                    .map((release) => release.id),
-                movedReleaseIds: releases
-                    .filter(
-                        (release) =>
-                            release.edition?.id === edition.id &&
-                            moved.has(release.id),
-                    )
-                    .map((release) => release.id),
-            })),
+            editions: editions
+                .filter((edition) => !hidden.has(edition.id))
+                .toSorted(compareEditions)
+                .map((edition) => ({
+                    id: edition.id,
+                    kind: edition.kind,
+                    name: editionDisplayName(edition),
+                    derivedName: edition.name,
+                    formats: editionFormats(releases, edition.id),
+                    releaseIds: releases
+                        .filter((release) => release.edition?.id === edition.id)
+                        .map((release) => release.id),
+                    movedReleaseIds: releases
+                        .filter(
+                            (release) =>
+                                release.edition?.id === edition.id &&
+                                moved.has(release.id),
+                        )
+                        .map((release) => release.id),
+                })),
         };
     });
 }
@@ -162,6 +170,15 @@ export type CatalogReleaseWithAssociation = CatalogRelease & {
     editionMoved: boolean;
 };
 
+/**
+ * Browses a page of the Album's Releases, stores it and derives the Editions
+ * again. A Release stored under another Album moves here with its cover when
+ * MusicBrainz says that it belongs to this Album. Only that moves it, never a
+ * list that lacks it, and one that belongs elsewhere stays there, so that two
+ * Albums that both list a Release do not take it from each other. Copies and
+ * wishes naming it stay in the old Album, and so does the collector's move of
+ * it, which applies again if the Release comes back.
+ */
 export async function listCatalogReleases(
     albumId: string,
     offset: number,
@@ -208,11 +225,17 @@ export async function listCatalogReleases(
                 );
             const releases = em.getRepository(CatalogReleaseEntity);
             const pageReleases: InferEntity<typeof CatalogReleaseEntity>[] = [];
+            const previousAlbumIds = new Set<string>();
+            let unknownAlbum = false;
             for (const release of page.releases) {
-                let stored = await releases.findOne({
-                    id: release.id,
-                    album: albumId,
-                });
+                let stored = await releases.findOne({ id: release.id });
+                if (stored && stored.album.id !== albumId) {
+                    unknownAlbum ||= release.albumId === null;
+                    if (release.albumId !== albumId) continue;
+                    previousAlbumIds.add(stored.album.id);
+                    stored.album = album;
+                    stored.edition = null;
+                }
                 if (!stored) {
                     if (!release.title.trim()) continue;
                     const metadataValues = mergeMetadataValues(
@@ -335,15 +358,21 @@ export async function listCatalogReleases(
             }
             await em.flush();
             await deriveEditions(em, album);
+            for (const id of previousAlbumIds)
+                await deriveEditions(em, await albums.findOneOrFail({ id }));
             const moved = await movedReleaseIds(em, albumId);
             return {
                 releases: pageReleases.map((release) =>
                     catalogReleaseResult(release, moved),
                 ),
                 nextOffset: page.nextOffset,
-                incomplete: page.releases.some(
-                    (release) => !release.formatsKnown || !release.title.trim(),
-                ),
+                incomplete:
+                    page.incomplete ||
+                    unknownAlbum ||
+                    page.releases.some(
+                        (release) =>
+                            !release.formatsKnown || !release.title.trim(),
+                    ),
             };
         }),
     );
@@ -411,10 +440,16 @@ export async function moveRelease(
                 .findOne({ id: releaseId, album: albumId });
             if (!release) throw new LibraryError('Release not found.', 404);
             const moves = em.getRepository(ReleaseMoveEntity);
-            const existing = await moves.findOne({ release: releaseId });
+            const existing = await moves.findOne(
+                { release: releaseId },
+                { populate: ['edition'] },
+            );
             let album = release.album;
+            // A move made in another Album waits for the Release to return.
+            const undone =
+                editionId === null && existing?.edition.album.id === albumId;
             if (editionId === null) {
-                if (existing) em.remove(existing);
+                if (existing && undone) em.remove(existing);
             } else {
                 const target = await correctionTarget(em, albumId, editionId);
                 album = target.album;
@@ -425,7 +460,7 @@ export async function moveRelease(
                     );
             }
             await em.flush();
-            await deriveEditions(em, album);
+            await deriveEditions(em, album, undone ? releaseId : undefined);
         }),
     );
     return listEditions(albumId);
@@ -433,9 +468,13 @@ export async function moveRelease(
 
 /**
  * Refuses a name another Edition of the Album already shows, compared
- * case-insensitively, with a 400 LibraryError.
+ * case-insensitively, with a 400 LibraryError. A hidden Edition with that
+ * rename gives up the name: it is removed, so that the name is not there twice
+ * when its Releases come back. A move into it that waits for its Release goes
+ * with it, which is accepted. A hidden Edition with that derived name stays,
+ * as derivation tells derived names apart.
  */
-async function refuseTakenName(
+async function claimName(
     em: EntityManager,
     albumId: string,
     name: string,
@@ -448,11 +487,15 @@ async function refuseTakenName(
                 ? { album: albumId, id: { $ne: editionId } }
                 : { album: albumId },
         );
-    const taken = others.find(
+    const hidden = await hiddenEditionIds(em, albumId);
+    const sameName = others.filter(
         (other) =>
-            editionDisplayName(other).toLocaleLowerCase('en') ===
-            name.toLocaleLowerCase('en'),
+            editionNameKey(editionDisplayName(other)) === editionNameKey(name),
     );
+    for (const other of sameName)
+        if (hidden.has(other.id) && other.correctedName != null)
+            em.remove(other);
+    const taken = sameName.find((other) => !hidden.has(other.id));
     if (taken)
         throw new LibraryError(
             `Another Edition is already called ${editionDisplayName(taken)}. Choose a different name.`,
@@ -476,7 +519,7 @@ export async function makeEdition(
                 .getRepository(CatalogReleaseEntity)
                 .findOne({ id: releaseId, album: albumId });
             if (!release) throw new LibraryError('Release not found.', 404);
-            await refuseTakenName(em, albumId, name);
+            await claimName(em, albumId, name);
             const edition = em.create(EditionEntity, {
                 id: randomUUID(),
                 album: release.album,
@@ -497,7 +540,9 @@ export async function makeEdition(
 
 /**
  * Deletes a collector-made Edition. Refused while a Release, Copy or wish
- * uses it, and for a derived Edition, which derivation keeps or removes.
+ * uses it, and for a derived Edition, which derivation keeps or removes. A
+ * move into it of a Release that is in another Album now does not count.
+ * Derives the Editions again, as a derived name may use the free name.
  */
 export async function deleteEdition(
     albumId: string,
@@ -505,7 +550,11 @@ export async function deleteEdition(
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const { edition } = await correctionTarget(em, albumId, editionId);
+            const { album, edition } = await correctionTarget(
+                em,
+                albumId,
+                editionId,
+            );
             if (edition.kind !== 'collector')
                 throw new LibraryError(
                     'Only an Edition you made can be deleted.',
@@ -516,7 +565,9 @@ export async function deleteEdition(
                 (await em
                     .getRepository(CatalogReleaseEntity)
                     .count({ edition })) ||
-                (await em.getRepository(ReleaseMoveEntity).count({ edition }))
+                (await em
+                    .getRepository(ReleaseMoveEntity)
+                    .count({ edition, release: { album: albumId } }))
             )
                 throw new LibraryError(
                     `${name} has Releases. Move its Releases out first.`,
@@ -534,6 +585,7 @@ export async function deleteEdition(
                 );
             em.remove(edition);
             await em.flush();
+            await deriveEditions(em, album);
         }),
     );
     return listEditions(albumId);
@@ -544,7 +596,8 @@ export async function deleteEdition(
  * name stays stored apart, so derivation and identity keep using it. A
  * name equal to the derived one removes the rename; one another Edition
  * of the Album already shows is refused. A collector-made Edition takes
- * the new name itself, and undoing leaves it unchanged.
+ * the new name itself, and undoing leaves it unchanged. Derives the
+ * Editions again, so that derived names stay apart from the collector's.
  */
 export async function renameEdition(
     albumId: string,
@@ -553,9 +606,12 @@ export async function renameEdition(
 ): Promise<Awaited<ReturnType<typeof listEditions>>> {
     await withDatabase((orm) =>
         orm.em.fork().transactional(async (em) => {
-            const { edition } = await correctionTarget(em, albumId, editionId);
-            if (name !== null)
-                await refuseTakenName(em, albumId, name, editionId);
+            const { album, edition } = await correctionTarget(
+                em,
+                albumId,
+                editionId,
+            );
+            if (name !== null) await claimName(em, albumId, name, editionId);
             // A collector-made Edition's name is the collector's already, so
             // a rename replaces it and there is no derived name to restore.
             if (edition.kind === 'collector') {
@@ -564,6 +620,7 @@ export async function renameEdition(
                 edition.correctedName =
                     name === null || name === edition.name ? null : name;
             await em.flush();
+            await deriveEditions(em, album);
         }),
     );
     return listEditions(albumId);

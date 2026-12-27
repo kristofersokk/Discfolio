@@ -1,32 +1,50 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig, getDatabasePath } from '@/db/config';
-import { TABLE_CHECKS } from '@/db/migration-generator';
 
 type Row = Record<string, unknown>;
 
-// Everything SQLite reports about a table except its CHECK constraints, which
-// the entities cannot express; those are compared with TABLE_CHECKS below.
+// Each CHECK constraint with its name, or `unnamed` for one without.
+function tableChecks(sql: string): string[] {
+    const checks: string[] = [];
+    for (const match of sql.matchAll(
+        /(?:constraint\s+[`"](\w+)[`"]\s+)?\bcheck\s*\(/giu,
+    )) {
+        const start = match.index + match[0].length;
+        let depth = 1;
+        let end = start;
+        for (; depth > 0 && end < sql.length; end++) {
+            if (sql[end] === '(') depth++;
+            if (sql[end] === ')') depth--;
+        }
+        checks.push(`${match[1] ?? 'unnamed'}: ${sql.slice(start, end - 1)}`);
+    }
+    return checks.sort();
+}
+
+// Everything SQLite reports about a table, and its CHECK constraints, which no
+// pragma lists, from its SQL.
 function describeSchema(path: string): Record<string, unknown> {
     const db = new DatabaseSync(path, { readOnly: true });
     try {
         const tables = db
             .prepare(
-                "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name <> 'mikro_orm_migrations' order by name",
+                "select name, sql from sqlite_master where type = 'table' and name not like 'sqlite_%' and name <> 'mikro_orm_migrations' order by name",
             )
-            .all() as { name: string }[];
+            .all() as { name: string; sql: string }[];
         return Object.fromEntries(
-            tables.map(({ name }) => {
+            tables.map(({ name, sql }) => {
                 const pragma = (query: string) =>
                     db.prepare(`pragma ${query}('${name}')`).all() as Row[];
                 return [
                     name,
                     {
+                        checks: tableChecks(sql),
                         columns: pragma('table_info')
                             .map((column) => ({
                                 name: column.name,
@@ -73,22 +91,6 @@ function describeSchema(path: string): Record<string, unknown> {
     }
 }
 
-function tableSql(path: string): Record<string, string> {
-    const db = new DatabaseSync(path, { readOnly: true });
-    try {
-        const rows = db
-            .prepare("select name, sql from sqlite_master where type = 'table'")
-            .all() as { name: string; sql: string }[];
-        return Object.fromEntries(rows.map((row) => [row.name, row.sql]));
-    } finally {
-        db.close();
-    }
-}
-
-function normalizeSql(sql: string): string {
-    return sql.toLowerCase().replace(/[`"\s]/gu, '');
-}
-
 test('the baseline migration builds the schema the entities describe', async () => {
     const migrated = mkdtempSync(join(tmpdir(), 'discfolio-baseline-'));
     const generated = mkdtempSync(join(tmpdir(), 'discfolio-entities-'));
@@ -111,34 +113,49 @@ test('the baseline migration builds the schema the entities describe', async () 
         }
 
         const baseline = describeSchema(getDatabasePath(migrated));
-        const expected = describeSchema(getDatabasePath(generated)) as Record<
-            string,
-            { foreignKeys: string[] }
-        >;
-        // Release discovery keeps the album id as a plain key in its entity,
-        // but the table still cascades with the album it belongs to.
-        expected.release_discovery!.foreignKeys.push(
-            'album_id -> saved_albums.id on update CASCADE on delete CASCADE',
-        );
+        const expected = describeSchema(getDatabasePath(generated));
         assert.deepEqual(baseline, expected);
-
-        const sql = tableSql(getDatabasePath(migrated));
-        for (const [table, checks] of Object.entries(TABLE_CHECKS)) {
-            const body = normalizeSql(sql[table] ?? '');
-            for (const check of checks)
-                assert.ok(
-                    body.includes(normalizeSql(check)),
-                    `${table} is missing ${check}`,
-                );
-        }
-        for (const [table, definition] of Object.entries(sql))
-            assert.equal(
-                normalizeSql(definition).split('check(').length - 1,
-                TABLE_CHECKS[table]?.length ?? 0,
-                `${table} has unexpected CHECK constraints`,
-            );
     } finally {
         rmSync(migrated, { recursive: true, force: true });
         rmSync(generated, { recursive: true, force: true });
+    }
+});
+
+test('an unchanged database needs no new migration', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-unchanged-'));
+    const migrations = join(directory, 'migrations');
+    cpSync(join(process.cwd(), 'migrations'), migrations, {
+        recursive: true,
+        filter: (source) => !source.endsWith('.json'),
+    });
+    symlinkSync(
+        join(process.cwd(), 'node_modules'),
+        join(directory, 'node_modules'),
+        'junction',
+    );
+    const config = createDatabaseConfig(directory);
+    const orm = await MikroORM.init({
+        ...config,
+        migrations: {
+            ...config.migrations,
+            path: migrations,
+            pathTs: migrations,
+            // Applying migrations writes the snapshot that the next
+            // generated migration is compared with.
+            snapshot: true,
+        },
+    });
+    try {
+        await orm.migrator.up();
+        const { diff } = await orm.migrator.create(
+            undefined,
+            false,
+            false,
+            'unchanged',
+        );
+        assert.deepEqual(diff, { up: [], down: [] });
+    } finally {
+        await orm.close();
+        rmSync(directory, { recursive: true, force: true });
     }
 });

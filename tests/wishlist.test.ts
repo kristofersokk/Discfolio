@@ -11,8 +11,8 @@ import { GET as listWishlist } from '@/app/api/wishlist/route';
 import { GET as getWish } from '@/app/api/wishlist/[id]/route';
 import { createDatabaseConfig } from '@/db/config';
 
-const id = '00000000-0000-0000-0000-000000000001';
-const secondId = '00000000-0000-0000-0000-000000000002';
+const id = '00000000-0000-4000-8000-000000000001';
+const secondId = '00000000-0000-4000-8000-000000000002';
 
 function save(
     list: 'library' | 'wishlist',

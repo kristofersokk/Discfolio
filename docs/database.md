@@ -17,14 +17,26 @@ tracklist fingerprints ([ADR 0005](adr/0005-editions-derived-from-tracklists.md)
 an `editions` row has an id, its Album, a `kind` (`standard`, `named` for
 a keyword such as Deluxe, `expanded`, `unknown`, or `collector` for one the
 collector made), its derived `name` and
-the `track_count` of its tracklist, and each Release points at its Edition
+the `track_count` of its tracklist (the track total most of its Releases
+show, with repeated recordings counted each time), and each Release points at its Edition
 through a nullable `edition_id`. Release discovery and refresh derive the
 Editions again. Each group keeps the id of the stored Edition it shares the
 most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
 Releases, such as the Unknown edition a selection created before discovery. A
-derived Edition that no Release, Copy or wish uses is removed. Collector corrections are stored apart
+derived Edition that no Release, Copy or wish uses is hidden, and the next
+derivation removes it, unless it has a rename or a `release_moves` row waits in
+it for a Release that is in another Album now: then it is kept, and a group of
+its kind takes it, with the rename, when its Releases come back. Giving its
+rename to another Edition removes it, with a move that waits in it. Editions stored before `track_count` counted tracks have the number of
+recordings instead, so derivation looks for a stored Edition by either count.
+A derived Edition that no
+group holds but that is still used is numbered, such as "Standard edition 2",
+when another has its name. A derived name that matches one the collector gave
+another Edition shown on the Album, compared without case, gives way: it gets
+its track count, then a country or date, else a number, such as "Deluxe edition
+(20 tracks)", until the collector's name is gone. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
 an Edition's nullable `corrected_name` wins over its derived `name`, and a
 `release_moves` row puts a Release in another Edition of its Album. Moves
@@ -38,7 +50,9 @@ final selection does not delete catalog metadata or cached artwork.
 
 Owned Copies and Wishlist selections always refer to an Edition and may also
 name a specific catalog Release; one that names a Release follows it to its
-derived Edition. Catalog Release Formats remain independent of owned Copies.
+derived Edition, and keeps its Edition when the Album no longer has the
+Release. One for a whole Standard or Unknown edition follows that kind when
+another Edition takes it; two wishes that meet there become one. Catalog Release Formats remain independent of owned Copies.
 Cached artwork is stored independently of saved Albums, so it remains
 available after collection removal. Copies and Wishlist selections have
 nullable addition dates; an undated entry stays undated.
@@ -59,7 +73,10 @@ Packaging, disambiguation, barcode, labels with catalog numbers (JSON), every
 release event as a country code and date (JSON), and MusicBrainz's data
 quality (low, normal or high; another stored value reads as unknown), with
 provenance in `metadata_values` in the same way. Empty values and
-empty lists from MusicBrainz are stored as unknown (null). A refresh writes
+empty lists from MusicBrainz are stored as unknown (null), except an empty
+barcode: it means that the Release has no barcode and is stored as an empty
+string. Packaging `None` and a catalog number of `[none]` mean the same for
+those details and are stored as they come. A refresh writes
 only known values, so a missing detail keeps the stored one.
 Completed Artist and Album search pages are cached independently, with
 timestamps for freshness and expiration. Expired pages are removed during
@@ -94,6 +111,12 @@ The schema is built by one baseline migration,
 `CREATE [UNIQUE] INDEX` statements, and its `down()` drops those tables.
 `tests/baseline-migration.test.ts` checks that the baseline builds the schema
 the entities describe.
+
+Name every `CHECK` constraint and declare it under `checks` on its entity, with
+the same name and expression as in the baseline. MikroORM reads the checks back
+from the table's SQL, and misreads them, so that the next generated migration
+rebuilds the table, unless the first `constraint` follows its comma on the same
+line and no check has a space after a comma.
 
 Migrations are not append-only until Discfolio's first tagged release. Until
 then, change the baseline in place instead of adding a migration: a generated

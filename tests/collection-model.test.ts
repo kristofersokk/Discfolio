@@ -43,8 +43,8 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
         );
         const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
         const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
-        const albumId = '00000000-0000-0000-0000-000000000001';
-        const editionId = '00000000-0000-0000-0000-000000000002';
+        const albumId = '00000000-0000-4000-8000-000000000001';
+        const editionId = '00000000-0000-4000-8000-000000000002';
         const releaseId = '00000000-0000-4000-8000-000000000003';
         const catalog = createServer((_request, response) => {
             response.setHeader('Content-Type', 'application/json');
@@ -386,9 +386,20 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 '[]',
             ],
         );
+        await connection.execute(
+            'insert into release_discovery (album_id) values (?)',
+            ['temporary-album'],
+        );
         await connection.execute('delete from saved_albums where id = ?', [
             'temporary-album',
         ]);
+        assert.deepEqual(
+            await connection.execute(
+                'select album_id from release_discovery where album_id = ?',
+                ['temporary-album'],
+            ),
+            [],
+        );
         assert.deepEqual(
             await connection.execute('select id from copies where id = ?', [
                 'temporary-copy',

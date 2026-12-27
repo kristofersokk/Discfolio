@@ -11,7 +11,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 
-const id = '00000000-0000-0000-0000-000000000001';
+const id = '00000000-0000-4000-8000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
 const pixel = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
@@ -319,7 +319,7 @@ test('saved album artwork is available after the artwork service goes offline', 
 
     test('artwork requests reject invalid album, edition, and release identifiers clearly', async () => {
         const { GET } = await import('@/app/api/albums/[id]/artwork/route');
-        const validId = '00000000-0000-0000-0000-000000000001';
+        const validId = '00000000-0000-4000-8000-000000000001';
         const request = (url: string, id = validId) =>
             GET(new Request(url), { params: Promise.resolve({ id }) });
 

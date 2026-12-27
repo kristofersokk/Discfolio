@@ -54,7 +54,8 @@ test('demo seed creates constrained copies and isolated fixture counts', async (
 
         assert.equal(
             Number(savedAlbums[0]?.count),
-            previewAlbums.length + previewWishlistAlbums.length,
+            // And the Album that the unlisted Release moved to.
+            previewAlbums.length + previewWishlistAlbums.length + 1,
         );
         assert.equal(Number(libraryAlbums[0]?.count), previewAlbums.length);
         assert.equal(
@@ -65,7 +66,10 @@ test('demo seed creates constrained copies and isolated fixture counts', async (
         assert.equal(Number(constrainedCopies[0]?.count), 0);
         assert.ok(Number(releaseBackedCopies[0]?.count) > 0);
         assert.ok(Number(formatBackedCopies[0]?.count) > 0);
-        assert.equal(Number(catalogReleases[0]?.count), previewReleases.length);
+        assert.equal(
+            Number(catalogReleases[0]?.count),
+            previewReleases.length + 1,
+        );
         assert.equal(Number(cachedArtwork[0]?.count), 0);
     } finally {
         await orm?.close();

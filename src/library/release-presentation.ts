@@ -1,28 +1,5 @@
+import { NO_PACKAGING } from './release-details.ts';
 import { formatLabels, type CatalogRelease } from './schemas.ts';
-
-const packagingPatterns = [
-    { pattern: /\bgatefold\s+sleeve\b/iu, label: 'Gatefold Sleeve' },
-    { pattern: /\bgatefold\b/iu, label: 'Gatefold' },
-    { pattern: /\bdigipak\b/iu, label: 'Digipak' },
-    { pattern: /\bjewel\s+case\b/iu, label: 'Jewel Case' },
-    { pattern: /\bslipcase\b/iu, label: 'Slipcase' },
-    { pattern: /\bbox\s+set\b/iu, label: 'Box Set' },
-];
-
-export function releaseFormatTextDetails(descriptions: readonly string[]): {
-    descriptions: string[];
-    packaging: string[];
-} {
-    const packaging: string[] = [];
-    for (const description of descriptions) {
-        const packageMatch = packagingPatterns.find(({ pattern }) =>
-            pattern.test(description),
-        );
-        if (packageMatch && !packaging.includes(packageMatch.label))
-            packaging.push(packageMatch.label);
-    }
-    return { descriptions: [...descriptions], packaging };
-}
 
 /** Known LP and other vinyl record counts, such as 1LP, 1 other vinyl record. */
 function releaseVinylCounts(release: CatalogRelease): string | null {
@@ -85,20 +62,6 @@ export function countLabel(count: number, unit: 'disc' | 'track'): string {
     return `${count} ${count === 1 ? unit : `${unit}s`}`;
 }
 
-/**
- * The Release's Packaging, or the packaging named in its format descriptions
- * while MusicBrainz has none; null while unknown.
- */
-export function releasePackaging(
-    release: Pick<CatalogRelease, 'packaging' | 'formatDescriptions'>,
-): string | null {
-    if (release.packaging) return release.packaging;
-    const inferred = releaseFormatTextDetails(
-        release.formatDescriptions,
-    ).packaging;
-    return inferred.length > 0 ? inferred.join(', ') : null;
-}
-
 export type ReleaseDetailChip = {
     kind: 'discs' | 'format' | 'tracks' | 'packaging' | 'classification';
     label: string;
@@ -107,7 +70,8 @@ export type ReleaseDetailChip = {
 
 /**
  * A Release card's details as chips: its disc count, formats, vinyl counts,
- * total tracks, Packaging and classifications. Unknown ones are named. The
+ * total tracks, Packaging and classifications. Unknown ones are named, and a
+ * Release without Packaging, such as a digital one, has no chip for it. The
  * per-disc formats stand for the released formats while every disc's format
  * is known.
  */
@@ -123,7 +87,6 @@ export function releaseDetailChips(
             ? null
             : releaseDiscFormats(release.discs);
     const vinylCounts = discFormats ? releaseVinylCounts(release) : null;
-    const packaging = releasePackaging(release);
     const known = (
         kind: ReleaseDetailChip['kind'],
         label: string,
@@ -161,7 +124,9 @@ export function releaseDetailChips(
                 : countLabel(release.trackCount, 'track'),
             'Tracks unknown',
         ),
-        detail('packaging', packaging, 'Packaging unknown'),
+        ...(release.packaging === NO_PACKAGING
+            ? []
+            : [detail('packaging', release.packaging, 'Packaging unknown')]),
         ...releaseClassificationNames(release).map((name) =>
             known('classification', name),
         ),

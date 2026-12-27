@@ -188,3 +188,59 @@ test('an Album whose other Releases are Pseudo-Releases has unknown eligibility 
         ['0', '2'],
     );
 });
+
+test('an Album whose listed Releases lost an item is not taken for a Pseudo-Release only one', async (t) => {
+    const group = {
+        ...albumGroup,
+        count: 2,
+        releases: [{ status: 'Pseudo-Release' }, null],
+    };
+    await withCatalog(t, (url) => {
+        if (url.pathname === '/release')
+            return { 'release-count': 0, releases: [] };
+        return url.searchParams.has('query')
+            ? { count: 1, 'release-groups': [group] }
+            : { 'release-group-count': 1, 'release-groups': [group] };
+    });
+    const found = await json(
+        await searchAlbums(
+            new Request('http://localhost/api/albums/search?q=kid'),
+        ),
+    );
+    assert.deepEqual(
+        (found.albums as Json[]).map((album) => album.id),
+        [albumId],
+    );
+    const page = await json(
+        await browseDiscography(
+            new Request(`http://localhost/api/artists/${artistId}/albums`),
+            { params: Promise.resolve({ id: artistId }) },
+        ),
+    );
+    assert.deepEqual(
+        (page.albums as Json[]).map((album) => album.id),
+        [albumId],
+    );
+    assert.deepEqual(page.pseudoOnlyIds, []);
+    assert.deepEqual(page.ineligibleIds, []);
+    assert.deepEqual(page.eligibleIds, []);
+});
+
+test('a search result with an invalid ID is dropped without the others, but not when none is left', async (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const invalid = { ...albumGroup, id: 'not an MBID' };
+    let groups: Json[] = [invalid, albumGroup];
+    await withCatalog(t, () => ({ count: 30, 'release-groups': groups }));
+    const search = (query: string) =>
+        searchAlbums(
+            new Request(`http://localhost/api/albums/search?q=${query}`),
+        );
+    const page = await json(await search('kid'));
+    assert.deepEqual(
+        (page.albums as Json[]).map((album) => album.id),
+        [albumId],
+    );
+    assert.equal(page.nextOffset, 2);
+    groups = [invalid];
+    assert.equal((await search('amnesiac')).status, 502);
+});

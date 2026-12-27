@@ -105,6 +105,19 @@ test('Releases group under their Editions in Edition order with the usual track 
     );
 });
 
+test('a tie for the usual track count goes to the lowest, whatever the order', () => {
+    const standard = edition('e1', 'Standard edition');
+    const releases = [
+        release('1', '2020', { editionId: standard.id, trackCount: 11 }),
+        release('2', '2016', { editionId: standard.id, trackCount: 10 }),
+    ];
+    for (const listed of [releases, releases.toReversed()])
+        assert.equal(
+            releaseGroups([standard], listed, listed)[0]?.trackCount,
+            10,
+        );
+});
+
 test('the disambiguation badge is left out when it only repeats the Edition name', () => {
     const deluxe = edition('e2', 'Deluxe edition');
     const badge = (disambiguation: string | null) =>

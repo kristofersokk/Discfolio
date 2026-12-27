@@ -255,6 +255,8 @@ test(
                                         ...release(13, 'Year only'),
                                         date: '2021',
                                         formats: ['digital'],
+                                        packaging: 'None',
+                                        barcode: '',
                                     },
                                     {
                                         ...release(14, 'Newest'),
@@ -627,9 +629,9 @@ test(
                     { exact: true },
                 )
                 .waitFor();
-            // The disambiguation is a badge under the title. The disc count, disc formats, vinyl counts, tracks, Packaging (here
-            // named in the format description) and classifications are
-            // chips.
+            // The disambiguation is a badge under the title. The disc count, disc formats, vinyl counts, tracks, Packaging
+            // (unknown, although the format description names one) and
+            // classifications are chips.
             await newestCard
                 .getByText('marigold yellow vinyl', { exact: true })
                 .waitFor();
@@ -644,7 +646,7 @@ test(
                     '2× 12" Vinyl',
                     '1LP, 1 other vinyl record',
                     '17 tracks',
-                    'Gatefold',
+                    'UnknownPackaging unknown',
                     'Album',
                     'Single',
                 ],
@@ -656,13 +658,21 @@ test(
                 7,
                 'every chip has its icon',
             );
-            // Unknown details are muted dashed chips in the same row.
-            const unknownChip = section
+            // Unknown details are muted dashed chips in the same row, and a
+            // Release without Packaging has no chip for it.
+            const yearOnlyChips = section
                 .locator('.release-row')
                 .filter({ hasText: 'Year only' })
                 .getByRole('list', { name: 'Release details' })
-                .getByRole('listitem')
-                .filter({ hasText: 'Tracks unknown' });
+                .getByRole('listitem');
+            assert.deepEqual(await yearOnlyChips.allTextContents(), [
+                'UnknownDiscs unknown',
+                'Digital',
+                'UnknownTracks unknown',
+            ]);
+            const unknownChip = yearOnlyChips.filter({
+                hasText: 'Tracks unknown',
+            });
             await unknownChip.waitFor();
             assert.equal(
                 await unknownChip.evaluate(
@@ -823,6 +833,9 @@ test(
             for (const row of [
                 'Discs Unknown None',
                 'Track count Unknown None',
+                // It has no Packaging and no barcode, unlike unknown ones.
+                'Packaging No packaging Unknown · Displayed',
+                'Barcode No barcode Unknown · Displayed',
             ])
                 await yearOnlyMetadata
                     .getByRole('row', { name: row, exact: true })

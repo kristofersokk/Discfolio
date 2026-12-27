@@ -10,6 +10,7 @@ import {
     zArtistCredit,
     zBrowseReleaseGroupsResponse,
     zBrowseReleasesResponse,
+    zMbid,
     zRecording,
     zRelation,
     zRelease,
@@ -20,6 +21,7 @@ import {
 } from './musicbrainz-schemas.gen.ts';
 import {
     droppedFields,
+    lostItems,
     parseMusicBrainzResponse,
     receivedCount,
 } from './musicbrainz-response.ts';
@@ -44,12 +46,18 @@ const USER_AGENT =
     'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
 const PAGE_SIZE = 25;
 const ARTIST_RELEASE_PAGE_SIZE = 100;
+// MusicBrainz itself ends a page that includes recordings near 500 tracks, so
+// a popular Album gets 20 to 50 Releases per page and a smaller limit would only
+// add requests for Albums with short tracklists.
 const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_DELAY = 30_000;
+// Covers waiting for a turn, both retries of a busy answer and the answer. The
+// largest Release browse pages took about 0.6 seconds, so the whole takes under
+// 5 seconds.
 const REFRESH_REQUEST_BUDGET = 8_000;
 
 export type Album = {
@@ -128,8 +136,19 @@ export type CatalogReleasePage = {
          * lists no tracks.
          */
         tracklistFingerprint: string[] | null;
+        /**
+         * The Album (Release Group) the Release belongs to; null while
+         * unknown. It can differ from the browsed Album, as when that one was
+         * merged into another.
+         */
+        albumId: string | null;
     })[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped a Release, or a label or release event of one.
+     * A page with fewer Releases than its limit is not incomplete.
+     */
+    incomplete: boolean;
 };
 
 export class CatalogError extends Error {
@@ -330,16 +349,9 @@ async function requestValidated<S extends z.ZodType>(
     return parsed.data;
 }
 
-// The generated MBID schema accepts only lowercase version 4 UUIDs. The
-// client has always accepted any UUID-shaped ID in either case, and
-// lowercases it.
-const mbid = albumIdSchema;
 const count = z.int().nonnegative();
 
-const musicBrainzCreditSchema = zArtistCredit.extend({
-    artist: zArtist.extend({ id: mbid.optional() }).optional(),
-});
-type ArtistCredits = z.output<typeof musicBrainzCreditSchema>[] | undefined;
+type ArtistCredits = z.output<typeof zArtistCredit>[] | undefined;
 
 // A Release of a Release Group, as Release Group searches and `inc=releases`
 // list them.
@@ -347,19 +359,18 @@ const groupReleaseSchema = zRelease.pick({ status: true });
 type GroupReleases = z.output<typeof groupReleaseSchema>[] | undefined;
 
 const albumSchema = zReleaseGroup.extend({
-    id: mbid,
+    id: zMbid,
     title: z.string(),
     'primary-type': z.string(),
-    'artist-credit': z.array(musicBrainzCreditSchema).optional(),
     releases: z.array(groupReleaseSchema).optional(),
 });
 type AlbumGroup = z.output<typeof albumSchema>;
 
 const albumWithCreditsSchema = albumSchema.extend({
-    'artist-credit': z.array(musicBrainzCreditSchema),
+    'artist-credit': z.array(zArtistCredit),
 });
 
-const artistSchema = zArtist.extend({ id: mbid, name: z.string() });
+const artistSchema = zArtist.extend({ id: zMbid, name: z.string() });
 type ArtistValue = z.output<typeof artistSchema>;
 
 function terms(value: string, fields: string[]): string[] {
@@ -454,40 +465,19 @@ function releaseFormat(value: unknown): OwnedFormat | null {
 
 type ReleaseClassification = CatalogRelease['classifications'][number];
 
-type Classified = {
-    'primary-type'?: string | null | undefined;
-    'secondary-types'?: string[] | undefined;
-};
-
+/** MusicBrainz has types only on the Release Group, not on a Release. */
 function releaseClassifications(
-    release: Classified & { 'release-group'?: Classified | undefined },
+    group: Pick<
+        z.output<typeof zReleaseGroup>,
+        'primary-type' | 'secondary-types'
+    >,
 ): ReleaseClassification[] {
-    const classifications: ReleaseClassification[] = [];
-    const add = (
-        source: Classified,
-        appliesTo: ReleaseClassification['appliesTo'],
-    ) => {
-        for (const value of [
-            source['primary-type'],
-            ...(source['secondary-types'] ?? []),
-        ]) {
-            const name = (['Album', 'EP', 'Single'] as const).find(
-                (candidate) => candidate === value,
-            );
-            if (
-                name &&
-                !classifications.some(
-                    (item) =>
-                        item.name === name && item.appliesTo === appliesTo,
-                )
-            )
-                classifications.push({ name, appliesTo });
-        }
-    };
-    add(release, 'release');
-    if (release['release-group']) add(release['release-group'], 'album-group');
-    return classifications;
+    const types = [group['primary-type'], ...(group['secondary-types'] ?? [])];
+    return (['Album', 'EP', 'Single'] as const)
+        .filter((name) => types.includes(name))
+        .map((name) => ({ name, appliesTo: 'album-group' }));
 }
+
 function isVinylFormat(format: string): boolean {
     return (
         format.includes('vinyl') ||
@@ -573,7 +563,7 @@ function mediumDetails(
 
 // `inc=recordings` lists every track with its recording.
 const releaseTrackSchema = zTrack.extend({
-    recording: zRecording.extend({ id: mbid }),
+    recording: zRecording.extend({ id: zMbid }),
 });
 const releaseMediumSchema = zRelease.shape.media.unwrap().element.extend({
     tracks: z.array(releaseTrackSchema),
@@ -589,16 +579,12 @@ const releaseBrowse = {
         'release-count': count,
         releases: z.array(
             zRelease.extend({
-                id: mbid,
+                id: zMbid,
                 title: z.string(),
                 media: z.array(releaseMediumSchema),
                 'label-info': zRelease.shape['label-info'].unwrap(),
-                'artist-credit': z.array(musicBrainzCreditSchema),
+                'artist-credit': z.array(zArtistCredit),
                 'release-group': zReleaseGroup,
-                // Not Release fields in MusicBrainz, which has them on the
-                // Release Group, but read as Release classifications.
-                'primary-type': zReleaseGroup.shape['primary-type'],
-                'secondary-types': zReleaseGroup.shape['secondary-types'],
             }),
         ),
     }),
@@ -684,7 +670,9 @@ function knownText(value: string | null | undefined): string | null {
 /**
  * Packaging, disambiguation, barcode, labels, release events and data
  * quality as MusicBrainz lists them. Empty values and empty lists are
- * unknown, because MusicBrainz sends them for details nobody entered.
+ * unknown, because MusicBrainz sends them for details nobody entered, apart
+ * from an empty barcode, which says that the Release has none. A list that
+ * lost an item is unknown too, so that it never replaces a complete one.
  */
 export function releaseIdentification(
     release: ReleaseIdentificationSource,
@@ -701,9 +689,15 @@ export function releaseIdentification(
     return {
         packaging: knownText(release.packaging),
         disambiguation: knownText(release.disambiguation),
-        barcode: knownText(release.barcode),
-        labels: labels.length > 0 ? labels : null,
-        releaseEvents: releaseEvents.length > 0 ? releaseEvents : null,
+        barcode: release.barcode?.trim() ?? null,
+        labels:
+            labels.length > 0 && !lostItems(release['label-info'])
+                ? labels
+                : null,
+        releaseEvents:
+            releaseEvents.length > 0 && !lostItems(release['release-events'])
+                ? releaseEvents
+                : null,
         quality: release.quality ?? null,
     };
 }
@@ -751,7 +745,7 @@ export async function browseReleases(
             discs: tracklist.discs,
             trackCount: tracklist.trackCount,
             ...releaseIdentification(value),
-            classifications: releaseClassifications(value),
+            classifications: releaseClassifications(value['release-group']),
             uncertain: status !== 'Official',
         };
         const metadataValues = mergeMetadataValues(
@@ -773,6 +767,7 @@ export async function browseReleases(
         releases.push({
             ...release,
             tracklistFingerprint: tracklist.tracklistFingerprint,
+            albumId: value['release-group'].id ?? null,
             metadataSources: metadataProvenance(
                 metadataValues,
                 releaseMetadataFields,
@@ -783,6 +778,14 @@ export async function browseReleases(
     return {
         releases,
         nextOffset: received > 0 && next < data['release-count'] ? next : null,
+        incomplete:
+            lostItems(data.releases) ||
+            data.releases.some(
+                (release) =>
+                    lostItems(release['label-info']) ||
+                    lostItems(release['release-events']) ||
+                    droppedFields(release).has('release-events'),
+            ),
     };
 }
 
@@ -869,7 +872,9 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
         artistSearch,
     );
     const received = receivedCount(data.artists);
-    if (received === 0 && offset < data.count)
+    // A search page cannot say that it lost items, so one that lost them all
+    // is an error instead of an empty page.
+    if (data.artists.length === 0 && offset < data.count)
         throw new CatalogError(artistSearch.invalid, 502);
     const next = offset + received;
     return {
@@ -899,7 +904,7 @@ export async function getArtist(id: string): Promise<Artist> {
 
 const artistRelationshipsLookup = {
     inc: 'url-rels',
-    schema: zArtist.extend({ id: mbid, relations: z.array(zRelation) }),
+    schema: zArtist.extend({ id: zMbid, relations: z.array(zRelation) }),
     label: 'Artist with URL relationships',
     invalid: 'Invalid artist relationships.',
 } satisfies MusicBrainzRequest<z.ZodType>;
@@ -1040,7 +1045,7 @@ const artistReleaseBrowse = {
         'release-count': count,
         releases: z.array(
             groupReleaseSchema.extend({
-                'release-group': zReleaseGroup.extend({ id: mbid.optional() }),
+                'release-group': zReleaseGroup,
             }),
         ),
     }),
@@ -1138,7 +1143,7 @@ export async function browseDiscography(
     );
     const groups = data['release-groups'];
     const received = receivedCount(groups);
-    if (received === 0 && offset < data['release-group-count'])
+    if (groups.length === 0 && offset < data['release-group-count'])
         throw new CatalogError(discographyBrowse.invalid, 502);
     const hasAlbumGroups = groups.some(
         (group) => group['primary-type'] === 'Album',
@@ -1244,7 +1249,7 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     );
     const groups = data['release-groups'];
     const received = receivedCount(groups);
-    if (received === 0 && search.offset < data.count) {
+    if (groups.length === 0 && search.offset < data.count) {
         throw new CatalogError(
             'MusicBrainz returned an incomplete search page. Please retry.',
             502,
