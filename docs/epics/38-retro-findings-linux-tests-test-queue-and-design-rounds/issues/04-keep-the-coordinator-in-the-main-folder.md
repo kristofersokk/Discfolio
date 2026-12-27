@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The Answer records what the PreToolUse input of a subagent's Bash call has that the coordinator's lacks, from a real recording, and a scrubbed fixture of it is in `tests/fixtures/hook-input/`. If nothing tells them apart, the ticket becomes `needs-info` with that finding, and nothing else is built.
 - [ ] In the main session, a Bash or PowerShell command that ends inside a worktree under `.claude/worktrees/` is refused with the message above.

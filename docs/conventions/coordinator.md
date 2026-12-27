@@ -68,7 +68,10 @@ unless the user says otherwise.
 - The coordinating agent keeps its shell in the main folder, since a bare `cd`
   in the Bash tool persists into the next call. It reaches worktrees with
   `git -C <path>` for git and `( cd <path> && … )` for other commands, and
-  gives subagents absolute paths.
+  gives subagents absolute paths. The same hook refuses a command of the main
+  session that would leave its shell in a worktree. It allows every command of
+  a subagent and of a session started in a worktree, and one whose folder it
+  cannot tell, such as `cd "$DIR"`.
 - When a merge conflicts in a map file (`docs/epics/map.md` or an epic's
   `map.md`), remove the markers and keep the rows from both sides once each,
   whatever their status or column width. Then run `npm run status -- --sync`,

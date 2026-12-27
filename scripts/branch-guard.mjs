@@ -1,10 +1,12 @@
 // Claude Code PreToolUse hook (Bash and PowerShell): blocks commands that change the branch of
-// the main repository folder, which must stay on `main`. See the worktree rule in
-// docs/conventions/always.md. Exit code 2 blocks with the reason on
-// stderr. Any failure to decide allows the command.
+// the main repository folder, which must stay on `main`, and commands of the
+// main session that would leave its shell in a worktree. See the worktree rule in
+// docs/conventions/always.md and "Worktrees" in docs/conventions/coordinator.md.
+// Exit code 2 blocks with the reason on stderr. Any failure to decide allows
+// the command.
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     nestedCommand,
@@ -15,6 +17,9 @@ import {
 
 export const reason =
     "Do not switch branches in the main repository folder: it stays on `main` for the user's dev and demo runs. Work in a git worktree instead, e.g. `git worktree add -b <branch> .claude/worktrees/<name> <base>` (see the worktree rule in docs/conventions/always.md). Restoring files is fine: if this command restores files, put `--` before the paths (`git checkout -- <path>` or `git checkout <commit> -- <path>`), or use `git restore`.";
+
+export const driftReason =
+    'This command would leave your shell in a worktree, and the next commands would run there. Keep the shell in the main repository folder: use `git -C <path>` for git and `( cd <path> && … )` for other commands. PowerShell has no subshell: use `Push-Location <path>; …; Pop-Location` there (see "Worktrees" in docs/conventions/coordinator.md).';
 
 /** True when `dir` is inside a repository's main working folder (not a linked worktree). */
 export function isMainFolder(dir) {
@@ -42,9 +47,11 @@ export function isMainFolder(dir) {
 /**
  * Resolves `path` against `dir`. On Windows a Git Bash drive path such as
  * `/c/Users` means `C:/Users`, which Node's `resolve` would read as
- * `<current drive>:/c/Users`.
+ * `<current drive>:/c/Users`. A path that starts with a variable, `$(...)` or
+ * `~` leads to an unknown folder, not to one in `dir`.
  */
 function resolveDir(dir, path) {
+    if (/^[$~]/.test(path)) return resolve(dir, `/${path}`);
     const drive = /^\/([a-z])(?=\/|$)/i;
     if (process.platform === 'win32' && drive.test(path))
         return resolve(
@@ -117,12 +124,22 @@ function nextPlace(words, { dir, earlier, saved }, shell) {
     }
     if (target)
         return moved(resolveDir(dir, target), pushes ? [...saved, dir] : saved);
-    if (!pushes) return undefined;
+    // On its own, `cd` goes to the home folder.
+    if (!pushes) return moved(resolveDir(dir, '~'));
     // On its own, PowerShell's saves the folder and Bash's swaps the last two.
     if (shell === 'PowerShell') return { dir, earlier, saved: [...saved, dir] };
     return saved.length
         ? moved(saved.at(-1), [...saved.slice(0, -1), dir])
         : undefined;
+}
+
+/**
+ * The name of the worktree under `.claude/worktrees/` of the folder `start`
+ * that `dir` is in, if any.
+ */
+function worktreeName(start, dir) {
+    const path = relative(start, dir).replaceAll('\\', '/');
+    return /^\.claude\/worktrees\/([^/]+)/i.exec(path)?.[1].toLowerCase();
 }
 
 /** Options of `git` itself with a value, besides those the guard follows. */
@@ -178,6 +195,10 @@ function changesBranch(sub, args, dir, pathTest) {
  * Decides on a command of the `tool` Bash or PowerShell run in `cwd`. `main`
  * tells whether a directory is a main folder and `pathTest` whether an
  * argument is a file path rather than a commit (both injectable for tests).
+ * `start` is the folder the session was started in, given only when the
+ * command's last folder stays the session's own: a command that moves the
+ * shell into a worktree of `start` is then blocked. One that starts in that
+ * worktree is not, because the EnterWorktree tool puts a session there too.
  */
 export function checkCommand(
     command,
@@ -185,6 +206,7 @@ export function checkCommand(
     main = isMainFolder,
     pathTest = isPath,
     tool = 'Bash',
+    start = '',
 ) {
     // The place of each subshell that changed it; others use their parent's.
     const places = new Map();
@@ -254,9 +276,26 @@ export function checkCommand(
         }
         return false;
     };
-    return blocks(command, tool, {})
-        ? { blocked: true, reason }
-        : { blocked: false };
+    const session = {};
+    if (blocks(command, tool, session)) return { blocked: true, reason };
+    if (start) {
+        const entered = worktreeName(start, placeOf(session).dir);
+        if (entered && entered !== worktreeName(start, cwd))
+            return { blocked: true, reason: driftReason };
+    }
+    return { blocked: false };
+}
+
+/**
+ * The folder the session of a hook `event` was started in, when the command
+ * can move the session's shell. A subagent's input has an `agent_id`, and
+ * neither its folder changes nor those of a background command outlast the
+ * command.
+ */
+function sessionStart(event) {
+    return event.agent_id || event.tool_input.run_in_background
+        ? undefined
+        : process.env.CLAUDE_PROJECT_DIR;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -273,6 +312,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
                 isMainFolder,
                 isPath,
                 event.tool_name,
+                sessionStart(event),
             );
             if (result.blocked) {
                 console.error(result.reason);

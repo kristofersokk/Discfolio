@@ -28,6 +28,11 @@ One interactive terminal session (Claude Code 2.1.358, Windows), in this order:
 `PreToolUse.PowerShell.json` is from a headless `claude -p` session (Claude Code
 2.1.353, Windows).
 
+`PreToolUse.Bash.subagent.json` is the call of a subagent, from a headless
+`claude -p` session (Claude Code 2.1.358, Windows) whose shell was in a worktree.
+It has an `agent_id` and an `agent_type`, which the calls of the main session in
+the same recording lacked; `session_id` and `prompt_id` are the main session's.
+
 ## Recording again
 
 Run `node scripts/record-hook-input.mjs` in a terminal, answer the question,

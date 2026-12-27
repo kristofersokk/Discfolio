@@ -72,6 +72,7 @@ test('the fixtures hold placeholders instead of personal values', () => {
             /Users[\\/]+(?!<user>)\w+/,
             /\b(?!0{8}-)[\da-f]{8}-[\da-f]{4}-/i,
             /toolu_(?!0+\b)\w+/,
+            /"agent_id": "(?!a0+")/,
             /claude\\+s\\+\d/,
         ].filter((pattern) => pattern.test(text));
         assert.deepEqual(personal, [], file);
@@ -187,8 +188,9 @@ test('a recorded /clear turns alerts off for the chat, which goes on under a new
     }
 });
 
-function guard(input: HookInput) {
+function guard(input: HookInput, projectDir?: string) {
     return spawnSync('node', [guardScript], {
+        env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
         input: JSON.stringify(input),
         encoding: 'utf8',
         windowsHide: true,
@@ -210,6 +212,39 @@ test('branch guard reads the command and folder from the Bash and PowerShell fix
             assert.equal(blocked.status, 2, name);
             assert.match(blocked.stderr, /worktree/, name);
         }
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('branch guard stops only the main session from moving into a worktree', () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'guard-drift-')));
+    try {
+        const command = 'cd .claude/worktrees/w1 && git status';
+        const { agent_id, agent_type } = fixture('PreToolUse.Bash.subagent');
+        assert.ok(agent_id && agent_type);
+        for (const name of ['PreToolUse.Bash', 'PreToolUse.PowerShell']) {
+            const input = fixture(name);
+            assert.equal(input.agent_id, undefined, name);
+            input.cwd = dir;
+            input.tool_input.command = command;
+            const refused = guard(input, dir);
+            assert.equal(refused.status, 2, name);
+            assert.match(refused.stderr, /git -C <path>/, name);
+
+            const subagent = { ...input, agent_id, agent_type };
+            assert.equal(guard(subagent, dir).status, 0, name);
+            const background = structuredClone(input);
+            background.tool_input.run_in_background = true;
+            assert.equal(guard(background, dir).status, 0, name);
+            const startedThere = join(dir, '.claude', 'worktrees', 'w1');
+            assert.equal(guard(input, startedThere).status, 0, name);
+            assert.equal(guard(input).status, 0, name);
+        }
+        const recorded = fixture('PreToolUse.Bash.subagent');
+        recorded.cwd = dir;
+        recorded.tool_input.command = command;
+        assert.equal(guard(recorded, dir).status, 0);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

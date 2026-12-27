@@ -98,3 +98,40 @@ test('does not take text that only mentions a command for one', () => {
         assert.equal(runsCheck(command, 'PowerShell'), false, command);
     }
 });
+
+test('gives a piped or background group a scope of its own in Bash', () => {
+    /** Whether the first `cd` shares its scope with the last command. */
+    const shared = (text: string, tool = 'Bash') => {
+        const commands = shellCommands(text, tool);
+        const moved = commands.find(({ words }) => words[0] === 'cd');
+        return moved?.scope === commands.at(-1)?.scope;
+    };
+    for (const text of [
+        '{ cd a && ls; } | tail; pwd',
+        '{ cd a; } 2>&1 | tail; pwd',
+        '{ cd a; } |& tail; pwd',
+        'for d in a b; do cd $d; ls; done | tail; pwd',
+        'for d in a b; do cd $d; { ls; }; done 2>/dev/null | tail; pwd',
+        'cd a && npm run demo & pwd',
+        'cd a && npm run demo > log 2>&1 &\npwd',
+        '{ cd a; ls; } & pwd',
+        'cd a &&\n  npm run demo & pwd',
+    ])
+        assert.equal(shared(text), false, text);
+    for (const text of [
+        'cd a && ls | tail; pwd',
+        'cd a; npm run demo & pwd',
+        'cd a\nnpm run demo & pwd',
+        '{ cd a; }; ls | tail; pwd',
+        '{ cd a; } || ls | tail; pwd',
+        'for d in a b; do cd $d; done; ls | tail; pwd',
+        "cd a && awk '{ print }' | tail; pwd",
+    ])
+        assert.equal(shared(text), true, text);
+    assert.equal(shared('& { cd a } | tail; pwd', 'PowerShell'), true);
+
+    // A subshell in the group starts from the group's folder.
+    const [moved, inner] = shellCommands('{ cd a; (ls); } | tail');
+    assert.ok(moved && inner);
+    assert.equal(inner.scope.parent, moved.scope);
+});
