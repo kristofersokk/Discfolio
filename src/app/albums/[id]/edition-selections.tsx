@@ -69,6 +69,7 @@ import {
 import {
     ReleaseCollectionContext,
     type ReleaseCollection,
+    type RowRelease,
 } from './release-collection-context';
 import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
 import {
@@ -85,6 +86,8 @@ type Draft = {
     editionId: string | null;
     name: string;
     selected: boolean;
+    /** Whether the Edition had an Edition-level selection when the draft started. */
+    saved: boolean;
     formats: OwnedFormat[];
     removeWish: boolean;
     removeWishReleaseIds: string[];
@@ -92,9 +95,9 @@ type Draft = {
     includeUnspecified: boolean;
     releaseFilter: FormatFilter;
     /**
-     * The Release the dialog was opened for from its row, in its Edition's
-     * row: the exact Releases are shown open, even for an Edition that has
-     * no Edition-level selection.
+     * The Release the dialog was opened for from its row, or that was moved
+     * here in the dialog, in its Edition's row: the exact Releases are shown
+     * open, even for an Edition that has no Edition-level selection.
      */
     exactRelease: string | null;
 };
@@ -102,9 +105,41 @@ type Draft = {
 function selectionSnapshot(rows: Draft[]): string {
     return JSON.stringify(
         rows.map(
-            ({ releaseFilter: _releaseFilter, ...selection }) => selection,
+            ({
+                releaseFilter: _releaseFilter,
+                exactRelease: _exactRelease,
+                ...selection
+            }) => selection,
         ),
     );
+}
+
+/**
+ * The row after a Release of its Edition was moved here. An Edition that was
+ * switched on only to reach its exact Releases is switched off again, with
+ * those still open, so that saving adds nothing for the whole Edition.
+ */
+function rowAfterMove(row: Draft, releaseId: string): Draft {
+    const others = (ids: string[]) => ids.filter((id) => id !== releaseId);
+    // Choices about this Release were made before it was here.
+    const kept = {
+        ...row,
+        releaseIds: others(row.releaseIds),
+        removeWishReleaseIds: others(row.removeWishReleaseIds),
+    };
+    if (
+        !row.selected ||
+        row.saved ||
+        row.formats.length > 0 ||
+        row.includeUnspecified
+    )
+        return kept;
+    return {
+        ...kept,
+        selected: false,
+        removeWish: false,
+        exactRelease: row.exactRelease ?? releaseId,
+    };
 }
 
 function readSelections(value: unknown) {
@@ -128,6 +163,7 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
             editionId: id,
             name,
             selected: formats != null,
+            saved: formats != null,
             formats: formats ?? [],
             removeWish: false,
             removeWishReleaseIds: [],
@@ -459,7 +495,7 @@ export function EditionSelections({
      * before. It is saved at once, also in the dialog, whose other unsaved
      * choices stay: the move changes no Edition of this Album.
      */
-    async function moveEntriesHere(release: { id: string; title: string }) {
+    async function moveEntriesHere(release: RowRelease) {
         const request = async (init?: RequestInit) =>
             readSelections(
                 await readLibraryResponse(
@@ -491,16 +527,15 @@ export function EditionSelections({
                 if (state.elsewhere || !(state.library || state.wishlist))
                     throw caught;
             }
-            // Choices about this Release were made before it was here.
-            const others = (ids: string[]) =>
-                ids.filter((id) => id !== release.id);
-            setRemovedReleaseIds(others);
+            setRemovedReleaseIds((ids) =>
+                ids.filter((id) => id !== release.id),
+            );
             setDraft((current) =>
-                current.map((row) => ({
-                    ...row,
-                    releaseIds: others(row.releaseIds),
-                    removeWishReleaseIds: others(row.removeWishReleaseIds),
-                })),
+                current.map((row) =>
+                    row.editionId === release.editionId
+                        ? rowAfterMove(row, release.id)
+                        : row,
+                ),
             );
             notify(`${release.title} moved to this Album.`);
         } catch (caught) {
@@ -703,7 +738,11 @@ export function EditionSelections({
             selections: draft
                 .filter((item) => {
                     // Shown only for its exact Releases: saves only those.
-                    if (!item.selected) return item.releaseIds.length > 0;
+                    if (!item.selected)
+                        return (
+                            item.releaseIds.length > 0 ||
+                            item.removeWishReleaseIds.length > 0
+                        );
                     const hasSavedRelease = releases.some(
                         (release) =>
                             savedReleases[list].includes(release.id) &&
