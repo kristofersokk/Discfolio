@@ -6,6 +6,9 @@
    could fail to hydrate. */
 @source not '../../.scratch';
 
+/* A cover of up to 100 px. Its frame is a `cover` container. */
+@custom-variant small-cover (@container cover (width <= 6.25rem));
+
 ::view-transition {
     pointer-events: none;
 }
@@ -485,6 +488,12 @@ h2 {
     height: auto;
     width: 100%;
 }
+/* The frames around a cover in every state. */
+.album-art,
+.release-artwork {
+    container: cover / inline-size;
+    position: relative;
+}
 .album-art {
     align-items: center;
     /* No frame: until its image shows, the page colour tells a cover apart from
@@ -497,7 +506,6 @@ h2 {
     height: 5rem;
     justify-content: center;
     overflow: hidden;
-    position: relative;
     text-align: center;
     width: 5rem;
 }
@@ -569,7 +577,9 @@ h2 {
     min-width: 0;
     padding: clamp(1rem, 3vw, 2rem);
 }
+/* The Retry of a small cover takes its corners. */
 .album-art-error {
+    border-radius: inherit;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -1099,7 +1109,6 @@ h2 {
         var(--release-group-header-height, 4.5rem) + 0.5rem
     );
 }
-/* The frame around a Release cover in every state. */
 .release-artwork {
     border-radius: 0.35rem;
     min-width: 0;
@@ -1456,12 +1465,6 @@ h2 {
     line-height: 1.2;
     width: 4rem;
 }
-/* Only the error: the missing-image placeholder keeps its shared look. */
-.release-pick .release-artwork-error {
-    font-size: 0.65rem;
-    overflow: auto;
-    padding: 0.25rem;
-}
 .release-pick-text {
     grid-column: 2;
     grid-row: 1;
@@ -1510,10 +1513,6 @@ h2 {
     .release-pick > .release-artwork {
         height: 3rem;
         width: 3rem;
-    }
-    .release-pick .release-artwork-error {
-        font-size: 0.625rem;
-        padding: 0.15rem;
     }
     .release-pick-text .muted {
         font-size: 0.85rem;

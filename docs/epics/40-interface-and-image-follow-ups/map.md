@@ -13,7 +13,7 @@
 | Ticket                                                                                                                  | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | resolved        |
-| [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | ready-for-agent |
+| [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | claimed         |
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | resolved        |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |

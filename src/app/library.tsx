@@ -300,6 +300,7 @@ export function Library({
                                                 >
                                                     <AlbumArtwork
                                                         id={album.id}
+                                                        title={album.title}
                                                         transition
                                                     />
                                                     <div className='collection-card-details'>

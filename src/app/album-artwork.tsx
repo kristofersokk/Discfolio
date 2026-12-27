@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
-import { Button } from '@/components/atoms/button';
+import { FailedCover } from '@/components/molecules/failed-cover';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 import { focusAfterRetry, retryAreaProps } from './retry-focus';
 
@@ -21,12 +21,15 @@ const editionSchema = z.union([z.literal('standard'), z.uuid()]);
 
 export function AlbumArtwork({
     id,
+    title,
     edition,
     release,
     revision = 0,
     transition = false,
 }: {
     id: string;
+    /** The Album or Edition that the artwork is of. */
+    title: string;
     edition?: string | undefined;
     release?: string | undefined;
     revision?: number;
@@ -254,31 +257,30 @@ export function AlbumArtwork({
                 />
             )}
             {error ? (
-                <div className='album-art-error' role='alert'>
-                    <span>
-                        {result.error === 'invalid'
+                <FailedCover
+                    className='album-art-error'
+                    title={title}
+                    urgent
+                    message={
+                        result.error === 'invalid'
                             ? 'Invalid artwork identifier.'
                             : result.error === 'storage'
                               ? 'Artwork storage failed. Please retry.'
-                              : 'Artwork could not be loaded. Please retry.'}
-                    </span>
-                    {result.error !== 'invalid' && (
-                        <Button
-                            type='button'
-                            variant='link'
-                            aria-label='Retry artwork'
-                            onClick={(event) => {
-                                focusAfterRetry(
-                                    event.currentTarget,
-                                    frame.current,
-                                );
-                                setAttempt((value) => value + 1);
-                            }}
-                        >
-                            Retry
-                        </Button>
-                    )}
-                </div>
+                              : 'Artwork could not be loaded. Please retry.'
+                    }
+                    variant='link'
+                    onRetry={
+                        result.error === 'invalid'
+                            ? undefined
+                            : (event) => {
+                                  focusAfterRetry(
+                                      event.currentTarget,
+                                      frame.current,
+                                  );
+                                  setAttempt((value) => value + 1);
+                              }
+                    }
+                />
             ) : missing ? (
                 <MissingImage kind='album' />
             ) : (

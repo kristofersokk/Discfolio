@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
-import { Button } from '@/components/atoms/button';
+import { FailedCover } from '@/components/molecules/failed-cover';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 
 type ArtworkState =
@@ -136,20 +136,18 @@ export function ReleaseArtwork({
                     className='release-artwork-placeholder'
                 />
             ) : artwork.status === 'failed' ? (
-                <div className='release-artwork-error'>
-                    <span role='status'>Artwork could not be loaded.</span>
-                    <Button
-                        variant={retryVariant}
-                        type='button'
-                        onClick={(event) => {
-                            focusAfterRetry(event.currentTarget, frame.current);
-                            setLoaded(null);
-                            setAttempt((current) => current + 1);
-                        }}
-                    >
-                        Retry artwork
-                    </Button>
-                </div>
+                <FailedCover
+                    className='release-artwork-error'
+                    title={title}
+                    message='Artwork could not be loaded.'
+                    label='Retry artwork'
+                    variant={retryVariant}
+                    onRetry={(event) => {
+                        focusAfterRetry(event.currentTarget, frame.current);
+                        setLoaded(null);
+                        setAttempt((current) => current + 1);
+                    }}
+                />
             ) : (
                 <div className='release-artwork-loading' aria-busy='true'>
                     <p className='sr-only' role='status'>
