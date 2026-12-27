@@ -150,28 +150,42 @@ test('demo Copies and wishes sit in derived Editions, not only Standard ones', a
         { name: 'Standard edition', libraryCount: 1, wishlistCount: 0 },
     ]);
     assert.deepEqual(await collectedEditions(ten), [
-        { name: 'Standard edition', libraryCount: 0, wishlistCount: 1 },
         {
             name: 'Deluxe edition (28 tracks)',
             libraryCount: 0,
-            wishlistCount: 1,
+            wishlistCount: 2,
         },
     ]);
 });
 
-for (const [title, release, entry, stillListed] of [
-    ['McCartney III has a Copy', unlistedRelease, { copies: 1, wishes: 0 }, 0],
-    ['Ten has a wish', unlistedWishedRelease, { copies: 0, wishes: 1 }, 1],
+for (const [title, release, entry, editionName, stillListed] of [
+    [
+        'McCartney III has a Copy',
+        unlistedRelease,
+        { copies: 1, wishes: 0 },
+        'Standard edition',
+        0,
+    ],
+    [
+        'Ten has a wish',
+        unlistedWishedRelease,
+        { copies: 0, wishes: 1 },
+        'Deluxe edition (28 tracks)',
+        1,
+    ],
 ] as const)
     test(`${title} for a Release that another demo Album lists now`, async () => {
-        const [standard, ...others] = await selectionsOf(release.albumId);
-        assert.equal(standard?.name, 'Standard edition');
-        assert.deepEqual(standard.movedReleases, [
-            { ...entry, album: release.movedTo },
-        ]);
-        assert.ok(others.every(({ movedReleases }) => !movedReleases.length));
-        const editions = await editionsOf(release.albumId);
-        assert.equal(editions[0]?.releaseIds.length, stillListed);
+        assert.deepEqual(
+            (await selectionsOf(release.albumId)).flatMap(
+                ({ name, movedReleases }) =>
+                    movedReleases.length ? [[name, movedReleases]] : [],
+            ),
+            [[editionName, [{ ...entry, album: release.movedTo }]]],
+        );
+        const edition = (await editionsOf(release.albumId)).find(
+            ({ name }) => name === editionName,
+        );
+        assert.equal(edition?.releaseIds.length, stillListed);
         const [moved] = await editionsOf(release.movedTo.id);
         assert.deepEqual(moved?.releaseIds, [release.id]);
     });
