@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] Every nested thin border found is listed with a cropped screenshot.
 - [x] Each is removed, or split into its own ticket.

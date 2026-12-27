@@ -8,12 +8,13 @@
 - [02](./issues/02-keep-the-release-actions-menu-beside-long-titles.md): On phones the title takes the room of the row buttons and the ⋯ menu stays at the top right, level with its first line
 - [03](./issues/03-show-which-releases-the-collector-moved.md): A Release the collector moved shows an arrow and "Moved here by you" on its own line under the date
 - [05](./issues/05-give-button-a-wrapping-option.md): A `wrap` option on Button: centred, tight balanced lines, CSS only; one line is as high as any Button.
+- [01](./issues/01-remove-nested-thin-borders.md): Covers have no frame, buttons inside an outlined box are filled grey, "On Wishlist" is solid gold and the dialog's Format tabs have a tinted track; outlined boxes keep their outline
 
 ## Issue order
 
 | Ticket                                                                                                                  | Blocked by | Status       |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Remove nested thin borders](./issues/01-remove-nested-thin-borders.md)                                             | None       | claimed      |
+| [01: Remove nested thin borders](./issues/01-remove-nested-thin-borders.md)                                             | None       | resolved     |
 | [02: Keep the Release actions menu beside long titles](./issues/02-keep-the-release-actions-menu-beside-long-titles.md) | None       | resolved     |
 | [03: Show which Releases the collector moved](./issues/03-show-which-releases-the-collector-moved.md)                   | None       | resolved     |
 | [04: Decide on the duplicate phone Release actions](./issues/04-decide-on-the-duplicate-phone-release-actions.md)       | None       | resolved     |
