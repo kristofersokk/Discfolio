@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Screenshots at 1280 and 390 wide are attached to the Answer.
 - [ ] A browser test checks the menu's top is level with the title's first line at 390 wide.
