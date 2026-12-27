@@ -11,6 +11,7 @@
 - [08](./issues/08-check-image-bytes-when-storing-and-reading.md): The first bytes alone decide whether an image is stored or read, and its type; the content type sent is ignored
 - [09](./issues/09-keep-long-commons-credits-short.md): A CC0 or public-domain credit is its first line; one stored before is fetched again once
 - [10](./issues/10-accept-the-pdm-owner-licence-name.md): PDM-owner is accepted only when the file page links the Public Domain Mark, as Commons sends no licence link for it
+- [05](./issues/05-finish-failed-image-requests.md): Both image components cancel the body of every answer they do not use; the Album artwork is left to 13
 
 ## Issue order
 
@@ -20,7 +21,7 @@
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | resolved        |
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | resolved        |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
-| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | claimed         |
+| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | resolved        |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md) | None       | ready-for-agent |
 | [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | resolved        |
