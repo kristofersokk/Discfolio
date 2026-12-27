@@ -25,48 +25,51 @@ status. It is the place to find the next spec to implement. Each epic's own
 
 ## Epics
 
-| Epic                                                                                                                                    | Blocked by | Status   |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [01: Album collection and wishlist prototype](01-collection-prototype/spec.md)                                                          |            | resolved |
-| [02: Refine the Discfolio experience](02-ui-refinement/spec.md)                                                                         | 01         | resolved |
-| [03: Edition-first collection management](03-edition-first-collection/spec.md)                                                          | 02         | resolved |
-| [04: Refine collection browsing, Album details, and artwork caching](04-ui-artwork-refinement/spec.md)                                  | 03         | resolved |
-| [05: Improve collection browsing and catalog inspection](05-collection-catalog-experience/spec.md)                                      | 04         | resolved |
-| [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                                 | 05         | resolved |
-| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                                 |            | resolved |
-| [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                                     | 07         | resolved |
-| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                                               | 08         | resolved |
-| [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md)                 | 09         | resolved |
-| [11: Derived Editions](11-derived-editions/spec.md)                                                                                     | 10         | resolved |
-| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                                     | 11         | resolved |
-| [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                                               | 12         | resolved |
-| [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                                   | 13         | resolved |
-| [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                                   | 14         | resolved |
-| [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)                          | 15         | resolved |
-| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                                   | 16         | resolved |
-| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                                             | 25         | resolved |
-| [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                                           | 17         | resolved |
-| [19: External image caching](19-external-image-caching/spec.md)                                                                         | 18         | resolved |
-| [28: Check levels](28-check-levels/spec.md)                                                                                             | 19         | resolved |
-| [29: Faster full check](29-faster-full-check/spec.md)                                                                                   | 28         | resolved |
-| [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)                    | 28         | resolved |
-| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md)          | 29, 30     | resolved |
-| [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md)          | 34         | resolved |
-| [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)             | 31         | resolved |
-| [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                             | 31         | resolved |
-| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                                 | 31         | resolved |
-| [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)           | 26, 33, 35 | resolved |
-| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                             | 26         | resolved |
-| [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                                     | 27         | resolved |
-| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                               | 32         | resolved |
-| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                               |            | resolved |
-| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                                       | 20, 21     | resolved |
-| [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                           | 22         | resolved |
-| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                                       | 27         | resolved |
-| [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved |
-| [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | claimed  |
-| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | claimed  |
-| [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | claimed  |
+| Epic                                                                                                                                    | Blocked by | Status          |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Album collection and wishlist prototype](01-collection-prototype/spec.md)                                                          |            | resolved        |
+| [02: Refine the Discfolio experience](02-ui-refinement/spec.md)                                                                         | 01         | resolved        |
+| [03: Edition-first collection management](03-edition-first-collection/spec.md)                                                          | 02         | resolved        |
+| [04: Refine collection browsing, Album details, and artwork caching](04-ui-artwork-refinement/spec.md)                                  | 03         | resolved        |
+| [05: Improve collection browsing and catalog inspection](05-collection-catalog-experience/spec.md)                                      | 04         | resolved        |
+| [06: Real catalog collection experience](06-real-catalog-collection-experience/spec.md)                                                 | 05         | resolved        |
+| [07: Path-alias imports](07-path-alias-imports/spec.md)                                                                                 |            | resolved        |
+| [08: MusicBrainz-only catalog](08-musicbrainz-only-catalog/spec.md)                                                                     | 07         | resolved        |
+| [09: Linear automatic migrations](09-linear-automatic-migrations/spec.md)                                                               | 08         | resolved        |
+| [10: Generated MusicBrainz schemas and Release metadata](10-generated-musicbrainz-schemas-and-release-metadata/spec.md)                 | 09         | resolved        |
+| [11: Derived Editions](11-derived-editions/spec.md)                                                                                     | 10         | resolved        |
+| [12: Releases list and shared format selector](12-releases-list-and-shared-format-selector/spec.md)                                     | 11         | resolved        |
+| [13: Skeleton and spinner loading states](13-skeleton-and-spinner-loading-states/spec.md)                                               | 12         | resolved        |
+| [14: Agent workflow and checks](14-agent-workflow-and-checks/spec.md)                                                                   | 13         | resolved        |
+| [15: Collection dialog clarity](15-collection-dialog-clarity/spec.md)                                                                   | 14         | resolved        |
+| [16: Retro findings: checks, guardrails and design rounds](16-retro-findings-checks-and-design-rounds/spec.md)                          | 15         | resolved        |
+| [25: Agent session reliability](25-agent-session-reliability/spec.md)                                                                   | 16         | resolved        |
+| [17: Demo cover art and demo page](17-demo-cover-art-and-demo-page/spec.md)                                                             | 25         | resolved        |
+| [18: Shared components and buttons](18-shared-components-and-buttons/spec.md)                                                           | 17         | resolved        |
+| [19: External image caching](19-external-image-caching/spec.md)                                                                         | 18         | resolved        |
+| [28: Check levels](28-check-levels/spec.md)                                                                                             | 19         | resolved        |
+| [29: Faster full check](29-faster-full-check/spec.md)                                                                                   | 28         | resolved        |
+| [30: Retro findings: claims on main, check hook and term placement](30-retro-findings-claims-and-check-hook/spec.md)                    | 28         | resolved        |
+| [34: Retro findings: one check per ticket and conventions by agent](34-retro-findings-one-check-and-agent-conventions/spec.md)          | 29, 30     | resolved        |
+| [31: Retro findings: hook processes, map conflicts, check overlap and shells](31-retro-findings-hooks-maps-and-shells/spec.md)          | 34         | resolved        |
+| [35: Retro findings: test-first proof, CI and shorter conventions](35-retro-findings-test-first-ci-and-conventions/spec.md)             | 31         | resolved        |
+| [33: Retro findings: triage hand-off and the status tool](33-retro-findings-triage-and-status-tool/spec.md)                             | 31         | resolved        |
+| [26: Tooling and test hardening](26-tooling-and-test-hardening/spec.md)                                                                 | 31         | resolved        |
+| [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)           | 26, 33, 35 | resolved        |
+| [27: Artist image sources](27-artist-image-sources/spec.md)                                                                             | 26         | resolved        |
+| [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                                     | 27         | resolved        |
+| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                               | 32         | resolved        |
+| [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                               |            | resolved        |
+| [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                                       | 20, 21     | resolved        |
+| [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                           | 22         | resolved        |
+| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                                       | 27         | resolved        |
+| [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved        |
+| [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | claimed         |
+| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | claimed         |
+| [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | claimed         |
+| [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40     | ready-for-agent |
+| [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40     | ready-for-agent |
+| [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41         | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
