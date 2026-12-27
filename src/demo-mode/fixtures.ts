@@ -1129,10 +1129,26 @@ export const failedImageArtist = previewArtists.find(
     country: null,
 };
 
+const unreadableItemArtistId = 'f0a10584-12ac-4c69-886a-78d21c56aa67';
+
 /**
- * The Artists the demo page links to, except `failedImageArtist`: its Artist
- * page, the Artists its searches find and those of the Albums it links to. The
- * demo downloads their portraits.
+ * The Artist whose searches and discography lose an item in the demo: the mock
+ * MusicBrainz ends them with one that cannot be read.
+ */
+export const unreadableItemArtist = previewArtists.find(
+    (artist) => artist.id === unreadableItemArtistId,
+) ?? {
+    id: unreadableItemArtistId,
+    name: 'Eugene Nesci',
+    disambiguation: null,
+    type: null,
+    country: null,
+};
+
+/**
+ * The Artists the demo page links to, except `failedImageArtist` and
+ * `unreadableItemArtist`: its Artist page, the Artists its other searches find
+ * and those of the Albums it links to. The demo downloads their portraits.
  */
 export const demoPageArtistIds = [
     ...new Set(

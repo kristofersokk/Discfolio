@@ -2621,6 +2621,89 @@ test(
             );
 
             await t.test(
+                'a search says once that some results could not be read',
+                async (unreadTest) => {
+                    await page.goto(`${base}/search`);
+                    let unreadable = true;
+                    const unroute = await routeSearches(
+                        async ({ kind, offset }) => {
+                            if (kind === 'album') return noAlbums;
+                            return {
+                                json: {
+                                    artists: [
+                                        offset === '0'
+                                            ? savedArtist
+                                            : { ...savedArtist, id: id(64) },
+                                    ],
+                                    nextOffset: offset === '0' ? 25 : null,
+                                    cacheState: 'fresh',
+                                    cachedAt: new Date().toISOString(),
+                                    incomplete: unreadable,
+                                },
+                            };
+                        },
+                    );
+                    unreadTest.after(unroute);
+                    const text =
+                        'Some artists from MusicBrainz could not be read.';
+                    const note = artistsRegion.getByText(text, {
+                        exact: true,
+                    });
+                    const input = page.getByLabel('Artist or album');
+                    await input.fill('unreadable');
+                    // Screen readers announce changes of an element that is
+                    // there already, so it is on the page before its text.
+                    const region = await artistsRegion
+                        .locator('[data-slot="unreadable-note"]')
+                        .elementHandle();
+                    assert.ok(region);
+                    assert.equal(await region.textContent(), '');
+                    assert.equal(
+                        await region.getAttribute('aria-live'),
+                        'polite',
+                    );
+                    await input.press('Enter');
+                    await note.waitFor();
+                    assert.equal(await region.textContent(), text);
+
+                    // Another page that lost an item does not announce it again.
+                    const changes = await region.evaluateHandle((element) => {
+                        const seen: MutationRecord[] = [];
+                        new MutationObserver((records) =>
+                            seen.push(...records),
+                        ).observe(element, {
+                            childList: true,
+                            characterData: true,
+                            subtree: true,
+                        });
+                        return seen;
+                    });
+                    await artistsRegion
+                        .getByRole('button', { name: 'Load more artists' })
+                        .click();
+                    await artistsRegion
+                        .getByText(/^2 artists found/u)
+                        .waitFor();
+                    assert.equal(await region.textContent(), text);
+                    assert.equal(
+                        await changes.evaluate((seen) => seen.length),
+                        0,
+                    );
+                    assert.equal(
+                        await page
+                            .getByText(/albums from MusicBrainz could not/u)
+                            .count(),
+                        0,
+                    );
+
+                    // Fresh results without a loss take the note away.
+                    unreadable = false;
+                    await input.press('Enter');
+                    await note.waitFor({ state: 'detached' });
+                },
+            );
+
+            await t.test(
                 'both search Retry buttons leave the focus in their section',
                 async (focusTest) => {
                     await page.goto(`${base}/search`);

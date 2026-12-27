@@ -11,6 +11,7 @@ import {
     previewWishlistAlbums,
     unlistedRelease,
     unlistedWishedRelease,
+    unreadableItemArtist,
 } from '@/demo-mode/fixtures';
 
 export default function DemoPage() {
@@ -109,6 +110,16 @@ export default function DemoPage() {
                     href='/search?q=Tom%20Misch'
                     title='Tom Misch search'
                     description='Search results with Release placeholders for missing data.'
+                />
+                <DemoCard
+                    href={`/search?${new URLSearchParams({ q: unreadableItemArtist.name })}`}
+                    title='Search with unreadable results'
+                    description='Artist and Album search results that each lost an item MusicBrainz sent in an unreadable form.'
+                />
+                <DemoCard
+                    href={`/artists/${unreadableItemArtist.id}`}
+                    title='Discography with an unreadable Album'
+                    description={`The ${unreadableItemArtist.name} page, which does not say that the discography is complete.`}
                 />
             </DemoSection>
 

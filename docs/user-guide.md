@@ -91,13 +91,15 @@ remains unknown.
 
 The Artist tab searches names and aliases. Open an artist or an identifiable
 album credit to browse their album-level discography. Discographies load
-automatically, indicate when results are incomplete or a request fails, and
-default to newest year first with unknown years last. Filter by Album or Artist
+automatically, indicate when results are incomplete or a request fails, say
+when some albums from MusicBrainz could not be read, and default to newest year
+first with unknown years last. Filter by Album or Artist
 text and sort by newest year, oldest year, or title. **Refresh discography** in
 the Artist actions menu loads the catalog again. Filtering and sorting remain available while more pages load;
 returning to an Artist restores its completed catalog and position or resumes
 an incomplete catalog from saved progress. Saved-only Albums are identified
-only after catalog discovery completes.
+only after catalog discovery completes without losing an Album. Search says
+in the same way when some of its results could not be read.
 
 Saved album details and formats remain available when MusicBrainz is offline.
 Use the Artist, Album, Release, or Edition three-dot menu to open the

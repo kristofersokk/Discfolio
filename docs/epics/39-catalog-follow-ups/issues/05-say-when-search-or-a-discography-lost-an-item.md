@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test with one invalid item in the answer fails first, for each of the three.
 - [ ] The Search page shows a short note in its status line's style, also when the page comes from the search cache. The cache still keeps the page fresh for 24 hours, and pages cached before this change still load.

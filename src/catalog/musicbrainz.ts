@@ -81,6 +81,11 @@ export type AlbumDetail = Album & {
 export type AlbumSearchPage = {
     albums: Album[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped an Album of this page. A page saved before this
+     * was recorded lacks it.
+     */
+    incomplete?: boolean;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
 };
@@ -96,6 +101,11 @@ export type Artist = {
 export type ArtistSearchPage = {
     artists: Artist[];
     nextOffset: number | null;
+    /**
+     * Whether parsing dropped an Artist of this page. A page saved before this
+     * was recorded lacks it.
+     */
+    incomplete?: boolean;
     cacheState?: 'live' | 'fresh' | 'stale';
     cachedAt?: string;
 };
@@ -107,6 +117,8 @@ export type DiscographyPage = {
     eligibleIds: string[];
     nextOffset: number | null;
     total: number;
+    /** Whether parsing dropped a Release Group of this page. */
+    incomplete: boolean;
 };
 
 export type CatalogRelease = {
@@ -886,14 +898,14 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
         artistSearch,
     );
     const received = receivedCount(data.artists);
-    // A search page cannot say that it lost items, so one that lost them all
-    // is an error instead of an empty page.
+    // A page that lost all its items is an error instead of an empty page.
     if (data.artists.length === 0 && offset < data.count)
         throw new CatalogError(artistSearch.invalid, 502);
     const next = offset + received;
     return {
         artists: data.artists.map(artist),
         nextOffset: next < data.count && received > 0 ? next : null,
+        incomplete: lostItems(data.artists),
     };
 }
 
@@ -1220,6 +1232,7 @@ export async function browseDiscography(
         nextOffset:
             next < data['release-group-count'] && received > 0 ? next : null,
         total: data['release-group-count'],
+        incomplete: lostItems(groups),
     };
 }
 
@@ -1280,5 +1293,6 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
     return {
         albums,
         nextOffset: received > 0 && next < data.count ? next : null,
+        incomplete: lostItems(groups),
     };
 }
