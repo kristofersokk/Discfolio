@@ -2,7 +2,7 @@
 
 **Type:** implementation
 
-**What to build:** Artist page Album cards leave out the Artist's name, "Discography complete." shows only while loading or partial, the "..." menu sits next to the name, and the Search form is as wide as its results.
+**What to build:** Artist page Album cards leave out the Artist's name, "Discography complete." shows only while loading or partial, the "..." menu stays where it is, and the Search form is as wide as its results.
 
 **Blocked by:** 01, 02
 

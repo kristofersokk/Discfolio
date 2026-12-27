@@ -23,7 +23,7 @@ One shared back link, one filter-field molecule, the same card details and chips
 9. As the user, I want long titles clamped to two lines with the full title in a tooltip, so that cards stay even without losing the title.
 10. As the user, I want Album cards on an Artist page to leave out that Artist's name, so that the page does not repeat it.
 11. As the user, I want "Discography complete." to appear only while the discography is loading or partial, so that the page is not cluttered with a permanent status.
-12. As the user, I want the Artist page's "..." menu next to the name, so that it reads as the Artist's actions.
+12. As the user, I want the Artist page's "..." menu to stay at the right of the name's line, where it is on other pages.
 13. As the user, I want the Search form as wide as its results, so that the page lines up.
 14. As a phone user, I want Release group panels inset like the rest of the page, so that the layout is even.
 15. As a phone user, I want group headers to wrap the same way, so that the Edition groups look alike.
@@ -39,6 +39,14 @@ One shared back link, one filter-field molecule, the same card details and chips
 - Cards in a row share one height; titles clamp to two lines with the full title as a tooltip.
 - On phones, Release group panels use the page inset, group headers wrap the same way, and the format tabs scroll sideways with an edge fade.
 - Components a ticket touches move into the atomic folders per the conventions' sharing rule.
+
+The user chose these designs from sheets on 2026-12-27:
+
+- 02: The label says what the field filters ("Filter Library", "Filter Wishlist", "Filter discography", "Filter Releases"); the sort label is "Sort by" on every page.
+- 03: The Artist follows the title directly and the Edition line is pinned to the bottom of the card. A card of unknown format says "Unknown format". The Wishlist has no Unknown chip, because a wish has chosen formats or any format. Artist names on Search cards follow the same link style.
+- 04: The "..." menu on the Artist page stays where it is. An Album by several Artists keeps its whole credit line there. The Search button sits beside the field where there is room.
+- 05: The format tabs fade out with a chevron, and the Release count sits at the right of the Edition name's line.
+- 06: Search and sort sit side by side under the format pills where there is room, and below each other on phones.
 
 ## Testing Decisions
 
