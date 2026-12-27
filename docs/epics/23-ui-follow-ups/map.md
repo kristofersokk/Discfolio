@@ -7,6 +7,7 @@
 - [04](./issues/04-decide-on-the-duplicate-phone-release-actions.md): On phones a Release row has no Library and Wishlist buttons; its ⋯ menu keeps the actions and shows the Spinner while one is saved
 - [02](./issues/02-keep-the-release-actions-menu-beside-long-titles.md): On phones the title takes the room of the row buttons and the ⋯ menu stays at the top right, level with its first line
 - [03](./issues/03-show-which-releases-the-collector-moved.md): A Release the collector moved shows an arrow and "Moved here by you" on its own line under the date
+- [05](./issues/05-give-button-a-wrapping-option.md): A `wrap` option on Button: centred, tight balanced lines and more padding once the label wraps; one line looks like any Button.
 
 ## Issue order
 
@@ -16,5 +17,5 @@
 | [02: Keep the Release actions menu beside long titles](./issues/02-keep-the-release-actions-menu-beside-long-titles.md) | None       | resolved        |
 | [03: Show which Releases the collector moved](./issues/03-show-which-releases-the-collector-moved.md)                   | None       | resolved        |
 | [04: Decide on the duplicate phone Release actions](./issues/04-decide-on-the-duplicate-phone-release-actions.md)       | None       | resolved        |
-| [05: Give Button a wrapping option](./issues/05-give-button-a-wrapping-option.md)                                       | None       | claimed         |
+| [05: Give Button a wrapping option](./issues/05-give-button-a-wrapping-option.md)                                       | None       | resolved        |
 | [06: Keep the focus after undoing a move](./issues/06-keep-the-focus-after-undoing-a-move.md)                           | None       | needs-triage    |
