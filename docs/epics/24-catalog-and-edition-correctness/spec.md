@@ -1,6 +1,6 @@
 # 24: Catalog and Edition correctness
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

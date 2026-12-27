@@ -62,7 +62,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved        |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | claimed         |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
-| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | claimed         |
+| [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | resolved        |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
@@ -70,14 +70,23 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                                        | Status       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| [20/05: Retry on the Artist page loses the keyboard focus](20-search-and-refresh-controls/issues/05-discography-retry-loses-focus.md)                        | needs-triage |
-| [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)                           | needs-triage |
-| [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md)                | needs-triage |
-| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                               | needs-triage |
-| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                                     | needs-triage |
-| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                                    | needs-triage |
-| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md)                     | needs-triage |
-| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                                               | needs-triage |
-| [36/12: Keep a ticket worktree that has no commits yet](36-retro-findings-ci-results-and-ticket-landing/issues/12-keep-a-ticket-worktree-without-commits.md) | needs-triage |
+| Issue                                                                                                                                                               | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [20/05: Retry on the Artist page loses the keyboard focus](20-search-and-refresh-controls/issues/05-discography-retry-loses-focus.md)                               | needs-triage |
+| [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)                                  | needs-triage |
+| [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md)                       | needs-triage |
+| [24/12: Drop the Release scope of classifications](24-catalog-and-edition-correctness/issues/12-drop-the-release-scope-of-classifications.md)                       | needs-triage |
+| [24/13: Retry busy MusicBrainz answers longer](24-catalog-and-edition-correctness/issues/13-retry-busy-musicbrainz-answers-longer.md)                               | needs-triage |
+| [24/14: Treat dropped credits and label fields as incomplete](24-catalog-and-edition-correctness/issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | needs-triage |
+| [24/15: Keep a save from failing on a locked database](24-catalog-and-edition-correctness/issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | needs-triage |
+| [24/16: Notice Releases that an Album no longer has](24-catalog-and-edition-correctness/issues/16-notice-releases-that-an-album-no-longer-has.md)                   | needs-triage |
+| [24/18: Show a Copy whose Release moved to another Album](24-catalog-and-edition-correctness/issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | needs-triage |
+| [24/19: Refuse a save from an out-of-date Edition dialog](24-catalog-and-edition-correctness/issues/19-refuse-a-save-from-an-out-of-date-edition-dialog.md)         | needs-triage |
+| [24/20: Treat an incomplete discovery as fresh for a while](24-catalog-and-edition-correctness/issues/20-treat-an-incomplete-discovery-as-fresh-for-a-while.md)     | needs-triage |
+| [24/21: Say when search or a discography lost an item](24-catalog-and-edition-correctness/issues/21-say-when-search-or-a-discography-lost-an-item.md)               | needs-triage |
+| [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                                      | needs-triage |
+| [27/04: Decide on the PDM-owner licence name](27-artist-image-sources/issues/04-decide-on-the-pdm-owner-licence-name.md)                                            | needs-triage |
+| [32/03: Check image bytes before storing them](32-image-caching-follow-ups/issues/03-check-image-bytes-before-storing.md)                                           | needs-triage |
+| [32/04: Keep focus when Retry removes its own button](32-image-caching-follow-ups/issues/04-keep-focus-when-retry-removes-its-button.md)                            | needs-triage |
+| [32/05: Finish a failed image request](32-image-caching-follow-ups/issues/05-finish-a-failed-image-request.md)                                                      | needs-triage |
+| [36/12: Keep a ticket worktree that has no commits yet](36-retro-findings-ci-results-and-ticket-landing/issues/12-keep-a-ticket-worktree-without-commits.md)        | needs-triage |
