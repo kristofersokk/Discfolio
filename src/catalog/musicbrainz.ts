@@ -54,12 +54,14 @@ const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
 const REQUEST_INTERVAL = 1000;
-const MAX_RETRIES = 2;
+// The waits after busy answers, so a request is tried once more than these.
+const RETRY_DELAYS = [1_000, 1_500, 2_250, 3_400];
 const MAX_RETRY_DELAY = 30_000;
-// Covers waiting for a turn, both retries of a busy answer and the answer. The
-// largest Release browse pages took about 0.6 seconds, so the whole takes under
-// 5 seconds.
-const REFRESH_REQUEST_BUDGET = 8_000;
+// Covers all five tries: a second for the request's turn, 8.15 seconds of
+// RETRY_DELAYS and five answers. The largest Release browse pages took about
+// 0.6 seconds, so the whole takes about 12.3 seconds. A longer Retry-After can
+// end the request before its last try.
+const REFRESH_REQUEST_BUDGET = 14_000;
 
 export type Album = {
     id: string;
@@ -201,7 +203,7 @@ function sleep(milliseconds: number): Promise<void> {
 
 function retryDelay(response: Response, attempt: number): number {
     const header = response.headers.get('retry-after');
-    let delay = 1000 * 2 ** attempt;
+    let delay = RETRY_DELAYS[attempt] ?? REQUEST_INTERVAL;
     if (header) {
         const seconds = Number(header);
         const date = Date.parse(header);
@@ -270,7 +272,8 @@ async function request(
                     queue.nextRequestAt,
                     Date.now() + delay,
                 );
-                if (attempt < MAX_RETRIES && delay <= MAX_RETRY_DELAY) continue;
+                if (attempt < RETRY_DELAYS.length && delay <= MAX_RETRY_DELAY)
+                    continue;
                 throw new CatalogError(
                     'MusicBrainz is busy or rate-limiting requests. Please retry.',
                     503,

@@ -213,7 +213,7 @@ test('wishlist artwork loads when the artwork service responds slowly', async ()
     }
 });
 
-test('saved album artwork is available after the artwork service goes offline', async () => {
+test('saved album artwork is available after the artwork service goes offline', async (t) => {
     const directory = mkdtempSync(join(tmpdir(), 'discfolio-artwork-'));
     const database = join(directory, 'discfolio.sqlite');
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
@@ -228,7 +228,6 @@ test('saved album artwork is available after the artwork service goes offline', 
     let releaseArtwork = editionPixel;
     let failReleasePage = false;
     let withoutTracks = false;
-    let stallMetadata = false;
     let albumRequests = 0;
     let artworkRequests = 0;
     const server = createServer((request, response) => {
@@ -297,14 +296,6 @@ test('saved album artwork is available after the artwork service goes offline', 
             );
         } else {
             albumRequests += 1;
-            if (stallMetadata) {
-                const timer = setTimeout(
-                    () => response.writeHead(500).end(),
-                    20_000,
-                );
-                request.on('close', () => clearTimeout(timer));
-                return;
-            }
             response.setHeader('Content-Type', 'application/json');
             response.end(
                 JSON.stringify({
@@ -501,11 +492,29 @@ test('saved album artwork is available after the artwork service goes offline', 
         assert.equal(blankRelease.incomplete, true);
         assert.equal(blankRelease.releases[0]?.title, 'Kid A');
         blankReleaseTitle = false;
-        stallMetadata = true;
-        const stalledAt = Date.now();
-        await assert.rejects(refreshSavedAlbum(id));
-        assert.ok(Date.now() - stalledAt < 12_000);
-        stallMetadata = false;
+        // A refresh ends although MusicBrainz never answers. The clock is fake,
+        // so that the test does not wait for the time limit.
+        const stalled = Promise.withResolvers<Response>();
+        t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+        const stalledFetch = t.mock.method(
+            globalThis,
+            'fetch',
+            () => stalled.promise,
+        );
+        const stalledRefresh = assert.rejects(
+            refreshSavedAlbum(id),
+            /timed out/u,
+        );
+        while (stalledFetch.mock.callCount() === 0) {
+            t.mock.timers.tick(10);
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+        t.mock.timers.tick(14_000);
+        await stalledRefresh;
+        t.mock.timers.reset();
+        stalledFetch.mock.restore();
+        // The next request waits for this one to end.
+        stalled.resolve(new Response('{}', { status: 500 }));
         const clearRefreshArtwork = new DatabaseSync(database);
         clearRefreshArtwork
             .prepare('delete from cached_artwork where source = ?')
