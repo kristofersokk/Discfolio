@@ -25,7 +25,7 @@ import {
     FormatSelectorPanel,
     formatFilterOptions,
     type FormatFilter,
-} from '@/app/format-selector';
+} from '@/components/molecules/format-selector';
 import { Button } from '@/components/atoms/button';
 import { Skeleton } from '@/components/atoms/skeleton';
 import {

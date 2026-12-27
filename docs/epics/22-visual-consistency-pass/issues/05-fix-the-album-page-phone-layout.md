@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Screenshots at 390 wide are attached to the Answer.
 - [ ] A browser test checks the group panels stay within the page inset.

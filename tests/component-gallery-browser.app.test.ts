@@ -113,6 +113,20 @@ test(
                     },
                 );
 
+            const formatSelector = page.getByRole('region', {
+                name: 'Format selector',
+            });
+            for (const name of ['Segmented', 'Pills'])
+                assert.equal(
+                    await formatSelector
+                        .getByRole('region', { name, exact: true })
+                        .getByRole('tablist', { name: 'Formats' })
+                        .getByRole('tab')
+                        .count(),
+                    6,
+                    name,
+                );
+
             const button = page.getByRole('region', { name: 'Button' });
             for (const name of [
                 'Variants',

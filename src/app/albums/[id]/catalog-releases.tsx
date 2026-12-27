@@ -19,7 +19,7 @@ import {
     FormatSelectorPanel,
     formatFilterOptions,
     type FormatFilter,
-} from '@/app/format-selector';
+} from '@/components/molecules/format-selector';
 import { ReleaseGroupSection } from './release-group';
 import { ReleaseRow } from './release-row';
 import { MoveReleaseDialog } from './edition-corrections';

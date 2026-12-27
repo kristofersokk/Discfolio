@@ -859,6 +859,11 @@ h2 {
     max-width: 100%;
     min-width: 0;
 }
+.segmented-tabs-frame {
+    max-width: 100%;
+    position: relative;
+    width: max-content;
+}
 .segmented-tabs-list {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -870,8 +875,12 @@ h2 {
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     padding: 0.2rem;
+    /* The tabs measure their offset from it to scroll into view. */
+    position: relative;
     scrollbar-width: thin;
-    width: max-content;
+}
+.segmented-tabs-scroll {
+    display: none;
 }
 .segmented-tabs-tab {
     background: transparent;
@@ -891,6 +900,81 @@ h2 {
 }
 .segmented-tabs-tab:focus-visible {
     outline-offset: -2px;
+}
+/* On phones the track fades out, with a chevron, on each side that has more
+   tabs, instead of showing a scrollbar. */
+@media (max-width: 30rem) {
+    .segmented-tabs-frame {
+        --segmented-tabs-fade: 3.5rem;
+    }
+    .segmented-tabs-list {
+        /* Keeps a focused or chosen tab clear of the fades. */
+        scroll-padding-inline: var(--segmented-tabs-fade);
+        scrollbar-width: none;
+    }
+    .segmented-tabs-scroll {
+        align-items: center;
+        background: none;
+        border: 0;
+        color: var(--color-foreground);
+        cursor: pointer;
+        display: flex;
+        inset-block: 1px;
+        justify-content: center;
+        opacity: 0;
+        padding: 0;
+        position: absolute;
+        visibility: hidden;
+        width: 1.75rem;
+    }
+    .segmented-tabs-scroll[data-shown='true'] {
+        opacity: 1;
+        visibility: visible;
+    }
+    .segmented-tabs-scroll[data-side='before'] {
+        left: 1px;
+    }
+    .segmented-tabs-scroll[data-side='after'] {
+        right: 1px;
+    }
+    /* The fade is wider than the chevron and lets a press through to its tab. */
+    .segmented-tabs-scroll::before {
+        content: '';
+        inset-block: 0;
+        pointer-events: none;
+        position: absolute;
+        width: var(--segmented-tabs-fade);
+    }
+    .segmented-tabs-scroll[data-side='before']::before {
+        background: linear-gradient(
+            to left,
+            transparent,
+            var(--color-surface) 65%
+        );
+        border-radius: 0.6rem 0 0 0.6rem;
+        left: 0;
+    }
+    .segmented-tabs-scroll[data-side='after']::before {
+        background: linear-gradient(
+            to right,
+            transparent,
+            var(--color-surface) 65%
+        );
+        border-radius: 0 0.6rem 0.6rem 0;
+        right: 0;
+    }
+    .segmented-tabs-scroll svg {
+        height: 1.1rem;
+        position: relative;
+        width: 1.1rem;
+    }
+}
+@media (max-width: 30rem) and (prefers-reduced-motion: no-preference) {
+    .segmented-tabs-scroll {
+        transition:
+            opacity 150ms ease,
+            visibility 150ms;
+    }
 }
 .segmented-tabs-panel {
     min-width: 0;
@@ -959,6 +1043,10 @@ h2 {
     flex-wrap: wrap;
     font-size: 0.875rem;
     gap: 0.25rem 0.6rem;
+}
+/* Only the phone layout places the track count and Formats as one block. */
+.release-group-facts {
+    display: contents;
 }
 .release-group-formats {
     display: flex;
@@ -1080,22 +1168,45 @@ h2 {
     :root {
         --phone-layout: 1;
     }
-    /* The Edition panels run to the screen edges on phones. */
-    .release-group,
+    /* The Edition name with the Release count at its right, and the track
+       count and Formats below. */
     .release-group-header {
-        border-radius: 0;
+        column-gap: 0.75rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
     }
-    .release-group {
-        margin-inline: -1rem;
+    .release-group-details {
+        display: contents;
     }
     .release-group-heading {
         font-size: 1.15rem;
     }
-    .release-group-count {
-        margin-left: 0;
+    /* The chevron and the count are level with the first line of a name that
+       wraps. */
+    .release-group-toggle {
+        align-items: start;
     }
-    /* Lines the details up with the Edition name after the chevron. */
-    .release-group-details {
+    .release-group-chevron {
+        margin-top: calc((1.15rem * 1.5 - 1rem) / 2);
+    }
+    .release-group-count {
+        align-self: start;
+        font-size: 0.875rem;
+        grid-column: 2;
+        grid-row: 1;
+        /* The line and border heights of the heading's button. */
+        line-height: calc(1.15rem * 1.5);
+        padding-top: 1px;
+        white-space: nowrap;
+    }
+    /* Set in below the Edition name. */
+    .release-group-facts {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        font-size: 0.875rem;
+        gap: 0.25rem 0.6rem;
+        grid-column: 1 / -1;
         padding-left: 2rem;
     }
     /* A big cover with the title, badge and metadata beside it; the chips
@@ -1274,10 +1385,9 @@ h2 {
     font-size: 0.9rem;
     font-weight: 600;
 }
-/* The Releases list's segmented selector, trimmed to the block's width. */
-.release-picker .segmented-tabs-list {
+/* The Releases list's segmented selector. */
+.release-picker .segmented-tabs-frame {
     margin-block: 0.75rem;
-    max-width: 100%;
 }
 .release-picker-panel {
     display: grid;
@@ -1613,6 +1723,18 @@ h2 {
     height: 1rem;
     margin-left: auto;
     width: min(8rem, 30%);
+}
+@media (max-width: 30rem) {
+    /* As tall as a header with its details below the name, and the Release
+       count on the name's line. */
+    .release-group-skeleton-name {
+        margin-block: 0.25rem 1.95rem;
+    }
+    .release-group-skeleton-details {
+        align-self: start;
+        margin-top: 0.4rem;
+        width: 4.5rem;
+    }
 }
 .release-row-skeleton-cover {
     aspect-ratio: 1;

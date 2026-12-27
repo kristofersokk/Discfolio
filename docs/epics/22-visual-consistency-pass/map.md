@@ -11,11 +11,12 @@
 
 ## Issue order
 
-| Ticket                                                                                          | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Use one back link](./issues/01-use-one-back-link.md)                                       | None       | resolved        |
-| [02: Use one filter field](./issues/02-use-one-filter-field.md)                                 | None       | resolved        |
-| [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)           | None       | resolved        |
-| [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md)         | 01, 02     | resolved        |
-| [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)           | 02         | ready-for-agent |
-| [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md) | 02         | ready-for-agent |
+| Ticket                                                                                                                          | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Use one back link](./issues/01-use-one-back-link.md)                                                                       | None       | resolved        |
+| [02: Use one filter field](./issues/02-use-one-filter-field.md)                                                                 | None       | resolved        |
+| [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)                                           | None       | resolved        |
+| [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md)                                         | 01, 02     | resolved        |
+| [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)                                           | 02         | claimed         |
+| [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md)                                 | 02         | ready-for-agent |
+| [07: Show more tabs in the Release picker on wide screens](./issues/07-show-more-tabs-in-the-release-picker-on-wide-screens.md) | 05         | needs-triage    |

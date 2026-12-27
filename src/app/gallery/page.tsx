@@ -14,6 +14,7 @@ import {
 } from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
 import { FilterRowExample } from './filter-row-example';
+import { FormatSelectorExample } from './format-selector-example';
 
 const variants = [
     'primary',
@@ -215,6 +216,15 @@ export default function GalleryPage() {
                 </Group>
                 <Group scope='filter-field' title='Filled'>
                     <FilterRowExample initialValue='Thriller' />
+                </Group>
+            </Component>
+
+            <Component title='Format selector'>
+                <Group scope='format-selector' title='Segmented'>
+                    <FormatSelectorExample look='segmented' />
+                </Group>
+                <Group scope='format-selector' title='Pills'>
+                    <FormatSelectorExample look='pills' />
                 </Group>
             </Component>
 

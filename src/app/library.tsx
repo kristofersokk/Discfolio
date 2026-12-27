@@ -19,7 +19,7 @@ import {
     FormatSelector,
     FormatSelectorPanel,
     formatFilterOptions,
-} from './format-selector';
+} from '@/components/molecules/format-selector';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
