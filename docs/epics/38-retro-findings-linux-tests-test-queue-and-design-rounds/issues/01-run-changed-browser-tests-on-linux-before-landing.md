@@ -1,0 +1,13 @@
+# 01: Run changed browser tests on Linux before landing
+
+**Type:** implementation
+
+**What to build:** `npm run test:linux -- --changed` runs the browser tests that an epic changed, and landing an epic that changes what the user sees includes it. The failure this prevents is [CI's run for 4bbae4d](https://github.com/kristofersokk/Discfolio/actions/runs/52053395999), fixed in b0130ac. See the [spec](../spec.md).
+
+**Blocked by:** None
+
+**Status:** ready-for-agent
+
+- [ ] The Answer records whether `test:linux` catches the flaw of epic 22: `tests/release-picker-tabs-browser.app.test.ts` as of 4bbae4d, run on the code of 4bbae4d. If it passes there, the run gets the fonts that CI has, from its cache folder and without installing anything system-wide, until it fails as in CI.
+- [ ] `--changed` runs every `*-browser.app.test.ts` that is new or differs from the merge base with `main`, committed or not. With none, it says so and succeeds.
+- [ ] [Landing an epic](../../../conventions/coordinator.md#landing-an-epic) asks for this run, after the full check, for an epic that changes what the user sees. [Development](../../../development.md#tests-on-linux-from-windows) describes the option.
