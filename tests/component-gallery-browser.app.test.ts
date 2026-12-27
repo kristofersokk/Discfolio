@@ -73,6 +73,8 @@ async function assertWrapping(group: Locator) {
         assert.equal(normal.height, height, size);
         assert.equal(wrapping.height, height, size);
         assert.equal(wrapping.width, normal.width, size);
+        // The same line box, so the text sits where a normal button has it.
+        assert.equal(wrapping.lineHeight, normal.lineHeight, size);
 
         const long = group.getByRole('button', {
             name: new RegExp(`^Load more ${size} Albums by`, 'u'),

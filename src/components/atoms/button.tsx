@@ -53,7 +53,7 @@ const buttonVariants = cva(
             // Long text breaks into centred, balanced, tight lines. The size
             // is then a least height, so one line looks like any button.
             wrap: {
-                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center leading-tight',
+                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center data-wrapped:leading-tight',
             },
         },
         // `data-wrapped` is set while the label takes more than one line. Its
@@ -62,17 +62,17 @@ const buttonVariants = cva(
             {
                 wrap: true,
                 size: 'sm',
-                className: 'min-h-8 data-wrapped:py-[0.45rem]',
+                className: 'min-h-8 py-1 data-wrapped:py-[0.45rem]',
             },
             {
                 wrap: true,
                 size: 'md',
-                className: 'min-h-9 data-wrapped:py-[0.6rem]',
+                className: 'min-h-9 py-1 data-wrapped:py-[0.6rem]',
             },
             {
                 wrap: true,
                 size: 'lg',
-                className: 'min-h-11 data-wrapped:py-[0.75rem]',
+                className: 'min-h-11 py-1 data-wrapped:py-[0.75rem]',
             },
         ],
         defaultVariants: {
