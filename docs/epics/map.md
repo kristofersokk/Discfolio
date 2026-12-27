@@ -61,7 +61,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | resolved |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | resolved |
-| [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | claimed  |
+| [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | resolved |
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                              | 27         | resolved |
 | [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                  | 24         | resolved |
 
@@ -77,6 +77,8 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)                                           | needs-triage |
 | [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md)                                | needs-triage |
 | [22/10: Fit the Album page's top panel at tablet width and with large text](22-visual-consistency-pass/issues/10-fit-the-album-panel-at-tablet-width-and-with-large-text.md) | needs-triage |
+| [23/06: Keep the focus after undoing a move](23-ui-follow-ups/issues/06-keep-the-focus-after-undoing-a-move.md)                                                              | needs-triage |
+| [23/07: Fit the retry in small failed covers](23-ui-follow-ups/issues/07-fit-the-retry-in-small-failed-covers.md)                                                            | needs-triage |
 | [24/12: Drop the Release scope of classifications](24-catalog-and-edition-correctness/issues/12-drop-the-release-scope-of-classifications.md)                                | needs-triage |
 | [24/13: Retry busy MusicBrainz answers longer](24-catalog-and-edition-correctness/issues/13-retry-busy-musicbrainz-answers-longer.md)                                        | needs-triage |
 | [24/14: Treat dropped credits and label fields as incomplete](24-catalog-and-edition-correctness/issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md)          | needs-triage |

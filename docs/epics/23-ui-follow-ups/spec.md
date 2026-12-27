@@ -1,6 +1,6 @@
 # 23: UI follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
