@@ -1,6 +1,6 @@
 # 36: Retro findings: CI results, ticket landing and commit subjects
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
@@ -53,7 +53,7 @@ The retro of the session that ran epics 35, 33 and 26 on 2026-12-26 read the tra
 - 03: `npm run ticket:land -- <worktree> [--next <name> <branch>]` fast-forwards the integration branch to the ticket's branch, runs `worktree:clean`, and with `--next` creates the next worktree and branch from the integration branch. Where a fast-forward is not possible, it changes nothing and says to merge the integration branch into the ticket's branch first, which implementers do anyway.
 - 04: In GitHub Actions the check runner also prints an `::error` annotation for each failing test or check, up to the 10 that GitHub keeps for a step. `npm run ci:status` reads the public GitHub API without credentials, finds the run of the current commit of `origin/main`, waits for it, and prints its result, link and annotations. [Landing an epic](../../conventions/coordinator.md#landing-an-epic) says to run it after the user has pushed.
 - 05: `npm run test:linux -- <test files>` copies the tracked and new files of the worktree into a folder of its own in WSL, without `.env` files, uses the Node.js version of `.nvmrc` from a cache there, runs the test files and removes the copy. It installs nothing system-wide and does not depend on the login shell, which is fish on the user's machine. Without WSL it says so and fails.
-- 06: The hook requires `NN: ` or `NN/MM: ` with the number of an epic whose folder the commit changes. Commits that change no epic folder and merge commits are not checked. Triage and new epics can change several epics in one commit, so one of the numbers is enough. The coordinator conventions say that each epic is claimed in a commit of its own.
+- 06: The hook requires `NN: ` or `NN/MM: ` with the number of an epic whose folder the commit changes. By the user's decision on 2026-12-27 it also accepts a list of epics and ranges, such as `28, 30: ` or `21-22, 24: `, when one of them is such an epic. Commits that change no epic folder and merge commits are not checked. Triage and new epics can change several epics in one commit, so one of the numbers is enough. The coordinator conventions say that each epic is claimed in a commit of its own.
 - 07: Step 3 of [Building a ticket](../../conventions/implementer.md#building-a-ticket) keeps its condition that every new or changed behavior has a test seen failing, and names the skill as help that is optional. Step 9 asks a review fix's report for the tests seen failing.
 - 08: The record is created with the `wx` flag before the cleanup of old folders, and an existing record counts as another demo unless it is stale.
 - 09: `setStatus` uses the script's `formatMap`. The cycle check follows the blockers in the epic map before anything is written.

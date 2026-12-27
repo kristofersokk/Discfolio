@@ -8,8 +8,12 @@ This ticket also does the work of [35/08](../../35-retro-findings-test-first-ci-
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Step 3 keeps "Build test-first" and its condition that every new or changed behavior has a test seen failing for the expected reason.
-- [ ] The skill is named as optional help, in at most one clause.
-- [ ] Step 9 asks the report of a review fix to name the tests seen failing in step 3 and their failure, with the exemptions of step 7.
+- [x] Step 3 keeps "Build test-first" and its condition that every new or changed behavior has a test seen failing for the expected reason.
+- [x] The skill is named as optional help, in at most one clause.
+- [x] Step 9 asks the report of a review fix to name the tests seen failing in step 3 and their failure, with the exemptions of step 7.
+
+## Answer
+
+Step 3 of `implementer.md` keeps "Build test-first" and its condition, and says the `mattpocock-skills:tdd` skill can help. Step 9 asks a review fix's report for the tests seen failing in step 3 and their failure, with the exemptions of step 7. No other doc outside `docs/epics/` mentioned the skill or test-first work.

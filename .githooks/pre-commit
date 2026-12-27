@@ -14,4 +14,8 @@ if [ ! -f node_modules/.package-lock.json ]; then
     exit 1
 fi
 
+# After a merge that changes a dependency, the checks would run against the old
+# packages.
+node scripts/installed-packages.mjs || exit 1
+
 exec npm run --silent check:quick

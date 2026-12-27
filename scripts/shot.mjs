@@ -7,12 +7,8 @@ import {
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import {
-    pidAlive,
-    readRecord,
-    recordName,
-    runningDemo,
-} from './demo-record.mjs';
+import { readRecord, recordName, runningDemo } from './demo-record.mjs';
+import { pidAlive } from './processes.mjs';
 import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]

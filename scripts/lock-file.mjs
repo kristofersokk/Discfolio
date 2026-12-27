@@ -3,7 +3,7 @@
 // process removes only its own lock.
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { pidAlive } from './demo-record.mjs';
+import { pidAlive } from './processes.mjs';
 
 /** @param {unknown} error */
 function errorCode(error) {
