@@ -25,7 +25,7 @@ note does not show:
       longer lists. Noticing it takes a stored mark across pages, so a schema
       change. If a Copy names it, the Releases list is the only place that
       shows which Release is owned, so hiding it there loses that.
-- [ ] Move a Release to the Album that lists it now instead of failing; Copies
+- [x] Move a Release to the Album that lists it now instead of failing; Copies
       and wishes that name it then keep their old Edition with the note.
 
 ## Comments

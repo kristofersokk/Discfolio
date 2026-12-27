@@ -15,6 +15,7 @@
 - [09](./issues/09-keep-a-renamed-edition-while-empty.md): Derivation keeps an unused Edition that has a rename, and no view lists it; its Releases find it again, also after an undone move, and giving its name to another Edition removes it
 - [10](./issues/10-tell-derived-names-apart-from-collector-names.md): A collector's name wins, and a derived name that matches it gets its track count, country or date, or a number; hidden renames do not count until their Edition returns
 - [11](./issues/11-count-tracks-in-edition-names.md): Edition names and `track_count` use the track count most of the Releases show; Editions stored with recording counts are found by either count and keep their renames, Copies and wishes
+- [17](./issues/17-move-a-release-to-the-album-that-lists-it.md): A Release stored under another Album moves to the browsed Album when its own Release Group is that Album; Copies, wishes and the collector's move of it stay in the old Album
 
 ## Issue order
 
@@ -36,5 +37,5 @@
 | [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | needs-triage |
 | [15: Keep a save from failing on a locked database](./issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | 07         | needs-triage |
 | [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | needs-triage |
-| [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | claimed      |
+| [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | resolved     |
 | [18: Show a Copy whose Release moved to another Album](./issues/18-show-a-copy-whose-release-moved-to-another-album.md)         | 17         | needs-triage |
