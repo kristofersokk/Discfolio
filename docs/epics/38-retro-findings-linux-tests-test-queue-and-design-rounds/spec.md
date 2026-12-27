@@ -1,6 +1,6 @@
 # 38: Retro findings: Linux tests, the test queue and design rounds
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
