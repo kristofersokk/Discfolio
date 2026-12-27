@@ -35,3 +35,4 @@
 | [14: Treat dropped credits and label fields as incomplete](./issues/14-treat-dropped-credits-and-label-fields-as-incomplete.md) | 06         | needs-triage    |
 | [15: Keep a save from failing on a locked database](./issues/15-keep-a-save-from-failing-on-a-locked-database.md)               | 07         | needs-triage    |
 | [16: Notice Releases that an Album no longer has](./issues/16-notice-releases-that-an-album-no-longer-has.md)                   | 08         | needs-triage    |
+| [17: Move a Release to the Album that lists it now](./issues/17-move-a-release-to-the-album-that-lists-it.md)                   | 11         | ready-for-agent |

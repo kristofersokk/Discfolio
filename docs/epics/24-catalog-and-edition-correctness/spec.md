@@ -38,6 +38,7 @@ Declare the table checks and the Release discovery relation on the entities, so 
 - 09: A renamed Edition is kept while empty, hidden from the Album page while it has no Releases, Copies or wishes; derivation reuses it when Releases come back (11/09).
 - 10: When a derived name matches a collector's rename or a collector-made Edition's name, the collector's name wins and the derived Edition is told apart by the derived rules (track count, country, date) (11/10).
 - 11: Edition names and `track_count` count tracks from the Releases, matching Release cards, instead of recordings (11/11).
+- 17: A Release that MusicBrainz moved to another saved Album moves to the Album that lists it now; Copies and wishes that name it stay where they are (24/16).
 
 ## Testing Decisions
 
@@ -53,4 +54,4 @@ Declare the table checks and the Release discovery relation on the entities, so 
 
 ## Further Notes
 
-Decided in the follow-up triage grilling on 2026-12-25. Each ticket replaces a follow-up, named in brackets above; the follow-ups were resolved at triage on 2026-12-26. 01 and 02 both change the baseline, 05 may add a migration, and 07 to 11 all change derivation, so those run in order.
+Decided in the follow-up triage grilling on 2026-12-25. Each ticket replaces a follow-up, named in brackets above; the follow-ups were resolved at triage on 2026-12-26. 01 and 02 both change the baseline, 05 may add a migration, and 07 to 11 all change derivation, so those run in order. 17 was added on 2026-12-27 with the user, from a bug found in 08.
