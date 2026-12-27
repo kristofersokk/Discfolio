@@ -11,6 +11,7 @@
 - [05](./issues/05-fix-the-album-page-phone-layout.md): On phones the Edition panels keep the page inset with the Release count on the name's line, and the shared format tabs fade with a chevron on each side that hides more
 - [06](./issues/06-fit-the-browse-controls-at-any-width.md): The browse controls follow the width of their panel: fields side by side below the pills, below each other when narrow, and one row when wide
 - [07](./issues/07-show-more-tabs-in-the-release-picker-on-wide-screens.md): The format tabs fade with a chevron wherever they do not fit, at any window width.
+- [08](./issues/08-show-the-browse-controls-while-the-list-loads.md): While a list loads, a Skeleton of the controls and the result count keeps their space; a cookie remembers whether the Library needs room for the Unknown pill
 
 ## Issue order
 
@@ -23,5 +24,5 @@
 | [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)                                           | 02         | resolved |
 | [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md)                                 | 02         | resolved |
 | [07: Show more tabs in the Release picker on wide screens](./issues/07-show-more-tabs-in-the-release-picker-on-wide-screens.md) | 05         | resolved |
-| [08: Show the browse controls while the list loads](./issues/08-show-the-browse-controls-while-the-list-loads.md)               | 06         | claimed  |
+| [08: Show the browse controls while the list loads](./issues/08-show-the-browse-controls-while-the-list-loads.md)               | 06         | resolved |
 | [09: Line up the control labels and card lines](./issues/09-line-up-the-control-labels-and-card-lines.md)                       | 06         | claimed  |
