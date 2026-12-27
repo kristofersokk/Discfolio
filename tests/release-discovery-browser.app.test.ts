@@ -623,15 +623,10 @@ test(
                 await newestCard.locator('time').getAttribute('datetime'),
                 '2021-06-02',
             );
-            await newestCard
-                .getByText(
-                    'MusicBrainz format: Vinyl, LP, Album, Limited Edition, Gatefold',
-                    { exact: true },
-                )
-                .waitFor();
-            // The disambiguation is a badge under the title. The disc count, disc formats, vinyl counts, tracks, Packaging
-            // (unknown, although the format description names one) and
-            // classifications are chips.
+            // The disambiguation is a badge under the title. The disc count,
+            // disc formats, vinyl counts, tracks, Packaging (unknown, although
+            // the stored format description names one) and classifications are
+            // chips.
             await newestCard
                 .getByText('marigold yellow vinyl', { exact: true })
                 .waitFor();
@@ -657,6 +652,16 @@ test(
                     .count(),
                 7,
                 'every chip has its icon',
+            );
+            // MusicBrainz's own format description is only in the Release's
+            // metadata dialog, checked below.
+            assert.deepEqual(
+                await section
+                    .locator('.release-row')
+                    .filter({ hasText: /MusicBrainz format|Gatefold/u })
+                    .allTextContents(),
+                [],
+                'no Release row shows a MusicBrainz format',
             );
             // Unknown details are muted dashed chips in the same row, and a
             // Release without Packaging has no chip for it.
@@ -776,14 +781,6 @@ test(
             const newestMetadata = page.getByRole('dialog', {
                 name: 'Release metadata',
             });
-            const formatDescriptionRow = newestMetadata
-                .getByRole('row')
-                .filter({
-                    hasText: 'Vinyl, LP, Album, Limited Edition, Gatefold',
-                });
-            await formatDescriptionRow
-                .getByText('MusicBrainz', { exact: true })
-                .waitFor();
             await newestMetadata
                 .getByRole('row')
                 .filter({ hasText: releaseNotes })
@@ -801,6 +798,7 @@ test(
                 .getByRole('row', { name: /^Track count 17 MusicBrainz/u })
                 .waitFor();
             for (const row of [
+                'Original format descriptions Vinyl, LP, Album, Limited Edition, Gatefold MusicBrainz · Displayed',
                 'Disambiguation marigold yellow vinyl MusicBrainz · Displayed',
                 'Barcode 199806983331 MusicBrainz · Displayed',
                 'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',

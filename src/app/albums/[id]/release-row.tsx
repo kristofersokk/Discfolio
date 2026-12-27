@@ -38,13 +38,10 @@ const expectedReleaseFields = [
 ] as const;
 
 const releaseNotesPreviewLength = 220;
-function releaseCardDetails(release: CatalogRelease) {
+function releaseNotes(release: CatalogRelease) {
     const values = release.metadataValues ?? {};
-    const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
-    return {
-        descriptions: release.formatDescriptions,
-        notes: typeof notesValue === 'string' ? notesValue : null,
-    };
+    const value = getDisplayedMetadataEntry(values, 'notes')?.value;
+    return typeof value === 'string' ? value : null;
 }
 
 function ReleaseNotes({ notes }: { notes: string }) {
@@ -91,7 +88,7 @@ export function ReleaseRow({
 }) {
     const collection = useReleaseCollection();
     const phone = usePhoneLayout();
-    const details = releaseCardDetails(release);
+    const notes = releaseNotes(release);
     return (
         <article className='release-row' role='listitem'>
             <ReleaseArtwork
@@ -130,8 +127,9 @@ export function ReleaseRow({
                                             ({ name, appliesTo }) =>
                                                 `${name} (${appliesTo})`,
                                         ),
-                                    formatDescriptions: details.descriptions,
-                                    notes: details.notes,
+                                    formatDescriptions:
+                                        release.formatDescriptions,
+                                    notes,
                                     ...releaseDetailValues(release),
                                 },
                             ),
@@ -154,8 +152,8 @@ export function ReleaseRow({
                                     ({ name, appliesTo }) =>
                                         `${name} (${appliesTo})`,
                                 ),
-                                formatDescriptions: details.descriptions,
-                                notes: details.notes,
+                                formatDescriptions: release.formatDescriptions,
+                                notes,
                                 ...releaseDetailValues(release),
                             },
                             expected: expectedReleaseFields,
@@ -197,12 +195,7 @@ export function ReleaseRow({
                     <p role='alert'>{collection.errors[release.id]}</p>
                 )}
                 {moveError && <p role='alert'>{moveError}</p>}
-                {details.descriptions.map((description, index) => (
-                    <p className='muted' key={`${index}-${description}`}>
-                        MusicBrainz format: {description}
-                    </p>
-                ))}
-                {details.notes && <ReleaseNotes notes={details.notes} />}
+                {notes && <ReleaseNotes notes={notes} />}
             </div>
         </article>
     );

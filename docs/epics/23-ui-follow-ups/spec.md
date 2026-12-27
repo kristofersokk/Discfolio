@@ -30,10 +30,11 @@ Find every remaining nested thin border and remove the pattern place by place th
 
 The user chose these designs from sheets on 2026-12-27:
 
-- 01: Covers lose their frames everywhere. Outlined buttons inside an outlined box become filled ones. The format tabs in the collection dialog get a tinted track without an outline. Cards and panels keep their outline. A missing cover gets a darker background, the page colour, so that it still shows as a square. "On Wishlist" is solid gold with dark text. A filled button is grey: 20% of the text colour over the card colour, 28% on hover; its disabled state may stay faded. The user's rule for buttons, to be added to the UI conventions: a button always has an outline or a background that differs from what surrounds it, unless its variant is meant to have neither, such as a link.
+- 01: Covers lose their frames everywhere. Outlined buttons inside an outlined box become filled ones. The format tabs in the collection dialog get a tinted track without an outline. Cards and panels keep their outline. A missing cover gets a darker background, the page colour, so that it still shows as a square; a loading cover keeps the lighter Skeleton. "On Wishlist" is solid gold with dark text, in Release rows too. A filled button is grey: 20% of the text colour over the card colour, 28% on hover; its disabled state may stay faded, and while pending it has yellow text and a yellow Spinner without a yellow outline. The user's rule for buttons, to be added to the UI conventions: a button always has an outline or a background that differs from what surrounds it, unless its variant is meant to have neither, such as a link.
 - 02 and 04: On phones a Release row has no Library and Wishlist icon buttons. The "..." menu keeps its collection items and stays at the top right, level with the title's first line. Wider screens keep their row buttons.
 - 03: A moved Release shows an arrow and "Moved here by you" on a line of its own under the date.
 - 05: A Button that wraps its text is centred, with tighter lines, more padding and balanced line lengths.
+- Release rows no longer show "MusicBrainz format: ..." lines, for any format and at every width. The value stays stored and in the Release's metadata dialog, as "Original format descriptions". Chosen in the epic's review; screenshots at [1280](./screenshots/23-review/01-release-rows-1280.png) and [390](./screenshots/23-review/01-release-rows-390.png), where both Releases of "GIMME SOME TRUTH." had such lines.
 
 ## Testing Decisions
 
