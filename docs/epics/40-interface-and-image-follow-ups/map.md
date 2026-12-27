@@ -5,12 +5,13 @@
 - The [spec](./spec.md) defines the scope.
 - The tickets are separate, apart from 02, which waits for its design (01) and for 03, as both change the failed cover.
 - 03 and 05 change the same two image components, and 09 and 10 the same module, so do not build either pair at the same time.
+- [01](./issues/01-choose-the-retry-of-small-failed-covers.md): A failed cover of up to 100 px is one button filling the cover, with the error mark above "Retry"; larger covers stay as they are.
 
 ## Issue order
 
 | Ticket                                                                                                                  | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | ready-for-agent |
+| [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                   | None       | resolved        |
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | ready-for-agent |
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | claimed         |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
