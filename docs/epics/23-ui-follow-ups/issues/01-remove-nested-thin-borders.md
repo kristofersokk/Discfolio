@@ -65,7 +65,7 @@ Contrast, measured in the demo:
 
 Yellow text on a pending filled button has 4.86.
 
-The button rule is in [the UI conventions](../../../conventions/ui.md#theme-and-components). `tests/nested-outlines-browser.app.test.ts` looks for nested outlines in the Library, the Wishlist, the Album page, three of its dialogs and a toast.
+The button rule is in [the UI conventions](../../../conventions/ui.md#theme-and-components). `tests/nested-outlines-browser.app.test.ts` looks for nested outlines in the Library, the Wishlist, Search results, the Artist discography, the Album page, three of its dialogs and a toast.
 
 Seen failing first: that test, on 100 `album-art` frames in the Library; `tests/button.test.ts` on the missing `bg-filled`; three tests in `tests/collection-action.test.ts` on `bg-filled`, `text-wishlist-foreground` and the pending gold colour; two in `tests/theme-palette.test.ts` on the new and removed tokens.
 

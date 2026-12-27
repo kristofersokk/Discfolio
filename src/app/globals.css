@@ -1132,7 +1132,6 @@ h2 {
 .release-row > img {
     object-fit: cover;
 }
-.release-artwork-placeholder,
 .release-artwork-error,
 .release-artwork-loading {
     background: var(--color-background);
