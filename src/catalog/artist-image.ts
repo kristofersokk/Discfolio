@@ -38,6 +38,8 @@ const commonsResponse = z.object({
                         }),
                     )
                     .optional(),
+                /** The external links on the file's page. */
+                extlinks: z.array(z.object({ url: z.string() })).optional(),
             }),
         ),
     }),
@@ -106,10 +108,14 @@ function creditLines(html: string): string[] {
         .filter((line) => line !== '');
 }
 
+const PUBLIC_DOMAIN_MARK =
+    /^https?:\/\/creativecommons\.org\/publicdomain\/mark\/1\.0(?:\/(?:deed\.[a-z_-]+)?)?$/u;
+
 /** The licence as the caption shows it, or null when it is not accepted. */
 function acceptedLicense(
     name: string | undefined,
     link: string | undefined,
+    pageLinks: string[],
 ): { license: string; licenseUrl: string | null; needsAuthor: boolean } | null {
     if (!name) return null;
     if (/^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$/u.test(name)) {
@@ -123,6 +129,21 @@ function acceptedLicense(
                   license: name,
                   licenseUrl: `https://creativecommons.org/${path}/`,
                   needsAuthor: true,
+              }
+            : null;
+    }
+    // A copyright holder's Public Domain Mark. Commons gives no licence link
+    // for it, so the link on the file's page counts.
+    if (name === 'PDM-owner') {
+        const marked = link
+            ? PUBLIC_DOMAIN_MARK.test(link)
+            : pageLinks.some((url) => PUBLIC_DOMAIN_MARK.test(url));
+        return marked
+            ? {
+                  license: 'Public domain',
+                  licenseUrl:
+                      'https://creativecommons.org/publicdomain/mark/1.0/',
+                  needsAuthor: false,
               }
             : null;
     }
@@ -343,8 +364,9 @@ async function commonsImage(
             action: 'query',
             format: 'json',
             formatversion: '2',
-            prop: 'imageinfo',
+            prop: 'imageinfo|extlinks',
             iiprop: 'url|mime|extmetadata',
+            ellimit: 'max',
             titles: title,
         },
     );
@@ -360,6 +382,7 @@ async function commonsImage(
     const accepted = acceptedLicense(
         info.extmetadata.LicenseShortName?.value,
         info.extmetadata.LicenseUrl?.value,
+        page.extlinks?.map(({ url }) => url) ?? [],
     );
     if (!accepted) return null;
     const { license, licenseUrl, needsAuthor } = accepted;

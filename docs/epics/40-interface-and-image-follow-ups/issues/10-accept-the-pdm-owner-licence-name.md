@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] It is accepted only with a link to `creativecommons.org/publicdomain/mark/1.0`, as Commons sends it; the Answer records the link of a real file.
 - [ ] Other names that start with "PDM" are still refused.
