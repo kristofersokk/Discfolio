@@ -82,13 +82,20 @@ test(
                 'insert into saved_albums (id, title, artist, credits) values (?, ?, ?, ?)',
                 [id, 'Example Album', 'Artist', '[]'],
             );
-        // Derived Editions, as Release discovery would have stored them.
+        // Derived Editions with a Release each, as Release discovery would
+        // have stored them.
         const standardId = '00000000-0000-4000-8000-0000000000e1';
         await orm.em
             .getConnection()
             .execute(
                 "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition'), ('00000000-0000-4000-8000-0000000000e2', ?, 'unknown', 'Unknown edition')",
                 [standardId, id, id],
+            );
+        await orm.em
+            .getConnection()
+            .execute(
+                "insert into catalog_releases (id, album_id, edition_id, title, formats) values ('00000000-0000-4000-8000-0000000000a1', ?, ?, 'Standard Release', '[]'), ('00000000-0000-4000-8000-0000000000a2', ?, '00000000-0000-4000-8000-0000000000e2', 'Unknown Release', '[]')",
+                [id, standardId, id],
             );
         await orm.em
             .getConnection()
