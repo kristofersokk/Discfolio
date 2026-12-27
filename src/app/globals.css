@@ -1589,6 +1589,15 @@ h2 {
 .skeleton-short {
     width: 45%;
 }
+.format-pill-skeleton {
+    border-radius: 999px;
+    color: transparent;
+    cursor: default;
+    user-select: none;
+}
+.format-pill-skeleton[data-selected='true'] {
+    font-weight: 700;
+}
 .collection-card-skeleton-art {
     aspect-ratio: 1;
     border-radius: 0;

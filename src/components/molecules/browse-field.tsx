@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
+import { Skeleton } from '@/components/atoms/skeleton';
 import { cn } from '@/lib/utils';
 
 const controlClassName =
@@ -106,4 +107,16 @@ function SortField<Value extends string>({
     );
 }
 
-export { FilterField, SortField };
+/** The space of a FilterField or SortField while the list it is for loads. */
+function BrowseFieldSkeleton() {
+    return (
+        <div className='grid min-w-0 content-start gap-1.5' aria-hidden='true'>
+            <span className='flex h-[1lh] items-center'>
+                <Skeleton className='h-[0.9em] w-24 max-w-full' />
+            </span>
+            <Skeleton className='h-11 w-full' />
+        </div>
+    );
+}
+
+export { BrowseFieldSkeleton, FilterField, SortField };

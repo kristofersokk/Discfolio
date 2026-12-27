@@ -23,5 +23,5 @@
 | [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)                                           | 02         | resolved        |
 | [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md)                                 | 02         | resolved        |
 | [07: Show more tabs in the Release picker on wide screens](./issues/07-show-more-tabs-in-the-release-picker-on-wide-screens.md) | 05         | resolved        |
-| [08: Show the browse controls while the list loads](./issues/08-show-the-browse-controls-while-the-list-loads.md)               | 06         | ready-for-agent |
+| [08: Show the browse controls while the list loads](./issues/08-show-the-browse-controls-while-the-list-loads.md)               | 06         | claimed         |
 | [09: Line up the control labels and card lines](./issues/09-line-up-the-control-labels-and-card-lines.md)                       | 06         | ready-for-agent |

@@ -10,12 +10,17 @@ import {
     type SavedAlbum,
     type WishedAlbum,
 } from '@/library/schemas';
-import { FilterField, SortField } from '@/components/molecules/browse-field';
+import {
+    BrowseFieldSkeleton,
+    FilterField,
+    SortField,
+} from '@/components/molecules/browse-field';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Tooltip } from '@/components/atoms/tooltip';
 import { albumHref } from './detail-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {
+    FormatPillsSkeleton,
     FormatSelector,
     FormatSelectorPanel,
     formatFilterOptions,
@@ -24,6 +29,7 @@ import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { rememberUnknownFormat } from './unknown-format-cookie';
 import {
     readLibrary,
     readLibraryResponse,
@@ -50,9 +56,12 @@ const collectionCache = new Map<
 export function Library({
     wishlist = false,
     initialBrowse,
+    expectUnknownFormat = false,
 }: {
     wishlist?: boolean;
     initialBrowse: CollectionBrowseState;
+    /** Leaves room for the Unknown pill while the Library loads. */
+    expectUnknownFormat?: boolean;
 }) {
     const router = useRouter();
     const collectionPath = wishlist ? '/wishlist' : '/';
@@ -87,6 +96,8 @@ export function Library({
                         wishlist ? 'wishlist' : 'library',
                         result,
                     );
+                    if (!wishlist)
+                        rememberUnknownFormat(hasUnknownFormat(result));
                     setAlbums(result);
                 }
             } catch (caught) {
@@ -121,19 +132,21 @@ export function Library({
             </div>
         );
     }
-    if (!albums) return <CollectionGridSkeleton wishlist={wishlist} />;
+    if (!albums)
+        return (
+            <CollectionGridSkeleton
+                wishlist={wishlist}
+                format={browse.format}
+                expectUnknownFormat={expectUnknownFormat}
+            />
+        );
     const updateBrowse = (next: CollectionBrowseState, replace = false) => {
         const href = `${collectionPath}${serializeCollectionBrowseState(next)}`;
         if (replace) router.replace(href, { scroll: false });
         else router.push(href, { scroll: false });
     };
-    const hasUnknown =
-        !wishlist &&
-        albums.some(
-            (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
-        );
     const formatOptions = formatFilterOptions(
-        hasUnknown || browse.format === 'unknown',
+        hasUnknownFormat(albums) || browse.format === 'unknown',
     );
     const matchingEntries = filterAndSortCollectionEntries(
         albums,
@@ -338,6 +351,13 @@ export function Library({
     );
 }
 
+/** Whether an Album has an unknown Format; only Library entries can. */
+function hasUnknownFormat(albums: Array<SavedAlbum | WishedAlbum>): boolean {
+    return albums.some(
+        (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
+    );
+}
+
 /** The Formats of a card's Edition, for the end of its Edition line. */
 function formatNames(entry: SavedAlbum | WishedAlbum): string {
     const names = entry.formats.map((format) => formatLabels[format]);
@@ -382,14 +402,41 @@ function CardTitle({
 }
 
 /**
- * Skeleton cards in the collection grid's layout, shown while the Library or
- * Wishlist loads. The busy region announces the load to screen readers only.
+ * A Skeleton of the controls, the result count and the cards, shown while the
+ * Library or Wishlist loads, so that nothing moves when the list arrives. The busy region announces the load to screen readers only.
  */
-function CollectionGridSkeleton({ wishlist }: { wishlist: boolean }) {
+function CollectionGridSkeleton({
+    wishlist,
+    format,
+    expectUnknownFormat,
+}: {
+    wishlist: boolean;
+    format: CollectionBrowseState['format'];
+    expectUnknownFormat: boolean;
+}) {
     return (
         <div className='collection-grid-skeleton' aria-busy='true'>
             <p className='sr-only' role='status'>
                 Loading {wishlist ? 'Wishlist' : 'Library'}...
+            </p>
+            <div className='collection-browse'>
+                <div className='collection-browse-controls'>
+                    <FormatPillsSkeleton
+                        options={formatFilterOptions(
+                            expectUnknownFormat || format === 'unknown',
+                        )}
+                        value={format}
+                    />
+                    <div className='collection-browse-fields'>
+                        <BrowseFieldSkeleton />
+                        <BrowseFieldSkeleton />
+                    </div>
+                </div>
+            </div>
+            <p className='collection-result-count' aria-hidden='true'>
+                <span className='flex h-[1lh] items-center'>
+                    <Skeleton className='h-[0.9em] w-52' />
+                </span>
             </p>
             <ul className='results collection-grid' aria-hidden='true'>
                 {Array.from({ length: 12 }, (_, index) => (

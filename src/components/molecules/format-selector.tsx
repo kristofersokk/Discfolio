@@ -7,6 +7,7 @@ import {
     ownedFormats,
     type OwnedFormat,
 } from '@/library/schemas';
+import { Skeleton } from '@/components/atoms/skeleton';
 import { cn } from '@/lib/utils';
 
 /** A single-choice Format filter: every Format, one known Format, or Unknown. */
@@ -205,6 +206,37 @@ export function FormatSelector({
         >
             {children(selector)}
         </Tabs.Root>
+    );
+}
+
+/**
+ * The pills look while the list it filters loads. The pills hold their labels
+ * unseen, so they have the real pills' widths and wrap where those do.
+ */
+export function FormatPillsSkeleton({
+    options,
+    value,
+}: {
+    options: readonly FormatFilter[];
+    value: FormatFilter;
+}) {
+    return (
+        <div className='format-pills-group' aria-hidden='true'>
+            <span className='flex h-[1lh] items-center'>
+                <Skeleton className='h-[0.9em] w-14' />
+            </span>
+            <div className='format-pills'>
+                {options.map((option) => (
+                    <Skeleton
+                        key={option}
+                        className='format-pill format-pill-skeleton'
+                        data-selected={option === value}
+                    >
+                        {formatFilterLabel(option)}
+                    </Skeleton>
+                ))}
+            </div>
+        </div>
     );
 }
 

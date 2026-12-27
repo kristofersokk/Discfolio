@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Page } from 'playwright';
+import type { Page, Route } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { fitsWindow } from './support/fits-window.ts';
+import { heldRequests } from './support/held-requests.ts';
 import { readBoxes } from './support/read-boxes.ts';
+import { readUntil } from './support/read-until.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -92,6 +94,75 @@ async function readLayout(page: Page, filterName: string, where: string) {
     return sort.x >= filter.x + filter.width ? 'fields below' : 'stacked';
 }
 
+const loads = [
+    { path: '/', name: 'Library card', unknown: false },
+    { path: '/', name: 'Library card of unknown format', unknown: true },
+    { path: '/wishlist', name: 'Wishlist card', unknown: false },
+];
+
+/** Holds a list back, and compares the first card's box before and after it arrives. */
+async function assertCardStays(
+    page: Page,
+    url: string,
+    unknown: boolean,
+    where: string,
+) {
+    const requests = heldRequests();
+    const album = {
+        id: '10000000-0000-4000-8000-000000000001',
+        title: 'An Album',
+        artist: 'An Artist',
+        year: '2000',
+        credits: [],
+        dateAdded: null,
+        formats: ['cd'],
+    };
+    const handler = async (route: Route) => {
+        await requests.hold();
+        await route.fulfill({
+            json: [
+                route.request().url().endsWith('/api/library')
+                    ? { ...album, hasUnknownFormat: unknown }
+                    : album,
+            ],
+        });
+    };
+    const lists = /\/api\/(library|wishlist)$/u;
+    await page.route(lists, handler);
+    try {
+        await page.goto(url);
+        await requests.held();
+        const placeholder = page
+            .locator('main [aria-busy="true"]')
+            .getByRole('listitem', { includeHidden: true })
+            .first();
+        await placeholder.waitFor();
+        await settle(page);
+        const [loading] = await readBoxes(placeholder);
+        const card = page
+            .getByRole('list', { name: /^(Library|Wishlist) albums$/u })
+            .getByRole('listitem');
+        const loaded = readUntil(
+            async () => {
+                requests.releaseAll();
+                return card.count();
+            },
+            (count) => count === 1,
+        );
+        assert.equal(await loaded, 1, `${where}: the list did not arrive`);
+        const [arrived] = await readBoxes(card);
+        assert.ok(loading && arrived);
+        for (const side of ['x', 'y', 'width'] as const)
+            assert.ok(
+                Math.abs(loading[side] - arrived[side]) < 0.5,
+                `${where}: ${side} goes from ${loading[side]} to ${arrived[side]}`,
+            );
+    } finally {
+        requests.releaseAll();
+        await page.unroute(lists, handler);
+    }
+}
+
 test(
     'the Library and Wishlist controls fit at any width',
     { timeout: 180_000 },
@@ -135,6 +206,34 @@ test(
                         });
                     });
                 }
+
+            for (const { path, name, unknown } of loads)
+                for (const expanded of [true, false])
+                    await t.test(
+                        `the first ${name} stays in place when the list arrives, with the sidebar ${expanded ? 'expanded' : 'collapsed'}`,
+                        async () => {
+                            await page.setViewportSize({
+                                width: 1280,
+                                height: 900,
+                            });
+                            await page.goto(`${base}${path}`);
+                            await setSidebar(page, expanded);
+                            // Room for the Unknown pill comes from the visit
+                            // before, and only 768 px needs it.
+                            for (const width of [390, 768, 1280]) {
+                                await page.setViewportSize({
+                                    width,
+                                    height: 900,
+                                });
+                                await assertCardStays(
+                                    page,
+                                    `${base}${path}`,
+                                    unknown,
+                                    `${name} at ${width}`,
+                                );
+                            }
+                        },
+                    );
 
             await t.test('larger text gets the room it needs', async () => {
                 await page.setViewportSize({ width: 1280, height: 900 });
