@@ -1,6 +1,6 @@
 # 40: Interface and image follow-ups
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
