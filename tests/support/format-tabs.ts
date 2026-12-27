@@ -9,6 +9,40 @@ export function formatTabs(scope: Locator) {
         scope.locator(
             `[data-slot="segmented-tabs-scroll"][data-side="${side}"]`,
         );
+    /** Whether the track can scroll further to this side, chevron or not. */
+    const hidesMore = (side: 'before' | 'after') =>
+        list.evaluate(
+            (track, before) =>
+                (before
+                    ? track.scrollLeft
+                    : track.scrollWidth -
+                      track.clientWidth -
+                      track.scrollLeft) > 1,
+            side === 'before',
+        );
+    /**
+     * Presses a chevron and waits until the smooth scroll it starts has ended.
+     * A press during that scroll may find the chevron already hidden.
+     */
+    const pressChevron = async (side: 'before' | 'after') => {
+        const scroll = await list.evaluateHandle((track) => {
+            const from = track.scrollLeft;
+            return {
+                ended: new Promise<void>((resolve) => {
+                    const onEnd = () => {
+                        // An earlier scroll's end is not this one's.
+                        if (Math.abs(track.scrollLeft - from) <= 1) return;
+                        track.removeEventListener('scrollend', onEnd);
+                        resolve();
+                    };
+                    track.addEventListener('scrollend', onEnd);
+                }),
+            };
+        });
+        await chevron(side).click();
+        await scroll.evaluate(({ ended }) => ended);
+        await scroll.dispose();
+    };
     const shown = async () => ({
         before: await chevron('before').isVisible(),
         after: await chevron('after').isVisible(),
@@ -50,5 +84,5 @@ export function formatTabs(scope: Locator) {
                 })
             );
         });
-    return { list, chevron, expectShown, tab, clear };
+    return { list, hidesMore, pressChevron, expectShown, tab, clear };
 }

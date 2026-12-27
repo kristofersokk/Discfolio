@@ -28,8 +28,14 @@ test(
                 await dialog.locator('.edition-switch').first().click();
                 await dialog.locator('summary').first().click();
                 const picker = dialog.locator('.release-picker').first();
-                const { list, chevron, expectShown, tab, clear } =
-                    formatTabs(picker);
+                const {
+                    list,
+                    hidesMore,
+                    pressChevron,
+                    expectShown,
+                    tab,
+                    clear,
+                } = formatTabs(picker);
                 await tab('Unknown').waitFor();
                 const at = `${width}px`;
                 const assertNoSidewaysScroll = async () =>
@@ -97,16 +103,8 @@ test(
                     expected: { before: boolean; after: boolean },
                 ) => {
                     for (let press = 0; press < 4; press += 1) {
-                        if (!(await chevron(side).isVisible())) break;
-                        const from = await list.evaluate(
-                            (element) => element.scrollLeft,
-                        );
-                        await chevron(side).click();
-                        await readUntil(
-                            () =>
-                                list.evaluate((element) => element.scrollLeft),
-                            (now) => now !== from,
-                        );
+                        if (!(await hidesMore(side))) break;
+                        await pressChevron(side);
                     }
                     await expectShown(expected, `${at}, ${side} chevron`);
                 };

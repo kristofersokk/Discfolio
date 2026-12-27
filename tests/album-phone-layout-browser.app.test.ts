@@ -179,7 +179,7 @@ test(
                 name: 'Releases',
                 exact: true,
             });
-            const { list, chevron, expectShown, tab, clear } =
+            const { list, pressChevron, expectShown, tab, clear } =
                 formatTabs(releases);
             for (const width of [390, 320]) {
                 await page.setViewportSize({ width, height: 800 });
@@ -223,12 +223,12 @@ test(
                 );
 
                 // A mouse user has no scrollbar, so the chevrons scroll too.
-                await chevron('after').click();
+                await pressChevron('after');
                 await expectShown(
                     { before: true, after: false },
                     `${width}px, after the chevron`,
                 );
-                await chevron('before').click();
+                await pressChevron('before');
                 await expectShown(
                     { before: false, after: true },
                     `${width}px, before the chevron`,
