@@ -14,6 +14,7 @@
 - [05](./issues/05-finish-failed-image-requests.md): Both image components cancel the body of every answer they do not use; the Album artwork is left to 13
 - [04](./issues/04-keep-the-focus-after-undoing-a-move.md): "Undo move" gives the focus to the new menu button of the Release through the same `refocusRelease` as the move dialog, once the undo has succeeded
 - [07](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md): A long Release title wraps beside the row buttons and menu, which stay level with its first line; where a row is too narrow for both buttons beside it, they stand above each other
+- [06](./issues/06-fit-the-album-panel-at-any-width.md): The Album panel stands its cover above the text where the panel, not the window, is at most 39.5rem wide; result cards put their details below the cover when enlarged text leaves no room beside it
 
 ## Issue order
 
@@ -24,7 +25,7 @@
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)             | None       | resolved     |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                               | None       | resolved     |
 | [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                             | None       | resolved     |
-| [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                     | None       | claimed      |
+| [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                     | None       | resolved     |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md)     | None       | resolved     |
 | [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)                 | None       | resolved     |
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                       | None       | resolved     |
