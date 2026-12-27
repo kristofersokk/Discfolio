@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Git's log of the branch tells a branch without commits from one that has landed: with only its creation in it, the branch never had a commit. If that does not hold, such as after a rebase or a fast-forward, the Answer says what is used instead.
 - [ ] The refusal names the worktree and branch and says how to discard it.

@@ -83,10 +83,10 @@ unless the user says otherwise.
   creates the next worktree and branch at the new tip; leave out `--next` when
   no ticket follows. The integration branch of `ticket/NN-MM` is the only
   `integration/NN-*`; for another branch name, or when there are several, add
-  `--into <branch>`. It changes nothing when the worktree has uncommitted
-  files or the integration branch has moved on, in which case the ticket's
-  branch merges it first. A failed step stops the rest, and the message says
-  how to finish.
+  `--into <branch>`. It changes nothing when the ticket's branch has no
+  commit of its own yet, when the worktree has uncommitted files or when the
+  integration branch has moved on, in which case the ticket's branch merges it
+  first. A failed step stops the rest, and the message says how to finish.
 - After any other merge, run `npm run worktree:clean -- <name>` for the merged
   worktree (`.claude/worktrees/<name>`), so that none is left once the epic is
   merged. It stops the demo in the worktree's `.scratch/demo.json` record and
@@ -97,13 +97,14 @@ unless the user says otherwise.
   its branch when merged: an ancestor of `main` or of another local
   `integration/*` branch. It stops and removes nothing, says why and fails
   for a worktree whose branch is not merged (or, without a branch, whose
-  commit is not), one with uncommitted or untracked files, and a folder that
-  Git does not list and no earlier run left behind. After an unmerged branch,
-  look at the merge first: it may have stopped on a conflict. `--discard`
-  removes the worktree anyway, with the files Git ignores, and still keeps an
-  unmerged branch. When a
-  hold outlasts the retries, it fails and names what may cause it; stop that
-  and run the command again, which finishes the rest, branch included.
+  commit is not), one whose branch never had a commit of its own, because an
+  agent may have just started in it, one with uncommitted or untracked files,
+  and a folder that Git does not list and no earlier run left behind. After an
+  unmerged branch, look at the merge first: it may have stopped on a conflict.
+  `--discard` removes the worktree anyway, with the files Git ignores, and
+  still keeps an unmerged branch. When a hold outlasts the retries, it fails
+  and names what may cause it; stop that and run the command again, which
+  finishes the rest, branch included.
 
 ## Design rounds
 

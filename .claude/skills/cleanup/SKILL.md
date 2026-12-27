@@ -61,10 +61,12 @@ Run everything from the main folder. With `dry run`, stop after step 2.
 | `.scratch/`: patches, notes, scripts, anything else           | never                                                                                                | after approval, by its literal path                     | unsure    |
 | `discfolio-*` in the system's temp folder                     | see [Temp folders](#temp-folders)                                                                    | see there                                               | in use    |
 
-- **A branch without commits of its own looks merged**, and `worktree:clean`
-  removes it, though another session may have just created it. Check with
-  `git reflog show <branch>`: when its only entry is `branch: Created from`,
-  the branch and its worktree are unsure.
+- **A branch without commits of its own looks merged**, though another session
+  may have just created it. `worktree:clean` refuses its worktree; do not
+  `--discard` it without approval. For a branch without a worktree, check with
+  `git reflog show <branch>`: when no entry made a commit, only
+  `branch: Created from` or a fast-forward, reset or rebase, the branch is
+  unsure.
 - **A `claimed` epic** keeps its `integration/NN-*` and `ticket/NN-*` branches
   and their worktrees in use, merged or not.
 - **For an unmerged branch**, give the user its last commit date and the

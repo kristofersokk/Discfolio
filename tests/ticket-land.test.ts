@@ -202,6 +202,30 @@ test('creates the next worktree and branch at the new tip', async (t) => {
     assert.equal(git(next, 'branch', '--show-current').trim(), 'ticket/36-02');
 });
 
+test('refuses a worktree whose branch has no commits yet, and says how to discard it', async (t) => {
+    const { root, worktrees, folder, land } = setup(t);
+    await land({ next: { name: '36-02', branch: 'ticket/36-02' } });
+    assert.equal(existsSync(folder), false);
+    const next = join(worktrees, '36-02');
+    // An agent that has started, but not committed.
+    writeFileSync(join(next, 'loose.txt'), 'x');
+    const refused = () =>
+        assertRefused(
+            root,
+            () =>
+                land({
+                    name: '36-02',
+                    next: { name: '36-03', branch: 'ticket/36-03' },
+                    listProcesses: () => assert.fail('looked for processes'),
+                }),
+            /36-02.*ticket\/36-02.*no commit.*worktree:clean -- 36-02 --discard/su,
+        );
+    await refused();
+    rmSync(join(next, 'loose.txt'));
+    await refused();
+    assert.ok(existsSync(next));
+});
+
 test('changes nothing when the next worktree cannot be created', async (t) => {
     const { root, worktrees, land } = setup(t);
     mkdirSync(join(worktrees, 'taken'));

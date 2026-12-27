@@ -5,7 +5,8 @@
 // `<name>` on the new branch `<branch>` at the integration branch's new tip.
 // The integration branch of `ticket/NN-MM` is the only `integration/NN-*`;
 // `--into` names it when that is unclear. Everything that can be checked is
-// checked before anything changes, and a step that fails stops the rest. After
+// checked before anything changes, also that the branch has commits, since one
+// without them looks landed although an agent may be at work there. A step that fails stops the rest. After
 // a cleanup that failed, the same command goes on where it stopped.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
     assertWorktreeName,
     cleanWorktree,
+    hasOwnCommits,
     isSameFolder,
     listWorktrees,
     openMainFolder,
@@ -172,6 +174,11 @@ export async function landTicket({
     const integration = findIntegrationBranch(git, branch, into);
     // An earlier run may have stopped after this step.
     const landed = isAncestor(git, branch, integration);
+    if (landed && !hasOwnCommits(git, branch))
+        throw new Error(
+            `Kept ${folder}: Git's log of its branch ${branch} shows no commit made on it, so there is nothing to land and someone may have just started there. ` +
+                `Check the name. To throw the worktree and the branch away: ${cleanCommand} --discard`,
+        );
 
     const dirty = git(['-C', folder, 'status', '--porcelain']).trimEnd();
     if (dirty)
