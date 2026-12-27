@@ -6,8 +6,13 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The rule names `Type: design`, says that the design ticket blocks the building, and exempts a change with one sensible answer.
-- [ ] Related visual changes of one epic share one design ticket, so that the user chooses from one set of sheets.
-- [ ] The rule links to the design rounds in [UI](../../../conventions/ui.md#user-flows-and-visual-clarity) instead of repeating them.
+- [x] The rule names `Type: design`, says that the design ticket blocks the building, and exempts a change with one sensible answer.
+- [x] Related visual changes of one epic share one design ticket, so that the user chooses from one set of sheets.
+- [x] The rule links to the design rounds in [UI](../../../conventions/ui.md#user-flows-and-visual-clarity) instead of repeating them.
+
+## Answer
+
+[Specs and tickets](../../../conventions/planner.md#specs-and-tickets) has the
+rule, with the exemption and the link to the design rounds.
