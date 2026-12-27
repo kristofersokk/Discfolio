@@ -46,24 +46,34 @@ async function fetchArtistImage(
     signal: AbortSignal,
 ): Promise<ReadyImage | null> {
     const response = await fetch(source, { signal });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error('Artist image request failed.');
-    if (!(response.headers.get('content-type') ?? '').startsWith('image/'))
-        throw new Error('Artist image response was not an image.');
-    const credit = creditSchema.parse(
-        JSON.parse(
-            decodeURIComponent(
-                response.headers.get('X-Artist-Image-Credit') ?? '',
+    try {
+        if (response.status === 404) {
+            await response.body?.cancel();
+            return null;
+        }
+        if (!response.ok) throw new Error('Artist image request failed.');
+        if (!(response.headers.get('content-type') ?? '').startsWith('image/'))
+            throw new Error('Artist image response was not an image.');
+        const credit = creditSchema.parse(
+            JSON.parse(
+                decodeURIComponent(
+                    response.headers.get('X-Artist-Image-Credit') ?? '',
+                ),
             ),
-        ),
-    );
-    return {
-        source,
-        revision: 0,
-        url: URL.createObjectURL(await response.blob()),
-        error: null,
-        credit,
-    };
+        );
+        return {
+            source,
+            revision: 0,
+            url: URL.createObjectURL(await response.blob()),
+            error: null,
+            credit,
+        };
+    } catch (error) {
+        // The browser keeps a request open while its answer has a body that is
+        // neither read nor cancelled.
+        await response.body?.cancel();
+        throw error;
+    }
 }
 
 export function ArtistImage({ id, name }: { id: string; name: string }) {

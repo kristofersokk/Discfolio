@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] This covers every such answer: an error, a 404 and one that is not an image.
 - [ ] `npm run shot` takes a picture of the demo's failed Artist image, `/artists/1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e`, without a timeout.

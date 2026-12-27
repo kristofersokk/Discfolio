@@ -66,14 +66,16 @@ export function ReleaseArtwork({
                 const response = await fetch(source, {
                     signal: controller.signal,
                 });
-                if (response.status === 404) {
+                const contentType = response.headers.get('content-type') ?? '';
+                if (!response.ok || !contentType.startsWith('image/')) {
+                    // The browser keeps a request open while its answer has a
+                    // body that is neither read nor cancelled.
+                    await response.body?.cancel();
+                    if (response.status !== 404)
+                        throw new Error('Artwork request failed.');
                     setLoaded({ key, state: { status: 'missing' } });
                     return;
                 }
-                if (!response.ok) throw new Error('Artwork request failed.');
-                const contentType = response.headers.get('content-type') ?? '';
-                if (!contentType.startsWith('image/'))
-                    throw new Error('Artwork response was not an image.');
                 const url = URL.createObjectURL(await response.blob());
                 if (controller.signal.aborted) {
                     URL.revokeObjectURL(url);

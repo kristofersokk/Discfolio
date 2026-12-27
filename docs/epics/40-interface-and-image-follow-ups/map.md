@@ -20,7 +20,7 @@
 | [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                         | 01, 03     | resolved        |
 | [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)         | None       | resolved        |
 | [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                           | None       | ready-for-agent |
-| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | ready-for-agent |
+| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                         | None       | claimed         |
 | [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                 | None       | ready-for-agent |
 | [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md) | None       | ready-for-agent |
 | [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)             | None       | resolved        |
@@ -28,3 +28,4 @@
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                               | None       | resolved        |
 | [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                   | None       | needs-triage    |
 | [12: Half of the PDM-owner files have no Mark link](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)       | None       | needs-triage    |
+| [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                         | None       | needs-triage    |
