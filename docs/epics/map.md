@@ -65,7 +65,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [24: Catalog and Edition correctness](24-catalog-and-edition-correctness/spec.md)                                                       | 27         | resolved        |
 | [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved        |
 | [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | resolved        |
-| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | claimed         |
+| [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | resolved        |
 | [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | claimed         |
 | [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40     | ready-for-agent |
 | [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40     | ready-for-agent |
@@ -80,3 +80,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | Issue                                                                                                                                                                             | Status       |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | [38/08: Clean up Linux tests that were stopped by force](38-retro-findings-linux-tests-test-queue-and-design-rounds/issues/08-clean-up-linux-tests-that-were-stopped-by-force.md) | needs-triage |
+| [39/09: Keep the focus when a dialog save fails](39-catalog-follow-ups/issues/09-keep-the-focus-when-a-dialog-save-fails.md)                                                      | needs-triage |
+| [39/10: Do not ask for a retry when a stored cover is gone](39-catalog-follow-ups/issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)                                | needs-triage |
+| [39/12: Do not let a stale dialog undo what another tab changed](39-catalog-follow-ups/issues/12-do-not-let-a-stale-dialog-undo-another-tab.md)                                   | needs-triage |
+| [39/13: Find why the unified search test fails at times](39-catalog-follow-ups/issues/13-find-why-the-unified-search-test-fails-at-times.md)                                      | needs-triage |

@@ -1,6 +1,6 @@
 # 39: Catalog follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
