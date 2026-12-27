@@ -1,6 +1,6 @@
 # 37: One queue for database writes
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
