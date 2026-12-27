@@ -1,6 +1,6 @@
 # 20: Search and refresh controls
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

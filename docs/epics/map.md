@@ -58,7 +58,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [36: Retro findings: CI results, ticket landing and commit subjects](36-retro-findings-ci-results-and-ticket-landing/spec.md)  | 26, 33, 35 | resolved        |
 | [27: Artist image sources](27-artist-image-sources/spec.md)                                                                    | 26         | resolved        |
 | [32: Image caching follow-ups](32-image-caching-follow-ups/spec.md)                                                            | 27         | resolved        |
-| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | claimed         |
+| [20: Search and refresh controls](20-search-and-refresh-controls/spec.md)                                                      | 32         | resolved        |
 | [21: Collapsible sidebar](21-collapsible-sidebar/spec.md)                                                                      |            | resolved        |
 | [22: Visual consistency pass](22-visual-consistency-pass/spec.md)                                                              | 20, 21     | ready-for-agent |
 | [23: UI follow-ups](23-ui-follow-ups/spec.md)                                                                                  | 22         | ready-for-agent |
@@ -72,6 +72,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 | Issue                                                                                                                                                        | Status       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| [20/05: Retry on the Artist page loses the keyboard focus](20-search-and-refresh-controls/issues/05-discography-retry-loses-focus.md)                        | needs-triage |
 | [21/05: Safari may forget the sidebar state after 7 days](21-collapsible-sidebar/issues/05-safari-may-forget-the-sidebar-state.md)                           | needs-triage |
 | [21/06: Phone bar labels are cut with large text on a narrow phone](21-collapsible-sidebar/issues/06-phone-bar-labels-cut-with-large-text.md)                | needs-triage |
 | [27/03: Keep long Commons credits short](27-artist-image-sources/issues/03-keep-long-commons-credits-short.md)                                               | needs-triage |
