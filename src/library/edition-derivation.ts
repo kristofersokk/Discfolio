@@ -396,23 +396,30 @@ function storedIdentities(
 /**
  * Matches each group to the stored Edition it shares the most member
  * Releases with, so the Edition keeps its identity. Moved Releases are not
- * counted: their stored Edition is the collector's, not a derived one. A group that shares
- * none takes a stored Edition of its kind and name; a Standard or Unknown
- * group takes one of its kind, so an Album never has two of those. An
- * Edition is also found by keyword and track count when only the details in
- * its derived name differ, as when it is told apart from a collector's name,
- * if just one group and one Edition fit. Names and track counts are compared
- * in both ways of counting (see `storedIdentities`). Before
- * any Release has an Edition, any group otherwise takes the Unknown
- * edition a selection made before discovery. An emptied Edition is never
- * renamed by a group of another kind afterwards, so a Copy or wish keeping
- * it does not move to another Edition.
+ * counted: their stored Edition is the collector's, not a derived one. A
+ * group that shares none takes a stored Edition of its kind and name; a
+ * Standard or Unknown group takes one of its kind, so an Album never has two
+ * of those. An Edition is also found by keyword and track count when only the
+ * details in its derived name differ, as when it is told apart from a
+ * collector's name, if just one group and one Edition fit. Names and track
+ * counts are compared in both ways of counting (see `storedIdentities`).
+ *
+ * Before any Release has an Edition, any group otherwise takes the Unknown
+ * edition a selection made before discovery. The Album may also have lost all
+ * its Releases to other Albums, so an Edition in `held`, which an entry naming
+ * a Release or a collector's move keeps, is not taken: neither can exist
+ * before discovery. A whole-Edition Copy or wish looks the same in both cases,
+ * so an Unknown edition that only those keep is taken in both. That is
+ * accepted, as telling them apart needs a stored mark. An emptied Edition is
+ * never renamed by a group of another kind afterwards, so a Copy or wish
+ * keeping it does not move to another Edition.
  */
 function matchStoredEditions(
     groups: Group[],
     stored: Edition[],
     releases: Release[],
     moved: ReadonlySet<string>,
+    held: ReadonlySet<string>,
 ): Map<Group, Edition> {
     const pairs = groups.flatMap((group) =>
         stored.flatMap((edition) => {
@@ -436,8 +443,7 @@ function matchStoredEditions(
         matched.set(group, edition);
         taken.add(edition);
     }
-    // Until a Release has an Edition, the only stored derived Edition is
-    // the Unknown one a selection made before discovery.
+    // Also true for an Album whose Releases all moved to other Albums.
     const beforeDiscovery = releases.every((release) => !release.edition);
     for (const identities of storedIdentities(groups, releases, stored)) {
         for (const fits of [
@@ -447,7 +453,9 @@ function matchStoredEditions(
                 (kind === 'standard' || kind === 'unknown') &&
                 edition.kind === kind,
             (_identity: Identity, edition: Edition) =>
-                beforeDiscovery && edition.kind === 'unknown',
+                beforeDiscovery &&
+                edition.kind === 'unknown' &&
+                !held.has(edition.id),
         ])
             for (const group of groups) {
                 if (matched.has(group)) continue;
@@ -557,16 +565,18 @@ const unusedEditions = `album_id = ? and kind <> 'collector'
     and not exists (select 1 from wishlist_selections where edition_id = editions.id)`;
 
 /**
- * The IDs of the Album's renamed Editions that no Release, Copy or wish
- * uses. They are kept for their rename only, and no view shows them. Reads
- * the database, so changes must be flushed first.
+ * The IDs of the Album's derived Editions that no Release, Copy or wish uses,
+ * which no view shows. They are kept for their rename or for a move that
+ * waits for its Release, or their last Copy or wish was removed and the next
+ * derivation removes them. Reads the database, so changes must be flushed
+ * first.
  */
 export async function hiddenEditionIds(
     em: EntityManager,
     albumId: string,
 ): Promise<Set<string>> {
     const rows = await em.execute<{ id: string }[]>(
-        `select id from editions where ${unusedEditions} and corrected_name is not null`,
+        `select id from editions where ${unusedEditions}`,
         [albumId],
     );
     return new Set(rows.map(({ id }) => id));
@@ -574,7 +584,10 @@ export async function hiddenEditionIds(
 
 /**
  * Removes the Album's derived Editions that no Release, Copy or wish uses,
- * except renamed ones, which wait for their Releases to come back.
+ * except those with a correction, which wait for their Releases to come back:
+ * renamed ones, and ones the collector moved a Release into that is in another
+ * Album now. Removing one would remove the move with it.
+ *
  * One statement both checks and deletes, so an Edition that another request
  * saves a Copy or wish to in the meantime is kept. It reads the database, so
  * changes must be flushed first.
@@ -584,7 +597,8 @@ async function removeUnusedEditions(
     albumId: string,
 ): Promise<void> {
     await em.execute(
-        `delete from editions where ${unusedEditions} and corrected_name is null`,
+        `delete from editions where ${unusedEditions} and corrected_name is null
+            and not exists (select 1 from release_moves where edition_id = editions.id)`,
         [albumId],
         'run',
     );
@@ -593,25 +607,32 @@ async function removeUnusedEditions(
 /**
  * Derives the Album's Editions from its stored Releases (ADR 0005). Each
  * group keeps the identity of the stored Edition it shares the most
- * Releases with; a group without one creates an Edition. The collector's
- * Release moves are applied after that and win (ADR 0002); a move to the
- * Edition the Release is derived into is removed, as it corrects nothing.
- * Renames are kept on the Edition apart from its derived name, and play a
- * part only in telling names apart: a derived name never matches a name the
- * collector gave another Edition that is shown. A collector-made Edition is never matched, renamed
- * or removed here; it holds only the Releases moved into it. Copies and
- * wishes naming a Release follow it to its Edition, and stay where they are
- * when the Album no longer has the Release. A whole-Edition Copy or wish of
- * the Standard or Unknown edition follows that kind to the Edition whose
- * group has it now. A derived Edition left
- * without Releases is kept while a Copy or wish references it or it has a
- * rename, and removed otherwise. A derived Edition that keeps only Releases moved into it has
- * no group of its own, so its derived name, kind and track count stay
- * those of the group it last held; deriving them from the moved Releases
- * would let corrections drive derivation. A later group takes it again by
- * the identity rules. No two Editions that are shown have
- * the same name. Runs on Release discovery, catalog refresh and correction
- * changes, and when a save shows a hidden Edition again, never on render.
+ * Releases with; a group without one creates an Edition.
+ *
+ * The collector's Release moves are applied after that and win (ADR 0002); a
+ * move to the Edition the Release is derived into is removed, as it corrects
+ * nothing. Renames are kept on the Edition apart from its derived name, and
+ * play a part only in telling names apart: a derived name never matches a
+ * name the collector gave another Edition that is shown. A collector-made
+ * Edition is never matched, renamed or removed here; it holds only the
+ * Releases moved into it.
+ *
+ * Copies and wishes naming a Release follow it to its Edition, and stay where
+ * they are when the Album no longer has the Release. A whole-Edition Copy or
+ * wish of the Standard or Unknown edition follows that kind to the Edition
+ * whose group has it now.
+ *
+ * A derived Edition left without Releases is kept while a Copy or wish
+ * references it, it has a rename, or a move into it waits for a Release that
+ * is in another Album now, and removed otherwise. A derived Edition that
+ * keeps only Releases moved into it has no group of its own, so its derived
+ * name, kind and track count stay those of the group it last held; deriving
+ * them from the moved Releases would let corrections drive derivation. A later
+ * group takes it again by the identity rules. No two Editions that are shown
+ * have the same name.
+ *
+ * Runs on Release discovery, catalog refresh and correction changes, and when
+ * a save shows a hidden Edition again, never on render.
  *
  * `undoneMove` is the Release whose move was just undone: its stored Edition
  * is still the one it was moved to, so it does not count for matching.
@@ -628,6 +649,9 @@ export async function deriveEditions(
             (move) => [move.release.id, move],
         ),
     );
+    const copies = await em.find(CopyEntity, { album });
+    const wishes = await em.find(WishlistSelectionEntity, { album });
+    const entries = [...copies, ...wishes];
     const groups = groupReleases(releases, trackCountOf);
     // Collector-made Editions are corrections: no group takes their
     // identity, and they are kept until the collector deletes them.
@@ -637,6 +661,12 @@ export async function deriveEditions(
         derived,
         releases,
         new Set([...moves.keys(), ...(undoneMove ? [undoneMove] : [])]),
+        new Set(
+            [
+                ...moves.values(),
+                ...entries.filter((entry) => entry.release),
+            ].map(({ edition }) => edition.id),
+        ),
     );
     // What a whole-Edition Copy or wish means is the kind its Edition had.
     const previousKinds = new Map(
@@ -688,8 +718,6 @@ export async function deriveEditions(
         ),
     ];
 
-    const wishes = await em.find(WishlistSelectionEntity, { album });
-    const entries = [...(await em.find(CopyEntity, { album })), ...wishes];
     const releaseEditions = new Map(
         releases.map((release) => [release.id, release.edition]),
     );

@@ -109,8 +109,8 @@ async function withDatabase<T>(
 }
 
 /**
- * The Album's stored Editions in order, with their Releases, without those
- * kept only for their rename.
+ * The Album's stored Editions in order, with their Releases, without the
+ * hidden ones (see `hiddenEditionIds`).
  */
 export async function listEditions(id: string): Promise<{
     album: AlbumDetail | null;
@@ -468,9 +468,11 @@ export async function moveRelease(
 
 /**
  * Refuses a name another Edition of the Album already shows, compared
- * case-insensitively, with a 400 LibraryError. A hidden Edition, kept only
- * for its rename, gives up the name: it is removed, so that the name is not
- * there twice when its Releases come back.
+ * case-insensitively, with a 400 LibraryError. A hidden Edition with that
+ * rename gives up the name: it is removed, so that the name is not there twice
+ * when its Releases come back. A move into it that waits for its Release goes
+ * with it, which is accepted. A hidden Edition with that derived name stays,
+ * as derivation tells derived names apart.
  */
 async function claimName(
     em: EntityManager,
@@ -490,7 +492,9 @@ async function claimName(
         (other) =>
             editionNameKey(editionDisplayName(other)) === editionNameKey(name),
     );
-    for (const other of sameName) if (hidden.has(other.id)) em.remove(other);
+    for (const other of sameName)
+        if (hidden.has(other.id) && other.correctedName != null)
+            em.remove(other);
     const taken = sameName.find((other) => !hidden.has(other.id));
     if (taken)
         throw new LibraryError(

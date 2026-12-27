@@ -25,10 +25,11 @@ most Releases with, so Copies and wishes keep their Edition when MusicBrainz
 adds a Release; a group that shares none takes a stored Edition of its kind
 and name, a Standard or Unknown group one of its kind, or else one without
 Releases, such as the Unknown edition a selection created before discovery. A
-derived Edition that no Release, Copy or wish uses is removed, unless it has a
-rename: then it is kept but hidden, and a group of its kind takes it, with the
-rename, when its Releases come back. Giving its name to another Edition removes
-it. Editions stored before `track_count` counted tracks have the number of
+derived Edition that no Release, Copy or wish uses is hidden, and the next
+derivation removes it, unless it has a rename or a `release_moves` row waits in
+it for a Release that is in another Album now: then it is kept, and a group of
+its kind takes it, with the rename, when its Releases come back. Giving its
+rename to another Edition removes it, with a move that waits in it. Editions stored before `track_count` counted tracks have the number of
 recordings instead, so derivation looks for a stored Edition by either count.
 A derived Edition that no
 group holds but that is still used is numbered, such as "Standard edition 2",

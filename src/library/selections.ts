@@ -53,8 +53,8 @@ export function editionFormats(
 }
 
 /**
- * The Album's Editions with their Copies and wishes, without those kept only
- * for their rename.
+ * The Album's Editions with their Copies and wishes, without the hidden ones
+ * (see `hiddenEditionIds`), such as one whose last Copy was just removed.
  */
 export async function listEditionSelections(albumId: string) {
     return withDatabase(async (orm) => {
@@ -274,7 +274,7 @@ export async function listSelectedAlbums(
 /**
  * The selected Edition; null is the Album's Unknown edition, created while
  * the Album shows none, such as before its Releases are discovered. A hidden
- * one, kept for its rename, is used then.
+ * one is used then.
  */
 function selectedEdition(
     em: EntityManager,

@@ -34,7 +34,8 @@ When MusicBrainz moves a Release to another saved Album, the Release moves only
 once an answer names that Album as its own; a list that lacks it proves
 nothing. Its move by the collector waits in the old Album in case it returns.
 A renamed Edition that is left empty is hidden, not removed, so its rename is
-there when its Releases come back.
+there when its Releases come back. So is one that such a waiting move points
+to.
 When a derived name matches a name the collector gave, the collector's stays
 and the derived one is told apart, for example by its track count.
 Hand-made Editions are still not how Editions start, but a collector can make

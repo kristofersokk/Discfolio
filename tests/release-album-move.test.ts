@@ -15,6 +15,7 @@ import {
     listEditions,
     makeEdition,
     moveRelease,
+    renameEdition,
 } from '@/library/editions';
 import { refreshSavedAlbum } from '@/library/refresh';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/library/release-discovery';
 import {
     listEditionSelections,
+    removeScopedCollection,
     saveEditionSelections,
 } from '@/library/selections';
 
@@ -377,3 +379,221 @@ test("a collector's move of a Release waits in the old Album, without holding it
         ['Standard edition', [staying]],
     ]);
 });
+
+/**
+ * The collector moves a Release from the Standard edition to the derived
+ * Deluxe edition, and MusicBrainz moves both Releases of the Deluxe edition
+ * to the new Album. Returns the Deluxe edition's ID.
+ */
+async function emptyDeluxeWithMove(
+    catalog: Awaited<ReturnType<typeof withCatalog>>,
+) {
+    const deluxe = (group: string) => ({
+        ...release(native, group, [1, 2, 3, 4]),
+        disambiguation: 'Deluxe',
+    });
+    const inOldAlbum = [
+        release(moving, oldAlbum, [1, 2]),
+        release(staying, oldAlbum, [1, 2]),
+        deluxe(oldAlbum),
+    ];
+    catalog.listed[oldAlbum] = inOldAlbum;
+    catalog.listed[newAlbum] = [];
+    await discover(oldAlbum);
+    const deluxeId = await editionIdOf(oldAlbum, native);
+    await moveRelease(oldAlbum, moving, deluxeId);
+
+    catalog.listed[oldAlbum] = [inOldAlbum[1]!];
+    catalog.listed[newAlbum] = [
+        release(moving, newAlbum, [1, 2]),
+        deluxe(newAlbum),
+    ];
+    await discover(newAlbum);
+    return {
+        deluxeId,
+        async bringBack() {
+            catalog.listed[oldAlbum] = inOldAlbum;
+            catalog.listed[newAlbum] = [];
+            await discover(oldAlbum);
+        },
+    };
+}
+
+/** The names of the Editions the Album page and the collection editors list. */
+async function shownNames(album: string): Promise<string[]> {
+    const names = (await editions(album)).map(([name]) => name);
+    assert.deepEqual(
+        (await entries(album)).map(([name]) => name),
+        names,
+    );
+    return names;
+}
+
+test("a collector's move into a derived Edition that empties waits for the Release, without showing the Edition", async (t) => {
+    const catalog = await withCatalog(t);
+    const { deluxeId, bringBack } = await emptyDeluxeWithMove(catalog);
+    assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
+    await refresh(oldAlbum);
+    assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
+
+    await bringBack();
+    assert.equal(await editionIdOf(oldAlbum, moving), deluxeId);
+    assert.equal(await editionIdOf(oldAlbum, native), deluxeId);
+    assert.deepEqual(await shownNames(oldAlbum), [
+        'Standard edition',
+        'Deluxe edition',
+    ]);
+});
+
+test('an Edition kept for a waiting move stays hidden when a move in the new Album replaces that move', async (t) => {
+    const catalog = await withCatalog(t);
+    await emptyDeluxeWithMove(catalog);
+    await makeEdition(newAlbum, moving, 'Tour edition');
+    assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
+});
+
+test('giving its derived name to another Edition keeps a waiting move', async (t) => {
+    const catalog = await withCatalog(t);
+    const { deluxeId, bringBack } = await emptyDeluxeWithMove(catalog);
+    await renameEdition(
+        oldAlbum,
+        await editionIdOf(oldAlbum, staying),
+        'Deluxe edition',
+    );
+    await bringBack();
+    assert.equal(await editionIdOf(oldAlbum, moving), deluxeId);
+    assert.deepEqual(await shownNames(oldAlbum), [
+        'Deluxe edition',
+        'Deluxe edition (4 tracks)',
+    ]);
+});
+
+for (const [how, removeLast] of [
+    [
+        'its card',
+        (list: 'library' | 'wishlist', editionId: string) =>
+            removeScopedCollection(oldAlbum, {
+                list,
+                editionId,
+                confirmRemoval: true,
+            }),
+    ],
+    [
+        'the dialog',
+        (list: 'library' | 'wishlist') =>
+            saveEditionSelections(oldAlbum, {
+                list,
+                selections: [],
+                removeReleaseIds: [moving],
+                confirmRemoval: true,
+            }),
+    ],
+] as const)
+    for (const list of ['library', 'wishlist'] as const)
+        test(`an Edition kept for a ${list} entry is not shown after the entry is removed with ${how}`, async (t) => {
+            const catalog = await withCatalog(t);
+            await discover(oldAlbum);
+            await discover(newAlbum);
+            await select(oldAlbum, list, moving);
+            catalog.moveTo(newAlbum);
+            await discover(newAlbum);
+            const kept = (await listEditionSelections(oldAlbum)).editions.find(
+                (edition) => edition.releasesUnlisted,
+            );
+            assert.ok(kept);
+
+            const { editions: left } = await removeLast(list, kept.id);
+            assert.deepEqual(
+                left.map(({ name }) => name),
+                ['Standard edition'],
+            );
+            assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
+        });
+
+test('removing the last entry keeps a collector-made Edition, and an Album without Releases can be saved to again', async (t) => {
+    const catalog = await withCatalog(t);
+    await discover(oldAlbum);
+    await makeEdition(oldAlbum, moving, 'Tour edition');
+    await select(oldAlbum, 'library', moving);
+    const made = await editionIdOf(oldAlbum, moving);
+    await moveRelease(oldAlbum, moving, null);
+    await select(oldAlbum, 'library', moving);
+    await removeScopedCollection(oldAlbum, {
+        list: 'library',
+        confirmRemoval: true,
+    });
+    assert.ok(
+        (await listEditions(oldAlbum)).editions.some(({ id }) => id === made),
+    );
+
+    catalog.listed[newAlbum] = [];
+    await discover(newAlbum);
+    const save = (editionId: string | null) =>
+        saveEditionSelections(newAlbum, {
+            list: 'library',
+            selections: [
+                {
+                    editionId,
+                    formats: ['cd'],
+                    removeWish: false,
+                    releaseIds: [],
+                    removeWishReleaseIds: [],
+                },
+            ],
+            removeReleaseIds: [],
+            confirmRemoval: false,
+        });
+    const removeAll = () =>
+        removeScopedCollection(newAlbum, {
+            list: 'library',
+            confirmRemoval: true,
+        });
+    const [unknown] = (await save(null)).editions;
+    assert.ok(unknown);
+    assert.deepEqual((await removeAll()).editions, []);
+    // From the page that shows none, and from one that still has the old ID.
+    assert.equal((await save(null)).editions[0]?.id, unknown.id);
+    await removeAll();
+    assert.equal((await save(unknown.id)).editions[0]?.id, unknown.id);
+});
+
+for (const [how, keep] of [
+    ['Copy naming a Release', async () => select(oldAlbum, 'library', moving)],
+    [
+        "collector's move",
+        async (unknownId: string) => {
+            await moveRelease(oldAlbum, staying, unknownId);
+        },
+    ],
+] as const)
+    test(`a new Standard edition does not take over an Unknown edition kept for a ${how} that moved to another Album`, async (t) => {
+        const catalog = await withCatalog(t);
+        const later = '00000000-0000-4000-8000-000000000013';
+        catalog.listed[oldAlbum] = [
+            release(moving, oldAlbum, []),
+            release(staying, oldAlbum, [1, 2]),
+        ];
+        await discover(oldAlbum);
+        const unknownId = await editionIdOf(oldAlbum, moving);
+        await keep(unknownId);
+
+        catalog.listed[oldAlbum] = [];
+        catalog.listed[newAlbum] = [
+            release(moving, newAlbum, []),
+            release(staying, newAlbum, [1, 2]),
+        ];
+        await discover(newAlbum);
+        catalog.listed[oldAlbum] = [
+            // The earliest, so that it stays Standard when the others return.
+            { ...release(later, oldAlbum, [5, 6]), date: '2000-01-01' },
+        ];
+        await discover(oldAlbum);
+        assert.notEqual(await editionIdOf(oldAlbum, later), unknownId);
+
+        catalog.listed[oldAlbum].push(
+            release(moving, oldAlbum, []),
+            release(staying, oldAlbum, [1, 2]),
+        );
+        await discover(oldAlbum);
+        assert.equal(await editionIdOf(oldAlbum, moving), unknownId);
+    });
