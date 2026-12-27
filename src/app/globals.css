@@ -485,8 +485,9 @@ h2 {
 }
 .album-art {
     align-items: center;
+    /* No frame: until its image shows, the page colour tells a cover apart from
+       its card. */
     background: var(--color-background);
-    border: 1px solid var(--color-border);
     color: var(--color-muted-foreground);
     display: flex;
     flex: 0 0 auto;
@@ -872,12 +873,14 @@ h2 {
 }
 .segmented-tabs-frame {
     --segmented-tabs-fade: 3.5rem;
+    /* Opaque, as the fades cover the tabs with it. */
+    --segmented-tabs-track: var(--color-surface);
     max-width: 100%;
     position: relative;
     width: max-content;
 }
 .segmented-tabs-list {
-    background: var(--color-surface);
+    background: var(--segmented-tabs-track);
     border: 1px solid var(--color-border);
     border-radius: 0.65rem;
     display: flex;
@@ -948,7 +951,11 @@ h2 {
     width: var(--segmented-tabs-fade);
 }
 .segmented-tabs-scroll[data-side='before']::before {
-    background: linear-gradient(to left, transparent, var(--color-surface) 65%);
+    background: linear-gradient(
+        to left,
+        transparent,
+        var(--segmented-tabs-track) 65%
+    );
     border-radius: 0.6rem 0 0 0.6rem;
     left: 0;
 }
@@ -956,7 +963,7 @@ h2 {
     background: linear-gradient(
         to right,
         transparent,
-        var(--color-surface) 65%
+        var(--segmented-tabs-track) 65%
     );
     border-radius: 0 0.6rem 0.6rem 0;
     right: 0;
@@ -1125,11 +1132,17 @@ h2 {
 .release-row > img {
     object-fit: cover;
 }
+.release-artwork-error,
+.release-artwork-loading {
+    background: var(--color-background);
+}
+.artist-portrait-error {
+    background: var(--color-surface);
+}
 .release-artwork-placeholder,
 .release-artwork-error,
 .artist-portrait-error {
     align-items: center;
-    background: var(--color-surface);
     color: var(--color-muted-foreground);
     display: flex;
     font-size: 0.8rem;
@@ -1146,7 +1159,8 @@ h2 {
     flex-direction: column;
     gap: 0.5rem;
 }
-/* A Release row's Library and Wishlist actions (the shared CollectionAction). */
+/* A Release row's Library and Wishlist actions (the shared CollectionAction),
+   which phone rows have in the ⋯ menu instead. */
 .release-collection-buttons {
     display: flex;
     flex: none;
@@ -1229,10 +1243,12 @@ h2 {
         grid-column: 2;
         margin: 0 0 0.35rem;
     }
-    /* The title shrinks beside the actions down to a few characters; on a
-       narrower line (zoomed text) the actions wrap below it. */
+    /* The title wraps beside the ⋯ menu, down to a few characters; on a
+       narrower line (zoomed text) the menu wraps below it. */
     .release-row-content > .release-row-heading {
         align-items: start;
+        /* The ⋯ target has room of its own around the glyph. */
+        column-gap: 0;
     }
     .release-row-content > .release-row-heading > h4 {
         flex: 1 1 0;
@@ -1383,9 +1399,24 @@ h2 {
     font-size: 0.9rem;
     font-weight: 600;
 }
-/* The Releases list's segmented selector. */
+/* The Releases list's segmented selector, its track tinted instead of outlined
+   because the dialog has an outline. The track's colour is the picker's own
+   layers, made opaque, with 8% of the text colour over them. */
 .release-picker .segmented-tabs-frame {
+    --release-picker-fill: color-mix(
+        in srgb,
+        var(--color-background) 45%,
+        color-mix(in srgb, var(--color-foreground) 7%, var(--color-surface))
+    );
+    --segmented-tabs-track: color-mix(
+        in srgb,
+        var(--color-foreground) 8%,
+        var(--release-picker-fill)
+    );
     margin-block: 0.75rem;
+}
+.release-picker .segmented-tabs-list {
+    border-color: transparent;
 }
 .release-picker-panel {
     display: grid;
@@ -1427,7 +1458,6 @@ h2 {
 }
 /* Only the error: the missing-image placeholder keeps its shared look. */
 .release-pick > .release-artwork-error {
-    background: var(--color-background);
     font-size: 0.65rem;
     overflow: auto;
     padding: 0.25rem;
@@ -1867,7 +1897,6 @@ h2 {
    about 34% of the box (16-72px). */
 .missing-image {
     align-items: center;
-    background: var(--color-surface);
     color: var(--color-muted-foreground);
     container-type: size;
     display: flex;

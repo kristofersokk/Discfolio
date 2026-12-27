@@ -30,6 +30,12 @@ const buttonVariants = cva(
                     'bg-tertiary text-tertiary-foreground not-data-disabled:hover:bg-tertiary/90',
                 outline:
                     'border-input bg-background text-foreground not-data-disabled:hover:bg-border',
+                // Replaces `outline` inside an outlined box, such as a card,
+                // dialog or toast, where a second outline would be nested.
+                filled: 'bg-filled text-foreground not-data-disabled:hover:bg-filled-hover',
+                // The "On Wishlist" state, as `secondary` is "In Library".
+                wishlist:
+                    'bg-wishlist text-wishlist-foreground not-data-disabled:hover:bg-wishlist/85',
                 ghost: 'text-foreground not-data-disabled:hover:bg-border',
                 destructive:
                     'bg-destructive text-destructive-foreground not-data-disabled:hover:bg-destructive/90',
@@ -50,7 +56,19 @@ const buttonVariants = cva(
                 // status line (`search.tsx`), which reads as part of the text.
                 inherit: 'h-auto whitespace-normal text-[length:inherit]',
             },
+            // Long text breaks into centred, balanced, tight lines. The size
+            // is then a least height, so one line looks like any button.
+            wrap: {
+                true: 'h-auto max-w-full min-w-0 shrink whitespace-normal text-balance text-center leading-tight',
+            },
         },
+        // Vertical padding small enough that one line stays within the least
+        // height, so it is as high as any button of its size.
+        compoundVariants: [
+            { wrap: true, size: 'sm', className: 'min-h-8 py-[0.45rem]' },
+            { wrap: true, size: 'md', className: 'min-h-9 py-2' },
+            { wrap: true, size: 'lg', className: 'min-h-11 py-3' },
+        ],
         defaultVariants: {
             variant: 'primary',
             size: 'md',
@@ -65,6 +83,11 @@ type AccessibleName = { 'aria-label': string } | { 'aria-labelledby': string };
 type CommonProps = {
     variant?: Variant;
     className?: string;
+    /**
+     * Lets a long label break into lines, at the `sm`, `md` and `lg` sizes.
+     * One that fits on one line looks as without it.
+     */
+    wrap?: boolean;
     /** An icon before the label. While `pending`, the Spinner replaces it. */
     leadingIcon?: ReactNode;
     /** An icon after the label. */
@@ -116,10 +139,15 @@ function Button({
     leadingIcon,
     trailingIcon,
     children,
+    wrap,
     ...props
 }: CommonProps & (ButtonOnlyProps | LinkOnlyProps) & SizeProps) {
     const pressed = usePressGuard(pending);
-    const classes = cn(buttonVariants({ variant, size, className }));
+    // The other sizes are squares, or wrap with their surrounding text.
+    const wraps = wrap && (size === 'sm' || size === 'md' || size === 'lg');
+    const classes = cn(
+        buttonVariants({ variant, size, wrap: wraps, className }),
+    );
     const content = (
         <ButtonContent
             pending={pending}

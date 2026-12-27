@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
@@ -16,11 +16,17 @@ import { isGalleryAvailable } from './availability';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
 
+function longLabel(size: string) {
+    return `Load more ${size} Albums by Godspeed You! Black Emperor and the London Contemporary Orchestra`;
+}
+
 const variants = [
     'primary',
     'secondary',
     'tertiary',
     'outline',
+    'filled',
+    'wishlist',
     'ghost',
     'destructive',
     'link',
@@ -130,6 +136,31 @@ export default function GalleryPage() {
                         </Button>
                     ))}
                 </Group>
+                <Group scope='button' title='Wrapping'>
+                    {(['sm', 'md', 'lg'] as const).map((size) => (
+                        <Row key={size}>
+                            <Button variant='outline' size={size}>
+                                {`Load more ${size}`}
+                            </Button>
+                            <Button variant='outline' size={size} wrap>
+                                {`Load more ${size}`}
+                            </Button>
+                            <div className='flex w-60 flex-col items-center gap-3'>
+                                <Button variant='outline' size={size} wrap>
+                                    {longLabel(size)}
+                                </Button>
+                                <Button
+                                    variant='outline'
+                                    size={size}
+                                    wrap
+                                    pending
+                                >
+                                    {longLabel(size)}
+                                </Button>
+                            </div>
+                        </Row>
+                    ))}
+                </Group>
                 <Group scope='button' title='As a link' row>
                     <Button href='/demo'>Link to the demo</Button>
                     <Button href='/demo' variant='link'>
@@ -142,18 +173,17 @@ export default function GalleryPage() {
             </Component>
 
             <Component title='Missing image'>
-                <Group scope='missing-image' title='Kinds and sizes' row>
-                    {(['cover', 'album', 'release', 'artist'] as const).flatMap(
-                        (kind) =>
-                            [32, 80, 160, 240].map((size) => (
-                                <div
-                                    key={`${kind}-${size}`}
-                                    style={{ height: size, width: size }}
-                                >
-                                    <MissingImage kind={kind} />
-                                </div>
-                            )),
-                    )}
+                <Group scope='missing-image' title='Covers, on a card'>
+                    <div className='flex flex-wrap gap-3 rounded-xl bg-surface p-4'>
+                        {(['cover', 'album', 'release'] as const).map(
+                            (kind) => (
+                                <MissingImageSizes key={kind} kind={kind} />
+                            ),
+                        )}
+                    </div>
+                </Group>
+                <Group scope='missing-image' title='Portrait, on the page' row>
+                    <MissingImageSizes kind='artist' />
                 </Group>
             </Component>
 
@@ -228,6 +258,14 @@ export default function GalleryPage() {
                         <FormatSelectorExample look='segmented' />
                     </div>
                 </Group>
+                <Group
+                    scope='format-selector'
+                    title='Segmented, in the collection dialog'
+                >
+                    <div className='release-picker'>
+                        <FormatSelectorExample look='segmented' />
+                    </div>
+                </Group>
                 <Group scope='format-selector' title='Pills'>
                     <FormatSelectorExample look='pills' />
                 </Group>
@@ -298,9 +336,41 @@ export default function GalleryPage() {
                         ))}
                     </Group>
                 ))}
+                <Group
+                    scope='collection-action'
+                    title='States, inside an outlined box'
+                >
+                    <div className='grid gap-3 rounded-xl border border-border bg-surface p-4'>
+                        {states.map(({ state, list, ...props }) => (
+                            <Row key={state}>
+                                <span className='w-32 text-sm text-muted-foreground'>
+                                    {state}
+                                </span>
+                                <CollectionAction
+                                    list={list}
+                                    name={`${state} ${list} in a box`}
+                                    offVariant='filled'
+                                    {...props}
+                                />
+                            </Row>
+                        ))}
+                    </div>
+                </Group>
             </Component>
         </section>
     );
+}
+
+function MissingImageSizes({
+    kind,
+}: {
+    kind: NonNullable<ComponentProps<typeof MissingImage>['kind']>;
+}) {
+    return [32, 80, 160, 240].map((size) => (
+        <div key={size} style={{ height: size, width: size }}>
+            <MissingImage kind={kind} />
+        </div>
+    ));
 }
 
 function Component({

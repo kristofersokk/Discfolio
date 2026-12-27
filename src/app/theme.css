@@ -16,10 +16,13 @@
     --tertiary: #e8c986;
     --tertiary-foreground: #171d19;
     /* Wishlist (gold) is its own token so its state does not change with
-       tertiary; the mark is the brighter colour for its heart and text. */
+       tertiary. */
     --wishlist: #e0a526;
     --wishlist-foreground: #2a1c00;
-    --wishlist-mark: #f2c660;
+    /* The filled grey button, which replaces the outline button inside an
+       outlined box. */
+    --filled: color-mix(in srgb, var(--foreground) 20%, var(--surface));
+    --filled-hover: color-mix(in srgb, var(--foreground) 28%, var(--surface));
     --destructive: #b83f37;
     --destructive-foreground: #ffffff;
     --ring: var(--tertiary);
@@ -43,7 +46,8 @@
     --color-tertiary-foreground: var(--tertiary-foreground);
     --color-wishlist: var(--wishlist);
     --color-wishlist-foreground: var(--wishlist-foreground);
-    --color-wishlist-mark: var(--wishlist-mark);
+    --color-filled: var(--filled);
+    --color-filled-hover: var(--filled-hover);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
     --color-ring: var(--ring);

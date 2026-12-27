@@ -23,11 +23,14 @@ export function ReleaseArtwork({
     releaseId,
     title,
     revision = 0,
+    retryVariant = 'outline',
 }: {
     releaseId: string;
     title: string;
     /** Changes when the Release artwork may have been refreshed. */
     revision?: number;
+    /** `filled` where the cover sits inside an outlined box. */
+    retryVariant?: 'outline' | 'filled';
 }) {
     const source = `/api/releases/${encodeURIComponent(releaseId)}/artwork`;
     const key = `${source}\u0000${revision}`;
@@ -132,7 +135,7 @@ export function ReleaseArtwork({
             >
                 <span role='status'>Artwork could not be loaded.</span>
                 <Button
-                    variant='outline'
+                    variant={retryVariant}
                     type='button'
                     onClick={() => {
                         setLoaded(null);

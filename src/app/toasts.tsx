@@ -174,7 +174,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         </span>
                         <Button
                             type='button'
-                            variant='outline'
+                            variant='filled'
                             size='sm'
                             className='pointer-events-auto flex-none'
                             aria-label='Dismiss notification'

@@ -238,7 +238,7 @@ export function Library({
                                         Try a different Format or search term.
                                     </p>
                                     <Button
-                                        variant='outline'
+                                        variant='filled'
                                         type='button'
                                         onClick={() => {
                                             updateBrowse({

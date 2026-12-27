@@ -12,6 +12,7 @@ import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
 import { unknownEditionName } from '@/library/schemas';
 import {
+    movedRelease,
     previewAlbums,
     previewReleaseIdentification,
     previewReleaseMedia,
@@ -276,6 +277,19 @@ export async function seedDemoDatabase(
                 );
             }
 
+            await run(
+                `insert into editions (id, album_id, kind, name) values (?, ?, 'collector', ?)`,
+                [
+                    movedRelease.edition.id,
+                    movedRelease.albumId,
+                    movedRelease.edition.name,
+                ],
+            );
+            await run(
+                'insert into release_moves (release_id, edition_id) values (?, ?)',
+                [movedRelease.id, movedRelease.edition.id],
+            );
+
             const { movedTo } = unlistedRelease;
             await run(
                 `insert into saved_albums (id, title, artist, credits, source_ids)
@@ -294,6 +308,7 @@ export async function seedDemoDatabase(
             // The entities loaded before still have the Release.
             em.clear();
             await derive(unlistedRelease.albumId);
+            await derive(movedRelease.albumId);
         });
         return {
             libraryAlbums: previewAlbums.length,

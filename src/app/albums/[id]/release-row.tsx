@@ -9,6 +9,7 @@ import {
     metadataValuesWithFallback,
     releaseDetailValues,
 } from '@/library/metadata';
+import { usePhoneLayout } from '@/app/phone-layout';
 import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseCollectionButtons,
@@ -20,6 +21,7 @@ import {
     ReleaseDetailChips,
     ReleaseDetailsLine,
     ReleaseDisambiguation,
+    ReleaseMovedNote,
 } from './release-detail-chips';
 
 // Shown as unknown in the metadata table while no source has them. A Release
@@ -36,13 +38,10 @@ const expectedReleaseFields = [
 ] as const;
 
 const releaseNotesPreviewLength = 220;
-function releaseCardDetails(release: CatalogRelease) {
+function releaseNotes(release: CatalogRelease) {
     const values = release.metadataValues ?? {};
-    const notesValue = getDisplayedMetadataEntry(values, 'notes')?.value;
-    return {
-        descriptions: release.formatDescriptions,
-        notes: typeof notesValue === 'string' ? notesValue : null,
-    };
+    const value = getDisplayedMetadataEntry(values, 'notes')?.value;
+    return typeof value === 'string' ? value : null;
 }
 
 function ReleaseNotes({ notes }: { notes: string }) {
@@ -61,7 +60,8 @@ function ReleaseNotes({ notes }: { notes: string }) {
 
 /**
  * One Release in the Releases list: its cover, title, collection actions and
- * Release menu, metadata line, detail chips, errors and notes.
+ * Release menu, metadata line, note that the collector moved it, detail chips,
+ * errors and notes.
  */
 export function ReleaseRow({
     release,
@@ -75,7 +75,7 @@ export function ReleaseRow({
     artworkRevision,
 }: {
     release: CatalogRelease;
-    /** The Edition whose group shows the Release, for its badge. */
+    /** The Edition whose group shows the Release, for its badge and moved note. */
     edition: Edition | null;
     /** The Release's date as its group shows it, if shortened. */
     date: string | undefined;
@@ -87,7 +87,8 @@ export function ReleaseRow({
     artworkRevision: number;
 }) {
     const collection = useReleaseCollection();
-    const details = releaseCardDetails(release);
+    const phone = usePhoneLayout();
+    const notes = releaseNotes(release);
     return (
         <article className='release-row' role='listitem'>
             <ReleaseArtwork
@@ -103,6 +104,10 @@ export function ReleaseRow({
                         triggerRef={menuTriggerRef}
                         label={`Release actions for ${release.title}`}
                         compact
+                        pending={
+                            phone &&
+                            collection.pending?.releaseId === release.id
+                        }
                         metadata={{
                             title: 'Release metadata',
                             values: metadataValuesWithFallback(
@@ -122,8 +127,9 @@ export function ReleaseRow({
                                             ({ name, appliesTo }) =>
                                                 `${name} (${appliesTo})`,
                                         ),
-                                    formatDescriptions: details.descriptions,
-                                    notes: details.notes,
+                                    formatDescriptions:
+                                        release.formatDescriptions,
+                                    notes,
                                     ...releaseDetailValues(release),
                                 },
                             ),
@@ -146,8 +152,8 @@ export function ReleaseRow({
                                     ({ name, appliesTo }) =>
                                         `${name} (${appliesTo})`,
                                 ),
-                                formatDescriptions: details.descriptions,
-                                notes: details.notes,
+                                formatDescriptions: release.formatDescriptions,
+                                notes,
                                 ...releaseDetailValues(release),
                             },
                             expected: expectedReleaseFields,
@@ -183,17 +189,13 @@ export function ReleaseRow({
                     disambiguation={releaseBadge(release, edition)}
                 />
                 <ReleaseDetailsLine release={release} date={date} />
+                {edition && release.editionMoved && <ReleaseMovedNote />}
                 <ReleaseDetailChips release={release} />
                 {collection.errors[release.id] && (
                     <p role='alert'>{collection.errors[release.id]}</p>
                 )}
                 {moveError && <p role='alert'>{moveError}</p>}
-                {details.descriptions.map((description, index) => (
-                    <p className='muted' key={`${index}-${description}`}>
-                        MusicBrainz format: {description}
-                    </p>
-                ))}
-                {details.notes && <ReleaseNotes notes={details.notes} />}
+                {notes && <ReleaseNotes notes={notes} />}
             </div>
         </article>
     );

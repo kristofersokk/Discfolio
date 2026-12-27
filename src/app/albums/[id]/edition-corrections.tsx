@@ -319,7 +319,7 @@ function DialogFooter({
                     {submitLabel}
                 </Button>
                 <Dialog.Close
-                    render={<Button variant='outline' />}
+                    render={<Button variant='filled' />}
                     disabled={busy}
                 >
                     Cancel

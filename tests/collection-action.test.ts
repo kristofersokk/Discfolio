@@ -36,14 +36,15 @@ test('an owned Library action is solid secondary, filled and says In Library', (
     assert.match(markup, />In Library</u);
 });
 
-test('a wished action is a gold outline with a filled heart and says On Wishlist', () => {
+test('a wished action is solid gold with a filled heart and says On Wishlist', () => {
     const markup = render({
         list: 'wishlist',
         on: true,
         name: 'On Wishlist: edit collection…',
     });
-    assert.match(markup, /border-wishlist/u);
-    assert.match(markup, /text-wishlist-mark/u);
+    assert.match(markup, /bg-wishlist/u);
+    assert.match(markup, /text-wishlist-foreground/u);
+    assert.doesNotMatch(markup, /border-input/u);
     assert.match(markup, /data-filled="true"/u);
     assert.match(markup, />On Wishlist</u);
 });
@@ -66,6 +67,24 @@ test('a disabled action is the outline button, disabled', () => {
     const markup = render({ disabled: true });
     assert.match(markup, /disabled/u);
     assert.match(markup, /border-input/u);
+});
+
+test('an off action inside an outlined box is filled, also while pending', () => {
+    const markup = render({ offVariant: 'filled', pending: true });
+    assert.match(markup, /bg-filled/u);
+    assert.doesNotMatch(markup, /border-input/u);
+    assert.doesNotMatch(markup, /data-pending:border-tertiary/u);
+});
+
+test('a pending wished action stays solid gold with no tertiary colour', () => {
+    const markup = render({
+        list: 'wishlist',
+        on: true,
+        pending: true,
+        name: 'On Wishlist',
+    });
+    assert.match(markup, /bg-wishlist/u);
+    assert.doesNotMatch(markup, /data-pending:text-tertiary/u);
 });
 
 test('a pending owned Library action stays solid secondary with no tertiary colour', () => {

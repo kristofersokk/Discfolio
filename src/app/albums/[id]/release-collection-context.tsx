@@ -19,7 +19,10 @@ export type ReleaseCollection = {
     /** False while the selections load, after they fail, or during an action. */
     available: boolean;
     state: (releaseId: string) => ReturnType<typeof releaseCollectionState>;
-    /** The row action that is saving, for its button's spinner. */
+    /**
+     * The row action that is saving, for the Spinner on its button or, on
+     * phones, on the Release menu's.
+     */
     pending: { list: CollectionList; releaseId: string } | null;
     /** A failed row action's message, shown in that row. */
     errors: Readonly<Record<string, string>>;
