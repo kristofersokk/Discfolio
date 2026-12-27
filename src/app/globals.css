@@ -540,17 +540,6 @@ h2 {
 .album-detail {
     min-width: 0;
 }
-.album-back-link {
-    align-items: center;
-    display: inline-flex;
-    gap: 0.4rem;
-    margin-bottom: 1rem;
-    min-height: 2.75rem;
-}
-.album-back-link svg {
-    height: 1.2rem;
-    width: 1.2rem;
-}
 .album-hero {
     align-items: center;
     background: linear-gradient(

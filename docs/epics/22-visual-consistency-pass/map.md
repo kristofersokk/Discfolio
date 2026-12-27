@@ -9,7 +9,7 @@
 
 | Ticket                                                                                          | Blocked by | Status          |
 | ----------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Use one back link](./issues/01-use-one-back-link.md)                                       | None       | ready-for-agent |
+| [01: Use one back link](./issues/01-use-one-back-link.md)                                       | None       | claimed         |
 | [02: Use one filter field](./issues/02-use-one-filter-field.md)                                 | None       | ready-for-agent |
 | [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)           | None       | ready-for-agent |
 | [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md)         | 01, 02     | ready-for-agent |

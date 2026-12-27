@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Browser tests go back to Search, Library and an Artist.
 - [ ] Album and Artist pages show the same link.

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type { Album } from '@/catalog/musicbrainz';
@@ -11,10 +10,12 @@ import {
     type CatalogRelease,
     type RefreshCursor,
 } from '@/library/schemas';
+import { albumHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { imageCache } from '@/lib/image-cache';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Button } from '@/components/atoms/button';
+import { BackLink } from '@/components/molecules/back-link';
 import { readAlbum, readCatalogResponse } from '@/app/catalog-response';
 import { readLibraryResponse } from '@/app/library-response';
 import { CatalogReleases } from './catalog-releases';
@@ -27,7 +28,8 @@ export function AlbumDetail({
     returnTo,
 }: {
     id: string;
-    returnTo: string;
+    /** The page to go back to, or null if there is none. */
+    returnTo: string | null;
 }) {
     const notify = useToasts();
     const [album, setAlbum] = useState<Album | null>(null);
@@ -253,24 +255,7 @@ export function AlbumDetail({
 
     return (
         <section className='album-detail'>
-            <Link
-                className='back-link album-back-link'
-                href={returnTo}
-                // The Artist page restores its own scroll position.
-                scroll={!returnTo.startsWith('/artists/')}
-            >
-                <svg aria-hidden='true' viewBox='0 0 24 24' focusable='false'>
-                    <path
-                        d='m14.5 5-7 7 7 7M8 12h12'
-                        fill='none'
-                        stroke='currentColor'
-                        strokeLinecap='round'
-                        strokeLinejoin='round'
-                        strokeWidth='1.8'
-                    />
-                </svg>
-                <span>Back</span>
-            </Link>
+            <BackLink returnTo={returnTo} />
             {album ? (
                 <EditionCorrections
                     albumId={id}
@@ -279,6 +264,7 @@ export function AlbumDetail({
                 >
                     <EditionSelections
                         album={album}
+                        ownPath={albumHref(id, returnTo)}
                         catalogReleases={releases}
                         editionRevision={editionRevision}
                         releaseRevision={artworkRevision}

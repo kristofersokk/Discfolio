@@ -4,6 +4,7 @@ import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { Tooltip } from '@/components/atoms/tooltip';
+import { BackLink } from '@/components/molecules/back-link';
 import { Brand } from '@/components/molecules/brand';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import {
@@ -173,6 +174,17 @@ export default function GalleryPage() {
                 <Group scope='brand' title='With and without the name' row>
                     <Brand />
                     <Brand markOnly />
+                </Group>
+            </Component>
+
+            <Component title='Back link'>
+                <Group
+                    scope='back-link'
+                    title='To a page and to the Library'
+                    row
+                >
+                    <BackLink returnTo='/search?q=RAYE' />
+                    <BackLink returnTo={null} />
                 </Group>
             </Component>
 

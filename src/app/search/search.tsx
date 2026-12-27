@@ -8,7 +8,7 @@ import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/atoms/button';
 import { Spinner } from '@/components/atoms/spinner';
-import { albumHref } from '@/app/album-navigation';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
 import {
     BrowseCardSkeletons,
@@ -415,7 +415,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const albumListRef = useListAnimation<HTMLUListElement>();
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
-    const returnTo = `/search?${new URLSearchParams({ q: query })}`;
+    const ownPath = `/search?${new URLSearchParams({ q: query })}`;
     function invalidateSearches() {
         resetArtists();
         resetAlbums();
@@ -504,7 +504,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                             <li key={item.id}>
                                 <Link
                                     className='album-card'
-                                    href={`/artists/${item.id}`}
+                                    href={artistHref(item.id, ownPath)}
                                 >
                                     <span>
                                         <span className='browse-badge'>
@@ -584,7 +584,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         )
                                             return;
                                         router.push(
-                                            albumHref(item.id, returnTo),
+                                            albumHref(item.id, ownPath),
                                         );
                                     }}
                                 >
@@ -595,7 +595,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         </span>
                                         <Link
                                             className='card-primary-link'
-                                            href={albumHref(item.id, returnTo)}
+                                            href={albumHref(item.id, ownPath)}
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
@@ -604,6 +604,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                             <ArtistCredits
                                                 credits={item.credits}
                                                 fallback={item.artist}
+                                                ownPath={ownPath}
                                             />
                                             {item.year ? ' · ' : ''}
                                             {item.year}

@@ -138,6 +138,7 @@ function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
 
 export function EditionSelections({
     album,
+    ownPath,
     catalogReleases,
     editionRevision,
     releaseRevision,
@@ -148,6 +149,8 @@ export function EditionSelections({
     children,
 }: {
     album: Album;
+    /** The path of this Album page, its way back included. */
+    ownPath: string;
     catalogReleases: CatalogRelease[];
     /** Changes when Release discovery or a refresh derived the Editions again. */
     editionRevision: number;
@@ -761,6 +764,7 @@ export function EditionSelections({
                         <ArtistCredits
                             credits={album.credits}
                             fallback={album.artist}
+                            ownPath={ownPath}
                         />
                         {album.year ? ' · ' : ''}
                         {album.year}

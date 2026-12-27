@@ -782,7 +782,7 @@ test(
                     true,
                 );
                 await page.keyboard.press('Enter');
-                await page.waitForURL(`**/artists/${id(90)}`);
+                await page.waitForURL(`**/artists/${id(90)}?*`);
                 await page.goto(`${base}${path}`);
                 await cards.nth(1).waitFor();
                 await albumLink.focus();

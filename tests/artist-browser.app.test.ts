@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { chromium, type Page, type Route } from 'playwright';
+import { chromium, type Locator, type Page, type Route } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { fitsWindow } from './support/fits-window.ts';
@@ -26,6 +27,9 @@ const pixel = Buffer.from(
 );
 const albumId = (number: number) =>
     `00000000-0000-0000-0000-${String(number).padStart(12, '0')}`;
+/** The path of the page a link opens, without its way back. */
+const pathOf = async (link: Locator) =>
+    new URL((await link.getAttribute('href'))!, 'http://localhost').pathname;
 const group = (
     number: number,
     title: string,
@@ -613,7 +617,10 @@ test(
                             exact: true,
                         })
                         .getAttribute('href'),
-                    `/albums/${albumId(94)}?returnTo=%2Fartists%2F${albumId(93)}&fromArtist=${albumId(93)}`,
+                    albumHref(
+                        albumId(94),
+                        artistHref(albumId(93), '/search?q=long'),
+                    ),
                 );
                 await page.goto(`${base}/search`);
                 await page.setViewportSize({ width: 390, height: 844 });
@@ -925,12 +932,12 @@ test(
                 );
                 assert.match(await collaboration.innerText(), /Thom Yorke/u);
                 assert.equal(
-                    await collaboration
-                        .getByRole('link', {
+                    await pathOf(
+                        collaboration.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 const completedPageRequestCount =
@@ -971,18 +978,21 @@ test(
                     .getByRole('heading', { name: 'Earlier collaboration' })
                     .waitFor({ timeout: 15_000 });
                 assert.equal(
-                    await page
-                        .getByRole('link', {
+                    await pathOf(
+                        page.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 assert.equal(
-                    await page
-                        .getByRole('link', { name: 'Thom Yorke', exact: true })
-                        .getAttribute('href'),
+                    await pathOf(
+                        page.getByRole('link', {
+                            name: 'Thom Yorke',
+                            exact: true,
+                        }),
+                    ),
                     `/artists/${artistId}`,
                 );
                 await page.goBack();
@@ -1122,7 +1132,7 @@ test(
                 );
                 await page.unroute(/\/api\/(library|wishlist)$/u);
                 await page.getByRole('link', { name: 'Back' }).click();
-                await page.waitForURL(`${base}/search`);
+                await page.waitForURL(`${base}/search?*`);
                 let cachedReturnFetches = 0;
                 await page.route('**/api/artists/*/albums?*', (route) => {
                     cachedReturnFetches += 1;
@@ -1272,24 +1282,27 @@ test(
                     .getByRole('link', { name: 'Collaborator', exact: true })
                     .waitFor({ timeout: 15_000 });
                 assert.equal(
-                    await results
-                        .getByRole('link', {
+                    await pathOf(
+                        results.getByRole('link', {
                             name: 'Collaborator',
                             exact: true,
-                        })
-                        .getAttribute('href'),
+                        }),
+                    ),
                     `/artists/${albumId(91)}`,
                 );
                 assert.equal(
-                    await results
-                        .getByRole('link', { name: 'Thom Yorke', exact: true })
-                        .getAttribute('href'),
+                    await pathOf(
+                        results.getByRole('link', {
+                            name: 'Thom Yorke',
+                            exact: true,
+                        }),
+                    ),
                     `/artists/${artistId}`,
                 );
                 await results
                     .getByRole('link', { name: 'Collaborator', exact: true })
                     .click();
-                await page.waitForURL(`**/artists/${albumId(91)}`);
+                await page.waitForURL(`**/artists/${albumId(91)}?*`);
                 await page.goto(`${base}/search`);
                 await page.getByLabel('Artist or album').fill('collaboration');
                 await page.getByLabel('Artist or album').press('Enter');
@@ -1361,10 +1374,8 @@ test(
                         .getByRole('alert')
                         .getByText('Injected page failure.')
                         .waitFor();
-                    await resume
-                        .getByRole('link', { name: 'Back to search' })
-                        .click();
-                    await resume.waitForURL(`${base}/search`);
+                    await resume.getByRole('link', { name: 'Back' }).click();
+                    await resume.waitForURL(`${base}/`);
                     const requestsBeforeReturn = resumePageRequests;
                     failResumePage = false;
                     await resume.goBack();
@@ -1925,9 +1936,7 @@ test(
 
                     // The ready image is kept: coming back asks for nothing.
                     const requestsWhenReady = imageRequests;
-                    await portrait
-                        .getByRole('link', { name: 'Back to search' })
-                        .click();
+                    await portrait.getByRole('link', { name: 'Back' }).click();
                     await image.waitFor({ state: 'detached' });
                     await portrait.goBack();
                     await image.waitFor();

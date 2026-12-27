@@ -11,7 +11,7 @@ import {
     type WishedAlbum,
 } from '@/library/schemas';
 import { Skeleton } from '@/components/atoms/skeleton';
-import { albumHref } from './album-navigation';
+import { albumHref } from './detail-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {
     FormatSelector,
@@ -312,6 +312,9 @@ export function Library({
                                                                 }
                                                                 fallback={
                                                                     album.artist
+                                                                }
+                                                                ownPath={
+                                                                    sourcePath
                                                                 }
                                                             />
                                                             {album.year

@@ -228,6 +228,17 @@ test(
                 .getByRole('link', { name: 'Discfolio', exact: true });
             assert.deepEqual(await brands.allInnerTexts(), ['Discfolio', '']);
 
+            // The back link, with a page to return to and without one.
+            const backLinks = page
+                .getByRole('region', { name: 'Back link' })
+                .getByRole('link', { name: 'Back', exact: true });
+            assert.deepEqual(
+                await backLinks.evaluateAll((links) =>
+                    links.map((link) => link.getAttribute('href')),
+                ),
+                ['/search?q=RAYE', '/'],
+            );
+
             // The navigation link in each layout: active and inactive, with
             // each state of its count and without one.
             const navigation = page.getByRole('region', {

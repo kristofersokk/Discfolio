@@ -18,7 +18,7 @@ import {
     sortDiscography,
     type DiscographySort,
 } from '@/app/artists/discography-utils';
-import { albumHref } from '@/app/album-navigation';
+import { albumHref, artistHref } from '@/app/detail-navigation';
 import {
     albumMetadataSchema,
     type SavedAlbum,
@@ -31,6 +31,7 @@ import {
     SavedStatusSkeleton,
 } from '@/app/browse-card-skeleton';
 import { Button } from '@/components/atoms/button';
+import { BackLink } from '@/components/molecules/back-link';
 import { ArtistCredits } from '@/app/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
@@ -99,7 +100,15 @@ function initial(id: string): Discography {
     );
 }
 
-export function ArtistDiscography({ id }: { id: string }) {
+export function ArtistDiscography({
+    id,
+    returnTo,
+}: {
+    id: string;
+    /** The page to go back to, or null if there is none. */
+    returnTo: string | null;
+}) {
+    const ownPath = artistHref(id, returnTo);
     const router = useRouter();
     const pathname = usePathname();
     const notify = useToasts();
@@ -559,9 +568,7 @@ export function ArtistDiscography({ id }: { id: string }) {
 
     return (
         <section ref={sectionRef} className='browse-page artist-discography'>
-            <Button variant='outline' href='/search' className='mb-4'>
-                Back to search
-            </Button>
+            <BackLink returnTo={returnTo} />
             {(data.artist?.name || savedArtistName) && (
                 <ArtistImage
                     id={id}
@@ -746,13 +753,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                     if (isCardInteractiveTarget(event.target))
                                         return;
                                     rememberScrollPosition();
-                                    router.push(
-                                        albumHref(
-                                            album.id,
-                                            `/artists/${id}`,
-                                            id,
-                                        ),
-                                    );
+                                    router.push(albumHref(album.id, ownPath));
                                 }}
                             >
                                 <AlbumArtwork
@@ -767,11 +768,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                 <span>
                                     <Link
                                         className='card-primary-link'
-                                        href={albumHref(
-                                            album.id,
-                                            `/artists/${id}`,
-                                            id,
-                                        )}
+                                        href={albumHref(album.id, ownPath)}
                                         onPointerDown={rememberScrollPosition}
                                         onClick={(event) => {
                                             if (event.detail === 0)
@@ -785,6 +782,7 @@ export function ArtistDiscography({ id }: { id: string }) {
                                             credits={album.credits}
                                             fallback={album.artist}
                                             currentArtistId={id}
+                                            ownPath={ownPath}
                                         />
                                         {album.year ? ' · ' : ''}
                                         {album.year}

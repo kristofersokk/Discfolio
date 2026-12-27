@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { ViewTransition } from 'react';
 import { albumIdSchema } from '@/catalog/schemas';
-import { safeAlbumReturnPath } from '@/app/album-navigation';
+import { safeReturnPath } from '@/app/detail-navigation';
+import { BackLink } from '@/components/molecules/back-link';
 import { AlbumDetail } from './detail';
 
 export default async function AlbumPage({
@@ -9,28 +9,19 @@ export default async function AlbumPage({
     searchParams,
 }: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{
-        fromArtist?: string;
-        returnTo?: string;
-    }>;
+    searchParams: Promise<{ returnTo?: string | string[] }>;
 }) {
     const { id } = await params;
+    const returnTo = safeReturnPath((await searchParams).returnTo);
     const parsed = albumIdSchema.safeParse(id);
     if (!parsed.success) {
         return (
             <section>
+                <BackLink returnTo={returnTo} />
                 <h1>Invalid album ID</h1>
-                <Link className='back-link' href='/search'>
-                    Back to search
-                </Link>
             </section>
         );
     }
-    const query = await searchParams;
-    const from = albumIdSchema.safeParse(query.fromArtist);
-    const returnTo =
-        safeAlbumReturnPath(query.returnTo) ??
-        (from.success ? `/artists/${from.data}` : '/search');
     return (
         <ViewTransition name='page-content' share='auto' default='none'>
             <AlbumDetail
