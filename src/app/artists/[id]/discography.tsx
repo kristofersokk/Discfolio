@@ -520,6 +520,13 @@ export function ArtistDiscography({
                       : 'No albums found.'
               : `Discography incomplete. ${data.total === null ? 'Loading catalog...' : `Loaded ${data.offset} of ${data.total} catalog entries.`}`;
     const loadingCatalog = !data.complete && !error;
+    // A complete discography needs no status line, so its status is only
+    // announced, without a Skeleton for a line that will not come.
+    const statusUnseen =
+        data.complete &&
+        !error &&
+        albums.length > 0 &&
+        (eligibilityChecking || !eligibilityError);
     // Loading messages are announced but not shown; results and failures are.
     const statusLoading =
         loadingCatalog ||
@@ -659,6 +666,8 @@ export function ArtistDiscography({
             <p className='search-status' role='status' aria-live='polite'>
                 {refreshText ? (
                     refreshText
+                ) : statusUnseen ? (
+                    <span className='sr-only'>{statusText}</span>
                 ) : statusLoading ? (
                     <LoadingStatusText>{statusText}</LoadingStatusText>
                 ) : (
@@ -765,16 +774,11 @@ export function ArtistDiscography({
                                     >
                                         <strong>{album.title}</strong>
                                     </Link>
-                                    <span className='muted block'>
-                                        <ArtistCredits
-                                            credits={album.credits}
-                                            fallback={album.artist}
-                                            currentArtistId={id}
-                                            ownPath={ownPath}
-                                        />
-                                        {album.year ? ' · ' : ''}
-                                        {album.year}
-                                    </span>
+                                    <AlbumCardDetails
+                                        album={album}
+                                        artistId={id}
+                                        ownPath={ownPath}
+                                    />
                                     {!library.pending &&
                                         library.items.some(
                                             (item) => item.id === album.id,
@@ -825,5 +829,37 @@ export function ArtistDiscography({
                 <p>No albums match this filter.</p>
             )}
         </section>
+    );
+}
+
+/**
+ * The Artists and year under an Album's title. An Album by the page's Artist
+ * alone leaves the name out; one by several Artists names them all.
+ */
+function AlbumCardDetails({
+    album,
+    artistId,
+    ownPath,
+}: {
+    album: AlbumDetail;
+    artistId: string;
+    ownPath: string;
+}) {
+    const byArtistAlone =
+        album.credits.length === 1 && album.credits[0]?.id === artistId;
+    if (byArtistAlone && !album.year) return null;
+    return (
+        <span className='muted block'>
+            {!byArtistAlone && (
+                <ArtistCredits
+                    credits={album.credits}
+                    fallback={album.artist}
+                    currentArtistId={artistId}
+                    ownPath={ownPath}
+                />
+            )}
+            {!byArtistAlone && album.year ? ' · ' : ''}
+            {album.year}
+        </span>
     );
 }

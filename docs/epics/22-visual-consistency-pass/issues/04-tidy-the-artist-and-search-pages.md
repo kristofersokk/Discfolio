@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Browser tests cover the card text and the status line.
 - [ ] Screenshots at 1280 and 390 wide are attached to the Answer.

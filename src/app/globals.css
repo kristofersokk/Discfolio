@@ -131,7 +131,6 @@ h2 {
     display: grid;
     gap: 1rem;
     margin: 1.5rem 0;
-    max-width: 46rem;
 }
 .search-field {
     display: grid;
@@ -191,6 +190,23 @@ h2 {
 .browse-page .search-status {
     color: var(--color-muted-foreground);
     overflow-wrap: anywhere;
+}
+/* The button sits beside the field, as tall as it, where there is room. */
+@media (min-width: 30.01rem) {
+    .search-form {
+        gap: 0.4rem 1rem;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .search-field {
+        display: contents;
+    }
+    .search-field label {
+        grid-column: 1 / -1;
+    }
+    .search-actions button {
+        height: 100%;
+        min-width: 8rem;
+    }
 }
 .search-result-section {
     margin-top: 1.75rem;

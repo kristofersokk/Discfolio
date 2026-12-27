@@ -234,5 +234,38 @@ test(
                     await assertArtistNames(page, result);
                 },
             );
+
+            for (const width of [1280, 390])
+                await t.test(
+                    `the Search form is as wide as its results at ${width}`,
+                    async () => {
+                        await page.setViewportSize({ width, height: 900 });
+                        await page.goto(`${base}/search?q=known`);
+                        const results = page.getByRole('list', {
+                            name: 'Album results',
+                        });
+                        await results.waitFor();
+                        const input = page.getByLabel('Artist or album');
+                        const [form, list, field, button] = await readBoxes(
+                            page.locator('form').filter({ has: input }),
+                            results,
+                            input,
+                            page.getByRole('button', {
+                                name: 'Search',
+                                exact: true,
+                            }),
+                        );
+                        assert.ok(form && list && field && button);
+                        assert.ok(Math.abs(form.x - list.x) < 0.5);
+                        assert.ok(Math.abs(form.width - list.width) < 0.5);
+                        if (width === 390) {
+                            assert.ok(button.y >= field.y + field.height);
+                            return;
+                        }
+                        assert.ok(button.x >= field.x + field.width);
+                        assert.ok(Math.abs(button.y - field.y) < 0.5);
+                        assert.ok(Math.abs(button.height - field.height) < 0.5);
+                    },
+                );
         }),
 );

@@ -938,7 +938,26 @@ test(
                         .count(),
                     0,
                 );
-                assert.match(await collaboration.innerText(), /Thom Yorke/u);
+                // Only an Album by several Artists names them, all of them.
+                assert.match(
+                    await collaboration.innerText(),
+                    /Collaborator & Thom Yorke · 1999/u,
+                );
+                const cardText = (title: string) =>
+                    albums
+                        .getByRole('listitem')
+                        .filter({
+                            has: page.getByRole('link', {
+                                name: title,
+                                exact: true,
+                            }),
+                        })
+                        .innerText();
+                assert.match(
+                    await cardText('Later'),
+                    /^Later\s+2005\s+In Library$/u,
+                );
+                assert.equal(await cardText('Unknown'), 'Unknown');
                 assert.equal(
                     await pathOf(
                         collaboration.getByRole('link', {
@@ -1682,10 +1701,15 @@ test(
                     pages.releaseAll();
                     await card(97).waitFor();
                     await loading.getByText('Discography complete.').waitFor();
+                    // A complete discography is announced but shows no line.
                     assert.equal(
                         await visuallyHidden('Discography complete.'),
-                        false,
+                        true,
                     );
+                    const status = loading
+                        .getByRole('status')
+                        .filter({ hasText: 'Discography complete.' });
+                    assert.equal((await status.boundingBox())?.height ?? 0, 0);
                     assert.notEqual(
                         await discography.getAttribute('aria-busy'),
                         'true',
@@ -1822,6 +1846,37 @@ test(
                         .waitFor();
                     await pages.held();
                     pages.releaseAll();
+                    await loading.getByText('Discography complete.').waitFor();
+
+                    // A late eligibility check makes no room for a line that
+                    // will not come.
+                    const eligibility = heldRequests();
+                    await loading.route(
+                        `**/api/artists/${loadingArtistId}/eligibility`,
+                        async (route) => {
+                            await eligibility.hold();
+                            await route.fulfill({
+                                json: { ineligibleIds: [], eligibleIds: [] },
+                            });
+                        },
+                    );
+                    await startRefresh();
+                    pages.releaseNext();
+                    await pages.held();
+                    pages.releaseAll();
+                    const checking =
+                        'Catalog complete. Checking saved album eligibility...';
+                    await loading.getByText(checking).waitFor();
+                    assert.equal(await visuallyHidden(checking), true);
+                    assert.equal(
+                        await loading
+                            .getByRole('status')
+                            .filter({ hasText: checking })
+                            .locator('[data-slot="skeleton"]')
+                            .count(),
+                        0,
+                    );
+                    eligibility.releaseAll();
                     await loading.getByText('Discography complete.').waitFor();
                 } finally {
                     await loading.close();
