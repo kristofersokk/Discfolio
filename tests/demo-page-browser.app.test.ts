@@ -126,7 +126,7 @@ test(
             assert.ok(hrefs.includes('/search?q=Tom%20Misch'));
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/albums/')).length,
-                6,
+                9,
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,
