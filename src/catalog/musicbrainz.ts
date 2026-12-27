@@ -811,8 +811,8 @@ export async function getAlbumForRefresh(
     album: AlbumDetail;
     /**
      * Whether the credits can replace stored ones: parsing dropped no part of
-     * them, and each has a name. An Artist's ID that MusicBrainz did not send
-     * is unknown, not lost.
+     * them, and each has a name and an Artist ID, also when MusicBrainz is
+     * what left it out.
      */
     creditsComplete: boolean;
 }> {
@@ -837,7 +837,9 @@ export async function getAlbumForRefresh(
             rawCredits.length > 0 &&
             !lostParts(rawCredits) &&
             rawCredits.length === credits.length &&
-            credits.every((credit) => credit.name.trim().length > 0),
+            credits.every(
+                (credit) => credit.id !== null && credit.name.trim().length > 0,
+            ),
     };
 }
 

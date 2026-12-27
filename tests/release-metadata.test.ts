@@ -1177,7 +1177,7 @@ test('Album credits that lost a credit or a value inside one keep the stored cre
                 {
                     name: missing,
                     joinphrase: missing,
-                    artist: { id: missing, name: 'New' },
+                    artist: { ...guest, name: 'New', type: missing },
                 },
             ]),
             {
@@ -1185,11 +1185,18 @@ test('Album credits that lost a credit or a value inside one keep the stored cre
                 artist: 'RAYE & New',
                 credits: [
                     { ...raye, joinPhrase: ' & ' },
-                    { id: null, name: 'New', joinPhrase: '' },
+                    { ...guest, name: 'New', joinPhrase: '' },
                 ],
             },
             name,
         );
+
+    // Nothing is lost here, but a known Artist ID is not given up for none.
+    const kept = await refreshed([first, second]);
+    assert.deepEqual(
+        await refreshed([first, { ...renamed, artist: { name: 'Guest' } }]),
+        { ...kept, incomplete: true },
+    );
 });
 
 test('a Release with a dropped disc has unknown discs, track counts, fingerprint and formats', async (t) => {
