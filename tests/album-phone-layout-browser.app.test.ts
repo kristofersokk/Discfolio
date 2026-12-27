@@ -251,3 +251,87 @@ test(
             await expectShown({ before: false, after: false }, '1280px');
         }),
 );
+
+test(
+    'on phones the Release actions menu stays beside the first line of the title',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('album-phone-layout', async (base, page) => {
+            const titles = [
+                'Ten',
+                'THIS MUSIC MAY CONTAIN HOPE.',
+                'THIS MUSIC MAY CONTAIN HOPE. (Extended Anniversary Edition with Bonus Remixes)',
+                'Donaudampfschifffahrtsgesellschaftskapitänsmütze',
+            ];
+            await page.route('**/api/releases/*/artwork*', (route) =>
+                route.fulfill({ status: 404 }),
+            );
+            await page.route(
+                `**/api/albums/${noJacketRequired}/releases*`,
+                async (route) => {
+                    const response = await route.fetch();
+                    const body = (await response.json()) as {
+                        releases: { title: string }[];
+                    };
+                    for (const [index, title] of titles.entries()) {
+                        const release = body.releases[index];
+                        if (release) release.title = title;
+                    }
+                    await route.fulfill({ response, json: body });
+                },
+            );
+            for (const [width, room] of [
+                [390, 145],
+                [320, 75],
+            ] as const) {
+                await page.setViewportSize({ width, height: 844 });
+                await page.goto(`${base}/albums/${noJacketRequired}`);
+                for (const title of titles) {
+                    const row = page
+                        .getByRole('region', { name: 'Releases', exact: true })
+                        .getByRole('listitem')
+                        .filter({
+                            has: page.getByRole('heading', {
+                                name: title,
+                                exact: true,
+                            }),
+                        });
+                    await row.waitFor();
+                    const box = await row.evaluate((element) => {
+                        const heading = element.querySelector('h4')!;
+                        const text = document.createRange();
+                        text.selectNodeContents(heading);
+                        const line = text.getClientRects()[0]!;
+                        const menu = element
+                            .querySelector(
+                                'button[aria-label^="Release actions"]',
+                            )!
+                            .getBoundingClientRect();
+                        const style = getComputedStyle(element);
+                        return {
+                            titleWidth: heading.getBoundingClientRect().width,
+                            titleRight: heading.getBoundingClientRect().right,
+                            lineMiddle: line.top + line.height / 2,
+                            menuMiddle: menu.top + menu.height / 2,
+                            menuLeft: menu.left,
+                            menuRight: menu.right,
+                            contentRight:
+                                element.getBoundingClientRect().right -
+                                Number.parseFloat(style.paddingRight),
+                        };
+                    });
+                    const where = `${title} at ${width}: ${JSON.stringify(box)}`;
+                    assert.ok(
+                        Math.abs(box.menuMiddle - box.lineMiddle) <= 3,
+                        where,
+                    );
+                    assert.ok(box.titleRight <= box.menuLeft, where);
+                    assert.ok(
+                        Math.abs(box.menuRight - box.contentRight) <= 1,
+                        where,
+                    );
+                    assert.ok(box.titleWidth >= room, where);
+                }
+            }
+        }),
+);

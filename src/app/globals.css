@@ -1146,7 +1146,8 @@ h2 {
     flex-direction: column;
     gap: 0.5rem;
 }
-/* A Release row's Library and Wishlist actions (the shared CollectionAction). */
+/* A Release row's Library and Wishlist actions (the shared CollectionAction),
+   which phone rows have in the ⋯ menu instead. */
 .release-collection-buttons {
     display: flex;
     flex: none;
@@ -1229,8 +1230,8 @@ h2 {
         grid-column: 2;
         margin: 0 0 0.35rem;
     }
-    /* The title shrinks beside the actions down to a few characters; on a
-       narrower line (zoomed text) the actions wrap below it. */
+    /* The title wraps beside the ⋯ menu, down to a few characters; on a
+       narrower line (zoomed text) the menu wraps below it. */
     .release-row-content > .release-row-heading {
         align-items: start;
     }
