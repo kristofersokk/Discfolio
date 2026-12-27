@@ -1182,12 +1182,57 @@ h2 {
    which phone rows have in the ⋯ menu instead. */
 .release-collection-buttons {
     display: flex;
-    flex: none;
+    /* As wide as one button when the line is short, so that the two are above
+       each other; all other room goes to them before the title. */
+    flex: 1000 1 min-content;
     flex-wrap: wrap;
     justify-content: flex-end;
-    max-width: 100%;
+    max-width: max-content;
+    min-width: 0;
     gap: 0.4rem;
     margin-left: auto;
+}
+/* Wider than phones, the title wraps beside the buttons and the ⋯ menu, which
+   stay level with its first line. */
+@media (min-width: 30.01rem) {
+    .release-row-content {
+        container: release-row / inline-size;
+    }
+    .release-row-heading
+        > :is(h4, .release-collection-buttons, .collection-menu-trigger) {
+        align-self: start;
+    }
+    /* The margins centre the first line and the 2rem buttons on the 2.75rem
+       menu; the title sits 0.15rem higher, for its descenders. */
+    .release-row-heading > h4 {
+        flex: 1 1 5rem;
+        margin-top: calc((2.75rem - 1lh) / 2 - 0.15rem);
+        max-width: max-content;
+    }
+    .release-row-heading > .release-collection-buttons {
+        margin-top: 0.375rem;
+    }
+    /* Too narrow for both buttons beside a long title: its room comes first. */
+    @container release-row (max-width: 25rem) {
+        .release-row-heading > h4 {
+            flex-grow: 1000;
+        }
+        .release-row-heading > .release-collection-buttons {
+            flex-grow: 1;
+        }
+    }
+    /* Too narrow for even one button (enlarged text): the title has a line of
+       its own, with the buttons and the menu below it. */
+    @container release-row (max-width: 14.5rem) {
+        .release-row-heading > h4 {
+            flex-basis: 100%;
+            max-width: none;
+        }
+        /* Still at the right when it has no room beside the buttons either. */
+        .release-row-heading > .collection-menu-trigger {
+            margin-left: auto;
+        }
+    }
 }
 /* The phone layout's breakpoint, read by `usePhoneLayout`: change it only
    here. */

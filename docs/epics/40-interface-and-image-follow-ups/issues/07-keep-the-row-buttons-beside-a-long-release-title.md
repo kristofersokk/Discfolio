@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] With a title too long for one line, the buttons and the menu are level with the title's first line at every width where the row has buttons.
 - [ ] Rows with a short title look as they do now.
