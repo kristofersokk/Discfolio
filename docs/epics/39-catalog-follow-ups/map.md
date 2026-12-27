@@ -9,6 +9,7 @@
 - [01](./issues/01-choose-how-a-moved-release-shows-its-copy.md): A tinted strip with "Move here" in the Release row and the dialog, which moves at once, and a "Release moved" group with a button in the old Edition card.
 - [03](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md): A discovery that lost something MusicBrainz sent is stored and fresh for a day; a format MusicBrainz does not know is no loss, and only a cover that failed to load makes a refresh ask for a retry.
 - [08](./issues/08-show-and-move-a-copy-whose-release-moved.md): A Release that a Copy or wish in its old Album names cannot be added in the new Album; "Move here" moves every such entry in one write, and the old Edition card links to the new Album.
+- [04](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md): A label, release event or Album credit that lost any part, however deep, keeps the whole stored list and makes the refresh or discovery incomplete; a value sent as null is not a loss.
 
 ## Issue order
 
@@ -17,7 +18,7 @@
 | [01: Choose how a moved Release shows its Copy](./issues/01-choose-how-a-moved-release-shows-its-copy.md)                       | None       | resolved        |
 | [02: Refuse a save from an outdated Edition dialog](./issues/02-refuse-a-save-from-an-outdated-edition-dialog.md)               | None       | resolved        |
 | [03: Treat an incomplete discovery as fresh for a day](./issues/03-treat-an-incomplete-discovery-as-fresh-for-a-day.md)         | None       | resolved        |
-| [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | claimed         |
+| [04: Keep stored lists when part of an item is lost](./issues/04-keep-stored-lists-when-part-of-an-item-is-lost.md)             | 03         | resolved        |
 | [05: Say when search or a discography lost an item](./issues/05-say-when-search-or-a-discography-lost-an-item.md)               | None       | ready-for-agent |
 | [06: Retry busy MusicBrainz answers with a slight backoff](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md) | None       | ready-for-agent |
 | [07: Drop the Release scope of classifications](./issues/07-drop-the-release-scope-of-classifications.md)                       | None       | ready-for-agent |
