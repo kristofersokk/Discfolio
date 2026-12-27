@@ -965,6 +965,22 @@ export const unlistedRelease = {
         title: 'McCartney III (moved Release)',
     },
 };
+/**
+ * A made-up Release of Ten that MusicBrainz moved to another Album after it
+ * was wished for. It had the Standard edition's tracklist, so that Edition
+ * still has another Release.
+ */
+export const unlistedWishedRelease = {
+    id: '50000000-0000-4000-8000-000000000011',
+    albumId: '3d22d747-fada-49f5-b649-ca1901beb3f2',
+    title: 'Ten',
+    date: '2012-11-26',
+    recordings: tenRecordings.toSorted(),
+    movedTo: {
+        id: '50000000-0000-4000-8000-000000000012',
+        title: 'Ten (moved Release)',
+    },
+};
 /** A Release that the demo's collector moved to an Edition they made. */
 export const movedRelease = {
     id: '6c5a4490-af82-4ab7-840f-e65e6c922bc0',

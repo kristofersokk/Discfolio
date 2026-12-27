@@ -3,13 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { unlistedRelease, unlistedWishedRelease } from '@/demo-mode/fixtures';
 import { seedDemoDatabase } from '@/demo-mode/seed';
 
 // Albums whose demo Releases carry real MusicBrainz tracklists.
 const fullCircle = 'e6c09cdc-f128-4c56-a00e-a1a1872947fb';
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
 const ten = '3d22d747-fada-49f5-b649-ca1901beb3f2';
-const mcCartneyIII = '7cbaea0a-8eec-4c97-8557-3aee4a99f9c8';
 const gimmeSomeTruth = '565bc302-648b-4f0e-a866-1794d6fa2211';
 const utgard = 'c3975843-f064-4778-b341-cce2bad5c4be';
 
@@ -104,7 +104,11 @@ type SelectionsResponse = {
         name: string;
         libraryCount: number;
         wishlistCount: number;
-        releasesUnlisted: boolean;
+        movedReleases: {
+            copies: number;
+            wishes: number;
+            album: { id: string };
+        }[];
     }[];
 };
 
@@ -146,6 +150,7 @@ test('demo Copies and wishes sit in derived Editions, not only Standard ones', a
         { name: 'Standard edition', libraryCount: 1, wishlistCount: 0 },
     ]);
     assert.deepEqual(await collectedEditions(ten), [
+        { name: 'Standard edition', libraryCount: 0, wishlistCount: 1 },
         {
             name: 'Deluxe edition (28 tracks)',
             libraryCount: 0,
@@ -154,29 +159,22 @@ test('demo Copies and wishes sit in derived Editions, not only Standard ones', a
     ]);
 });
 
-test('McCartney III has a Copy in an Edition whose Releases are no longer listed', async () => {
-    assert.deepEqual(
-        (await selectionsOf(mcCartneyIII)).map(
-            ({ name, libraryCount, releasesUnlisted }) => ({
-                name,
-                libraryCount,
-                releasesUnlisted,
-            }),
-        ),
-        [
-            {
-                name: 'Standard edition',
-                libraryCount: 1,
-                releasesUnlisted: true,
-            },
-            {
-                name: 'Unknown edition',
-                libraryCount: 0,
-                releasesUnlisted: false,
-            },
-        ],
-    );
-});
+for (const [title, release, entry, stillListed] of [
+    ['McCartney III has a Copy', unlistedRelease, { copies: 1, wishes: 0 }, 0],
+    ['Ten has a wish', unlistedWishedRelease, { copies: 0, wishes: 1 }, 1],
+] as const)
+    test(`${title} for a Release that another demo Album lists now`, async () => {
+        const [standard, ...others] = await selectionsOf(release.albumId);
+        assert.equal(standard?.name, 'Standard edition');
+        assert.deepEqual(standard.movedReleases, [
+            { ...entry, album: release.movedTo },
+        ]);
+        assert.ok(others.every(({ movedReleases }) => !movedReleases.length));
+        const editions = await editionsOf(release.albumId);
+        assert.equal(editions[0]?.releaseIds.length, stillListed);
+        const [moved] = await editionsOf(release.movedTo.id);
+        assert.deepEqual(moved?.releaseIds, [release.id]);
+    });
 
 test('Gimme Some Truth. has a Release that the collector moved to an Edition they made', async () => {
     assert.deepEqual(

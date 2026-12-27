@@ -13,6 +13,7 @@ import {
 import { queueWrite } from '@/db/write-queue';
 import { hiddenEditionIds } from './edition-derivation.ts';
 import { newSavedAlbumData } from './metadata.ts';
+import { releaseElsewhereText } from './release-collection.ts';
 import {
     compareEditions,
     editionDisplayName,
@@ -24,6 +25,7 @@ import {
     type editionSelectionsChangeSchema,
     type releaseCollectionChangeSchema,
     type scopedCollectionRemovalSchema,
+    type AlbumLink,
     type OwnedFormat,
 } from './schemas.ts';
 import { EditionsChangedError, LibraryError } from './store.ts';
@@ -55,6 +57,50 @@ export function editionFormats(
 }
 
 /**
+ * The Releases of the Album, or only the given one, that Copies and wishes in
+ * other Albums name, with those Albums. MusicBrainz moved such a Release here,
+ * and its entries wait in the old Album until the collector moves them.
+ */
+async function releasesElsewhere(
+    em: EntityManager,
+    albumId: string,
+    releaseId?: string,
+) {
+    const where = {
+        album: { $ne: albumId },
+        release: { album: albumId, ...(releaseId && { id: releaseId }) },
+    };
+    const options = {
+        populate: ['album'],
+        orderBy: { album: { title: 'asc', id: 'asc' } },
+    } as const;
+    const copies = await em.getRepository(CopyEntity).find(where, options);
+    const wishes = await em
+        .getRepository(WishlistSelectionEntity)
+        .find(where, options);
+    const found = new Map<
+        string,
+        { releaseId: string; library: AlbumLink[]; wishlist: AlbumLink[] }
+    >();
+    for (const [list, entries] of [
+        ['library', copies],
+        ['wishlist', wishes],
+    ] as const)
+        for (const { release, album } of entries) {
+            if (!release) continue;
+            const entry = found.get(release.id) ?? {
+                releaseId: release.id,
+                library: [],
+                wishlist: [],
+            };
+            found.set(release.id, entry);
+            if (!entry[list].some(({ id }) => id === album.id))
+                entry[list].push({ id: album.id, title: album.title });
+        }
+    return [...found.values()];
+}
+
+/**
  * The Album's Editions with their Copies and wishes, without the hidden ones
  * (see `hiddenEditionIds`), such as one whose last Copy was just removed.
  */
@@ -70,10 +116,37 @@ export async function listEditionSelections(albumId: string) {
             );
         const allCopies = await em
             .getRepository(CopyEntity)
-            .find({ album: albumId });
+            .find({ album: albumId }, { populate: ['release.album'] });
         const allWishes = await em
             .getRepository(WishlistSelectionEntity)
-            .find({ album: albumId });
+            .find({ album: albumId }, { populate: ['release.album'] });
+        const movedReleases = (editionId: string) => {
+            const moved = new Map<
+                string,
+                { copies: number; wishes: number; album: AlbumLink }
+            >();
+            for (const [kind, entries] of [
+                ['copies', allCopies],
+                ['wishes', allWishes],
+            ] as const)
+                for (const { edition, release } of entries) {
+                    if (
+                        !release ||
+                        edition.id !== editionId ||
+                        release.album.id === albumId
+                    )
+                        continue;
+                    const { id, title } = release.album;
+                    const entry = moved.get(release.id) ?? {
+                        copies: 0,
+                        wishes: 0,
+                        album: { id, title },
+                    };
+                    entry[kind] += 1;
+                    moved.set(release.id, entry);
+                }
+            return [...moved.values()];
+        };
         const releases = await em
             .getRepository(CatalogReleaseEntity)
             .find({ album: albumId });
@@ -102,6 +175,7 @@ export async function listEditionSelections(albumId: string) {
             wishlistReleaseIds: allWishes.flatMap((wish) =>
                 wish.release ? [wish.release.id] : [],
             ),
+            releasesElsewhere: await releasesElsewhere(em, albumId),
             editions: editions.toSorted(compareEditions).map((edition) => {
                 const owned = copies.filter(
                     (copy) => copy.edition.id === edition.id,
@@ -115,17 +189,7 @@ export async function listEditionSelections(albumId: string) {
                     name: editionDisplayName(edition),
                     derivedName: edition.name,
                     formats: editionFormats(releases, edition.id),
-                    // A Copy or wish names a Release that the Album
-                    // no longer has, and no other Release is in it.
-                    releasesUnlisted:
-                        !releases.some(
-                            (release) => release.edition?.id === edition.id,
-                        ) &&
-                        [...allCopies, ...allWishes].some(
-                            (entry) =>
-                                entry.release != null &&
-                                entry.edition.id === edition.id,
-                        ),
+                    movedReleases: movedReleases(edition.id),
                     libraryFormats: owned.length
                         ? [
                               ...new Set(
@@ -356,6 +420,81 @@ async function refuseOwnedWish(
 }
 
 /**
+ * Refuses to add or wish for a Release that a Copy or wish in another Album
+ * names: that entry is moved here instead (see `moveReleaseEntries`).
+ */
+async function refuseSavedElsewhere(
+    em: EntityManager,
+    albumId: string,
+    releaseId: string,
+) {
+    const [elsewhere] = await releasesElsewhere(em, albumId, releaseId);
+    if (elsewhere)
+        throw new LibraryError(
+            `This Release is already saved: ${releaseElsewhereText(elsewhere)}. Move it here instead.`,
+            409,
+        );
+}
+
+/**
+ * Moves every Copy and the wish that name the Release from the Albums that
+ * listed it before to its Edition in this one, with their dates. The wish is
+ * removed when there is a Copy, as a Release is never both owned and wanted.
+ * Repeating the move changes nothing.
+ */
+export async function moveReleaseEntries(albumId: string, releaseId: string) {
+    await withDatabase((orm) =>
+        queueWrite(orm, async (em) => {
+            const release = await em
+                .getRepository(CatalogReleaseEntity)
+                .findOne(
+                    { id: releaseId, album: albumId },
+                    { populate: ['album', 'edition'] },
+                );
+            if (!release)
+                throw new LibraryError(
+                    'This Release is not in this Album. Reload and try again.',
+                    409,
+                );
+            const { album, edition } = release;
+            if (!edition)
+                throw new LibraryError(
+                    'Choose an Edition for this Release first.',
+                    409,
+                );
+            const copies = await em
+                .getRepository(CopyEntity)
+                .find({ release: releaseId });
+            const wishes = await em
+                .getRepository(WishlistSelectionEntity)
+                .find({ release: releaseId });
+            if (!copies.length && !wishes.length)
+                throw new LibraryError(
+                    'This Release is no longer in your Library or on your Wishlist.',
+                    409,
+                );
+            // Wishes in several Albums become one, with the earliest date.
+            const [wish] = copies.length
+                ? []
+                : wishes.toSorted(
+                      (a, b) =>
+                          (a.dateAdded ? Date.parse(a.dateAdded) : Infinity) -
+                              (b.dateAdded
+                                  ? Date.parse(b.dateAdded)
+                                  : Infinity) || 0,
+                  );
+            for (const entry of [...copies, ...(wish ? [wish] : [])]) {
+                entry.album = album;
+                entry.edition = edition;
+            }
+            for (const other of wishes) if (other !== wish) em.remove(other);
+            await em.flush();
+        }),
+    );
+    return listEditionSelections(albumId);
+}
+
+/**
  * Applies a Release row's change to one exact Release. It names only that
  * Release, so a row whose view of the other selections is out of date can
  * never replace or delete them.
@@ -395,6 +534,7 @@ export async function changeReleaseCollection(
                     .getRepository(CopyEntity)
                     .count({ album: albumId, release: change.releaseId });
                 if (!copies) {
+                    await refuseSavedElsewhere(em, albumId, change.releaseId);
                     // Adding an exact Release to the Library removes its
                     // exact wish; a wish for the whole Edition is kept.
                     for (const wish of wishes) em.remove(wish);
@@ -409,7 +549,8 @@ export async function changeReleaseCollection(
                 }
             } else {
                 await refuseOwnedWish(em, albumId, change.releaseId);
-                if (!wishes.length)
+                if (!wishes.length) {
+                    await refuseSavedElsewhere(em, albumId, change.releaseId);
                     em.create(WishlistSelectionEntity, {
                         id: randomUUID(),
                         album,
@@ -418,6 +559,7 @@ export async function changeReleaseCollection(
                         formats: [],
                         dateAdded,
                     });
+                }
             }
             await em.flush();
         }),
@@ -497,6 +639,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                             album: albumId,
                             release: releaseId,
                         });
+                        if (!copies.length)
+                            await refuseSavedElsewhere(em, albumId, releaseId);
                         // Adding an exact Release to the Library removes its
                         // exact wish; a Release owned before this rule may
                         // still have one, removed only on request. A wish for
@@ -523,9 +667,9 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                         const wish = await em
                             .getRepository(WishlistSelectionEntity)
                             .findOne({ album: albumId, release: releaseId });
-                        if (!wish)
+                        if (!wish) {
                             await refuseOwnedWish(em, albumId, releaseId);
-                        if (!wish)
+                            await refuseSavedElsewhere(em, albumId, releaseId);
                             em.create(WishlistSelectionEntity, {
                                 id: randomUUID(),
                                 album,
@@ -534,6 +678,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 formats: [],
                                 dateAdded,
                             });
+                        }
                     }
                 }
             }

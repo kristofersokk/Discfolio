@@ -1,4 +1,8 @@
-import type { EditionSelection } from '@/library/schemas';
+import type {
+    AlbumLink,
+    EditionSelection,
+    ReleaseElsewhere,
+} from '@/library/schemas';
 
 export type CollectionList = 'library' | 'wishlist';
 
@@ -12,13 +16,66 @@ export const collectionListLabels = {
 export type ReleaseSelections = {
     libraryReleaseIds: readonly string[];
     wishlistReleaseIds: readonly string[];
+    /** The Releases that Copies and wishes in other Albums name. */
+    releasesElsewhere: readonly (ReleaseElsewhere & { releaseId: string })[];
     editions: readonly EditionSelection[];
 };
 
+const albumNames = new Intl.ListFormat('en-GB');
+
 /**
- * Whether the exact Release is in the Library and in the Wishlist, and
- * whether its Wishlist actions are open: a Release in the Library cannot be
- * wished for, though a wish saved before that rule can still be removed.
+ * Where other Albums hold a Release's Copies and wishes, as text and links:
+ * "In your Library under " and the Album. Two old Albums, or a Copy and a wish
+ * together, are named in one sentence.
+ */
+export function releaseElsewhereParts({
+    library,
+    wishlist,
+}: ReleaseElsewhere): (string | AlbumLink)[] {
+    const names = (albums: readonly AlbumLink[]) => {
+        let next = 0;
+        return albumNames
+            .formatToParts(albums.map(({ title }) => title))
+            .map(({ type, value }) =>
+                type === 'element' ? albums[next++]! : value,
+            );
+    };
+    const sameAlbums =
+        library.length === wishlist.length &&
+        library.every(({ id }) => wishlist.some((album) => album.id === id));
+    if (sameAlbums)
+        return [
+            'In your Library and on your Wishlist under ',
+            ...names(library),
+        ];
+    return [
+        ...(library.length
+            ? ['In your Library under ', ...names(library)]
+            : []),
+        ...(wishlist.length
+            ? [
+                  library.length
+                      ? ' and on your Wishlist under '
+                      : 'On your Wishlist under ',
+                  ...names(wishlist),
+              ]
+            : []),
+    ];
+}
+
+/** `releaseElsewhereParts` as plain text. */
+export function releaseElsewhereText(elsewhere: ReleaseElsewhere): string {
+    return releaseElsewhereParts(elsewhere)
+        .map((part) => (typeof part === 'string' ? part : part.title))
+        .join('');
+}
+
+/**
+ * Whether the exact Release is in the Library and in the Wishlist, where other
+ * Albums hold it, and why each list's action is blocked, or null when it is
+ * open. A Release in the Library cannot be wished for, and one that another
+ * Album holds is moved here instead of added. An entry this Album has, such as
+ * a wish saved before those rules, can always be removed.
  */
 export function releaseCollectionState(
     selections: ReleaseSelections,
@@ -26,7 +83,24 @@ export function releaseCollectionState(
 ) {
     const library = selections.libraryReleaseIds.includes(releaseId);
     const wishlist = selections.wishlistReleaseIds.includes(releaseId);
-    return { library, wishlist, canWish: !library || wishlist };
+    const elsewhere =
+        selections.releasesElsewhere.find(
+            (entry) => entry.releaseId === releaseId,
+        ) ?? null;
+    const movable = elsewhere && releaseElsewhereText(elsewhere);
+    return {
+        library,
+        wishlist,
+        elsewhere,
+        blocked: {
+            library: library ? null : movable,
+            wishlist: wishlist
+                ? null
+                : library
+                  ? 'Already in your Library'
+                  : movable,
+        } satisfies Record<CollectionList, string | null>,
+    };
 }
 
 /**

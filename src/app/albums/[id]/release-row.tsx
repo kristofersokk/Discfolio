@@ -16,6 +16,7 @@ import {
     ReleaseCollectionMenuItems,
 } from './release-collection-actions';
 import { useReleaseCollection } from './release-collection-context';
+import { ReleaseElsewhereStrip } from './moved-release';
 import { ReleaseMoveMenuItems } from './edition-corrections';
 import {
     ReleaseDetailChips,
@@ -61,7 +62,7 @@ function ReleaseNotes({ notes }: { notes: string }) {
 /**
  * One Release in the Releases list: its cover, title, collection actions and
  * Release menu, metadata line, note that the collector moved it, detail chips,
- * errors and notes.
+ * strip that another Album holds it, errors and notes.
  */
 export function ReleaseRow({
     release,
@@ -191,6 +192,11 @@ export function ReleaseRow({
                 <ReleaseDetailsLine release={release} date={date} />
                 {edition && release.editionMoved && <ReleaseMovedNote />}
                 <ReleaseDetailChips release={release} />
+                <ReleaseElsewhereStrip
+                    release={release}
+                    buttonVariant='outline'
+                    focusAfterMove={menuTrigger}
+                />
                 {collection.errors[release.id] && (
                     <p role='alert'>{collection.errors[release.id]}</p>
                 )}

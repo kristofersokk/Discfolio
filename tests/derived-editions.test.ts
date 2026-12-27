@@ -2053,24 +2053,24 @@ test('a Copy naming a Release that left the Album keeps its Edition, with the no
             edition.name,
             edition.libraryFormats,
             edition.libraryCount,
-            edition.releasesUnlisted,
+            edition.movedReleases,
         ]);
     assert.deepEqual(await unlisted(), [
-        [standard.id, 'Standard edition', ['vinyl'], 2, false],
+        [standard.id, 'Standard edition', ['vinyl'], 2, []],
         [
             editionOf(discovered, other).id,
             'Expanded edition (+2 tracks)',
             null,
             0,
-            false,
+            [],
         ],
     ]);
 
+    const elsewhere = '00000000-0000-4000-8000-0000000004d0';
     // The CD belongs to another Album now, so this one no longer lists it.
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         const connection = orm.em.getConnection();
-        const elsewhere = '00000000-0000-4000-8000-0000000004d0';
         await connection.execute(
             "insert into saved_albums (id, title, artist, credits) values (?, 'Other Album', 'RAYE', '[]')",
             [elsewhere],
@@ -2093,9 +2093,21 @@ test('a Copy naming a Release that left the Album keeps its Edition, with the no
                 'Standard edition',
                 ['vinyl'],
                 1,
-                false,
+                [],
             ],
-            [standard.id, 'Standard edition 2', null, 1, true],
+            [
+                standard.id,
+                'Standard edition 2',
+                null,
+                1,
+                [
+                    {
+                        copies: 1,
+                        wishes: 0,
+                        album: { id: elsewhere, title: 'Other Album' },
+                    },
+                ],
+            ],
         ]);
     }
 });
@@ -2134,17 +2146,17 @@ test('an emptied named Edition that a Copy keeps does not share its name with an
                 edition.id,
                 edition.name,
                 edition.libraryFormats,
-                edition.releasesUnlisted,
+                edition.movedReleases,
             ]),
             [
-                [editionOf(discovered, cd).id, 'Standard edition', null, false],
+                [editionOf(discovered, cd).id, 'Standard edition', null, []],
                 [
                     editionOf(discovered, second).id,
                     'Anniversary edition',
                     null,
-                    false,
+                    [],
                 ],
-                [anniversary.id, 'Anniversary edition 2', ['cd'], false],
+                [anniversary.id, 'Anniversary edition 2', ['cd'], []],
             ],
         );
     }

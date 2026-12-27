@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The new Album's Release row and the collection dialog show that the Release is in the Library or on the Wishlist under the old Album, and offer "Move here".
 - [ ] The server refuses to add or wish for that Release in the new Album, whichever way the request comes.

@@ -12,15 +12,13 @@ import {
 
 const lists = ['library', 'wishlist'] as const;
 
-/** Why an owned Release's Wishlist action is disabled. */
-const ownedWishReason = 'Already in your Library';
-
 /**
  * A Release row's Library and Wishlist actions on wider screens, on for the
  * lists that hold the exact Release. An off action adds the Release; an on
  * action opens the collection dialog, where removing it is a deliberate step,
  * so neither is a toggle and each is named for what it does. An owned Release
- * cannot be wished for. Phone rows offer these actions in the Release menu
+ * cannot be wished for, and one that another Album holds cannot be added (see
+ * `releaseCollectionState`). Phone rows offer these actions in the Release menu
  * instead (see `ReleaseCollectionMenuItems`).
  */
 export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
@@ -34,7 +32,7 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
             {lists.map((list) => {
                 const label = collectionListLabels[list];
                 const on = state[list];
-                const blocked = list === 'wishlist' && !state.canWish;
+                const blocked = state.blocked[list];
                 const pending =
                     collection.pending?.list === list &&
                     collection.pending.releaseId === release.id;
@@ -50,12 +48,14 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                                 : `Add to ${label}`
                         }
                         aria-haspopup={on ? 'dialog' : undefined}
-                        aria-describedby={blocked ? reasonId : undefined}
-                        title={blocked ? ownedWishReason : undefined}
+                        aria-describedby={
+                            blocked ? `${reasonId}-${list}` : undefined
+                        }
+                        title={blocked ?? undefined}
                         pending={pending}
                         disabled={
                             !pending &&
-                            (blocked ||
+                            (blocked !== null ||
                                 !collection.available ||
                                 release.editionId === null)
                         }
@@ -71,10 +71,17 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                     />
                 );
             })}
-            {!state.canWish && (
-                <span id={reasonId} className='sr-only'>
-                    {ownedWishReason}
-                </span>
+            {lists.map(
+                (list) =>
+                    state.blocked[list] && (
+                        <span
+                            key={list}
+                            id={`${reasonId}-${list}`}
+                            className='sr-only'
+                        >
+                            {state.blocked[list]}
+                        </span>
+                    ),
             )}
         </span>
     );
@@ -84,7 +91,8 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
  * The Release menu's Add and Remove items for the Library and Wishlist, on
  * phones only, where the row has no buttons for them (see
  * `ReleaseCollectionButtons`). An owned Release cannot be wished for, and its
- * item says why.
+ * item says why. For a Release that another Album holds, the row's strip shows
+ * the reason, so the items have it for assistive technology only.
  */
 export function ReleaseCollectionMenuItems({
     release,
@@ -101,13 +109,13 @@ export function ReleaseCollectionMenuItems({
     return lists.map((list) => {
         const label = collectionListLabels[list];
         const on = state[list];
-        const blocked = list === 'wishlist' && !state.canWish;
+        const blocked = state.blocked[list];
         return (
             <Menu.Item
                 key={list}
                 className='collection-menu-item'
                 disabled={
-                    blocked ||
+                    blocked !== null ||
                     !collection.available ||
                     release.editionId === null
                 }
@@ -126,9 +134,13 @@ export function ReleaseCollectionMenuItems({
                 {blocked && (
                     <span
                         id={`${id}-${list}-reason`}
-                        className='collection-menu-item-reason'
+                        className={
+                            state.library
+                                ? 'collection-menu-item-reason'
+                                : 'sr-only'
+                        }
                     >
-                        {ownedWishReason}
+                        {blocked}
                     </span>
                 )}
             </Menu.Item>

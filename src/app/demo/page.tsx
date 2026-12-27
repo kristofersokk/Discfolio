@@ -10,6 +10,7 @@ import {
     previewReleases,
     previewWishlistAlbums,
     unlistedRelease,
+    unlistedWishedRelease,
 } from '@/demo-mode/fixtures';
 
 export default function DemoPage() {
@@ -55,8 +56,23 @@ export default function DemoPage() {
                 />
                 <DemoCard
                     href={`/albums/${unlistedRelease.albumId}`}
-                    title='Edition without listed Releases'
-                    description='Open an Album with a Copy of a Release that MusicBrainz no longer lists for it.'
+                    title='Copy whose Release moved away'
+                    description='Open an Album with a Copy of a Release that MusicBrainz lists for another Album now, and follow its Edition card there.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedRelease.movedTo.id}`}
+                    title='Album a Release moved to'
+                    description='Open the Album that lists the Release now, and move the Copy there from its row or the collection dialog.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedWishedRelease.albumId}`}
+                    title='Wish whose Release moved away'
+                    description='Open an Album with a wish for a moved Release, in an Edition that still has another Release.'
+                />
+                <DemoCard
+                    href={`/albums/${unlistedWishedRelease.movedTo.id}`}
+                    title='Album a wished Release moved to'
+                    description='Open the Album that lists the wished Release now, and move the wish there.'
                 />
                 <DemoCard
                     href={`/albums/${movedRelease.albumId}`}
