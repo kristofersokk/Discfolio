@@ -428,6 +428,9 @@ h2 {
     overflow-wrap: anywhere;
 }
 .collection-card-details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     min-width: 0;
 }
 .collection-card-details .card-primary-link {
@@ -438,8 +441,12 @@ h2 {
     color: var(--color-muted-foreground);
     font-size: 0.875rem;
     line-height: 1.4;
-    margin-top: 0.6rem;
+    /* The lines of a row's cards end together, at the bottom of the cards. */
+    margin-top: auto;
     padding-top: 0.6rem;
+}
+.collection-card-details > :nth-last-child(2) {
+    margin-bottom: 0.6rem;
 }
 .collection-editions > * + * {
     margin-top: 0.25rem;
@@ -733,6 +740,10 @@ h2 {
 }
 .artist-credit-link {
     text-decoration: underline;
+}
+/* On cards, names with and without a link look the same until used. */
+.album-card .artist-credit-link:not(:hover, :focus-visible) {
+    text-decoration: none;
 }
 .collection-form {
     margin-top: 1.5rem;

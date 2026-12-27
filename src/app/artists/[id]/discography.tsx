@@ -33,7 +33,7 @@ import {
 } from '@/app/browse-card-skeleton';
 import { Button } from '@/components/atoms/button';
 import { BackLink } from '@/components/molecules/back-link';
-import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';

@@ -4,6 +4,7 @@ import { LibraryIcon, WishlistIcon } from '@/components/atoms/collection-icons';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Button } from '@/components/atoms/button';
 import { Tooltip } from '@/components/atoms/tooltip';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { BackLink } from '@/components/molecules/back-link';
 import { Brand } from '@/components/molecules/brand';
 import { CollectionAction } from '@/components/molecules/collection-action';
@@ -169,6 +170,25 @@ export default function GalleryPage() {
                         ),
                     )}
                 </Group>
+                <Group scope='tooltip' title='In lines' row>
+                    <Tooltip
+                        wraps
+                        content='A long text, such as the whole title of an Album, breaks into lines'
+                    >
+                        <Button variant='outline'>long</Button>
+                    </Tooltip>
+                </Group>
+            </Component>
+
+            <Component title='Artist credits'>
+                <Group scope='artist-credits' title='On a card'>
+                    <div className='album-card w-fit'>
+                        <CreditsExample />
+                    </div>
+                </Group>
+                <Group scope='artist-credits' title='Elsewhere'>
+                    <CreditsExample />
+                </Group>
             </Component>
 
             <Component title='Brand'>
@@ -283,6 +303,26 @@ function Component({
             </h2>
             <div className='grid gap-6'>{children}</div>
         </section>
+    );
+}
+
+/** An Artist with a page, then one without. */
+function CreditsExample() {
+    return (
+        <p className='muted'>
+            <ArtistCredits
+                credits={[
+                    {
+                        id: '10000000-0000-4000-8000-000000000001',
+                        name: 'Linked Artist',
+                        joinPhrase: ' & ',
+                    },
+                    { id: null, name: 'Unlinked Artist', joinPhrase: '' },
+                ]}
+                fallback=''
+                ownPath='/'
+            />
+        </p>
     );
 }
 

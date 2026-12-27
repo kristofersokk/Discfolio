@@ -204,6 +204,21 @@ test(
                     .waitFor();
             }
 
+            await tooltips.getByRole('button', { name: 'long' }).focus();
+            await page
+                .locator('[data-slot="tooltip"]')
+                .getByText('A long text, such as the whole title')
+                .waitFor();
+
+            const credits = page.getByRole('region', {
+                name: 'Artist credits',
+            });
+            for (const name of ['On a card', 'Elsewhere'])
+                await credits
+                    .getByRole('region', { name })
+                    .getByRole('link', { name: 'Linked Artist' })
+                    .waitFor();
+
             // The Collection action molecule in every state, labelled and
             // icon-only.
             const actions = page.getByRole('region', {

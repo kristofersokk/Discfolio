@@ -4,7 +4,7 @@ import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { Button } from '@/components/atoms/button';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     formatLabels,
     type SavedAlbum,
@@ -12,6 +12,7 @@ import {
 } from '@/library/schemas';
 import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { Skeleton } from '@/components/atoms/skeleton';
+import { Tooltip } from '@/components/atoms/tooltip';
 import { albumHref } from './detail-navigation';
 import { AlbumArtwork } from './album-artwork';
 import {
@@ -19,7 +20,7 @@ import {
     FormatSelectorPanel,
     formatFilterOptions,
 } from './format-selector';
-import { ArtistCredits } from './artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
@@ -265,24 +266,16 @@ export function Library({
                                                         transition
                                                     />
                                                     <div className='collection-card-details'>
-                                                        <Link
-                                                            className='card-primary-link'
-                                                            href={albumHref(
-                                                                album.id,
-                                                                sourcePath,
-                                                            )}
-                                                            id={`album-${album.id}`}
-                                                            aria-labelledby={`album-${album.id} editions-${album.id}`}
+                                                        <CardTitle
+                                                            album={album}
+                                                            sourcePath={
+                                                                sourcePath
+                                                            }
+                                                        />
+                                                        <span
+                                                            className='muted block'
+                                                            data-slot='card-artist'
                                                         >
-                                                            <strong>
-                                                                {album.title}
-                                                            </strong>
-                                                            <span className='sr-only'>
-                                                                {' '}
-                                                                {album.artist}
-                                                            </span>
-                                                        </Link>
-                                                        <span className='muted block'>
                                                             <ArtistCredits
                                                                 credits={
                                                                     album.credits
@@ -301,6 +294,7 @@ export function Library({
                                                         </span>
                                                         <div
                                                             className='collection-editions'
+                                                            data-slot='card-editions'
                                                             id={`editions-${album.id}`}
                                                         >
                                                             {entries.map(
@@ -313,29 +307,9 @@ export function Library({
                                                                     >
                                                                         {entry.editionName ||
                                                                             'Standard'}
-                                                                        {wishlist && (
-                                                                            <>
-                                                                                {
-                                                                                    ' · '
-                                                                                }
-                                                                                {entry
-                                                                                    .formats
-                                                                                    .length ===
-                                                                                0
-                                                                                    ? 'Any format'
-                                                                                    : entry.formats
-                                                                                          .map(
-                                                                                              (
-                                                                                                  format,
-                                                                                              ) =>
-                                                                                                  formatLabels[
-                                                                                                      format
-                                                                                                  ],
-                                                                                          )
-                                                                                          .join(
-                                                                                              ', ',
-                                                                                          )}
-                                                                            </>
+                                                                        {' · '}
+                                                                        {formatNames(
+                                                                            entry,
                                                                         )}
                                                                     </div>
                                                                 ),
@@ -353,6 +327,49 @@ export function Library({
                 )}
             </FormatSelector>
         </>
+    );
+}
+
+/** The Formats of a card's Edition, for the end of its Edition line. */
+function formatNames(entry: SavedAlbum | WishedAlbum): string {
+    const names = entry.formats.map((format) => formatLabels[format]);
+    // Only Library entries have the field: a wish has chosen Formats or any.
+    if (!('hasUnknownFormat' in entry)) return names.join(', ') || 'Any format';
+    if (entry.hasUnknownFormat || names.length === 0)
+        names.push('Unknown format');
+    return names.join(', ');
+}
+
+/** The Album link of a card. A title cut to two lines has a tooltip. */
+function CardTitle({
+    album,
+    sourcePath,
+}: {
+    album: SavedAlbum | WishedAlbum;
+    sourcePath: string;
+}) {
+    const title = useRef<HTMLElement>(null);
+    return (
+        <Tooltip
+            content={album.title}
+            wraps
+            opensWhen={() =>
+                title.current !== null &&
+                title.current.scrollHeight > title.current.clientHeight
+            }
+        >
+            <Link
+                className='card-primary-link'
+                href={albumHref(album.id, sourcePath)}
+                id={`album-${album.id}`}
+                aria-labelledby={`album-${album.id} editions-${album.id}`}
+            >
+                <strong ref={title} className='line-clamp-2'>
+                    {album.title}
+                </strong>
+                <span className='sr-only'> {album.artist}</span>
+            </Link>
+        </Tooltip>
     );
 }
 

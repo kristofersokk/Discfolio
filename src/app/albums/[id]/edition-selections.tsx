@@ -48,7 +48,7 @@ import {
     MetadataDialog,
     RefreshMenuItem,
 } from '@/app/catalog-source-menu';
-import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';

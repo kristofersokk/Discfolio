@@ -668,17 +668,12 @@ test(
                     await cards.nth(0).innerText(),
                     list === 'Wishlist'
                         ? /Another album.*Radiohead.*2000.*Standard · CD/su
-                        : /Another album.*Radiohead.*2000.*Standard/su,
+                        : /Another album.*Radiohead.*2000.*Standard · CD/su,
                 );
                 assert.match(
                     await cards.nth(1).innerText(),
                     wishlistFormat(list),
                 );
-                if (list === 'Library')
-                    assert.doesNotMatch(
-                        await cards.nth(1).innerText(),
-                        /Vinyl\/LP|Digital|CD|Unknown format/su,
-                    );
                 assert.match(
                     await cards.nth(2).innerText(),
                     /AnExtraordinarilyLongUnbrokenAlbumTitle.*AnExtraordinarilyLongUnbrokenArtistName/su,
@@ -1411,7 +1406,7 @@ test(
 function wishlistFormat(list: 'Library' | 'Wishlist') {
     return list === 'Wishlist'
         ? /Kid A.*Radiohead.*2000.*Standard · Any format.*Deluxe · Digital/su
-        : /Kid A.*Radiohead.*2000.*Standard.*Deluxe/su;
+        : /Kid A.*Radiohead.*2000.*Standard · Vinyl\/LP, CD, Unknown format.*Deluxe · Digital/su;
 }
 
 test(

@@ -14,7 +14,7 @@ import {
     BrowseCardSkeletons,
     LoadingStatusText,
 } from '@/app/browse-card-skeleton';
-import { ArtistCredits } from '@/app/artist-credits';
+import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
 import {

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Browser tests cover card details, chips and Artist name links.
 - [ ] Screenshots at 1280 and 390 wide are attached to the Answer.
