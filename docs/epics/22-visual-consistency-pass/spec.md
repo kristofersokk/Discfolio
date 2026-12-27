@@ -1,6 +1,6 @@
 # 22: Visual consistency pass
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
