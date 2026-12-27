@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Request } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -65,9 +66,9 @@ async function seed(directory: string) {
             'insert into release_discovery (album_id, completed_at) values (?, ?)',
             [id, new Date().toISOString()],
         );
-        const em = orm.em.fork();
-        const album = await em.findOneOrFail(AlbumEntity, { id });
-        await deriveEditions(em, album);
+        await queueWrite(orm, async (em) =>
+            deriveEditions(em, await em.findOneOrFail(AlbumEntity, { id })),
+        );
     } finally {
         await orm.close();
     }

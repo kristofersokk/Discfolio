@@ -5,6 +5,7 @@ import {
     AlbumRefreshProgressEntity,
     SavedAlbumEligibilityEntity,
 } from '@/db/entities';
+import { queueWrite } from '@/db/write-queue';
 import { LibraryError } from './store.ts';
 
 export async function savedAlbumEligibility(): Promise<{
@@ -38,7 +39,7 @@ export async function recordAlbumEligibility(
     if (!ineligibleIds.length && !eligibleIds.length) return;
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
-        await orm.em.fork().transactional(async (em) => {
+        await queueWrite(orm, async (em) => {
             const albumId = ineligibleIds[0] ?? eligibleIds[0];
             if (
                 token &&

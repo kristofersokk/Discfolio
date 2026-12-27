@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { register } from 'tsx/esm/api';
+import type { WriteEntityManager } from '@/db/write-queue';
 
 register();
 
@@ -607,7 +608,9 @@ for (const list of ['library', 'wishlist'] as const)
             ],
         });
         try {
-            const em = orm.em.fork();
+            // Outside the queue and without a transaction, as only another
+            // process can write while a queued derivation runs.
+            const em = orm.em.fork() as WriteEntityManager;
             await deriveEditions(
                 em,
                 await em.findOneOrFail(AlbumEntity, { id: hopeId }),
