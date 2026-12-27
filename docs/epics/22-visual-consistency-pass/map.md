@@ -9,6 +9,7 @@
 - [03](./issues/03-even-library-and-wishlist-cards.md): Library and Wishlist cards show Edition and Format in even rows, with titles cut to two lines; only the Library has an Unknown chip
 - [04](./issues/04-tidy-the-artist-and-search-pages.md): Artist page cards name the Artists only for an Album by several; a complete discography shows no status line; the Search form is as wide as its results, with the button beside the field above phone width
 - [05](./issues/05-fix-the-album-page-phone-layout.md): On phones the Edition panels keep the page inset with the Release count on the name's line, and the shared format tabs fade with a chevron on each side that hides more
+- [06](./issues/06-fit-the-browse-controls-at-any-width.md): The browse controls follow the width of their panel: fields side by side below the pills, below each other when narrow, and one row when wide
 
 ## Issue order
 
@@ -19,5 +20,6 @@
 | [03: Even Library and Wishlist cards](./issues/03-even-library-and-wishlist-cards.md)                                           | None       | resolved     |
 | [04: Tidy the Artist and Search pages](./issues/04-tidy-the-artist-and-search-pages.md)                                         | 01, 02     | resolved     |
 | [05: Fix the Album page phone layout](./issues/05-fix-the-album-page-phone-layout.md)                                           | 02         | resolved     |
-| [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md)                                 | 02         | claimed      |
+| [06: Fit the browse controls at any width](./issues/06-fit-the-browse-controls-at-any-width.md)                                 | 02         | resolved     |
 | [07: Show more tabs in the Release picker on wide screens](./issues/07-show-more-tabs-in-the-release-picker-on-wide-screens.md) | 05         | needs-triage |
+| [08: Show the browse controls while the list loads](./issues/08-show-the-browse-controls-while-the-list-loads.md)               | 06         | needs-triage |
