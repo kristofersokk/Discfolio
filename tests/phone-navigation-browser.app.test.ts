@@ -23,6 +23,19 @@ async function openLibrary(page: Page, base: string) {
     await link(page, 'Wishlist').getByText(/^\d+$/u).waitFor();
 }
 
+/** Waits until no animation moves the page; endless ones may go on. */
+function animationsDone(page: Page) {
+    return page.waitForFunction(() =>
+        document
+            .getAnimations()
+            .every(
+                ({ effect, playState }) =>
+                    playState !== 'running' ||
+                    effect?.getComputedTiming().endTime === Infinity,
+            ),
+    );
+}
+
 /** Whether nothing covers the middle of the bar. */
 function isBarOnTop(page: Page) {
     // A dialog hides the bar from its role, so this finds it by its tag.
@@ -181,6 +194,9 @@ test('nothing ends up behind the bottom bar', { timeout: 180_000 }, (t) =>
                         (value) => value > 0,
                     );
                     assert.ok(gap > 0, `the end is ${gap}px above`);
+                    // A card that a list animation still moves is not yet where
+                    // focus scrolls to.
+                    await animationsDone(page);
                     // Each control, focused from the top of the page.
                     const covered = await bar(page).evaluate((element) => {
                         window.scrollTo(0, 0);

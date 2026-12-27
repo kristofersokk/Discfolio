@@ -210,7 +210,7 @@ test(
             );
             assert.equal(
                 new URL((await back.getAttribute('href')) ?? '', base).pathname,
-                '/search',
+                '/',
             );
             // The names say the action, so no collection action is a toggle.
             for (const name of [
