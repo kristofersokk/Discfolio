@@ -8,7 +8,7 @@ The user chose this on 2026-12-27: candidate A at [768 wide](../screenshots/40-1
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Where the text area of a row is 25rem or narrower, and on phones, the ⋯ menu is at the top right, level with the title's first line, with the icon-only Library and Wishlist buttons one below the other under it. The title has all the width beside that column; chips may use the full width below it.
 - [ ] Wider rows look as they do now.

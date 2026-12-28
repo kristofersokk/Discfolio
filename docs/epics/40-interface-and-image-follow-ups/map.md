@@ -35,5 +35,5 @@
 | [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                                           | None       | needs-triage    |
 | [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)                | None       | needs-triage    |
 | [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | needs-triage    |
-| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | ready-for-agent |
+| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | claimed         |
 | [17: Put the type chip after the name in result cards](./issues/17-put-the-type-chip-after-the-name-in-result-cards.md)                   | None       | ready-for-agent |
