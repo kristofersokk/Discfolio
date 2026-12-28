@@ -21,3 +21,5 @@ The ticket assumed that Commons sends the Mark as the licence link. It does not:
 A real file: [`File:Hyginus 'Gene' Leon (cropped).jpg`](<https://commons.wikimedia.org/wiki/File:Hyginus_%27Gene%27_Leon_(cropped).jpg>), with no `LicenseUrl` and the external link `https://creativecommons.org/publicdomain/mark/1.0/`. Only 93 of the 200 files have that link; the rest stay refused, which is [12](./12-half-of-the-pdm-owner-files-have-no-mark-link.md).
 
 Test seen failing before the change, in `tests/artist-image.test.ts`: "a PDM-owner image is a public-domain image that links the Public Domain Mark" got no image. The two refusal tests passed before too, as every `PDM` name was refused then.
+
+[12](./12-half-of-the-pdm-owner-files-have-no-mark-link.md) replaced this rule on 2026-12-27: the licence name `PDM-owner` alone is enough, and the file page's external links are no longer asked for.

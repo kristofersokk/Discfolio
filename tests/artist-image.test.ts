@@ -23,7 +23,6 @@ function providerResponses(
     licenseUrl: string | null = 'https://creativecommons.org/licenses/by/4.0/',
     extraMetadata: Record<string, { value: unknown }> = {},
     license = 'CC BY 4.0',
-    externalLinks: string[] = [],
 ) {
     return async (input: string | URL | Request) => {
         const url = new URL(String(input));
@@ -47,15 +46,6 @@ function providerResponses(
                     pages: [
                         {
                             title: 'File:Portrait.png',
-                            // Sent only when the file's links are asked for.
-                            ...(url.searchParams
-                                .get('prop')
-                                ?.split('|')
-                                .includes('extlinks') && {
-                                extlinks: externalLinks.map((link) => ({
-                                    url: link,
-                                })),
-                            }),
                             imageinfo: [
                                 {
                                     url: 'https://upload.wikimedia.org/portrait.png',
@@ -157,12 +147,11 @@ async function loadLicensed(
     license: string,
     licenseUrl: string | null,
     author: string | null = 'Photographer',
-    externalLinks: string[] = [],
 ) {
     mock.method(
         globalThis,
         'fetch',
-        providerResponses(author, licenseUrl, {}, license, externalLinks),
+        providerResponses(author, licenseUrl, {}, license),
     );
     try {
         return await loadVerifiedArtistImage(artistId);
@@ -202,54 +191,41 @@ test('a public-domain image is accepted with or without a licence link', async (
     assert.equal(unlinked?.credit, 'Photographer');
 });
 
-/** Loads a `PDM-owner` image whose file page has these external links. */
-function loadMarked(
-    links: string[],
-    licenseUrl: string | null = null,
-    license = 'PDM-owner',
-) {
-    return loadLicensed(license, licenseUrl, 'PMO Barbados<br>Note', links);
+/** Loads a `PDM-owner` image with this licence link. */
+function loadMarked(licenseUrl: string | null, license = 'PDM-owner') {
+    return loadLicensed(license, licenseUrl, 'PMO Barbados<br>Note');
 }
 
 test('a PDM-owner image is a public-domain image that links the Public Domain Mark', async () => {
-    // Commons sends no licence link for it, but the file page has the link.
-    const image = await loadMarked([
-        'https://www.flickr.com/photos/pmobarbados/51629618160/',
-        publicDomainMark,
-    ]);
+    // Commons sends no licence link for it, so the app supplies the Mark's.
+    const image = await loadMarked(null);
     assert.equal(image?.license, 'Public domain');
     assert.equal(image.licenseUrl, publicDomainMark);
     assert.equal(image.credit, 'PMO Barbados');
     assert.equal(
-        (await loadMarked([], publicDomainMark))?.licenseUrl,
+        (await loadMarked(publicDomainMark))?.licenseUrl,
         publicDomainMark,
     );
 });
 
-test('a PDM-owner image without a link to the Public Domain Mark is refused', async () => {
-    const other = 'https://creativecommons.org/licenses/by-nc/4.0/';
-    for (const [links, licenseUrl] of [
-        [[], null],
-        [[cc0, other], null],
-        [['https://example.org/publicdomain/mark/1.0/'], null],
-        [[`https://example.org/?${publicDomainMark}`], null],
-        [[publicDomainMark], other],
-        [[publicDomainMark], cc0],
-    ] as const)
-        assert.equal(
-            await loadMarked([...links], licenseUrl),
-            null,
-            `${links.join(' ')} with ${licenseUrl}`,
-        );
+test('a PDM-owner image with another licence link is refused', async () => {
+    for (const licenseUrl of [
+        cc0,
+        'https://creativecommons.org/licenses/by-nc/4.0/',
+        'https://example.org/publicdomain/mark/1.0/',
+        `https://example.org/?${publicDomainMark}`,
+    ])
+        assert.equal(await loadMarked(licenseUrl), null, licenseUrl);
 });
 
 test('other licence names that start with PDM are refused', async () => {
     for (const license of ['PDM', 'PDM-author', 'PDMark-owner', 'PDM-owner 2'])
-        assert.equal(
-            await loadMarked([publicDomainMark], publicDomainMark, license),
-            null,
-            license,
-        );
+        for (const licenseUrl of [null, publicDomainMark])
+            assert.equal(
+                await loadMarked(licenseUrl, license),
+                null,
+                `${license} with ${licenseUrl}`,
+            );
 });
 
 test('an unknown author of a public-domain image is not credited', async () => {

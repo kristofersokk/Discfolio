@@ -38,8 +38,6 @@ const commonsResponse = z.object({
                         }),
                     )
                     .optional(),
-                /** The external links on the file's page. */
-                extlinks: z.array(z.object({ url: z.string() })).optional(),
             }),
         ),
     }),
@@ -115,7 +113,6 @@ const PUBLIC_DOMAIN_MARK =
 function acceptedLicense(
     name: string | undefined,
     link: string | undefined,
-    pageLinks: string[],
 ): { license: string; licenseUrl: string | null; needsAuthor: boolean } | null {
     if (!name) return null;
     if (/^CC BY(?:-SA)? (?:2\.0|2\.5|3\.0|4\.0)$/u.test(name)) {
@@ -133,12 +130,9 @@ function acceptedLicense(
             : null;
     }
     // A copyright holder's Public Domain Mark. Commons gives no licence link
-    // for it, so the link on the file's page counts.
-    if (name === 'PDM-owner') {
-        const marked = link
-            ? PUBLIC_DOMAIN_MARK.test(link)
-            : pageLinks.some((url) => PUBLIC_DOMAIN_MARK.test(url));
-        return marked
+    // for it, so the name is enough and the app supplies the Mark's link.
+    if (name === 'PDM-owner')
+        return !link || PUBLIC_DOMAIN_MARK.test(link)
             ? {
                   license: 'Public domain',
                   licenseUrl:
@@ -146,7 +140,6 @@ function acceptedLicense(
                   needsAuthor: false,
               }
             : null;
-    }
     if (name !== 'CC0' && name !== 'Public domain') return null;
     if (!link)
         return name === 'Public domain'
@@ -364,9 +357,8 @@ async function commonsImage(
             action: 'query',
             format: 'json',
             formatversion: '2',
-            prop: 'imageinfo|extlinks',
+            prop: 'imageinfo',
             iiprop: 'url|mime|extmetadata',
-            ellimit: 'max',
             titles: title,
         },
     );
@@ -382,7 +374,6 @@ async function commonsImage(
     const accepted = acceptedLicense(
         info.extmetadata.LicenseShortName?.value,
         info.extmetadata.LicenseUrl?.value,
-        page.extlinks?.map(({ url }) => url) ?? [],
     );
     if (!accepted) return null;
     const { license, licenseUrl, needsAuthor } = accepted;
