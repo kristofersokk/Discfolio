@@ -15,6 +15,7 @@
 - [04](./issues/04-keep-the-focus-after-undoing-a-move.md): "Undo move" gives the focus to the new menu button of the Release through the same `refocusRelease` as the move dialog, once the undo has succeeded
 - [07](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md): A long Release title wraps beside the row buttons and menu, which stay level with its first line; where a row is too narrow for both buttons beside it, they stand above each other
 - [06](./issues/06-fit-the-album-panel-at-any-width.md): The Album panel stands its cover above the text where the panel, not the window, is at most 39.5rem wide; result cards put their details below the cover when enlarged text leaves no room beside it
+- [12](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md): The licence name PDM-owner alone is enough; the app supplies the link to the Public Domain Mark
 
 ## Issue order
 
@@ -31,7 +32,7 @@
 | [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                       | None       | resolved     |
 | [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                                   | None       | resolved     |
 | [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                       | None       | needs-triage |
-| [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)              | 10         | claimed      |
+| [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)              | 10         | resolved     |
 | [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                             | None       | needs-triage |
 | [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)  | None       | needs-triage |
 | [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md) | None       | needs-triage |
