@@ -22,23 +22,23 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                    | Blocked by | Status       |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                                     | None       | resolved     |
-| [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                                           | 01, 03     | resolved     |
-| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)                           | None       | resolved     |
-| [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                                             | None       | resolved     |
-| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                                           | None       | resolved     |
-| [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                                   | None       | resolved     |
-| [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md)                   | None       | resolved     |
-| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)                               | None       | resolved     |
-| [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                                     | None       | resolved     |
-| [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                                                 | None       | resolved     |
-| [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                                     | None       | needs-triage |
-| [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)                            | 10         | resolved     |
-| [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                                           | None       | needs-triage |
-| [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)                | None       | needs-triage |
-| [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | resolved     |
-| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | resolved     |
-| [17: Put the type chip after the name in result cards](./issues/17-put-the-type-chip-after-the-name-in-result-cards.md)                   | None       | resolved     |
-| [18: Keep the focus on the Search page buttons](./issues/18-keep-the-focus-on-the-search-page-buttons.md)                                 | None       | needs-triage |
+| Ticket                                                                                                                                    | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Choose the retry of small failed covers](./issues/01-choose-the-retry-of-small-failed-covers.md)                                     | None       | resolved |
+| [02: Fit the retry in small failed covers](./issues/02-fit-the-retry-in-small-failed-covers.md)                                           | 01, 03     | resolved |
+| [03: Keep the focus when Retry removes its button](./issues/03-keep-the-focus-when-retry-removes-its-button.md)                           | None       | resolved |
+| [04: Keep the focus after undoing a move](./issues/04-keep-the-focus-after-undoing-a-move.md)                                             | None       | resolved |
+| [05: Finish failed image requests](./issues/05-finish-failed-image-requests.md)                                                           | None       | resolved |
+| [06: Fit the Album panel at any width](./issues/06-fit-the-album-panel-at-any-width.md)                                                   | None       | resolved |
+| [07: Keep the row buttons beside a long Release title](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md)                   | None       | resolved |
+| [08: Check image bytes when storing and reading](./issues/08-check-image-bytes-when-storing-and-reading.md)                               | None       | resolved |
+| [09: Keep long Commons credits short](./issues/09-keep-long-commons-credits-short.md)                                                     | None       | resolved |
+| [10: Accept the PDM-owner licence name](./issues/10-accept-the-pdm-owner-licence-name.md)                                                 | None       | resolved |
+| [11: Show that a retried Album artwork loads](./issues/11-show-that-a-retried-album-artwork-loads.md)                                     | None       | resolved |
+| [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)                            | 10         | resolved |
+| [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                                           | None       | resolved |
+| [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)                | None       | wontfix  |
+| [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | resolved |
+| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | resolved |
+| [17: Put the type chip after the name in result cards](./issues/17-put-the-type-chip-after-the-name-in-result-cards.md)                   | None       | resolved |
+| [18: Keep the focus on the Search page buttons](./issues/18-keep-the-focus-on-the-search-page-buttons.md)                                 | None       | resolved |

@@ -17,7 +17,7 @@ Split both files along the parts they already have, so that a change needs only 
 
 ## Implementation Decisions
 
-- The epic waits for epics 41, 42 and 43, which may change the same files.
+- The epic waits for epics 41, 42, 43 and 46, which may change the same files.
 - Behavior, look, wording and requests to MusicBrainz stay the same.
 - Each ticket chooses its parts from the code as it is then. A part has a small interface of its own; a file is not cut only to reach a line count.
 - The MusicBrainz request queue stays a single one for the whole process.

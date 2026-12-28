@@ -17,3 +17,4 @@
 | [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                 | None       | ready-for-agent |
 | [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md) | None       | ready-for-agent |
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                 | None       | ready-for-agent |
+| [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)     | None       | ready-for-agent |
