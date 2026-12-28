@@ -66,7 +66,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [37: One queue for database writes](37-one-queue-for-database-writes/spec.md)                                                           | 24         | resolved        |
 | [38: Retro findings: Linux tests, the test queue and design rounds](38-retro-findings-linux-tests-test-queue-and-design-rounds/spec.md) | 36         | resolved        |
 | [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |            | resolved        |
-| [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | claimed         |
+| [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |            | resolved        |
 | [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40     | ready-for-agent |
 | [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40     | ready-for-agent |
 | [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41         | ready-for-agent |
@@ -84,3 +84,7 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [39/10: Do not ask for a retry when a stored cover is gone](39-catalog-follow-ups/issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)                                | needs-triage |
 | [39/12: Do not let a stale dialog undo what another tab changed](39-catalog-follow-ups/issues/12-do-not-let-a-stale-dialog-undo-another-tab.md)                                   | needs-triage |
 | [39/14: Do not let abandoned searches hold up a new one](39-catalog-follow-ups/issues/14-do-not-let-abandoned-searches-hold-up-a-new-one.md)                                      | needs-triage |
+| [40/11: Show that a retried Album artwork loads](40-interface-and-image-follow-ups/issues/11-show-that-a-retried-album-artwork-loads.md)                                          | needs-triage |
+| [40/13: Finish failed Album artwork requests](40-interface-and-image-follow-ups/issues/13-finish-failed-album-artwork-requests.md)                                                | needs-triage |
+| [40/14: Leave room beside the expanded sidebar with large text](40-interface-and-image-follow-ups/issues/14-leave-room-beside-the-sidebar-with-large-text.md)                     | needs-triage |
+| [40/18: Keep the focus on the Search page buttons](40-interface-and-image-follow-ups/issues/18-keep-the-focus-on-the-search-page-buttons.md)                                      | needs-triage |

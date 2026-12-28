@@ -1,6 +1,6 @@
 # 40: Interface and image follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
