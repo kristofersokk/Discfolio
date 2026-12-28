@@ -280,19 +280,15 @@ export const editionSelectionsChangeSchema = z
 
 /**
  * A Release row's change to one exact Release: it adds the Release to a list
- * or removes its wish, and leaves every other selection as it is saved.
- * Removing Copies is a step in the collection dialog, so a row cannot.
+ * and leaves every other selection as it is saved. Removing it is a step in
+ * the collection dialog, so a row cannot.
  */
-export const releaseCollectionChangeSchema = z
-    .strictObject({
-        list: z.enum(['library', 'wishlist']),
-        action: z.enum(['add', 'remove']),
-        releaseId: z.uuid(),
-        album: albumMetadataSchema.optional(),
-    })
-    .refine((value) => value.list === 'wishlist' || value.action === 'add', {
-        message: 'Remove Copies in the collection dialog.',
-    });
+export const releaseCollectionChangeSchema = z.strictObject({
+    list: z.enum(['library', 'wishlist']),
+    action: z.literal('add'),
+    releaseId: z.uuid(),
+    album: albumMetadataSchema.optional(),
+});
 
 /**
  * The Release whose Copies and wish are moved to the Album that lists it now,

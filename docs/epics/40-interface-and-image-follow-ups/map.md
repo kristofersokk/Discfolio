@@ -9,7 +9,7 @@
 - [03](./issues/03-keep-the-focus-when-retry-removes-its-button.md): A pressed Retry moves the focus to a named area that stays while its content changes, through `focusAfterRetry` in `src/app/retry-focus.ts`.
 - [02](./issues/02-fit-the-retry-in-small-failed-covers.md): A failed cover of up to 104 px, measured on its own frame, shows one Retry button filling it, through the shared `FailedCover`; every Retry is named after its cover.
 - [08](./issues/08-check-image-bytes-when-storing-and-reading.md): The first bytes alone decide whether an image is stored or read, and its type; the content type sent is ignored
-- [09](./issues/09-keep-long-commons-credits-short.md): A CC0 or public-domain credit is its first line; one stored before is fetched again once
+- [09](./issues/09-keep-long-commons-credits-short.md): A CC0 or public-domain credit is its first line; one stored before is looked up once more, at its own source
 - [10](./issues/10-accept-the-pdm-owner-licence-name.md): PDM-owner is accepted only when the file page links the Public Domain Mark, as Commons sends no licence link for it
 - [05](./issues/05-finish-failed-image-requests.md): Both image components cancel the body of every answer they do not use; the Album artwork is left to 13
 - [04](./issues/04-keep-the-focus-after-undoing-a-move.md): "Undo move" gives the focus to the new menu button of the Release through the same `refocusRelease` as the move dialog, once the undo has succeeded
@@ -41,3 +41,4 @@
 | [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | resolved     |
 | [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | resolved     |
 | [17: Put the type chip after the name in result cards](./issues/17-put-the-type-chip-after-the-name-in-result-cards.md)                   | None       | resolved     |
+| [18: Keep the focus on the Search page buttons](./issues/18-keep-the-focus-on-the-search-page-buttons.md)                                 | None       | needs-triage |

@@ -62,6 +62,14 @@ function description(locator: Locator) {
     );
 }
 
+/** Waits until the element has the focus. */
+async function waitForFocus(page: Page, locator: Locator) {
+    await page.waitForFunction(
+        (expected) => document.activeElement === expected,
+        await locator.elementHandle(),
+    );
+}
+
 /** Wishes for the US CD through the API, before the page loads. */
 async function wishForWanted(base: string) {
     const albumReleases = (await (
@@ -228,11 +236,7 @@ test(
             );
             await page.setViewportSize({ width: 390, height: 844 });
             await page.goto(`${base}/albums/${noJacketRequired}`);
-            const focused = async (locator: Locator) =>
-                page.waitForFunction(
-                    (expected) => document.activeElement === expected,
-                    await locator.elementHandle(),
-                );
+            const focused = (locator: Locator) => waitForFocus(page, locator);
             const menu = releaseRow(page, otherDate).getByRole('button', {
                 name: 'Release actions for No Jacket Required',
             });
@@ -345,6 +349,144 @@ test(
             await pressWish();
             await expectPressed(page, otherDate, 'Wishlist', true);
             assert.equal(await alert.count(), 0);
+        }),
+);
+
+for (const [layout, width] of [
+    ['wide', 1280],
+    ['narrow', 390],
+] as const)
+    test(
+        `adding a Release from its ${layout} row keeps the focus on the button`,
+        { timeout: 180_000 },
+        () =>
+            withDemoApp('release-row-actions-browser', async (base, page) => {
+                await page.setViewportSize({ width, height: 844 });
+                await page.goto(`${base}/albums/${noJacketRequired}`);
+                const requests = heldRequests();
+                let fail = true;
+                await page.route('**/selections', async (route) => {
+                    if (route.request().method() !== 'PATCH')
+                        return route.continue();
+                    await requests.hold();
+                    return fail
+                        ? route.fulfill({
+                              status: 500,
+                              json: { error: 'The change is stuck.' },
+                          })
+                        : route.continue();
+                });
+                const row = releaseRow(page, otherDate);
+                const alert = row.getByRole('alert').filter({
+                    hasText: 'The change is stuck.',
+                });
+                const library = listButton(page, otherDate, 'Library', false);
+                const wish = listButton(page, otherDate, 'Wishlist', false);
+                /** Presses the button and waits until it has lost the focus. */
+                const press = async (button: Locator) => {
+                    await button.focus();
+                    await page.keyboard.press('Enter');
+                    await requests.held();
+                    await page.waitForFunction(
+                        () => document.activeElement === document.body,
+                    );
+                };
+
+                // A failure gives it back, without scrolling to the button.
+                await press(wish);
+                await page.evaluate(() => window.scrollTo(0, 0));
+                requests.releaseNext();
+                await alert.waitFor();
+                await waitForFocus(page, wish);
+                assert.equal(await page.evaluate(() => window.scrollY), 0);
+
+                // Someone who has moved on keeps their place.
+                await press(wish);
+                const menu = row.getByRole('button', {
+                    name: 'Release actions for No Jacket Required',
+                });
+                await menu.focus();
+                requests.releaseNext();
+                await alert.waitFor();
+                await page.waitForFunction(
+                    (button) => !(button as HTMLButtonElement).disabled,
+                    await wish.elementHandle(),
+                );
+                await waitForFocus(page, menu);
+
+                // A success gives it back too, to the button that is on now.
+                fail = false;
+                await press(wish);
+                requests.releaseNext();
+                await expectPressed(page, otherDate, 'Wishlist', true);
+                await waitForFocus(
+                    page,
+                    listButton(page, otherDate, 'Wishlist', true),
+                );
+                await press(library);
+                requests.releaseNext();
+                await expectPressed(page, otherDate, 'Library', true);
+                await waitForFocus(
+                    page,
+                    listButton(page, otherDate, 'Library', true),
+                );
+            }),
+    );
+
+test(
+    'removing the Album from a list keeps the focus, or moves it to the error',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('release-row-actions-browser', async (base, page) => {
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            const requests = heldRequests();
+            let fail = true;
+            await page.route('**/selections', async (route) => {
+                if (route.request().method() !== 'DELETE')
+                    return route.continue();
+                await requests.hold();
+                return fail
+                    ? route.fulfill({
+                          status: 500,
+                          json: { error: 'The removal is stuck.' },
+                      })
+                    : route.continue();
+            });
+            page.on('dialog', (confirmation) => void confirmation.accept());
+            const remove = page.getByRole('button', {
+                name: 'In Library: remove Album',
+            });
+            const press = async () => {
+                await remove.focus();
+                await page.keyboard.press('Enter');
+                await requests.held();
+                await page.waitForFunction(
+                    () => document.activeElement === document.body,
+                );
+                requests.releaseNext();
+            };
+
+            // The error switches the button off until a Retry.
+            await press();
+            const status = page.getByRole('group', {
+                name: 'Edition selections status',
+            });
+            await status.getByText('The removal is stuck.').waitFor();
+            assert.equal(await remove.isDisabled(), true);
+            await waitForFocus(page, status);
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Enter');
+            await status
+                .getByText('The removal is stuck.')
+                .waitFor({ state: 'detached' });
+
+            fail = false;
+            await press();
+            const add = page.getByRole('button', {
+                name: 'Add Album to Library',
+            });
+            await add.waitFor();
+            await waitForFocus(page, add);
         }),
 );
 

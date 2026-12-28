@@ -679,6 +679,8 @@ export function EditionSelections({
                     removing.editionId === (edition?.editionId ?? null)
                 }
                 disabled={loading || busy || !!error}
+                // A failed removal's error disables the actions until a Retry.
+                focusIfDisabled={() => statusArea.current}
                 onClick={() =>
                     active
                         ? void remove(next, edition)

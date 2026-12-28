@@ -22,7 +22,7 @@ A CC0 or public-domain credit is its first non-empty line, as Commons shows it; 
 
 CC BY and CC BY-SA credits keep every line, joined with a space (before, two lines around a `<br>` without a space ran together).
 
-Images stored before had lost the `<br>` breaks, so their first line cannot be found in the stored text. A stored CC0 or public-domain credit that does not end in a newline is therefore fetched again once; new ones are stored with that newline as the mark. While the fetch fails, the stored image is shown with its first stored line. No migration or database recreation is needed. A browser that already cached an image keeps the old caption for up to a week, as the image's address only follows its bytes.
+Images stored before had lost the `<br>` breaks, so their first line cannot be found in the stored text. A stored CC0 or public-domain credit that does not end in a newline is therefore looked up again, only at the source it came from, so an image of another source never replaces it; new ones are stored with that newline as the mark. When the source answers that it has no accepted image any more, the stored image keeps its first stored line, with the mark, and is not looked up again. While the source fails, the image is shown the same way without the mark, and the next read tries again. (The review of the epic corrected this: before, a source without an accepted image was asked at every request, and all sources of the Artist were tried.) No migration or database recreation is needed. A browser that already cached an image keeps the old caption for up to a week, as the image's address only follows its bytes.
 
 Tests seen failing before the change, in `tests/artist-image.test.ts`:
 

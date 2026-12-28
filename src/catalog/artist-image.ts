@@ -346,7 +346,7 @@ async function wikidataImages(
  * accepted licence. Throws when Commons failed, or sent a file with broken
  * bytes.
  */
-async function commonsImage(
+export async function commonsImage(
     resource: string,
 ): Promise<VerifiedArtistImage | null> {
     const title = commonsTitle(resource);

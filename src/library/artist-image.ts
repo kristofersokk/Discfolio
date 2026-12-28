@@ -1,5 +1,6 @@
 import { MikroORM } from '@mikro-orm/sqlite';
 import {
+    commonsImage,
     loadVerifiedArtistImage,
     type VerifiedArtistImage,
 } from '@/catalog/artist-image';
@@ -21,10 +22,33 @@ function hasShortCredit({ license }: VerifiedArtistImage): boolean {
     return license === 'CC0' || license === 'Public domain';
 }
 
+/** The credit to store for an image whose credit is as it is shown. */
+function creditToStore(image: VerifiedArtistImage): string | null {
+    return hasShortCredit(image) && image.credit !== null
+        ? image.credit + FIRST_LINE_END
+        : image.credit;
+}
+
 /** A stored image with the credit that its caption shows. */
 function asShown(image: VerifiedArtistImage): VerifiedArtistImage {
     if (!hasShortCredit(image)) return image;
     return { ...image, credit: image.credit?.split('\n')[0] ?? null };
+}
+
+/**
+ * A stored image whose credit may be too long, as its own source has it now,
+ * so that an image of another source never replaces it. When the source has no
+ * accepted image any more, it is the stored one with the credit shown so far.
+ * Null when the source failed, so it is asked again at the next read.
+ */
+async function askForCredit(
+    stored: VerifiedArtistImage,
+): Promise<VerifiedArtistImage | null> {
+    try {
+        return (await commonsImage(stored.sourceUrl)) ?? asShown(stored);
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -59,24 +83,15 @@ export async function getArtistImage(
                 stored.credit.endsWith(FIRST_LINE_END))
         )
             return asShown(stored);
-        let image;
-        try {
-            image = await loadVerifiedArtistImage(parsed.data);
-        } catch (error) {
-            // An image whose credit may be too long is better than none.
-            if (stored) return asShown(stored);
-            throw error;
-        }
+        const image = stored
+            ? await askForCredit(stored)
+            : await loadVerifiedArtistImage(parsed.data);
         if (!image) return stored && asShown(stored);
-        const credit =
-            hasShortCredit(image) && image.credit !== null
-                ? image.credit + FIRST_LINE_END
-                : image.credit;
         await queueWrite(orm, (em) =>
             em.upsert(CachedArtistImageEntity, {
                 artistId: parsed.data,
                 ...image,
-                credit,
+                credit: creditToStore(image),
             }),
         );
         return image;

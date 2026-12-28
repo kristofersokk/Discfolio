@@ -720,6 +720,78 @@ test('an image stored before is still shown, with its first stored line, while i
     );
 });
 
+test('an image stored before whose source has no accepted image any more is asked for once', async () => {
+    const provider = providerResponses('Jane Doe', null, {}, 'Public domain');
+    const refused = providerResponses('Jane Doe', null, {}, 'Fair use');
+    const deleted: typeof provider = async (input) =>
+        new URL(String(input)).hostname === 'commons.wikimedia.org'
+            ? new Response(null, { status: 404 })
+            : provider(input);
+    for (const source of [refused, deleted])
+        await readStoredBefore(
+            'Public domain',
+            'Jane Doe\nArchive note',
+            async () => {
+                mock.method(globalThis, 'fetch', source);
+                const read = await getArtistImage(artistId);
+                assert.equal(read?.credit, 'Jane Doe');
+                assert.equal(read.data, pixel.toString('base64'));
+                mock.restoreAll();
+                const fetch = mock.method(globalThis, 'fetch', source);
+                assert.deepEqual(await getArtistImage(artistId), read);
+                assert.equal(fetch.mock.callCount(), 0);
+            },
+        );
+});
+
+test('an image stored before is not replaced by one of another source while its own fails', async () => {
+    const other = 'https://commons.wikimedia.org/wiki/File:Other.png';
+    const provider = providerResponses(elvisCredit, null, {}, 'Public domain');
+    /** The Artist has a second image, and the stored one answers or fails. */
+    const sources =
+        (storedFails: boolean): typeof provider =>
+        async (input) => {
+            const url = new URL(String(input));
+            if (url.hostname === 'musicbrainz.org') {
+                const body = await (await provider(input)).json();
+                body.relations.push({
+                    type: 'image',
+                    'target-type': 'url',
+                    url: { resource: other },
+                });
+                return Response.json(body);
+            }
+            if (url.searchParams.get('titles') === 'File:Other.png')
+                return new Response(
+                    (await (await provider(input)).text()).replace(
+                        'File:Portrait.png',
+                        'File:Other.png',
+                    ),
+                );
+            return storedFails && url.hostname === 'commons.wikimedia.org'
+                ? new Response(null, { status: 503 })
+                : provider(input);
+        };
+    await readStoredBefore(
+        'Public domain',
+        'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067',
+        async () => {
+            mock.method(globalThis, 'fetch', sources(true));
+            const whileFailing = await getArtistImage(artistId);
+            assert.equal(
+                whileFailing?.sourceUrl,
+                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            );
+            mock.restoreAll();
+            // The source is asked again, as it only failed for a moment.
+            mock.method(globalThis, 'fetch', sources(false));
+            const after = await getArtistImage(artistId);
+            assert.equal(after?.sourceUrl, whileFailing.sourceUrl);
+            assert.equal(after.credit, 'Metro-Goldwyn-Mayer, Inc.');
+        },
+    );
+});
+
 test('a stored CC BY credit is read whole without asking its source', async () => {
     for (const license of ['CC BY 4.0', 'CC BY-SA 3.0'])
         await readStoredBefore(license, 'Jane Doe\nArchive', async () => {
