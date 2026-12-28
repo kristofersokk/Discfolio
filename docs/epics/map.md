@@ -83,4 +83,4 @@ conflicts. Spec 10 changes the baseline migration from 09.
 | [39/09: Keep the focus when a dialog save fails](39-catalog-follow-ups/issues/09-keep-the-focus-when-a-dialog-save-fails.md)                                                      | needs-triage |
 | [39/10: Do not ask for a retry when a stored cover is gone](39-catalog-follow-ups/issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)                                | needs-triage |
 | [39/12: Do not let a stale dialog undo what another tab changed](39-catalog-follow-ups/issues/12-do-not-let-a-stale-dialog-undo-another-tab.md)                                   | needs-triage |
-| [39/13: Find why the unified search test fails at times](39-catalog-follow-ups/issues/13-find-why-the-unified-search-test-fails-at-times.md)                                      | needs-triage |
+| [39/14: Do not let abandoned searches hold up a new one](39-catalog-follow-ups/issues/14-do-not-let-abandoned-searches-hold-up-a-new-one.md)                                      | needs-triage |

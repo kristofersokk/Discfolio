@@ -285,6 +285,10 @@ changes count, so run it before the epic is merged.
   a new folder in `/tmp`, with the line endings and file modes that a checkout on
   Linux has. The copy is removed at the end, also when the tests fail or the
   command is stopped, together with any process still working in it.
+- The temporary files of the tests, such as their databases, are in a folder in
+  `/dev/shm`, in memory, and are removed too. On the disk, a database commit can
+  wait for seconds while the system writes what the install and the build left,
+  and tests then fail with timeouts.
 - Node.js in the version of `.nvmrc`, Playwright's Chromium and npm's cache are in
   `~/.cache/discfolio-linux-tests` in WSL. The first run downloads them. A
   Node.js that fits `.nvmrc` stays in use; delete `node` in that folder to get
