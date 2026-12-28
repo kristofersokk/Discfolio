@@ -14,6 +14,7 @@
 - [06](./issues/06-retry-busy-musicbrainz-answers-with-a-slight-backoff.md): A busy MusicBrainz answer is retried up to four times, after 1, 1.5, 2.25 and 3.4 seconds or a longer `Retry-After`, within a budget of 14 seconds; after giving up, the next request waits only its usual second.
 - [07](./issues/07-drop-the-release-scope-of-classifications.md): Classifications are names alone, without `appliesTo`; a stored value that still has it is read, and no migration was added.
 - [05](./issues/05-say-when-search-or-a-discography-lost-an-item.md): A search page or discography page that lost a whole item is `incomplete`, and the page says once that some results could not be read; a discography that lost one is loaded, not complete.
+- [13](./issues/13-find-why-the-unified-search-test-fails-at-times.md): The search page was right: SQLite commits waited for the busy disk of WSL, so `npm run test:linux` now keeps the temporary files of the tests in memory.
 
 ## Issue order
 
@@ -31,4 +32,5 @@
 | [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage |
 | [11: Keep an Edition opened for Move here out of the save](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md) | 08         | resolved     |
 | [12: Do not let a stale dialog undo what another tab changed](./issues/12-do-not-let-a-stale-dialog-undo-another-tab.md)        | None       | needs-triage |
-| [13: Find why the unified search test fails at times](./issues/13-find-why-the-unified-search-test-fails-at-times.md)           | None       | needs-triage |
+| [13: Find why the unified search test fails at times](./issues/13-find-why-the-unified-search-test-fails-at-times.md)           | None       | resolved     |
+| [14: Do not let abandoned searches hold up a new one](./issues/14-do-not-let-abandoned-searches-hold-up-a-new-one.md)           | None       | needs-triage |

@@ -1,9 +1,7 @@
 'use client';
 
-import { Menu } from '@base-ui/react/menu';
 import { useId } from 'react';
 import { CollectionAction } from '@/components/molecules/collection-action';
-import { usePhoneLayout } from '@/app/phone-layout';
 import { collectionListLabels } from '@/library/release-collection';
 import {
     useReleaseCollection,
@@ -13,26 +11,42 @@ import {
 const lists = ['library', 'wishlist'] as const;
 
 /**
- * A Release row's Library and Wishlist actions on wider screens, on for the
- * lists that hold the exact Release. An off action adds the Release; an on
+ * A Release row's Library and Wishlist actions, on for the lists that hold the
+ * exact Release. An off action adds the Release; an on
  * action opens the collection dialog, where removing it is a deliberate step,
  * so neither is a toggle and each is named for what it does. An owned Release
  * cannot be wished for, and one that another Album holds cannot be added (see
- * `releaseCollectionState`). Phone rows offer these actions in the Release menu
- * instead (see `ReleaseCollectionMenuItems`).
+ * `releaseCollectionState`).
+ *
+ * A row has them twice, and the stylesheet shows one by the row's own width:
+ * with text before the Release menu, and in narrow rows as icons after it.
+ * That way the keyboard order is the order seen in both.
  */
-export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
+export function ReleaseCollectionButtons({
+    release,
+    iconOnly = false,
+}: {
+    release: RowRelease;
+    iconOnly?: boolean;
+}) {
     const collection = useReleaseCollection();
-    const phone = usePhoneLayout();
     const state = collection.state(release.id);
     const reasonId = useId();
-    if (phone) return null;
     return (
-        <span className='release-collection-buttons'>
+        <span
+            className={
+                iconOnly
+                    ? 'release-collection-icons'
+                    : 'release-collection-buttons'
+            }
+        >
             {lists.map((list) => {
                 const label = collectionListLabels[list];
                 const on = state[list];
                 const blocked = state.blocked[list];
+                const name = on
+                    ? `${list === 'library' ? 'In' : 'On'} ${label}: edit collection…`
+                    : `Add to ${label}`;
                 const pending =
                     collection.pending?.list === list &&
                     collection.pending.releaseId === release.id;
@@ -42,16 +56,13 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
                         list={list}
                         on={on}
                         size='sm'
-                        name={
-                            on
-                                ? `${list === 'library' ? 'In' : 'On'} ${label}: edit collection…`
-                                : `Add to ${label}`
-                        }
+                        iconOnly={iconOnly}
+                        name={name}
                         aria-haspopup={on ? 'dialog' : undefined}
                         aria-describedby={
                             blocked ? `${reasonId}-${list}` : undefined
                         }
-                        title={blocked ?? undefined}
+                        title={blocked ?? (iconOnly ? name : undefined)}
                         pending={pending}
                         disabled={
                             !pending &&
@@ -85,65 +96,4 @@ export function ReleaseCollectionButtons({ release }: { release: RowRelease }) {
             )}
         </span>
     );
-}
-
-/**
- * The Release menu's Add and Remove items for the Library and Wishlist, on
- * phones only, where the row has no buttons for them (see
- * `ReleaseCollectionButtons`). An owned Release cannot be wished for, and its
- * item says why. For a Release that another Album holds, the row's strip shows
- * the reason, so the items have it for assistive technology only.
- */
-export function ReleaseCollectionMenuItems({
-    release,
-    trigger,
-}: {
-    release: RowRelease;
-    trigger: () => HTMLElement | null;
-}) {
-    const collection = useReleaseCollection();
-    const phone = usePhoneLayout();
-    const id = useId();
-    if (!phone) return null;
-    const state = collection.state(release.id);
-    return lists.map((list) => {
-        const label = collectionListLabels[list];
-        const on = state[list];
-        const blocked = state.blocked[list];
-        return (
-            <Menu.Item
-                key={list}
-                className='collection-menu-item'
-                disabled={
-                    blocked !== null ||
-                    !collection.available ||
-                    release.editionId === null
-                }
-                aria-labelledby={`${id}-${list}-label`}
-                aria-describedby={blocked ? `${id}-${list}-reason` : undefined}
-                aria-haspopup={on && list === 'library' ? 'dialog' : undefined}
-                onClick={() =>
-                    on
-                        ? collection.remove(list, release, trigger())
-                        : collection.add(list, release)
-                }
-            >
-                <span id={`${id}-${list}-label`}>
-                    {on ? `Remove from ${label}` : `Add to ${label}`}
-                </span>
-                {blocked && (
-                    <span
-                        id={`${id}-${list}-reason`}
-                        className={
-                            state.library
-                                ? 'collection-menu-item-reason'
-                                : 'sr-only'
-                        }
-                    >
-                        {blocked}
-                    </span>
-                )}
-            </Menu.Item>
-        );
-    });
 }

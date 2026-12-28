@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
     releaseCollectionState,
     releaseElsewhereText,
-    removeReleaseAction,
 } from '@/library/release-collection';
 import { movedReleasesNote } from '@/library/edition-presentation';
 import type { EditionSelection } from '@/library/schemas';
@@ -163,20 +162,4 @@ test('the note on an Edition says which entries name Releases of other Albums', 
             text,
             albums,
         });
-});
-
-test('removing from the Library always goes through the collection dialog', () => {
-    assert.equal(removeReleaseAction('library', selections), 'dialog');
-});
-
-test('a wanted Release is removed directly unless it is the last collection entry', () => {
-    const counted = (libraryCount: number, wishlistCount: number) => ({
-        ...selections,
-        editions: [
-            { ...edition(deluxe, null, null), libraryCount, wishlistCount },
-        ],
-    });
-    assert.equal(removeReleaseAction('wishlist', counted(1, 1)), 'direct');
-    assert.equal(removeReleaseAction('wishlist', counted(0, 2)), 'direct');
-    assert.equal(removeReleaseAction('wishlist', counted(0, 1)), 'dialog');
 });

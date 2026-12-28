@@ -10,6 +10,7 @@ import {
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { filterAndSortReleases } from '@/library/release-order';
 import { releaseDateLabels, releaseGroups } from '@/library/release-groups';
@@ -78,6 +79,7 @@ export function CatalogReleases({
     const discoveryPartial = useRef(false);
     const discoveryToken = useRef<string | null>(null);
     const releasesRef = useListAnimation<HTMLDivElement>();
+    const statusArea = useRef<HTMLDivElement>(null);
     const [moving, setMoving] = useState<CatalogRelease | null>(null);
     const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
     // Collapsed Edition groups by Edition ID, kept while filters change.
@@ -90,8 +92,8 @@ export function CatalogReleases({
             if (element) menuTriggers.current.set(releaseId, element);
             else menuTriggers.current.delete(releaseId);
         };
-    // A Release moved to another Edition is drawn again in that group, so
-    // its new menu button takes the focus the old one had.
+    // A Release moved to another Edition, or back, is drawn again in that
+    // group, so its new menu button takes the focus the old one had.
     const refocusRelease = useRef<string | null>(null);
     // A correction changes the Editions without reloading the Releases, so
     // each Release takes its Edition from them.
@@ -348,6 +350,10 @@ export function CatalogReleases({
                                                     onMove={() =>
                                                         setMoving(release)
                                                     }
+                                                    onMoveUndone={() => {
+                                                        refocusRelease.current =
+                                                            release.id;
+                                                    }}
                                                     onMoveError={(message) =>
                                                         setMoveErrors(
                                                             (current) => ({
@@ -372,37 +378,49 @@ export function CatalogReleases({
                     </>
                 )}
             </FormatSelector>
-            <p className='sr-only' role='status'>
-                {busy
-                    ? 'Loading releases...'
-                    : !error && releases.length > 0
-                      ? 'Releases loaded.'
-                      : ''}
-            </p>
-            {error && (
-                <div className='search-status' role='alert'>
-                    <p>{error}</p>
-                </div>
-            )}
-            {!busy && !error && releases.length === 0 && (
-                <p role='status' aria-live='polite'>
-                    {incomplete
-                        ? 'No Releases loaded yet; catalog discovery may be incomplete.'
-                        : 'No catalog Releases found.'}
+            <div
+                ref={statusArea}
+                {...retryAreaProps(
+                    'Releases status',
+                    Boolean(error) || incomplete || attempt > 0,
+                )}
+            >
+                <p className='sr-only' role='status'>
+                    {busy
+                        ? 'Loading releases...'
+                        : !error && releases.length > 0
+                          ? 'Releases loaded.'
+                          : ''}
                 </p>
-            )}
-            {!busy && (error || incomplete) && (
-                <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => {
-                        if (!error) discoveryPartial.current = false;
-                        setAttempt((current) => current + 1);
-                    }}
-                >
-                    Retry
-                </Button>
-            )}
+                {error && (
+                    <div className='search-status' role='alert'>
+                        <p>{error}</p>
+                    </div>
+                )}
+                {!busy && !error && releases.length === 0 && (
+                    <p role='status' aria-live='polite'>
+                        {incomplete
+                            ? 'No Releases loaded yet; catalog discovery may be incomplete.'
+                            : 'No catalog Releases found.'}
+                    </p>
+                )}
+                {!busy && (error || incomplete) && (
+                    <Button
+                        type='button'
+                        variant='outline'
+                        onClick={(event) => {
+                            focusAfterRetry(
+                                event.currentTarget,
+                                statusArea.current,
+                            );
+                            if (!error) discoveryPartial.current = false;
+                            setAttempt((current) => current + 1);
+                        }}
+                    >
+                        Retry
+                    </Button>
+                )}
+            </div>
         </section>
     );
 }

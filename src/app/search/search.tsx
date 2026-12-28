@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/atoms/button';
@@ -17,6 +17,7 @@ import {
 import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
+import { focusAfterRetry } from '@/app/retry-focus';
 import {
     readAlbumPage,
     readArtistPage,
@@ -300,10 +301,9 @@ function SearchStatusLine<T>({
     onRetry: (request: SearchRequest) => void;
 }) {
     const line = useRef<HTMLDivElement>(null);
-    const retry = () => {
+    const retry = (event: MouseEvent<HTMLElement>) => {
         if (!results.request) return;
-        // The pressed button goes away, so the line takes its focus.
-        line.current?.focus();
+        focusAfterRetry(event.currentTarget, line.current);
         onRetry(results.request);
     };
 
@@ -351,7 +351,7 @@ function SearchStatusContent<T>({
     kind: 'artist' | 'album';
     results: SearchResults<T>;
     hasQuery: boolean;
-    onRetry: () => void;
+    onRetry: (event: MouseEvent<HTMLElement>) => void;
 }) {
     const { status, loaded, items } = results;
 
@@ -531,10 +531,10 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                     href={artistHref(item.id, ownPath)}
                                 >
                                     <span>
-                                        <span className='browse-badge'>
+                                        <strong>{item.name}</strong>{' '}
+                                        <span className='browse-badge browse-type-badge'>
                                             Artist
                                         </span>
-                                        <strong>{item.name}</strong>
                                         <span className='muted block'>
                                             {[
                                                 item.disambiguation,
@@ -612,18 +612,22 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         );
                                     }}
                                 >
-                                    <AlbumArtwork id={item.id} transition />
+                                    <AlbumArtwork
+                                        id={item.id}
+                                        title={item.title}
+                                        transition
+                                    />
                                     <span>
-                                        <span className='browse-badge'>
-                                            Album
-                                        </span>
                                         <Link
                                             className='card-primary-link'
                                             href={albumHref(item.id, ownPath)}
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
-                                        </Link>
+                                        </Link>{' '}
+                                        <span className='browse-badge browse-type-badge'>
+                                            Album
+                                        </span>
                                         <span
                                             className='muted block'
                                             data-slot='card-artist'

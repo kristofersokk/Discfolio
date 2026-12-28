@@ -84,6 +84,7 @@ export function ReleaseElsewhereStrip({
                         type='button'
                         variant={buttonVariant}
                         size='sm'
+                        wrap
                         className='ml-auto'
                         aria-describedby={textId}
                         pending={moving}

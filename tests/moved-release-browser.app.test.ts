@@ -15,7 +15,8 @@ const card = (page: Page, name: string) =>
 const releaseRow = (page: Page) =>
     page
         .getByRole('region', { name: 'Releases', exact: true })
-        .getByRole('listitem');
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('heading') });
 
 const strip = (scope: Page | Locator) =>
     scope.locator('[data-slot="release-elsewhere"]');
@@ -74,7 +75,9 @@ test(
                 })
                 .waitFor();
             assert.equal(
-                await card(page, 'Unknown edition').getByRole('group').count(),
+                await card(page, 'Unknown edition')
+                    .getByRole('group', { name: /moved$/u })
+                    .count(),
                 0,
             );
             await group
@@ -237,7 +240,7 @@ test(
 );
 
 test(
-    'on phones a moved Release cannot be added from its menu, and a wish that is gone is not moved',
+    'on phones a moved Release cannot be added from its row, and a wish that is gone is not moved',
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-browser', async (base, page) => {
@@ -248,26 +251,67 @@ test(
             const row = releaseRow(page);
             await strip(row).waitFor();
             const add = (list: string) =>
-                page.getByRole('menuitem', {
+                row.getByRole('button', {
                     name: `Add to ${list}`,
                     exact: true,
                 });
-            const menu = row.getByRole('button', {
-                name: 'Release actions for Ten',
-            });
-            await menu.click();
             for (const list of ['Library', 'Wishlist']) {
-                assert.equal(
-                    await add(list).getAttribute('aria-disabled'),
-                    'true',
-                );
+                assert.equal(await add(list).isDisabled(), true);
                 assert.equal(
                     await description(add(list)),
                     'On your Wishlist under Ten',
                 );
             }
-            await page.keyboard.press('Escape');
-            await add('Library').waitFor({ state: 'detached' });
+            // The strip is inside the row, below its buttons, at any width.
+            for (const [width, textSize] of [
+                [1280, 16],
+                [1024, 16],
+                [768, 16],
+                [481, 16],
+                [390, 16],
+                [320, 16],
+                [1280, 32],
+                [390, 32],
+                [320, 32],
+            ] as const) {
+                await page.setViewportSize({ width, height: 844 });
+                await page.evaluate((size) => {
+                    document.documentElement.style.fontSize = `${size}px`;
+                }, textSize);
+                const boxes = await row.evaluate((element) => {
+                    const edges = (selector: string) => {
+                        const { left, right, top, bottom } = [
+                            ...element.querySelectorAll(selector),
+                        ]
+                            .findLast((match) => match.checkVisibility())!
+                            .getBoundingClientRect();
+                        return { left, right, top, bottom };
+                    };
+                    const { left, right } = element.getBoundingClientRect();
+                    return {
+                        row: { left, right },
+                        strip: edges('[data-slot="release-elsewhere"]'),
+                        chips: edges('ul'),
+                        wishlist: edges('[aria-label="Add to Wishlist"]'),
+                        move: edges('[data-slot="release-elsewhere"] button'),
+                    };
+                });
+                const where = `${width}, ${textSize}px text: ${JSON.stringify(boxes)}`;
+                assert.ok(boxes.strip.top >= boxes.chips.bottom, where);
+                assert.ok(boxes.strip.top >= boxes.wishlist.bottom, where);
+                assert.ok(boxes.strip.left > boxes.row.left, where);
+                assert.ok(boxes.strip.right < boxes.row.right, where);
+                assert.ok(boxes.move.right <= boxes.strip.right, where);
+                assert.ok(boxes.move.bottom <= boxes.strip.bottom, where);
+                assert.ok(
+                    Math.abs(boxes.strip.left - boxes.chips.left) <= 1,
+                    where,
+                );
+            }
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.evaluate(() => {
+                document.documentElement.style.fontSize = '';
+            });
 
             const removed = await fetch(selectionsUrl(base, albumId), {
                 method: 'DELETE',
@@ -284,12 +328,10 @@ test(
                 .filter({ hasText: /no longer in your Library/u })
                 .waitFor();
             assert.equal(await strip(row).count(), 0);
-            await waitForFocus(page, menu);
-            await menu.click();
-            await add('Library').waitFor();
-            assert.equal(
-                await add('Library').getAttribute('aria-disabled'),
-                null,
+            await waitForFocus(
+                page,
+                row.getByRole('button', { name: 'Release actions for Ten' }),
             );
+            assert.equal(await add('Library').isDisabled(), false);
         }),
 );

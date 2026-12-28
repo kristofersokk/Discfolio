@@ -6,6 +6,9 @@
    could fail to hydrate. */
 @source not '../../.scratch';
 
+/* A cover of up to 104 px. Its frame is a `cover` container. */
+@custom-variant small-cover (@container cover (width <= 6.5rem));
+
 ::view-transition {
     pointer-events: none;
 }
@@ -208,12 +211,14 @@ h2 {
     font-size: 1.35rem;
     margin: 0;
 }
-.artist-portrait,
-.artist-portrait-placeholder,
-.artist-portrait-error,
-.artist-portrait-loading {
+/* The frame around an Artist image in every state. */
+.artist-image {
+    border-radius: 0.75rem;
     margin: 1rem 0;
     max-width: 20rem;
+}
+.artist-portrait {
+    margin: 0;
 }
 
 .artist-portrait img,
@@ -278,7 +283,13 @@ h2 {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 .browse-results .album-card {
+    /* With enlarged text the details go below the cover, where they have room. */
+    align-content: center;
+    flex-wrap: wrap;
     height: 100%;
+}
+.browse-results .album-card > span {
+    flex: 1 1 5rem;
 }
 .browse-results .album-art {
     border-radius: 0.35rem;
@@ -304,6 +315,13 @@ h2 {
     line-height: 1.3;
     margin: 0.5rem 0.35rem 0 0;
     padding: 0.2rem 0.5rem;
+}
+/* The type after a card's name, in the line of its last word or, where it does
+   not fit there, whole on the next line. */
+.browse-type-badge {
+    margin: 0;
+    vertical-align: middle;
+    white-space: nowrap;
 }
 /* Result card skeletons match the real card's artwork, text lines and badge,
    so the cards keep their size when the content arrives. */
@@ -483,6 +501,12 @@ h2 {
     height: auto;
     width: 100%;
 }
+/* The frames around a cover in every state. */
+.album-art,
+.release-artwork {
+    container: cover / inline-size;
+    position: relative;
+}
 .album-art {
     align-items: center;
     /* No frame: until its image shows, the page colour tells a cover apart from
@@ -495,7 +519,6 @@ h2 {
     height: 5rem;
     justify-content: center;
     overflow: hidden;
-    position: relative;
     text-align: center;
     width: 5rem;
 }
@@ -549,7 +572,10 @@ h2 {
         display: none;
     }
 }
+/* The top panel is laid out by the room it has here, not by the window's
+   width, because the sidebar takes a part of the window that varies. */
 .album-detail {
+    container: album-detail / inline-size;
     min-width: 0;
 }
 .album-hero {
@@ -567,7 +593,9 @@ h2 {
     min-width: 0;
     padding: clamp(1rem, 3vw, 2rem);
 }
+/* The Retry of a small cover takes its corners. */
 .album-art-error {
+    border-radius: inherit;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -641,22 +669,13 @@ h2 {
     cursor: wait;
     opacity: 0.6;
 }
-/* A disabled item that says why, such as Add to Wishlist for an owned
-   Release, below its label. */
-.collection-menu-item:has(.collection-menu-item-reason) {
-    align-items: start;
-    cursor: not-allowed;
-    flex-direction: column;
-}
-.collection-menu-item-reason {
-    color: var(--color-muted-foreground);
-    font-size: 0.8rem;
-}
 @media (max-width: 42rem) {
     .discography-controls {
         grid-template-columns: minmax(0, 1fr);
     }
-
+}
+/* Too narrow for the title and the buttons beside the cover. */
+@container album-detail (max-width: 39.5rem) {
     .album-hero {
         align-items: start;
         grid-template-columns: minmax(0, 1fr);
@@ -1000,6 +1019,7 @@ h2 {
 /* The Releases list: Edition groups as borderless tinted panels with
    sticky headers, and plain Release rows split by dividers. */
 .release-groups {
+    container: release-list / inline-size;
     display: grid;
     gap: 1rem;
 }
@@ -1097,9 +1117,16 @@ h2 {
         var(--release-group-header-height, 4.5rem) + 0.5rem
     );
 }
-.release-row > img,
-.release-row > .release-artwork-placeholder,
-.release-row > .release-artwork-error {
+.release-artwork {
+    border-radius: 0.35rem;
+    min-width: 0;
+}
+.release-row > .release-artwork {
+    border-radius: 0.5rem;
+}
+.release-row
+    > .release-artwork
+    > :is(img, .release-artwork-placeholder, .release-artwork-error) {
     border-radius: 0.5rem;
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
 }
@@ -1108,19 +1135,23 @@ h2 {
     overflow-wrap: anywhere;
 }
 .release-row-heading {
-    gap: 0.25rem 0.5rem;
+    align-items: start;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
 }
 .release-row-heading h4 {
     font-size: 1.05rem;
 }
+/* A date moves to the next line whole, and breaks only where it is wider than
+   the line. */
 .release-row-content time {
-    white-space: nowrap;
+    display: inline-block;
 }
 .release-row-content h4,
 .release-row-content p {
     margin: 0.1rem 0 0.4rem;
 }
-.release-row > img,
+.release-artwork > img,
 .release-artwork-placeholder,
 .release-artwork-error,
 .release-artwork-loading {
@@ -1129,7 +1160,7 @@ h2 {
     min-width: 0;
     width: 100%;
 }
-.release-row > img {
+.release-artwork > img {
     object-fit: cover;
 }
 .release-artwork-error,
@@ -1163,26 +1194,78 @@ h2 {
 .release-row-content > [data-slot='release-elsewhere'] {
     margin-top: 0.75rem;
 }
-/* A Release row's Library and Wishlist actions (the shared CollectionAction),
-   which phone rows have in the ⋯ menu instead. */
-.release-collection-buttons {
+/* A Release row's title with its actions at the right: the Library and Wishlist
+   buttons (the shared CollectionAction) and the ⋯ menu, level with the title's
+   first line. The margins centre that line and the 2rem buttons on the 2.75rem
+   menu; the title sits 0.15rem higher, for its descenders. */
+.release-row-heading > h4 {
+    flex: 1 1 0;
+    margin-top: calc((2.75rem - 1lh) / 2 - 0.15rem);
+}
+.release-row-actions {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 100%;
-    gap: 0.4rem;
-    margin-left: auto;
+    gap: 0.5rem;
 }
-/* The phone layout's breakpoint, read by `usePhoneLayout`: change it only
-   here. */
-:root {
-    --phone-layout: 0;
+.release-collection-buttons {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.375rem;
+}
+/* The same actions as icons, for narrow rows. */
+.release-collection-icons {
+    display: none;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+/* Narrow rows, where the text beside the cover has at most 25rem (a phone's
+   always have less): the title has all the width beside one narrow column with
+   the ⋯ menu and, below it, the actions as icons. What follows the title's
+   facts may use the full width below that column. */
+@container release-list (max-width: 34.95rem) {
+    .release-row {
+        /* The last row takes the height that the column needs more than the
+           text, so the title and its facts stay together. */
+        grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+        grid-template-rows: auto 1fr;
+        row-gap: 0;
+    }
+    .release-row > .release-artwork,
+    .release-row > .release-row-skeleton-cover {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+    }
+    .release-row-content,
+    .release-row-heading {
+        display: contents;
+    }
+    .release-row-content > * {
+        grid-column: 2 / -1;
+    }
+    .release-row-heading > :is(h4, .release-row-skeleton-title),
+    .release-row-content > .release-row-facts {
+        grid-column: 2;
+    }
+    .release-row-actions {
+        align-items: center;
+        flex-direction: column;
+        gap: 0.4rem;
+        grid-column: 3;
+        grid-row: 1 / span 2;
+        /* Leaves 0.5rem of the column gap. */
+        margin-left: -0.75rem;
+    }
+    .release-collection-buttons {
+        display: none;
+    }
+    .release-collection-icons {
+        display: flex;
+    }
+    .release-row-content > ul {
+        margin-top: 0.75rem;
+    }
 }
 @media (max-width: 30rem) {
-    :root {
-        --phone-layout: 1;
-    }
     /* The Edition name with the Release count at its right, and the track
        count and Formats below. The count moves below the name only where it
        would leave the name too little room, as with zoomed text. */
@@ -1224,50 +1307,43 @@ h2 {
         order: 2;
         padding-left: 2rem;
     }
-    /* A big cover with the title, badge and metadata beside it; the chips
-       and other details run full width below. */
+    /* The narrow row above with a cover that shrinks for zoomed text, so the
+       title still fits, and with the chips and other details at full width
+       below it. */
     .release-row {
         column-gap: 0.9rem;
-        /* The cover shrinks for zoomed text, so the title still fits. */
-        grid-template-columns: min(6.25rem, 41%) minmax(0, 1fr);
+        grid-template-columns: min(6.25rem, 41%) minmax(0, 1fr) auto;
         padding: 1rem;
-        row-gap: 0;
-    }
-    .release-row > img,
-    .release-row > .release-artwork-placeholder,
-    .release-row > .release-artwork-error,
-    .release-row > .release-row-skeleton-cover {
-        grid-column: 1;
-        grid-row: 1 / span 3;
-    }
-    .release-row-content {
-        display: contents;
     }
     .release-row-content > * {
-        grid-column: 2;
-        margin: 0 0 0.35rem;
-    }
-    /* The title wraps beside the ⋯ menu, down to a few characters; on a
-       narrower line (zoomed text) the menu wraps below it. */
-    .release-row-content > .release-row-heading {
-        align-items: start;
-        /* The ⋯ target has room of its own around the glyph. */
-        column-gap: 0;
-    }
-    .release-row-content > .release-row-heading > h4 {
-        flex: 1 1 0;
-        min-width: 3.5rem;
-    }
-    /* Centres the ⋯ glyph on the title's first line; the target stays. */
-    .release-row-heading > .collection-menu-trigger {
-        margin-top: -0.45rem;
-    }
-    .release-row-content > ul,
-    .release-row-content > ul ~ * {
         grid-column: 1 / -1;
     }
-    .release-row-content > ul {
-        margin-top: 0.75rem;
+    .release-row-heading > h4 {
+        margin-top: 0.1rem;
+    }
+    .release-row-actions {
+        /* The ⋯ target has room of its own around the glyph, whose middle is
+           level with the title's first line. */
+        margin-left: -0.9rem;
+        margin-top: -0.45rem;
+    }
+}
+/* Too narrow for the title between the cover and the column, as with enlarged
+   text: the menu and the icons stand in a line below. */
+@container release-list (max-width: 16.5rem) {
+    .release-row-heading > :is(h4, .release-row-skeleton-title),
+    .release-row-content > .release-row-facts {
+        grid-column: 2 / -1;
+    }
+    .release-row-actions,
+    .release-collection-icons {
+        flex-flow: row wrap;
+        justify-content: flex-end;
+    }
+    .release-row-heading > .release-row-actions {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        margin: 0;
     }
 }
 /* The collection dialog. Each Edition is a borderless tinted card: its name
@@ -1449,27 +1525,13 @@ h2 {
     padding: 0.7rem 0;
     row-gap: 0.7rem;
 }
-.release-pick
-    > :is(
-        img,
-        .release-artwork-placeholder,
-        .release-artwork-error,
-        .release-artwork-loading
-    ) {
+.release-pick > .release-artwork {
     flex: none;
     grid-column: 1;
     grid-row: 1;
     height: 4rem;
     line-height: 1.2;
-    min-width: 4rem;
-    object-fit: cover;
     width: 4rem;
-}
-/* Only the error: the missing-image placeholder keeps its shared look. */
-.release-pick > .release-artwork-error {
-    font-size: 0.65rem;
-    overflow: auto;
-    padding: 0.25rem;
 }
 .release-pick-text {
     grid-column: 2;
@@ -1522,21 +1584,9 @@ h2 {
         column-gap: 0.75rem;
         grid-template-columns: 3rem minmax(0, 1fr) 1.4rem;
     }
-    .release-pick
-        > :is(
-            img,
-            .release-artwork-placeholder,
-            .release-artwork-error,
-            .release-artwork-loading
-        ) {
+    .release-pick > .release-artwork {
         height: 3rem;
-        max-width: 3rem;
-        min-width: 3rem;
         width: 3rem;
-    }
-    .release-pick > .release-artwork-error {
-        font-size: 0.625rem;
-        padding: 0.15rem;
     }
     .release-pick-text .muted {
         font-size: 0.85rem;
@@ -1788,12 +1838,8 @@ h2 {
 .release-row-skeleton-title {
     flex: 1 1 auto;
     height: 1.05rem;
+    margin-top: 0.85rem;
     max-width: 14rem;
-}
-.release-row-skeleton-buttons {
-    display: flex;
-    gap: 0.4rem;
-    margin-left: auto;
 }
 /* Sized like the real Library and Wishlist buttons. */
 .release-row-skeleton-button {
@@ -1801,23 +1847,32 @@ h2 {
     height: 2.1rem;
     width: 5.75rem;
 }
-/* Phones show the ⋯ menu trigger in the buttons' place. */
+.release-row-skeleton-icon {
+    border-radius: 0.5rem;
+    height: 2rem;
+    width: 2rem;
+}
+/* Narrow rows show the ⋯ of the menu, with its target's room around it. */
 .release-row-skeleton-menu {
     border-radius: 999px;
     display: none;
     flex: none;
     height: 1.35rem;
-    margin-left: auto;
+    margin: 0.7rem;
     width: 1.35rem;
 }
-@media (max-width: 30rem) {
-    .release-row-skeleton-buttons {
-        display: none;
-    }
+@container release-list (max-width: 34.95rem) {
     .release-row-skeleton-menu {
         display: block;
-        /* Top-aligned with the title like the real trigger's glyph. */
-        margin-top: 0.1rem;
+    }
+    .release-row-skeleton-title {
+        max-width: none;
+        width: 80%;
+    }
+}
+@media (max-width: 30rem) {
+    .release-row-skeleton-title {
+        margin-top: 0.25rem;
     }
 }
 .release-row-skeleton-line {

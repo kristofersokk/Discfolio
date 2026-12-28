@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
-import { Button } from '@/components/atoms/button';
+import { FailedCover } from '@/components/molecules/failed-cover';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
+import { focusAfterRetry, retryAreaProps } from './retry-focus';
 
 type ArtworkState = CachedImage;
 
@@ -20,12 +21,15 @@ const editionSchema = z.union([z.literal('standard'), z.uuid()]);
 
 export function AlbumArtwork({
     id,
+    title,
     edition,
     release,
     revision = 0,
     transition = false,
 }: {
     id: string;
+    /** The Album or Edition that the artwork is of. */
+    title: string;
     edition?: string | undefined;
     release?: string | undefined;
     revision?: number;
@@ -39,6 +43,7 @@ export function AlbumArtwork({
     )}`;
     const activeKey = `${source}\u0000${revision}`;
     const activeKeyRef = useRef(activeKey);
+    const frame = useRef<HTMLDivElement>(null);
     const [displayed, setDisplayed] = useState<ArtworkState | null>(
         () => artworkCache.get(activeKey) ?? null,
     );
@@ -171,10 +176,12 @@ export function AlbumArtwork({
     const loading = !error && !missing && !displayed;
     const artworkFrame = (
         <div
+            ref={frame}
             className='album-art'
             data-slot='album-artwork'
             data-album-id={id}
             aria-busy={loading ? true : undefined}
+            {...retryAreaProps('Album artwork', error || attempt > 0)}
         >
             {!error && !missing && displayedUrl && (
                 <>
@@ -250,25 +257,30 @@ export function AlbumArtwork({
                 />
             )}
             {error ? (
-                <div className='album-art-error' role='alert'>
-                    <span>
-                        {result.error === 'invalid'
+                <FailedCover
+                    className='album-art-error'
+                    title={title}
+                    urgent
+                    message={
+                        result.error === 'invalid'
                             ? 'Invalid artwork identifier.'
                             : result.error === 'storage'
                               ? 'Artwork storage failed. Please retry.'
-                              : 'Artwork could not be loaded. Please retry.'}
-                    </span>
-                    {result.error !== 'invalid' && (
-                        <Button
-                            type='button'
-                            variant='link'
-                            aria-label='Retry artwork'
-                            onClick={() => setAttempt((value) => value + 1)}
-                        >
-                            Retry
-                        </Button>
-                    )}
-                </div>
+                              : 'Artwork could not be loaded. Please retry.'
+                    }
+                    variant='link'
+                    onRetry={
+                        result.error === 'invalid'
+                            ? undefined
+                            : (event) => {
+                                  focusAfterRetry(
+                                      event.currentTarget,
+                                      frame.current,
+                                  );
+                                  setAttempt((value) => value + 1);
+                              }
+                    }
+                />
             ) : missing ? (
                 <MissingImage kind='album' />
             ) : (

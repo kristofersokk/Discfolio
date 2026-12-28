@@ -22,6 +22,7 @@ import { editionsChangedMessage } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { editionsChanged, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
     FormatSelector,
     FormatSelectorPanel,
@@ -63,7 +64,6 @@ import {
 import {
     collectionListLabels,
     releaseCollectionState,
-    removeReleaseAction,
     type CollectionList,
 } from '@/library/release-collection';
 import {
@@ -271,6 +271,7 @@ export function EditionSelections({
         (edition) => edition.id === renaming,
     );
     const editionsHeading = useRef<HTMLHeadingElement>(null);
+    const statusArea = useRef<HTMLDivElement>(null);
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
@@ -459,9 +460,8 @@ export function EditionSelections({
      * Saves a change a Release row made to one exact Release. It names only
      * that Release, so the server keeps every other selection as saved.
      */
-    async function saveRowChange(
+    async function saveRowAddition(
         next: List,
-        action: 'add' | 'remove',
         releaseId: string,
         done: string,
         failure: string,
@@ -477,7 +477,7 @@ export function EditionSelections({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         list: next,
-                        action,
+                        action: 'add',
                         releaseId,
                         album: { ...album, credits: album.credits ?? [] },
                     }),
@@ -574,9 +574,8 @@ export function EditionSelections({
         errors: rowErrors,
         add(next, release) {
             if (release.editionId === null) return;
-            void saveRowChange(
+            void saveRowAddition(
                 next,
-                'add',
                 release.id,
                 `${release.title} added to ${collectionListLabels[next]}.`,
                 `${release.title} could not be added to ${collectionListLabels[next]}. Please retry.`,
@@ -584,19 +583,6 @@ export function EditionSelections({
         },
         edit(next, release, trigger) {
             open(next, release.editionId, trigger, release.id);
-        },
-        remove(next, release, trigger) {
-            if (removeReleaseAction(next, releaseSelections) === 'dialog') {
-                open(next, release.editionId, trigger, release.id);
-                return;
-            }
-            void saveRowChange(
-                next,
-                'remove',
-                release.id,
-                `${release.title} removed from ${collectionListLabels[next]}.`,
-                `${release.title} could not be removed from ${collectionListLabels[next]}. Please retry.`,
-            );
         },
     };
 
@@ -685,6 +671,7 @@ export function EditionSelections({
                 name={hero && active ? `${onLabel}: remove ${target}` : name}
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
+                wrap={hero}
                 offVariant='filled'
                 title={hero ? undefined : name}
                 pending={
@@ -692,6 +679,8 @@ export function EditionSelections({
                     removing.editionId === (edition?.editionId ?? null)
                 }
                 disabled={loading || busy || !!error}
+                // A failed removal's error disables the actions until a Retry.
+                focusIfDisabled={() => statusArea.current}
                 onClick={() =>
                     active
                         ? void remove(next, edition)
@@ -706,8 +695,9 @@ export function EditionSelections({
         setList(null);
         if (trigger)
             requestAnimationFrame(() => {
-                // Removing the last entry can remove the trigger's card.
-                if (trigger.isConnected) trigger.focus();
+                // Removing the last entry can remove the trigger's card, and a
+                // new width can hide a Release row's button.
+                if (trigger.checkVisibility()) trigger.focus();
                 else editionsHeading.current?.focus();
             });
     }
@@ -945,6 +935,7 @@ export function EditionSelections({
             <section className='album-hero' aria-label='Album details'>
                 <AlbumArtwork
                     id={album.id}
+                    title={album.title}
                     transition
                     revision={releaseRevision}
                 />
@@ -1154,6 +1145,7 @@ export function EditionSelections({
                             >
                                 <AlbumArtwork
                                     id={album.id}
+                                    title={item.name}
                                     edition={item.editionId ?? undefined}
                                     revision={releaseRevision}
                                 />
@@ -1385,26 +1377,38 @@ export function EditionSelections({
                         : 'Not in your Wishlist'}
                 </p>
             </div>
-            {!list && error && (
-                <div role='alert'>
-                    <p>{error}</p>
-                    <Button
-                        type='button'
-                        variant='outline'
-                        onClick={() => {
-                            if (statusUnknown) {
-                                window.location.reload();
-                                return;
-                            }
-                            setLoading(true);
-                            setError('');
-                            setAttempt((value) => value + 1);
-                        }}
-                    >
-                        {statusUnknown ? 'Reload page' : 'Retry'}
-                    </Button>
-                </div>
-            )}
+            <div
+                ref={statusArea}
+                {...retryAreaProps(
+                    'Edition selections status',
+                    Boolean(error) || attempt > 0,
+                )}
+            >
+                {!list && error && (
+                    <div role='alert'>
+                        <p>{error}</p>
+                        <Button
+                            type='button'
+                            variant='outline'
+                            onClick={(event) => {
+                                if (statusUnknown) {
+                                    window.location.reload();
+                                    return;
+                                }
+                                focusAfterRetry(
+                                    event.currentTarget,
+                                    statusArea.current,
+                                );
+                                setLoading(true);
+                                setError('');
+                                setAttempt((value) => value + 1);
+                            }}
+                        >
+                            {statusUnknown ? 'Reload page' : 'Retry'}
+                        </Button>
+                    </div>
+                )}
+            </div>
             <Dialog.Root
                 open={list !== null}
                 onOpenChange={(openValue) => {

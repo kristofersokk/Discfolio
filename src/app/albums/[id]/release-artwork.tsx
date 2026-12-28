@@ -1,10 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { MissingImage } from '@/components/atoms/missing-image';
-import { Button } from '@/components/atoms/button';
+import { FailedCover } from '@/components/molecules/failed-cover';
 import { imageCache, type CachedImage } from '@/lib/image-cache';
 
 type ArtworkState =
@@ -35,6 +36,7 @@ export function ReleaseArtwork({
     const source = `/api/releases/${encodeURIComponent(releaseId)}/artwork`;
     const key = `${source}\u0000${revision}`;
     const [attempt, setAttempt] = useState(0);
+    const frame = useRef<HTMLDivElement>(null);
     const [loaded, setLoaded] = useState<{
         key: string;
         state: ArtworkState;
@@ -64,14 +66,16 @@ export function ReleaseArtwork({
                 const response = await fetch(source, {
                     signal: controller.signal,
                 });
-                if (response.status === 404) {
+                const contentType = response.headers.get('content-type') ?? '';
+                if (!response.ok || !contentType.startsWith('image/')) {
+                    // The browser keeps a request open while its answer has a
+                    // body that is neither read nor cancelled.
+                    await response.body?.cancel();
+                    if (response.status !== 404)
+                        throw new Error('Artwork request failed.');
                     setLoaded({ key, state: { status: 'missing' } });
                     return;
                 }
-                if (!response.ok) throw new Error('Artwork request failed.');
-                const contentType = response.headers.get('content-type') ?? '';
-                if (!contentType.startsWith('image/'))
-                    throw new Error('Artwork response was not an image.');
                 const url = URL.createObjectURL(await response.blob());
                 if (controller.signal.aborted) {
                     URL.revokeObjectURL(url);
@@ -98,60 +102,62 @@ export function ReleaseArtwork({
         };
     }, [attempt, key, revision, source]);
 
-    if (artwork.status === 'ready')
-        return (
-            <Image
-                src={artwork.source}
-                alt={`${title} Release front cover`}
-                width={250}
-                height={250}
-                loading='lazy'
-                unoptimized
-                onError={() => {
-                    // Forget only the image that failed, not a newer one.
-                    imageCache.forget(key, {
-                        source,
-                        revision,
-                        url: artwork.source,
-                        error: null,
-                    });
-                    setLoaded({ key, state: { status: 'failed' } });
-                }}
-            />
-        );
-    if (artwork.status === 'missing')
-        return (
-            <MissingImage
-                kind='release'
-                className='release-artwork-placeholder'
-            />
-        );
-    if (artwork.status === 'failed')
-        return (
-            <div
-                className='release-artwork-error'
-                role='group'
-                aria-label={`${title} Release artwork`}
-            >
-                <span role='status'>Artwork could not be loaded.</span>
-                <Button
+    return (
+        // The frame stays while its content changes, so that it can keep the
+        // focus of a pressed Retry.
+        <div
+            ref={frame}
+            className='release-artwork'
+            {...retryAreaProps(
+                `${title} Release artwork`,
+                artwork.status === 'failed' || attempt > 0,
+            )}
+        >
+            {artwork.status === 'ready' ? (
+                <Image
+                    src={artwork.source}
+                    alt={`${title} Release front cover`}
+                    width={250}
+                    height={250}
+                    loading='lazy'
+                    unoptimized
+                    onError={() => {
+                        // Forget only the image that failed, not a newer one.
+                        imageCache.forget(key, {
+                            source,
+                            revision,
+                            url: artwork.source,
+                            error: null,
+                        });
+                        setLoaded({ key, state: { status: 'failed' } });
+                    }}
+                />
+            ) : artwork.status === 'missing' ? (
+                <MissingImage
+                    kind='release'
+                    className='release-artwork-placeholder'
+                />
+            ) : artwork.status === 'failed' ? (
+                <FailedCover
+                    className='release-artwork-error'
+                    title={title}
+                    message='Artwork could not be loaded.'
+                    label='Retry artwork'
                     variant={retryVariant}
-                    type='button'
-                    onClick={() => {
+                    onRetry={(event) => {
+                        focusAfterRetry(event.currentTarget, frame.current);
                         setLoaded(null);
                         setAttempt((current) => current + 1);
                     }}
-                >
-                    Retry artwork
-                </Button>
-            </div>
-        );
-    return (
-        <div className='release-artwork-loading' aria-busy='true'>
-            <p className='sr-only' role='status'>
-                Loading exact cover...
-            </p>
-            <Skeleton className='release-artwork-skeleton' />
+                />
+            ) : (
+                <div className='release-artwork-loading' aria-busy='true'>
+                    <p className='sr-only' role='status'>
+                        Loading exact cover...
+                    </p>
+                    <Skeleton className='release-artwork-skeleton' />
+                </div>
+            )}
         </div>
     );
 }

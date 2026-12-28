@@ -13,6 +13,7 @@ import {
 } from '@/library/schemas';
 import { albumHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { imageCache } from '@/lib/image-cache';
 import { Skeleton } from '@/components/atoms/skeleton';
 import { Button } from '@/components/atoms/button';
@@ -39,6 +40,7 @@ export function AlbumDetail({
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const section = useRef<HTMLElement>(null);
     const [artworkRevision, setArtworkRevision] = useState(0);
     const [catalogRevision, setCatalogRevision] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
@@ -255,7 +257,11 @@ export function AlbumDetail({
     }
 
     return (
-        <section className='album-detail'>
+        <section
+            ref={section}
+            className='album-detail'
+            {...retryAreaProps('Album', Boolean(error) || attempt > 0)}
+        >
             <BackLink returnTo={returnTo} />
             {album ? (
                 <EditionCorrections
@@ -305,7 +311,13 @@ export function AlbumDetail({
                         variant='outline'
                         className='mt-4'
                         type='button'
-                        onClick={() => setAttempt((value) => value + 1)}
+                        onClick={(event) => {
+                            focusAfterRetry(
+                                event.currentTarget,
+                                section.current,
+                            );
+                            setAttempt((value) => value + 1);
+                        }}
                     >
                         Retry
                     </Button>
@@ -314,6 +326,7 @@ export function AlbumDetail({
                 <div className='album-hero' aria-busy='true'>
                     <AlbumArtwork
                         id={id}
+                        title='this Album'
                         transition
                         revision={artworkRevision}
                     />

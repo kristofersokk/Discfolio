@@ -113,16 +113,10 @@ test('a row action from a stale view keeps the selections saved since', () =>
             releaseId: cd,
         });
         assert.equal(added.status, 200, await added.clone().text());
-        const removed = await changeRow({
-            list: 'wishlist',
-            action: 'remove',
-            releaseId: vinyl,
-        });
-        assert.equal(removed.status, 200, await removed.clone().text());
 
         const current = await selections();
         assert.deepEqual(current.libraryReleaseIds, [cd]);
-        assert.deepEqual(current.wishlistReleaseIds, []);
+        assert.deepEqual(current.wishlistReleaseIds, [vinyl]);
         assert.deepEqual(
             current.editions.map((edition) => [
                 edition.id,
@@ -136,7 +130,7 @@ test('a row action from a stale view keeps the selections saved since', () =>
         );
     }));
 
-test('a row adds a wish for an exact Release and removes it again', () =>
+test('a row adds a wish for an exact Release once', () =>
     withAlbum(async () => {
         const added = await changeRow({
             list: 'wishlist',
@@ -165,18 +159,6 @@ test('adding an exact Release to the Library from its row removes its wish', () 
         const current = await added.json();
         assert.deepEqual(current.libraryReleaseIds, [cd]);
         assert.deepEqual(current.wishlistReleaseIds, []);
-    }));
-
-test('a row cannot remove Copies, which is a step in the collection dialog', () =>
-    withAlbum(async () => {
-        await changeRow({ list: 'library', action: 'add', releaseId: cd });
-        const removed = await changeRow({
-            list: 'library',
-            action: 'remove',
-            releaseId: cd,
-        });
-        assert.equal(removed.status, 400);
-        assert.deepEqual((await selections()).libraryReleaseIds, [cd]);
     }));
 
 test('a Release in the Library cannot be wished for', () =>

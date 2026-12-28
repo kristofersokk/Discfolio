@@ -516,11 +516,6 @@ export async function changeReleaseCollection(
             const wishes = await em
                 .getRepository(WishlistSelectionEntity)
                 .find({ album: albumId, release: change.releaseId });
-            if (change.action === 'remove') {
-                for (const wish of wishes) em.remove(wish);
-                await em.flush();
-                return;
-            }
             const edition = release.edition;
             if (!edition)
                 throw new LibraryError(

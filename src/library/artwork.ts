@@ -1,4 +1,4 @@
-import { MikroORM } from '@mikro-orm/sqlite';
+import { MikroORM, type EntityManager } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
@@ -7,6 +7,7 @@ import {
     CatalogReleaseEntity,
 } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
+import { imageTypeOf } from '@/lib/image-type';
 import { LibraryError } from './store.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -64,17 +65,12 @@ export async function exactReleaseArtwork(
  * refresh stored meanwhile is newer, so it is kept and returned instead.
  */
 async function storeFirst(orm: MikroORM, artwork: Artwork): Promise<Artwork> {
-    await queueWrite(orm, (em) =>
-        em.upsert(CachedArtworkEntity, artwork, { onConflictAction: 'ignore' }),
-    );
-    const stored = await orm.em
-        .fork()
-        .findOneOrFail(CachedArtworkEntity, { source: artwork.source });
-    return {
-        contentType: stored.contentType,
-        data: stored.data,
-        source: stored.source,
-    };
+    return queueWrite(orm, async (em) => {
+        const stored = await readCachedArtwork(em, [{ key: artwork.source }]);
+        if (stored) return stored;
+        await em.upsert(CachedArtworkEntity, artwork);
+        return artwork;
+    });
 }
 
 async function readImage(response: Response): Promise<Buffer | null> {
@@ -108,35 +104,23 @@ async function fetchArtwork(
             ),
             { cache: 'no-store', signal },
         );
-        const contentType = response.headers
-            .get('content-type')
-            ?.split(';')[0]
-            ?.trim()
-            .toLowerCase();
         const size = Number(response.headers.get('content-length'));
-        if (
-            !response.ok ||
-            !contentType ||
-            !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
-                contentType,
-            ) ||
-            size > MAX_IMAGE_BYTES
-        ) {
+        if (!response.ok || size > MAX_IMAGE_BYTES) {
             await response.body?.cancel();
             return { artwork: null, failed: response.status !== 404 };
         }
-        const bytes = await readImage(response);
+        const data = (await readImage(response))?.toString('base64');
+        const contentType = data && imageTypeOf(data);
+        if (!contentType) return { artwork: null, failed: true };
         return {
-            artwork: bytes
-                ? {
-                      contentType,
-                      data: bytes.toString('base64'),
-                      source: path.startsWith('release-group/')
-                          ? `group:${path.slice('release-group/'.length)}`
-                          : `release:${path.slice('release/'.length)}`,
-                  }
-                : null,
-            failed: !bytes,
+            artwork: {
+                contentType,
+                data,
+                source: path.startsWith('release-group/')
+                    ? `group:${path.slice('release-group/'.length)}`
+                    : `release:${path.slice('release/'.length)}`,
+            },
+            failed: false,
         };
     } catch {
         return { artwork: null, failed: true };
@@ -176,16 +160,21 @@ async function getArtworkSources(
     return sources;
 }
 
+/** The first stored cover; one with broken bytes counts as not stored. */
 async function readCachedArtwork(
-    em: ReturnType<MikroORM['em']['fork']>,
-    sources: { key: string; path: string }[],
+    em: EntityManager,
+    sources: { key: string }[],
 ): Promise<Artwork | null> {
     const repository = em.getRepository(CachedArtworkEntity);
     for (const source of sources) {
-        const stored = await repository.findOne({ source: source.key });
-        if (stored)
+        const stored = await repository.findOne(
+            { source: source.key },
+            { disableIdentityMap: true },
+        );
+        const contentType = stored && imageTypeOf(stored.data);
+        if (contentType)
             return {
-                contentType: stored.contentType,
+                contentType,
                 data: stored.data,
                 source: stored.source,
             };
@@ -304,9 +293,7 @@ export async function refreshArtwork(
                     }
                   : null;
         if (!source) return { nextAfter: null, failed: false };
-        const cached = await em
-            .getRepository(CachedArtworkEntity)
-            .findOne({ source: source.key });
+        const cached = await readCachedArtwork(em, [source]);
         const result = await fetchArtwork(
             source.path,
             AbortSignal.timeout(1500),

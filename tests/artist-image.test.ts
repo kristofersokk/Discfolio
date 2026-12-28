@@ -9,6 +9,7 @@ import { mock, test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { loadVerifiedArtistImage } from '@/catalog/artist-image';
 import { createDatabaseConfig } from '@/db/config';
+import { CachedArtistImageEntity } from '@/db/entities';
 import { getArtistImage } from '@/library/artist-image';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
@@ -190,6 +191,43 @@ test('a public-domain image is accepted with or without a licence link', async (
     assert.equal(unlinked?.credit, 'Photographer');
 });
 
+/** Loads a `PDM-owner` image with this licence link. */
+function loadMarked(licenseUrl: string | null, license = 'PDM-owner') {
+    return loadLicensed(license, licenseUrl, 'PMO Barbados<br>Note');
+}
+
+test('a PDM-owner image is a public-domain image that links the Public Domain Mark', async () => {
+    // Commons sends no licence link for it, so the app supplies the Mark's.
+    const image = await loadMarked(null);
+    assert.equal(image?.license, 'Public domain');
+    assert.equal(image.licenseUrl, publicDomainMark);
+    assert.equal(image.credit, 'PMO Barbados');
+    assert.equal(
+        (await loadMarked(publicDomainMark))?.licenseUrl,
+        publicDomainMark,
+    );
+});
+
+test('a PDM-owner image with another licence link is refused', async () => {
+    for (const licenseUrl of [
+        cc0,
+        'https://creativecommons.org/licenses/by-nc/4.0/',
+        'https://example.org/publicdomain/mark/1.0/',
+        `https://example.org/?${publicDomainMark}`,
+    ])
+        assert.equal(await loadMarked(licenseUrl), null, licenseUrl);
+});
+
+test('other licence names that start with PDM are refused', async () => {
+    for (const license of ['PDM', 'PDM-author', 'PDMark-owner', 'PDM-owner 2'])
+        for (const licenseUrl of [null, publicDomainMark])
+            assert.equal(
+                await loadMarked(licenseUrl, license),
+                null,
+                `${license} with ${licenseUrl}`,
+            );
+});
+
 test('an unknown author of a public-domain image is not credited', async () => {
     for (const author of [
         null,
@@ -232,6 +270,49 @@ test('images under other licences or with mismatched links are refused', async (
             null,
             `${license} with ${link}`,
         );
+});
+
+// The credits of two files as Commons sends them.
+const elvisCredit =
+    '<a href="https://en.wikipedia.org/wiki/Metro-Goldwyn-Mayer" class="extiw" title="w:Metro-Goldwyn-Mayer">Metro-Goldwyn-Mayer, Inc.</a><br> Reproduction Number: LC-USZ6-2067<br> Location: NYWTS -- BIOG';
+const fabsCredit =
+    '<p>United Press International (UPI Telephoto)<br>\n</p>\nCropping and retouching: User:Indopug and User:Misterweiss';
+
+test('a CC0 or public-domain credit is only its first line', async () => {
+    for (const [license, link] of [
+        ['CC0', cc0],
+        ['Public domain', null],
+    ] as const)
+        for (const [author, credit] of [
+            [elvisCredit, 'Metro-Goldwyn-Mayer, Inc.'],
+            [fabsCredit, 'United Press International (UPI Telephoto)'],
+            ['<div>Jane\nDoe</div><div>Archive note</div>', 'Jane Doe'],
+            ['<br>\n<p> </p><p>Jane Doe</p>Archive note', 'Jane Doe'],
+            [`Jane Doe<br>${'note '.repeat(300)}`, 'Jane Doe'],
+            ['Unknown author<br>Scanned by an archive', null],
+        ] as const)
+            assert.equal(
+                (await loadLicensed(license, link, author))?.credit,
+                credit,
+                `${license}: ${author.slice(0, 80)}`,
+            );
+});
+
+test('a CC BY or CC BY-SA credit of several lines stays whole', async () => {
+    for (const [license, path] of [
+        ['CC BY 4.0', 'by/4.0'],
+        ['CC BY-SA 3.0', 'by-sa/3.0'],
+    ] as const) {
+        const link = `https://creativecommons.org/licenses/${path}/`;
+        assert.equal(
+            (await loadLicensed(license, link, elvisCredit))?.credit,
+            'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067 Location: NYWTS -- BIOG',
+        );
+        assert.equal(
+            (await loadLicensed(license, link, fabsCredit))?.credit,
+            'United Press International (UPI Telephoto) Cropping and retouching: User:Indopug and User:Misterweiss',
+        );
+    }
 });
 
 test('a CC BY image without an author is refused', async () => {
@@ -457,6 +538,9 @@ const brokenBody = () =>
         }),
         { headers: { 'Content-Type': 'image/png' } },
     );
+/** A file sent as a PNG, whatever its bytes are. */
+const sentAsPng = (body: string | Uint8Array<ArrayBuffer>) => () =>
+    new Response(body, { headers: { 'Content-Type': 'image/png' } });
 /** A MediaWiki error, which is sent with status 200. */
 const mediaWikiError = (code: string) => () =>
     Response.json({ error: { code, info: 'An error.' } });
@@ -472,6 +556,9 @@ for (const [first, failure, answer] of [
     ['commons', 'a MediaWiki error', mediaWikiError('ratelimited')],
     ['file', 'a network error', networkError],
     ['file', 'a broken body', brokenBody],
+    ['file', 'a body that is not an image', sentAsPng('<html>')],
+    ['file', 'an empty body', sentAsPng('')],
+    ['file', 'a web page', () => new Response('<html>')],
 ] as const)
     test(`${failure} at the first source (${first}) is an error unless another source has the image`, async () => {
         const image = await loadWithFirstSource(first, answer, true);
@@ -484,6 +571,13 @@ for (const [first, failure, answer] of [
             /Artist image could not be loaded/u,
         );
     });
+
+test('an Artist image of another type than its content type says has the type of its bytes', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const image = await loadWithFirstSource('file', sentAsPng(jpeg), false);
+    assert.equal(image?.contentType, 'image/jpeg');
+    assert.equal(image.data, Buffer.from(jpeg).toString('base64'));
+});
 
 test('an answer that Wikidata has no such item, or without the expected values, is a missing image', async () => {
     for (const answer of [
@@ -545,6 +639,203 @@ test('a public-domain image without author or licence link is stored and read', 
     assert.equal(loaded?.credit, null);
     assert.equal(loaded?.licenseUrl, null);
     assert.deepEqual(stored, loaded);
+});
+
+/** Reads an Artist image stored before credits were shortened. */
+async function readStoredBefore(
+    license: string,
+    credit: string,
+    run: () => Promise<void>,
+) {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    try {
+        await createDatabase(directory);
+        const orm = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await orm.em.fork().insert(CachedArtistImageEntity, {
+                artistId,
+                contentType: 'image/png',
+                data: pixel.toString('base64'),
+                credit,
+                license,
+                licenseUrl: null,
+                sourceUrl:
+                    'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            });
+        } finally {
+            await orm.close();
+        }
+        await run();
+    } finally {
+        mock.restoreAll();
+        restore();
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+const offline = async () => {
+    throw new Error('offline');
+};
+
+test('a CC0 or public-domain image stored before shows the short credit', async () => {
+    for (const license of ['CC0', 'Public domain'])
+        // As it was stored: the line break of `<br>` is already lost.
+        await readStoredBefore(
+            license,
+            'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067',
+            async () => {
+                mock.method(
+                    globalThis,
+                    'fetch',
+                    providerResponses(
+                        elvisCredit,
+                        license === 'CC0' ? cc0 : null,
+                        {},
+                        license,
+                    ),
+                );
+                const read = await getArtistImage(artistId);
+                assert.equal(read?.credit, 'Metro-Goldwyn-Mayer, Inc.');
+                mock.restoreAll();
+                mock.method(globalThis, 'fetch', offline);
+                assert.deepEqual(await getArtistImage(artistId), read);
+            },
+        );
+});
+
+test('an image stored before is still shown, with its first stored line, while its source fails', async () => {
+    await readStoredBefore(
+        'Public domain',
+        'United Press International (UPI Telephoto)\n\n\nCropping and retouching',
+        async () => {
+            mock.method(globalThis, 'fetch', offline);
+            const read = await getArtistImage(artistId);
+            assert.equal(
+                read?.credit,
+                'United Press International (UPI Telephoto)',
+            );
+            assert.equal(read.data, pixel.toString('base64'));
+        },
+    );
+});
+
+test('an image stored before whose source has no accepted image any more is asked for once', async () => {
+    const provider = providerResponses('Jane Doe', null, {}, 'Public domain');
+    const refused = providerResponses('Jane Doe', null, {}, 'Fair use');
+    const deleted: typeof provider = async (input) =>
+        new URL(String(input)).hostname === 'commons.wikimedia.org'
+            ? new Response(null, { status: 404 })
+            : provider(input);
+    for (const source of [refused, deleted])
+        await readStoredBefore(
+            'Public domain',
+            'Jane Doe\nArchive note',
+            async () => {
+                mock.method(globalThis, 'fetch', source);
+                const read = await getArtistImage(artistId);
+                assert.equal(read?.credit, 'Jane Doe');
+                assert.equal(read.data, pixel.toString('base64'));
+                mock.restoreAll();
+                const fetch = mock.method(globalThis, 'fetch', source);
+                assert.deepEqual(await getArtistImage(artistId), read);
+                assert.equal(fetch.mock.callCount(), 0);
+            },
+        );
+});
+
+test('an image stored before is not replaced by one of another source while its own fails', async () => {
+    const other = 'https://commons.wikimedia.org/wiki/File:Other.png';
+    const provider = providerResponses(elvisCredit, null, {}, 'Public domain');
+    /** The Artist has a second image, and the stored one answers or fails. */
+    const sources =
+        (storedFails: boolean): typeof provider =>
+        async (input) => {
+            const url = new URL(String(input));
+            if (url.hostname === 'musicbrainz.org') {
+                const body = await (await provider(input)).json();
+                body.relations.push({
+                    type: 'image',
+                    'target-type': 'url',
+                    url: { resource: other },
+                });
+                return Response.json(body);
+            }
+            if (url.searchParams.get('titles') === 'File:Other.png')
+                return new Response(
+                    (await (await provider(input)).text()).replace(
+                        'File:Portrait.png',
+                        'File:Other.png',
+                    ),
+                );
+            return storedFails && url.hostname === 'commons.wikimedia.org'
+                ? new Response(null, { status: 503 })
+                : provider(input);
+        };
+    await readStoredBefore(
+        'Public domain',
+        'Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067',
+        async () => {
+            mock.method(globalThis, 'fetch', sources(true));
+            const whileFailing = await getArtistImage(artistId);
+            assert.equal(
+                whileFailing?.sourceUrl,
+                'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            );
+            mock.restoreAll();
+            // The source is asked again, as it only failed for a moment.
+            mock.method(globalThis, 'fetch', sources(false));
+            const after = await getArtistImage(artistId);
+            assert.equal(after?.sourceUrl, whileFailing.sourceUrl);
+            assert.equal(after.credit, 'Metro-Goldwyn-Mayer, Inc.');
+        },
+    );
+});
+
+test('a stored CC BY credit is read whole without asking its source', async () => {
+    for (const license of ['CC BY 4.0', 'CC BY-SA 3.0'])
+        await readStoredBefore(license, 'Jane Doe\nArchive', async () => {
+            const fetch = mock.method(globalThis, 'fetch', offline);
+            const read = await getArtistImage(artistId);
+            assert.equal(read?.credit, 'Jane Doe\nArchive');
+            assert.equal(fetch.mock.callCount(), 0);
+        });
+});
+
+test('a stored Artist image with broken bytes is replaced by a good download', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'discfolio-artist-image-'));
+    const restore = setEnvironment({ DISCFOLIO_CONFIG_DIR: directory });
+    try {
+        await createDatabase(directory);
+        const orm = await MikroORM.init(createDatabaseConfig(directory));
+        try {
+            await orm.em.fork().insert(CachedArtistImageEntity, {
+                artistId,
+                contentType: 'image/png',
+                data: Buffer.from('broken').toString('base64'),
+                credit: 'Photographer',
+                license: 'CC BY 4.0',
+                licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+                sourceUrl:
+                    'https://commons.wikimedia.org/wiki/File:Portrait.png',
+            });
+        } finally {
+            await orm.close();
+        }
+        mock.method(globalThis, 'fetch', offline);
+        await assert.rejects(getArtistImage(artistId));
+        mock.restoreAll();
+        mock.method(globalThis, 'fetch', providerResponses('Photographer'));
+        const loaded = await getArtistImage(artistId);
+        assert.equal(loaded?.data, pixel.toString('base64'));
+        mock.restoreAll();
+        mock.method(globalThis, 'fetch', offline);
+        assert.deepEqual(await getArtistImage(artistId), loaded);
+    } finally {
+        mock.restoreAll();
+        restore();
+        rmSync(directory, { recursive: true, force: true });
+    }
 });
 
 /** Sets environment variables for one test and returns what restores them. */

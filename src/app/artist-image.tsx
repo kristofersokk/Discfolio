@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ArtistPortrait } from './artist-portrait';
+import { focusAfterRetry, retryAreaProps } from './retry-focus';
 import { Button } from '@/components/atoms/button';
 import { MissingImage } from '@/components/atoms/missing-image';
 import { Skeleton } from '@/components/atoms/skeleton';
@@ -45,30 +46,41 @@ async function fetchArtistImage(
     signal: AbortSignal,
 ): Promise<ReadyImage | null> {
     const response = await fetch(source, { signal });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error('Artist image request failed.');
-    if (!(response.headers.get('content-type') ?? '').startsWith('image/'))
-        throw new Error('Artist image response was not an image.');
-    const credit = creditSchema.parse(
-        JSON.parse(
-            decodeURIComponent(
-                response.headers.get('X-Artist-Image-Credit') ?? '',
+    try {
+        if (response.status === 404) {
+            await response.body?.cancel();
+            return null;
+        }
+        if (!response.ok) throw new Error('Artist image request failed.');
+        if (!(response.headers.get('content-type') ?? '').startsWith('image/'))
+            throw new Error('Artist image response was not an image.');
+        const credit = creditSchema.parse(
+            JSON.parse(
+                decodeURIComponent(
+                    response.headers.get('X-Artist-Image-Credit') ?? '',
+                ),
             ),
-        ),
-    );
-    return {
-        source,
-        revision: 0,
-        url: URL.createObjectURL(await response.blob()),
-        error: null,
-        credit,
-    };
+        );
+        return {
+            source,
+            revision: 0,
+            url: URL.createObjectURL(await response.blob()),
+            error: null,
+            credit,
+        };
+    } catch (error) {
+        // The browser keeps a request open while its answer has a body that is
+        // neither read nor cancelled.
+        await response.body?.cancel();
+        throw error;
+    }
 }
 
 export function ArtistImage({ id, name }: { id: string; name: string }) {
     const source = `/api/artists/${encodeURIComponent(id)}/image`;
     const key = `${source}\u0000portrait`;
     const [attempt, setAttempt] = useState(0);
+    const frame = useRef<HTMLDivElement>(null);
     // Remember which Artist the image belongs to, so a previous Artist's image
     // is never shown while the next one loads.
     const [loaded, setLoaded] = useState<{
@@ -115,53 +127,57 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
         imageCache.retain(key, shown);
         return () => imageCache.release(key, shown);
     }, [key, shown]);
-    if (state.status === 'ready')
-        return (
-            <ArtistPortrait
-                key={key}
-                name={name}
-                image={state.image}
-                onError={() => {
-                    // An image that cannot be decoded is not kept, so Retry
-                    // fetches it again.
-                    imageCache.forget(key, state.image);
-                    setLoaded({ key, state: { status: 'failed' } });
-                }}
-            />
-        );
-    if (state.status === 'missing')
-        return (
-            <MissingImage
-                kind='artist'
-                className='artist-portrait-placeholder'
-            />
-        );
-    if (state.status === 'failed')
-        return (
-            <div
-                className='artist-portrait-error'
-                role='group'
-                aria-label={`${name} Artist image`}
-            >
-                <span role='status'>Artist image could not be loaded.</span>
-                <Button
-                    variant='outline'
-                    type='button'
-                    onClick={() => {
-                        setLoaded(null);
-                        setAttempt((current) => current + 1);
-                    }}
-                >
-                    Retry Artist image
-                </Button>
-            </div>
-        );
     return (
-        <div className='artist-portrait-loading' aria-busy='true'>
-            <p className='sr-only' role='status'>
-                Loading Artist image...
-            </p>
-            <Skeleton className='artist-portrait-skeleton' />
+        // The frame stays while its content changes, so that it can keep the
+        // focus of a pressed Retry.
+        <div
+            ref={frame}
+            className='artist-image'
+            {...retryAreaProps(
+                `${name} Artist image`,
+                state.status === 'failed' || attempt > 0,
+            )}
+        >
+            {state.status === 'ready' ? (
+                <ArtistPortrait
+                    key={key}
+                    name={name}
+                    image={state.image}
+                    onError={() => {
+                        // An image that cannot be decoded is not kept, so Retry
+                        // fetches it again.
+                        imageCache.forget(key, state.image);
+                        setLoaded({ key, state: { status: 'failed' } });
+                    }}
+                />
+            ) : state.status === 'missing' ? (
+                <MissingImage
+                    kind='artist'
+                    className='artist-portrait-placeholder'
+                />
+            ) : state.status === 'failed' ? (
+                <div className='artist-portrait-error'>
+                    <span role='status'>Artist image could not be loaded.</span>
+                    <Button
+                        variant='outline'
+                        type='button'
+                        onClick={(event) => {
+                            focusAfterRetry(event.currentTarget, frame.current);
+                            setLoaded(null);
+                            setAttempt((current) => current + 1);
+                        }}
+                    >
+                        Retry Artist image
+                    </Button>
+                </div>
+            ) : (
+                <div className='artist-portrait-loading' aria-busy='true'>
+                    <p className='sr-only' role='status'>
+                        Loading Artist image...
+                    </p>
+                    <Skeleton className='artist-portrait-skeleton' />
+                </div>
+            )}
         </div>
     );
 }

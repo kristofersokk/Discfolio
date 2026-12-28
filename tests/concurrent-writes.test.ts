@@ -30,6 +30,7 @@ const orm = await MikroORM.init({
 await orm.migrator.up();
 
 let paths: string[] = [];
+let cover = PNG;
 let beforeResponse = async (): Promise<void> => {};
 /** Answers for the catalog, and under `/release/` paths for the artwork. */
 const services = createServer((request, response) => {
@@ -39,7 +40,7 @@ const services = createServer((request, response) => {
         await beforeResponse();
         if (url.pathname.endsWith('/front-250')) {
             response.setHeader('Content-Type', 'image/png');
-            response.end(PNG);
+            response.end(cover);
             return;
         }
         response.setHeader('Content-Type', 'application/json');
@@ -210,6 +211,30 @@ test('another write succeeds while a discovery or refresh waits for the network'
         );
     } finally {
         beforeResponse = async () => {};
+    }
+});
+
+test('a refresh keeps a good cover when the download has broken bytes', async () => {
+    const { id } = await storedAlbum();
+    const storedData = async () => {
+        const [row] = await orm.em
+            .getConnection()
+            .execute<{ data: string }[]>(
+                'select data from cached_artwork where source = ?',
+                [`group:${id}`],
+            );
+        return row?.data;
+    };
+    const { next } = await refreshSavedAlbum(id);
+    assert.ok(next);
+    assert.equal((await refreshArtwork(id, null, next.token)).failed, false);
+    assert.equal(await storedData(), PNG.toString('base64'));
+    cover = Buffer.from('<html>Not an image</html>');
+    try {
+        assert.equal((await refreshArtwork(id, null, next.token)).failed, true);
+        assert.equal(await storedData(), PNG.toString('base64'));
+    } finally {
+        cover = PNG;
     }
 });
 

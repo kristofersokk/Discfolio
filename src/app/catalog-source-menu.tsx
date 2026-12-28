@@ -31,7 +31,6 @@ export function CatalogSourceMenu({
     metadata,
     children,
     disabled = false,
-    pending = false,
     triggerRef,
     compact = false,
 }: {
@@ -42,12 +41,6 @@ export function CatalogSourceMenu({
     compact?: boolean;
     children?: ReactNode;
     disabled?: boolean;
-    /**
-     * Shows a Spinner in place of the dots while an action chosen from the
-     * menu runs. The button stays enabled, so it keeps the focus that the
-     * closing menu gives back to it.
-     */
-    pending?: boolean;
     triggerRef?: ComponentProps<typeof Menu.Trigger>['ref'];
     metadata?: {
         title: string;
@@ -71,15 +64,13 @@ export function CatalogSourceMenu({
                             variant='ghost'
                             size='icon-lg'
                             aria-label={label}
-                            className='collection-menu-trigger data-pending:text-tertiary'
-                            data-pending={pending ? '' : undefined}
+                            className='collection-menu-trigger'
                         />
                     }
                     aria-label={label}
-                    aria-busy={pending || undefined}
                     disabled={disabled}
                 >
-                    {pending ? <Spinner /> : <span aria-hidden='true'>⋯</span>}
+                    <span aria-hidden='true'>⋯</span>
                 </Menu.Trigger>
                 <Menu.Portal>
                     <Menu.Positioner

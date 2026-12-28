@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { imageTypeOf } from '@/lib/image-type';
 import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -63,9 +64,19 @@ export type VerifiedArtistImage = {
     sourceUrl: string;
 };
 
-function plainCredit(html: string): string {
+/** Elements that start a line of their own where Commons shows a credit. */
+const blockElements = new Set(
+    'br p div ul ol li dl dt dd table tr blockquote h1 h2 h3 h4 h5 h6'.split(
+        ' ',
+    ),
+);
+
+/** The lines of a credit as Commons shows it, without the empty ones. */
+function creditLines(html: string): string[] {
     function text(node: DefaultTreeAdapterMap['childNode']): string {
-        if (node.nodeName === '#text' && 'value' in node) return node.value;
+        // A line break in the HTML source is shown as a space.
+        if (node.nodeName === '#text' && 'value' in node)
+            return node.value.replace(/[\t\n\f\r ]+/gu, ' ');
         if (
             node.nodeName === 'script' ||
             node.nodeName === 'style' ||
@@ -81,10 +92,22 @@ function plainCredit(html: string): string {
             )
         )
             return '';
-        return 'childNodes' in node ? node.childNodes.map(text).join('') : '';
+        const content =
+            'childNodes' in node ? node.childNodes.map(text).join('') : '';
+        if (node.nodeName === 'td' || node.nodeName === 'th')
+            return ` ${content} `;
+        return blockElements.has(node.nodeName) ? `\n${content}\n` : content;
     }
-    return parseFragment(html).childNodes.map(text).join('').trim();
+    return parseFragment(html)
+        .childNodes.map(text)
+        .join('')
+        .split('\n')
+        .map((line) => line.replace(/ {2,}/gu, ' ').trim())
+        .filter((line) => line !== '');
 }
+
+const PUBLIC_DOMAIN_MARK =
+    /^https?:\/\/creativecommons\.org\/publicdomain\/mark\/1\.0(?:\/(?:deed\.[a-z_-]+)?)?$/u;
 
 /** The licence as the caption shows it, or null when it is not accepted. */
 function acceptedLicense(
@@ -106,6 +129,17 @@ function acceptedLicense(
               }
             : null;
     }
+    // A copyright holder's Public Domain Mark. Commons gives no licence link
+    // for it, so the name is enough and the app supplies the Mark's link.
+    if (name === 'PDM-owner')
+        return !link || PUBLIC_DOMAIN_MARK.test(link)
+            ? {
+                  license: 'Public domain',
+                  licenseUrl:
+                      'https://creativecommons.org/publicdomain/mark/1.0/',
+                  needsAuthor: false,
+              }
+            : null;
     if (name !== 'CC0' && name !== 'Public domain') return null;
     if (!link)
         return name === 'Public domain'
@@ -175,8 +209,9 @@ function isCommonsFile(url: URL): boolean {
     );
 }
 
+/** The bytes of a file, or null when it is too large. */
 async function imageBytes(response: Response): Promise<Buffer | null> {
-    if (!response.body) return null;
+    if (!response.body) return Buffer.alloc(0);
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let size = 0;
@@ -190,7 +225,7 @@ async function imageBytes(response: Response): Promise<Buffer | null> {
         }
         chunks.push(Buffer.from(value));
     }
-    return size ? Buffer.concat(chunks, size) : null;
+    return Buffer.concat(chunks, size);
 }
 
 /**
@@ -308,9 +343,10 @@ async function wikidataImages(
 
 /**
  * The image of a Commons file page, or null when there is none with an
- * accepted licence. Throws when Commons failed.
+ * accepted licence. Throws when Commons failed, or sent a file with broken
+ * bytes.
  */
-async function commonsImage(
+export async function commonsImage(
     resource: string,
 ): Promise<VerifiedArtistImage | null> {
     const title = commonsTitle(resource);
@@ -335,13 +371,16 @@ async function commonsImage(
     if (!info) return null;
     const creditHtml =
         info.extmetadata.Attribution?.value ?? info.extmetadata.Artist?.value;
-    const credit = creditHtml ? plainCredit(creditHtml) : '';
     const accepted = acceptedLicense(
         info.extmetadata.LicenseShortName?.value,
         info.extmetadata.LicenseUrl?.value,
     );
     if (!accepted) return null;
     const { license, licenseUrl, needsAuthor } = accepted;
+    const lines = creditHtml ? creditLines(creditHtml) : [];
+    // CC BY and CC BY-SA require the credit, so it stays whole. CC0 and public
+    // domain do not, and the lines after the name are mostly archive notes.
+    const credit = needsAuthor ? lines.join(' ') : (lines[0] ?? '');
     const authorKnown =
         credit !== '' &&
         !/^(?:unknown(?: author| photographer| artist)?|anonymous)$/iu.test(
@@ -364,17 +403,17 @@ async function commonsImage(
     if (!isCommonsFile(imageUrl)) return null;
     const image = await request(imageUrl);
     if (!image) return null;
-    if (
-        image.headers.get('content-type')?.split(';')[0]?.trim() !==
-            info.mime ||
-        Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES
-    )
+    if (Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES)
         return null;
-    const data = await imageBytes(image);
-    if (!data) return null;
+    const bytes = await imageBytes(image);
+    if (!bytes) return null;
+    const data = bytes.toString('base64');
+    const contentType = imageTypeOf(data);
+    if (!contentType)
+        throw new Error(`${imageUrl.hostname} sent a file that is no image.`);
     return {
-        contentType: info.mime,
-        data: data.toString('base64'),
+        contentType,
+        data,
         credit: needsAuthor || authorKnown ? credit : null,
         license,
         licenseUrl,

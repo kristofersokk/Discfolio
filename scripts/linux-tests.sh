@@ -4,8 +4,9 @@
 # of the list of executable ones, `browser` or `no-browser`, and the command.
 # The input holds both lists, and then stays open for as long as the run is wanted.
 #
-# It writes only to its cache folder in the home folder, which it keeps, and to a
-# new folder in /tmp, which it removes. It installs nothing for the whole system.
+# It writes only to its cache folder in the home folder, which it keeps, and to new
+# folders in /tmp and /dev/shm, which it removes. It installs nothing for the whole
+# system.
 set -euo pipefail
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/discfolio-linux-tests"
@@ -133,6 +134,7 @@ clean_up() {
     [[ -z ${watcher:-} ]] || kill "$watcher"
     stop_processes
     rm -rf "${run:?}"
+    [[ -z ${memory:-} ]] || rm -rf "${memory:?}"
 } 2>/dev/null
 
 # Windows folders in PATH would offer programs that a Linux system does not have.
@@ -145,8 +147,11 @@ check_programs
 run=$(mktemp -d /tmp/discfolio-linux-XXXXXX)
 trap clean_up EXIT
 trap 'exit 143' HUP INT TERM
-mkdir "$run/tmp"
-export TMPDIR="$run/tmp"
+# The tests' temporary files, such as databases and browser profiles, are kept in
+# memory. The install and the build leave a lot to write to the disk, and SQLite
+# would wait for it on every commit, for seconds, while the server answers nothing.
+memory=$(mktemp -d /dev/shm/discfolio-linux-XXXXXX)
+export TMPDIR="$memory"
 
 copy_worktree "$1" "$2"
 shift 2
