@@ -137,12 +137,9 @@ test(
                 const read = await readPanel(page);
                 const where = `large at ${width}: ${JSON.stringify(read)}`;
                 assert.ok(read.panel.right <= width, where);
-                // At 320 a long word is wider than the whole panel, and a date
-                // of a Release row is wider than its row.
-                if (width > 320) {
-                    assert.deepEqual(read.broken, [], where);
-                    assert.equal(await fitsWindow(page), true, where);
-                }
+                // At 320 a long word is wider than the whole panel.
+                if (width > 320) assert.deepEqual(read.broken, [], where);
+                assert.equal(await fitsWindow(page), true, where);
                 assertButtonsInside(read, where);
             }
         }),

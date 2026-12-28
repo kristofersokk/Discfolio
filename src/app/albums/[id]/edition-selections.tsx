@@ -64,7 +64,6 @@ import {
 import {
     collectionListLabels,
     releaseCollectionState,
-    removeReleaseAction,
     type CollectionList,
 } from '@/library/release-collection';
 import {
@@ -461,9 +460,8 @@ export function EditionSelections({
      * Saves a change a Release row made to one exact Release. It names only
      * that Release, so the server keeps every other selection as saved.
      */
-    async function saveRowChange(
+    async function saveRowAddition(
         next: List,
-        action: 'add' | 'remove',
         releaseId: string,
         done: string,
         failure: string,
@@ -479,7 +477,7 @@ export function EditionSelections({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         list: next,
-                        action,
+                        action: 'add',
                         releaseId,
                         album: { ...album, credits: album.credits ?? [] },
                     }),
@@ -576,9 +574,8 @@ export function EditionSelections({
         errors: rowErrors,
         add(next, release) {
             if (release.editionId === null) return;
-            void saveRowChange(
+            void saveRowAddition(
                 next,
-                'add',
                 release.id,
                 `${release.title} added to ${collectionListLabels[next]}.`,
                 `${release.title} could not be added to ${collectionListLabels[next]}. Please retry.`,
@@ -586,19 +583,6 @@ export function EditionSelections({
         },
         edit(next, release, trigger) {
             open(next, release.editionId, trigger, release.id);
-        },
-        remove(next, release, trigger) {
-            if (removeReleaseAction(next, releaseSelections) === 'dialog') {
-                open(next, release.editionId, trigger, release.id);
-                return;
-            }
-            void saveRowChange(
-                next,
-                'remove',
-                release.id,
-                `${release.title} removed from ${collectionListLabels[next]}.`,
-                `${release.title} could not be removed from ${collectionListLabels[next]}. Please retry.`,
-            );
         },
     };
 
@@ -709,8 +693,9 @@ export function EditionSelections({
         setList(null);
         if (trigger)
             requestAnimationFrame(() => {
-                // Removing the last entry can remove the trigger's card.
-                if (trigger.isConnected) trigger.focus();
+                // Removing the last entry can remove the trigger's card, and a
+                // new width can hide a Release row's button.
+                if (trigger.checkVisibility()) trigger.focus();
                 else editionsHeading.current?.focus();
             });
     }

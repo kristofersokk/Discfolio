@@ -10,12 +10,8 @@ import {
     metadataValuesWithFallback,
     releaseDetailValues,
 } from '@/library/metadata';
-import { usePhoneLayout } from '@/app/phone-layout';
 import { ReleaseArtwork } from './release-artwork';
-import {
-    ReleaseCollectionButtons,
-    ReleaseCollectionMenuItems,
-} from './release-collection-actions';
+import { ReleaseCollectionButtons } from './release-collection-actions';
 import { useReleaseCollection } from './release-collection-context';
 import { ReleaseElsewhereStrip } from './moved-release';
 import { ReleaseMoveMenuItems } from './edition-corrections';
@@ -91,7 +87,6 @@ export function ReleaseRow({
     artworkRevision: number;
 }) {
     const collection = useReleaseCollection();
-    const phone = usePhoneLayout();
     const notes = releaseNotes(release);
     return (
         <article className='release-row' role='listitem'>
@@ -103,29 +98,49 @@ export function ReleaseRow({
             <div className='release-row-content'>
                 <div className='release-row-heading'>
                     <h4>{release.title}</h4>
-                    <ReleaseCollectionButtons release={release} />
-                    <CatalogSourceMenu
-                        triggerRef={menuTriggerRef}
-                        label={`Release actions for ${release.title}`}
-                        compact
-                        pending={
-                            phone &&
-                            collection.pending?.releaseId === release.id
-                        }
-                        metadata={{
-                            title: 'Release metadata',
-                            values: metadataValuesWithFallback(
-                                release.metadataValues,
-                                release.metadataSources,
-                                {
+                    <div className='release-row-actions'>
+                        <ReleaseCollectionButtons release={release} />
+                        <CatalogSourceMenu
+                            triggerRef={menuTriggerRef}
+                            label={`Release actions for ${release.title}`}
+                            compact
+                            metadata={{
+                                title: 'Release metadata',
+                                values: metadataValuesWithFallback(
+                                    release.metadataValues,
+                                    release.metadataSources,
+                                    {
+                                        title: release.title,
+                                        status: release.status,
+                                        date: release.date,
+                                        country: release.country,
+                                        formats: release.formats,
+                                        vinylSizes: release.vinylSizes,
+                                        vinylCount: release.vinylCount,
+                                        lpCount: release.lpCount,
+                                        classifications:
+                                            releaseClassificationNames(release),
+                                        formatDescriptions:
+                                            release.formatDescriptions,
+                                        notes,
+                                        ...releaseDetailValues(release),
+                                    },
+                                ),
+                                displayed: {
                                     title: release.title,
                                     status: release.status,
                                     date: release.date,
                                     country: release.country,
                                     formats: release.formats,
                                     vinylSizes: release.vinylSizes,
-                                    vinylCount: release.vinylCount,
-                                    lpCount: release.lpCount,
+                                    vinylCount:
+                                        release.mediaKnown &&
+                                        release.lpCount === null
+                                            ? release.vinylCount
+                                            : undefined,
+                                    lpCount: release.mediaKnown
+                                        ? release.lpCount
+                                        : undefined,
                                     classifications:
                                         releaseClassificationNames(release),
                                     formatDescriptions:
@@ -133,63 +148,41 @@ export function ReleaseRow({
                                     notes,
                                     ...releaseDetailValues(release),
                                 },
-                            ),
-                            displayed: {
-                                title: release.title,
-                                status: release.status,
-                                date: release.date,
-                                country: release.country,
-                                formats: release.formats,
-                                vinylSizes: release.vinylSizes,
-                                vinylCount:
-                                    release.mediaKnown &&
-                                    release.lpCount === null
-                                        ? release.vinylCount
-                                        : undefined,
-                                lpCount: release.mediaKnown
-                                    ? release.lpCount
-                                    : undefined,
-                                classifications:
-                                    releaseClassificationNames(release),
-                                formatDescriptions: release.formatDescriptions,
-                                notes,
-                                ...releaseDetailValues(release),
-                            },
-                            expected: expectedReleaseFields,
-                        }}
-                        actions={
-                            release.sourceIds?.musicbrainz
-                                ? [
-                                      {
-                                          label: 'View in MusicBrainz',
-                                          accessibleLabel: `View ${release.title} in MusicBrainz`,
-                                          href: musicBrainzUrl(
-                                              'release',
-                                              release.sourceIds.musicbrainz,
-                                          ),
-                                      },
-                                  ]
-                                : []
-                        }
-                    >
-                        <ReleaseCollectionMenuItems
-                            release={release}
-                            trigger={menuTrigger}
-                        />
-                        <ReleaseMoveMenuItems
-                            releaseId={release.id}
-                            title={release.title}
-                            onOpenDialog={onMove}
-                            onUndone={onMoveUndone}
-                            onError={onMoveError}
-                        />
-                    </CatalogSourceMenu>
+                                expected: expectedReleaseFields,
+                            }}
+                            actions={
+                                release.sourceIds?.musicbrainz
+                                    ? [
+                                          {
+                                              label: 'View in MusicBrainz',
+                                              accessibleLabel: `View ${release.title} in MusicBrainz`,
+                                              href: musicBrainzUrl(
+                                                  'release',
+                                                  release.sourceIds.musicbrainz,
+                                              ),
+                                          },
+                                      ]
+                                    : []
+                            }
+                        >
+                            <ReleaseMoveMenuItems
+                                releaseId={release.id}
+                                title={release.title}
+                                onOpenDialog={onMove}
+                                onUndone={onMoveUndone}
+                                onError={onMoveError}
+                            />
+                        </CatalogSourceMenu>
+                        <ReleaseCollectionButtons release={release} iconOnly />
+                    </div>
                 </div>
-                <ReleaseDisambiguation
-                    disambiguation={releaseBadge(release, edition)}
-                />
-                <ReleaseDetailsLine release={release} date={date} />
-                {edition && release.editionMoved && <ReleaseMovedNote />}
+                <div className='release-row-facts'>
+                    <ReleaseDisambiguation
+                        disambiguation={releaseBadge(release, edition)}
+                    />
+                    <ReleaseDetailsLine release={release} date={date} />
+                    {edition && release.editionMoved && <ReleaseMovedNote />}
+                </div>
                 <ReleaseDetailChips release={release} />
                 <ReleaseElsewhereStrip
                     release={release}

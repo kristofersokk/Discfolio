@@ -288,7 +288,7 @@ test(
 );
 
 test(
-    'skeleton Release rows size and hide their buttons like the real ones',
+    'skeleton Release rows size and place their buttons like the real ones',
     { timeout: 180_000 },
     () =>
         withDemoApp('releases-loading', async (base, page) => {
@@ -300,41 +300,42 @@ test(
                 .locator('.release-row')
                 .first();
             await row.waitFor();
-            const button = row
-                .locator('[data-slot="skeleton"]')
-                .filter({ visible: true })
-                .nth(2);
-            const desktop = await button.boundingBox();
-            assert.ok(desktop);
-            assert.ok(Math.abs(desktop.height - 2.1 * 16) <= 1);
-            assert.ok(desktop.width >= 5 * 16);
-
-            await page.setViewportSize({ width: 390, height: 844 });
-            // Phones hide the buttons as the real rows do; a ⋯ placeholder
-            // takes their place.
-            const marks = await row
-                .locator('[data-slot="skeleton"]')
-                .filter({ visible: true })
-                .count();
-            const title = await row
-                .locator('[data-slot="skeleton"]')
-                .first()
-                .boundingBox();
-            assert.ok(title);
-            // Read in one step, because content that loads above moves the row.
-            const gap = await row.evaluate((element) => {
-                const heading = element.querySelector('.release-row-heading')!;
-                const line = element.querySelector(
-                    '.release-row-content > [data-slot="skeleton"]',
-                )!;
-                return (
-                    line.getBoundingClientRect().top -
-                    heading.getBoundingClientRect().bottom
+            /** The boxes of the row's visible placeholders, in their order. */
+            const marks = () =>
+                row.evaluate((element) =>
+                    [...element.querySelectorAll('[data-slot="skeleton"]')]
+                        .filter((mark) => mark.checkVisibility())
+                        .map((mark) => {
+                            const { left, top, right, bottom, width, height } =
+                                mark.getBoundingClientRect();
+                            return { left, top, right, bottom, width, height };
+                        }),
                 );
-            });
-            assert.ok(marks >= 3);
-            // The metadata line sits right under the title.
-            assert.ok(gap < 24);
+            const button = (await marks())[2];
+            assert.ok(button);
+            assert.ok(Math.abs(button.height - 2.1 * 16) <= 1);
+            assert.ok(button.width >= 5 * 16);
+
+            // Narrow rows show the ⋯ with two squares below it, beside the
+            // title and its metadata line.
+            for (const width of [768, 390]) {
+                await page.setViewportSize({ width, height: 844 });
+                const boxes = await marks();
+                const [, title, menu, library, wishlist, line] = boxes;
+                const where = `${width}: ${JSON.stringify(boxes)}`;
+                assert.ok(title && menu && library && wishlist && line, where);
+                assert.ok(title.right <= library.left, where);
+                assert.ok(menu.bottom <= library.top, where);
+                assert.ok(library.bottom <= wishlist.top, where);
+                for (const square of [library, wishlist]) {
+                    assert.ok(Math.abs(square.width - 32) <= 1, where);
+                    assert.ok(Math.abs(square.height - 32) <= 1, where);
+                }
+                assert.ok(line.right <= library.left, where);
+                // The metadata line sits right under the title.
+                assert.ok(line.top >= title.bottom, where);
+                assert.ok(line.top - title.bottom < 24, where);
+            }
             held.release();
         }),
 );

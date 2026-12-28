@@ -19,13 +19,21 @@ export function ReleaseGroupSkeleton({ rows }: { rows: number }) {
                     <div className='release-row-content'>
                         <div className='release-row-heading'>
                             <Skeleton className='release-row-skeleton-title' />
-                            <span className='release-row-skeleton-buttons'>
-                                <Skeleton className='release-row-skeleton-button' />
-                                <Skeleton className='release-row-skeleton-button' />
-                            </span>
-                            <Skeleton className='release-row-skeleton-menu' />
+                            <div className='release-row-actions'>
+                                <span className='release-collection-buttons'>
+                                    <Skeleton className='release-row-skeleton-button' />
+                                    <Skeleton className='release-row-skeleton-button' />
+                                </span>
+                                <Skeleton className='release-row-skeleton-menu' />
+                                <span className='release-collection-icons'>
+                                    <Skeleton className='release-row-skeleton-icon' />
+                                    <Skeleton className='release-row-skeleton-icon' />
+                                </span>
+                            </div>
                         </div>
-                        <Skeleton className='release-row-skeleton-line' />
+                        <div className='release-row-facts'>
+                            <Skeleton className='release-row-skeleton-line' />
+                        </div>
                         <ul className='release-row-skeleton-chips'>
                             <li>
                                 <Skeleton className='release-row-skeleton-chip' />

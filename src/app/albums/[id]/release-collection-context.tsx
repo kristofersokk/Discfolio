@@ -19,10 +19,7 @@ export type ReleaseCollection = {
     /** False while the selections load, after they fail, or during an action. */
     available: boolean;
     state: (releaseId: string) => ReturnType<typeof releaseCollectionState>;
-    /**
-     * The row action that is saving, for the Spinner on its button or, on
-     * phones, on the Release menu's.
-     */
+    /** The row action that is saving, for the Spinner on its button. */
     pending: { list: CollectionList; releaseId: string } | null;
     /** A failed row action's message, shown in that row. */
     errors: Readonly<Record<string, string>>;
@@ -39,12 +36,6 @@ export type ReleaseCollection = {
     add: (list: CollectionList, release: RowRelease) => void;
     /** Opens the collection dialog at the Release, where it can be removed. */
     edit: (
-        list: CollectionList,
-        release: RowRelease,
-        trigger: HTMLElement | null,
-    ) => void;
-    /** Removes the Release: directly where that is safe, else in the dialog. */
-    remove: (
         list: CollectionList,
         release: RowRelease,
         trigger: HTMLElement | null,

@@ -102,23 +102,3 @@ export function releaseCollectionState(
         } satisfies Record<CollectionList, string | null>,
     };
 }
-
-/**
- * How a Release row removes the exact Release from a list. Removing from the
- * Library deletes Copies, so it is a deliberate step in the collection
- * dialog. An exact-Release wish has no details of its own, so it is removed
- * directly, unless it is the Album's last collection entry, whose removal
- * may delete the Album's local metadata and so is confirmed in the dialog.
- */
-export function removeReleaseAction(
-    list: CollectionList,
-    selections: ReleaseSelections,
-): 'dialog' | 'direct' {
-    if (list === 'library') return 'dialog';
-    const entries = selections.editions.reduce(
-        (total, edition) =>
-            total + edition.libraryCount + edition.wishlistCount,
-        0,
-    );
-    return entries > 1 ? 'direct' : 'dialog';
-}
