@@ -316,6 +316,13 @@ h2 {
     margin: 0.5rem 0.35rem 0 0;
     padding: 0.2rem 0.5rem;
 }
+/* The type after a card's name, in the line of its last word or, where it does
+   not fit there, whole on the next line. */
+.browse-type-badge {
+    margin: 0;
+    vertical-align: middle;
+    white-space: nowrap;
+}
 /* Result card skeletons match the real card's artwork, text lines and badge,
    so the cards keep their size when the content arrives. */
 .browse-card-skeleton {

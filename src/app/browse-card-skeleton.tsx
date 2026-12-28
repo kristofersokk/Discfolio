@@ -17,7 +17,7 @@ export function BrowseCardSkeletons({
     count: number;
     /** Whether the real cards show Album artwork. */
     artwork?: boolean;
-    /** Whether the real cards start with a type badge. */
+    /** Whether the real cards have a type badge after the name. */
     badge?: boolean;
     /** Whether the skeletons follow a list of results. */
     continued?: boolean;
@@ -39,10 +39,10 @@ export function BrowseCardSkeletons({
                         )}
                         <span className='min-w-0 flex-1'>
                             <span className='browse-skeleton-heading'>
+                                <Skeleton className='browse-title-skeleton w-3/4' />
                                 {badge && (
                                     <Skeleton className='browse-badge-skeleton w-14 shrink-0' />
                                 )}
-                                <Skeleton className='browse-title-skeleton w-3/4' />
                             </span>
                             <Skeleton className='browse-line-skeleton w-1/2' />
                         </span>

@@ -531,10 +531,10 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                     href={artistHref(item.id, ownPath)}
                                 >
                                     <span>
-                                        <span className='browse-badge'>
+                                        <strong>{item.name}</strong>{' '}
+                                        <span className='browse-badge browse-type-badge'>
                                             Artist
                                         </span>
-                                        <strong>{item.name}</strong>
                                         <span className='muted block'>
                                             {[
                                                 item.disambiguation,
@@ -618,16 +618,16 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                         transition
                                     />
                                     <span>
-                                        <span className='browse-badge'>
-                                            Album
-                                        </span>
                                         <Link
                                             className='card-primary-link'
                                             href={albumHref(item.id, ownPath)}
                                             aria-label={`${item.title} ${item.artist}${item.year ? ` · ${item.year}` : ''}`}
                                         >
                                             <strong>{item.title}</strong>
-                                        </Link>
+                                        </Link>{' '}
+                                        <span className='browse-badge browse-type-badge'>
+                                            Album
+                                        </span>
                                         <span
                                             className='muted block'
                                             data-slot='card-artist'

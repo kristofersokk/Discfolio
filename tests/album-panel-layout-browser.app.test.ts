@@ -217,3 +217,138 @@ test(
             await check('[aria-label="Album results"]');
         }),
 );
+
+test(
+    'a result card on the Search page has its type after the last word of the name',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('album-panel-layout', async (base, page) => {
+            const names = [
+                'Full Circle',
+                'THIS MUSIC MAY CONTAIN HOPE. (Extended Anniversary Edition with Bonus Remixes)',
+                'Donaudampfschifffahrtsgesellschaftskapitänsmütze',
+            ];
+            const searches = heldRequests();
+            await page.route('**/api/artists/search*', async (route) => {
+                await searches.hold();
+                await route.fulfill({
+                    json: {
+                        artists: names.map((name, index) => ({
+                            id: `00000000-0000-4000-8000-00000000000${index}`,
+                            name,
+                            disambiguation: null,
+                            type: null,
+                            country: null,
+                        })),
+                        nextOffset: null,
+                    },
+                });
+            });
+            await page.route('**/api/albums/search*', async (route) => {
+                await searches.hold();
+                await route.fulfill({
+                    json: {
+                        albums: names.map((title, index) => ({
+                            id: `00000000-0000-4000-8000-00000000001${index}`,
+                            title,
+                            artist: 'Tom Misch',
+                            year: '2018',
+                        })),
+                        nextOffset: null,
+                    },
+                });
+            });
+            await page.goto(`${base}/search?q=circle`);
+            await searches.held();
+            const skeletons = page.locator(
+                '[data-slot="browse-card-skeletons"]',
+            );
+            await skeletons.nth(1).waitFor();
+            for (const kind of [0, 1]) {
+                const [title, type] = await skeletons
+                    .nth(kind)
+                    .locator('.browse-skeleton-heading')
+                    .first()
+                    .locator('[data-slot="skeleton"]')
+                    .evaluateAll((marks) =>
+                        marks.map((mark) => {
+                            const { left, right, width } =
+                                mark.getBoundingClientRect();
+                            return { left, right, width };
+                        }),
+                    );
+                assert.ok(title && type);
+                assert.ok(title.width > type.width);
+                assert.ok(title.right <= type.left);
+            }
+            searches.releaseAll();
+
+            const artists = page.getByRole('list', { name: 'Artist results' });
+            const albums = page.getByRole('list', { name: 'Album results' });
+            await artists
+                .getByRole('link', { name: 'Full Circle Artist', exact: true })
+                .waitFor();
+            await albums.getByText('Full Circle').waitFor();
+            assert.match(
+                await albums.getByRole('listitem').first().innerText(),
+                /^Full Circle Album\n/u,
+            );
+
+            for (const [width, textSize] of [
+                [1280, 16],
+                [390, 16],
+                [320, 16],
+                [1280, 32],
+                [390, 32],
+                [320, 32],
+            ] as const) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate((size) => {
+                    document.documentElement.style.fontSize = `${size}px`;
+                }, textSize);
+                for (const list of [artists, albums]) {
+                    const cards = await list
+                        .getByRole('listitem')
+                        .evaluateAll((items) =>
+                            items.map((item) => {
+                                const lines = (element: Element) => {
+                                    const range = document.createRange();
+                                    range.selectNodeContents(element);
+                                    return [...range.getClientRects()].map(
+                                        ({ left, right, top, bottom }) => ({
+                                            left,
+                                            right,
+                                            top,
+                                            bottom,
+                                        }),
+                                    );
+                                };
+                                const card = item.firstElementChild!;
+                                return {
+                                    right: card.getBoundingClientRect().right,
+                                    name: lines(item.querySelector('strong')!),
+                                    type: lines(
+                                        item.querySelector('.browse-badge')!,
+                                    ),
+                                };
+                            }),
+                        );
+                    assert.equal(cards.length, names.length);
+                    for (const [index, card] of cards.entries()) {
+                        const where = `${names[index]} at ${width}, ${textSize}px text: ${JSON.stringify(card)}`;
+                        const [type] = card.type;
+                        const last = card.name.at(-1)!;
+                        assert.equal(card.type.length, 1, where);
+                        assert.ok(
+                            type!.top >= last.bottom ||
+                                (type!.left >= last.right &&
+                                    type!.top >= last.top &&
+                                    type!.bottom <= last.bottom),
+                            where,
+                        );
+                        assert.ok(type!.right <= card.right, where);
+                    }
+                }
+            }
+        }),
+);
