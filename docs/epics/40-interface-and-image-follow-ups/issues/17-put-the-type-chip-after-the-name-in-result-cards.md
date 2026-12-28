@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The type chip follows the name in Album and Artist cards on the Search page and in the discography, at every width and text size.
 - [ ] With a long name the chip follows the last word. It may wrap to a line of its own, but never breaks inside.
