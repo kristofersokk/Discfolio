@@ -16,6 +16,8 @@
 - [07](./issues/07-keep-the-row-buttons-beside-a-long-release-title.md): A long Release title wraps beside the row buttons and menu, which stay level with its first line; where a row is too narrow for both buttons beside it, they stand above each other
 - [06](./issues/06-fit-the-album-panel-at-any-width.md): The Album panel stands its cover above the text where the panel, not the window, is at most 39.5rem wide; result cards put their details below the cover when enlarged text leaves no room beside it
 - [12](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md): The licence name PDM-owner alone is enough; the app supplies the link to the Public Domain Mark
+- [16](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md): A narrow Release row, by the width of the Releases list, has the ⋯ menu with icon-only Library and Wishlist buttons under it; each row holds the button pair twice so that the keyboard order is the order seen, and phones no longer have the actions in the menu
+- [15](./issues/15-break-long-release-dates-on-phones-with-large-text.md): Fixed in 16: a date wider than its line breaks
 
 ## Issue order
 
@@ -35,6 +37,6 @@
 | [12: Accept PDM-owner by its licence name alone](./issues/12-half-of-the-pdm-owner-files-have-no-mark-link.md)                            | 10         | resolved        |
 | [13: Finish failed Album artwork requests](./issues/13-finish-failed-album-artwork-requests.md)                                           | None       | needs-triage    |
 | [14: Leave room beside the expanded sidebar with large text](./issues/14-leave-room-beside-the-sidebar-with-large-text.md)                | None       | needs-triage    |
-| [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | needs-triage    |
-| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | claimed         |
+| [15: Break long Release dates on phones with large text](./issues/15-break-long-release-dates-on-phones-with-large-text.md)               | None       | resolved        |
+| [16: Put the row buttons under the menu in narrow Release rows](./issues/16-put-the-row-buttons-under-the-menu-in-narrow-release-rows.md) | 07         | resolved        |
 | [17: Put the type chip after the name in result cards](./issues/17-put-the-type-chip-after-the-name-in-result-cards.md)                   | None       | ready-for-agent |
