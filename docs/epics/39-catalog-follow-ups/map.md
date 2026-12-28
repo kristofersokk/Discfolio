@@ -31,4 +31,5 @@
 | [10: Do not ask for a retry when a stored cover is gone](./issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md)     | None       | needs-triage |
 | [11: Keep an Edition opened for Move here out of the save](./issues/11-keep-an-edition-opened-for-move-here-out-of-the-save.md) | 08         | resolved     |
 | [12: Do not let a stale dialog undo what another tab changed](./issues/12-do-not-let-a-stale-dialog-undo-another-tab.md)        | None       | needs-triage |
-| [13: Find why the unified search test fails at times](./issues/13-find-why-the-unified-search-test-fails-at-times.md)           | None       | needs-triage |
+| [13: Find why the unified search test fails at times](./issues/13-find-why-the-unified-search-test-fails-at-times.md)           | None       | claimed      |
+| [14: Do not let abandoned searches hold up a new one](./issues/14-do-not-let-abandoned-searches-hold-up-a-new-one.md)           | None       | needs-triage |
