@@ -70,6 +70,8 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40     | ready-for-agent |
 | [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40     | ready-for-agent |
 | [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41         | ready-for-agent |
+| [44: Retro findings: focus, design coverage and waiting](44-retro-findings-focus-design-coverage-and-waiting/spec.md)                   |            | ready-for-agent |
+| [45: Split the largest source files](45-split-the-largest-source-files/spec.md)                                                         | 41, 42, 43 | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some
 overlap. Spec 07 touches nearly every file, so 08 waits for it to avoid
