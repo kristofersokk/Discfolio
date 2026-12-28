@@ -303,7 +303,9 @@ test(
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'hidden' });
             await focused(
-                page.getByRole('heading', { name: 'Editions', exact: true }),
+                page
+                    .getByRole('region', { name: 'Editions', exact: true })
+                    .getByRole('heading', { name: 'Editions', exact: true }),
             );
             await page.setViewportSize({ width: 390, height: 844 });
 
