@@ -4,17 +4,18 @@
 
 - The [spec](./spec.md) defines the scope.
 - The tickets do not depend on each other. 01, 03, 04 and 08 change docs only, so one agent can take them in a row.
+- [01](./issues/01-finish-an-epic-without-asking-for-a-push.md): An epic is done when the local checks pass; agents check CI only when the user asks.
 
 ## Issue order
 
 | Ticket                                                                                                        | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Finish an epic without asking for a push](./issues/01-finish-an-epic-without-asking-for-a-push.md)       | None       | ready-for-agent |
+| [01: Finish an epic without asking for a push](./issues/01-finish-an-epic-without-asking-for-a-push.md)       | None       | resolved        |
 | [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                   | None       | ready-for-agent |
-| [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                         | None       | ready-for-agent |
-| [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                     | None       | ready-for-agent |
+| [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                         | None       | claimed         |
+| [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                     | None       | claimed         |
 | [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                     | None       | ready-for-agent |
 | [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                 | None       | ready-for-agent |
 | [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md) | None       | ready-for-agent |
-| [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                 | None       | ready-for-agent |
+| [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                 | None       | claimed         |
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)     | None       | ready-for-agent |

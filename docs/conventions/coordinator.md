@@ -154,15 +154,17 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   until `npm ci` has run in the main folder: ask the user to stop dev and demo
   there first (Windows cannot replace a loaded native module), run `npm ci`,
   then `git commit`.
-- The message that reports a landed epic asks the user to push `main`, under
-  Needed from you, and names anything in the epic that only CI can test, such
-  as a change to the CI workflow or code that runs only on Linux. Agents do not
-  push it themselves.
-- After the user has pushed, run `npm run ci:status`, in the background because
-  CI can take 20 minutes. It waits for the run of the commit at `origin/main`
-  and prints its result, its link and what failed. Report a failure to the user
-  with its cause, not only the link. If the command says that `main` has
-  commits that are not pushed, the result is that of an earlier push.
+- An epic is done when the local checks above pass. Agents do not push `main`,
+  ask the user to push it or wait for CI.
+- The message that reports a landed epic names, under Done, anything in the
+  epic that only CI can test, such as a change to the CI workflow or code that
+  runs only on Linux.
+- When the user asks about CI, run `npm run ci:status`, in the background
+  because CI can take 20 minutes. It waits for the run of the commit at
+  `origin/main` and prints its result, its link and what failed. Report a
+  failure to the user with its cause, not only the link. If the command says
+  that `main` has commits that are not pushed, the result is that of an earlier
+  push.
 
 ## Asking for a retro
 

@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] [Specs and tickets](../../../conventions/planner.md#specs-and-tickets) asks that a claim about what an outside service sends or accepts is checked against a real answer from it, with the request named in the ticket. A claim that was not checked is marked as unverified.
 - [ ] [Building a ticket](../../../conventions/implementer.md#building-a-ticket) asks the implementer to check an unverified claim before building on it.
