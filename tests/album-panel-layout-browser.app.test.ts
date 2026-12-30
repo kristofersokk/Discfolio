@@ -289,9 +289,10 @@ test(
                 .getByRole('link', { name: 'Full Circle Artist', exact: true })
                 .waitFor();
             await albums.getByText('Full Circle').waitFor();
+            // The cover, which fails to load here, may put its message first.
             assert.match(
                 await albums.getByRole('listitem').first().innerText(),
-                /^Full Circle Album\n/u,
+                /^Full Circle Album$/mu,
             );
 
             for (const [width, textSize] of [
