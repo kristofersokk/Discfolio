@@ -32,8 +32,8 @@ are in the [issue tracker](../agents/issue-tracker.md).
   their blocking edges on its own judgement, and publishes them without asking
   for approval of the breakdown first. It still asks when a spec leaves a
   product decision open.
-- A spec that changes how something looks has a design ticket, `Type: design`,
-  which blocks the tickets that build it, so that the user chooses in
+- A spec that changes how something looks, which includes a change of layout at
+  any width, has a design ticket, `Type: design`, which blocks the tickets that build it, so that the user chooses in
   [design rounds](ui.md#user-flows-and-visual-clarity) before anything is
   built. Related visual changes of one epic share one design ticket and its
   sheets. A change with one sensible answer needs none.

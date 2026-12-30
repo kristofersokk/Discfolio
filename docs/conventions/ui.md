@@ -30,7 +30,10 @@ parts are listed in the [conventions index](../conventions.md).
   `npm run demo`.
 - Choose every visual design change with the user in rounds, before the
   change is built for real:
-    1. Prototype two candidates in demo mode as throwaway code, using demo
+    1. Start the [design ticket](planner.md#specs-and-tickets) by listing in
+       it, from the code, every place where the changed part appears, each
+       width at which its layout differs, its sizes, and the longest text it
+       can hold. Then prototype two candidates in demo mode as throwaway code, using demo
        data, or hard-coded mock data where the real data does not exist yet.
        Skip tests, checks and code review while prototyping. Prototypes reuse
        shared components, such as `FormatSelector`, `ReleaseArtwork` and the
@@ -49,6 +52,8 @@ parts are listed in the [conventions index](../conventions.md).
        `--hold`). Put them on one sheet with `npm run sheet`, one row per
        change and one column each for today and the candidates: at desktop
        width first, and at mobile width too once a direction is chosen.
+       Before the final choice, the sheets have shown every entry of the list
+       from step 1, or say why it looks the same as another.
        Never use text or ASCII mockups. Let the user choose one and give
        feedback, revise the prototype, and show it again. Finish only when the
        user likes the design and has no further suggestions.
