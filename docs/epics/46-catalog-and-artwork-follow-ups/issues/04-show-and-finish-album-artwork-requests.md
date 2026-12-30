@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] After Retry the error and its button go at once and the Skeleton shows. A second failure shows the error again.
 - [ ] The focus goes where [40/03](../../40-interface-and-image-follow-ups/issues/03-keep-the-focus-when-retry-removes-its-button.md) put it, also after a second failure.

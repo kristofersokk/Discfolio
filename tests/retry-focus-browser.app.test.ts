@@ -112,8 +112,8 @@ async function routeArtist(page: Page) {
 }
 
 /**
- * Retries a failed image with the keyboard and checks that its frame keeps the
- * focus while it loads, when it fails again, once it is shown or is missing,
+ * Retries a failed image with the keyboard and checks that its frame shows only
+ * the Skeleton and keeps the focus while it loads, when it fails again, once it is shown or is missing,
  * and that a press without the focus moves none.
  */
 async function checkImageFrame({
@@ -153,6 +153,8 @@ async function checkImageFrame({
         holding = true;
         const before = await pressWithKeyboard(page, retry);
         await held.held();
+        await retry.waitFor({ state: 'detached' });
+        await frame.locator('[data-slot="skeleton"]').waitFor();
         assert.equal(await hasFocus(frame), true, 'focus while loading');
         assert.equal(await scrollTop(page), before, 'the page does not scroll');
         holding = false;

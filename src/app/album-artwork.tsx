@@ -103,7 +103,11 @@ export function AlbumArtwork({
                 const response = await fetch(source, {
                     signal: controller.signal,
                 });
-                if (!response.ok) {
+                const contentType = response.headers.get('content-type') ?? '';
+                if (!response.ok || !contentType.startsWith('image/')) {
+                    // The browser keeps a request open while its answer has a
+                    // body that is neither read nor cancelled.
+                    await response.body?.cancel();
                     if (controller.signal.aborted) return;
                     setDisplayed(null);
                     setPrevious(null);
@@ -114,7 +118,7 @@ export function AlbumArtwork({
                         error:
                             response.status === 404
                                 ? 'missing'
-                                : response.status === 503
+                                : response.ok || response.status === 503
                                   ? 'network'
                                   : 'storage',
                     });
@@ -277,6 +281,8 @@ export function AlbumArtwork({
                                       event.currentTarget,
                                       frame.current,
                                   );
+                                  // Shows the Skeleton until the answer comes.
+                                  setArtwork(null);
                                   setAttempt((value) => value + 1);
                               }
                     }

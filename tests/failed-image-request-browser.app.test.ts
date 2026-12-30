@@ -35,20 +35,22 @@ test(
             // Records, for each image request, whether the page cancelled the
             // body of its answer.
             await page.addInitScript(() => {
-                const answers: { cancelled: boolean }[] = [];
+                const answers: { url: string; cancelled: boolean }[] = [];
                 Object.assign(window, { imageAnswers: answers });
                 const request = window.fetch;
                 window.fetch = async (input, init) => {
                     const response = await request(input, init);
                     const { body } = response;
-                    const url = input instanceof Request ? input.url : input;
+                    const url = String(
+                        input instanceof Request ? input.url : input,
+                    );
                     if (
                         body &&
-                        /\/api\/(?:artists\/[^/]+\/image|releases\/[^/]+\/artwork)/u.test(
-                            String(url),
+                        /\/api\/(?:artists|albums|releases)\/[^/]+\/(?:image|artwork)/u.test(
+                            url,
                         )
                     ) {
-                        const answer = { cancelled: false };
+                        const answer = { url, cancelled: false };
                         answers.push(answer);
                         const cancel = body.cancel.bind(body);
                         body.cancel = (reason) => {
@@ -59,20 +61,26 @@ test(
                     return response;
                 };
             });
-            const answers = () =>
-                page.evaluate(
+            const answers = async (url: RegExp) => {
+                const all = await page.evaluate(
                     () =>
                         (
                             window as unknown as {
-                                imageAnswers: { cancelled: boolean }[];
+                                imageAnswers: {
+                                    url: string;
+                                    cancelled: boolean;
+                                }[];
                             }
                         ).imageAnswers,
                 );
+                return all.filter((answer) => url.test(answer.url));
+            };
 
             for (const component of [
                 {
                     name: 'Artist image',
                     pattern: '**/api/artists/*/image',
+                    url: /\/api\/artists\//u,
                     path: `/artists/${artistId}`,
                     missing: 'Artist image missing',
                     frame: /Artist image$/u,
@@ -91,10 +99,21 @@ test(
                 {
                     name: 'Release cover',
                     pattern: '**/api/releases/*/artwork*',
+                    url: /\/api\/releases\//u,
                     path: `/albums/${albumId}`,
                     missing: 'Release cover missing',
                     // The Album artwork above can show the same failure.
                     frame: /Release artwork$/u,
+                    failure: 'Artwork could not be loaded.',
+                    answers: unused,
+                },
+                {
+                    name: 'Album artwork',
+                    pattern: '**/api/albums/*/artwork*',
+                    url: /\/api\/albums\//u,
+                    path: `/albums/${albumId}`,
+                    missing: 'Album cover missing',
+                    frame: 'Album artwork',
                     failure: 'Artwork could not be loaded.',
                     answers: unused,
                 },
@@ -120,7 +139,7 @@ test(
                             .first()
                             .waitFor();
                         const seen = await readUntil(
-                            answers,
+                            () => answers(component.url),
                             (all) => all.every(({ cancelled }) => cancelled),
                             2000,
                         );
