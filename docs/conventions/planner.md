@@ -37,6 +37,10 @@ are in the [issue tracker](../agents/issue-tracker.md).
   [design rounds](ui.md#user-flows-and-visual-clarity) before anything is
   built. Related visual changes of one epic share one design ticket and its
   sheets. A change with one sensible answer needs none.
+- Check a claim about what an outside service, such as MusicBrainz or Commons,
+  sends or accepts against a real answer from it, and name the request in the
+  ticket. Keep to the [limits on MusicBrainz calls](code.md#musicbrainz). Mark a
+  claim that was not checked as unverified.
 - When developing a new spec, identify lasting, reusable decisions and
   propose updates to the conventions. Record agreed working rules in the
   conventions file of the agent that follows them (see the
