@@ -15,6 +15,9 @@ One reviewer covers the whole epic on both axes:
 - A code ticket's Answer names the tests that were seen failing and their
   failure, as [step 7 of Building a ticket](implementer.md#building-a-ticket)
   asks; report a ticket whose Answer lacks this.
+- The same step asks the Answer to name each test or assertion that was removed
+  or weakened. Look in the diff for ones that no Answer names, and check that
+  what they guarded still works.
 - Every hook script is tested against recorded hook input
   (`tests/fixtures/hook-input/`) for every tool and event its settings entry
   matches, so a wrong field name fails a test.
