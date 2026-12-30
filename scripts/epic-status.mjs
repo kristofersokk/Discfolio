@@ -359,9 +359,11 @@ function setStatusLine(path, status) {
 
 // `reference` is `NN/MM` for a ticket or `NN` for an epic. Returns the files
 // changed. A ticket set to `resolved` or `wontfix` leaves the main map's open
-// follow-ups table, and that map is left as Oxfmt formats it. `warn` gets a
-// message for each map row that is missing. Throws an Error with a plain
-// message, before writing, when the input is wrong.
+// follow-ups table, and that map is left as Oxfmt formats it. When an open
+// ticket of a resolved epic has no row there, the main map is synced as
+// `syncMaps` does. `warn` gets a message for each map row that is missing.
+// Throws an Error with a plain message, before writing, when the input is wrong
+// or the main map has conflict markers and rows would be added or removed.
 /**
  * @param {string} root
  * @param {string} reference
@@ -388,15 +390,39 @@ export async function setStatus(root, reference, status, warn = () => {}) {
         editFile(path, (lines) => setRowStatus(lines, row.line, status));
         changed.push(path);
     };
+    const missesFollowUp = (ticket) =>
+        existsSync(mainMapPath) &&
+        !ticket.followUp &&
+        needsFollowUpRow(epic, ticket);
+    const writeMainMap = ({ writes, notes }) => {
+        for (const [path, text] of writes) {
+            writeFileSync(path, text);
+            changed.push(path);
+        }
+        for (const note of new Set(notes)) warn(`warning: ${note}`);
+    };
     if (match[2] === undefined) {
         if (epic.specStatus === null)
             throw new Error(`${epic.specPath} has no Status line`);
+        if (status === 'resolved' && existsSync(mainMapPath))
+            refuseConflicts([mainMapPath]);
+        // Planned with the new status, before any file is written, so that a
+        // refusal leaves everything as it was.
+        epic.specStatus = status;
+        const plan = epic.tickets.some(missesFollowUp)
+            ? await planSync(loaded, [mainMapPath])
+            : undefined;
         setStatusLine(epic.specPath, status);
         changed.push(epic.specPath);
-        updateRow(mainMapPath, epic.mainRow, `epic ${epic.number}`);
+        if (plan) writeMainMap(plan);
+        else updateRow(mainMapPath, epic.mainRow, `epic ${epic.number}`);
         return changed;
     }
     const { ticket } = requireTicket(loaded, reference);
+    ticket.status = status;
+    const plan = missesFollowUp(ticket)
+        ? await planSync(loaded, [mainMapPath])
+        : undefined;
     const closes = closedStatuses.includes(status);
     let mapWithoutRow;
     if (closes && ticket.followUp && !ticket.followUp.misplacedIn) {
@@ -412,6 +438,8 @@ export async function setStatus(root, reference, status, warn = () => {}) {
     if (mapWithoutRow !== undefined) {
         writeFileSync(mainMapPath, mapWithoutRow);
         changed.push(mainMapPath);
+    } else if (plan) {
+        writeMainMap(plan);
     } else {
         updateRow(mainMapPath, ticket.followUp);
     }
@@ -523,16 +551,26 @@ function newFollowUpRow(root, item, columns) {
  * @returns {Promise<{ changes: string[], notes: string[] }>}
  */
 export async function syncMaps(root) {
-    const { epics, mainMapPath } = loadEpics(root);
+    const loaded = loadEpics(root);
+    const { epics, mainMapPath } = loaded;
     if (!existsSync(mainMapPath))
         throw new Error(`${shown(mainMapPath)} does not exist`);
+    const mapPaths = [mainMapPath, ...epics.map((epic) => epic.mapPath)].filter(
+        (path) => existsSync(path),
+    );
+    const { writes, changes, notes } = await planSync(loaded, mapPaths);
+    for (const [path, text] of writes) writeFileSync(path, text);
+    return { changes, notes: [...new Set(notes)] };
+}
+
+// What `syncMaps` does to the maps at `mapPaths`, with the statuses in
+// `loaded`, without writing: `writes` has the path and new text of each map
+// that changes.
+async function planSync({ root, epics, mainMapPath }, mapPaths) {
     const changes = [];
     const notes = [];
 
     const items = linkableItems(epics);
-    const mapPaths = [mainMapPath, ...epics.map((epic) => epic.mapPath)].filter(
-        (path) => existsSync(path),
-    );
     refuseConflicts([
         ...mapPaths,
         ...[...items.values()].map((item) => item.path),
@@ -765,8 +803,7 @@ export async function syncMaps(root) {
             changes.push(`${shown(mapPath)}: formatted`);
         writes.push([mapPath, synced]);
     }
-    for (const [path, text] of writes) writeFileSync(path, text);
-    return { changes, notes: [...new Set(notes)] };
+    return { writes, changes, notes };
 }
 
 function requireEpic({ epics, root }, number) {

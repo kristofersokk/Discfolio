@@ -5,7 +5,9 @@
 //                                      map, replacing an earlier one; in single
 //                                      quotes, because in double quotes Bash
 //                                      runs backticks and expands $
-//   npm run status -- 14 claimed       set an epic's status everywhere
+//   npm run status -- 14 claimed       set an epic's status everywhere;
+//                                      resolved also adds the follow-up rows
+//                                      of its open tickets
 //   npm run status -- --add-epic 33 --after 31 --blocked-by 30,31
 //                                      add an epic's row to the epic map after
 //                                      another; no --blocked-by: no blockers

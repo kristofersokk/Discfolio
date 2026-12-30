@@ -287,7 +287,7 @@ test('a missing map row is reported as a warning', async () => {
         await setStatus(root, '01', 'resolved', (message) =>
             warnings.push(message),
         );
-        assert.match(warnings[1] ?? '', /map\.md has no row for epic 01/);
+        assert.match(warnings[1] ?? '', /map\.md: no row for 01, .*spec\.md/);
     });
 });
 
@@ -339,6 +339,121 @@ test('an open ticket in an unresolved epic needs no follow-up row', async () => 
         const main = read(root, 'map.md').replace(/^\| \[01\/02.*\n/mu, '');
         write(root, 'map.md', main);
         assert.deepEqual(findMismatches(root), []);
+    });
+});
+
+function followUpSection(root: string) {
+    return read(root, 'map.md').split('## Open follow-ups\n')[1] ?? '';
+}
+
+function followUpNames(root: string) {
+    return [...followUpSection(root).matchAll(/^\| \[(\d+\/\d+):/gmu)].map(
+        (match) => match[1],
+    );
+}
+
+test('resolving an epic adds a follow-up row for each open ticket without one', async () => {
+    for (const hasRow of [true, false])
+        await withFixture({}, async (root) => {
+            if (!hasRow)
+                write(
+                    root,
+                    'map.md',
+                    read(root, 'map.md').replace(/^\| \[01\/02.*\n/mu, ''),
+                );
+            const changed = await setStatus(root, '01', 'resolved');
+            assert.deepEqual(changed, [
+                join(root, '01-first', 'spec.md'),
+                join(root, 'map.md'),
+            ]);
+            assert.deepEqual(followUpNames(root), ['01/01', '01/02']);
+            assert.match(
+                followUpSection(root),
+                /01-now\.md\).*ready-for-agent/,
+            );
+            assert.deepEqual(findMismatches(root), []);
+            const map = read(root, 'map.md');
+            await setStatus(root, '01', 'resolved');
+            assert.equal(read(root, 'map.md'), map);
+        });
+});
+
+test('reopening a ticket of a resolved epic adds its follow-up row once', async () => {
+    await withFixture({}, async (root) => {
+        resolvedWithoutFollowUp(root);
+        await setStatus(root, '01/02', 'resolved');
+        assert.deepEqual(followUpNames(root), []);
+        for (const status of ['needs-info', 'claimed']) {
+            await setStatus(root, '01/01', status);
+            assert.deepEqual(followUpNames(root), ['01/01']);
+            assert.match(
+                followUpSection(root),
+                new RegExp(`01-now\\.md\\) +\\| ${status} `, 'u'),
+            );
+            assert.deepEqual(findMismatches(root), []);
+        }
+    });
+});
+
+test('resolving an epic without open tickets changes no follow-up row', async () => {
+    await withFixture({}, async (root) => {
+        await setStatus(root, '01/01', 'resolved');
+        await setStatus(root, '01/02', 'wontfix');
+        // A row that links no ticket, in a table that is not formatted.
+        const row = '| [02/01: Other](02-other/issues/01-other.md) | claimed |';
+        write(root, 'map.md', `${read(root, 'map.md')}${row}\n`);
+        const before = followUpSection(root);
+        await setStatus(root, '01', 'resolved');
+        assert.equal(followUpSection(root), before);
+    });
+});
+
+test('resolving an epic or reopening a ticket is refused, and nothing is written, with conflict markers in the epic map', async () => {
+    const markers = '<<<<<<< HEAD\n=======\n>>>>>>> other\n';
+    const paths = [
+        'map.md',
+        '01-first/spec.md',
+        '01-first/map.md',
+        '01-first/issues/01-now.md',
+        '01-first/issues/02-later.md',
+    ];
+    const refused = async (root: string, reference: string, status: string) => {
+        write(root, 'map.md', `${read(root, 'map.md')}${markers}`);
+        const before = paths.map((path) => read(root, path));
+        await assert.rejects(setStatus(root, reference, status), {
+            message: /conflict markers/u,
+        });
+        assert.deepEqual(
+            paths.map((path) => read(root, path)),
+            before,
+        );
+    };
+    await withFixture({}, (root) => refused(root, '01', 'resolved'));
+    await withFixture({}, async (root) => {
+        await setStatus(root, '01/01', 'resolved');
+        await setStatus(root, '01/02', 'resolved');
+        await refused(root, '01', 'resolved');
+    });
+    await withFixture({}, async (root) => {
+        resolvedWithoutFollowUp(root);
+        await refused(root, '01/01', 'needs-triage');
+    });
+});
+
+test('a follow-ups table that cannot take the new row is named as a warning', async () => {
+    await withFixture({}, async (root) => {
+        const main = read(root, 'map.md').split('## Open follow-ups')[0] ?? '';
+        write(
+            root,
+            'map.md',
+            `${main}## Open follow-ups\n\n| Issue | Status | Note |\n| --- | --- | --- |\n`,
+        );
+        const warnings: string[] = [];
+        await setStatus(root, '01', 'resolved', (message) =>
+            warnings.push(message),
+        );
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0] ?? '', /^warning: .*Status/u);
     });
 });
 
@@ -775,7 +890,7 @@ test('a table whose Status is not the last column is named by the check and the 
         assert.deepEqual(changes, []);
 
         const warnings: string[] = [];
-        setStatus(root, '01/01', 'ready-for-agent', (message) =>
+        await setStatus(root, '01/01', 'ready-for-agent', (message) =>
             warnings.push(message),
         );
         assert.equal(read(root, '01-first/map.md'), first);

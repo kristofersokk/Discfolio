@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] After `npm run status -- NN resolved` on an epic with open tickets, `npm run status:check` passes without `--sync`.
 - [ ] Setting a ticket of a resolved epic to an open status adds its row too, if it has none.

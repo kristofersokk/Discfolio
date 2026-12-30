@@ -82,6 +82,9 @@ Do not edit statuses by hand: `npm run status -- NN/MM <status>` (or
 `NN <status>`) writes a ticket or epic status to its file and its map,
 updates its open follow-up row (removing it once the ticket is `resolved` or
 `wontfix`), warns about a missing map row, and refuses unknown statuses.
+When an open ticket of a resolved epic has no follow-up row, because the epic
+is resolved or the ticket reopened, it adds the row by syncing the epic map as
+`--sync` does. Resolving an epic is refused while that map has conflict markers.
 With `--note '<text>'`, `npm run status -- NN/MM resolved` also adds the
 ticket's line at the end of Decisions-so-far in the epic's map, or replaces the
 line it already has there; do not write that line by hand. Keep the single
