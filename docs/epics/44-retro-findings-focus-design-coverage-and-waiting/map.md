@@ -8,6 +8,7 @@
 - [03](./issues/03-name-removed-assertions.md): An Answer names each removed or weakened assertion, and the reviewer looks for unnamed ones.
 - [04](./issues/04-list-every-place-a-design-appears.md): A design ticket starts with a list of places, widths, sizes and longest text, which its sheets cover.
 - [08](./issues/08-check-claims-about-outside-services.md): A claim about an outside service is checked against a real answer or marked as unverified.
+- [07](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md): Resolving an epic or reopening its ticket adds missing follow-up rows, by syncing the epic map as `--sync` does.
 
 ## Issue order
 
@@ -19,6 +20,6 @@
 | [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                     | None       | resolved        |
 | [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                     | None       | ready-for-agent |
 | [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                 | None       | ready-for-agent |
-| [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md) | None       | claimed         |
+| [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md) | None       | resolved        |
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                 | None       | resolved        |
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)     | None       | ready-for-agent |
