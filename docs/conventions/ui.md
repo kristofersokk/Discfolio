@@ -33,8 +33,8 @@ parts are listed in the [conventions index](../conventions.md).
     1. Start the [design ticket](planner.md#specs-and-tickets) by listing in
        it, from the code, every place where the changed part appears, each
        width at which its layout differs, its sizes, and the longest text it
-       can hold. Then prototype two candidates in demo mode as throwaway code, using demo
-       data, or hard-coded mock data where the real data does not exist yet.
+       can hold. Then prototype two candidates in demo mode as throwaway
+       code, using demo data, or hard-coded mock data where the real data does not exist yet.
        Skip tests, checks and code review while prototyping. Prototypes reuse
        shared components, such as `FormatSelector`, `ReleaseArtwork` and the
        Release row pieces, in their existing look; changing a shared
