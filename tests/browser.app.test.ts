@@ -1452,8 +1452,9 @@ test(
             const url = new URL(request.url ?? '/', 'http://localhost');
             if (url.pathname.startsWith('/artwork/')) {
                 artworkRequests.push(url.pathname);
-                if (
-                    artworkOffline ||
+                if (artworkOffline) {
+                    response.writeHead(503).end();
+                } else if (
                     (url.pathname.includes('/release/') &&
                         !releaseArtworkAvailable) ||
                     (url.pathname.includes('/release-group/') &&

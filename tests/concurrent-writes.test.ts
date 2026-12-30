@@ -31,6 +31,7 @@ await orm.migrator.up();
 
 let paths: string[] = [];
 let cover = PNG;
+let coverStatus = 200;
 let beforeResponse = async (): Promise<void> => {};
 /** Answers for the catalog, and under `/release/` paths for the artwork. */
 const services = createServer((request, response) => {
@@ -39,6 +40,7 @@ const services = createServer((request, response) => {
         paths.push(url.pathname);
         await beforeResponse();
         if (url.pathname.endsWith('/front-250')) {
+            response.statusCode = coverStatus;
             response.setHeader('Content-Type', 'image/png');
             response.end(cover);
             return;
@@ -51,7 +53,15 @@ const services = createServer((request, response) => {
                           id: url.pathname.split('/')[2],
                           title: 'Album',
                           'primary-type': 'Album',
-                          'artist-credit': [{ artist: { name: 'Artist' } }],
+                          'artist-credit': [
+                              {
+                                  name: 'Artist',
+                                  artist: {
+                                      id: '00000000-0000-4000-8000-0000000000a1',
+                                      name: 'Artist',
+                                  },
+                              },
+                          ],
                       }
                     : { 'release-count': 0, releases: [] },
             ),
@@ -214,25 +224,57 @@ test('another write succeeds while a discovery or refresh waits for the network'
     }
 });
 
+async function storedCover(id: string) {
+    const [row] = await orm.em
+        .getConnection()
+        .execute<{ data: string }[]>(
+            'select data from cached_artwork where source = ?',
+            [`group:${id}`],
+        );
+    return row?.data;
+}
+
+/** Refreshes the Album and then its cover. */
+async function refreshWithCover(id: string) {
+    const { next } = await refreshSavedAlbum(id);
+    assert.ok(next?.phase === 'album-artwork');
+    return refreshSavedAlbum(id, next);
+}
+
+test('a refresh succeeds without a cover at its source, and keeps a stored one', async () => {
+    const { id } = await storedAlbum();
+    try {
+        for (const stored of [undefined, PNG.toString('base64')]) {
+            coverStatus = 404;
+            const missing = await refreshWithCover(id);
+            assert.equal(missing.incomplete, false);
+            assert.equal(missing.retryable, false);
+            assert.equal(await storedCover(id), stored);
+
+            coverStatus = 503;
+            const failed = await refreshWithCover(id);
+            assert.equal(failed.incomplete, true);
+            assert.equal(failed.retryable, true);
+            assert.equal(await storedCover(id), stored);
+
+            coverStatus = 200;
+            await refreshWithCover(id);
+        }
+    } finally {
+        coverStatus = 200;
+    }
+});
+
 test('a refresh keeps a good cover when the download has broken bytes', async () => {
     const { id } = await storedAlbum();
-    const storedData = async () => {
-        const [row] = await orm.em
-            .getConnection()
-            .execute<{ data: string }[]>(
-                'select data from cached_artwork where source = ?',
-                [`group:${id}`],
-            );
-        return row?.data;
-    };
     const { next } = await refreshSavedAlbum(id);
     assert.ok(next);
     assert.equal((await refreshArtwork(id, null, next.token)).failed, false);
-    assert.equal(await storedData(), PNG.toString('base64'));
+    assert.equal(await storedCover(id), PNG.toString('base64'));
     cover = Buffer.from('<html>Not an image</html>');
     try {
         assert.equal((await refreshArtwork(id, null, next.token)).failed, true);
-        assert.equal(await storedData(), PNG.toString('base64'));
+        assert.equal(await storedCover(id), PNG.toString('base64'));
     } finally {
         cover = PNG;
     }

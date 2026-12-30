@@ -293,12 +293,11 @@ export async function refreshArtwork(
                     }
                   : null;
         if (!source) return { nextAfter: null, failed: false };
-        const cached = await readCachedArtwork(em, [source]);
-        const result = await fetchArtwork(
+        // A source that has no cover is no failure, and a stored one stays.
+        const { artwork, failed } = await fetchArtwork(
             source.path,
             AbortSignal.timeout(1500),
         );
-        const failed = result.failed || (!result.artwork && cached !== null);
         await queueWrite(orm, async (transaction) => {
             const progress = await transaction
                 .getRepository(AlbumRefreshProgressEntity)
@@ -308,7 +307,7 @@ export async function refreshArtwork(
                     'Refresh progress expired. Please start again.',
                     409,
                 );
-            if (result.artwork) {
+            if (artwork) {
                 const current = await transaction
                     .getRepository(AlbumEntity)
                     .findOne({ id });
@@ -317,7 +316,7 @@ export async function refreshArtwork(
                         'Refresh progress expired. Please start again.',
                         409,
                     );
-                await transaction.upsert(CachedArtworkEntity, result.artwork);
+                await transaction.upsert(CachedArtworkEntity, artwork);
             }
         });
         return {
