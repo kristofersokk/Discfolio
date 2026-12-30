@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A refresh with such a 404 keeps the stored cover, says that it succeeded and asks for no retry.
 - [ ] Any other failed answer, a timeout or an unreadable image still makes the refresh incomplete, with or without a stored cover.

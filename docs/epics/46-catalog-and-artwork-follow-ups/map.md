@@ -10,6 +10,6 @@
 | Ticket                                                                                                                | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Refuse a save when the saved selections changed](./issues/01-refuse-a-save-when-the-saved-selections-changed.md) | None       | ready-for-agent |
-| [02: Keep quiet when a stored cover is gone](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md)                   | None       | ready-for-agent |
+| [02: Keep quiet when a stored cover is gone](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md)                   | None       | claimed         |
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | ready-for-agent |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | ready-for-agent |
