@@ -1,6 +1,6 @@
 # 41: Album wishes and a direct Wishlist
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
