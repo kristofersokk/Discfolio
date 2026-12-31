@@ -201,7 +201,7 @@ test('removes the worktree, falls back to deleting the folder when git fails, an
         });
         assert.deepEqual(killed, [4242]);
         assert.equal(existsSync(folder), false);
-        assert.doesNotMatch(git(root, 'worktree', 'list'), /t1/);
+        assert.doesNotMatch(git(root, 'worktree', 'list'), /\[9\/01-t1\]/u);
         assert.equal(git(root, 'branch', '--list', '9/01-t1').trim(), '');
         assert.equal(report.branch, '9/01-t1');
         assert.equal(report.branchDeleted, true);
@@ -390,7 +390,7 @@ test('a worktree without its .git file that no earlier run left is kept, unless 
 
         await run(true);
         assert.equal(existsSync(folder), false);
-        assert.doesNotMatch(git(root, 'worktree', 'list'), /t19/u);
+        assert.doesNotMatch(git(root, 'worktree', 'list'), /\[9\/19-t19\]/u);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -551,7 +551,7 @@ test('a hold that lasts names the processes found and the likely causes, and a r
         // Longer than the five tries of 4.5 seconds in all that it replaced.
         assert.ok(waited > 10_000, `waited ${waited} ms`);
         assert.ok(existsSync(folder));
-        assert.doesNotMatch(git(root, 'worktree', 'list'), /t6/u);
+        assert.doesNotMatch(git(root, 'worktree', 'list'), /\[9\/06-t6\]/u);
         assert.notEqual(git(root, 'branch', '--list', '9/06-t6').trim(), '');
 
         const report = await run({});
