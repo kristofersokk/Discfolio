@@ -44,3 +44,11 @@ Round 1, chosen by the user:
 - The Tracks filter lists exact counts, also when there are many, and scrolls.
 - Release rows show country names instead of codes, the same names as the filter's ([03](./03-drop-the-disc-count-of-digital-releases.md)).
 - Opening and closing is animated, except with reduced motion.
+
+Round 2, chosen by the user, for one combined design:
+
+- Closed buttons in one joined bar beside the Format tabs, on a second row where there is no room.
+- Chosen values show as a count on the button, such as "Country 3", with "Clear" at the end of the bar.
+- The open list has a title with an icon, chips that are gold with a check mark when chosen, "Clear" and "Done".
+- A search field above 10 values. The most common values stand first, also track counts, and equal counts go in A to Z or numeric order. Chosen values stay in place.
+- A Release row of several countries shows the first and a count of the others, such as "United Kingdom +2" ([03](./03-drop-the-disc-count-of-digital-releases.md)).

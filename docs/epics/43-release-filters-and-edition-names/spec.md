@@ -32,7 +32,7 @@ Filters for Packaging, disc count, track count and country replace the text fiel
 - **Filters:** the Format tabs stay. A filter appears only when the Album's Releases differ in its detail. Values of one filter are alternatives, and different filters and the Format tab all have to match. A Release of several countries matches each of them.
 - A Release whose detail is unknown is under "Unknown". That differs from a known absence: a Release without Packaging, and a digital Release, which has no disc count.
 - The filters depend on all of the Album's Releases, not on those shown, so none vanishes while it is used. They are not kept in the address, as the text field was not.
-- A Release row names its country as the filter does, such as United Kingdom instead of GB.
+- A Release row names its country as the filter does, such as United Kingdom instead of GB. A Release of several countries shows its first and how many others it has, such as "United Kingdom +2", and names them all in a tooltip on hover and keyboard focus and to screen readers.
 - The order is always newest first. Edition groups and their headers stay as they are.
 - **Edition names:** Editions that still share a name after the present rules are told apart as the [glossary](../../glossary.md) says. Each takes the title of a Disc that the Standard edition does not have, else its Format when all its Releases have the same one. If that leaves two alike or one without a detail, the country, then the date, then a number tell them apart as now.
 - A Disc title that only repeats the Edition's name or the Album's title is not used.
