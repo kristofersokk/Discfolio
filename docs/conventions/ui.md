@@ -49,7 +49,8 @@ parts are listed in the [conventions index](../conventions.md).
        [Demo mode](../development.md#demo-mode); use a named recipe from
        `scripts/shot-recipes/` with `--recipe <name>` where one fits, and
        add a recipe when a view will be shot again; show a loading state with
-       `--hold`). Put them on one sheet with `npm run sheet`, one row per
+       `--hold`, an error with `--fail` or `--answer`, and a tooltip with
+       `--hover`). Put them on one sheet with `npm run sheet`, one row per
        change and one column each for today and the candidates: at desktop
        width first, and at mobile width too once a direction is chosen.
        Before the final choice, the sheets have shown every entry of the list

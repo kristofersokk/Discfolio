@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -41,6 +47,65 @@ const loadingPage = `<!doctype html>
         main.className = 'loaded';
         main.innerHTML = '';
     });
+</script>`;
+
+// Has a height for each way its two requests can end: 200 px if both succeed,
+// 300 px if the image fails, 400 px if the data does, and the height that the
+// data's own error answer names.
+const requestsPage = `<!doctype html>
+<style>
+    body { margin: 0; }
+    img { position: absolute; }
+    main { height: 200px; }
+</style>
+<main></main>
+<img alt="" src="/cover.png">
+<script>
+    const setHeight = (height) => {
+        document.querySelector('main').style.height = height + 'px';
+    };
+    document.querySelector('img').onerror = () => setHeight(300);
+    fetch('/data').then(
+        async (response) => {
+            if (response.status === 503) setHeight((await response.json()).height);
+        },
+        () => setHeight(400),
+    );
+</script>`;
+
+// Is 100 px high, 200 px after a click and then a key, and 300 px after a key
+// and then a click. Pointing at the button shows a 50 px tip after a moment,
+// which goes away with the pointer.
+const stepsPage = `<!doctype html>
+<style>
+    body { margin: 0; }
+    main { height: 100px; }
+    button { display: block; height: 20px; }
+    .tip { height: 50px; }
+</style>
+<main></main>
+<button>Act</button>
+<script>
+    const main = document.querySelector('main');
+    const button = document.querySelector('button');
+    let steps = '';
+    const step = (name) => {
+        steps += name;
+        const height = { 'click Escape ': 200, 'Escape click ': 300 }[steps];
+        if (height) main.style.height = height + 'px';
+    };
+    button.addEventListener('click', () => step('click '));
+    addEventListener('keydown', (event) => step(event.key + ' '));
+    button.addEventListener('mouseenter', () => {
+        setTimeout(() => {
+            const tip = document.createElement('div');
+            tip.className = 'tip';
+            document.body.append(tip);
+        }, 400);
+    });
+    button.addEventListener('mouseleave', () =>
+        document.querySelector('.tip')?.remove(),
+    );
 </script>`;
 
 /** Serves `page` and shoots it at 800 px; a shot returns the PNG it wrote. */
@@ -183,4 +248,68 @@ test('--hold keeps a request open while the picture is taken', async (context) =
     assert.notEqual(unmatched.status, 0);
     assert.match(unmatched.errors, /No request matched --hold \*\*\/other/u);
     assert.ok(!existsSync(join(dir, 'unmatched-800.png')));
+});
+
+test('--fail and --answer decide how a request ends', async (context) => {
+    const { dir, requested, run, shot } = await serveShots(
+        context,
+        requestsPage,
+    );
+    const body = join(dir, 'busy.json');
+    writeFileSync(body, JSON.stringify({ height: 500 }));
+    const picture = join(dir, 'cover.svg');
+    writeFileSync(
+        picture,
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    );
+    // The page's own answers are HTML, so the image needs one that is a picture.
+    const cover = ['--answer', `**/cover.png 200 ${picture}`];
+    const height = async (name: string, ...options: string[]) =>
+        (await shot(name, '--selector', 'main', ...options)).readUInt32BE(20) -
+        16;
+
+    assert.equal(await height('succeeded', ...cover), 200);
+    requested.length = 0;
+    assert.equal(await height('no-cover', '--fail', '**/cover.png'), 300);
+    assert.ok(!requested.includes('/cover.png'));
+    assert.equal(await height('no-data', ...cover, '--fail', '**/data'), 400);
+    assert.equal(
+        await height('busy', ...cover, '--answer', `**/data 503 ${body}`),
+        500,
+    );
+
+    const unmatched = await run(
+        'unmatched',
+        '--selector',
+        'main',
+        '--fail',
+        '**/other',
+        '--answer',
+        '**/another 404',
+        '--timeout',
+        '3000',
+    );
+    assert.notEqual(unmatched.status, 0);
+    assert.match(
+        unmatched.errors,
+        /No request matched --fail \*\*\/other, --answer \*\*\/another/u,
+    );
+    assert.ok(!existsSync(join(dir, 'unmatched-800.png')));
+});
+
+test('clicks and keys run in the order given, and a hover stays', async (context) => {
+    const { shot } = await serveShots(context, stepsPage);
+    const height = async (name: string, ...options: string[]) =>
+        (await shot(name, ...options)).readUInt32BE(20);
+    const main = ['--selector', 'main'];
+    const click = ['--click', 'button'];
+    const press = ['--press', 'Escape'];
+
+    // The crop has 16 px of padding below, and none above at the page's top.
+    assert.equal(await height('click-key', ...main, ...click, ...press), 216);
+    assert.equal(await height('key-click', ...main, ...press, ...click), 316);
+    assert.equal(
+        await height('tip', '--selector', '.tip', '--hover', 'button'),
+        82,
+    );
 });

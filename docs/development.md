@@ -83,36 +83,70 @@ with `npm run demo -- --stop`). That demo writes its output to
 prints the end of it. The crop is the union of all `--selector`
 matches plus padding. Nothing is drawn on the page; `--outline <css>` puts a red
 outline on its matches, for the rare picture that needs one.
-Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
-clicks an element before the crop is measured, such as a button that opens a
-dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
+Optional: `--wait <css>` waits for an element after the page has loaded, and
+`--timeout <ms>` (default 30000) limits each wait. A crop that fits the viewport is
 captured without a full-page screenshot, so fixed dialogs keep their layout.
 `--height <px>` (or the `SHOT_HEIGHT` environment variable; default 900) sets a
 taller viewport, so a long dialog fits the crop. The Next.js dev indicator is
 hidden in the shot browser only, on every page a click loads too; the dev server
-still shows it to people browsing. The pointer is moved off the page before the
-crop, so no hover state shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a
-leading `/` in `--url` is rewritten into a Windows path.
+still shows it to people browsing. Git Bash rewrites a leading `/` in `--url`
+into a Windows path; `shot` turns it back.
 
-`--hold <url-pattern>` (repeatable) leaves the matching requests unanswered
-while the picture is taken, to show a loading state:
+Three repeatable options act on the page before the crop is measured, in the
+order given:
+
+- `--click <css>` clicks an element, such as a button that opens a dialog;
+- `--press <key>` presses a key, such as `Escape`, `Tab` or `Shift+Tab`
+  ([Playwright's names](https://playwright.dev/docs/api/class-keyboard#keyboard-press)),
+  on the element that has the focus;
+- `--hover <css>` points at an element, such as one with a tooltip. The pointer
+  stays there for the picture unless a click follows, and `shot` waits for the
+  `--selector` matches to appear. Without it, the pointer is moved off the page,
+  so no hover state shows.
+
+```sh
+npm run shot -- --url /albums/86b4651b-a6ea-3ac2-ba99-dcac079938d2 \
+  --click 'role=button[name="Album actions"]' --press ArrowDown \
+  --selector "[role=menu]" --out .scratch/shots/menu-key
+npm run shot -- --url /gallery --hover 'role=button[name="top"]' \
+  --selector "[data-slot=tooltip]" --out .scratch/shots/tooltip
+```
+
+Three more repeatable options change how the browser's requests end, for images
+as well as API calls:
+
+- `--hold <url-pattern>` leaves them unanswered while the picture is taken, to
+  show a loading state;
+- `--fail <url-pattern>` makes them fail, as without a network;
+- `--answer "<url-pattern> <status> [<file>]"` answers them with the status and
+  the file as the body. The file's extension gives the content type, and its
+  path is relative to the project folder.
 
 ```sh
 npm run shot -- --url / --hold "**/api/library" --selector main \
   --out .scratch/shots/library-loading
+npm run shot -- --url / --answer "**/api/library 503 .scratch/busy.json" \
+  --selector main --out .scratch/shots/library-busy
 ```
 
 The pattern is a [Playwright URL glob](https://playwright.dev/docs/network#glob-url-patterns),
 matched against the whole URL. A pattern that no request matches fails the
-shot. With `--hold`, `shot` does not wait for the network to be idle, only for
-half a second without any other open request, and a pulsing or spinning element
-is taken at the start of its animation.
+shot. If several match, `--answer` goes before `--fail` and `--fail` before
+`--hold`; among the same option, the last one given goes first. Requests that the
+app's server makes itself, such as to MusicBrainz, are out of reach. With any of
+the three, `shot` does not wait for the network to be idle, only for half a
+second without any other open request. With `--hold`, a pulsing or spinning
+element is taken at the start of its animation.
 
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
-(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
-`holds`, `timeout`, `height`); any flag on the command line replaces the
-recipe's value (`--selector`, `--click` and `--hold` replace the whole list).
-Clicks and `wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
+(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `steps`,
+`holds`, `fails`, `answers`, `timeout`, `height`); any flag on the command line
+replaces the recipe's value, and a repeatable one the whole list. `steps` is the
+list of clicks, keys and hovers, such as
+`[{ "click": "text=Edit" }, { "press": "Escape" }]`, which any `--click`,
+`--press` or `--hover` replaces; a recipe that only clicks may have `clicks`, a
+list of selectors, instead. `answers` has the same texts as `--answer`. Steps and
+`wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
 `selectors` and `outline` must be CSS (they are measured with
 `document.querySelectorAll`). `collection-dialog` shows the Library dialog of the demo
 album with three Editions, two exact Release pickers open:

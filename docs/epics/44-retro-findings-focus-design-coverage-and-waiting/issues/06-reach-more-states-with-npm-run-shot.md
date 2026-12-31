@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] An option makes requests that match a pattern fail, for images as well as API calls.
 - [ ] An option answers requests that match a pattern with a given status and a body from a file.

@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type TestContext, test } from 'node:test';
 
 const { parseShotArgs } = (await import(
     new URL('../scripts/shot.mjs', import.meta.url).href
 )) as typeof import('../scripts/shot.mjs');
+
+const required = ['--url', '/d', '--selector', 'a', '--out', 'o'];
+
+function temporaryFolder(context: TestContext) {
+    const dir = mkdtempSync(join(tmpdir(), 'shot-args-'));
+    context.after(() => rmSync(dir, { recursive: true, force: true }));
+    return dir;
+}
 
 test('parses repeated selectors, widths and outlines nothing by default', () => {
     const args = parseShotArgs([
@@ -46,7 +57,10 @@ test('uses an explicit outline, wait and timeout', () => {
     ]);
     assert.equal(args.outline, 'h1');
     assert.equal(args.wait, 'h1');
-    assert.deepEqual(args.clicks, ['button.a', 'button.b']);
+    assert.deepEqual(args.steps, [
+        { click: 'button.a' },
+        { click: 'button.b' },
+    ]);
     assert.equal(args.timeout, 5000);
     assert.deepEqual(args.widths, [1280, 390]);
 });
@@ -94,9 +108,9 @@ test('a recipe supplies the options and flags override them', async () => {
             recipeDir: dir,
         });
         assert.equal(fromRecipe.url, '/albums/1');
-        assert.deepEqual(fromRecipe.clicks, [
-            'role=button[name="A"]',
-            'text=B',
+        assert.deepEqual(fromRecipe.steps, [
+            { click: 'role=button[name="A"]' },
+            { click: 'text=B' },
         ]);
         assert.deepEqual(fromRecipe.selectors, ['[role=dialog]']);
         assert.deepEqual(fromRecipe.holds, ['**/api/a']);
@@ -126,7 +140,7 @@ test('a recipe supplies the options and flags override them', async () => {
         );
         assert.deepEqual(overridden.widths, [390]);
         assert.deepEqual(overridden.selectors, ['.y']);
-        assert.deepEqual(overridden.clicks, ['.c']);
+        assert.deepEqual(overridden.steps, [{ click: '.c' }]);
         assert.deepEqual(overridden.holds, ['**/b', '**/c']);
         assert.equal(overridden.out, 'o');
         assert.equal(overridden.outline, '.x');
@@ -148,7 +162,7 @@ test('a recipe supplies the options and flags override them', async () => {
 test('the committed collection-dialog recipe is valid', () => {
     const args = parseShotArgs(['--recipe', 'collection-dialog']);
     assert.ok(args.url && args.selectors.length > 0 && args.out);
-    assert.ok(args.clicks.length >= 3);
+    assert.ok(args.steps.length >= 3);
 });
 
 test('the committed recipes outline nothing', async () => {
@@ -203,3 +217,135 @@ test('a recipe with a bad width, height or timeout fails like the matching flag'
         );
     }
 });
+
+test('clicks, key presses and hovers keep the order they were given in', () => {
+    const args = parseShotArgs([
+        ...required,
+        '--press',
+        'Tab',
+        '--click',
+        '.a',
+        '--hover',
+        '.b',
+        '--press',
+        'Shift+Tab',
+    ]);
+    assert.deepEqual(args.steps, [
+        { press: 'Tab' },
+        { click: '.a' },
+        { hover: '.b' },
+        { press: 'Shift+Tab' },
+    ]);
+});
+
+test('--fail and --answer name the requests that they change', (context) => {
+    const body = join(temporaryFolder(context), 'an answer.json');
+    writeFileSync(body, '{}');
+    const args = parseShotArgs([
+        ...required,
+        '--fail',
+        '**/api/a',
+        '--fail',
+        '**/api/b',
+        '--answer',
+        `**/api/c 503 ${body}`,
+        '--answer',
+        '**/api/d 404',
+    ]);
+    assert.deepEqual(args.fails, ['**/api/a', '**/api/b']);
+    assert.deepEqual(args.answers, [
+        { pattern: '**/api/c', status: 503, file: body },
+        { pattern: '**/api/d', status: 404, file: undefined },
+    ]);
+
+    for (const [answer, message] of [
+        ['**/api/c', /^--answer must be/u],
+        ['**/api/c ok', /^--answer must be/u],
+        ['**/api/c 99', /^--answer must be/u],
+        ['**/api/c 700', /^--answer must be/u],
+        [`**/api/c 200 ${body}.missing`, /^--answer has no file/u],
+    ] as const)
+        assert.throws(
+            () => parseShotArgs([...required, '--answer', answer]),
+            { message },
+            answer,
+        );
+});
+
+test('a recipe has steps, failures and answers, which flags replace', (context) => {
+    const recipeDir = temporaryFolder(context);
+    const body = join(recipeDir, 'body.json');
+    writeFileSync(body, '{}');
+    const recipe = { url: '/d', selectors: ['a'], out: 'o' };
+    const write = (options: object) =>
+        writeFileSync(
+            join(recipeDir, 'states.json'),
+            JSON.stringify({ ...recipe, ...options }),
+        );
+    const read = (...flags: string[]) =>
+        parseShotArgs(['--recipe', 'states', ...flags], { recipeDir });
+
+    write({
+        steps: [{ click: '.a' }, { press: 'Escape' }, { hover: '.b' }],
+        fails: ['**/api/a'],
+        answers: [`**/api/b 503 ${body}`],
+    });
+    const args = read();
+    assert.deepEqual(args.steps, [
+        { click: '.a' },
+        { press: 'Escape' },
+        { hover: '.b' },
+    ]);
+    assert.deepEqual(args.fails, ['**/api/a']);
+    assert.deepEqual(args.answers, [
+        { pattern: '**/api/b', status: 503, file: body },
+    ]);
+
+    const replaced = read(
+        '--press',
+        'Tab',
+        '--fail',
+        '**/c',
+        '--answer',
+        '**/d 404',
+    );
+    assert.deepEqual(replaced.steps, [{ press: 'Tab' }]);
+    assert.deepEqual(replaced.fails, ['**/c']);
+    assert.deepEqual(replaced.answers, [
+        { pattern: '**/d', status: 404, file: undefined },
+    ]);
+
+    for (const [options, message] of [
+        [{ answers: ['**/api/b'] }, /^--answer must be/u],
+        [{ steps: [{ tap: '.a' }] }, /^A recipe's steps must be/u],
+        [{ steps: ['.a'] }, /^A recipe's steps must be/u],
+        [{ steps: [{ click: '.a', press: 'Tab' }] }, /^A recipe's steps/u],
+        [{ steps: [{ click: '.a' }], clicks: ['.b'] }, /either steps or/u],
+    ] as const) {
+        write(options);
+        assert.throws(() => read(), { message }, JSON.stringify(options));
+    }
+});
+
+test(
+    '--url takes back the Windows path that Git Bash makes of a path',
+    { skip: process.platform !== 'win32' && 'Git Bash is only on Windows' },
+    (context) => {
+        const root = join(temporaryFolder(context), 'Git');
+        mkdirSync(join(root, 'usr', 'bin'), { recursive: true });
+        writeFileSync(join(root, 'usr', 'bin', 'msys-2.0.dll'), '');
+        // Git Bash writes the folder it is installed in with forward slashes.
+        const shell = root.replaceAll('\\', '/');
+        const url = (value: string) =>
+            parseShotArgs([...required.slice(2), '--url', value]).url;
+
+        assert.equal(url(`${shell}/albums/1#top`), '/albums/1#top');
+        assert.equal(url(`${shell}/`), '/');
+        assert.equal(url('/albums/1?from=/demo'), '/albums/1?from=/demo');
+        assert.equal(url('http://localhost:1/a'), 'http://localhost:1/a');
+        assert.throws(
+            () => url('C:/no-such-shell/albums/1'),
+            /^Error: --url is the Windows path "C:\/no-such-shell\/albums\/1"/u,
+        );
+    },
+);
