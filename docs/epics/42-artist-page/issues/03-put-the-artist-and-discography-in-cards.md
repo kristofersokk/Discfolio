@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The Artist card holds the image with its credit, the name, the three-dot menu and the details, and the second card holds the discography, as chosen in 01.
 - [ ] An Artist without an image, one known only from saved Albums and one that could not be loaded have a fitting layout.
