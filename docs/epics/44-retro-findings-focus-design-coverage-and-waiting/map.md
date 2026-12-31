@@ -9,13 +9,14 @@
 - [04](./issues/04-list-every-place-a-design-appears.md): A design ticket starts with a list of places, widths, sizes and longest text, which its sheets cover.
 - [08](./issues/08-check-claims-about-outside-services.md): A claim about an outside service is checked against a real answer or marked as unverified.
 - [07](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md): Resolving an epic or reopening its ticket adds missing follow-up rows, by syncing the epic map as `--sync` does.
+- [02](./issues/02-keep-the-focus-on-a-pending-button.md): A pending `Button` has `aria-disabled` instead of `disabled` and keeps the focus; a "Load more" that goes away passes it to the first new result or the Retry
 
 ## Issue order
 
 | Ticket                                                                                                        | Blocked by | Status          |
 | ------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Finish an epic without asking for a push](./issues/01-finish-an-epic-without-asking-for-a-push.md)       | None       | resolved        |
-| [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                   | None       | claimed         |
+| [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                   | None       | resolved        |
 | [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                         | None       | resolved        |
 | [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                     | None       | resolved        |
 | [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                     | None       | ready-for-agent |
