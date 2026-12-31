@@ -45,9 +45,16 @@ export function ReleaseElsewhereStrip({
         if (!pressed.current || moving) return;
         pressed.current = false;
         if (button.current) return;
-        const target = focusAfterMove();
-        const active = document.activeElement;
-        if (target && (!active || active.contains(target))) target.focus();
+        const focusTarget = () => {
+            const target = focusAfterMove();
+            const active = document.activeElement;
+            if (target && (!active || active.contains(target))) target.focus();
+        };
+        focusTarget();
+        // When a focused element is removed from a dialog, Base UI focuses the
+        // dialog itself, and once more in the next frame. It asks for that frame
+        // in a microtask queued before this one, so this comes after it.
+        queueMicrotask(() => requestAnimationFrame(focusTarget));
     });
     const Icon = elsewhere?.library.length ? LibraryIcon : WishlistIcon;
     return (
