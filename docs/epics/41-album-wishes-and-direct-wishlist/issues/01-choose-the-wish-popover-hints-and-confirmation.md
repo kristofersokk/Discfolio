@@ -156,3 +156,8 @@ held a curly quote, so `ticket:land` and `worktree:clean` failed. The new test
 "lists a command line with characters outside the OEM code page" was seen
 failing with "Expected ',' or '}' after property value in JSON". No test was
 removed or weakened.
+
+A second one was a flaky test: three checks in `tests/worktree-clean.test.ts`
+said the worktree list never contains a short name such as `t6`, which the
+random temporary folder name (`wt-clean-6t64GW` in the failing run) can. They
+now look for the worktree's branch, so they check the same thing more exactly.
