@@ -6,8 +6,29 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Two candidates are shown as real screenshots, at desktop width first, then at phone width for the chosen one.
 - [ ] The round covers an Album with all four filters and many countries, one with a single filter, and filters that leave no Release.
 - [ ] The choice, with its wording, is recorded in the Answer, and the prototypes are deleted.
+
+## Where the filters appear
+
+**Places:** only the Releases section of the Album page (`catalog-releases.tsx`), under the Format tabs, where the text field and the sort are now (`.release-list-controls`). The same section also covers: Releases still loading (the values grow as pages arrive, with the skeleton below), the incomplete-catalog note above the tabs, and the message when no Release is left. The collection dialog's Release picker and the discography, Library and Wishlist pages do not change.
+
+**Widths where the layout differs:**
+
+- 48rem (768px) and wider: the app has its sidebar layout; narrower, the phone and tablet layout.
+- The controls wrap by their own width (columns of at least 14rem).
+- The list below changes at a list width of 34.95rem (559px), and again at 16.5rem (264px).
+- The Format tabs scroll sideways where they do not fit.
+
+**Sizes:** today's controls are 2.75rem (44px) high with a label above, in one row with 0.75rem gaps and 1rem above and below.
+
+**Longest texts:**
+
+- Format tabs: All, Vinyl, CD, Digital, Cassette, Unknown.
+- Country: an English region name, such as "South Georgia & South Sandwich Islands" or "St. Vincent & Grenadines", besides "Europe", "Worldwide" and "Unknown". A much reissued Album has dozens.
+- Packaging: MusicBrainz's names, such as "Cardboard/Paper Sleeve", "Super Jewel Box" or "Discbox Slider", besides no Packaging and "Unknown".
+- Disc count: from "1 disc" to about "100 discs", besides "Unknown" and digital Releases, which have none.
+- Track count: from "1 track" to several hundred; a much reissued Album has dozens of different counts.
