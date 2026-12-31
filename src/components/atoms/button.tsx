@@ -100,8 +100,10 @@ type ButtonOnlyProps = Omit<
     keyof CommonProps | 'render' | 'nativeButton'
 > & {
     href?: undefined;
-    /** Shows a Spinner and disables the button while an action runs. */
+    /** Shows a Spinner and ignores presses while an action runs. */
     pending?: boolean;
+    /** Keeps the focus of a button that is `disabled` for a while. */
+    focusableWhenDisabled?: boolean;
 };
 
 type LinkOnlyProps = Omit<
@@ -121,11 +123,15 @@ type SizeProps =
 /**
  * A button, or with `href` a Next link that looks like one. Give `pending` to
  * a button that starts an action: while it is true the button shows a Spinner
- * before its unchanged label and is disabled. The Spinner's space is kept when
- * idle, so the width does not change.
+ * before its unchanged label, is announced as unavailable and ignores presses.
+ * The Spinner's space is kept when idle, so the width does not change.
+ *
+ * A pending button keeps the focus, which the browser takes from a button with
+ * the `disabled` attribute, so it has `aria-disabled` instead, also when it is
+ * `disabled` too. `focusableWhenDisabled` does the same for a disabled button.
  *
  * A pending button also ignores a second press that comes before React has
- * rendered it disabled, such as a fast double click, so its action runs once.
+ * rendered it pending, such as a fast double click, so its action runs once.
  *
  * An icon-only button (an `icon` size) must have an `aria-label` or
  * `aria-labelledby`; type checking fails without one.
@@ -196,15 +202,26 @@ function Button({
         );
     }
 
-    const { onClick, ...buttonProps } = props as ButtonOnlyProps;
+    const {
+        onClick,
+        focusableWhenDisabled = false,
+        ...buttonProps
+    } = props as ButtonOnlyProps;
+    // Not Base UI's `focusableWhenDisabled`: that also stops every key but Tab,
+    // so that a focused button would keep the page from scrolling by keyboard.
+    const unavailable = Boolean(pending || (disabled && focusableWhenDisabled));
     return (
         <ButtonPrimitive
             data-slot='button'
             data-pending={pending ? '' : undefined}
             className={classes}
-            disabled={Boolean(disabled || pending)}
+            disabled={Boolean(disabled) && !unavailable}
+            {...(unavailable && {
+                'aria-disabled': true,
+                'data-disabled': '',
+            })}
             onClick={(event) => {
-                if (pending !== undefined && !pressed()) {
+                if (unavailable || (pending !== undefined && !pressed())) {
                     // Also stops a submit button's form from submitting again.
                     event.preventDefault();
                     return;

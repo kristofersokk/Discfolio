@@ -709,6 +709,13 @@ test(
                     .isDisabled(),
                 true,
             );
+            // It stays unavailable until a reload, but keeps the focus.
+            assert.equal(
+                await dialog
+                    .getByRole('button', { name: 'Save selections' })
+                    .evaluate((element) => element === document.activeElement),
+                true,
+            );
             await page.unroute(selectionsRoute);
             await page.reload();
             let removalWarning = '';

@@ -40,11 +40,12 @@ export function ReleaseElsewhereStrip({
     const textId = useId();
     const button = useRef<HTMLButtonElement>(null);
     const pressed = useRef(false);
-    // The button loses the focus while it is disabled or when it is removed.
+    // The focus is lost when the button is removed.
     useEffect(() => {
         if (!pressed.current || moving) return;
         pressed.current = false;
-        const target = button.current ?? focusAfterMove();
+        if (button.current) return;
+        const target = focusAfterMove();
         const active = document.activeElement;
         if (target && (!active || active.contains(target))) target.focus();
     });

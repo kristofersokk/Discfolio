@@ -147,16 +147,35 @@ test('an icon-only button without an accessible name fails type checking', () =>
     assert.ok(named);
 });
 
-test('a pending button is disabled and shows a spinner before its label', () => {
-    const markup = render({ pending: true, children: 'Save' });
-    assert.match(markup, /<button[^>]* disabled(?:=""|[ >])/u);
-    assert.match(markup, / data-pending=""/u);
-    assert.ok(markup.indexOf('data-slot="spinner"') < markup.indexOf('Save'));
+test('a pending button is unavailable but focusable and shows a spinner before its label', () => {
+    for (const disabled of [false, true]) {
+        const markup = render({ pending: true, disabled, children: 'Save' });
+        assert.doesNotMatch(markup, /<button[^>]* disabled(?:=""|[ >])/u);
+        assert.match(markup, / aria-disabled="true"/u);
+        assert.match(markup, / data-disabled=""/u);
+        assert.match(markup, / data-pending=""/u);
+        assert.ok(
+            markup.indexOf('data-slot="spinner"') < markup.indexOf('Save'),
+        );
+    }
+});
+
+test('a disabled button can stay focusable', () => {
+    const markup = render({
+        disabled: true,
+        focusableWhenDisabled: true,
+        children: 'Load more',
+    });
+    assert.doesNotMatch(markup, /<button[^>]* disabled(?:=""|[ >])/u);
+    assert.match(markup, / aria-disabled="true"/u);
+    assert.match(markup, / data-disabled=""/u);
+    assert.doesNotMatch(markup, / data-pending=""/u);
 });
 
 test('an idle button with a pending state is enabled and not pending', () => {
     const markup = render({ pending: false, children: 'Save' });
     assert.doesNotMatch(markup, /<button[^>]* disabled(?:=""|[ >])/u);
+    assert.doesNotMatch(markup, / aria-disabled=/u);
     assert.doesNotMatch(markup, / data-pending=""/u);
 });
 

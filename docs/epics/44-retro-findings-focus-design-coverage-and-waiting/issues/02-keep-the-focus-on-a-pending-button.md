@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A focused button still has the focus while it is pending and after the request succeeds or fails, unless the user moved on or the button is gone.
 - [ ] A pending button ignores a click, Enter and Space, and does not submit its form, also when Enter is pressed in a field of that form.

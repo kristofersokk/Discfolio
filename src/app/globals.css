@@ -781,7 +781,8 @@ h2 {
     color: var(--color-tertiary);
     text-decoration: underline;
 }
-.format-dialog [aria-disabled='true'] {
+/* A Button has its own look for this. */
+.format-dialog [aria-disabled='true']:not([data-slot='button']) {
     cursor: wait;
     opacity: 0.7;
 }
