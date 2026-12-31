@@ -2,7 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import {
+    albumWishAlbum,
     demoFeaturedAlbums,
+    everyLevelWishes,
     failedImageArtist,
     movedRelease,
     previewAlbums,
@@ -64,6 +66,16 @@ export default function DemoPage() {
                     href={`/albums/${unlistedRelease.movedTo.id}`}
                     title='Album a Release moved to'
                     description='Open the Album that lists the Release now, and move the Copy there from its row or the collection dialog.'
+                />
+                <DemoCard
+                    href={`/albums/${albumWishAlbum.id}`}
+                    title='Album wished for in any edition'
+                    description={`Open ${albumWishAlbum.title}, which is on the Wishlist as an Album, and change its Formats or remove it from its heart.`}
+                />
+                <DemoCard
+                    href={`/albums/${everyLevelWishes.albumId}`}
+                    title='Wishes at every level'
+                    description='Open an Album that is wished for in any edition, in its Standard edition and as exact Releases, and see the count on its heart.'
                 />
                 <DemoCard
                     href={`/albums/${unlistedWishedRelease.albumId}`}

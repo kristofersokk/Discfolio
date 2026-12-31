@@ -204,6 +204,17 @@ export const WishlistSelectionEntity = defineEntity({
             expression:
                 "json_valid(`formats`) and json_type(`formats`) = 'array'",
         },
+        {
+            name: 'wishlist_selections_release_with_edition_check',
+            expression: '`release_id` is null or `edition_id` is not null',
+        },
+    ],
+    uniques: [
+        {
+            name: 'wishlist_selections_album_wish_unique',
+            properties: ['album'],
+            where: '`edition_id` is null',
+        },
     ],
     properties: {
         id: p.string().primary(),
@@ -212,9 +223,11 @@ export const WishlistSelectionEntity = defineEntity({
                 .manyToOne(AlbumEntity)
                 .deleteRule('cascade')
                 .updateRule('cascade'),
+        /** Null for an Album wish, which is for any Edition. */
         edition: () =>
             p
                 .manyToOne(EditionEntity)
+                .nullable()
                 .deleteRule('restrict')
                 .updateRule('cascade'),
         release: () =>

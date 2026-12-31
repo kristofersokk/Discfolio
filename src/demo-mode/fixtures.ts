@@ -1059,6 +1059,17 @@ const allAlbums: PreviewAlbum[] = realCatalogFixtures.map((album, index) => {
 
 export const previewAlbums = allAlbums.slice(0, 100);
 export const previewWishlistAlbums = allAlbums.slice(100, 150);
+/** A Wishlist Album wished for in any Edition; its wish is an Album wish. */
+export const albumWishAlbum = previewWishlistAlbums[0]!;
+/**
+ * Ten, whose wishes name a Release, is also wished for as an Album and in its
+ * Standard edition, so that it has a wish at every level.
+ */
+export const everyLevelWishes = {
+    albumId: '3d22d747-fada-49f5-b649-ca1901beb3f2',
+    albumFormats: ['vinyl', 'cassette'] satisfies OwnedFormat[],
+    standardEditionFormats: ['cd'] satisfies OwnedFormat[],
+};
 const previewAlbumById = new Map(
     allAlbums.map((album) => [album.id.toLowerCase(), album]),
 );

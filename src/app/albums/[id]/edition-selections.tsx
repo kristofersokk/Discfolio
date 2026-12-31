@@ -41,6 +41,7 @@ import {
     ReleasePickerSkeleton,
 } from './release-list-skeleton';
 import { EditionFormatLine } from './edition-labels';
+import { WishHeart } from './wish-heart';
 import {
     DeleteEditionMenuItem,
     EditionRenameMenuItems,
@@ -63,6 +64,7 @@ import {
     draftRemovalConfirmation,
     scopedRemovalConfirmation,
 } from '@/library/collection-confirmations';
+import { anyEditionLabel, wishesBelowAlbum } from '@/library/wishes';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -209,6 +211,9 @@ export function EditionSelections({
         hasLibrary: false,
         hasWishlist: false,
     });
+    const [albumWishFormats, setAlbumWishFormats] = useState<
+        OwnedFormat[] | null
+    >(null);
     const [loading, setLoading] = useState(true);
     const [showAlbumMetadata, setShowAlbumMetadata] = useState(false);
     const [showEditionMetadata, setShowEditionMetadata] = useState(false);
@@ -249,6 +254,7 @@ export function EditionSelections({
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
     const [rowPending, setRowPending] =
         useState<ReleaseCollection['pending']>(null);
+    const [savingWish, setSavingWish] = useState(false);
     const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
     const [releasesElsewhere, setReleasesElsewhere] = useState<
         ReturnType<typeof readSelections>['releasesElsewhere']
@@ -427,6 +433,7 @@ export function EditionSelections({
             hasLibrary: data.hasLibrary,
             hasWishlist: data.hasWishlist,
         });
+        setAlbumWishFormats(data.albumWishFormats);
         if (changed) requestCollectionCountRefresh();
     }
 
@@ -561,9 +568,20 @@ export function EditionSelections({
 
     const releaseCollection: ReleaseCollection = {
         available:
-            !loading && !error && !statusUnknown && !rowPending && !moving,
+            !loading &&
+            !error &&
+            !statusUnknown &&
+            !rowPending &&
+            !moving &&
+            !savingWish,
         // A dialog's error does not stop a move.
-        canMove: !loading && !busy && !statusUnknown && !rowPending && !moving,
+        canMove:
+            !loading &&
+            !busy &&
+            !statusUnknown &&
+            !rowPending &&
+            !moving &&
+            !savingWish,
         moving,
         moveErrors,
         move: (release) => void moveEntriesHere(release),
@@ -592,6 +610,56 @@ export function EditionSelections({
         focusExactRelease.current = false;
         exactReleaseChoice.current.focus();
     });
+
+    /**
+     * Saves the wish of a heart, or removes it when `formats` is null, and
+     * resolves to why that failed, or to null.
+     */
+    async function changeWish(
+        target: { type: 'album' },
+        label: string,
+        formats: OwnedFormat[] | null,
+    ): Promise<string | null> {
+        setSavingWish(true);
+        try {
+            const response = await fetch(
+                `/api/albums/${encodeURIComponent(album.id)}/wish`,
+                {
+                    method: formats ? 'PUT' : 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(
+                        formats
+                            ? {
+                                  target,
+                                  formats,
+                                  album: {
+                                      ...album,
+                                      credits: album.credits ?? [],
+                                  },
+                              }
+                            : { target },
+                    ),
+                },
+            );
+            applySelections(
+                readSelections(await readLibraryResponse(response, 'Editions')),
+            );
+            notify(
+                formats
+                    ? `${label} saved on Wishlist.`
+                    : `${label} removed from Wishlist.`,
+            );
+            return null;
+        } catch (caught) {
+            return notifyError(
+                notify,
+                caught,
+                `${label} could not be ${formats ? 'saved on' : 'removed from'} Wishlist. Please retry.`,
+            );
+        } finally {
+            setSavingWish(false);
+        }
+    }
 
     async function remove(next: List, edition?: Draft) {
         const label = collectionListLabels[next];
@@ -645,6 +713,39 @@ export function EditionSelections({
         }
     }
 
+    // A button that cannot work yet is not shown: a Skeleton keeps its place.
+    const heroActionSkeleton = (
+        <span className='album-hero-skeleton-action'>
+            <Skeleton />
+        </span>
+    );
+
+    function albumHeart() {
+        if (loading) return heroActionSkeleton;
+        const target = `${anyEditionLabel} of ${album.title}`;
+        const change = (formats: OwnedFormat[] | null) =>
+            changeWish({ type: 'album' }, target, formats);
+        return (
+            <WishHeart
+                name={
+                    albumWishFormats
+                        ? 'On Wishlist: change or remove Album wish'
+                        : 'Add Album to Wishlist'
+                }
+                target={target}
+                formats={albumWishFormats}
+                below={wishesBelowAlbum({
+                    albumWishFormats,
+                    wishlistReleaseIds: savedReleases.wishlist,
+                    editions,
+                })}
+                disabled={busy || !!error}
+                onSave={change}
+                onRemove={() => change(null)}
+            />
+        );
+    }
+
     function action(
         next: List,
         active: boolean,
@@ -654,22 +755,15 @@ export function EditionSelections({
         const label = collectionListLabels[next];
         const target = edition === undefined ? 'Album' : edition.name;
         const name = `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`;
-        // The hero shows "In Library" or "On Wishlist" when on, so its name
-        // starts with that label (Label in Name). The names say what a press
-        // does, so the actions are not toggles.
-        const onLabel = next === 'library' ? 'In Library' : 'On Wishlist';
-        // A button that cannot work yet is not shown: a Skeleton keeps its place.
-        if (loading && hero)
-            return (
-                <span className='album-hero-skeleton-action'>
-                    <Skeleton />
-                </span>
-            );
+        if (loading && hero) return heroActionSkeleton;
         return (
             <CollectionAction
                 list={next}
                 on={active}
-                name={hero && active ? `${onLabel}: remove ${target}` : name}
+                // The hero shows "In Library" when on, so its name starts with
+                // that label (Label in Name). The names say what a press does,
+                // so the actions are not toggles.
+                name={hero && active ? `In Library: remove ${target}` : name}
                 iconOnly={!hero}
                 size={hero ? 'md' : 'sm'}
                 wrap={hero}
@@ -679,7 +773,7 @@ export function EditionSelections({
                     removing?.list === next &&
                     removing.editionId === (edition?.editionId ?? null)
                 }
-                disabled={loading || busy || !!error}
+                disabled={loading || busy || savingWish || !!error}
                 // A failed removal's error disables the actions until a Retry.
                 focusIfDisabled={() => statusArea.current}
                 onClick={() =>
@@ -964,12 +1058,7 @@ export function EditionSelections({
                             undefined,
                             true,
                         )}
-                        {action(
-                            'wishlist',
-                            membership.hasWishlist,
-                            undefined,
-                            true,
-                        )}
+                        {albumHeart()}
                         <CatalogSourceMenu
                             label='Album actions'
                             actions={[

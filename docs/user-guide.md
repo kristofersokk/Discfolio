@@ -36,7 +36,9 @@ date added; date sorting uses the newest matching entry for each Album and puts
 undated entries last. The URL keeps these choices when you reload or return
 from an Album, and the total Album count is not changed by filters.
 
-Each card lists its Editions with their Formats. A Library Edition with a Copy of
+Each card lists its Editions with their Formats. A wish for an Album in any
+Edition stands first, as “Any edition”, with its Formats on a line below, and
+the filter field finds it by those words. A Library Edition with a Copy of
 no known Format says “Unknown format”, and a Wishlist Edition without chosen
 Formats says “Any format”. A long title is cut to two lines; point at it or focus
 it to read it whole.
@@ -51,10 +53,21 @@ Release wish. Existing multiple Copies are disclosed and preserved by ordinary
 edits; removing an exact Release requires confirmation and removes all its
 Copies.
 
-Album and Edition Library and Wishlist controls show aggregate membership.
-An inactive control opens the selection editor; an active control removes only
-that list at the indicated scope, after confirmation. Use the three-dot actions
-to edit selections or choose exact Releases without removing the whole scope.
+The heart beside an Album's title is an Album wish: a wish for the Album in any
+Edition, in any Format or only in the Formats you choose. You can add it before
+Discfolio knows the Album's Editions. Press the heart to open its popover, choose
+the Formats and press **Add**; press it again to change the Formats and
+**Save**, or to **Remove** the wish, which is not asked twice. Closing the
+popover any other way changes nothing. The heart is on only for the Album wish
+itself. A number on its corner counts the Album's Editions and Releases that you
+wish for separately; point at the heart, or open the popover, to read how many of
+each. Adding, changing or removing the Album wish leaves those wishes as they
+are, and they leave it as it is.
+
+An Album's Library control, and an Edition's Library and Wishlist controls, show
+aggregate membership. An inactive control opens the selection editor; an active
+control removes only that list at the indicated scope, after confirmation. Use
+the three-dot actions to edit selections or choose exact Releases without removing the whole scope.
 The confirmation lists what is removed. The Album's details and your Edition
 corrections are always kept, also after the last entry is removed, and are there
 if you add the Album again.

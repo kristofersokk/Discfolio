@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] An Album wish is stored without an Edition, with its Formats and date. The database refuses a second one for the Album, and a wish that names a Release but no Edition.
 - [ ] An Album can be wished for before any of its Editions or Releases is known, and that creates no Edition.

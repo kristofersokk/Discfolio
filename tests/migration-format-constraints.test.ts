@@ -26,7 +26,7 @@ class LooserBaseline extends Migration001CreateSchema {
         super.addSql(
             typeof sql === 'string'
                 ? sql.replace(
-                      /(`(?:kind|edition_id)` text) not null,/gu,
+                      /(`(?:kind|edition_id)` text|`formats` json) not null,/gu,
                       '$1 null,',
                   )
                 : sql,
@@ -134,6 +134,10 @@ test('generated table rebuilds preserve edition and format constraints', async (
             assert.match(
                 tableSql(migration, 'wishlist_selections'),
                 /json_valid.*json_type/u,
+            );
+            assert.match(
+                tableSql(migration, 'wishlist_selections'),
+                /check.*release_id.*is null.*edition_id.*is not null/u,
             );
         }
 

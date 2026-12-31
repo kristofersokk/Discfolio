@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ownedFormatSchema, type OwnedFormat } from './schemas.ts';
+import { anyEditionLabel } from './wishes.ts';
 
 const collectionFormatFilterSchema = z
     .union([z.literal('all'), z.literal('unknown'), ownedFormatSchema])
@@ -26,6 +27,8 @@ type CollectionEntry = {
     title: string;
     artist: string;
     formats: OwnedFormat[];
+    /** Whether this is the Album wish, which is for any Edition. */
+    anyEdition?: boolean | undefined;
     editionId?: string | undefined;
     editionName?: string | undefined;
     hasUnknownFormat?: boolean | undefined;
@@ -91,7 +94,9 @@ function mergeCollectionEntries<T extends CollectionEntry>(
 ): T[] {
     const merged = new Map<string, T>();
     for (const entry of entries) {
-        const key = `${entry.id}:${normalized(entry.editionName)}`;
+        // The Album wish stays apart from the wish for the Standard edition,
+        // which has no name either.
+        const key = `${entry.id}:${entry.anyEdition ? 'any' : 'edition'}:${normalized(entry.editionName)}`;
         const existing = merged.get(key);
         if (!existing) {
             merged.set(key, entry);
@@ -146,7 +151,7 @@ export function filterAndSortCollectionEntries<T extends CollectionEntry>(
         return [
             normalized(entry.title),
             normalized(entry.artist),
-            normalized(entry.editionName),
+            normalized(entry.anyEdition ? anyEditionLabel : entry.editionName),
         ].some((value) => value.includes(query));
     });
 
@@ -182,6 +187,8 @@ export function filterAndSortCollectionEntries<T extends CollectionEntry>(
         return (
             albumOrder ||
             left.id.localeCompare(right.id) ||
+            Number(right.anyEdition ?? false) -
+                Number(left.anyEdition ?? false) ||
             compareText(left.editionName ?? '', right.editionName ?? '') ||
             (left.editionId ?? '').localeCompare(right.editionId ?? '')
         );

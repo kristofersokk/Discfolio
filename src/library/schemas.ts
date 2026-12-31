@@ -302,12 +302,28 @@ export const scopedCollectionRemovalSchema = z.strictObject({
     confirmRemoval: z.boolean().optional(),
 });
 
+/** What a wish is for. A saved or removed wish names this one target. */
+const wishTargetSchema = z.strictObject({ type: z.literal('album') });
+
+/** Saves the wish for a target, new or existing; no Format means any. */
+export const wishSaveSchema = z.strictObject({
+    target: wishTargetSchema,
+    formats: editionFormatsSchema,
+    /** Saves the Album with its first entry. */
+    album: albumMetadataSchema.optional(),
+});
+
+export const wishRemovalSchema = z.strictObject({ target: wishTargetSchema });
+
 const albumLinkSchema = z.object({ id: albumIdSchema, title: z.string() });
 export type AlbumLink = z.infer<typeof albumLinkSchema>;
 
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
+    /** Whether the Album, an Edition or a Release of it is wished for. */
     hasWishlist: z.boolean(),
+    /** The Formats of the Album wish, none for any; null without that wish. */
+    albumWishFormats: z.array(ownedFormatSchema).nullable().default(null),
     libraryReleaseIds: z.array(z.uuid()).default([]),
     libraryReleaseCopyCounts: z
         .array(
@@ -470,6 +486,8 @@ export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
 export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
     dateAdded: z.string().nullable().optional(),
+    /** Whether this is the Album wish, which has no Edition. */
+    anyEdition: z.boolean().optional(),
     editionId: z.uuid().optional(),
     editionName: z.string().optional(),
 });

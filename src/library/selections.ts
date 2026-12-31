@@ -25,6 +25,7 @@ import {
     type editionSelectionsChangeSchema,
     type releaseCollectionChangeSchema,
     type scopedCollectionRemovalSchema,
+    type wishSaveSchema,
     type AlbumLink,
     type OwnedFormat,
 } from './schemas.ts';
@@ -132,7 +133,7 @@ export async function listEditionSelections(albumId: string) {
                 for (const { edition, release } of entries) {
                     if (
                         !release ||
-                        edition.id !== editionId ||
+                        edition?.id !== editionId ||
                         release.album.id === albumId
                     )
                         continue;
@@ -152,9 +153,11 @@ export async function listEditionSelections(albumId: string) {
             .find({ album: albumId });
         const copies = allCopies.filter((copy) => copy.release == null);
         const wishes = allWishes.filter((wish) => wish.release == null);
+        const albumWish = allWishes.find((wish) => wish.edition == null);
         return {
             hasLibrary: allCopies.length > 0,
             hasWishlist: allWishes.length > 0,
+            albumWishFormats: albumWish?.formats ?? null,
             libraryReleaseIds: [
                 ...new Set(
                     allCopies.flatMap((copy) =>
@@ -181,7 +184,7 @@ export async function listEditionSelections(albumId: string) {
                     (copy) => copy.edition.id === edition.id,
                 );
                 const wish = wishes.find(
-                    (entry) => entry.edition.id === edition.id,
+                    (entry) => entry.edition?.id === edition.id,
                 );
                 return {
                     id: edition.id,
@@ -213,7 +216,7 @@ export async function listEditionSelections(albumId: string) {
                         (copy) => copy.edition.id === edition.id,
                     ).length,
                     wishlistCount: allWishes.filter(
-                        (entry) => entry.edition.id === edition.id,
+                        (entry) => entry.edition?.id === edition.id,
                     ).length,
                 };
             }),
@@ -221,6 +224,10 @@ export async function listEditionSelections(albumId: string) {
     });
 }
 
+/**
+ * Removes a list's entries of the Album's Editions, or of one of them. The
+ * Album wish names no Edition and stays (see `removeAlbumWish`).
+ */
 export async function removeScopedCollection(
     albumId: string,
     change: z.infer<typeof scopedCollectionRemovalSchema>,
@@ -233,9 +240,12 @@ export async function removeScopedCollection(
             const wishes = await em
                 .getRepository(WishlistSelectionEntity)
                 .find({ album: albumId });
-            const inScope = (entry: { edition: { id: string } }) =>
-                change.editionId === undefined ||
-                entry.edition.id === change.editionId;
+            const inScope = ({
+                edition,
+            }: Pick<(typeof wishes)[number], 'edition'>) =>
+                edition != null &&
+                (change.editionId === undefined ||
+                    edition.id === change.editionId);
             const scoped =
                 change.list === 'library'
                     ? copies.filter(inScope)
@@ -294,12 +304,14 @@ export async function listSelectedAlbums(
                 formats: OwnedFormat[];
                 dateAdded: string | null;
                 hasUnknownFormat?: boolean;
+                anyEdition?: boolean;
                 editionId?: string;
                 editionName?: string;
             }
         >();
         for (const row of rows) {
-            const key = `${row.album.id}:${row.edition.id}`;
+            const { edition } = row;
+            const key = `${row.album.id}:${edition?.id}`;
             let entry = grouped.get(key);
             if (!entry) {
                 entry = {
@@ -311,13 +323,15 @@ export async function listSelectedAlbums(
                     formats: [],
                     dateAdded: row.dateAdded ?? null,
                     ...(list === 'library' ? { hasUnknownFormat: false } : {}),
-                    ...(row.edition.kind === 'standard' &&
-                    editionDisplayName(row.edition) === standardEditionName
-                        ? {}
-                        : {
-                              editionId: row.edition.id,
-                              editionName: editionDisplayName(row.edition),
-                          }),
+                    ...(!edition
+                        ? { anyEdition: true }
+                        : edition.kind === 'standard' &&
+                            editionDisplayName(edition) === standardEditionName
+                          ? {}
+                          : {
+                                editionId: edition.id,
+                                editionName: editionDisplayName(edition),
+                            }),
                 };
                 grouped.set(key, entry);
             }
@@ -571,6 +585,51 @@ export async function changeReleaseCollection(
 }
 
 /**
+ * Wishes for the Album in any Edition, in the Formats, or in any without one.
+ * The Album has one such wish: if it exists, its Formats change and its date
+ * stays. Neither this nor removing it touches the Album's other wishes.
+ */
+export async function saveAlbumWish(
+    albumId: string,
+    { formats: chosen, album: details }: z.infer<typeof wishSaveSchema>,
+) {
+    const formats = ownedFormats.filter((format) => chosen.includes(format));
+    await withDatabase((orm) =>
+        queueWrite(orm, async (em) => {
+            const album = await savedAlbum(em, albumId, details);
+            const wish = await em
+                .getRepository(WishlistSelectionEntity)
+                .findOne({ album: albumId, edition: null });
+            if (wish) wish.formats = formats;
+            else
+                em.create(WishlistSelectionEntity, {
+                    id: randomUUID(),
+                    album,
+                    edition: null,
+                    release: null,
+                    formats,
+                    dateAdded: new Date().toISOString(),
+                });
+            await em.flush();
+        }),
+    );
+    return listEditionSelections(albumId);
+}
+
+/** Removes the Album wish; see `saveAlbumWish`. */
+export async function removeAlbumWish(albumId: string) {
+    await withDatabase((orm) =>
+        queueWrite(orm, (em) =>
+            em.nativeDelete(WishlistSelectionEntity, {
+                album: albumId,
+                edition: null,
+            }),
+        ),
+    );
+    return listEditionSelections(albumId);
+}
+
+/**
  * Saves a collection dialog's draft, which replaces the list's whole-Edition
  * Copies or wishes. It is refused when the Album's shown Editions are not the
  * ones the draft was made from.
@@ -725,23 +784,31 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                         .getRepository(WishlistSelectionEntity)
                         .find({ album: albumId, release: null });
                     for (const wish of wishes)
-                        if (matchingWishesToRemove.has(wish.edition.id))
+                        if (
+                            wish.edition &&
+                            matchingWishesToRemove.has(wish.edition.id)
+                        )
                             em.remove(wish);
                 }
             } else {
-                const wishes = await em
-                    .getRepository(WishlistSelectionEntity)
-                    .find({ album: albumId, release: null });
+                const wishes = (
+                    await em
+                        .getRepository(WishlistSelectionEntity)
+                        .find({ album: albumId, release: null })
+                ).flatMap((wish) =>
+                    // The draft has no choice about the Album wish.
+                    wish.edition ? [{ wish, editionId: wish.edition.id }] : [],
+                );
                 const removed = wishes.filter(
-                    (wish) => !selected.has(wish.edition.id),
+                    ({ editionId }) => !selected.has(editionId),
                 );
                 if (removed.length > 1 && !change.confirmRemoval)
                     throw new LibraryError(
                         'Confirm removal of multiple Wishlist selections.',
                         409,
                     );
-                for (const wish of wishes) {
-                    const formats = selected.get(wish.edition.id);
+                for (const { wish, editionId } of wishes) {
+                    const formats = selected.get(editionId);
                     if (formats === undefined) em.remove(wish);
                     else wish.formats = formats;
                 }
@@ -749,7 +816,9 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                     const formats = selected.get(edition.id);
                     if (
                         formats !== undefined &&
-                        !wishes.some((wish) => wish.edition.id === edition.id)
+                        !wishes.some(
+                            ({ editionId }) => editionId === edition.id,
+                        )
                     )
                         em.create(WishlistSelectionEntity, {
                             id: randomUUID(),

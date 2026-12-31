@@ -26,6 +26,8 @@ import {
     formatFilterOptions,
 } from '@/components/molecules/format-selector';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
+import { cn } from '@/lib/utils';
+import { anyEditionLabel } from '@/library/wishes';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
@@ -330,30 +332,29 @@ export function Library({
                                                             />
                                                         </span>
                                                         <div
-                                                            className='collection-editions'
+                                                            className={cn(
+                                                                'collection-editions',
+                                                                wishlist &&
+                                                                    'collection-wishes',
+                                                            )}
                                                             data-slot='card-editions'
                                                             id={`editions-${album.id}`}
                                                         >
                                                             {entries.map(
                                                                 (entry) => (
-                                                                    <div
+                                                                    <EntryLine
                                                                         key={
-                                                                            entry.editionId ??
-                                                                            'standard'
-                                                                        }
-                                                                    >
-                                                                        {entry.editionName ||
-                                                                            'Standard'}{' '}
-                                                                        {/* Moves to the next line as a whole, so that no line ends in the dot. */}
-                                                                        <span className='inline-block'>
-                                                                            {
-                                                                                '· '
-                                                                            }
-                                                                            {formatNames(
+                                                                            isAlbumWish(
                                                                                 entry,
-                                                                            )}
-                                                                        </span>
-                                                                    </div>
+                                                                            )
+                                                                                ? 'any'
+                                                                                : (entry.editionId ??
+                                                                                  'standard')
+                                                                        }
+                                                                        entry={
+                                                                            entry
+                                                                        }
+                                                                    />
                                                                 ),
                                                             )}
                                                         </div>
@@ -376,6 +377,31 @@ export function Library({
 function hasUnknownFormat(albums: Array<SavedAlbum | WishedAlbum>): boolean {
     return albums.some(
         (album) => 'hasUnknownFormat' in album && album.hasUnknownFormat,
+    );
+}
+
+/** Whether the entry is a wish for the Album in any Edition. */
+function isAlbumWish(entry: SavedAlbum | WishedAlbum): boolean {
+    return 'anyEdition' in entry && entry.anyEdition === true;
+}
+
+/** An Edition of a card with its Formats, or the Album wish with its own. */
+function EntryLine({ entry }: { entry: SavedAlbum | WishedAlbum }) {
+    if (isAlbumWish(entry))
+        return (
+            <div>
+                <span className='inline-block rounded-full bg-wishlist px-2 text-wishlist-foreground'>
+                    {anyEditionLabel}
+                </span>
+                <span className='mt-1.5 block'>{formatNames(entry)}</span>
+            </div>
+        );
+    return (
+        <div>
+            {entry.editionName || 'Standard'}{' '}
+            {/* Moves to the next line as a whole, so that no line ends in the dot. */}
+            <span className='inline-block'>· {formatNames(entry)}</span>
+        </div>
     );
 }
 
