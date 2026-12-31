@@ -147,3 +147,12 @@ For the build tickets to settle:
 - discard rows for other edits, such as chosen Releases or changed Formats;
 - the toast's first line after adding from the Library dialog, which now says
   "Library selections saved.".
+
+### A fix outside the design
+
+The full check failed because of a fault this ticket did not cause, fixed here:
+on Windows, listing the processes broke when any command line on the machine
+held a curly quote, so `ticket:land` and `worktree:clean` failed. The new test
+"lists a command line with characters outside the OEM code page" was seen
+failing with "Expected ',' or '}' after property value in JSON". No test was
+removed or weakened.
