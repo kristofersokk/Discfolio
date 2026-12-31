@@ -112,7 +112,13 @@ type Discography = DiscographyContents & {
 };
 type SavedEligibility = { ineligibleIds: string[]; eligibleIds: string[] };
 type SavedState<T> = { items: T[]; pending: boolean; error: string };
+const eligibilitySchema = z.object({
+    ineligibleIds: z.array(albumIdSchema),
+    eligibleIds: z.array(albumIdSchema).default([]),
+});
 const catalogFailure = 'The catalog request failed. Please retry.';
+const eligibilityFailure =
+    'Saved album eligibility could not be loaded. Please retry.';
 const cache = new Map<string, Discography>();
 const savedCache = new Map<
     string,
@@ -517,26 +523,21 @@ export function ArtistDiscography({
             if (!current.eligibilityKnown) setEligibilityPending(true);
             void (async () => {
                 try {
-                    const evidenceResponse = await fetch(
-                        `/api/artists/${id}/eligibility`,
-                        {
-                            signal: AbortSignal.any([
-                                controller.signal,
-                                AbortSignal.timeout(3000),
-                            ]),
-                        },
-                    );
-                    const evidence = z
-                        .object({
-                            ineligibleIds: z.array(albumIdSchema),
-                            eligibleIds: z.array(albumIdSchema).default([]),
-                        })
-                        .parse(
-                            await readLibraryResponse(
-                                evidenceResponse,
-                                'Saved album eligibility',
+                    const parsed = eligibilitySchema.safeParse(
+                        await readLibraryResponse(
+                            await request(
+                                `/api/artists/${id}/eligibility`,
+                                AbortSignal.any([
+                                    controller.signal,
+                                    AbortSignal.timeout(3000),
+                                ]),
+                                eligibilityFailure,
                             ),
-                        );
+                            'Saved album eligibility',
+                        ),
+                    );
+                    if (!parsed.success) throw new Error(eligibilityFailure);
+                    const evidence = parsed.data;
                     if (controller.signal.aborted) return;
                     const unobserved = (albumId: string) =>
                         !observedCatalogIds.has(albumId);
@@ -553,13 +554,14 @@ export function ArtistDiscography({
                     setData(current);
                     setEligibilityPending(false);
                     setEligibilityChecking(false);
-                } catch {
+                } catch (caught) {
                     if (controller.signal.aborted) return;
                     setEligibilityPending(false);
                     setEligibilityChecking(false);
-                    // One sentence for every cause, a timeout included.
                     setEligibilityError(
-                        'Saved album eligibility could not be loaded. Please retry.',
+                        caught instanceof Error
+                            ? caught.message
+                            : eligibilityFailure,
                     );
                 }
             })();

@@ -23,7 +23,7 @@ To see it, leave `/api/artists/<id>/eligibility` unanswered for more than 3 seco
 
 ## Answer
 
-- **Eligibility:** every failure shows the one sentence. The server's own error for it has the same words, so nothing is lost.
+- **Eligibility:** a check without an answer in time, without a connection or with an answer in an unexpected form shows the one sentence. A sentence that the server sends still shows as it is.
 - **The page's other requests** had the same fault: without a connection they showed the browser's "Failed to fetch". They now say "The catalog request failed. Please retry." or "Library request failed. Please retry." (or "Wishlist"), the sentences the app already uses for an answer without a message of its own.
 
 The time limit of 3 seconds stays.
