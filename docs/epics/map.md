@@ -68,7 +68,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [39: Catalog follow-ups](39-catalog-follow-ups/spec.md)                                                                                 |                | resolved        |
 | [40: Interface and image follow-ups](40-interface-and-image-follow-ups/spec.md)                                                         |                | resolved        |
 | [41: Album wishes and a direct Wishlist](41-album-wishes-and-direct-wishlist/spec.md)                                                   | 39, 40         | claimed         |
-| [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40         | ready-for-agent |
+| [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40         | claimed         |
 | [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41             | ready-for-agent |
 | [46: Catalog and artwork follow-ups](46-catalog-and-artwork-follow-ups/spec.md)                                                         | 41             | ready-for-agent |
 | [44: Retro findings: focus, design coverage and waiting](44-retro-findings-focus-design-coverage-and-waiting/spec.md)                   |                | ready-for-agent |

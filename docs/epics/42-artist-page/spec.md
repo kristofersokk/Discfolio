@@ -1,6 +1,6 @@
 # 42: Artist page
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
