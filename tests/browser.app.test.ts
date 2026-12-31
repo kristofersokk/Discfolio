@@ -20,6 +20,11 @@ import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { register } from 'tsx/esm/api';
+import {
+    confirmQuestion,
+    dismissQuestion,
+    question,
+} from './support/confirmation.ts';
 import { fitsWindow } from './support/fits-window.ts';
 import { nextFrames } from './support/next-frames.ts';
 import { requestDelay } from './support/request-delay.ts';
@@ -737,11 +742,11 @@ test(
                 await page
                     .getByText('In your Library', { exact: true })
                     .waitFor({ state: 'attached' });
-                page.once('dialog', (dialog) => dialog.dismiss());
                 await page.keyboard.press('Escape');
+                await dismissQuestion(page);
                 assert.equal(await owned.isVisible(), true);
-                page.once('dialog', (dialog) => dialog.accept());
                 await page.keyboard.press('Escape');
+                await confirmQuestion(page);
                 await owned.waitFor({ state: 'hidden' });
                 await page.waitForFunction(
                     () =>
@@ -1247,8 +1252,8 @@ test(
                 'edition-selection-error',
             );
             await libraryDialog.getByLabel('CD', { exact: true }).check();
-            page.once('dialog', (dialog) => dialog.dismiss());
             await page.mouse.click(5, 5);
+            await dismissQuestion(page);
             assert.equal(await libraryDialog.isVisible(), true);
             assert.equal(
                 await libraryDialog
@@ -1384,8 +1389,8 @@ test(
                 name: 'Wishlist Editions',
             });
             await editingWish.getByLabel('Digital').check();
-            page.once('dialog', (dialog) => dialog.accept());
             await editingWish.getByRole('button', { name: 'Close' }).click();
+            await confirmQuestion(page);
             await editingWish.waitFor({ state: 'hidden' });
             await openStandard(page, 'Wishlist');
             assert.equal(
@@ -3325,10 +3330,10 @@ test(
                     await openStandard(page, 'Library');
                     await owned.getByLabel('Vinyl/LP').uncheck();
                     await owned.getByLabel('Digital').check();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await (
                         await visible(page, 'button', 'Save selections')
                     ).click();
+                    await confirmQuestion(page);
                     await page.getByText('Library selections saved.').waitFor();
                     await page.reload();
                     await openStandard(page, 'Library');
@@ -3345,16 +3350,13 @@ test(
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', async (dialog) => {
-                        assert.match(
-                            dialog.message(),
-                            /deselected unspecified-release Copies/u,
-                        );
-                        await dialog.dismiss();
-                    });
                     await (
                         await visible(page, 'button', 'Save selections')
                     ).click();
+                    await question(page)
+                        .getByText('Standard edition · 2 Copies: CD, Digital')
+                        .waitFor();
+                    await dismissQuestion(page);
                     await page.reload();
                     await openStandard(page, 'Library');
                     assert.equal(
@@ -3366,10 +3368,10 @@ test(
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await (
                         await visible(page, 'button', 'Save selections')
                     ).click();
+                    await confirmQuestion(page);
                     await page.getByText('Library selections saved.').waitFor();
                     await page.goto(base);
                     await visible(page, 'heading', 'Your library is empty');
@@ -3557,10 +3559,10 @@ test(
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await owned
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await page.getByText('Library selections saved.').waitFor();
                     await openStandard(page, 'Library');
                     await owned.getByLabel('CD', { exact: true }).check();
@@ -3572,10 +3574,10 @@ test(
                     await wish
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await wish
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await page
                         .getByText('Wishlist selections saved.')
                         .waitFor();
@@ -3597,35 +3599,32 @@ test(
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await owned
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await page.getByText('Library selections saved.').waitFor();
 
                     await openStandard(page, 'Wishlist');
-                    page.once('dialog', async (dialog) => {
-                        assert.match(
-                            dialog.message(),
-                            /deselected unspecified-release Wishlist preferences/u,
-                        );
-                        await dialog.dismiss();
-                    });
                     await wish
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
                     await wish
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await question(page)
+                        .getByText('Standard edition · 1 wish', { exact: true })
+                        .waitFor();
+                    await dismissQuestion(page);
                     await page.reload();
                     await openStandard(page, 'Wishlist');
                     await wish
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await wish
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await page
                         .getByText('Wishlist selections saved.')
                         .waitFor();
@@ -3653,7 +3652,8 @@ test(
                             .count(),
                         0,
                     );
-                    page.once('dialog', (dialog) => dialog.accept());
+                    await owned.getByRole('button', { name: 'Close' }).click();
+                    await confirmQuestion(page);
                     await openStandard(page, 'Wishlist');
                     await wish.getByLabel('Digital').check();
                     await wish
@@ -3719,10 +3719,10 @@ test(
                     await owned
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await owned
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await page.getByText('Library selections saved.').waitFor();
                 },
             );
@@ -3789,10 +3789,10 @@ test(
                     await dialog
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await dialog.waitFor({ state: 'hidden' });
                     await openAlbumActions(page);
                     await page
@@ -3804,10 +3804,10 @@ test(
                     await dialog
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (dialog) => dialog.accept());
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await dialog.waitFor({ state: 'hidden' });
                 },
             );
@@ -4493,12 +4493,10 @@ test(
                     await dialog
                         .getByLabel('Standard edition', { exact: true })
                         .uncheck();
-                    page.once('dialog', (confirmation) =>
-                        confirmation.accept(),
-                    );
                     await dialog
                         .getByRole('button', { name: 'Save selections' })
                         .click();
+                    await confirmQuestion(page);
                     await dialog.waitFor({ state: 'hidden' });
                     assert.equal(
                         (

@@ -190,6 +190,14 @@ export async function listEditionSelections(albumId: string) {
                     derivedName: edition.name,
                     formats: editionFormats(releases, edition.id),
                     movedReleases: movedReleases(edition.id),
+                    copies: allCopies
+                        .filter((copy) => copy.edition.id === edition.id)
+                        .map(({ release, format }) => ({
+                            releaseId: release?.id ?? null,
+                            formats:
+                                release?.formats ??
+                                (format === null ? [] : [format]),
+                        })),
                     libraryFormats: owned.length
                         ? [
                               ...new Set(
@@ -239,7 +247,7 @@ export async function removeScopedCollection(
                 !change.confirmRemoval
             )
                 throw new LibraryError(
-                    'Confirm removal of multiple entries or the last collection entry and its local metadata. Cached artwork will remain.',
+                    'Confirm removal of multiple entries or the last collection entry.',
                     409,
                 );
             for (const entry of scoped) em.remove(entry);

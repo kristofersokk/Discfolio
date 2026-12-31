@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
+import { confirmQuestion } from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 
@@ -452,13 +453,13 @@ test(
                       })
                     : route.continue();
             });
-            page.on('dialog', (confirmation) => void confirmation.accept());
             const remove = page.getByRole('button', {
                 name: 'In Library: remove Album',
             });
             const press = async () => {
                 await remove.focus();
                 await page.keyboard.press('Enter');
+                await confirmQuestion(page);
                 await requests.held();
                 await page.waitForFunction(
                     () => document.activeElement === document.body,

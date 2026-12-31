@@ -25,6 +25,7 @@ function edition(
         derivedName: 'Edition',
         formats: ['cd', 'vinyl'],
         movedReleases: [],
+        copies: [],
         libraryFormats,
         wishlistFormats,
         libraryCopyCount: libraryFormats?.length ?? 0,

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import type { Page } from 'playwright';
 import { unlistedRelease, unlistedWishedRelease } from '@/demo-mode/fixtures';
+import { confirmQuestion } from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 
@@ -107,6 +108,7 @@ function dialogOf(page: Page, list: List, moved: Moved) {
             await strip.getByRole('button', { name: 'Move here' }).click();
             await strip.waitFor({ state: 'detached' });
         },
+        // Both wait for the dialog to close, which a question would prevent.
         async save() {
             await dialog
                 .getByRole('button', { name: 'Save selections' })
@@ -149,16 +151,6 @@ async function openPickerHere(page: Page, list: List, moved: Moved) {
     return opened;
 }
 
-/** Dismisses every browser question, so that nothing is dropped or removed. */
-function recordQuestions(page: Page) {
-    const questions: string[] = [];
-    page.on('dialog', (question) => {
-        questions.push(question.message());
-        void question.dismiss();
-    });
-    return questions;
-}
-
 const withoutCovers = (page: Page) =>
     page.route('**/api/releases/*/artwork*', (route) =>
         route.fulfill({ status: 404 }),
@@ -174,7 +166,6 @@ for (const [list, moved] of [
         () =>
             withDemoApp('moved-release-draft', async (base, page, database) => {
                 await withoutCovers(page);
-                const questions = recordQuestions(page);
                 const putBack = movableEntry(database, list, moved);
                 const dialog = await openPicker(page, base, list, moved);
 
@@ -217,7 +208,6 @@ for (const [list, moved] of [
                 await openPicker(page, base, list, moved);
                 await dialog.move();
                 await dialog.close();
-                assert.deepEqual(questions, []);
                 assert.deepEqual(
                     savedEntries(database, list, moved.movedTo.id),
                     onlyMoved,
@@ -233,7 +223,6 @@ test(
             const moved = unlistedWishedRelease;
             const albumId = moved.movedTo.id;
             await withoutCovers(page);
-            const questions = recordQuestions(page);
             const putBack = movableEntry(database, 'wishlist', moved);
             addSecondRelease(database, moved);
             const releasesAndFormats = () =>
@@ -282,7 +271,6 @@ test(
                 [null, '[]'],
                 [moved.id, '[]'],
             ]);
-            assert.deepEqual(questions, []);
         }),
 );
 
@@ -294,7 +282,6 @@ test(
             const moved = unlistedWishedRelease;
             const albumId = moved.movedTo.id;
             await withoutCovers(page);
-            const questions = recordQuestions(page);
             const putBack = movableEntry(database, 'wishlist', moved);
             addSecondRelease(database, moved);
             const wishForSecond = (sameEntryAs: string) =>
@@ -352,7 +339,6 @@ test(
             assert.equal(await dialog.edition.isChecked(), true);
             await dialog.save();
             assert.deepEqual(releasesAndFormats(), wholeEditionAndBoth);
-            assert.deepEqual(questions, []);
         }),
 );
 
@@ -374,8 +360,9 @@ test(
                 .click();
             await moves.held();
             // The dialog can be closed although the answer has not come.
-            page.once('dialog', (question) => void question.accept());
-            await dialog.close();
+            await dialog.dialog.getByRole('button', { name: 'Close' }).click();
+            await confirmQuestion(page);
+            await dialog.dialog.waitFor({ state: 'hidden' });
 
             await openPickerHere(page, 'wishlist', moved);
             moves.releaseAll();

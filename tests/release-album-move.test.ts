@@ -571,6 +571,50 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     await assert.rejects(save(unknown.id), { status: 409 });
 });
 
+test('removing the last entry keeps the Album, a renamed Edition and a moved Release for when it is added again', async (t) => {
+    await withCatalog(t);
+    await discover(oldAlbum);
+    await select(oldAlbum, 'library', moving);
+    const standard = await editionIdOf(oldAlbum, moving);
+    await renameEdition(oldAlbum, standard, 'My edition');
+    await moveRelease(oldAlbum, staying, standard);
+    const stored = async () => {
+        const { album, editions: shown } = await listEditions(oldAlbum);
+        return {
+            album,
+            editions: shown.map(({ name, releaseIds, movedReleaseIds }) => ({
+                name,
+                releaseIds: releaseIds.toSorted(),
+                movedReleaseIds,
+            })),
+            copies: (await listEditionSelections(oldAlbum)).editions.map(
+                ({ copies }) => copies,
+            ),
+        };
+    };
+    const before = await stored();
+    assert.equal(before.album?.title, 'Album');
+    assert.deepEqual(before.editions, [
+        {
+            name: 'My edition',
+            releaseIds: [moving, staying],
+            movedReleaseIds: [staying],
+        },
+    ]);
+    // An exact Copy has the Formats of its Release.
+    assert.deepEqual(before.copies, [[{ releaseId: moving, formats: ['cd'] }]]);
+
+    const left = await removeScopedCollection(oldAlbum, {
+        list: 'library',
+        confirmRemoval: true,
+    });
+    assert.equal(left.hasLibrary || left.hasWishlist, false);
+    assert.deepEqual(await stored(), { ...before, copies: [[]] });
+
+    await select(oldAlbum, 'library', moving);
+    assert.deepEqual(await stored(), before);
+});
+
 for (const [how, keep] of [
     ['Copy naming a Release', async () => select(oldAlbum, 'library', moving)],
     [

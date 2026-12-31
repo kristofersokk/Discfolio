@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Removing Copies and discarding unsaved edits are confirmed in the shared dialog. It names what is removed, and its button names the action.
 - [ ] Cancel and Escape change nothing. The focus goes back to the control that asked, also when the dialog opened from the Library dialog, which stays open with its choices.

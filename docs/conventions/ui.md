@@ -179,6 +179,11 @@ parts are listed in the [conventions index](../conventions.md).
   failures visible beside the affected content or fields, expose them as
   accessible alerts, and retain a clear retry or recovery action; a toast must
   not be the only way to discover or recover from an error.
+- Ask for confirmation with the shared `ConfirmationDialog` and its
+  `useConfirmation` hook, never with the browser's `alert`, `confirm` or
+  `prompt`, which the lint rule `no-alert` refuses. Its list names what is
+  removed or discarded, its note says what really happens to the rest, and its
+  button names the action, such as "Remove 2 Copies".
 - Give dialogs visible labels and field-associated validation, consistent
   action spacing, keyboard access, and predictable focus entry and restoration.
   Style scrollbars with clear contrast while preserving native scrolling.

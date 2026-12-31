@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
 import { unlistedRelease, unlistedWishedRelease } from '@/demo-mode/fixtures';
+import {
+    confirmQuestion,
+    dismissQuestion,
+    question,
+} from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 
@@ -197,13 +202,15 @@ test(
             );
 
             // The link leaves only after a question about the choices.
-            const questions: string[] = [];
-            page.once('dialog', (question) => {
-                questions.push(question.message());
-                void question.dismiss();
-            });
-            await strip(dialog).getByRole('link', { name: 'Ten' }).click();
-            assert.deepEqual(questions, ['Discard unsaved Edition changes?']);
+            const link = strip(dialog).getByRole('link', { name: 'Ten' });
+            await link.click();
+            await question(page).waitFor();
+            assert.deepEqual(
+                await question(page).getByRole('listitem').allTextContents(),
+                ['Standard edition: added, Vinyl/LP'],
+            );
+            await dismissQuestion(page);
+            await waitForFocus(page, link);
             assert.equal(new URL(page.url()).pathname, `/albums/${movedTo.id}`);
 
             // The move is saved, but its answer is lost.
@@ -235,6 +242,36 @@ test(
             assert.deepEqual(
                 saved.editions.map(({ wishlistFormats }) => wishlistFormats),
                 [['vinyl']],
+            );
+        }),
+);
+
+test(
+    'a link in the dialog leaves once the unsaved choices may be discarded',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('moved-release-browser', async (base, page) => {
+            const { movedTo, albumId } = unlistedWishedRelease;
+            await withoutCovers(page);
+            await page.goto(`${base}/albums/${movedTo.id}`);
+            await strip(releaseRow(page)).waitFor();
+            await page.getByRole('button', { name: 'Album actions' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Manage Wishlist' })
+                .click();
+            const dialog = page.getByRole('dialog', {
+                name: 'Wishlist Editions',
+            });
+            await dialog
+                .getByRole('switch', { name: 'Standard edition' })
+                .check();
+            await dialog
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await strip(dialog).getByRole('link', { name: 'Ten' }).click();
+            await confirmQuestion(page);
+            await page.waitForURL(
+                (url) => url.pathname === `/albums/${albumId}`,
             );
         }),
 );

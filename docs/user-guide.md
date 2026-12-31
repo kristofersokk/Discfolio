@@ -55,6 +55,9 @@ Album and Edition Library and Wishlist controls show aggregate membership.
 An inactive control opens the selection editor; an active control removes only
 that list at the indicated scope, after confirmation. Use the three-dot actions
 to edit selections or choose exact Releases without removing the whole scope.
+The confirmation lists what is removed. The Album's details and your Edition
+corrections are always kept, also after the last entry is removed, and are there
+if you add the Album again.
 An Edition's actions also list its associated catalog Releases; Editions
 themselves do not have a MusicBrainz identity. Each Release card names the
 Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep

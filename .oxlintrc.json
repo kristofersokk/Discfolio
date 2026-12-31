@@ -5,6 +5,7 @@
     "ignorePatterns": ["next-env.d.ts"],
     "rules": {
         "react/rules-of-hooks": "error",
+        "no-alert": "error",
         "discfolio/no-raw-buttons": "error",
         "no-restricted-imports": [
             "error",

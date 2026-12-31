@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Page } from 'playwright';
 import type { editionSelectionsResponseSchema } from '@/library/schemas';
 import type { z } from 'zod';
+import { question } from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 
@@ -128,7 +129,12 @@ test(
                 ...before,
                 editions: before.editions.map((edition) =>
                     edition === first
-                        ? { ...edition, id, libraryFormats: ['cd'] }
+                        ? {
+                              ...edition,
+                              id,
+                              libraryFormats: ['cd'],
+                              copies: [{ releaseId: null, formats: ['cd'] }],
+                          }
                         : edition,
                 ),
             });
@@ -153,11 +159,6 @@ test(
                     },
                 });
             });
-            const confirmations: string[] = [];
-            page.on('dialog', (confirmation) => {
-                confirmations.push(confirmation.message());
-                void confirmation.accept();
-            });
 
             await page.goto(`${base}/albums/${noJacketRequired}`);
             await openAlbumMenuItem(page, 'Refresh releases');
@@ -181,7 +182,7 @@ test(
                 .getByRole('alert')
                 .filter({ hasText: /choose again/iu })
                 .waitFor();
-            assert.deepEqual(confirmations, []);
+            assert.equal(await question(page).count(), 0);
             assert.deepEqual(saves, []);
         }),
 );

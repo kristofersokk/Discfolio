@@ -108,10 +108,8 @@ workflows remain. Accounts and shared libraries are out of scope.
   unknown legacy values are not overwritten by refreshes.
 - Cache artwork for albums stored locally and for Release covers shown on an
   Album page, not for unsaved search results.
-  Retain unlisted edition metadata while another edition of the album remains
-  saved. Warn before removing the final library or wishlist entry: doing so
-  removes the album's local metadata and edition corrections; cached artwork
-  remains.
+  Removing entries, also an album's last one, keeps its local metadata, edition
+  corrections and cached artwork, so they are there if it is added again.
 
 ### Deferred
 

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { confirmQuestion, question } from './support/confirmation.ts';
 import { fitsWindow } from './support/fits-window.ts';
 import { readUntil } from './support/read-until.ts';
 import { waitForServer } from './support/wait-for-server.ts';
@@ -711,22 +712,21 @@ test(
             );
             await page.unroute(selectionsRoute);
             await page.reload();
-            let removalWarning = '';
-            page.once('dialog', (confirmation) => {
-                removalWarning = confirmation.message();
-                return confirmation.accept();
-            });
             await page
                 .getByRole('button', {
                     name: 'Remove Standard edition from Library',
                 })
                 .click();
+            await question(page)
+                .getByText(
+                    'Kept: the Album’s details and your Edition corrections.',
+                )
+                .waitFor();
+            await confirmQuestion(page);
             await page
                 .locator('[data-toast-kind="success"]')
                 .filter({ hasText: 'Standard edition removed from Library.' })
                 .waitFor();
-            assert.match(removalWarning, /cached artwork (?:will )?remain/i);
-            assert.match(removalWarning, /collection metadata/i);
             const libraryAfterEdition = await (
                 await page.request.get(`${base}/api/library`)
             ).json();
@@ -774,17 +774,6 @@ test(
                     .evaluate((element) => document.activeElement === element),
                 true,
             );
-            page.once('dialog', (confirmation) => {
-                assert.match(
-                    confirmation.message(),
-                    /Cached artwork will remain/i,
-                );
-                assert.doesNotMatch(
-                    confirmation.message(),
-                    /may delete local collection metadata and artwork/i,
-                );
-                confirmation.accept();
-            });
             const removalRoute = '**/api/albums/*/selections';
             let releaseRemoval: () => void = () => {};
             const removalHeld = new Promise<void>((resolve) => {
@@ -800,6 +789,7 @@ test(
                 name: 'In Library: remove Album',
             });
             await heroRemove.click();
+            await confirmQuestion(page);
             // While the removal runs, the owned action shows the pending
             // state (a Spinner, still solid) and the others only fade.
             await heroRemove.locator('[data-slot="spinner"]').waitFor();

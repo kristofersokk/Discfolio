@@ -40,6 +40,7 @@ const variants = [
     'link',
 ];
 
+import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
 
 function readLook(button: Locator) {
@@ -315,6 +316,44 @@ test(
                 .locator('[data-slot="tooltip"]')
                 .getByText('A long text, such as the whole title')
                 .waitFor();
+
+            // On a phone, a list too long for the dialog scrolls, also by
+            // keyboard, and leaves the title and the buttons in view.
+            await page.setViewportSize({ width: 390, height: 700 });
+            const confirmations = page.getByRole('region', {
+                name: 'Confirmation dialog',
+            });
+            const asked = page.getByRole('alertdialog');
+            for (const [name, scrolls] of [
+                ['Remove Copies', false],
+                ['Remove many Copies', true],
+                ['Discard edits', false],
+            ] as const) {
+                await confirmations
+                    .getByRole('button', { name, exact: true })
+                    .click();
+                const list = asked.getByRole('list');
+                assert.equal(
+                    await list.evaluate(
+                        (element) =>
+                            element.scrollHeight > element.clientHeight &&
+                            element.tabIndex === 0,
+                    ),
+                    scrolls,
+                    name,
+                );
+                const [title, cancel, confirm] = await readBoxes(
+                    asked.getByRole('heading'),
+                    asked.getByRole('button').first(),
+                    asked.getByRole('button').last(),
+                );
+                assert.ok(title!.y >= 0, `${name}: title`);
+                assert.ok(confirm!.y + confirm!.height <= 700, name);
+                assert.equal(cancel!.width, confirm!.width, name);
+                await asked.getByRole('button').first().click();
+                await asked.waitFor({ state: 'detached' });
+            }
+            await page.setViewportSize({ width: 1280, height: 720 });
 
             const credits = page.getByRole('region', {
                 name: 'Artist credits',

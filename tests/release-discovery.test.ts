@@ -363,8 +363,8 @@ test('discovering Releases for an unsaved Album caches results without collectio
             await cleanup.em
                 .getConnection()
                 .execute('delete from wishlist_selections');
-            // An Album removed with its local metadata and saved again is
-            // not fresh.
+            // An Album that is not stored any more is not fresh when it is
+            // saved again.
             await cleanup.em
                 .getConnection()
                 .execute('delete from saved_albums where id = ?', [id]);

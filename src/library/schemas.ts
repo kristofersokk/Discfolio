@@ -353,6 +353,18 @@ export const editionSelectionsResponseSchema = z.object({
                     }),
                 )
                 .default([]),
+            /**
+             * Each of the Edition's Copies: the Release it names, or null for
+             * a whole-Edition Copy, and its Formats.
+             */
+            copies: z
+                .array(
+                    z.object({
+                        releaseId: z.uuid().nullable(),
+                        formats: z.array(ownedFormatSchema),
+                    }),
+                )
+                .default([]),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),

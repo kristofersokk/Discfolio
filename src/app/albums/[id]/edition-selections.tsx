@@ -2,6 +2,7 @@
 
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { CollectionAction } from '@/components/molecules/collection-action';
@@ -30,6 +31,10 @@ import {
     type FormatFilter,
 } from '@/components/molecules/format-selector';
 import { Button } from '@/components/atoms/button';
+import {
+    ConfirmationDialog,
+    useConfirmation,
+} from '@/components/organisms/confirmation-dialog';
 import { Skeleton } from '@/components/atoms/skeleton';
 import {
     EditionCardSkeletons,
@@ -53,6 +58,11 @@ import {
 } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { notifyError, useToasts } from '@/app/toasts';
+import {
+    discardConfirmation,
+    draftRemovalConfirmation,
+    scopedRemovalConfirmation,
+} from '@/library/collection-confirmations';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -101,18 +111,6 @@ type Draft = {
      */
     exactRelease: string | null;
 };
-
-function selectionSnapshot(rows: Draft[]): string {
-    return JSON.stringify(
-        rows.map(
-            ({
-                releaseFilter: _releaseFilter,
-                exactRelease: _exactRelease,
-                ...selection
-            }) => selection,
-        ),
-    );
-}
 
 /**
  * The row after a Release of its Edition was moved here. An Edition that was
@@ -204,6 +202,8 @@ export function EditionSelections({
     children?: ReactNode;
 }) {
     const notify = useToasts();
+    const router = useRouter();
+    const { ask, dialog: question } = useConfirmation();
     const [editions, setEditions] = useState<EditionSelection[]>([]);
     const [membership, setMembership] = useState({
         hasLibrary: false,
@@ -596,12 +596,13 @@ export function EditionSelections({
     async function remove(next: List, edition?: Draft) {
         const label = collectionListLabels[next];
         const target = edition === undefined ? 'this Album' : edition.name;
-        if (
-            !window.confirm(
-                `Remove ${target} from ${label}? This removes all entries and Copies in this scope. Removing the last collection entry may delete local collection metadata. Cached artwork will remain.`,
-            )
-        )
-            return;
+        const removal = scopedRemovalConfirmation(
+            next,
+            edition === undefined
+                ? editions
+                : editions.filter(({ id }) => id === edition.editionId),
+        );
+        if (!(await ask(removal))) return;
         setBusy(true);
         setRemoving({ list: next, editionId: edition?.editionId ?? null });
         setError('');
@@ -702,19 +703,33 @@ export function EditionSelections({
             });
     }
 
-    /** Whether the draft has no unsaved choices, or they may be dropped. */
-    function discardConfirmed() {
-        return (
-            (selectionSnapshot(draft) === selectionSnapshot(initial) &&
-                removedReleaseIds.length === 0) ||
-            window.confirm('Discard unsaved Edition changes?')
-        );
-    }
+    /** The question before the unsaved choices are dropped, null without any. */
+    const unsavedChoices = () =>
+        list &&
+        discardConfirmation({
+            list,
+            initial,
+            draft,
+            removedReleaseIds,
+            releases,
+            releaseDates,
+        });
 
-    function close() {
-        if (busy || !discardConfirmed()) return;
+    async function close() {
+        if (busy || !(await ask(unsavedChoices()))) return;
         closeDialogAndRestoreFocus();
         if (!statusUnknown) setError('');
+    }
+
+    /** Follows a link in the dialog only once its choices may be dropped. */
+    function leave(event: { preventDefault: () => void }, href: string) {
+        const unsaved = unsavedChoices();
+        if (!busy && !unsaved) return;
+        event.preventDefault();
+        if (!busy)
+            void ask(unsaved).then((confirmed) => {
+                if (confirmed) router.push(href);
+            });
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
@@ -796,39 +811,15 @@ export function EditionSelections({
             );
             return;
         }
-        const removing = editions.some((edition) => {
-            const existing =
-                list === 'library'
-                    ? edition.libraryFormats
-                    : edition.wishlistFormats;
-            const selected = draft.find(
-                (item) => item.editionId === edition.id,
-            );
-            return (
-                existing !== null &&
-                (!selected?.selected ||
-                    (list === 'library' &&
-                        existing.some(
-                            (format) => !selected.formats.includes(format),
-                        )))
-            );
+        const removal = draftRemovalConfirmation({
+            list,
+            editions,
+            draft,
+            removedReleaseIds,
+            releases,
+            releaseDates,
         });
-        if (
-            removing &&
-            !window.confirm(
-                `Remove the deselected unspecified-release ${list === 'library' ? 'Copies' : 'Wishlist preferences'}? Removing the last collection entry may delete local collection metadata. Cached artwork will remain.`,
-            )
-        )
-            return;
-        if (
-            removedReleaseIds.length > 0 &&
-            !window.confirm(
-                list === 'library'
-                    ? 'Remove the selected Releases and all of their Copies? Removing the last collection entry may delete local collection metadata. Cached artwork will remain.'
-                    : 'Remove the selected Releases from your Wishlist? Removing the last collection entry may delete local collection metadata. Cached artwork will remain.',
-            )
-        )
-            return;
+        if (!(await ask(removal))) return;
         setBusy(true);
         setError('');
         try {
@@ -839,8 +830,7 @@ export function EditionSelections({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         ...parsed.data,
-                        confirmRemoval:
-                            removing || removedReleaseIds.length > 0,
+                        confirmRemoval: removal !== null,
                     }),
                 },
             );
@@ -929,6 +919,24 @@ export function EditionSelections({
             setBusy(false);
         }
     }
+
+    // Inside the collection dialog while that is open, so that it stays below.
+    const confirmationDialog = (overDialog: boolean) => (
+        <ConfirmationDialog
+            {...question}
+            confirmation={
+                overDialog === (list !== null) ? question.confirmation : null
+            }
+            subject={album.title}
+            cover={
+                <AlbumArtwork
+                    id={album.id}
+                    title={album.title}
+                    revision={releaseRevision}
+                />
+            }
+        />
+    );
 
     return (
         <ReleaseCollectionContext.Provider value={releaseCollection}>
@@ -1412,7 +1420,7 @@ export function EditionSelections({
             <Dialog.Root
                 open={list !== null}
                 onOpenChange={(openValue) => {
-                    if (!openValue) close();
+                    if (!openValue) void close();
                 }}
             >
                 <Dialog.Portal>
@@ -2020,15 +2028,9 @@ export function EditionSelections({
                                                                                                           )
                                                                                                     : choice;
                                                                                             }}
-                                                                                            onNavigate={(
-                                                                                                event,
-                                                                                            ) => {
-                                                                                                if (
-                                                                                                    busy ||
-                                                                                                    !discardConfirmed()
-                                                                                                )
-                                                                                                    event.preventDefault();
-                                                                                            }}
+                                                                                            onNavigate={
+                                                                                                leave
+                                                                                            }
                                                                                         />
                                                                                     </div>
                                                                                 </div>
@@ -2173,15 +2175,17 @@ export function EditionSelections({
                                     type='button'
                                     variant='filled'
                                     disabled={busy}
-                                    onClick={close}
+                                    onClick={() => void close()}
                                 >
                                     Close
                                 </Button>
                             </div>
                         </form>
+                        {confirmationDialog(true)}
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>
+            {confirmationDialog(false)}
             {children}
         </ReleaseCollectionContext.Provider>
     );

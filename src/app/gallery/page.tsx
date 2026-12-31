@@ -13,6 +13,7 @@ import {
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
 import { isGalleryAvailable } from './availability';
+import { ConfirmationDialogExample } from './confirmation-dialog-example';
 import { FailedCoverExample } from './failed-cover-example';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
@@ -324,6 +325,16 @@ export default function GalleryPage() {
                         ))}
                     </Group>
                 ))}
+            </Component>
+
+            <Component title='Confirmation dialog'>
+                <Group
+                    scope='confirmation-dialog'
+                    title='A removal, a long one and discarded edits'
+                    row
+                >
+                    <ConfirmationDialogExample />
+                </Group>
             </Component>
 
             <Component title='Collection action'>

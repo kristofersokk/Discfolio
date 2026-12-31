@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { confirmQuestion, question } from './support/confirmation.ts';
 import { readBoxes } from './support/read-boxes.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -665,8 +666,8 @@ test(
                 name: /^Unknown format.*Already in your Library/u,
             });
             assert.equal(await ownedChoice.isDisabled(), true);
-            page.once('dialog', (prompt) => prompt.accept());
             await page.keyboard.press('Escape');
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             // Wishes saved before that rule stay, and the rest of this test
             // covers them.
@@ -908,13 +909,13 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Multi format/ })
                 .uncheck();
-            page.once('dialog', async (prompt) => {
-                assert.match(prompt.message(), /all.*Copies/i);
-                await prompt.accept();
-            });
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await question(page)
+                .getByRole('button', { name: 'Remove 2 Copies' })
+                .waitFor();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
@@ -933,10 +934,10 @@ test(
             );
             await openAlbumMenuItem(page, 'Manage Library');
             await standard.getByLabel('CD', { exact: true }).uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
@@ -948,10 +949,10 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Unknown format/ })
                 .uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden', timeout: 5000 });
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
@@ -989,10 +990,10 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Unknown format/ })
                 .uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)

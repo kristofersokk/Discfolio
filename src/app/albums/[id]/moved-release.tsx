@@ -31,7 +31,7 @@ export function ReleaseElsewhereStrip({
     /** What gets the focus when the strip is gone with its button. */
     focusAfterMove: () => HTMLElement | null | undefined;
     /** Called when a link is followed; the event can prevent it. */
-    onNavigate?: (event: { preventDefault: () => void }) => void;
+    onNavigate?: (event: { preventDefault: () => void }, href: string) => void;
 }) {
     const collection = useReleaseCollection();
     const { elsewhere } = collection.state(release.id);
@@ -61,23 +61,23 @@ export function ReleaseElsewhereStrip({
                         id={textId}
                         className='min-w-0 flex-[1_1_9rem] wrap-anywhere'
                     >
-                        {releaseElsewhereParts(elsewhere).map((part, index) =>
-                            typeof part === 'string' ? (
-                                part
-                            ) : (
+                        {releaseElsewhereParts(elsewhere).map((part, index) => {
+                            if (typeof part === 'string') return part;
+                            const href = albumHref(part.id, collection.ownPath);
+                            return (
                                 <Link
                                     key={`${part.id}-${index}`}
                                     className='text-tertiary underline underline-offset-4 hover:no-underline'
-                                    href={albumHref(
-                                        part.id,
-                                        collection.ownPath,
-                                    )}
-                                    {...(onNavigate && { onNavigate })}
+                                    href={href}
+                                    {...(onNavigate && {
+                                        onNavigate: (event) =>
+                                            onNavigate(event, href),
+                                    })}
                                 >
                                     {part.title}
                                 </Link>
-                            ),
-                        )}
+                            );
+                        })}
                     </span>
                     <Button
                         ref={button}
