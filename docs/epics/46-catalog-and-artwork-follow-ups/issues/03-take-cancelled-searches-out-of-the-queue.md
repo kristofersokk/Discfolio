@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Checked first and named in the Answer: the `signal` of a route's request aborts when the browser cancels it, in `npm run dev` and in the standalone server.
 - [ ] A test fails first: with one search running and two cancelled ones waiting, the next search is the next request to MusicBrainz.

@@ -8,6 +8,9 @@ accepts separate `artist` and `album` parameters for existing API clients.
 Requests are rate-limited together within the application server process and
 retry transient throttling with backoff. Other applications sharing the same
 public IP can still trigger MusicBrainz throttling.
+A search whose request the client cancels is not sent to MusicBrainz while it
+waits for its turn, and not tried again after a busy answer. One that was
+already sent finishes, and its page is saved.
 Successful pages are persisted independently by catalog type and offset.
 Responses include `cacheState` (`live`, `fresh`, or `stale`) and `cachedAt`
 when available. Cached pages remain fresh for 24 hours and expire after 30
