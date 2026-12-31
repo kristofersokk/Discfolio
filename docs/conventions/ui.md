@@ -138,15 +138,15 @@ parts are listed in the [conventions index](../conventions.md).
 - Show loading with the shared `Skeleton` and `Spinner` components. A data
   load whose final layout is known shows a Skeleton of that layout. An action
   shows a Spinner on the control that started it: give a `Button` `pending`,
-  which shows the Spinner before the unchanged label, disables the button and
-  keeps its width. Text-only loading messages, such as "Loading..." or a label
+  which shows the Spinner before the unchanged label, ignores presses and
+  keeps the button's width and focus. Text-only loading messages, such as "Loading..." or a label
   swapped for "Saving…", are not the visible loading state; keep that text
   only as a visually hidden status, set `aria-busy` on a loading region, and
   let the error and retry message replace a failed load's Skeleton.
 - Every text button that starts an asynchronous action, such as saving,
   adding, removing, creating, deleting, searching or refreshing, is a `Button`
   with `pending` by default. A pending `Button` also ignores a second press
-  made before it renders as disabled, so the action runs once. Exceptions:
+  made before it renders as pending, so the action runs once. Exceptions:
   buttons that only open or close a dialog or menu, navigation, instant local
   changes, menu items, which close their menu (a running album refresh still
   shows the Spinner in its disabled item), and a Retry that brings its
