@@ -71,7 +71,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [42: Artist page](42-artist-page/spec.md)                                                                                               | 39, 40         | claimed         |
 | [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41             | ready-for-agent |
 | [46: Catalog and artwork follow-ups](46-catalog-and-artwork-follow-ups/spec.md)                                                         | 41             | ready-for-agent |
-| [44: Retro findings: focus, design coverage and waiting](44-retro-findings-focus-design-coverage-and-waiting/spec.md)                   |                | ready-for-agent |
+| [44: Retro findings: focus, design coverage and waiting](44-retro-findings-focus-design-coverage-and-waiting/spec.md)                   |                | claimed         |
 | [45: Split the largest source files](45-split-the-largest-source-files/spec.md)                                                         | 41, 42, 43, 46 | ready-for-agent |
 
 Epics 08 to 13 are run one after another, even where their specs allow some

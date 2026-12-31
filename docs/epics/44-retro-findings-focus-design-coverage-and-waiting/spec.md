@@ -1,6 +1,6 @@
 # 44: Retro findings: focus, design coverage and waiting
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
