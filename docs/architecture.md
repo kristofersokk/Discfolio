@@ -30,6 +30,8 @@ when the system changes; record the rationale for significant decisions as
 - MikroORM repositories store saved album metadata, album artist credits, and
   independent owned and desired formats for each Edition, which Release
   discovery derives from the Releases' tracklists.
+  Completely loaded discographies are stored with their Artist, so an artist
+  page opens without MusicBrainz.
   Confirmed album eligibility evidence is retained for offline artist pages;
   unknown catalog status is not treated as proof of ineligibility. Every
   launcher applies pending migrations before application startup; saved details and

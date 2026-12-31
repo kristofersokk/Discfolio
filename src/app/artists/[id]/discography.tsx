@@ -11,6 +11,7 @@ import {
     useState,
     type MouseEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
@@ -20,6 +21,12 @@ import {
     type DiscographySort,
 } from '@/app/artists/discography-utils';
 import { albumHref, artistHref } from '@/app/detail-navigation';
+import {
+    addDiscographyPage,
+    DISCOGRAPHY_FRESH_FOR,
+    replaceDiscography,
+    type DiscographyContents,
+} from '@/library/discography-pages';
 import {
     albumMetadataSchema,
     type SavedAlbum,
@@ -38,7 +45,7 @@ import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { ArtistImage } from '@/app/artist-image';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
-import { useListAnimation } from '@/app/list-animation';
+import { usePausableListAnimation } from '@/app/list-animation';
 import { focusAfterRetry } from '@/app/retry-focus';
 import { CatalogSourceMenu, RefreshMenuItem } from '@/app/catalog-source-menu';
 import { useToasts } from '@/app/toasts';
@@ -56,6 +63,19 @@ const artistSchema = z.object({
     type: z.string().nullable(),
     country: z.string().nullable(),
 });
+/** The Artist with what the server has stored, or with a new load's ID. */
+const openedArtistSchema = artistSchema.extend({
+    discography: z
+        .object({
+            albums: z.array(albumMetadataSchema),
+            ineligibleIds: z.array(albumIdSchema),
+            pseudoOnlyIds: z.array(albumIdSchema),
+            lostAlbums: z.boolean(),
+            freshFor: z.number().nonnegative(),
+        })
+        .optional(),
+    load: z.string().optional(),
+});
 const discographySortOptions = [
     { value: 'year-desc', label: 'Newest year first' },
     { value: 'year-asc', label: 'Oldest year first' },
@@ -72,21 +92,25 @@ const pageSchema = z.object({
     total: z.number().int().nonnegative(),
     incomplete: z.boolean().default(false),
 });
-type Discography = {
+type Discography = DiscographyContents & {
     artist: Artist | null;
-    albums: AlbumDetail[];
     staleAlbums: AlbumDetail[];
     eligibilityKnown: boolean;
-    ineligibleIds: string[];
-    pseudoOnlyIds: string[];
+    /** Whether the load asks MusicBrainz also when a discography is stored. */
+    refresh: boolean;
+    /** Whether the Artist was answered, so that the pages can follow. */
+    started: boolean;
+    /** The server's ID of this load, under which it keeps the pages. */
+    load: string | null;
     offset: number;
     total: number | null;
     /** Whether every page has loaded. */
     complete: boolean;
-    /** Whether a loaded page lost an Album that could not be read. */
-    lostAlbums: boolean;
+    /** When a complete one needs an update, by this browser's clock. */
+    staleAt: number;
     scroll: number;
 };
+type SavedEligibility = { ineligibleIds: string[]; eligibleIds: string[] };
 type SavedState<T> = { items: T[]; pending: boolean; error: string };
 const cache = new Map<string, Discography>();
 const savedCache = new Map<
@@ -103,13 +127,57 @@ function initial(id: string): Discography {
             eligibilityKnown: false,
             ineligibleIds: [],
             pseudoOnlyIds: [],
+            lostAlbums: false,
+            refresh: false,
+            started: false,
+            load: null,
             offset: 0,
             total: null,
             complete: false,
-            lostAlbums: false,
+            staleAt: 0,
             scroll: 0,
         }
     );
+}
+
+/** The same discography before its first page, still showing its Albums. */
+function startedOver(current: Discography): Discography {
+    return {
+        ...current,
+        albums: [],
+        staleAlbums: [
+            ...new Map(
+                [...current.staleAlbums, ...current.albums].map((album) => [
+                    album.id,
+                    album,
+                ]),
+            ).values(),
+        ],
+        lostAlbums: false,
+        started: false,
+        load: null,
+        offset: 0,
+        total: null,
+        complete: false,
+    };
+}
+
+/** What is known of saved Albums' eligibility, applied to the discography. */
+function withSavedEligibility<T extends DiscographyContents>(
+    contents: T,
+    saved: SavedEligibility,
+): T {
+    const update = (ids: string[]) => [
+        ...new Set([
+            ...ids.filter((albumId) => !saved.eligibleIds.includes(albumId)),
+            ...saved.ineligibleIds,
+        ]),
+    ];
+    return {
+        ...contents,
+        ineligibleIds: update(contents.ineligibleIds),
+        pseudoOnlyIds: update(contents.pseudoOnlyIds),
+    };
 }
 
 export function ArtistDiscography({
@@ -153,8 +221,10 @@ export function ArtistDiscography({
     // Set until a refresh completes, across loads that another action restarts
     // and across failures, so that a Retry reports like the refresh.
     const refreshToReport = useRef(false);
-    const listRef = useListAnimation<HTMLUListElement>();
+    const [listRef, withoutListAnimation] =
+        usePausableListAnimation<HTMLUListElement>();
     const statusLine = useRef<HTMLParagraphElement>(null);
+    const sectionRef = useRef<HTMLElement>(null);
 
     // Loads what is missing again. An unfinished refresh goes on as one.
     const restartLoad = useCallback(() => {
@@ -241,7 +311,6 @@ export function ArtistDiscography({
     // page height at unpredictable times after the return. Reapplying after
     // every resize, until the person scrolls, clicks or types, leaves the
     // page where it was left once it has settled.
-    const sectionRef = useRef<HTMLElement>(null);
     useEffect(() => {
         const section = sectionRef.current;
         if (!section) return;
@@ -317,6 +386,113 @@ export function ArtistDiscography({
             attempt === 0 ? initial(id) : (cache.get(id) ?? initial(id));
         cache.set(id, current);
         const observedCatalogIds = new Set<string>();
+        let savedEligibility: SavedEligibility | null = null;
+
+        function observe(page: z.infer<typeof pageSchema>) {
+            for (const albumId of [...page.eligibleIds, ...page.ineligibleIds])
+                observedCatalogIds.add(albumId);
+        }
+
+        async function fetchArtist(refresh: boolean) {
+            const response = await fetch(
+                `/api/artists/${id}${refresh ? '?refresh=1' : ''}`,
+                { signal: controller.signal },
+            );
+            const parsed = openedArtistSchema.safeParse(
+                await readCatalogResponse(response),
+            );
+            if (!parsed.success)
+                throw new Error(
+                    'The catalog returned an invalid artist. Please retry.',
+                );
+            const { discography, load = null, ...artist } = parsed.data;
+            return { artist, discography, load };
+        }
+
+        /** The page at an offset, or null when the server lost the load. */
+        async function fetchPage(offset: number, load: string | null) {
+            const response = await fetch(
+                `/api/artists/${id}/albums?offset=${offset}${load === null ? '' : `&load=${encodeURIComponent(load)}`}`,
+                { signal: controller.signal },
+            );
+            if (response.status === 409) return null;
+            const parsed = pageSchema.safeParse(
+                await readCatalogResponse(response),
+            );
+            if (
+                !parsed.success ||
+                (parsed.data.nextOffset !== null &&
+                    parsed.data.nextOffset <= offset)
+            )
+                throw new Error(
+                    'The catalog returned an invalid discography page. Please retry.',
+                );
+            return parsed.data;
+        }
+
+        /**
+         * Shows an updated discography. When the list begins above the window,
+         * the Albums in view stay where they are, and otherwise the changes
+         * are animated. Returns how far the page was scrolled for that.
+         */
+        function showUpdated(updated: Discography): number {
+            const cards = [
+                ...(sectionRef.current?.querySelectorAll(
+                    '.browse-results .album-card',
+                ) ?? []),
+            ].map((card) => ({ card, box: card.getBoundingClientRect() }));
+            if (!cards[0] || cards[0].box.top >= 0) {
+                setData(updated);
+                return 0;
+            }
+            let moved = 0;
+            withoutListAnimation(() => {
+                flushSync(() => setData(updated));
+                const kept = cards.find(
+                    ({ card, box }) => box.bottom > 0 && card.isConnected,
+                );
+                if (!kept) return;
+                moved = kept.card.getBoundingClientRect().top - kept.box.top;
+                window.scrollBy({ top: moved, behavior: 'instant' });
+                if (scrollToRestore.current !== null)
+                    scrollToRestore.current = window.scrollY;
+            });
+            return moved;
+        }
+
+        /**
+         * Replaces an old stored discography once all of it has arrived. A
+         * failure changes and says nothing: it stays old, so the next visit
+         * tries again.
+         */
+        async function updateInBackground() {
+            try {
+                const { artist, load } = await fetchArtist(true);
+                const pages: z.infer<typeof pageSchema>[] = [];
+                for (let offset: number | null = 0; offset !== null;) {
+                    const page = await fetchPage(offset, load);
+                    if (!page) return;
+                    pages.push(page);
+                    offset = page.nextOffset;
+                }
+                if (controller.signal.aborted) return;
+                pages.forEach(observe);
+                current = {
+                    ...current,
+                    ...replaceDiscography(current, pages),
+                    artist,
+                    staleAt: Date.now() + DISCOGRAPHY_FRESH_FOR,
+                };
+                const moved = showUpdated(current);
+                // An Album may have been opened just now.
+                const scroll = cache.get(id)?.scroll ?? 0;
+                current = { ...current, scroll: scroll && scroll + moved };
+                cache.set(id, current);
+            } catch {
+                // What is shown stays.
+            }
+        }
+
         async function load() {
             setError('');
             setEligibilityError('');
@@ -345,31 +521,16 @@ export function ArtistDiscography({
                             ),
                         );
                     if (controller.signal.aborted) return;
-                    const eligibleIds = evidence.eligibleIds.filter(
-                        (albumId) => !observedCatalogIds.has(albumId),
-                    );
-                    const ineligibleIds = evidence.ineligibleIds.filter(
-                        (albumId) => !observedCatalogIds.has(albumId),
-                    );
+                    const unobserved = (albumId: string) =>
+                        !observedCatalogIds.has(albumId);
+                    savedEligibility = {
+                        ineligibleIds:
+                            evidence.ineligibleIds.filter(unobserved),
+                        eligibleIds: evidence.eligibleIds.filter(unobserved),
+                    };
                     current = {
-                        ...current,
+                        ...withSavedEligibility(current, savedEligibility),
                         eligibilityKnown: true,
-                        pseudoOnlyIds: [
-                            ...new Set([
-                                ...current.pseudoOnlyIds.filter(
-                                    (albumId) => !eligibleIds.includes(albumId),
-                                ),
-                                ...ineligibleIds,
-                            ]),
-                        ],
-                        ineligibleIds: [
-                            ...new Set([
-                                ...current.ineligibleIds.filter(
-                                    (albumId) => !eligibleIds.includes(albumId),
-                                ),
-                                ...ineligibleIds,
-                            ]),
-                        ],
                     };
                     cache.set(id, current);
                     setData(current);
@@ -387,85 +548,64 @@ export function ArtistDiscography({
                 }
             })();
             try {
-                if (!current.artist) {
-                    const response = await fetch(`/api/artists/${id}`, {
-                        signal: controller.signal,
-                    });
-                    const parsed = artistSchema.safeParse(
-                        await readCatalogResponse(response),
-                    );
-                    if (!parsed.success)
-                        throw new Error(
-                            'The catalog returned an invalid artist. Please retry.',
-                        );
-                    if (controller.signal.aborted) return;
-                    current = { ...current, artist: parsed.data };
-                    cache.set(id, current);
-                    setData(current);
-                }
+                let lostLoad = false;
                 while (!current.complete) {
-                    const response = await fetch(
-                        `/api/artists/${id}/albums?offset=${current.offset}`,
-                        { signal: controller.signal },
-                    );
-                    const parsed = pageSchema.safeParse(
-                        await readCatalogResponse(response),
-                    );
-                    if (
-                        !parsed.success ||
-                        (parsed.data.nextOffset !== null &&
-                            parsed.data.nextOffset <= current.offset)
-                    )
-                        throw new Error(
-                            'The catalog returned an invalid discography page. Please retry.',
+                    if (!current.started) {
+                        const { artist, discography, load } = await fetchArtist(
+                            current.refresh,
                         );
-                    const page = parsed.data;
+                        if (controller.signal.aborted) return;
+                        if (discography) {
+                            const { freshFor, ...contents } = discography;
+                            current = {
+                                ...current,
+                                ...contents,
+                                artist,
+                                staleAlbums: [],
+                                complete: true,
+                                staleAt: Date.now() + freshFor,
+                            };
+                            if (savedEligibility)
+                                current = withSavedEligibility(
+                                    current,
+                                    savedEligibility,
+                                );
+                        } else
+                            current = {
+                                ...current,
+                                artist,
+                                load,
+                                started: true,
+                            };
+                        cache.set(id, current);
+                        setData(current);
+                        continue;
+                    }
+                    const page = await fetchPage(current.offset, current.load);
                     if (controller.signal.aborted) return;
-                    for (const albumId of [
-                        ...page.eligibleIds,
-                        ...page.ineligibleIds,
-                    ])
-                        observedCatalogIds.add(albumId);
+                    if (!page) {
+                        if (lostLoad)
+                            throw new Error(
+                                'Discography could not be loaded. Please retry.',
+                            );
+                        lostLoad = true;
+                        current = startedOver(current);
+                        cache.set(id, current);
+                        setData(current);
+                        continue;
+                    }
+                    observe(page);
                     if (page.eligibilityError)
                         setEligibilityError(
                             'Saved album eligibility could not be saved. Please retry.',
                         );
-                    const ids = new Set(
-                        current.albums.map((album) => album.id),
-                    );
-                    const pseudoOnlyIds = [
-                        ...new Set([
-                            ...current.pseudoOnlyIds.filter(
-                                (albumId) =>
-                                    !page.eligibleIds.includes(albumId),
-                            ),
-                            ...page.pseudoOnlyIds,
-                        ]),
-                    ];
                     current = {
                         ...current,
-                        albums: [
-                            ...current.albums,
-                            ...page.albums.filter(
-                                (album) => !ids.has(album.id),
-                            ),
-                        ],
-                        ineligibleIds: [
-                            ...current.ineligibleIds.filter(
-                                (albumId) =>
-                                    !page.eligibleIds.includes(albumId) &&
-                                    (!page.albums.some(
-                                        (album) => album.id === albumId,
-                                    ) ||
-                                        pseudoOnlyIds.includes(albumId)),
-                            ),
-                            ...page.ineligibleIds,
-                        ],
-                        pseudoOnlyIds,
+                        ...addDiscographyPage(current, page),
                         offset: page.nextOffset ?? page.total,
                         total: page.total,
                         complete: page.nextOffset === null,
-                        lostAlbums: current.lostAlbums || page.incomplete,
+                        staleAt: Date.now() + DISCOGRAPHY_FRESH_FOR,
                         staleAlbums:
                             page.nextOffset === null ? [] : current.staleAlbums,
                     };
@@ -480,6 +620,7 @@ export function ArtistDiscography({
                             : 'Discography refreshed.',
                     );
                 }
+                if (Date.now() >= current.staleAt) await updateInBackground();
             } catch (caught) {
                 if (controller.signal.aborted) return;
                 setError(
@@ -493,7 +634,7 @@ export function ArtistDiscography({
         }
         void load();
         return () => controller.abort();
-    }, [id, attempt, notify]);
+    }, [id, attempt, notify, withoutListAnimation]);
 
     // A refresh runs until the catalog is complete again or a request fails.
     if (refreshing && (data.complete || error)) setRefreshing(false);
@@ -562,23 +703,9 @@ export function ArtistDiscography({
           : `Refreshing discography: ${data.offset} of ${data.total} catalog entries loaded...`;
 
     function refreshDiscography() {
-        const current = cache.get(id) ?? data;
-        const staleAlbums = [
-            ...new Map(
-                [...current.staleAlbums, ...current.albums].map((album) => [
-                    album.id,
-                    album,
-                ]),
-            ).values(),
-        ];
         const refreshed = {
-            ...current,
-            albums: [],
-            staleAlbums,
-            offset: 0,
-            total: null,
-            complete: false,
-            lostAlbums: false,
+            ...startedOver(cache.get(id) ?? data),
+            refresh: true,
         };
         cache.set(id, refreshed);
         setData(refreshed);

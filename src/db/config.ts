@@ -5,6 +5,7 @@ import { defineConfig, type Options } from '@mikro-orm/sqlite';
 import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
+    ArtistDiscographyEntity,
     CachedArtworkEntity,
     CachedArtistImageEntity,
     CatalogSearchCacheEntity,
@@ -55,6 +56,7 @@ export function createDatabaseConfig(
             CachedArtistImageEntity,
             CatalogSearchCacheEntity,
             SavedAlbumEligibilityEntity,
+            ArtistDiscographyEntity,
         ],
         extensions: [Migrator],
         migrations: {

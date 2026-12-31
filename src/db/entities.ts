@@ -1,6 +1,10 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
-import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
+import type {
+    AlbumDetail,
+    AlbumSearchPage,
+    ArtistSearchPage,
+} from '@/catalog/musicbrainz';
 import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
 import type {
     ReleaseDisc,
@@ -297,6 +301,24 @@ export const CatalogSearchCacheEntity = defineEntity({
         queryHash: p.string(),
         offset: p.integer(),
         page: p.json<AlbumSearchPage | ArtistSearchPage>(),
+        completedAt: p.string(),
+    },
+});
+
+/** An Artist with a complete discography, as the last load received them. */
+export const ArtistDiscographyEntity = defineEntity({
+    name: 'ArtistDiscography',
+    tableName: 'artist_discographies',
+    properties: {
+        artistId: p.string().primary(),
+        name: p.string(),
+        disambiguation: p.string().nullable(),
+        type: p.string().nullable(),
+        country: p.string().nullable(),
+        albums: p.json<AlbumDetail[]>(),
+        ineligibleIds: p.json<string[]>(),
+        pseudoOnlyIds: p.json<string[]>(),
+        lostAlbums: p.boolean(),
         completedAt: p.string(),
     },
 });

@@ -18,7 +18,17 @@ page is cached. Failed or incomplete pages do not replace completed cache
 entries.
 
 Artist details and discography pages use `/api/artists/{id}` and
-`/api/artists/{id}/albums`.
+`/api/artists/{id}/albums`. When the discography is stored, the first answers
+from the database with the Artist's details and `discography`: its `albums`, the
+IDs of hidden Albums, whether it lost Albums that could not be read
+(`lostAlbums`), and the milliseconds until it needs an update (`freshFor`, 0 for
+an old one). Otherwise, and always with `refresh=1`, it asks MusicBrainz for the
+Artist and answers with `load`, the ID of a new load. Pass that ID to the second
+endpoint as `load` beside `offset`: the server keeps the pages it gets under it,
+apart from every other load, and the last page stores the discography. A load
+is kept in memory for 30 minutes after its last page; a later request gets
+status 409, and the load has to start again. Pages asked for without `load` are
+not stored.
 
 ## Isolated integration tests
 

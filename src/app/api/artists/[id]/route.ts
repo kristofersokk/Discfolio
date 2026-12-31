@@ -1,15 +1,18 @@
-import { CatalogError, getArtist } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/musicbrainz';
+import { openArtist } from '@/library/discography-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
     try {
         const { id } = await params;
-        return Response.json(await getArtist(id), {
+        const refresh =
+            new URL(request.url).searchParams.get('refresh') === '1';
+        return Response.json(await openArtist(id, refresh), {
             headers: { 'Cache-Control': 'no-store' },
         });
     } catch (error) {

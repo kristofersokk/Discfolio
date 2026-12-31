@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] After a complete load, a reload and a restart of the app show the page without a MusicBrainz request for the Artist or its Albums.
 - [ ] A stored discography older than 7 days is shown at once and updated in the background. New Albums appear and vanished ones go when the update is complete, and the page does not jump.

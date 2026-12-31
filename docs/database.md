@@ -125,6 +125,14 @@ Completed Artist and Album search pages are cached independently, with
 timestamps for freshness and expiration. Expired pages are removed during
 search-cache access; clearing search history does not modify collection
 tables.
+An `artist_discographies` row holds an Artist's details with the complete
+discography from the last load that finished: the Albums, the IDs of those hidden
+because they are not eligible or of another type, whether MusicBrainz sent an
+Album that could not be read, and when the load was completed. The server
+collects a load's pages in memory and writes the row once, with the last page,
+so an unfinished load leaves the row as it was. The row is not tied to saved
+Albums and does not expire. The eligibility saved for a saved Album is newer and
+wins over it.
 
 ## Creating and applying migrations
 
