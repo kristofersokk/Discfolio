@@ -16,6 +16,8 @@
 
 **Places:** only the Releases section of the Album page (`catalog-releases.tsx`), under the Format tabs, where the text field and the sort are now (`.release-list-controls`). The same section also covers: Releases still loading (the values grow as pages arrive, with the skeleton below), the incomplete-catalog note above the tabs, and the message when no Release is left. The collection dialog's Release picker and the discography, Library and Wishlist pages do not change.
 
+The country names also show in the Release rows of this list and of the Library dialog's exact Releases, which share their details line.
+
 **Widths where the layout differs:**
 
 - 48rem (768px) and wider: the app has its sidebar layout; narrower, the phone and tablet layout.
@@ -32,3 +34,13 @@
 - Packaging: MusicBrainz's names, such as "Cardboard/Paper Sleeve", "Super Jewel Box" or "Discbox Slider", besides no Packaging and "Unknown".
 - Disc count: from "1 disc" to about "100 discs", besides "Unknown" and digital Releases, which have none.
 - Track count: from "1 track" to several hundred; a much reissued Album has dozens of different counts.
+
+## Choices so far
+
+Round 1, chosen by the user:
+
+- A dropdown for each filter, each value with its number of Releases, worded "Unknown", "No packaging" and "Digital (no disc count)".
+- "Clear filters" leaves the Format tab as it is.
+- The Tracks filter lists exact counts, also when there are many, and scrolls.
+- Release rows show country names instead of codes, the same names as the filter's ([03](./03-drop-the-disc-count-of-digital-releases.md)).
+- Opening and closing is animated, except with reduced motion.
