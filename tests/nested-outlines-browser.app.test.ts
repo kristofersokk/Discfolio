@@ -143,6 +143,23 @@ test(
                 .waitFor();
             await assertNoNestedOutlines(page, 'Artist discography');
 
+            // Each error in the page's two cards has a Retry button.
+            const failing =
+                /\/api\/(library|artists\/[^/]+\/(image|eligibility|albums.*))$/u;
+            await page.route(failing, (route) =>
+                route.fulfill({ status: 500, json: { error: 'Offline.' } }),
+            );
+            await page.reload();
+            for (const name of [
+                'Retry Artist image',
+                'Retry',
+                'Retry eligibility',
+                'Retry saved albums',
+            ])
+                await page.getByRole('button', { name, exact: true }).waitFor();
+            await assertNoNestedOutlines(page, 'Artist page with errors');
+            await page.unroute(failing);
+
             // Failed exact covers show their own Retry button in the dialog.
             await page.route('**/api/releases/*/artwork*', (route) =>
                 route.fulfill({ status: 500 }),

@@ -159,7 +159,7 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
                 <div className='artist-portrait-error'>
                     <span role='status'>Artist image could not be loaded.</span>
                     <Button
-                        variant='outline'
+                        variant='filled'
                         type='button'
                         onClick={(event) => {
                             focusAfterRetry(event.currentTarget, frame.current);
