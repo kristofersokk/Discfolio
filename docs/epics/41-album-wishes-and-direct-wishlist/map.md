@@ -7,6 +7,7 @@
 - 02 and 03 change the same collection code, so 03 waits for 02.
 - [01](./issues/01-choose-the-wish-popover-hints-and-confirmation.md): Popover B with chips, a count on the heart with a tooltip and the sentence in the popover, a gold "Any edition" chip with Formats below, one confirmation dialog with cover and list, and a toast that names the fulfilled wishes for 12 seconds.
 - [02](./issues/02-confirm-in-discfolios-own-dialog.md): One shared `ConfirmationDialog` with the `useConfirmation` hook asks about removals and discarded edits, lists exactly what goes, and the browser's own dialogs are refused by `no-alert`.
+- [03](./issues/03-wish-for-an-album.md): An Album wish has no Edition; the Album's heart (`WishHeart`) adds, changes and removes it in a popover and counts the wishes below, and the Wishlist lists it as "Any edition". Search shows no saved state (06).
 
 ## Issue order
 
@@ -14,6 +15,7 @@
 | ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
 | [01: Choose the wish popover, hints and confirmation](./issues/01-choose-the-wish-popover-hints-and-confirmation.md)    | None       | resolved        |
 | [02: Confirm in Discfolio's own dialog](./issues/02-confirm-in-discfolios-own-dialog.md)                                | 01         | resolved        |
-| [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | claimed         |
+| [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved        |
 | [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | ready-for-agent |
 | [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | ready-for-agent |
+| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | needs-triage    |
