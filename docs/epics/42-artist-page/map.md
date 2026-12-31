@@ -7,14 +7,16 @@
 - 02 needs no design, so it can be built while 01 is open.
 - [01](./issues/01-choose-the-artist-page-layout.md): Album-page top card for the Artist, description cut at 4 lines, 10px credits; outlined discography with filled Album cards in 3 columns
 - [02](./issues/02-store-the-artist-and-discography.md): one row per Artist, written with the last page of a load; every load has its own ID, so visits never mix; updated unseen after 7 days
+- [05](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md): one sentence for every failed eligibility check; no request of the Artist page shows the browser's own message
 
 ## Issue order
 
-| Ticket                                                                                                                                        | Blocked by | Status          |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Choose the Artist page layout](./issues/01-choose-the-artist-page-layout.md)                                                             | None       | resolved        |
-| [02: Store the Artist and discography](./issues/02-store-the-artist-and-discography.md)                                                       | None       | resolved        |
-| [03: Put the Artist and discography in cards](./issues/03-put-the-artist-and-discography-in-cards.md)                                         | 01, 02     | ready-for-agent |
-| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                   | 01, 02, 03 | ready-for-agent |
-| [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md) | None       | needs-triage    |
-| [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                               | None       | needs-triage    |
+| Ticket                                                                                                                                              | Blocked by | Status          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Choose the Artist page layout](./issues/01-choose-the-artist-page-layout.md)                                                                   | None       | resolved        |
+| [02: Store the Artist and discography](./issues/02-store-the-artist-and-discography.md)                                                             | None       | resolved        |
+| [03: Put the Artist and discography in cards](./issues/03-put-the-artist-and-discography-in-cards.md)                                               | 01, 02     | ready-for-agent |
+| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                         | 01, 02, 03 | ready-for-agent |
+| [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md)       | None       | resolved        |
+| [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                                     | None       | needs-triage    |
+| [07: Say something readable when a request fails on the other pages](./issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md) | None       | needs-triage    |
