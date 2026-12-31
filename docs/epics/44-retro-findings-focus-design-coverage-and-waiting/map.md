@@ -11,6 +11,7 @@
 - [07](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md): Resolving an epic or reopening its ticket adds missing follow-up rows, by syncing the epic map as `--sync` does.
 - [02](./issues/02-keep-the-focus-on-a-pending-button.md): A pending `Button` has `aria-disabled` instead of `disabled` and keeps the focus; a "Load more" that goes away passes it to the first new result or the Retry
 - [05](./issues/05-wait-for-a-check-with-one-command.md): `npm run check:wait` waits for the run of its worktree and exits with 0 passed, 1 failed, 2 not finished or 3 broken off
+- [06](./issues/06-reach-more-states-with-npm-run-shot.md): `npm run shot` can fail or answer requests, press keys and hover (`--fail`, `--answer`, `--press`, `--hover`), and takes a path as `--url` in Git Bash
 
 ## Issue order
 
@@ -21,7 +22,7 @@
 | [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                               | None       | resolved        |
 | [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                           | None       | resolved        |
 | [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                           | None       | resolved        |
-| [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                       | None       | claimed         |
+| [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                       | None       | resolved        |
 | [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md)       | None       | resolved        |
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                       | None       | resolved        |
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | ready-for-agent |
