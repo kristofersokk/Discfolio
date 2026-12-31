@@ -8,6 +8,10 @@ PowerShell writes the list in the console's code page (437 here), which has no c
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] `listProcesses` lists a process whose command line has curly quotes, and keeps the quotes.
+- [x] `listProcesses` lists a process whose command line has curly quotes, and keeps the quotes.
+
+## Answer
+
+Already fixed by [41/01](../../41-album-wishes-and-direct-wishlist/issues/01-choose-the-wish-popover-hints-and-confirmation.md) in "Read the Windows process list as UTF-8", taken over here as commit `28ceba9`: PowerShell now writes the list as UTF-8. The test "lists a command line with characters outside the OEM code page" in `tests/processes.test.ts` starts a process with curly quotes and an `ā`. It passes in the full check. The old `listProcesses` was run against such a process and failed with `Expected ',' or '}' after property value in JSON`. No test was removed or weakened.

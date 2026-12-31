@@ -12,6 +12,8 @@
 - [02](./issues/02-keep-the-focus-on-a-pending-button.md): A pending `Button` has `aria-disabled` instead of `disabled` and keeps the focus; a "Load more" that goes away passes it to the first new result or the Retry
 - [05](./issues/05-wait-for-a-check-with-one-command.md): `npm run check:wait` waits for the run of its worktree and exits with 0 passed, 1 failed, 2 not finished or 3 broken off
 - [06](./issues/06-reach-more-states-with-npm-run-shot.md): `npm run shot` can fail or answer requests, press keys and hover (`--fail`, `--answer`, `--press`, `--hover`), and takes a path as `--url` in Git Bash
+- [09](./issues/09-remove-what-a-stopped-linux-test-run-left.md): A Linux test run cleans up after a forced stop on Windows, and each run first removes what killed runs left, unless another run is going
+- [10](./issues/10-list-processes-with-curly-quotes-on-windows.md): PowerShell writes the Windows process list as UTF-8, so curly quotes no longer break it; taken over from 41/01
 
 ## Issue order
 
@@ -25,6 +27,6 @@
 | [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                       | None       | resolved     |
 | [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md)       | None       | resolved     |
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                       | None       | resolved     |
-| [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | claimed      |
-| [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | claimed      |
+| [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | resolved     |
+| [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | resolved     |
 | [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | needs-triage |
