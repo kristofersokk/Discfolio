@@ -8,6 +8,6 @@ PowerShell writes the list in the console's code page (437 here), which has no c
 
 **Blocked by:** None
 
-**Status:** needs-triage
+**Status:** claimed
 
 - [ ] `listProcesses` lists a process whose command line has curly quotes, and keeps the quotes.

@@ -321,6 +321,12 @@ changes count, so run it before the epic is merged.
   a new folder in `/tmp`, with the line endings and file modes that a checkout on
   Linux has. The copy is removed at the end, also when the tests fail or the
   command is stopped, together with any process still working in it.
+- A forced stop on Windows, such as `taskkill /T /F`, also ends the run in WSL: its
+  script notices, stops its processes and removes its folders within seconds. If
+  the script itself is killed there, or WSL is shut down, they stay until the next
+  run, which starts by removing the `discfolio-linux-…` folders of runs that have
+  ended, and the processes still working in them, and says so. While another run
+  goes, from any worktree, it keeps them all and leaves the rest to a later run.
 - The temporary files of the tests, such as their databases, are in a folder in
   `/dev/shm`, in memory, and are removed too. On the disk, a database commit can
   wait for seconds while the system writes what the install and the build left,

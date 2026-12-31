@@ -15,16 +15,16 @@
 
 ## Issue order
 
-| Ticket                                                                                                              | Blocked by | Status          |
-| ------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Finish an epic without asking for a push](./issues/01-finish-an-epic-without-asking-for-a-push.md)             | None       | resolved        |
-| [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                         | None       | resolved        |
-| [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                               | None       | resolved        |
-| [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                           | None       | resolved        |
-| [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                           | None       | resolved        |
-| [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                       | None       | resolved        |
-| [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md)       | None       | resolved        |
-| [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                       | None       | resolved        |
-| [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | ready-for-agent |
-| [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | needs-triage    |
-| [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | needs-triage    |
+| Ticket                                                                                                              | Blocked by | Status       |
+| ------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Finish an epic without asking for a push](./issues/01-finish-an-epic-without-asking-for-a-push.md)             | None       | resolved     |
+| [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                         | None       | resolved     |
+| [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                               | None       | resolved     |
+| [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                           | None       | resolved     |
+| [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                           | None       | resolved     |
+| [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                       | None       | resolved     |
+| [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md)       | None       | resolved     |
+| [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                       | None       | resolved     |
+| [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | claimed      |
+| [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | claimed      |
+| [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | needs-triage |

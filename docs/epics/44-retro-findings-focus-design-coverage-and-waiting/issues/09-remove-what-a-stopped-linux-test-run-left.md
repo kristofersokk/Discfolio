@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 Reproduced on 2026-12-28 by stopping a run during its install with `taskkill /T /F`. `scripts/linux-tests.sh` was gone within 3 seconds without having cleaned up, although it watches for the Windows side to end; `npm ci` still ran then and was gone after 15 seconds. The folders in `/tmp` and `/dev/shm` stayed, also after the next run. A stop while the tests run was not tried again; 38/08 saw test processes stay after one.
 
