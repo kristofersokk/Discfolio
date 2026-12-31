@@ -1,6 +1,6 @@
 # 43: Release filters and Edition names
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
