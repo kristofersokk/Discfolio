@@ -41,3 +41,13 @@
 - description: a whole Wikipedia introduction, up to about 4 or 5 paragraphs (3,000 characters or more);
 - description credit: "Wikipedia" and "CC BY-SA 4.0" in one line of fixed wording;
 - errors: "Artist image could not be loaded." and the discography's error messages.
+
+## Choices so far
+
+Round 1, 2026-12-31:
+
+- **Artist card:** candidate A: the Album page's top card with a 15rem image and its credit on the left; the name with the menu, the details and the description on the right. The description is cut off after 4 lines, with a "Read more" link and under it "Text from Wikipedia · CC BY-SA 4.0".
+- **Image credit:** at least 20% smaller than today's 12.8px, with a contrast of at least 4.5:1.
+- **Read more and Show less:** open and close with an animation, but not with `prefers-reduced-motion`.
+- **Discography card:** as candidate B: outlined, with filled Album cards without an outline, in 3 columns at 1280.
+- **Artist without an image:** candidate A: the placeholder keeps the image column.
