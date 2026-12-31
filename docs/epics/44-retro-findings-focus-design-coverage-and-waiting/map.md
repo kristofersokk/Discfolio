@@ -19,7 +19,7 @@
 | [02: Keep the focus on a pending button](./issues/02-keep-the-focus-on-a-pending-button.md)                   | None       | resolved        |
 | [03: Name removed assertions](./issues/03-name-removed-assertions.md)                                         | None       | resolved        |
 | [04: List every place a design appears](./issues/04-list-every-place-a-design-appears.md)                     | None       | resolved        |
-| [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                     | None       | ready-for-agent |
+| [05: Wait for a check with one command](./issues/05-wait-for-a-check-with-one-command.md)                     | None       | claimed         |
 | [06: Reach more states with npm run shot](./issues/06-reach-more-states-with-npm-run-shot.md)                 | None       | ready-for-agent |
 | [07: Add follow-up rows when an epic is resolved](./issues/07-add-follow-up-rows-when-an-epic-is-resolved.md) | None       | resolved        |
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                 | None       | resolved        |

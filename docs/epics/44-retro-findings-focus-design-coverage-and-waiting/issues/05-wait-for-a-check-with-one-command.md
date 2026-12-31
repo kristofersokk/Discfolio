@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The command waits for the run of the current worktree, whether it is queued or running. It covers `npm run check`, `npm test`, `npm run test:files` and `npm run test:linux`.
 - [ ] It ends with the result: passed, or failed with the names of what failed and where the log is. Its exit code tells passed, failed and still running apart.

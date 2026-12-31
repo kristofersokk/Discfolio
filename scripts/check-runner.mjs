@@ -30,7 +30,7 @@ const levels = {
 const FULL_LIMIT_SECONDS = 5 * 60;
 const LOCK_NAME = 'full-check.lock';
 // Tells the processes that a run starts which turn they are part of.
-const TURN_VARIABLE = 'DISCFOLIO_TEST_TURN';
+export const TURN_VARIABLE = 'DISCFOLIO_TEST_TURN';
 const LOCK_POLL_MS = 2000;
 const LOCK_REFUSED_LIMIT_MS = 30_000;
 const MOST_LINES = 20;
@@ -277,6 +277,17 @@ export function failureExtract(name, logPath) {
             `${INDENT}… ${leftOut} more ${leftOut === 1 ? 'line' : 'lines'} in ${logPath}`,
         );
     return shown.join('\n');
+}
+
+// What is printed for a failed check: its name, where its log is, and the
+// extract of the log.
+/**
+ * @param {string} name
+ * @param {{ started: number, code: number, logPath: string }} run
+ */
+export function failureText(name, { started, code, logPath }) {
+    const seconds = ((Date.now() - started) / 1000).toFixed(0);
+    return `FAIL  ${name} (${seconds}s, exit ${code}, log ${logPath})\n${failureExtract(name, logPath)}`;
 }
 
 const TEST_PLACE = /^test at (.+):(\d+):\d+$/u;

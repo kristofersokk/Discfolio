@@ -230,6 +230,8 @@ npm start
 Two commands run these checks together: `npm run check:quick` (the fast
 checks, in seconds) and `npm run check` (everything CI runs, in about 2
 minutes). See [Check levels](conventions/implementer.md#check-levels).
+`npm run check:wait` waits for a check or test run of the same worktree that goes
+on in the background, and prints its result.
 
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.

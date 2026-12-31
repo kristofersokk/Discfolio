@@ -8,13 +8,15 @@
 // In GitHub Actions it also prints an annotation for each failing test or check,
 // which `npm run ci:status` reads.
 // A run that includes the tests waits for any other such run on the machine.
+// `npm run check:wait` waits for a run with more than fast checks.
 import { spawn } from 'node:child_process';
 import { mkdirSync, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import {
     annotationCommands,
     failureAnnotations,
-    failureExtract,
+    failureText,
+    fastChecks,
     levelChecks,
     planRun,
     runChecks,
@@ -22,17 +24,25 @@ import {
     takeSharedTurn,
     writeSummary,
 } from './check-runner.mjs';
+import { commandText, logDirectory, recordRun } from './run-record.mjs';
 
-const logDirectory = join('.scratch', 'check-logs');
 const summaryPath = join(logDirectory, 'summary.json');
 
 const args = process.argv.slice(2);
 const level = args[0] === '--quick' ? 'quick' : 'full';
 const requested = level === 'full' ? args : args.slice(1);
 const knownChecks = levelChecks('full');
+const planned = planRun(levelChecks(level), requested);
+// Git hooks run the fast checks, whose result must not replace that of a run
+// that someone waits for.
+const record = planned.every((name) => fastChecks.includes(name))
+    ? undefined
+    : recordRun(commandText('npm run check', requested));
 const unknown = requested.filter((name) => !knownChecks.includes(name));
 if (unknown.length > 0) {
-    console.error(`Unknown checks: ${unknown.join(', ')}`);
+    const reason = `Unknown checks: ${unknown.join(', ')}`;
+    record?.failed(reason);
+    console.error(reason);
     console.error(`Known checks: ${knownChecks.join(', ')}`);
     process.exit(2);
 }
@@ -57,23 +67,26 @@ function run(name, logPath) {
 }
 
 // The turn ends with the process.
-await takeSharedTurn(planRun(levelChecks(level), requested));
+await takeSharedTurn(planned);
+record?.turnCame();
 
 const runStarted = Date.now();
 /** @type {ReturnType<typeof failureAnnotations>[]} */
 const annotations = [];
+/** @type {string[]} */
+const failures = [];
 const results = await runChecks(levelChecks(level), requested, async (name) => {
     const logPath = join(logDirectory, `${name.replace(':', '-')}.log`);
     const started = Date.now();
     const code = await run(name, logPath);
-    const seconds = ((Date.now() - started) / 1000).toFixed(0);
     if (code === 0) {
+        const seconds = ((Date.now() - started) / 1000).toFixed(0);
         console.log(`pass  ${name} (${seconds}s)`);
     } else {
-        console.log(
-            `FAIL  ${name} (${seconds}s, exit ${code}, log ${logPath})`,
-        );
-        console.log(failureExtract(name, logPath));
+        const failure = failureText(name, { started, code, logPath });
+        console.log(failure);
+        failures.push(failure);
+        record?.failed(failures.join('\n'));
         annotations.push(failureAnnotations(name, logPath));
     }
     return code;

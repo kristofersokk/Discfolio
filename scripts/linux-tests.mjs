@@ -5,17 +5,20 @@
 // merge base with main. An app test gets the test build, as in `npm test`.
 // linux-tests.sh does the part in WSL: it copies the files, installs what they
 // need into folders of its own, and removes the copy. The run waits for full
-// checks, and they wait for it. The exit code is that of the tests.
+// checks, and they wait for it. `npm run check:wait` waits for the run. The exit
+// code is that of the tests.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { createWriteStream, existsSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { takeSharedTurn } from './check-runner.mjs';
+import { failureText, takeSharedTurn } from './check-runner.mjs';
+import { commandText, logDirectory, recordRun } from './run-record.mjs';
 
 const usage =
     'Usage: npm run test:linux -- <test files>, or npm run test:linux -- --changed';
 // The first command after a restart also starts the virtual machine.
 const WSL_START_LIMIT_MS = 120_000;
+const logPath = join(logDirectory, 'test-linux.log');
 
 /**
  * The files to copy: all but `.env` files and what is in a folder named so.
@@ -181,12 +184,14 @@ function worktreeFiles() {
  * Runs `wsl.exe` and returns its exit code. Its input stays open until it ends:
  * when this process is stopped, the input closes, and the script in WSL then
  * stops the tests and removes the copy. The output goes through this process,
- * because `wsl.exe` writes over earlier output when that is a file.
+ * because `wsl.exe` writes over earlier output when that is a file. `log` gets
+ * it too.
  *
  * @param {ReturnType<typeof wslArguments>} run
+ * @param {import('node:stream').Writable} [log]
  * @returns {Promise<number>}
  */
-function runInWsl({ args, input }) {
+function runInWsl({ args, input }, log) {
     return new Promise((done, fail) => {
         const child = spawn('wsl.exe', args, {
             env: wslEnv(),
@@ -195,18 +200,24 @@ function runInWsl({ args, input }) {
         });
         child.stdout.pipe(process.stdout, { end: false });
         child.stderr.pipe(process.stderr, { end: false });
+        if (log) {
+            child.stdout.pipe(log, { end: false });
+            child.stderr.pipe(log, { end: false });
+        }
         // A script that fails early closes the pipe; its exit code says so.
         child.stdin.on('error', () => {});
         child.stdin.write(input);
         child.on('error', fail);
         child.on('close', (code) => {
             child.stdin.destroy();
-            done(code ?? 1);
+            if (log) log.end(() => done(code ?? 1));
+            else done(code ?? 1);
         });
     });
 }
 
-async function main() {
+/** @param {ReturnType<typeof recordRun>} record */
+async function main(record) {
     const root = process.cwd();
     const args = process.argv.slice(2);
     const changed = args.includes('--changed');
@@ -224,20 +235,31 @@ async function main() {
     if (changed) console.log(`Changed browser tests:\n${tests.join('\n')}`);
     checkWsl();
     const release = await takeSharedTurn(['test']);
+    record?.turnCame();
+    const started = Date.now();
     try {
-        process.exitCode = await runInWsl(
+        const code = await runInWsl(
             wslArguments({ root, ...worktreeFiles(), tests }),
+            record && createWriteStream(logPath),
         );
+        process.exitCode = code;
+        if (code !== 0)
+            record?.failed(failureText('test', { started, code, logPath }));
     } finally {
         release();
     }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const record = recordRun(
+        commandText('npm run test:linux', process.argv.slice(2)),
+    );
     try {
-        await main();
+        await main(record);
     } catch (error) {
-        console.error(error instanceof Error ? error.message : error);
+        const reason = error instanceof Error ? error.message : String(error);
+        record?.failed(reason);
+        console.error(reason);
         process.exitCode = 1;
     }
 }
