@@ -112,6 +112,7 @@ type Discography = DiscographyContents & {
 };
 type SavedEligibility = { ineligibleIds: string[]; eligibleIds: string[] };
 type SavedState<T> = { items: T[]; pending: boolean; error: string };
+const catalogFailure = 'The catalog request failed. Please retry.';
 const cache = new Map<string, Discography>();
 const savedCache = new Map<
     string,
@@ -138,6 +139,22 @@ function initial(id: string): Discography {
             scroll: 0,
         }
     );
+}
+
+/**
+ * A request that says in a sentence that it got no answer, because the page
+ * shows the message of what is thrown and the browser's own is no help.
+ */
+async function request(
+    url: string,
+    signal: AbortSignal,
+    failure: string,
+): Promise<Response> {
+    try {
+        return await fetch(url, { signal });
+    } catch {
+        throw new Error(failure);
+    }
 }
 
 /** The same discography before its first page, still showing its Albums. */
@@ -333,15 +350,13 @@ export function ArtistDiscography({
         ) {
             set({ items: previous, pending: true, error: '' });
             try {
-                const response = await fetch(`/api/${list}`, {
-                    signal: controller.signal,
-                });
-                const values = read(
-                    await readLibraryResponse(
-                        response,
-                        collectionListLabels[list],
-                    ),
+                const label = collectionListLabels[list];
+                const response = await request(
+                    `/api/${list}`,
+                    controller.signal,
+                    `${label} request failed. Please retry.`,
                 );
+                const values = read(await readLibraryResponse(response, label));
                 if (!controller.signal.aborted) {
                     savedCache.set(id, {
                         library: savedCache.get(id)?.library ?? [],
@@ -394,9 +409,10 @@ export function ArtistDiscography({
         }
 
         async function fetchArtist(refresh: boolean) {
-            const response = await fetch(
+            const response = await request(
                 `/api/artists/${id}${refresh ? '?refresh=1' : ''}`,
-                { signal: controller.signal },
+                controller.signal,
+                catalogFailure,
             );
             const parsed = openedArtistSchema.safeParse(
                 await readCatalogResponse(response),
@@ -411,9 +427,10 @@ export function ArtistDiscography({
 
         /** The page at an offset, or null when the server lost the load. */
         async function fetchPage(offset: number, load: string | null) {
-            const response = await fetch(
+            const response = await request(
                 `/api/artists/${id}/albums?offset=${offset}${load === null ? '' : `&load=${encodeURIComponent(load)}`}`,
-                { signal: controller.signal },
+                controller.signal,
+                catalogFailure,
             );
             if (response.status === 409) return null;
             const parsed = pageSchema.safeParse(
@@ -536,14 +553,13 @@ export function ArtistDiscography({
                     setData(current);
                     setEligibilityPending(false);
                     setEligibilityChecking(false);
-                } catch (caught) {
+                } catch {
                     if (controller.signal.aborted) return;
                     setEligibilityPending(false);
                     setEligibilityChecking(false);
+                    // One sentence for every cause, a timeout included.
                     setEligibilityError(
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Saved album eligibility could not be loaded. Please retry.',
+                        'Saved album eligibility could not be loaded. Please retry.',
                     );
                 }
             })();
