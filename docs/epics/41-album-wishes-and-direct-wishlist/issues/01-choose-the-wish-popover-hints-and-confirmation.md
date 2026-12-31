@@ -26,3 +26,19 @@ are at most 28rem and dialogs 32rem, both less a 1rem margin on each side.
 | "Any edition"                 | Wishlist page card, under title and artist, beside the Album's other wish lines; also read in the card link's name                                                                                            | Card: 8rem or more wide            | "Any edition · Vinyl/LP, CD, Digital, Cassette"; other lines carry Edition names of up to 100 characters                                                                                                     |
 | Confirmation dialog           | Removing an Album's or Edition's Copies (hero and card "In Library"); removing Copies by saving the Library dialog (deselected Editions, exact Releases); discarding its unsaved edits (over the open dialog) | 32rem at most                      | Album title and Edition name as above; a long Release list                                                                                                                                                   |
 | Success toast                 | Adding a Copy from a Release row or the Library dialog, on the Album page                                                                                                                                     | 28rem at most                      | "<Release title> added to Library." with "Remove from Wishlist" and "Dismiss"                                                                                                                                |
+
+## Choices so far
+
+From round 1, at desktop width; round 2 refines them.
+
+- **Popover:** titled "Add to Wishlist" or "On your Wishlist", naming the
+  target, with the Formats as chips and "Remove" as a link beside "Save".
+- **Hint:** a count on the heart, with its sentence in a tooltip on hover and
+  keyboard focus, such as "1 Edition and 3 Releases also on your Wishlist" or
+  "2 Releases on your Wishlist".
+- **"Any edition":** a gold chip on the Wishlist card.
+- **Confirmation:** the Album's cover and title, a list of what is removed and
+  what is kept. A Library dialog save that removes both deselected Editions and
+  Releases asks once.
+- **Toast:** names the wishes that the Copy fulfils, and stays 12 seconds when
+  it offers "Remove from Wishlist".
