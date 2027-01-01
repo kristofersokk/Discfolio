@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
+import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
 
 // No Jacket Required, of which the demo owns one CD of the Expanded edition.
@@ -269,7 +270,8 @@ test(
                 .first()
                 .click();
             await page.getByRole('heading', { name: 'Wishlist' }).waitFor();
-            assert.equal(await offerButton(page).count(), 0);
+            // The page's clock stands still, so time does not take it away.
+            await offerButton(page).waitFor({ state: 'detached' });
             assert.deepEqual(await savedWishes(base), {
                 album: ['vinyl'],
                 editions: {},
@@ -345,6 +347,153 @@ test(
                         exact: true,
                     }),
                 ),
+                true,
+            );
+        }),
+);
+
+test(
+    'an open Library dialog can be used through the offer, whose buttons still work',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('fulfilled-wish-browser', async (base, page) => {
+            const dialog = page.getByRole('dialog', {
+                name: 'Library Editions',
+            });
+            // An open dialog hides the toasts from assistive technology.
+            const press = page.locator('[data-toast-action]');
+            const shown = page
+                .locator('[data-toast-kind]')
+                .filter({ has: press });
+            const openDialog = async (date: string) => {
+                await libraryButton(page, date).click();
+                await shown.waitFor();
+                await libraryButton(page, date, true).click();
+                await dialog
+                    .locator('.release-pick input:checked')
+                    .first()
+                    .waitFor();
+            };
+            await wish(base, []);
+            await page.clock.install();
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(`${base}/albums/${albumId}`);
+            await openDialog(cdDate);
+
+            // What a press meets on a grid over the toast, if it is the toast.
+            const met = await shown.evaluate((toast) => {
+                const { left, top, right, bottom } =
+                    toast.getBoundingClientRect();
+                const parts = new Set<string>();
+                for (let x = left + 2; x < right; x += 6)
+                    for (let y = top + 2; y < bottom; y += 6) {
+                        const element = document.elementFromPoint(x, y);
+                        if (toast.contains(element))
+                            parts.add(
+                                element?.closest('button')?.textContent ??
+                                    'the toast',
+                            );
+                    }
+                return [...parts].toSorted();
+            });
+            assert.deepEqual(met, ['Dismiss', action]);
+
+            // The offer works there, and the choices can still be saved.
+            await dialog
+                .getByRole('switch', { name: expanded, exact: true })
+                .check();
+            await dialog
+                .getByRole('checkbox', { name: 'Cassette', exact: true })
+                .check();
+            await press.click();
+            await toast(
+                page,
+                `Any edition of ${title} removed from Wishlist.`,
+            ).waitFor();
+            await dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.waitFor({ state: 'detached' });
+            assert.deepEqual(await savedWishes(base), {
+                album: null,
+                editions: {},
+            });
+            await page
+                .getByRole('button', {
+                    name: 'In Library: remove Album',
+                    exact: true,
+                })
+                .waitFor();
+
+            // Pointing at what shows through does not keep the toast.
+            await wish(base, []);
+            await openDialog(digitalDate);
+            const box = await shown.boundingBox();
+            assert.ok(box);
+            await page.mouse.move(box.x + 30, box.y + 12);
+            await page.clock.fastForward(12_000);
+            await shown.waitFor({ state: 'detached', timeout: 5_000 });
+        }),
+);
+
+test(
+    'the focus does not go to a wish popover that is closing, and the pending offer keeps its size',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('fulfilled-wish-browser', async (base, page) => {
+            await wish(base, []);
+            const requests = heldRequests();
+            await page.route('**/api/albums/*/wish', async (route) => {
+                await requests.hold();
+                return route.continue();
+            });
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`${base}/albums/${albumId}`);
+            // The popover is still fading out when the wish is removed.
+            await page.addStyleTag({
+                content:
+                    '[data-slot="wish-popover"][data-ending-style] { transition-duration: 60s !important; }',
+            });
+            await libraryButton(page, cdDate).click();
+            const shown = offer(page);
+            await shown.waitFor();
+            await page
+                .getByRole('button', {
+                    name: 'On Wishlist: change or remove Album wish',
+                    exact: true,
+                })
+                .click();
+            await page
+                .getByRole('button', { name: 'Any format', exact: false })
+                .waitFor();
+            const sizes = async () =>
+                (await readBoxes(shown, offerButton(page))).map((box) => [
+                    box?.width,
+                    box?.height,
+                ]);
+            const before = await sizes();
+            await offerButton(page).click();
+            await requests.held();
+            const spinner = offerButton(page).locator('[data-slot="spinner"]');
+            await spinner.waitFor();
+            assert.deepEqual(await sizes(), before);
+            const [button, content] = await readBoxes(
+                offerButton(page),
+                offerButton(page).locator('.button-pending-content'),
+            );
+            assert.ok(button && content);
+            const room = [
+                content.x - button.x,
+                button.x + button.width - content.x - content.width,
+            ];
+            assert.ok(
+                room.every((space) => space >= 8),
+                `${room.join(' and ')} px beside the Spinner and the label`,
+            );
+            requests.releaseNext();
+            await shown.waitFor({ state: 'detached' });
+            assert.equal(
+                await hasFocus(libraryButton(page, cdDate, true)),
                 true,
             );
         }),

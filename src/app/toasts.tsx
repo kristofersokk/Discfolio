@@ -107,7 +107,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     cameFrom.current = origin;
                 } else
                     [origin, originalFocus]
-                        .find((element) => element?.checkVisibility())
+                        .find(
+                            (element) =>
+                                element?.checkVisibility() &&
+                                // It goes with a popup that is closing.
+                                !element.closest('[data-ending-style]'),
+                        )
                         ?.focus();
             };
         setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -341,8 +346,7 @@ function Offer({
                 type='button'
                 variant='wishlist'
                 size='sm'
-                // Less the Spinner's room, so that the label looks centred.
-                className='mt-2 px-[calc(0.75rem-0.825em)]'
+                className='pointer-events-auto mt-2'
                 aria-keyshortcuts='F6'
                 data-toast-action
                 pending={pending}

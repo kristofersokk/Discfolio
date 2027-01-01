@@ -67,5 +67,24 @@ Seen failing, each with the behaviour taken out:
   another toast; an offer that stays after the page is left.
 
 Not seen failing: the Library dialog's case in `fulfilled-wish-browser`, and the
-bodies refused with 400 after the code was there. No test covers that a press waits
-for another change that is still being saved. No test was removed or weakened.
+bodies refused with 400 after the code was there. No test was removed or weakened.
+
+**Changed after the review of the epic**
+
+- While the Library dialog is open, presses go through the toast to what it covers,
+  except on its two buttons, and only these keep it there when pointed at.
+- After a press the focus could go to a wish popover that was fading out, and was
+  lost with it. Such a popover is skipped now.
+- The button has the room of any small button beside its Spinner and label: 12 px,
+  not 3. It is about 20 px wider for that, pending or not. The pictures of the
+  pending toast are new; the other ones show the button as it was before.
+- That a press waits for another change has a test now, in
+  `overlapping-changes-browser`.
+
+Seen failing, in `fulfilled-wish-browser`: "an open Library dialog can be used
+through the offer…" (a press met the toast), and "the focus does not go to a wish
+popover that is closing…" (3 px of room, and then the focus in the popover).
+
+Changed: "the offer stays for 12 seconds…" counted the offers right after the
+Wishlist page showed, and failed at times because the offer goes a moment later. It
+now waits for that, with the page's clock standing still.

@@ -997,6 +997,11 @@ h2 {
     flex-wrap: wrap;
     pointer-events: auto;
 }
+/* An open modal dialog hides the toasts from assistive technology. Only their
+   buttons take presses then, so that what they cover can be used. */
+[aria-hidden='true'] .toast-offer {
+    pointer-events: none;
+}
 .toast-error {
     border-inline-start: 0.55rem solid var(--color-destructive);
 }
