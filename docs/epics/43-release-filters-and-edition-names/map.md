@@ -9,6 +9,7 @@
 - [03](./issues/03-drop-the-disc-count-of-digital-releases.md): Digital Releases show no disc count; rows name countries, with "+N" and a bubble from the shared Tooltip for several; former countries such as the Soviet Union keep their own names
 - [04](./issues/04-show-the-pointer-cursor-on-every-control.md): One base-layer rule gives every enabled control the pointer cursor, so the cursors of disabled and pending controls still win
 - [06](./issues/06-name-countries-in-the-release-metadata.md): The metadata dialog names the countries of a Release and of its release events; an unknown code stays
+- [05](./issues/05-filter-releases-by-their-details.md): One bar of filters for Packaging, Discs, Tracks and Country replaces the text field and the sort; the popover panel and choice chips are shared with the wish popover
 
 ## Issue order
 
@@ -18,5 +19,5 @@
 | [02: Say in Edition names what differs](./issues/02-say-in-edition-names-what-differs.md)               | None       | resolved |
 | [03: Drop the disc count of digital Releases](./issues/03-drop-the-disc-count-of-digital-releases.md)   | None       | resolved |
 | [04: Show the pointer cursor on every control](./issues/04-show-the-pointer-cursor-on-every-control.md) | None       | resolved |
-| [05: Filter Releases by their details](./issues/05-filter-releases-by-their-details.md)                 | 01, 03     | claimed  |
+| [05: Filter Releases by their details](./issues/05-filter-releases-by-their-details.md)                 | 01, 03     | resolved |
 | [06: Name countries in the Release metadata](./issues/06-name-countries-in-the-release-metadata.md)     | None       | resolved |
