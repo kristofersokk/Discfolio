@@ -30,6 +30,11 @@ is kept in memory for 30 minutes after its last page; a later request gets
 status 409, and the load has to start again. Pages asked for without `load` are
 not stored.
 
+When MusicBrainz got or lost an Album between two pages of a load, an Album can
+be missing from them. The last page then has `changed` set and nothing is
+stored, so a new load is needed for a complete discography. A load that began
+before the stored one did is not stored either.
+
 Both answers of `/api/artists/{id}` have the stored `description` of the Artist:
 its `text`, and the `title` and `url` of its Wikipedia article, `null` when the
 Artist has none, and no field when that is not known yet. With `descriptionDue`

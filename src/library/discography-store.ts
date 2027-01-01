@@ -17,6 +17,7 @@ import {
 } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
 import {
+    changedBetweenPages,
     DISCOGRAPHY_FRESH_FOR,
     replaceDiscography,
     type StoredDiscography,
@@ -33,6 +34,11 @@ const MAX_LOADS = 50;
 type LoadedPage = DiscographyPage & {
     /** Whether the eligibility found with the page could not be saved. */
     eligibilityError: boolean;
+    /**
+     * Whether this is the last page of a load during which the discography
+     * changed at MusicBrainz, so that an Album may be missing.
+     */
+    changed: boolean;
 };
 
 /**
@@ -43,6 +49,10 @@ type DiscographyLoad = {
     artist: Artist;
     /** The pages by their offset. A page asked for again replaces itself. */
     pages: Map<number, LoadedPage>;
+    /** When it began, by a clock that is never set back. */
+    startedAt: number;
+    /** Whether the discography of a load that began later is stored. */
+    outdated: boolean;
     expiresAt: number;
 };
 
@@ -54,9 +64,10 @@ declare global {
 // The one used last is at the end.
 const loads = (globalThis.discfolioDiscographyLoads ??= new Map());
 
-function keepLoad(loadId: string, load: Omit<DiscographyLoad, 'expiresAt'>) {
+function keepLoad(loadId: string, load: DiscographyLoad) {
+    load.expiresAt = Date.now() + LOAD_KEPT_FOR;
     loads.delete(loadId);
-    loads.set(loadId, { ...load, expiresAt: Date.now() + LOAD_KEPT_FOR });
+    loads.set(loadId, load);
 }
 
 function startLoad(artist: Artist): string {
@@ -64,7 +75,13 @@ function startLoad(artist: Artist): string {
         if (load.expiresAt <= Date.now() || loads.size >= MAX_LOADS)
             loads.delete(loadId);
     const loadId = randomUUID();
-    keepLoad(loadId, { artist, pages: new Map() });
+    keepLoad(loadId, {
+        artist,
+        pages: new Map(),
+        startedAt: performance.now(),
+        outdated: false,
+        expiresAt: 0,
+    });
     return loadId;
 }
 
@@ -115,10 +132,13 @@ async function readStored(artistId: string): Promise<{
     }
 }
 
-async function store(artist: Artist, pages: LoadedPage[]): Promise<void> {
+/** Stores a complete load, unless a later one is stored already. */
+async function store(load: DiscographyLoad, pages: LoadedPage[]) {
+    const { artist, startedAt } = load;
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
         await queueWrite(orm, async (em) => {
+            if (load.outdated) return;
             const previous = await em.findOne(
                 ArtistDiscographyEntity,
                 { artistId: artist.id },
@@ -131,6 +151,10 @@ async function store(artist: Artist, pages: LoadedPage[]): Promise<void> {
                 ...replaceDiscography(previous, pages),
                 completedAt: new Date(Date.now()).toISOString(),
             });
+            // All loads are in memory, so none that began earlier is missed.
+            for (const other of loads.values())
+                if (other.artist.id === artistId && other.startedAt < startedAt)
+                    other.outdated = true;
         });
     } finally {
         await orm.close();
@@ -207,7 +231,8 @@ export async function openArtist(
 
 /**
  * A discography page from MusicBrainz. With the ID of a load it is kept for
- * that load alone, and the last page stores the discography in one write.
+ * that load alone, and the last page stores the discography in one write, unless
+ * it changed at MusicBrainz meanwhile or a later load is stored already.
  */
 export async function loadDiscographyPage(
     artistId: string,
@@ -230,6 +255,7 @@ export async function loadDiscographyPage(
     const page = {
         ...(await browseDiscography(artistId, offset)),
         eligibilityError: false,
+        changed: false,
     };
     try {
         await recordAlbumEligibility(page.pseudoOnlyIds, page.eligibleIds);
@@ -241,11 +267,17 @@ export async function loadDiscographyPage(
     load.pages.set(Number(offset), page);
     if (page.nextOffset !== null) return page;
     const pages = allPages(load);
+    page.changed = pages !== null && changedBetweenPages(pages);
     // Saved eligibility is newer than a stored discography and wins over it,
     // so one whose own was not saved would later show other Albums.
-    if (!pages || pages.some((loaded) => loaded.eligibilityError)) return page;
+    if (
+        !pages ||
+        page.changed ||
+        pages.some((loaded) => loaded.eligibilityError)
+    )
+        return page;
     try {
-        await store(load.artist, pages);
+        await store(load, pages);
     } catch (error) {
         console.error('Discography could not be stored:', error);
     }

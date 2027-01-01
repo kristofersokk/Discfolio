@@ -23,7 +23,7 @@ A new table, `artist_discographies`, holds one row per Artist: name, disambiguat
 
 - **Reading:** `/api/artists/{id}` answers from the row when there is one, with the time until it needs an update, and asks MusicBrainz for nothing. Otherwise, or with `refresh=1`, it gets the Artist from MusicBrainz and starts a load.
 - **Writing:** the server keeps a load's pages in memory and writes the row once, with the last page (`src/library/discography-store.ts`). An unfinished load leaves nothing behind. It is forgotten 30 minutes after its last page, and the page then starts over by itself.
-- **Two visits at the same time:** every load has a random ID that the browser sends with each page request, and the server collects pages per ID. Only a complete chain, from offset 0 to the last page of the same load, is stored, so pages of two visits never mix. When both finish, the later one stays. The evidence from Artist Releases in `src/catalog/musicbrainz.ts` is still shared by the visits to an Artist: it only says that an Album has an eligible Release, which is true for both, so that file did not change.
+- **Two visits at the same time:** every load has a random ID that the browser sends with each page request, and the server collects pages per ID. Only a complete chain, from offset 0 to the last page of the same load, is stored, so pages of two visits never mix. When both finish, the one that began later stays, also when it finishes first. The evidence from Artist Releases in `src/catalog/musicbrainz.ts` is still shared by the visits to an Artist: it only says that an Album has an eligible Release, which is true for both, so that file did not change.
 - **The same result as the load:** the server and the page merge pages with the same function (`src/library/discography-pages.ts`).
 - **Background update:** the page collects the new pages unseen and swaps them in one step. When the list begins above the window, the Albums in view keep their place and nothing is animated. At the top of the page the changes are animated as usual.
 
@@ -33,6 +33,14 @@ Decisions the ticket left open:
 - An Album known to have only Pseudo-Releases stays hidden after an update that no longer knows its status, as the page already did on a refresh.
 - Eligibility saved for a saved Album is newer than a stored discography and wins over it. When a page's eligibility could not be saved, that discography is therefore not stored.
 - A discography that lost an Album is fresh for 7 days too, as the spec makes no exception.
+
+**Changed after the review of the epic:**
+
+- A discography that changes at MusicBrainz between two pages was stored for 7 days with an Album missing. Nothing is stored now when the pages have different totals, or when an Album is on two of them. The last page says so in `changed`. A first load or a refresh still shows what it got and is updated in the background once. If that update meets a change too, the page stays as it is until the next visit.
+- A load that began earlier and ended later replaced a newer discography. It is not stored now. The loads are compared by when they began, not with the time the stored one was completed, because when two loads overlap, the one that began later has the newer pages, whichever ends first.
+- Left as it is: an update starts from the first page at every visit until one is complete, as the spec allows.
+
+Tests seen failing for these: four in `tests/stored-discography.test.ts`, in which the incomplete or older discography was stored, and "an update that met a change at MusicBrainz shows nothing" and "a first load that met a change is updated once, and not without end" in `tests/stored-discography-browser.app.test.ts`.
 
 **For 03 and 04:** the stored details are those the Artist card shows. 04 can fetch the description where `openArtist` starts a load, which is when an update or a refresh begins, and store it in a table or columns of its own.
 

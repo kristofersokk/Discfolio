@@ -3,6 +3,12 @@ import { artistLinks } from './artist-links.ts';
 import { askMediaWiki, readAnswer, wikidataItem } from './wikimedia.ts';
 
 const WIKIPEDIA_URL = 'https://en.wikipedia.org/';
+/**
+ * Every opening of the page gets the text, so it has a limit. Of 20 well-known
+ * musicians the longest introduction has 4,306 characters. One above the limit
+ * is likely the whole text of an article without headings.
+ */
+const MAX_TEXT_LENGTH = 20_000;
 
 /** The introduction of the Artist's article in the English Wikipedia. */
 export type ArtistDescription = {
@@ -34,8 +40,9 @@ const articleAnswer = z.object({
 
 /**
  * The introduction of an article, or null when there is no such article or it
- * has none, as one that redirects to another subject. Throws when Wikipedia
- * failed.
+ * has none, as one that redirects to another subject. One that is too long
+ * counts as none, because the licence does not let it be cut off unsaid. Throws
+ * when Wikipedia failed.
  */
 async function introduction(title: string): Promise<ArtistDescription | null> {
     const answer = await askMediaWiki(
@@ -53,7 +60,12 @@ async function introduction(title: string): Promise<ArtistDescription | null> {
     );
     if (answer === null) return null;
     const [page] = readAnswer(articleAnswer, answer, 'Wikipedia').query.pages;
-    if (!('extract' in page) || page.extract.trim() === '') return null;
+    if (
+        !('extract' in page) ||
+        page.extract.trim() === '' ||
+        page.extract.length > MAX_TEXT_LENGTH
+    )
+        return null;
     return { text: page.extract, title: page.title, url: page.canonicalurl };
 }
 
@@ -66,7 +78,10 @@ export async function loadArtistDescription(
     id: string,
 ): Promise<ArtistDescription | null> {
     const failures: unknown[] = [];
-    for (const { type, resource } of await artistLinks(id)) {
+    const { links, incomplete } = await artistLinks(id);
+    if (incomplete)
+        failures.push(new Error('MusicBrainz sent a link that is unreadable.'));
+    for (const { type, resource } of links) {
         if (type !== 'wikidata') continue;
         try {
             const item = await wikidataItem(resource, id);

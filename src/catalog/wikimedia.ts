@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 const WIKIDATA_URL = 'https://www.wikidata.org/';
+/** Far above a real answer: that about The Beatles at Wikidata has 218 KB. */
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 const mediaWikiError = z.object({
     error: z.object({ code: z.unknown().optional() }),
 });
@@ -24,10 +26,36 @@ export async function requestWikimedia(
     return response;
 }
 
+/** The body of a response, or null when it is larger than the limit. */
+export async function bytesWithin(
+    response: Response,
+    limit: number,
+): Promise<Buffer | null> {
+    if (!response.body) return Buffer.alloc(0);
+    if (Number(response.headers.get('content-length')) > limit) {
+        await response.body.cancel();
+        return null;
+    }
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) {
+            await reader.cancel();
+            return null;
+        }
+        chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, size);
+}
+
 /**
  * The JSON answer of the MediaWiki API of a service, at its configured or its
  * public root, or null when it does not have what was asked for. Throws when
- * the service failed.
+ * the service failed or sent an answer that is too large.
  */
 export async function askMediaWiki(
     base: string,
@@ -40,7 +68,10 @@ export async function askMediaWiki(
             'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
     });
     if (!response) return null;
-    const body: unknown = await response.json();
+    const bytes = await bytesWithin(response, MAX_ANSWER_BYTES);
+    if (!bytes)
+        throw new Error(`${api.hostname} sent an answer that is too large.`);
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
     // MediaWiki sends its errors, such as `ratelimited`, with status 200.
     const failure = mediaWikiError.safeParse(body);
     if (!failure.success) return body;
@@ -74,13 +105,31 @@ export function mediaWikiObject<S extends z.ZodType>(schema: S) {
     );
 }
 
-const claim = z.object({
-    rank: z.string(),
-    mainsnak: z.object({
-        snaktype: z.literal('value'),
-        datavalue: z.object({ type: z.literal('string'), value: z.string() }),
-    }),
-});
+/** A statement to leave out, as deprecated or without a value, or its value. */
+const claim = z.union([
+    z
+        .union([
+            z.object({ rank: z.literal('deprecated') }),
+            z.object({
+                mainsnak: z.object({
+                    snaktype: z.enum(['novalue', 'somevalue']),
+                }),
+            }),
+        ])
+        .transform(() => null),
+    z
+        .object({
+            rank: z.enum(['normal', 'preferred']),
+            mainsnak: z.object({
+                snaktype: z.literal('value'),
+                datavalue: z.object({
+                    type: z.literal('string'),
+                    value: z.string(),
+                }),
+            }),
+        })
+        .transform(({ mainsnak }) => mainsnak.datavalue.value),
+]);
 const entitySchema = z.union([
     z.object({ missing: z.unknown().refine((value) => value !== undefined) }),
     z.object({
@@ -97,14 +146,22 @@ const entitySchema = z.union([
     }),
 ]);
 
-/** The values of a property's statements that are not deprecated. */
-function claimValues(values: unknown[] | undefined): string[] {
-    return (values ?? []).flatMap((value) => {
-        const result = claim.safeParse(value);
-        return result.success && result.data.rank !== 'deprecated'
-            ? [result.data.mainsnak.datavalue.value]
-            : [];
-    });
+/**
+ * The values of a property's statements that are not deprecated, and whether
+ * another statement could not be read.
+ */
+function claimValues(statements: unknown[] = []): {
+    values: string[];
+    incomplete: boolean;
+} {
+    const values: string[] = [];
+    let incomplete = false;
+    for (const statement of statements) {
+        const result = claim.safeParse(statement);
+        if (!result.success) incomplete = true;
+        else if (result.data !== null) values.push(result.data);
+    }
+    return { values, incomplete };
 }
 
 /** The ID in the address of a Wikidata item, or null for another address. */
@@ -130,6 +187,8 @@ function itemId(resource: string): string | null {
 export type ArtistItem = {
     /** The names of its image files at Commons. */
     images: string[];
+    /** Whether Wikidata named another image that could not be read. */
+    lostImages: boolean;
     /**
      * The title of its article in the English Wikipedia, null when it has none
      * and undefined when Wikidata did not say.
@@ -139,7 +198,8 @@ export type ArtistItem = {
 
 /**
  * What a Wikidata item says about an Artist, or null when there is no such
- * item or it names another MusicBrainz ID. Throws when Wikidata failed.
+ * item or it names another MusicBrainz ID. Throws when Wikidata failed, or when
+ * the ID that the item names cannot be read.
  */
 export async function wikidataItem(
     resource: string,
@@ -166,12 +226,20 @@ export async function wikidataItem(
         'Wikidata',
     ).entities[item];
     if (!entity || !('claims' in entity)) return null;
-    const isArtist = claimValues(entity.claims.P434).some(
-        (value) => value.toLowerCase() === artistId.toLowerCase(),
-    );
-    if (!isArtist) return null;
+    const ids = claimValues(entity.claims.P434);
+    if (
+        !ids.values.some(
+            (value) => value.toLowerCase() === artistId.toLowerCase(),
+        )
+    ) {
+        if (ids.incomplete)
+            throw new Error('Wikidata sent a MusicBrainz ID that is no text.');
+        return null;
+    }
+    const images = claimValues(entity.claims.P18);
     return {
-        images: claimValues(entity.claims.P18),
+        images: images.values,
+        lostImages: images.incomplete,
         article: entity.sitelinks && (entity.sitelinks.enwiki?.title ?? null),
     };
 }

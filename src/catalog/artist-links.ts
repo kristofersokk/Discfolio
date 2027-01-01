@@ -2,6 +2,7 @@ import {
     CatalogError,
     getArtistLinks,
     type ArtistLink,
+    type ArtistLinks,
 } from './musicbrainz.ts';
 
 const RECEIVED_KEPT_FOR = 60_000;
@@ -13,7 +14,7 @@ declare global {
               /** Links that came with an Artist, for the lookups that follow. */
               received: Map<string, { links: ArtistLink[]; expiresAt: number }>;
               /** The requests for links that still run. */
-              running: Map<string, Promise<ArtistLink[]>>;
+              running: Map<string, Promise<ArtistLinks>>;
           }
         | undefined;
 }
@@ -40,9 +41,10 @@ export function keepArtistLinks(artistId: string, links: ArtistLink[]): void {
  * not have the Artist. Lookups that ask at the same time share one request.
  * Throws when MusicBrainz failed.
  */
-export async function artistLinks(artistId: string): Promise<ArtistLink[]> {
+export async function artistLinks(artistId: string): Promise<ArtistLinks> {
     const kept = received.get(artistId);
-    if (kept && kept.expiresAt > Date.now()) return kept.links;
+    if (kept && kept.expiresAt > Date.now())
+        return { links: kept.links, incomplete: false };
     let request = running.get(artistId);
     if (!request) {
         request = getArtistLinks(artistId).finally(() =>
@@ -54,7 +56,7 @@ export async function artistLinks(artistId: string): Promise<ArtistLink[]> {
         return await request;
     } catch (error) {
         if (error instanceof CatalogError && error.sourceStatus === 404)
-            return [];
+            return { links: [], incomplete: false };
         throw error;
     }
 }

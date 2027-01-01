@@ -4,6 +4,7 @@ import { imageTypeOf } from '@/lib/image-type';
 import { artistLinks } from './artist-links.ts';
 import {
     askMediaWiki,
+    bytesWithin,
     mediaWikiObject,
     readAnswer,
     requestWikimedia,
@@ -15,7 +16,8 @@ const COMMONS_URL = 'https://commons.wikimedia.org/';
 const COMMONS_FILES_HOST = 'upload.wikimedia.org';
 const commonsResponse = z.object({
     query: z.object({
-        pages: z.array(
+        // One for the title asked for, also when there is no such file.
+        pages: z.tuple([
             z.object({
                 title: z.string(),
                 imageinfo: z
@@ -51,7 +53,7 @@ const commonsResponse = z.object({
                     )
                     .optional(),
             }),
-        ),
+        ]),
     }),
 });
 
@@ -206,25 +208,6 @@ function isCommonsFile(url: URL): boolean {
     );
 }
 
-/** The bytes of a file, or null when it is too large. */
-async function imageBytes(response: Response): Promise<Buffer | null> {
-    if (!response.body) return Buffer.alloc(0);
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let size = 0;
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > MAX_IMAGE_BYTES) {
-            await reader.cancel();
-            return null;
-        }
-        chunks.push(Buffer.from(value));
-    }
-    return Buffer.concat(chunks, size);
-}
-
 /**
  * The image of a Commons file page, or null when there is none with an
  * accepted licence. Throws when Commons failed, or sent an answer or a file that
@@ -247,8 +230,8 @@ export async function commonsImage(
         },
     );
     if (answer === null) return null;
-    const page = readAnswer(commonsResponse, answer, 'Commons').query.pages[0];
-    if (page?.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
+    const [page] = readAnswer(commonsResponse, answer, 'Commons').query.pages;
+    if (page.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
         return null;
     const info = page.imageinfo?.[0];
     if (!info) return null;
@@ -286,9 +269,7 @@ export async function commonsImage(
     if (!isCommonsFile(imageUrl)) return null;
     const image = await requestWikimedia(imageUrl);
     if (!image) return null;
-    if (Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES)
-        return null;
-    const bytes = await imageBytes(image);
+    const bytes = await bytesWithin(image, MAX_IMAGE_BYTES);
     if (!bytes) return null;
     const data = bytes.toString('base64');
     const contentType = imageTypeOf(data);
@@ -316,7 +297,10 @@ export async function loadVerifiedArtistImage(
 ): Promise<VerifiedArtistImage | null> {
     const failures: unknown[] = [];
     const resources: string[] = [];
-    for (const { type, resource } of await artistLinks(id)) {
+    const { links, incomplete } = await artistLinks(id);
+    if (incomplete)
+        failures.push(new Error('MusicBrainz sent a link that is unreadable.'));
+    for (const { type, resource } of links) {
         if (type === 'image') {
             resources.push(resource);
             continue;
@@ -326,6 +310,10 @@ export async function loadVerifiedArtistImage(
             for (const name of item?.images ?? [])
                 resources.push(
                     `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`,
+                );
+            if (item?.lostImages)
+                failures.push(
+                    new Error('Wikidata sent an image that is unreadable.'),
                 );
         } catch (error) {
             failures.push(error);

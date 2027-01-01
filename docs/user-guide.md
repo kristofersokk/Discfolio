@@ -108,10 +108,10 @@ From then on the page opens from storage, also after a reload or restart and
 when MusicBrainz is busy or down. A stored discography is fresh for 7 days. An
 older one is still shown at once, and your visit updates it in the background:
 new Albums appear and removed ones go when the whole update has arrived. If the
-update fails, the page stays as it is and your next visit tries again. Stored
-discographies do not expire. **Refresh discography** in the Artist actions menu
-loads the discography and the Artist's details again at any age and reports the
-result; if it fails or you leave, the stored discography is kept. A discography
+update fails, or the discography changes at MusicBrainz during it, the page stays
+as it is and your next visit tries again. Stored discographies do not expire.
+**Refresh discography** in the Artist actions menu loads the discography and the
+Artist's details again at any age and reports the result; if it fails or you leave, the stored discography is kept. A discography
 that did not finish loading is not stored: returning to it goes on where it
 stopped, and a reload starts over.
 

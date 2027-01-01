@@ -488,6 +488,91 @@ test(
                 },
             );
 
+            for (const [result, answer] of [
+                ['finds', image],
+                ['misses', { status: 404 }],
+            ] as const)
+                await t.test(
+                    `an update that ${result} a failed image keeps the focus of its Retry`,
+                    async () => {
+                        await routeArtist(page);
+                        const held = heldRequests();
+                        await page.route(`${artistUrl}*`, async (route) => {
+                            const again = route
+                                .request()
+                                .url()
+                                .endsWith('refresh=1');
+                            if (again) await held.hold();
+                            await route.fulfill({
+                                json: {
+                                    ...artist,
+                                    ...(again
+                                        ? { load: 'one' }
+                                        : {
+                                              discography: {
+                                                  albums,
+                                                  ineligibleIds: [],
+                                                  pseudoOnlyIds: [],
+                                                  lostAlbums: false,
+                                                  freshFor: 0,
+                                              },
+                                          }),
+                                },
+                            });
+                        });
+                        let found = false;
+                        await page.route(`${artistUrl}/image`, (route) =>
+                            route.fulfill(found ? answer : { status: 503 }),
+                        );
+                        const focused = () =>
+                            page.evaluate(
+                                () =>
+                                    document.activeElement?.getAttribute(
+                                        'aria-label',
+                                    ) ?? document.activeElement?.textContent,
+                            );
+                        await open();
+                        const retry = artistCard.getByRole('button', {
+                            name: 'Retry Artist image',
+                        });
+                        for (const pressed of [true, false]) {
+                            found = false;
+                            if (!pressed) await open();
+                            await retry.waitFor();
+                            await held.held();
+                            found = true;
+                            const filter =
+                                discographyCard.getByLabel(
+                                    'Filter discography',
+                                );
+                            await (pressed ? retry : filter).focus();
+                            held.releaseNext();
+                            await retry.waitFor({ state: 'detached' });
+                            await artistCard
+                                .getByRole('img', {
+                                    name:
+                                        answer === image
+                                            ? artist.name
+                                            : 'Artist image missing',
+                                })
+                                .waitFor();
+                            if (pressed)
+                                assert.equal(
+                                    await focused(),
+                                    `${artist.name} Artist image`,
+                                );
+                            // Focus that is elsewhere is not taken.
+                            else
+                                assert.ok(
+                                    await filter.evaluate(
+                                        (element) =>
+                                            element === document.activeElement,
+                                    ),
+                                );
+                        }
+                    },
+                );
+
             await t.test('an Artist without details', async () => {
                 await page.route(`${artistUrl}*`, (route) =>
                     route.fulfill({

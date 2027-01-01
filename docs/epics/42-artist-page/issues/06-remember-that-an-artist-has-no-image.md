@@ -37,6 +37,13 @@ That an Artist has no image is stored in a new table, `artists_without_image` (`
 - A stored image is not asked for again, as before.
 - **In the demo**, a page opened before its image was downloaded keeps the placeholder until "Refresh discography" or a restart. This only happens on the first start, and the [demo document](../../../real-catalog-demo.md) says so.
 
+**Changed after the review of the epic**
+
+- Some unreadable answers were still stored as "no image": a MusicBrainz link without a readable address or kind, an image or MusicBrainz ID at Wikidata of another shape, and an answer from Commons without any page. They are failures now, and so is an answer of more than 4 MB. What can be read is still used, so an unreadable part is a failure only when the rest has no image. An unreadable link of a kind that the app does not use, or an image that Wikidata marks as unknown, none or deprecated, is none.
+- When an update found the image, or that there is none, while the focus was on "Retry Artist image", the button went and the focus was lost. It now moves to the image's area, as after a press.
+
+Tests seen failing for these: the new cases of "is not stored as a missing image" and "a link that came unreadable with the Artist is asked for again" in `tests/stored-artist-lookups.test.ts`, and "an update that finds (misses) a failed image keeps the focus of its Retry" in `tests/artist-page-browser.app.test.ts`.
+
 **Look:** unchanged, so there are no new pictures.
 
 **Tests seen failing first:**

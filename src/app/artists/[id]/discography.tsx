@@ -101,6 +101,8 @@ const pageSchema = z.object({
     nextOffset: z.number().int().nonnegative().nullable(),
     total: z.number().int().nonnegative(),
     incomplete: z.boolean().default(false),
+    /** On the last page: an Album came or went meanwhile, so one may miss. */
+    changed: z.boolean().default(false),
 });
 type Discography = DiscographyContents & {
     artist: Artist | null;
@@ -603,6 +605,7 @@ export function ArtistDiscography({
                     pages.push(page);
                     offset = page.nextOffset;
                 }
+                if (pages.at(-1)?.changed) return;
                 if (controller.signal.aborted) return;
                 pages.forEach(observe);
                 showChanged({
@@ -726,7 +729,11 @@ export function ArtistDiscography({
                         offset: page.nextOffset ?? page.total,
                         total: page.total,
                         complete: page.nextOffset === null,
-                        staleAt: Date.now() + DISCOGRAPHY_FRESH_FOR,
+                        // One that may miss an Album is updated at once, and
+                        // if that fails too, at the next visit.
+                        staleAt: page.changed
+                            ? 0
+                            : Date.now() + DISCOGRAPHY_FRESH_FOR,
                         staleAlbums:
                             page.nextOffset === null ? [] : current.staleAlbums,
                     };

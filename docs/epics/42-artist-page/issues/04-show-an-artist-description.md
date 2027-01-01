@@ -32,6 +32,15 @@ The Artist card shows the introduction of the English Wikipedia article, cut to 
 - Paragraphs stand 0.75rem apart, and that gap counts inside the four lines.
 - An article that only redirects has no introduction of its own and counts as no description.
 
+**Changed after the review of the epic**
+
+- Two visits at once each asked Wikidata and Wikipedia. They now share one lookup on the server, which goes on when one of the visitors leaves.
+- An answer of more than 4 MB from Wikidata, Commons or Wikipedia is not read further and counts as a failure.
+- An introduction of more than 20,000 characters counts as no description, because every opening of the page sends it and the text may not be cut off. Of 20 well-known musicians, asked on 2027-01-01, Johann Sebastian Bach has the longest one, with 4,306 characters.
+- An unreadable MusicBrainz link or MusicBrainz ID at Wikidata was stored as "no description". It is a failure now, as [06](./06-remember-that-an-artist-has-no-image.md) describes.
+
+Tests seen failing for these, in `tests/stored-artist-lookups.test.ts`: the new cases of "keeps the description, and the next visit tries again" and "that there is no description is stored", "lookups of a description at the same time ask each service once" and "an answer without an end is not read to it".
+
 **Requests checked against the live services**, on 2027-01-01 with the User-Agent `generic-client/1.0`:
 
 - Wikidata `wbgetentities` with `props=claims|sitelinks/urls` and `sitefilter=enwiki`: Q58391 and Q12377012 name an English article, Q102045831 has `sitelinks: {}`, Q99999999999 is `no-such-entity`, and the merged Q12433172 is answered with the ID Q1299.

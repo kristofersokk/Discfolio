@@ -284,6 +284,91 @@ test('two loads at the same time each store their own pages', async (t) => {
     assert.deepEqual(titles(await open()), ['New', 'Newer', 'Third']);
 });
 
+for (const [change, changed] of [
+    [
+        'loses an Album',
+        [
+            { id: id(2), title: 'Second' },
+            { id: id(3), title: 'Third' },
+            { id: id(4), title: 'Fourth' },
+        ],
+    ],
+    [
+        'gets an Album',
+        [
+            { id: id(5), title: 'New' },
+            { id: id(1), title: 'First' },
+            { id: id(2), title: 'Second' },
+            { id: id(3), title: 'Third' },
+            { id: id(4), title: 'Fourth' },
+        ],
+    ],
+    // As many as before, and the second page repeats an Album.
+    [
+        'loses one Album and gets another',
+        [
+            { id: id(5), title: 'New' },
+            { id: id(1), title: 'First' },
+            { id: id(2), title: 'Second' },
+            { id: id(4), title: 'Fourth' },
+        ],
+    ],
+] as [string, Group[]][])
+    test(`a discography that ${change} between two pages is not stored`, async (t) => {
+        const { catalog } = await withCatalog(t);
+        const before: Group[] = [
+            { id: id(1), title: 'First' },
+            { id: id(2), title: 'Second' },
+            { id: id(3), title: 'Third' },
+            { id: id(4), title: 'Fourth' },
+        ];
+        /** A load whose discography changes after its first page. */
+        const loadWhileChanging = async (load: unknown) => {
+            catalog.groups = before;
+            const first = await json(await requestPage(0, load));
+            assert.equal(first.changed, false);
+            catalog.groups = changed;
+            return (await loadPages(load, 2)).at(-1);
+        };
+        // The page shows what it got and learns that it is not complete.
+        const last = await loadWhileChanging((await open()).load);
+        assert.equal(last?.nextOffset, null);
+        assert.equal(last.changed, true);
+        const again = await open();
+        assert.equal(again.discography, undefined);
+
+        catalog.groups = before;
+        const pages = await loadPages(again.load);
+        assert.ok(pages.every((page) => page.changed === false));
+        const titlesBefore = ['First', 'Second', 'Third', 'Fourth'];
+        assert.deepEqual(titles(await open()), titlesBefore);
+        // An update that meets a change keeps the stored one.
+        await loadWhileChanging((await open(true)).load);
+        assert.deepEqual(titles(await open()), titlesBefore);
+    });
+
+test('a load that began earlier and ends later does not replace a newer discography', async (t) => {
+    const { catalog } = await withCatalog(t);
+    const earlier = await open();
+    await json(await requestPage(0, earlier.load));
+    const before = catalog.groups;
+    const later = await open();
+    catalog.groups = [
+        { id: id(4), title: 'New' },
+        { id: id(5), title: 'Newer' },
+        { id: id(3), title: 'Third' },
+    ];
+    await loadPages(later.load);
+    catalog.groups = before;
+    // Its visit still gets its pages.
+    const [last] = await loadPages(earlier.load, 2);
+    assert.equal(last?.nextOffset, null);
+    assert.deepEqual(titles(await open()), ['New', 'Newer', 'Third']);
+    // One that begins after it replaces it as usual.
+    await loadPages((await open(true)).load);
+    assert.deepEqual(titles(await open()), ['First', 'Second', 'Third']);
+});
+
 test('a load that is unknown or of another Artist is refused before MusicBrainz is asked', async (t) => {
     const { catalog } = await withCatalog(t);
     const { load } = await open();

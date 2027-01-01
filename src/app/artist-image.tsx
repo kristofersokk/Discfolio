@@ -90,6 +90,7 @@ export function ArtistImage({
     const key = `${source}\u0000portrait`;
     const [attempt, setAttempt] = useState(0);
     const frame = useRef<HTMLDivElement>(null);
+    const [tookFocus, setTookFocus] = useState(false);
     // Remember which Artist the image belongs to, so a previous Artist's image
     // is never shown while the next one loads.
     const [loaded, setLoaded] = useState<{
@@ -109,6 +110,12 @@ export function ArtistImage({
                 if (controller.signal.aborted) {
                     if (image) URL.revokeObjectURL(image.url);
                     return;
+                }
+                // Another look than that of Retry removes a Retry too.
+                const area = frame.current;
+                if (area?.contains(document.activeElement)) {
+                    area.focus({ preventScroll: true });
+                    setTookFocus(true);
                 }
                 if (!image) {
                     setLoaded({ key, state: { status: 'missing' } });
@@ -144,7 +151,7 @@ export function ArtistImage({
             className='artist-image'
             {...retryAreaProps(
                 `${name} Artist image`,
-                state.status === 'failed' || attempt > 0,
+                state.status === 'failed' || attempt > 0 || tookFocus,
             )}
         >
             {state.status === 'ready' ? (

@@ -12,6 +12,7 @@
 - [06](./issues/06-remember-that-an-artist-has-no-image.md): that there is no image is stored, and looked for again only on an update or refresh; an unreadable answer is a failure, never "no image"
 - [08](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md): Album card Skeletons stand 16px below the filter and sort, as the Albums do
 - [04](./issues/04-show-an-artist-description.md): English Wikipedia introduction found through Wikidata, stored with the Artist; its Skeleton stands for at most 3 seconds, and a failure says nothing
+- Review of the epic: six findings were fixed, and the Answers of [02](./issues/02-store-the-artist-and-discography.md), [04](./issues/04-show-an-artist-description.md) and [06](./issues/06-remember-that-an-artist-has-no-image.md) describe them. A discography that changed during its load or is older than the stored one is not stored; an unreadable or oversized answer is never "no image" or "no description"; visits share a description lookup; a found image keeps the focus. That an update starts from the first page at every visit stays, as the spec allows it
 
 ## Issue order
 

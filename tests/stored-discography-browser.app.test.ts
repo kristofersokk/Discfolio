@@ -89,6 +89,17 @@ async function routeArtist(
     return { requests, held, settings };
 }
 
+/** The same pages, of which the last says that Albums came or went meanwhile. */
+const changedPages = (offset: number): Answer => ({
+    json: {
+        albums: offset === 0 ? albums(2, 41) : [album(42)],
+        ineligibleIds: [],
+        nextOffset: offset === 0 ? 40 : null,
+        total: 41,
+        changed: offset > 0,
+    },
+});
+
 /** Two pages: the Albums up to 41 without 1, and then the new 42. */
 const updatedPages = (offset: number): Answer => ({
     json: {
@@ -300,6 +311,74 @@ test(
                     await card(page, 42).waitFor();
                     // It leaves with an animation.
                     await card(page, 1).waitFor({ state: 'detached' });
+                },
+            );
+
+            await t.test(
+                'an update that met a change at MusicBrainz shows nothing',
+                async () => {
+                    const { requests } = await routeArtist(page, {
+                        artist: (again) => ({
+                            json: again
+                                ? { ...artist, load: 'one' }
+                                : stored(0),
+                        }),
+                        albums: changedPages,
+                    });
+                    await page.goto(url);
+                    await card(page, 40).waitFor();
+                    await readUntil(
+                        async () => requests.length,
+                        (count) => count === 4,
+                    );
+                    await nextFrames(page);
+                    await page.getByText('Discography complete.').waitFor();
+                    assert.equal(await card(page, 41).count(), 0);
+                    await card(page, 1).waitFor({ state: 'attached' });
+                    assert.equal(requests.length, 4);
+                },
+            );
+
+            await t.test(
+                'a first load that met a change is updated once, and not without end',
+                async () => {
+                    const { requests, held, settings } = await routeArtist(
+                        page,
+                        {
+                            artist: (again) => ({
+                                json: {
+                                    ...artist,
+                                    load: again ? 'again' : 'first',
+                                },
+                            }),
+                            albums: (offset, load) => {
+                                settings.hold = load === 'first' && offset > 0;
+                                return changedPages(offset);
+                            },
+                        },
+                    );
+                    await page.goto(url);
+                    // What the load found is shown while the update runs.
+                    await held.held();
+                    await card(page, 42).waitFor();
+                    await page.getByText('Discography complete.').waitFor();
+                    settings.hold = false;
+                    held.releaseAll();
+                    await readUntil(
+                        async () => requests.length,
+                        (count) => count >= 6,
+                    );
+                    await nextFrames(page);
+                    await card(page, 42).waitFor();
+                    await page.getByText('Discography complete.').waitFor();
+                    assert.deepEqual(requests, [
+                        'artist',
+                        'albums?offset=0&load=first',
+                        'albums?offset=40&load=first',
+                        'artist?refresh=1',
+                        'albums?offset=0&load=again',
+                        'albums?offset=40&load=again',
+                    ]);
                 },
             );
 

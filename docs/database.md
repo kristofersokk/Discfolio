@@ -130,17 +130,21 @@ discography from the last load that finished: the Albums, the IDs of those hidde
 because they are not eligible or of another type, whether MusicBrainz sent an
 Album that could not be read, and when the load was completed. The server
 collects a load's pages in memory and writes the row once, with the last page,
-so an unfinished load leaves the row as it was. The row is not tied to saved
-Albums and does not expire. The eligibility saved for a saved Album is newer and
-wins over it.
+so an unfinished load leaves the row as it was. So does one during which
+MusicBrainz got or lost an Album, and one that began before the load that is
+stored. The row is not tied to saved Albums and does not expire. The eligibility
+saved for a saved Album is newer and wins over it.
 A `cached_artist_images` row holds an Artist's image with its credit, and an
 `artists_without_image` row says that the Artist's sources have no image that
-may be shown. A failure of a source stores neither. An update or a refresh of the
-discography sets `due` on that row, so that the next request for the image looks
-again. The row stays as it is when a source fails then.
+may be shown. A failure of a source, such as an answer that cannot be read,
+stores neither. An update or a refresh of the discography sets `due` on that
+row, so that the next request for the image looks again. The row stays as it is
+when a source fails then.
 An `artist_descriptions` row holds an Artist's description as Wikipedia sent it,
 with the title and address of its article, or nothing but the Artist's ID when
-there is no description. It has a `due` of its own that works in the same way.
+there is no description. An introduction of more than 20,000 characters, likely a
+whole article without headings, counts as none. The row has a `due` of its own
+that works in the same way.
 
 ## Creating and applying migrations
 

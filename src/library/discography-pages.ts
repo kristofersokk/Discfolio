@@ -61,6 +61,24 @@ export function addDiscographyPage(
 }
 
 /**
+ * Whether the discography changed at MusicBrainz between the pages of a load.
+ * An Album that goes moves the next ones one place up, so that one of them may
+ * be on no page. An Album that comes puts another one on two pages.
+ */
+export function changedBetweenPages(
+    pages: Pick<DiscographyPage, 'albums' | 'ineligibleIds' | 'total'>[],
+): boolean {
+    const seen = new Set<string>();
+    return pages.some(({ albums, ineligibleIds, total }) => {
+        const ids = [...albums.map((album) => album.id), ...ineligibleIds];
+        const changed =
+            total !== pages[0]?.total || ids.some((id) => seen.has(id));
+        for (const id of ids) seen.add(id);
+        return changed;
+    });
+}
+
+/**
  * The contents of all pages of a new load. The Albums hidden before stay
  * hidden unless a page shows otherwise, because MusicBrainz not knowing a status
  * now does not make them eligible. The server and the page both use this, so

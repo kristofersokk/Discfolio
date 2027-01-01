@@ -25,6 +25,46 @@ const statement = (value: string) => ({
     mainsnak: { snaktype: 'value', datavalue: { type: 'string', value } },
 });
 
+/** A statement whose value is of another type than it says. */
+const unreadable = {
+    rank: 'normal',
+    mainsnak: { snaktype: 'value', datavalue: { type: 'string', value: 5 } },
+};
+const relation = (type: unknown, resource: unknown) => ({
+    type,
+    'target-type': 'url',
+    url: { resource },
+});
+const itemLink = relation('wikidata', 'https://www.wikidata.org/wiki/Q42');
+/** What MusicBrainz answers with these links. */
+const withLinks =
+    (...relations: unknown[]) =>
+    () =>
+        Response.json({ id: artistId, name: 'An Artist', relations });
+/** What Wikidata answers with these claims, and an English article. */
+const withClaims = (claims: Record<string, unknown[]>) => () =>
+    Response.json({
+        entities: {
+            Q42: {
+                id: 'Q42',
+                claims,
+                sitelinks: { enwiki: { title: 'An Artist (band)' } },
+            },
+        },
+    });
+/** A good answer that is far larger than a real one. */
+const tooLarge = (answer: Record<string, unknown>) => () =>
+    Response.json({ ...answer, padding: ' '.repeat(5 * 1024 * 1024) });
+const artistItem = (claims: Record<string, unknown[]>) => ({
+    entities: {
+        Q42: {
+            id: 'Q42',
+            claims: { P434: [statement(artistId)], ...claims },
+            sitelinks: { enwiki: { title: 'An Artist (band)' } },
+        },
+    },
+});
+
 /**
  * Answers MusicBrainz, Wikidata, Commons and Wikipedia for one Artist, with a fresh
  * database. Change the returned `services` to change the answers.
@@ -81,17 +121,7 @@ async function withServices(t: TestContext) {
                 id: artistId,
                 name: 'An Artist',
                 // Only sent when asked for.
-                relations: has('inc', 'url-rels')
-                    ? [
-                          {
-                              type: 'wikidata',
-                              'target-type': 'url',
-                              url: {
-                                  resource: 'https://www.wikidata.org/wiki/Q42',
-                              },
-                          },
-                      ]
-                    : undefined,
+                relations: has('inc', 'url-rels') ? [itemLink] : undefined,
             });
         if (url.hostname === 'www.wikidata.org')
             return Response.json({
@@ -222,8 +252,51 @@ for (const [host, failure, answer] of [
         'an item without claims',
         () => Response.json({ entities: { Q42: { id: 'Q42' } } }),
     ],
+    [
+        'musicbrainz.org',
+        'a link whose address cannot be read',
+        withLinks(relation('wikidata', 'no address')),
+    ],
+    [
+        'musicbrainz.org',
+        'a link without an address',
+        withLinks({ type: 'wikidata', 'target-type': 'url' }),
+    ],
+    [
+        'musicbrainz.org',
+        'a link whose kind cannot be read',
+        withLinks(relation(5, 'https://www.wikidata.org/wiki/Q42')),
+    ],
+    ['musicbrainz.org', 'a link that is no object', withLinks('wikidata')],
+    [
+        'www.wikidata.org',
+        'a MusicBrainz ID that cannot be read',
+        withClaims({ P434: [unreadable] }),
+    ],
+    [
+        'www.wikidata.org',
+        'an image that cannot be read',
+        withClaims({ P434: [statement(artistId)], P18: [unreadable] }),
+    ],
+    [
+        'www.wikidata.org',
+        'an answer that is too large',
+        tooLarge(artistItem({})),
+    ],
     ['commons.wikimedia.org', 'a page that is not JSON', broken],
     ['commons.wikimedia.org', 'another shape', () => Response.json({})],
+    [
+        'commons.wikimedia.org',
+        'no page',
+        () => Response.json({ query: { pages: [] } }),
+    ],
+    [
+        'commons.wikimedia.org',
+        'an answer that is too large',
+        tooLarge({
+            query: { pages: [{ title: 'File:Portrait.png', missing: true }] },
+        }),
+    ],
     ['upload.wikimedia.org', 'no image', broken],
 ] as const)
     test(`a failure of ${host} (${failure}) is not stored as a missing image`, async (t) => {
@@ -234,6 +307,87 @@ for (const [host, failure, answer] of [
         services.instead = {};
         assert.equal((await getArtistImage(artistId))?.credit, 'Photographer');
     });
+
+test('a link that came unreadable with the Artist is asked for again, not stored as a missing image', async (t) => {
+    const services = await withServices(t);
+    services.image = 'Portrait.png';
+    services.instead['musicbrainz.org'] = withLinks(
+        relation('wikidata', 'no address'),
+    );
+    assert.equal((await openArtist(artistId)).name, 'An Artist');
+    services.instead = {};
+    assert.equal((await getArtistImage(artistId))?.credit, 'Photographer');
+});
+
+test('an unreadable link of a kind that is not used changes nothing', async (t) => {
+    const services = await withServices(t);
+    services.instead['musicbrainz.org'] = withLinks(
+        relation('official homepage', 'no address'),
+        { type: 'discogs', 'target-type': 5 },
+        itemLink,
+    );
+    await openArtist(artistId);
+    assert.equal(await getArtistImage(artistId), null);
+    services.requests.length = 0;
+    assert.equal(await getArtistImage(artistId), null);
+    assert.deepEqual(services.requests, []);
+});
+
+test('what can be read still leads to the image and the description', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    services.instead['musicbrainz.org'] = withLinks(
+        'wikidata',
+        relation('image', 'no address'),
+        itemLink,
+    );
+    services.instead['www.wikidata.org'] = withClaims({
+        P434: [unreadable, statement(artistId)],
+        P18: [unreadable, statement('Portrait.png')],
+    });
+    assert.equal((await getArtistImage(artistId))?.credit, 'Photographer');
+    assert.deepEqual(await getArtistDescription(artistId), found);
+});
+
+test('a Wikidata item whose image is unknown, none or deprecated has no image', async (t) => {
+    const services = await withServices(t);
+    services.instead['www.wikidata.org'] = withClaims({
+        P434: [statement(artistId)],
+        P18: [
+            { rank: 'normal', mainsnak: { snaktype: 'somevalue' } },
+            { rank: 'preferred', mainsnak: { snaktype: 'novalue' } },
+            { ...statement('Old.png'), rank: 'deprecated' },
+            { ...unreadable, rank: 'deprecated' },
+        ],
+    });
+    assert.equal(await getArtistImage(artistId), null);
+    services.requests.length = 0;
+    assert.equal(await getArtistImage(artistId), null);
+    assert.deepEqual(services.requests, []);
+});
+
+test('an answer without an end is not read to it', async (t) => {
+    const services = await withServices(t);
+    let chunks = 0;
+    let stopped = false;
+    services.instead['www.wikidata.org'] = () =>
+        new Response(
+            new ReadableStream({
+                pull(controller) {
+                    chunks += 1;
+                    controller.enqueue(new Uint8Array(1024 * 1024).fill(32));
+                    // Ends here all the same, should nobody stop it.
+                    if (chunks === 32) controller.close();
+                },
+                cancel() {
+                    stopped = true;
+                },
+            }),
+        );
+    await assert.rejects(getArtistDescription(artistId));
+    assert.ok(stopped);
+    assert.ok(chunks < 10, `${chunks} MB were read`);
+});
 
 test('a failure keeps the stored missing image, and the next visit looks again', async (t) => {
     const services = await withServices(t);
@@ -339,6 +493,15 @@ for (const [reason, change] of [
             services.page = { ...services.page, extract: '', redirect: true };
         },
     ],
+    [
+        'an introduction as long as a whole article',
+        (services) => {
+            services.page = {
+                ...services.page,
+                extract: 'A sentence. '.repeat(2000),
+            };
+        },
+    ],
 ] as [string, (services: Awaited<ReturnType<typeof withServices>>) => void][])
     test(`${reason}: that there is no description is stored`, async (t) => {
         const services = await withServices(t);
@@ -395,7 +558,40 @@ for (const [host, failure, answer] of [
                 },
             }),
     ],
+    [
+        'musicbrainz.org',
+        'a link whose address cannot be read',
+        withLinks(relation('wikidata', 'no address')),
+    ],
+    [
+        'musicbrainz.org',
+        'a link without an address',
+        withLinks({ type: 'wikidata', 'target-type': 'url' }),
+    ],
+    [
+        'musicbrainz.org',
+        'a link whose kind cannot be read',
+        withLinks(relation(5, 'https://www.wikidata.org/wiki/Q42')),
+    ],
+    ['musicbrainz.org', 'a link that is no object', withLinks('wikidata')],
+    [
+        'www.wikidata.org',
+        'a MusicBrainz ID that cannot be read',
+        withClaims({ P434: [unreadable] }),
+    ],
+    [
+        'www.wikidata.org',
+        'an answer that is too large',
+        tooLarge(artistItem({})),
+    ],
     ['en.wikipedia.org', 'an error', () => new Response(null, { status: 503 })],
+    [
+        'en.wikipedia.org',
+        'an answer that is too large',
+        tooLarge({
+            query: { pages: [{ title: 'An Artist (band)', missing: true }] },
+        }),
+    ],
     ['en.wikipedia.org', 'a page that is not JSON', broken],
     ['en.wikipedia.org', 'another shape', () => Response.json({})],
     [
@@ -464,15 +660,59 @@ test('the image and the description need no request to MusicBrainz of their own'
 
 test('lookups at the same time ask for the links of an Artist once', async (t) => {
     const services = await withServices(t);
-    const [links, others] = await Promise.all([
+    const [found, others] = await Promise.all([
         artistLinks(artistId),
         artistLinks(artistId),
     ]);
-    assert.deepEqual(links, [
-        { type: 'wikidata', resource: 'https://www.wikidata.org/wiki/Q42' },
-    ]);
-    assert.deepEqual(others, links);
+    assert.deepEqual(found, {
+        links: [
+            { type: 'wikidata', resource: 'https://www.wikidata.org/wiki/Q42' },
+        ],
+        incomplete: false,
+    });
+    assert.deepEqual(others, found);
     assert.deepEqual(services.requests, ['musicbrainz.org']);
+});
+
+test('lookups of a description at the same time ask each service once', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    const stopped = new AbortController();
+    const visit = (signal: AbortSignal) =>
+        getDescriptionRoute(new Request('http://localhost/', { signal }), {
+            params: Promise.resolve({ id: artistId }),
+        });
+    const visits = [
+        visit(stopped.signal),
+        visit(new AbortController().signal),
+    ] as const;
+    // The first visitor leaves, which takes nothing from the other.
+    stopped.abort();
+    const [, other] = await Promise.all(visits);
+    assert.deepEqual(await other.json(), { description: found });
+    assert.deepEqual(services.requests, [
+        'musicbrainz.org',
+        'www.wikidata.org',
+        'en.wikipedia.org',
+    ]);
+    // A later one is a lookup of its own.
+    await known(true);
+    services.requests.length = 0;
+    await getArtistDescription(artistId);
+    assert.ok(services.requests.includes('en.wikipedia.org'));
+});
+
+test('lookups at the same time that fail leave the next one free to try', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    services.instead['en.wikipedia.org'] = broken;
+    for (const { status } of await Promise.allSettled([
+        getArtistDescription(artistId),
+        getArtistDescription(artistId),
+    ]))
+        assert.equal(status, 'rejected');
+    services.instead = {};
+    assert.deepEqual(await getArtistDescription(artistId), found);
 });
 
 test('unreadable links do not stop the Artist from being shown', async (t) => {
