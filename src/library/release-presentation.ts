@@ -1,4 +1,4 @@
-import { NO_PACKAGING } from './release-details.ts';
+import { isDigitalFormat, NO_PACKAGING } from './release-details.ts';
 import { formatLabels, type CatalogRelease } from './schemas.ts';
 
 /** Known LP and other vinyl record counts, such as 1LP, 1 other vinyl record. */
@@ -35,11 +35,26 @@ export function releaseClassificationNames(release: CatalogRelease): string[] {
     return [...new Set(release.classifications.map(({ name }) => name))];
 }
 
-/** Per-disc formats, such as 2× 12" Vinyl or CD + DVD; null while discs are unknown. */
-export function releaseDiscFormats(
-    discs: CatalogRelease['discs'],
-): string | null {
+/**
+ * How many Discs a Release has: null while unknown, and 'digital' for one whose
+ * Discs are all digital, which has no disc count.
+ */
+export function releaseDiscCount({
+    discs,
+}: Pick<CatalogRelease, 'discs'>): number | 'digital' | null {
     if (!discs || discs.length === 0) return null;
+    return discs.every(({ format }) => isDigitalFormat(format))
+        ? 'digital'
+        : discs.length;
+}
+
+/**
+ * Per-disc formats, such as 2× 12" Vinyl or CD + DVD; null while discs are
+ * unknown. A digital Release names its format without a count.
+ */
+function releaseDiscFormats(discs: CatalogRelease['discs']): string | null {
+    if (!discs || discs.length === 0) return null;
+    const counted = releaseDiscCount({ discs }) !== 'digital';
     const formats = new Map<string, number>();
     for (const { format } of discs) {
         const label = format ?? 'Unknown format';
@@ -47,7 +62,7 @@ export function releaseDiscFormats(
     }
     return [...formats]
         .map(([format, count]) =>
-            count === 1 ? format : `${count}× ${format}`,
+            count === 1 || !counted ? format : `${count}× ${format}`,
         )
         .join(' + ');
 }
@@ -65,15 +80,16 @@ export type ReleaseDetailChip = {
 
 /**
  * A Release card's details as chips: its disc count, formats, vinyl counts,
- * total tracks, Packaging and classifications. Unknown ones are named, and a
- * Release without Packaging, such as a digital one, has no chip for it. The
+ * total tracks, Packaging and classifications. Unknown ones are named. A
+ * digital Release has no chip for a disc count, and one without Packaging none
+ * for that. The
  * per-disc formats stand for the released formats while every disc's format
  * is known.
  */
 export function releaseDetailChips(
     release: CatalogRelease,
 ): ReleaseDetailChip[] {
-    const count = release.discs?.length ?? 0;
+    const count = releaseDiscCount(release);
     const formats = releaseFormatLabels(release);
     // Per-disc formats with a gap give way to the released formats, so no
     // known format is hidden behind "Unknown format".
@@ -94,11 +110,15 @@ export function releaseDetailChips(
     ): ReleaseDetailChip =>
         label ? known(kind, label) : { kind, label: unknown, known: false };
     return [
-        detail(
-            'discs',
-            count > 0 ? countLabel(count, 'disc') : null,
-            'Discs unknown',
-        ),
+        ...(count === 'digital'
+            ? []
+            : [
+                  detail(
+                      'discs',
+                      count === null ? null : countLabel(count, 'disc'),
+                      'Discs unknown',
+                  ),
+              ]),
         // Formats Discfolio does not collect, such as SACD, show per disc
         // beside the unknown released formats.
         ...(discFormats ? [known('format', discFormats)] : []),

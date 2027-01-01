@@ -1011,6 +1011,8 @@ h2 {
     display: grid;
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    /* As far from their heading as the format tabs of the Releases. */
+    margin-top: 1rem;
 }
 .edition-cards .edition-editor {
     background: linear-gradient(

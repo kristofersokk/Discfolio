@@ -41,6 +41,8 @@ export type PreviewRelease = {
     status: string | null;
     date: string | null;
     country: string | null;
+    /** Where else it came out on the same date. */
+    otherCountries?: string[];
     formats: string[];
     /**
      * Per disc, in the order of `formats`: its title and the MusicBrainz
@@ -430,6 +432,8 @@ export const previewReleases: PreviewRelease[] = [
         status: 'Official',
         date: '2016-04-15',
         country: 'GB',
+        // Made up, for a row with several countries: MusicBrainz has only GB.
+        otherCountries: ['DE', 'US'],
         formats: ['12" Vinyl'],
         tracklist: [{ title: null, recordings: noJacketRequiredRecordings }],
         identification: {
@@ -1040,7 +1044,7 @@ export function previewReleaseMedia(release: PreviewRelease) {
 /**
  * A preview Release's Packaging, disambiguation, barcode, labels, release
  * events and data quality as MusicBrainz lists them. A Release without
- * `identification` has them unknown, apart from its one release event.
+ * `identification` has them unknown, apart from its release events.
  */
 export function previewReleaseIdentification(release: PreviewRelease) {
     const details = release.identification;
@@ -1054,14 +1058,14 @@ export function previewReleaseIdentification(release: PreviewRelease) {
         })),
         'release-events':
             release.country || release.date
-                ? [
-                      {
+                ? [release.country, ...(release.otherCountries ?? [])].map(
+                      (country) => ({
                           ...(release.date ? { date: release.date } : {}),
-                          area: release.country
-                              ? { 'iso-3166-1-codes': [release.country] }
+                          area: country
+                              ? { 'iso-3166-1-codes': [country] }
                               : null,
-                      },
-                  ]
+                      }),
+                  )
                 : [],
         ...(details ? { quality: details.quality } : {}),
     };

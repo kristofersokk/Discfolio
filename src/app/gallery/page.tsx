@@ -227,6 +227,14 @@ export default function GalleryPage() {
                         <Button variant='outline'>long</Button>
                     </Tooltip>
                 </Group>
+                <Group scope='tooltip' title='Also on a press or tap' row>
+                    <Tooltip
+                        opensOnPress
+                        content='Tooltip until a tap elsewhere'
+                    >
+                        <Button variant='outline'>press</Button>
+                    </Tooltip>
+                </Group>
             </Component>
 
             <Component title='Artist credits'>

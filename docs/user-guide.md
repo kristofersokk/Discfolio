@@ -127,7 +127,10 @@ appear only when the source identifies LP media; other known vinyl counts are
 distinguished, and incomplete medium data does not produce a count. Each Release card also shows its number of discs,
 the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
 count; its metadata table lists each disc's position, format, title and track
-count. Cards also show the Release's Packaging, such as Gatefold Cover, and
+count. A digital Release shows no number of discs. A Release that came out in
+several countries shows the first and how many others, such as United Kingdom
++2: point at the number, move the keyboard focus to it or tap it to see them all.
+Cards also show the Release's Packaging, such as Gatefold Cover, and
 its disambiguation, such as marigold yellow vinyl. The metadata table lists the
 barcode, labels with catalog numbers, every release country and date, the
 status and MusicBrainz's data quality, each with its origin. Details

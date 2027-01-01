@@ -616,7 +616,7 @@ test(
                 .locator('.release-row')
                 .filter({ hasText: 'Newest' });
             // Alone in its Edition, the date shows only its year.
-            await newestCard.getByText('Official · Europe · 2021').waitFor();
+            await newestCard.getByText('Official · Europe +1 · 2021').waitFor();
             assert.equal(
                 await newestCard.locator('time').getAttribute('datetime'),
                 '2021-06-02',

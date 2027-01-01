@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A digital Release with one or several Discs shows no disc count and names its format once, in the Releases list and in the Library dialog's exact Releases.
 - [ ] CD, vinyl and mixed Releases, such as CD with a digital Disc, show what they did before. A Release without known Discs still says so.

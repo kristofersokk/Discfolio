@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import { Button } from '@/components/atoms/button';
+import { Tooltip } from '@/components/atoms/tooltip';
 import {
     releaseDetailChips,
     type ReleaseDetailChip,
 } from '@/library/release-presentation';
 import type { CatalogRelease } from '@/library/schemas';
-import { releaseRegionName } from '@/library/release-region';
+import { releaseCountryNames } from '@/library/release-region';
 
 /** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title, shown with a capital first letter. */
 export function ReleaseDisambiguation({
@@ -22,7 +24,36 @@ export function ReleaseDisambiguation({
     );
 }
 
-/** A Release's status, country and date as one muted line; "Catalog release" when it has none. */
+/**
+ * A Release's countries: the first, and for more than one the number of others,
+ * such as "United Kingdom +2", with a bubble that names them all on hover,
+ * keyboard focus and tap. Assistive technology reads the others' names instead
+ * of their number.
+ */
+function ReleaseCountries({ names }: { names: string[] }) {
+    const [first, ...others] = names;
+    if (!others.length) return first;
+    return (
+        <>
+            {first}{' '}
+            <Tooltip content={names.join(', ')} wraps opensOnPress>
+                <Button
+                    type='button'
+                    variant='link'
+                    size='inherit'
+                    data-slot='release-countries'
+                    aria-label={`and ${others.join(', ')}`}
+                    // The target is larger than the text, without moving it.
+                    className='relative border-0 leading-[inherit] font-normal whitespace-nowrap text-inherit decoration-dotted not-data-disabled:hover:underline before:absolute before:-inset-x-2 before:-inset-y-1'
+                >
+                    +{others.length}
+                </Button>
+            </Tooltip>
+        </>
+    );
+}
+
+/** A Release's status, countries and date as one muted line; "Catalog release" when it has none. */
 export function ReleaseDetailsLine({
     release,
     date,
@@ -33,19 +64,21 @@ export function ReleaseDetailsLine({
     date?: string | undefined;
     id?: string | undefined;
 }) {
+    const countries = releaseCountryNames(release);
+    const hasCountry = countries.length > 0;
     return (
         <p className='muted' id={id}>
             {release.status}
-            {release.status && (release.country || release.date) && ' · '}
-            {release.country && releaseRegionName(release.country)}
-            {release.country && release.date && ' · '}
+            {release.status && (hasCountry || release.date) && ' · '}
+            {hasCountry && <ReleaseCountries names={countries} />}
+            {hasCountry && release.date && ' · '}
             {release.date && (
                 <time dateTime={release.date} title={release.date}>
                     {date ?? release.date}
                 </time>
             )}
             {!release.status &&
-                !release.country &&
+                !hasCountry &&
                 !release.date &&
                 'Catalog release'}
         </p>
