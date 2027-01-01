@@ -27,7 +27,11 @@ import { refuseInQueuedWrite } from './write-queue.ts';
  * working directory, as an absolute path. Launcher scripts pin it with this.
  */
 export function getConfigDirectory(): string {
-    return resolve(process.env.DISCFOLIO_CONFIG_DIR ?? '.data');
+    // The directory is outside the build, wherever it is named: without the
+    // comment, Turbopack traces the whole project into the standalone output.
+    return resolve(
+        /*turbopackIgnore: true*/ process.env.DISCFOLIO_CONFIG_DIR ?? '.data',
+    );
 }
 
 export function getDatabasePath(

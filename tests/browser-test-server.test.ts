@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
     mkdtempSync,
     readFileSync,
@@ -7,6 +8,7 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:net';
 import { join, resolve, sep } from 'node:path';
 import { test } from 'node:test';
 import tailwindcss from '@tailwindcss/postcss';
@@ -91,6 +93,25 @@ test('browser test server refuses a test build that this run did not make', () =
     const result = startWith([], { DISCFOLIO_TEST_BUILD: '' });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /npm test/u);
+});
+
+// Otherwise the test's requests would go to the server that has the port.
+test('browser test server exits when its port is taken', async () => {
+    const other = createServer();
+    other.listen(0, '127.0.0.1');
+    await once(other, 'listening');
+    try {
+        const address = other.address();
+        assert.ok(address && typeof address !== 'string');
+        const result = startWith([], {
+            DISCFOLIO_TEST_BUILD: '1',
+            PORT: String(address.port),
+        });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /EADDRINUSE/u);
+    } finally {
+        other.close();
+    }
 });
 
 test('a dev server refuses to build over the shared test build', () => {

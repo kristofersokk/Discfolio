@@ -39,7 +39,7 @@ import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
 import { usePausableListAnimation } from '@/app/list-animation';
-import { request } from '@/app/request';
+import { ReadableError, readableMessage } from '@/app/readable-error';
 import { focusAfterRetry } from '@/app/retry-focus';
 import {
     SavedAlbumsError,
@@ -357,16 +357,15 @@ export function ArtistDiscography({
         }
 
         async function fetchArtist(refresh: boolean) {
-            const response = await request(
+            const response = await fetch(
                 `/api/artists/${id}${refresh ? '?refresh=1' : ''}`,
-                controller.signal,
-                catalogFailure,
+                { signal: controller.signal },
             );
             const parsed = openedArtistSchema.safeParse(
                 await readCatalogResponse(response),
             );
             if (!parsed.success)
-                throw new Error(
+                throw new ReadableError(
                     'The catalog returned an invalid artist. Please retry.',
                 );
             if (refresh && !controller.signal.aborted)
@@ -395,10 +394,9 @@ export function ArtistDiscography({
 
         /** The page at an offset, or null when the server lost the load. */
         async function fetchPage(offset: number, load: string | null) {
-            const response = await request(
+            const response = await fetch(
                 `/api/artists/${id}/albums?offset=${offset}${load === null ? '' : `&load=${encodeURIComponent(load)}`}`,
-                controller.signal,
-                catalogFailure,
+                { signal: controller.signal },
             );
             if (response.status === 409) return null;
             const parsed = pageSchema.safeParse(
@@ -409,7 +407,7 @@ export function ArtistDiscography({
                 (parsed.data.nextOffset !== null &&
                     parsed.data.nextOffset <= offset)
             )
-                throw new Error(
+                throw new ReadableError(
                     'The catalog returned an invalid discography page. Please retry.',
                 );
             return parsed.data;
@@ -544,18 +542,17 @@ export function ArtistDiscography({
                 try {
                     const parsed = eligibilitySchema.safeParse(
                         await readLibraryResponse(
-                            await request(
-                                `/api/artists/${id}/eligibility`,
-                                AbortSignal.any([
+                            await fetch(`/api/artists/${id}/eligibility`, {
+                                signal: AbortSignal.any([
                                     controller.signal,
                                     AbortSignal.timeout(3000),
                                 ]),
-                                eligibilityFailure,
-                            ),
+                            }),
                             'Saved album eligibility',
                         ),
                     );
-                    if (!parsed.success) throw new Error(eligibilityFailure);
+                    if (!parsed.success)
+                        throw new ReadableError(eligibilityFailure);
                     const evidence = parsed.data;
                     if (controller.signal.aborted) return;
                     const unobserved = (albumId: string) =>
@@ -578,9 +575,7 @@ export function ArtistDiscography({
                     setEligibilityPending(false);
                     setEligibilityChecking(false);
                     setEligibilityError(
-                        caught instanceof Error
-                            ? caught.message
-                            : eligibilityFailure,
+                        readableMessage(caught, eligibilityFailure),
                     );
                 }
             })();
@@ -625,7 +620,7 @@ export function ArtistDiscography({
                     if (controller.signal.aborted) return;
                     if (!page) {
                         if (lostLoad)
-                            throw new Error(
+                            throw new ReadableError(
                                 'Discography could not be loaded. Please retry.',
                             );
                         lostLoad = true;
@@ -667,11 +662,7 @@ export function ArtistDiscography({
                 if (Date.now() >= current.staleAt) await updateInBackground();
             } catch (caught) {
                 if (controller.signal.aborted) return;
-                setError(
-                    caught instanceof Error
-                        ? caught.message
-                        : 'Discography could not be loaded. Please retry.',
-                );
+                setError(readableMessage(caught, catalogFailure));
                 if (refreshToReport.current)
                     notify('Discography refresh failed.', 'error');
             }

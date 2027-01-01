@@ -47,7 +47,10 @@ wishes now, and the dialog no longer sends these Releases as chosen.
   over only the entries that this change was about, so what another tab did is still
   noticed.
 - **A Copy that is gone already** does not stop a removal. One that is in another Edition
-  by now does, because the removal would leave it and still say that it was removed.
+  or Album by now does, because the removal would leave it and still say that it was
+  removed. The review of the epic added the Album: "Move here" on the Album that lists
+  a Release now takes its Copy there. Seen failing first in `outdated-selections`, for
+  the Album and for an Edition: the removal answered 200.
 - **Only added and removed entries** count, as the ticket says. Other Formats of a wish do
   not make a draft outdated.
 - **A save whose answer was lost** is refused when it is tried again, as the draft's own

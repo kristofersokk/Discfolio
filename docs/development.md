@@ -285,6 +285,12 @@ minutes). See [Check levels](conventions/implementer.md#check-levels).
 `npm run check:wait` waits for a check or test run of the same worktree that goes
 on in the background, and prints its result.
 
+`npm run test:standalone` copies the standalone output of `npm run build` out of
+the repository, lays it out as the Dockerfile does, with `public` and
+`.next/static`, and starts it there, so that nothing the output lacks is found in
+the repository. It fails when the output holds `docs/` or `tests/` or a link that
+leads out of it, and when a static file that the start page names is not served.
+
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.
 
@@ -330,10 +336,11 @@ installs them.
 Linux. It needs WSL with a default distribution that has Bash; the login shell
 does not matter. An app test gets the test build and Chromium.
 
-`npm run test:linux -- --changed` runs the browser tests (`*-browser.app.test.ts`)
-that are new or differ from the merge base with `main`, committed or not. When
-there are none, it says so and succeeds. On `main` itself only uncommitted
-changes count, so run it before the epic is merged.
+`npm run test:linux -- --changed` runs the [app tests](conventions/code.md#testing)
+(`*.app.test.ts`), and so every browser test, that are new or differ from the
+merge base with `main`, committed or not. When there are none, it says so and
+succeeds. On `main` itself only uncommitted changes count, so run it before the
+epic is merged.
 
 - It copies the tracked and new files of the worktree, never a `.env` file, into
   a new folder in `/tmp`, with the line endings and file modes that a checkout on

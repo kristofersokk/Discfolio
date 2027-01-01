@@ -225,10 +225,15 @@ function retryDelay(response: Response, attempt: number): number {
     return delay;
 }
 
+/**
+ * Once the signal aborts, the request is not sent, or not tried again after a
+ * busy answer. An answer that still comes is returned.
+ */
 async function request(
     path: string,
     parameters: URLSearchParams,
     budget?: number,
+    signal?: AbortSignal,
 ): Promise<unknown> {
     const deadline = budget === undefined ? Infinity : Date.now() + budget;
     const timeoutError = () =>
@@ -249,6 +254,8 @@ async function request(
             }
             await sleep(wait);
             if (Date.now() >= deadline) throw timeoutError();
+            if (signal?.aborted)
+                throw new CatalogError('The request was cancelled.', 499);
             queue.nextRequestAt = Date.now() + REQUEST_INTERVAL;
             let response: Response;
             try {
@@ -353,11 +360,12 @@ async function requestValidated<S extends z.ZodType>(
     parameters: URLSearchParams,
     definition: MusicBrainzRequest<S>,
     budget?: number,
+    signal?: AbortSignal,
 ): Promise<z.output<S>> {
     if (definition.inc !== undefined) parameters.set('inc', definition.inc);
     const parsed = parseMusicBrainzResponse(
         definition.schema,
-        await request(path, parameters, budget),
+        await request(path, parameters, budget, signal),
         definition.label,
     );
     if (!parsed.success) throw new CatalogError(definition.invalid, 502);
@@ -879,7 +887,10 @@ const artistSearch = {
         'MusicBrainz returned an invalid artist search response. Please retry.',
 } satisfies MusicBrainzRequest<z.ZodType>;
 
-export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
+export async function searchArtists(
+    input: unknown,
+    signal?: AbortSignal,
+): Promise<ArtistSearchPage> {
     const parsed = artistSearchSchema.safeParse(input);
     if (!parsed.success)
         throw new CatalogError(
@@ -896,6 +907,8 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
             offset: String(offset),
         }),
         artistSearch,
+        undefined,
+        signal,
     );
     const received = receivedCount(data.artists);
     // A page that lost all its items is an error instead of an empty page.
@@ -1272,7 +1285,10 @@ const albumSearch = {
     invalid: 'MusicBrainz returned an invalid search response. Please retry.',
 } satisfies MusicBrainzRequest<z.ZodType>;
 
-export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
+export async function searchAlbums(
+    input: unknown,
+    signal?: AbortSignal,
+): Promise<AlbumSearchPage> {
     const parsed = albumSearchSchema.safeParse(input);
     if (!parsed.success) {
         throw new CatalogError(
@@ -1295,6 +1311,8 @@ export async function searchAlbums(input: unknown): Promise<AlbumSearchPage> {
             offset: String(search.offset),
         }),
         albumSearch,
+        undefined,
+        signal,
     );
     const groups = data['release-groups'];
     const received = receivedCount(groups);

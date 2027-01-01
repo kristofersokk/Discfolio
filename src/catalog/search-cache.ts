@@ -162,7 +162,11 @@ async function searchWithCache<T extends SearchPage>(
     }
 }
 
-export async function searchArtistPage(input: unknown, refresh = false) {
+export async function searchArtistPage(
+    input: unknown,
+    refresh = false,
+    signal?: AbortSignal,
+) {
     const parsed = artistSearchSchema.safeParse(input);
     if (!parsed.success)
         throw new CatalogError(
@@ -171,11 +175,15 @@ export async function searchArtistPage(input: unknown, refresh = false) {
         );
 
     return searchWithCache('artist', parsed.data, refresh, () =>
-        searchArtists(parsed.data),
+        searchArtists(parsed.data, signal),
     );
 }
 
-export async function searchAlbumPage(input: unknown, refresh = false) {
+export async function searchAlbumPage(
+    input: unknown,
+    refresh = false,
+    signal?: AbortSignal,
+) {
     const parsed = albumSearchSchema.safeParse(input);
     if (!parsed.success)
         throw new CatalogError(
@@ -184,6 +192,6 @@ export async function searchAlbumPage(input: unknown, refresh = false) {
         );
 
     return searchWithCache('album', parsed.data, refresh, () =>
-        searchAlbums(parsed.data),
+        searchAlbums(parsed.data, signal),
     );
 }

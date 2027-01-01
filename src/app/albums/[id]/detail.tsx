@@ -13,6 +13,7 @@ import {
 } from '@/library/schemas';
 import { albumHref } from '@/app/detail-navigation';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { readableMessage } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { imageCache } from '@/lib/image-cache';
 import { Skeleton } from '@/components/atoms/skeleton';
@@ -138,10 +139,10 @@ export function AlbumDetail({
                 }
             } catch (caught) {
                 if (!controller.signal.aborted) {
-                    const message =
-                        caught instanceof Error
-                            ? caught.message
-                            : 'The album could not be loaded. Please retry.';
+                    const message = readableMessage(
+                        caught,
+                        'The album could not be loaded. Please retry.',
+                    );
                     setError(message);
                     notify('Could not load album.', 'error');
                 }
@@ -248,7 +249,12 @@ export function AlbumDetail({
                 setCatalogRevision((value) => value + 1);
                 artworkChanged();
             }
-            const message = `${cursor ? 'Catalog refresh is incomplete. Progress was saved; please retry. ' : ''}${caught instanceof Error ? caught.message : 'Catalog refresh failed. Please retry.'}`;
+            const message = cursor
+                ? `Catalog refresh is incomplete. Progress was saved; please retry. ${readableMessage(caught, '')}`.trim()
+                : readableMessage(
+                      caught,
+                      'Catalog refresh failed. Please retry.',
+                  );
             setRefreshError(message);
             notify(
                 cursor

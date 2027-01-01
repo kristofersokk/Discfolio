@@ -14,6 +14,7 @@ export async function GET(request: Request): Promise<Response> {
                     offset: parameters.get('offset') ?? '0',
                 },
                 parameters.get('refresh') === '1',
+                request.signal,
             ),
             { headers: { 'Cache-Control': 'no-store' } },
         );

@@ -18,6 +18,7 @@ import { ArtistCredits } from '@/components/molecules/artist-credits';
 import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
+import { ReadableError, readableMessage } from '@/app/readable-error';
 import { focusAfterRetry } from '@/app/retry-focus';
 import {
     SavedAlbumsError,
@@ -145,10 +146,10 @@ function useCatalogSearch<T extends { id: string }>(
                     return;
                 setResults((previous) => ({
                     ...previous,
-                    error:
-                        error instanceof Error
-                            ? error.message
-                            : 'The catalog request failed. Please retry.',
+                    error: readableMessage(
+                        error,
+                        'The catalog request failed. Please retry.',
+                    ),
                     status: 'error',
                 }));
             }
@@ -182,7 +183,7 @@ function isRunning<T>(results: SearchResults<T>, action: SearchAction) {
 const skeletonCardCount = 3;
 
 function validationError(message: string | undefined) {
-    return new Error(message ?? 'Invalid search input.');
+    return new ReadableError(message ?? 'Invalid search input.');
 }
 
 async function requestArtistPage(

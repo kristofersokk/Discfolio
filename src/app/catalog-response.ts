@@ -1,5 +1,6 @@
 import type { Album, AlbumSearchPage } from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
+import { ReadableError } from '@/app/readable-error';
 import { isRecord } from '@/lib/records';
 import { z } from 'zod';
 import {
@@ -30,7 +31,7 @@ const artistPageSchema = z.object({
 export function readArtistPage(value: unknown) {
     const result = artistPageSchema.safeParse(value);
     if (!result.success)
-        throw new Error(
+        throw new ReadableError(
             'The catalog returned invalid artist results. Please retry.',
         );
     return result.data;
@@ -63,12 +64,12 @@ export async function readCatalogResponse(
     try {
         data = await response.json();
     } catch {
-        throw new Error(
+        throw new ReadableError(
             'The catalog returned an invalid response. Please retry.',
         );
     }
     if (!response.ok) {
-        throw new Error(
+        throw new ReadableError(
             isRecord(data) && typeof data.error === 'string'
                 ? data.error
                 : 'The catalog request failed. Please retry.',
@@ -80,7 +81,9 @@ export async function readCatalogResponse(
 export function readAlbum(value: unknown) {
     const result = albumMetadataSchema.safeParse(value);
     if (!result.success)
-        throw new Error('The catalog returned an invalid album. Please retry.');
+        throw new ReadableError(
+            'The catalog returned an invalid album. Please retry.',
+        );
     return result.data;
 }
 
@@ -99,7 +102,7 @@ export function readAlbumPage(
             (typeof value.cachedAt !== 'string' ||
                 !z.string().datetime().safeParse(value.cachedAt).success))
     ) {
-        throw new Error(
+        throw new ReadableError(
             'The catalog returned invalid search results. Please retry.',
         );
     }

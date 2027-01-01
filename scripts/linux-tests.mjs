@@ -1,8 +1,9 @@
 // Usage: npm run test:linux -- <test files>
 //        npm run test:linux -- --changed
 // Runs test files of this worktree on Linux, in WSL, with the files as they are
-// now, committed or not. `--changed` runs the browser tests that differ from the
-// merge base with main. An app test gets the test build, as in `npm test`.
+// now, committed or not. `--changed` runs the app tests, and so every browser test,
+// that differ from the merge base with main. An app test gets the test build, as
+// in `npm test`.
 // linux-tests.sh does the part in WSL: it copies the files, installs what they
 // need into folders of its own, and removes the copy. The run waits for full
 // checks, and they wait for it. `npm run check:wait` waits for the run. The exit
@@ -11,6 +12,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isAppTest } from './apptest-check.mjs';
 import { failureText, takeSharedTurn } from './check-runner.mjs';
 import { commandText, logDirectory, recordRun } from './run-record.mjs';
 
@@ -50,12 +52,12 @@ export function namedTests(args, root) {
 }
 
 /**
- * The browser tests in `root` that are new or differ from the merge base with
- * `main`, committed or not.
+ * The app tests in `root` that are new or differ from the merge base with
+ * `main`, committed or not. Every browser test is one of them.
  *
  * @param {string} root
  */
-export function changedBrowserTests(root) {
+export function changedAppTests(root) {
     const list = (/** @type {string[]} */ ...args) =>
         git(args, root).split('\0').filter(Boolean);
     const base = git(['merge-base', 'main', 'HEAD'], root).trim();
@@ -63,11 +65,7 @@ export function changedBrowserTests(root) {
         ...list('diff', '--name-only', '--no-renames', '-z', base),
         ...list('ls-files', '-z', '--others', '--exclude-standard'),
     ]
-        .filter(
-            (path) =>
-                path.endsWith('-browser.app.test.ts') &&
-                existsSync(resolve(root, path)),
-        )
+        .filter((path) => isAppTest(path) && existsSync(resolve(root, path)))
         .toSorted();
 }
 
@@ -77,7 +75,7 @@ export function changedBrowserTests(root) {
  * @param {string[]} tests
  */
 export function linuxCommand(tests) {
-    const browser = tests.some((path) => path.endsWith('.app.test.ts'));
+    const browser = tests.some(isAppTest);
     return {
         browser,
         command: [
@@ -223,9 +221,9 @@ async function main(record) {
     const changed = args.includes('--changed');
     if (changed && args.length > 1)
         throw new Error(`--changed takes no test files.\n${usage}`);
-    const tests = changed ? changedBrowserTests(root) : namedTests(args, root);
+    const tests = changed ? changedAppTests(root) : namedTests(args, root);
     if (tests.length === 0) {
-        const note = 'No browser test differs from main, so none was run.';
+        const note = 'No app test differs from main, so none was run.';
         record?.passedWith(note);
         console.log(note);
         return;
@@ -234,7 +232,7 @@ async function main(record) {
         throw new Error(
             'test:linux runs tests in WSL from Windows. Here, use npm run test:files -- <file>, or npm test -- <file> for an app test.',
         );
-    if (changed) console.log(`Changed browser tests:\n${tests.join('\n')}`);
+    if (changed) console.log(`Changed app tests:\n${tests.join('\n')}`);
     checkWsl();
     const release = await takeSharedTurn(['test']);
     record?.turnCame();

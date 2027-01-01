@@ -23,6 +23,8 @@ type OtherTab = {
     add: (table: Table, target: Target) => Promise<string>;
     remove: (table: Table, entryId: string) => Promise<unknown>;
     move: (copyId: string, edition: string) => Promise<unknown>;
+    /** Moves a Release and its Copy to another Album, as "Move here" does. */
+    moveToOtherAlbum: (copyId: string, release: string) => Promise<void>;
     saved: () => Promise<Record<Table, Entry[]>>;
 };
 
@@ -83,6 +85,26 @@ async function withAlbum(work: (other: OtherTab) => Promise<void>) {
                     edition,
                     copyId,
                 ]),
+            async moveToOtherAlbum(copyId, release) {
+                const album = randomUUID();
+                const edition = randomUUID();
+                await db.execute(
+                    "insert into saved_albums (id, title, artist, credits) values (?, 'Other', 'Artist', '[]')",
+                    [album],
+                );
+                await db.execute(
+                    "insert into editions (id, album_id, kind, name) values (?, ?, 'standard', 'Standard edition')",
+                    [edition, album],
+                );
+                await db.execute(
+                    'update catalog_releases set album_id = ?, edition_id = ? where id = ?',
+                    [album, edition, release],
+                );
+                await db.execute(
+                    'update copies set album_id = ?, edition_id = ? where id = ?',
+                    [album, edition, copyId],
+                );
+            },
             saved: async () => ({
                 copies: await all('copies'),
                 wishlist_selections: await all('wishlist_selections'),
@@ -243,3 +265,56 @@ test('removing an Edition is refused when a confirmed Copy is in another Edition
             send('DELETE', { editionId: standard, confirmedCopyIds: [copy] }),
         );
     }));
+
+for (const [where, scope] of [
+    ['the Album', {}],
+    ['an Edition', { editionId: standard }],
+] as const)
+    test(`removing ${where} is refused when a confirmed Copy is in another Album now`, () =>
+        withAlbum(async (other) => {
+            const copy = await other.add('copies', {
+                edition: standard,
+                release: cd,
+            });
+            await other.moveToOtherAlbum(copy, cd);
+            await refused(other, () =>
+                send('DELETE', { ...scope, confirmedCopyIds: [copy] }),
+            );
+        }));
+
+const tooMany = Array.from({ length: 501 }, () => randomUUID());
+for (const [field, change] of [
+    ['removeReleaseIds', { removeReleaseIds: tooMany, selections: [] }],
+    [
+        'releaseIds',
+        {
+            selections: [
+                { editionId: standard, formats: null, releaseIds: tooMany },
+            ],
+        },
+    ],
+    [
+        'removeWishReleaseIds',
+        {
+            selections: [
+                {
+                    editionId: standard,
+                    formats: null,
+                    removeWishReleaseIds: tooMany,
+                },
+            ],
+        },
+    ],
+] as const)
+    test(`more than 500 Releases in ${field} are refused in readable words`, () =>
+        withAlbum(async () => {
+            const response = await send('PUT', {
+                madeFrom: await madeFrom(id),
+                ...change,
+            });
+            assert.equal(response.status, 400);
+            assert.equal(
+                (await response.json()).error,
+                'Choose at most 500 Releases at a time.',
+            );
+        }));

@@ -146,9 +146,10 @@ are fixed, or recorded as `needs-triage` issues when out of scope.
   still counts, is in [Check levels](implementer.md#check-levels).
 - For an epic that changes what the user sees, run
   `npm run test:linux -- --changed` on the integration branch after that full
-  check and before the merge into `main`. It runs the browser tests the epic
-  changed [on Linux](../development.md#tests-on-linux-from-windows), whose fonts
-  can break a layout that passes on Windows. Fix a failure before landing.
+  check and before the merge into `main`. It runs the app tests the epic changed,
+  browser tests included, [on Linux](../development.md#tests-on-linux-from-windows),
+  whose fonts can break a layout that passes on Windows. Fix a failure before
+  landing.
 - `/mattpocock-skills:implement-spec` should merge completed spec work to `main`
   and clean up old branches and worktrees by default.
 - When the epic changes `package-lock.json`, the merge into `main` is refused
