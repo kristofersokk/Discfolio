@@ -14,6 +14,7 @@
 - [06](./issues/06-reach-more-states-with-npm-run-shot.md): `npm run shot` can fail or answer requests, press keys and hover (`--fail`, `--answer`, `--press`, `--hover`), and takes a path as `--url` in Git Bash
 - [09](./issues/09-remove-what-a-stopped-linux-test-run-left.md): A Linux test run cleans up after a forced stop on Windows, and each run first removes what killed runs left, unless another run is going
 - [10](./issues/10-list-processes-with-curly-quotes-on-windows.md): PowerShell writes the Windows process list as UTF-8, so curly quotes no longer break it; taken over from 41/01
+- [11](./issues/11-change-requests-only-after-the-page-has-loaded.md): `npm run shot` takes `--changes-after <steps>`, so that `--hold`, `--fail` and `--answer` start only after that many steps; `0` is once the page has loaded
 
 ## Issue order
 
@@ -29,4 +30,4 @@
 | [08: Check claims about outside services](./issues/08-check-claims-about-outside-services.md)                       | None       | resolved |
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | resolved |
 | [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | resolved |
-| [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | claimed  |
+| [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | resolved |
