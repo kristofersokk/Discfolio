@@ -127,3 +127,19 @@ wants. A wish for an Album or an Edition can specify desired **Formats**. An
 **Release** is never both: it leaves the wishlist when it is added to the
 Library, and a Release in the Library cannot be added to the wishlist. A wish
 for its whole Edition and an **Album wish** stay.
+
+**Store**:
+A shop that sells **Albums** online and whose prices Discfolio can look up.
+
+**Offer**:
+One item a **Store** lists for sale, with its **Format**, price and
+**Availability**. It belongs to an **Album**, and to a **Release** once that is
+confirmed, such as by its barcode. An Offer that fits an **Edition** or
+Release only by its text might match it, until the collector accepts or rejects
+it.
+_Avoid_: Listing, product, deal
+
+**Availability**:
+Whether and when a **Store** can send the item of an **Offer**: In stock,
+Order-in (the Store gets it from a supplier first), Pre-order, Sold out, or
+Unknown.
