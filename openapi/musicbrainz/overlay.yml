@@ -24,7 +24,7 @@ paths:
                     # describe for browse
                     # (https://musicbrainz.org/doc/MusicBrainz_API#Browse) and search
                     # (https://musicbrainz.org/doc/MusicBrainz_API/Search), and as
-                    # src/catalog/musicbrainz.ts reads them.
+                    # src/catalog/musicbrainz-*.ts read them.
                     content:
                         application/json:
                             schema:
