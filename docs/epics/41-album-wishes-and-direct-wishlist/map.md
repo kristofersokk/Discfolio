@@ -7,7 +7,7 @@
 - 02 and 03 change the same collection code, so 03 waits for 02.
 - [01](./issues/01-choose-the-wish-popover-hints-and-confirmation.md): Popover B with chips, a count on the heart with a tooltip and the sentence in the popover, a gold "Any edition" chip with Formats below, one confirmation dialog with cover and list, and a toast that names the fulfilled wishes for 12 seconds.
 - [02](./issues/02-confirm-in-discfolios-own-dialog.md): One shared `ConfirmationDialog` with the `useConfirmation` hook asks about removals and discarded edits, lists exactly what goes, and the browser's own dialogs are refused by `no-alert`.
-- [03](./issues/03-wish-for-an-album.md): An Album wish has no Edition; the Album's heart (`WishHeart`) adds, changes and removes it in a popover and counts the wishes below, and the Wishlist lists it as "Any edition". Search shows no saved state (06).
+- [03](./issues/03-wish-for-an-album.md): An Album wish has no Edition; the Album's heart (`WishHeart`) adds, changes and removes it in a popover and counts the wishes below, and the Wishlist lists it as "Any edition". Search shows its saved state since 06.
 - [04](./issues/04-wish-for-editions-and-releases-from-their-hearts.md): Edition hearts open the Format popover for their own wish, Release hearts switch theirs in one press, and the collection dialog is the Library dialog only
 - [05](./issues/05-offer-to-remove-a-fulfilled-wish.md): The toast of an added Copy names the wishes it fulfils for 12 seconds; the server removes only those that the Copy still fulfils, and F6 reaches the button
 

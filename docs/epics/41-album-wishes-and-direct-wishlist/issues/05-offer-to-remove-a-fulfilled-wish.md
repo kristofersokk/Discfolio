@@ -34,7 +34,8 @@ offer as its third argument, for any toast with a button.
 
 - **Keyboard:** F6 goes to the button and back. The toasts are last in the tab
   order, too far to reach by Tab in 12 seconds. Only the user guide and a text for
-  screen readers say so; nothing visible does, as the design has no hint.
+  screen readers say so; nothing visible does, as the design has no hint. The user
+  confirmed on 2027-01-01 that the toast gets no visible hint and stays as built.
 - **Focus:** after the press, and when a toast that has the focus is dismissed, it
   goes back to where it was before it came to the toasts. After "Dismiss" another
   toast still comes first. The toast never goes by itself while it has the focus.

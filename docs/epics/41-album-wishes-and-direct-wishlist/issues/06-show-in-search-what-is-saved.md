@@ -16,6 +16,7 @@ To decide: whether Album results get the Artist page's badges, or the spec and t
 - [ ] Both pages use one shared component for the two badges, and `/gallery` shows it in all its variants.
 - [ ] While it is not known which Albums are saved, neither page shows anything in the badges' place: the Artist page's badge Skeleton (`SavedStatusSkeleton`) goes.
 - [ ] The Artist page's "Saved-only" badge stays neutral, as it is today.
+- [ ] When it cannot be loaded which Albums are saved, Search shows the Artist page's message and "Retry saved albums" button, in the same look, above the Album results. The message is always a readable sentence, never the browser's own.
 
 ## Places, widths and longest texts
 
@@ -40,6 +41,7 @@ rather than tinted ones. The prototypes are deleted. Build it on top of epic
     - "On Wishlist": `bg-wishlist` with `text-wishlist-foreground` (Wishlist gold), text contrast 7.58:1.
     - The fills against the card (`surface`) are 5.53:1 and 6.47:1. The ratios are computed from `theme.css`, not sampled from the pictures.
 - **While the saved state is unknown:** nothing, on both pages. The badges appear when it arrives.
+- **When it cannot be loaded** (the user's choice of 2027-01-01, after the pictures): Search does the same as the Artist page, with its message and "Retry saved albums" button in the same look, above the results.
 
 Pictures:
 

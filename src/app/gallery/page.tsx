@@ -12,6 +12,7 @@ import {
     NavigationLink,
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
+import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isGalleryAvailable } from './availability';
 import { ConfirmationDialogExample } from './confirmation-dialog-example';
 import { FailedCoverExample } from './failed-cover-example';
@@ -331,6 +332,40 @@ export default function GalleryPage() {
                     row
                 >
                     <ConfirmationDialogExample />
+                </Group>
+            </Component>
+
+            <Component title='Saved badges'>
+                <Group scope='saved-badges' title='States, on a card'>
+                    <div className='grid gap-3 rounded-xl border border-border bg-surface p-4'>
+                        {(
+                            [
+                                ['In the Library', true, false],
+                                ['On the Wishlist', false, true],
+                                ['In both', true, true],
+                                ['In neither', false, false],
+                                ['With another', true, true, 'Saved-only'],
+                            ] as const
+                        ).map(([state, inLibrary, onWishlist, other]) => (
+                            <Row key={state}>
+                                <span className='w-32 text-sm text-muted-foreground'>
+                                    {state}
+                                </span>
+                                <span data-state={state}>
+                                    <SavedBadges
+                                        inLibrary={inLibrary}
+                                        onWishlist={onWishlist}
+                                    >
+                                        {other && (
+                                            <span className='browse-badge'>
+                                                {other}
+                                            </span>
+                                        )}
+                                    </SavedBadges>
+                                </span>
+                            </Row>
+                        ))}
+                    </div>
                 </Group>
             </Component>
 

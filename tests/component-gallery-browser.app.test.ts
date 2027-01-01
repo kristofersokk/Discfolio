@@ -364,6 +364,47 @@ test(
                     .getByRole('link', { name: 'Linked Artist' })
                     .waitFor();
 
+            // The saved badges for each place an Album can be saved in.
+            const savedStates = page
+                .getByRole('region', { name: 'Saved badges' })
+                .locator('[data-state]');
+            assert.deepEqual(
+                await savedStates.evaluateAll((elements) =>
+                    elements.map((element) =>
+                        [...element.querySelectorAll('.browse-badge')].map(
+                            (badge) => badge.textContent,
+                        ),
+                    ),
+                ),
+                [
+                    ['In Library'],
+                    ['On Wishlist'],
+                    ['In Library', 'On Wishlist'],
+                    [],
+                    ['In Library', 'On Wishlist', 'Saved-only'],
+                ],
+            );
+            // Only the saved state is filled.
+            assert.deepEqual(
+                await savedStates
+                    .last()
+                    .locator('.browse-badge')
+                    .evaluateAll((elements) =>
+                        elements.map((element) => {
+                            const style = getComputedStyle(element);
+                            return [
+                                style.backgroundColor === 'rgba(0, 0, 0, 0)',
+                                style.borderTopColor === 'rgba(0, 0, 0, 0)',
+                            ];
+                        }),
+                    ),
+                [
+                    [false, true],
+                    [false, true],
+                    [true, false],
+                ],
+            );
+
             // The Collection action molecule in every state, labelled and
             // icon-only.
             const actions = page.getByRole('region', {

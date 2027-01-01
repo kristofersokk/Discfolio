@@ -14,7 +14,7 @@
 - [x] The Album's heart is on only for the Album wish. Pressing it again changes the Formats, keeping the date, or removes that wish only.
 - [x] The Album shows the chosen hint while its Editions or Releases are wished for.
 - [x] The Wishlist page lists the wish as "Any edition" beside the Album's other wishes, and the Format filter, sorting and counts include it.
-- [ ] Search results and the Artist page show the Album as on the Wishlist.
+- [x] Search results and the Artist page show the Album as on the Wishlist.
 - [x] The popover works by keyboard and screen reader and at 390 wide, and gives the focus back to the heart.
 - [x] The demo has an Album with an Album wish and one with wishes at every level, both linked from `/demo`. The user guide describes Album wishes.
 
@@ -42,12 +42,12 @@ unchanged, and the dialog leaves the Album wish alone.
 - The tooltip: [1280 wide](../screenshots/41-03/tooltip-1280.png), [390 wide](../screenshots/41-03/tooltip-390.png)
 - Wishlist cards: [1280 wide](../screenshots/41-03/wishlist-cards-1280.png), [390 wide](../screenshots/41-03/wishlist-cards-390.png)
 
-### Not met
+### Met later
 
-Search results have never shown "On Wishlist" or "In Library", so that half of
-the criterion rests on a wrong assumption. Badges there would be a design that
-nobody chose, so [06](./06-show-in-search-what-is-saved.md) records it. The
-Artist page does show the Album as on the Wishlist.
+Search results had never shown "On Wishlist" or "In Library", so that half of
+the criterion rested on a wrong assumption, and nobody had chosen a design for
+it. [06](./06-show-in-search-what-is-saved.md) chose and built the badges there.
+The Artist page showed the Album as on the Wishlist with this ticket.
 
 ### Settled here
 

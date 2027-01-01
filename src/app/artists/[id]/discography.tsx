@@ -1,6 +1,5 @@
 'use client';
 
-import { collectionListLabels } from '@/library/release-collection';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -29,31 +28,28 @@ import {
     replaceDiscography,
     type DiscographyContents,
 } from '@/library/discography-pages';
-import {
-    albumMetadataSchema,
-    type SavedAlbum,
-    type WishedAlbum,
-} from '@/library/schemas';
+import { albumMetadataSchema } from '@/library/schemas';
 import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { AlbumArtwork } from '@/app/album-artwork';
-import {
-    BrowseCardSkeletons,
-    SavedStatusSkeleton,
-} from '@/app/browse-card-skeleton';
+import { BrowseCardSkeletons } from '@/app/browse-card-skeleton';
 import { Button } from '@/components/atoms/button';
 import { BackLink } from '@/components/molecules/back-link';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
+import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { readCatalogResponse } from '@/app/catalog-response';
 import { usePausableListAnimation } from '@/app/list-animation';
+import { request } from '@/app/request';
 import { focusAfterRetry } from '@/app/retry-focus';
+import {
+    SavedAlbumsError,
+    SavedAlbumsStatus,
+    savedStateOf,
+    useSavedAlbums,
+} from '@/app/saved-albums';
 import { RefreshMenuItem } from '@/app/catalog-source-menu';
 import { useToasts } from '@/app/toasts';
-import {
-    readLibrary,
-    readLibraryResponse,
-    readWishlist,
-} from '@/app/library-response';
+import { readLibraryResponse } from '@/app/library-response';
 import { ArtistCard } from './artist-card';
 
 const artistSchema = z.object({
@@ -132,7 +128,6 @@ type Discography = DiscographyContents & {
     scroll: number;
 };
 type SavedEligibility = { ineligibleIds: string[]; eligibleIds: string[] };
-type SavedState<T> = { items: T[]; pending: boolean; error: string };
 const eligibilitySchema = z.object({
     ineligibleIds: z.array(albumIdSchema),
     eligibleIds: z.array(albumIdSchema).default([]),
@@ -143,10 +138,6 @@ const eligibilityFailure =
 /** How long a Skeleton stands for a description that may not come. */
 const DESCRIPTION_SKELETON_FOR = 3000;
 const cache = new Map<string, Discography>();
-const savedCache = new Map<
-    string,
-    { library: SavedAlbum[]; wishlist: WishedAlbum[] }
->();
 
 function initial(id: string): Discography {
     return (
@@ -171,22 +162,6 @@ function initial(id: string): Discography {
             scroll: 0,
         }
     );
-}
-
-/**
- * A request that says in a sentence that it got no answer, because the page
- * shows the message of what is thrown and the browser's own is no help.
- */
-async function request(
-    url: string,
-    signal: AbortSignal,
-    failure: string,
-): Promise<Response> {
-    try {
-        return await fetch(url, { signal });
-    } catch {
-        throw new Error(failure);
-    }
 }
 
 /** The same discography before its first page, still showing its Albums. */
@@ -257,16 +232,8 @@ export function ArtistDiscography({
     const [eligibilityChecking, setEligibilityChecking] = useState(
         () => !data.eligibilityKnown,
     );
-    const [library, setLibrary] = useState<SavedState<SavedAlbum>>(() => ({
-        items: savedCache.get(id)?.library ?? [],
-        pending: true,
-        error: '',
-    }));
-    const [wishlist, setWishlist] = useState<SavedState<WishedAlbum>>(() => ({
-        items: savedCache.get(id)?.wishlist ?? [],
-        pending: true,
-        error: '',
-    }));
+    const saved = useSavedAlbums(attempt);
+    const { library, wishlist } = saved;
     const scrollToRestore = useRef<number | null>(data.scroll || null);
     const previousPathname = useRef(pathname);
     const resumeOffset = useRef<number | null>(null);
@@ -375,61 +342,6 @@ export function ArtistDiscography({
         observer.observe(section);
         return () => observer.disconnect();
     }, [id]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        async function loadSaved<T extends SavedAlbum | WishedAlbum>(
-            list: 'library' | 'wishlist',
-            read: (value: unknown) => T[],
-            set: (value: SavedState<T>) => void,
-            previous: T[],
-        ) {
-            set({ items: previous, pending: true, error: '' });
-            try {
-                const label = collectionListLabels[list];
-                const response = await request(
-                    `/api/${list}`,
-                    controller.signal,
-                    `${label} request failed. Please retry.`,
-                );
-                const values = read(await readLibraryResponse(response, label));
-                if (!controller.signal.aborted) {
-                    savedCache.set(id, {
-                        library: savedCache.get(id)?.library ?? [],
-                        wishlist: savedCache.get(id)?.wishlist ?? [],
-                        [list]: values.filter((album) =>
-                            album.credits.some((credit) => credit.id === id),
-                        ),
-                    });
-                    set({ items: values, pending: false, error: '' });
-                }
-            } catch (caught) {
-                if (!controller.signal.aborted) {
-                    set({
-                        items: previous,
-                        pending: false,
-                        error:
-                            caught instanceof Error
-                                ? caught.message
-                                : 'Saved albums could not be loaded. Please retry.',
-                    });
-                }
-            }
-        }
-        void loadSaved(
-            'library',
-            readLibrary,
-            setLibrary,
-            savedCache.get(id)?.library ?? [],
-        );
-        void loadSaved(
-            'wishlist',
-            readWishlist,
-            setWishlist,
-            savedCache.get(id)?.wishlist ?? [],
-        );
-        return () => controller.abort();
-    }, [id, attempt]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -916,22 +828,8 @@ export function ArtistDiscography({
                         </Button>
                     </div>
                 )}
-                <p className='sr-only' aria-live='polite'>
-                    {savedPending
-                        ? 'Checking saved album status...'
-                        : library.error || wishlist.error
-                          ? ''
-                          : 'Saved album status checked.'}
-                </p>
-                {(library.error || wishlist.error) && (
-                    <div role='alert'>
-                        {library.error && <p>{library.error}</p>}
-                        {wishlist.error && <p>{wishlist.error}</p>}
-                        <Button type='button' variant='filled' onClick={retry}>
-                            Retry saved albums
-                        </Button>
-                    </div>
-                )}
+                <SavedAlbumsStatus saved={saved} />
+                <SavedAlbumsError saved={saved} onRetry={retry} />
                 {(visibleAlbums.length > 0 || loadingCatalog) && (
                     <ul
                         ref={listRef}
@@ -979,45 +877,23 @@ export function ArtistDiscography({
                                             artistId={id}
                                             ownPath={ownPath}
                                         />
-                                        {!library.pending &&
-                                            library.items.some(
-                                                (item) => item.id === album.id,
-                                            ) && (
-                                                <span className='browse-badge'>
-                                                    In Library
-                                                </span>
-                                            )}
-                                        {!wishlist.pending &&
-                                            wishlist.items.some(
-                                                (item) => item.id === album.id,
-                                            ) && (
-                                                <span className='browse-badge'>
-                                                    On Wishlist
-                                                </span>
-                                            )}
-                                        {data.complete &&
-                                            !data.lostAlbums &&
-                                            !eligibilityChecking &&
-                                            !eligibilityError &&
-                                            !catalogIds.has(album.id) &&
-                                            ((!library.pending &&
-                                                library.items.some(
+                                        <SavedBadges
+                                            {...savedStateOf(saved, album.id)}
+                                        >
+                                            {data.complete &&
+                                                !data.lostAlbums &&
+                                                !eligibilityChecking &&
+                                                !eligibilityError &&
+                                                !catalogIds.has(album.id) &&
+                                                savedEntries.some(
                                                     (item) =>
                                                         item.id === album.id,
-                                                )) ||
-                                                (!wishlist.pending &&
-                                                    wishlist.items.some(
-                                                        (item) =>
-                                                            item.id ===
-                                                            album.id,
-                                                    ))) && (
-                                                <span className='browse-badge'>
-                                                    Saved-only
-                                                </span>
-                                            )}
-                                        {savedPending && (
-                                            <SavedStatusSkeleton />
-                                        )}
+                                                ) && (
+                                                    <span className='browse-badge'>
+                                                        Saved-only
+                                                    </span>
+                                                )}
+                                        </SavedBadges>
                                     </span>
                                 </div>
                             </li>

@@ -2,7 +2,7 @@
 
 **Type:** bug
 
-**What to build:** The fix for [42/07](../../42-artist-page/issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md). When a request of the Library, Wishlist, Search or Album page fails, the collector reads what failed and what to do, never the browser's own message ("Failed to fetch") or a raw list of validation errors. The Artist page already does this through `request` in `src/app/artists/[id]/discography.tsx` ([42/05](../../42-artist-page/issues/05-say-something-readable-when-the-eligibility-check-times-out.md)); make that one shared helper instead of a second one. See the [spec](../spec.md).
+**What to build:** The fix for [42/07](../../42-artist-page/issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md). When a request of the Library, Wishlist, Search or Album page fails, the collector reads what failed and what to do, never the browser's own message ("Failed to fetch") or a raw list of validation errors. The Artist page already does this through `request` in `src/app/request.ts` ([42/05](../../42-artist-page/issues/05-say-something-readable-when-the-eligibility-check-times-out.md)); make that one shared helper instead of a second one. See the [spec](../spec.md).
 
 **Blocked by:** None
 

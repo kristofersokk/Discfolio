@@ -1632,8 +1632,8 @@ test(
                 }
                 const loading = await browser.newPage();
                 try {
-                    // The discography shows skeleton cards and saved-status
-                    // skeletons while held responses load, announcing its
+                    // The discography shows skeleton cards while held
+                    // responses load, announcing its
                     // progress without showing loading text.
                     const loadingArtistId = albumId(95);
                     const pages = heldRequests();
@@ -1764,12 +1764,13 @@ test(
                         true,
                     );
                     await skeletonCards.first().waitFor();
-                    // Its saved status is still being checked. The cover
-                    // loads on its own timing, so its Skeleton is left out.
+                    // Nothing stands in for its saved status, which is still
+                    // being checked. The cover loads on its own timing, so its
+                    // Skeleton is left out.
                     const statusSkeletons = card(96).locator(
                         ':not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
                     );
-                    assert.equal(await statusSkeletons.count(), 1);
+                    assert.equal(await statusSkeletons.count(), 0);
                     releaseSaved();
                     await loading
                         .getByText('Checking saved album status...')

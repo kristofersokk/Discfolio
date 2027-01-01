@@ -414,8 +414,26 @@ h2 {
     display: inline-block;
     font-size: 0.75rem;
     line-height: 1.3;
-    margin: 0.5rem 0.35rem 0 0;
+    margin: 0.5rem 0 0;
     padding: 0.2rem 0.5rem;
+}
+/* Side by side as long as they fit, with no room lost after the last one. */
+.saved-badges {
+    column-gap: 0.35rem;
+    display: flex;
+    flex-wrap: wrap;
+}
+/* Whether an Album is saved: filled, in the colours of its list. */
+.browse-badge[data-list] {
+    border-color: transparent;
+}
+.browse-badge[data-list='library'] {
+    background: var(--color-secondary);
+    color: var(--color-secondary-foreground);
+}
+.browse-badge[data-list='wishlist'] {
+    background: var(--color-wishlist);
+    color: var(--color-wishlist-foreground);
 }
 /* The type after a card's name, in the line of its last word or, where it does
    not fit there, whole on the next line. */
@@ -450,10 +468,7 @@ h2 {
 }
 .skeleton.browse-badge-skeleton {
     border-radius: 999px;
-    display: inline-block;
     height: calc(0.75rem * 1.3 + 0.4rem + 2px);
-    margin: 0.5rem 0.35rem 0 0;
-    vertical-align: middle;
 }
 .browse-title-skeleton {
     height: 1.05rem;

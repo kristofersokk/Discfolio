@@ -11,6 +11,7 @@ import {
     previewArtist,
     previewReleases,
     previewWishlistAlbums,
+    savedSearchArtist,
     undescribedArtist,
     unlistedRelease,
     unlistedWishedRelease,
@@ -108,6 +109,11 @@ export default function DemoPage() {
                     href='/search?q=RAYE'
                     title='RAYE search'
                     description='Artist and Album search results for an Artist in the Library.'
+                />
+                <DemoCard
+                    href={`/search?${new URLSearchParams({ q: savedSearchArtist })}`}
+                    title='Search with saved Albums'
+                    description='Album search results that are in the Library and on the Wishlist.'
                 />
                 <DemoCard
                     href={`/artists/${previewArtist.id}`}

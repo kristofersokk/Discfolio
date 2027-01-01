@@ -15,9 +15,16 @@ import {
     LoadingStatusText,
 } from '@/app/browse-card-skeleton';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
+import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
 import { focusAfterRetry } from '@/app/retry-focus';
+import {
+    SavedAlbumsError,
+    SavedAlbumsStatus,
+    savedStateOf,
+    useSavedAlbums,
+} from '@/app/saved-albums';
 import {
     readAlbumPage,
     readArtistPage,
@@ -294,17 +301,19 @@ function SearchStatusLine<T>({
     kind,
     results,
     hasQuery,
+    lineRef: line,
     retryRef,
     onRetry,
 }: {
     kind: 'artist' | 'album';
     results: SearchResults<T>;
     hasQuery: boolean;
+    /** The line itself, which takes the focus of a Retry that goes away. */
+    lineRef: RefObject<HTMLDivElement | null>;
     /** The Retry of a page that failed to load. */
     retryRef: RefObject<HTMLButtonElement | null>;
     onRetry: (request: SearchRequest) => void;
 }) {
-    const line = useRef<HTMLDivElement>(null);
     const retry = (event: MouseEvent<HTMLElement>) => {
         if (!results.request) return;
         focusAfterRetry(event.currentTarget, line.current);
@@ -463,8 +472,12 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const albumListRef = useListAnimation<HTMLUListElement>();
     const artistSection = useRef<HTMLElement>(null);
     const albumSection = useRef<HTMLElement>(null);
+    const artistLine = useRef<HTMLDivElement>(null);
+    const albumLine = useRef<HTMLDivElement>(null);
     const artistRetry = useRef<HTMLButtonElement>(null);
     const albumRetry = useRef<HTMLButtonElement>(null);
+    const [savedAttempt, setSavedAttempt] = useState(0);
+    const saved = useSavedAlbums(savedAttempt);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
     const ownPath = `/search?${new URLSearchParams({ q: query })}`;
@@ -545,6 +558,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     kind='artist'
                     results={artists}
                     hasQuery={hasQuery}
+                    lineRef={artistLine}
                     retryRef={artistRetry}
                     onRetry={({ action, offset }) =>
                         void searchArtists(action, offset)
@@ -625,11 +639,26 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     kind='album'
                     results={albums}
                     hasQuery={hasQuery}
+                    lineRef={albumLine}
                     retryRef={albumRetry}
                     onRetry={({ action, offset }) =>
                         void searchAlbums(action, offset)
                     }
                 />
+                {/* Silent until a Retry, as the page opens without results. */}
+                <SavedAlbumsStatus saved={saved} announced={savedAttempt > 0} />
+                {albums.items.length > 0 && (
+                    <SavedAlbumsError
+                        saved={saved}
+                        onRetry={(event) => {
+                            focusAfterRetry(
+                                event.currentTarget,
+                                albumLine.current,
+                            );
+                            setSavedAttempt((value) => value + 1);
+                        }}
+                    />
+                )}
                 {albums.items.length > 0 && (
                     <ul
                         ref={albumListRef}
@@ -680,6 +709,9 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                                 ownPath={ownPath}
                                             />
                                         </span>
+                                        <SavedBadges
+                                            {...savedStateOf(saved, item.id)}
+                                        />
                                     </span>
                                 </div>
                             </li>

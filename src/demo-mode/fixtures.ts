@@ -1153,6 +1153,9 @@ export const undescribedArtist = previewArtists.find(
     (artist) => artist.name === 'Tom Misch',
 );
 
+/** An Artist with Albums in the Library and on the Wishlist. */
+export const savedSearchArtist = 'F Gregory Holland';
+
 const failedImageArtistId = '1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e';
 
 /** The Artist whose image fails in the demo: the mock Wikidata answers 503. */

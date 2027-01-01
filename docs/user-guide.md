@@ -11,6 +11,13 @@ saved. Press **Search** to fetch fresh results, also for an unchanged query. If
 a refresh fails, for example because MusicBrainz is down, the page shows the
 saved results, if there are any, and the line offers **Retry**. Open an Album
 result to add it to your Library or Wishlist.
+
+An Album result says **In Library** when you have a Copy of the Album, and
+**On Wishlist** when you wish for the Album, one of its Editions or one of its
+Releases. The Artist page marks its Albums in the same way. If it cannot be
+loaded which Albums are saved, either page says so above the Albums, and
+**Retry saved albums** tries again.
+
 Editions are derived from the Releases' tracklists: the Standard edition holds
 the Releases with the original tracklist, and the Unknown edition holds every
 other Release, including those whose tracks MusicBrainz does not list. The
