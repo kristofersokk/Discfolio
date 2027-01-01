@@ -18,4 +18,4 @@
 | [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved        |
 | [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | ready-for-agent |
 | [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | ready-for-agent |
-| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | needs-triage    |
+| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | claimed         |
