@@ -3,7 +3,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import {
     browseReleaseEligibilityPage,
     getAlbumForRefresh,
-} from '@/catalog/musicbrainz';
+} from '@/catalog/musicbrainz-albums';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity, AlbumRefreshProgressEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';

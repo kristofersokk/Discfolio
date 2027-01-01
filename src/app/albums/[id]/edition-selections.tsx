@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import type { CatalogRelease } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';

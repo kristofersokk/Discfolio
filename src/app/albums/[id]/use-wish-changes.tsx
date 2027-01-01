@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import { outdatedCode } from '@/app/library-response';
 import { readableMessage } from '@/app/readable-error';
 import { notifyError, useToasts } from '@/app/toasts';

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import { MetadataDialog } from '@/app/catalog-source-menu';
 import type { MetadataValues } from '@/library/metadata';
 import type { CatalogRelease, EditionSelection } from '@/library/schemas';

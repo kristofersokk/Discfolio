@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import { readLibraryResponse } from '@/app/library-response';
 import { ReadableError } from '@/app/readable-error';
 import {

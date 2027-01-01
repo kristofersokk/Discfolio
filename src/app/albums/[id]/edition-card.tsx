@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { editionReleases, musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';

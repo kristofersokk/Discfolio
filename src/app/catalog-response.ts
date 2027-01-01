@@ -1,4 +1,4 @@
-import type { Album, AlbumSearchPage } from '@/catalog/musicbrainz';
+import type { Album, AlbumSearchPage } from '@/catalog/musicbrainz-albums';
 import { albumIdSchema } from '@/catalog/schemas';
 import { ReadableError } from '@/app/readable-error';
 import { isRecord } from '@/lib/records';
