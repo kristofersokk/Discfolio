@@ -225,3 +225,30 @@ test(
         assert.ok(Math.abs((found?.startedAt ?? 0) - Date.now()) < 60_000);
     },
 );
+
+// Windows PowerShell writes in the OEM code page unless told otherwise, which
+// turns a curly quote into `"` and so breaks the JSON of the whole list.
+test(
+    'lists a command line with characters outside the OEM code page',
+    { skip: process.platform !== 'win32' },
+    async (context) => {
+        const argument = '“curly” ā';
+        const child = spawn(
+            process.execPath,
+            [
+                '-e',
+                "console.log('started'); setInterval(() => {}, 1000);",
+                argument,
+            ],
+            { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+        );
+        const exited = once(child, 'exit');
+        context.after(async () => {
+            child.kill();
+            await exited;
+        });
+        await once(child.stdout, 'data');
+        const found = listProcesses().find(({ pid }) => pid === child.pid);
+        assert.match(found?.commandLine ?? '', new RegExp(argument, 'u'));
+    },
+);

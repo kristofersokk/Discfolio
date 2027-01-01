@@ -27,6 +27,13 @@
     --destructive-foreground: #ffffff;
     --ring: var(--tertiary);
     --radius: 0.4rem;
+    /* Inter is one family for each character set (fonts/inter.ts), with Arial
+       fitted to it (globals.css) for the time before it loads. */
+    --font-inter:
+        var(--font-inter-latin), var(--font-inter-latin-ext),
+        var(--font-inter-vietnamese), var(--font-inter-greek),
+        var(--font-inter-greek-ext), var(--font-inter-cyrillic),
+        var(--font-inter-cyrillic-ext), 'Inter Fallback';
 }
 
 @theme inline {
