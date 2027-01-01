@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] An Edition's heart is on only for its whole-Edition wish, and changes or removes only that one. Its card shows the chosen hint while its Releases are wished for.
 - [x] A Release's heart adds or removes its wish in one press without a dialog, also when it is the Album's last entry. On phones the Release menu does the same.
@@ -91,6 +91,6 @@ Removed or changed, because the Wishlist dialog and its questions are gone:
   The popover is checked at 320 wide instead of with the page's zoom at 2.
 - `edition-selections`, `exact-release-selections`, `derived-editions`,
   `wishlist`, `collection-entry-dates`, `artwork`, `release-album-move`,
-  `scoped-collection-actions`, `edition-selection-browser` and
+  `scoped-collection-actions`, `edition-selection-browser`, `artist-browser` and
   `check-standalone` save their wishes through the hearts' route.
   `wishlist` now expects Formats in Discfolio's order, not in the order sent.
