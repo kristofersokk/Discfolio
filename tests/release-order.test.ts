@@ -87,6 +87,15 @@ test('a country that no longer exists keeps its own name, not that of a successo
     ]);
 });
 
+test('a country that Node and browsers name differently has one name', () => {
+    assert.deepEqual(['HK', 'MO', 'PS', 'FK'].map(countryName), [
+        'Hong Kong',
+        'Macao',
+        'Palestine',
+        'Falkland Islands',
+    ]);
+});
+
 /** A Release card's chips as their labels, unknown ones marked with `?`. */
 function chipLabels(release: CatalogRelease): string[] {
     return releaseDetailChips(release).map(({ label, known }) =>

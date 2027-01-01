@@ -22,7 +22,6 @@ type PanelProps = {
     barMargin?: number;
     /** The panel also grows a little as it opens, and shrinks as it closes. */
     grows?: boolean;
-    sideOffset?: number;
     /** Never beside the trigger, where there is too little room below and above. */
     onlyBelowOrAbove?: boolean;
     'data-slot'?: string;
@@ -47,7 +46,6 @@ function OpenPanel({
     margin = 8,
     barMargin = 0,
     grows = false,
-    sideOffset = 8,
     onlyBelowOrAbove = false,
     ...popup
 }: PanelProps) {
@@ -57,7 +55,7 @@ function OpenPanel({
             className='z-30'
             side='bottom'
             align='start'
-            sideOffset={sideOffset}
+            sideOffset={8}
             collisionAvoidance={
                 onlyBelowOrAbove ? { fallbackAxisSide: 'none' } : undefined
             }

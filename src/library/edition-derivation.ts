@@ -540,6 +540,33 @@ function storedIdentities(
 }
 
 /**
+ * How the Album's Editions may be named: by the present rules, or by the former
+ * ones (see `formerNames`). The one that fits more of its stored Editions comes
+ * first, since the former name of one Edition can be the present name of
+ * another: a derivation names all the Editions, so they seldom mix. A group
+ * without a former name, such as the Standard edition, has the same in both.
+ */
+function storedNamings(
+    identities: Iterable<Identity>,
+    stored: Edition[],
+): ((identity: Identity) => string)[] {
+    const present = ({ parts }: Identity) => renderName(parts);
+    const former = ({ parts, formerName }: Identity) =>
+        formerName ?? renderName(parts);
+    const items = [...identities];
+    const fitting = (nameOf: (identity: Identity) => string) =>
+        stored.filter((edition) =>
+            items.some(
+                (item) =>
+                    edition.kind === item.kind && edition.name === nameOf(item),
+            ),
+        ).length;
+    return fitting(former) > fitting(present)
+        ? [former, present]
+        : [present, former];
+}
+
+/**
  * Matches each group to the stored Edition it shares the most member
  * Releases with, so the Edition keeps its identity. Moved Releases are not
  * counted: their stored Edition is the collector's, not a derived one. A
@@ -549,7 +576,7 @@ function storedIdentities(
  * details in its derived name differ, as when it is told apart from a
  * collector's name, if just one group and one Edition fit. Names and track
  * counts are compared in both ways of counting (see `storedIdentities`), and
- * names also by their former rules (see `formerNames`).
+ * names also by their former rules (see `storedNamings`).
  *
  * Before any Release has an Edition, any group otherwise takes the Unknown
  * edition a selection made before discovery. The Album may also have lost all
@@ -600,9 +627,11 @@ function matchStoredEditions(
         albumTitle,
     )) {
         for (const fits of [
-            ({ kind, parts, formerName }: Identity, edition: Edition) =>
-                edition.kind === kind &&
-                [renderName(parts), formerName].includes(edition.name),
+            ...storedNamings(identities.values(), stored).map(
+                (nameOf) => (identity: Identity, edition: Edition) =>
+                    edition.kind === identity.kind &&
+                    edition.name === nameOf(identity),
+            ),
             ({ kind }: Identity, edition: Edition) =>
                 (kind === 'standard' || kind === 'unknown') &&
                 edition.kind === kind,

@@ -51,3 +51,27 @@ load the Album's title, which is fixed.
 
 No test was removed or weakened. The test of names that match a collector's
 names got two more steps, for the Disc title and the Format.
+
+**Changed after the review of the epic**
+
+- **Swapped Copies:** the former name of one Edition can be the present name of
+  another. With three Editions of one track more, of which only the first has a
+  Disc "Demos", "(+1 track)" was the first one's former name and is the second
+  one's present name. When all three were emptied and their moves undone, each
+  took the Edition, and so the Copies and wishes, of another. Both names were
+  tried together; now all the Editions are tried by one of the two rules, and
+  then by the other. The rule that fits more of the Album's stored Editions
+  comes first, as a derivation names them all.
+- **Accepted:** two emptied Editions whose Disc titles are edited at MusicBrainz
+  before their moves are undone get new Editions. So do Editions stored under a
+  name that [03](./03-drop-the-disc-count-of-digital-releases.md) or the review
+  changed, such as "Russia" for the Soviet Union or "Hong Kong SAR China": once
+  emptied, they are not found by it.
+- **Tests:** `derived-editions.test.ts` asked the real Cover Art Archive for
+  covers. Its fake catalog answers those requests too now, with a 404, and the
+  file takes 21 s instead of 104 s.
+
+Seen failing: the new test of the three Editions, stored with their present or
+former names and undone from the first or the last. Three of its four cases
+failed, with the Copies of the three swapped. The fourth, with the former names
+and undone from the first, passed before too. No test was removed or weakened.

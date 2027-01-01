@@ -109,6 +109,16 @@ const hasFocus = (locator: Locator) =>
         true,
     );
 
+/** The list is shown before its opening animation starts, without transitions. */
+const opening = (list: Locator) =>
+    expectEqual(
+        () =>
+            list.evaluate((element) =>
+                element.hasAttribute('data-starting-style'),
+            ),
+        false,
+    );
+
 test(
     'the filters narrow the Releases together with the Format tab, and say how many are left',
     { timeout: 180_000 },
@@ -494,14 +504,16 @@ test(
             ]);
 
             /** The list has its size once its opening animation has ended. */
-            const settled = () =>
-                countries.evaluate((element) =>
+            const settled = async () => {
+                await opening(countries);
+                await countries.evaluate((element) =>
                     Promise.all(
                         element
                             .getAnimations()
                             .map(({ finished }) => finished.catch(() => null)),
                     ).then(() => null),
                 );
+            };
             await settled();
             await search.fill(' UNITED');
             await expectEqual(
@@ -613,8 +625,27 @@ test(
             );
             await page.keyboard.press('Enter');
             await hasFocus(chip(discs, '1 disc'));
-            await page.keyboard.press('ArrowRight');
-            await hasFocus(chip(discs, '2 discs'));
+            // The chips wrap into rows, so Up and Down go through them too.
+            const scrolled = () =>
+                page.evaluate(() => [
+                    window.scrollY,
+                    document.documentElement.scrollHeight > window.innerHeight,
+                ]);
+            const [scrollY, scrollable] = await scrolled();
+            assert.ok(scrollable, 'the page could scroll');
+            for (const [key, value] of [
+                ['ArrowDown', '2 discs'],
+                ['ArrowDown', 'Digital (no disc count)'],
+                ['ArrowDown', '1 disc'],
+                ['ArrowUp', 'Digital (no disc count)'],
+                ['ArrowUp', '2 discs'],
+                ['ArrowLeft', '1 disc'],
+                ['ArrowRight', '2 discs'],
+            ] as const) {
+                await page.keyboard.press(key);
+                await hasFocus(chip(discs, value));
+            }
+            assert.deepEqual(await scrolled(), [scrollY, true]);
             await page.keyboard.press('Space');
             await expectRows(rows, 1);
             await page.keyboard.press('End');
@@ -641,7 +672,7 @@ test(
 
             const motion = async () => {
                 await filter('Discs').click();
-                await discs.waitFor();
+                await opening(discs);
                 const style = await discs.evaluate((element) => {
                     const { transitionProperty, transitionDuration } =
                         getComputedStyle(element);

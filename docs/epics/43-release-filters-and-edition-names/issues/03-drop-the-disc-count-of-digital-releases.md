@@ -41,3 +41,5 @@ Pictures, from the demo:
 **Changed tests:** none removed or weakened. `release-discovery-browser.app.test.ts` expects "Europe +1" instead of "Europe", as its Release has two countries.
 
 **Not verified:** nothing was tried with a real screen reader or a real phone; taps were Playwright's touch emulation in Chromium.
+
+**Changed after the review of the epic:** Node and Chromium have different names for Hong Kong, Macao, Palestine and the Falkland Islands, such as "Hong Kong SAR China" and "Hong Kong", so an Edition's name could differ from its Release rows and the filter. `countryName` has these four names itself too. All other two-letter codes were compared and have the same name in Node 26.15.1 and the tests' Chromium 160. **Seen failing first:** `release-order.test.ts` got "Hong Kong SAR China", "Macao SAR China" and "Palestinian Territories"; the Falkland Islands differ only in Chromium.

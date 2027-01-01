@@ -12,12 +12,19 @@ const regionNames = new Intl.DisplayNames('en', {
 });
 
 /**
- * MusicBrainz's codes of countries that no longer exist. `Intl` has no name for
- * some, and calls others by a successor, such as Russia for the Soviet Union.
+ * Names that `Intl` does not give, or not everywhere. It has no name for some
+ * of MusicBrainz's codes of countries that no longer exist, and calls others by
+ * a successor, such as Russia for the Soviet Union. It names FK, HK, MO and PS
+ * differently in Node and in Chromium, such as "Hong Kong SAR China" and "Hong
+ * Kong", so an Edition's name would differ from its Release rows.
  */
-const formerCountries = new Map([
+const fixedNames = new Map([
     ['AN', 'Netherlands Antilles'],
     ['CS', 'Serbia & Montenegro'],
+    ['FK', 'Falkland Islands'],
+    ['HK', 'Hong Kong'],
+    ['MO', 'Macao'],
+    ['PS', 'Palestine'],
     ['SU', 'Soviet Union'],
     ['XC', 'Czechoslovakia'],
     ['XG', 'East Germany'],
@@ -31,8 +38,8 @@ const formerCountries = new Map([
 export function countryName(country: string | null): string | null {
     const region = releaseRegionName(country);
     if (region === null || region !== country) return region;
-    const former = formerCountries.get(country);
-    if (former) return former;
+    const fixed = fixedNames.get(country);
+    if (fixed) return fixed;
     try {
         return regionNames.of(country) ?? country;
     } catch {

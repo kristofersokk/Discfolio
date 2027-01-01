@@ -82,9 +82,8 @@ export type ReleaseDetailChip = {
  * A Release card's details as chips: its disc count, formats, vinyl counts,
  * total tracks, Packaging and classifications. Unknown ones are named. A
  * digital Release has no chip for a disc count, and one without Packaging none
- * for that. The
- * per-disc formats stand for the released formats while every disc's format
- * is known.
+ * for that. The per-disc formats stand for the released formats while every
+ * disc's format is known.
  */
 export function releaseDetailChips(
     release: CatalogRelease,

@@ -2,7 +2,7 @@
 
 import { Popover } from '@base-ui/react/popover';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
-import { useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 import { focusAfterRetry } from '@/app/retry-focus';
 import { Button } from '@/components/atoms/button';
 import { ChoiceChip } from '@/components/atoms/choice-chip';
@@ -61,6 +61,21 @@ export function ReleaseFilterList(props: ReleaseFilterListProps) {
             <ListContent {...props} searches={searches} />
         </PopoverPanel>
     );
+}
+
+/**
+ * Up and Down go to the previous and next chip, as the chips wrap into rows.
+ * `ToggleGroup` itself does that for Left and Right, and notices the new focus.
+ */
+function moveUpOrDown(event: KeyboardEvent<HTMLElement>) {
+    const { key, altKey, ctrlKey, metaKey, shiftKey, currentTarget } = event;
+    const step = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+    if (!step || altKey || ctrlKey || metaKey || shiftKey) return;
+    // Or the page or the list would scroll too.
+    event.preventDefault();
+    const chips = [...currentTarget.querySelectorAll('button')];
+    const index = chips.findIndex((chip) => chip === document.activeElement);
+    chips.at((index + step) % chips.length)?.focus();
 }
 
 /** Its own component, so that the search empties when the list closes. */
@@ -133,6 +148,7 @@ function ListContent({
                         aria-label={releaseFilterTitles[kind]}
                         value={chosen}
                         onValueChange={onChosenChange}
+                        onKeyDown={moveUpOrDown}
                         // The padding is room for the focus ring of a chip.
                         className='-m-1.5 flex max-h-68 min-h-0 flex-wrap content-start gap-2 overflow-y-auto p-1.5'
                     >

@@ -59,3 +59,12 @@ Pictures, from the demo:
 - `album-phone-layout-browser.app.test.ts` compares the panels' edges with the new row of controls instead of the former one.
 
 **Not verified:** nothing was tried with a real screen reader or phone; names, focus and announcements were checked in the page, and taps were Playwright's touch emulation. The browser tests were not run on Linux, because WSL did not respond that day.
+
+**Changed after the review of the epic**
+
+- Up and Down go to the previous and next chip too, from the last to the first and back, without scrolling the page. Before, only Left and Right did, though the chips wrap into rows.
+- The popover panel's option for its distance from the button is gone, as nothing used it.
+
+**Seen failing first:** `release-filters-browser.app.test.ts`: after Down the focus was still on the first chip.
+
+**Changed tests:** none removed or weakened. Two tests of that file measured the list before its opening animation had started, and failed in some runs. They wait for the start now.

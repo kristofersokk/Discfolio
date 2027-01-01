@@ -119,6 +119,11 @@ async function withCatalog(
     const state = { releases: initial, offline: false };
     const catalog = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://localhost');
+        // The same server stands in for the Cover Art Archive, without covers.
+        if (url.pathname.endsWith('/front-250')) {
+            response.writeHead(404).end();
+            return;
+        }
         if (state.offline) {
             response.writeHead(503).end();
             return;
@@ -157,8 +162,10 @@ async function withCatalog(
     assert.ok(address && typeof address !== 'string');
     const previousDirectory = process.env.DISCFOLIO_CONFIG_DIR;
     const previousCatalog = process.env.DISCFOLIO_MUSICBRAINZ_URL;
+    const previousArtwork = process.env.DISCFOLIO_ARTWORK_URL;
     process.env.DISCFOLIO_CONFIG_DIR = directory;
     process.env.DISCFOLIO_MUSICBRAINZ_URL = `http://127.0.0.1:${address.port}/`;
+    process.env.DISCFOLIO_ARTWORK_URL = `http://127.0.0.1:${address.port}/`;
     t.after(async () => {
         if (previousDirectory === undefined)
             delete process.env.DISCFOLIO_CONFIG_DIR;
@@ -166,6 +173,9 @@ async function withCatalog(
         if (previousCatalog === undefined)
             delete process.env.DISCFOLIO_MUSICBRAINZ_URL;
         else process.env.DISCFOLIO_MUSICBRAINZ_URL = previousCatalog;
+        if (previousArtwork === undefined)
+            delete process.env.DISCFOLIO_ARTWORK_URL;
+        else process.env.DISCFOLIO_ARTWORK_URL = previousArtwork;
         await new Promise<void>((resolve, reject) =>
             catalog.close((error) => (error ? reject(error) : resolve())),
         );
@@ -3231,3 +3241,80 @@ test('an emptied Edition is found again when its Disc title has brackets and end
     const found = editionOf(body.editions, deluxeId);
     assert.deepEqual([found.id, found.name], [edition.id, 'Deluxe edition']);
 });
+
+// The former name of one of these Editions is the present name of another.
+for (const names of ['present', 'former'])
+    for (const order of ['first to last', 'last to first'])
+        test(`emptied Editions stored with their ${names} names do not swap their Copies when their moves are undone ${order}`, async (t) => {
+            const ids = ['600', '610', '620'].map(
+                (end) => `00000000-0000-4000-8000-000000000${end}`,
+            );
+            const [demos, second, third] = ids.map((id, index) =>
+                bonusRelease(id, `b${index + 1}00`, {
+                    country: 'JP',
+                    date: '2026-04-01',
+                }),
+            );
+            const withDemos = withDiscTitles(demos!, [null, 'Demos']);
+            const others = [hopeRelease(cd), second!, third!];
+            // Its Edition is stored last, as its tracks become known last.
+            const catalog = await withCatalog(t, [
+                withoutTracks(structuredClone(withDemos)),
+                ...others,
+            ]);
+            await catalog.discover();
+            catalog.state.releases = [withDemos, ...others];
+            await catalog.refresh();
+            const derived = await catalog.editions();
+            const present = [
+                'Expanded edition (+1 track, Demos)',
+                'Expanded edition (+1 track)',
+                'Expanded edition 2 (+1 track)',
+            ];
+            assert.deepEqual(
+                ids.map((id) => editionOf(derived, id).name),
+                present,
+            );
+            const stored = ids.map((id) => editionOf(derived, id).id);
+            const formats = ['cd', 'vinyl', 'cassette'];
+            await catalog.select({
+                list: 'library',
+                selections: stored.map((editionId, index) => ({
+                    editionId,
+                    formats: [formats[index]],
+                })),
+            });
+            for (const id of ids)
+                await catalog.move(id, editionOf(derived, cd).id);
+            if (names === 'former')
+                await storeRecordingCounts(
+                    [
+                        'Expanded edition (+1 track)',
+                        'Expanded edition 2 (+1 track)',
+                        'Expanded edition 3 (+1 track)',
+                    ].map((name, index) => ({
+                        id: stored[index]!,
+                        name,
+                        count: 18,
+                    })),
+                );
+
+            const undone = order === 'first to last' ? ids : ids.toReversed();
+            for (const id of undone) await catalog.move(id, null);
+            const editions = await catalog.editions();
+            const saved = (await catalog.selections()).editions;
+            assert.deepEqual(
+                ids.map((id) => {
+                    const { id: edition, name } = editionOf(editions, id);
+                    const { libraryFormats } = saved.find(
+                        (item: Json) => item.id === edition,
+                    );
+                    return [edition, name, libraryFormats];
+                }),
+                ids.map((_, index) => [
+                    stored[index],
+                    present[index],
+                    [formats[index]],
+                ]),
+            );
+        });

@@ -49,11 +49,14 @@ const buttonVariants = cva(
                 icon: 'size-9 p-0',
                 'icon-lg': 'size-11 p-0',
                 // Keeps the surrounding font size, content height and wrapping.
-                // Not one of the 18/02 design's sizes. Two buttons use it: the
-                // Release group heading toggle (`release-group.tsx`), where
-                // md's fixed height and `whitespace-nowrap` would stop a long
-                // heading wrapping, and the Retry inside the Search page's
-                // status line (`search.tsx`), which reads as part of the text.
+                // Not one of the 18/02 design's sizes. It is for a button
+                // among text: the Release group heading toggle
+                // (`release-group.tsx`), where md's fixed height and
+                // `whitespace-nowrap` would stop a long heading wrapping; the
+                // "+N" of a Release row's countries
+                // (`release-detail-chips.tsx`); the link that opens the rest of
+                // an Artist's description (`artist-description.tsx`); and the
+                // Retry inside the Search page's status line (`search.tsx`).
                 inherit: 'h-auto whitespace-normal text-[length:inherit]',
             },
             // Long text breaks into centred, balanced, tight lines. The size
