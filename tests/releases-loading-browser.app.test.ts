@@ -132,7 +132,7 @@ test(
             assert.equal(
                 await page
                     .getByRole('button', {
-                        name: /^(Add|Remove) .* (to|from) |^(In|On) \w+: remove /,
+                        name: /^(Add|Remove) .* (to|from) |^(In|On) \w+: (remove|change) /,
                     })
                     .count(),
                 0,
@@ -153,7 +153,7 @@ test(
                 .waitFor({ state: 'attached' });
             await page
                 .getByRole('button', {
-                    name: /^(Add Album to Wishlist|On Wishlist: remove Album)$/,
+                    name: /^(Add Album to Wishlist|On Wishlist: change or remove Album wish)$/,
                 })
                 .waitFor();
         }),

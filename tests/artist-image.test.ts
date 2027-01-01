@@ -11,6 +11,7 @@ import { loadVerifiedArtistImage } from '@/catalog/artist-image';
 import { createDatabaseConfig } from '@/db/config';
 import { CachedArtistImageEntity } from '@/db/entities';
 import { getArtistImage } from '@/library/artist-image';
+import { openArtist } from '@/library/discography-store';
 
 const artistId = '00000000-0000-4000-8000-000000000001';
 const pixel = Buffer.from(
@@ -550,10 +551,12 @@ for (const [first, failure, answer] of [
     ['wikidata', 'a broken body', brokenBody],
     ['wikidata', 'a body that is not JSON', () => new Response('<html>')],
     ['wikidata', 'a MediaWiki error', mediaWikiError('ratelimited')],
+    ['wikidata', 'an answer of another shape', () => Response.json({})],
     ['commons', 'a network error', networkError],
     ['commons', 'a broken body', brokenBody],
     ['commons', 'a body that is not JSON', () => new Response('<html>')],
     ['commons', 'a MediaWiki error', mediaWikiError('ratelimited')],
+    ['commons', 'an answer of another shape', () => Response.json({})],
     ['file', 'a network error', networkError],
     ['file', 'a broken body', brokenBody],
     ['file', 'a body that is not an image', sentAsPng('<html>')],
@@ -579,7 +582,7 @@ test('an Artist image of another type than its content type says has the type of
     assert.equal(image.data, Buffer.from(jpeg).toString('base64'));
 });
 
-test('an answer that Wikidata has no such item, or without the expected values, is a missing image', async () => {
+test('an answer that Wikidata has no such item is a missing image', async () => {
     for (const answer of [
         mediaWikiError('no-such-entity'),
         () => Response.json({ entities: { Q42: { id: 'Q42', missing: '' } } }),
@@ -588,10 +591,6 @@ test('an answer that Wikidata has no such item, or without the expected values, 
             await loadWithFirstSource('wikidata', answer, false),
             null,
         );
-    assert.equal(
-        await loadWithFirstSource('commons', () => Response.json({}), false),
-        null,
-    );
 });
 
 /** Creates the app's database in a configuration directory. */
@@ -970,7 +969,7 @@ test('an image file outside Wikimedia is refused when no Commons service is conf
 });
 
 test('demo mode loads its downloaded Artist image through the mock services', async () => {
-    const { artistImageResponse, artistRelations, downloadDemoArtwork } =
+    const { artistSourceResponse, artistRelations, downloadDemoArtwork } =
         (await import(
             new URL('../scripts/demo-artwork.mjs', import.meta.url).href
         )) as typeof import('../scripts/demo-artwork.mjs');
@@ -999,10 +998,11 @@ test('demo mode loads its downloaded Artist image through the mock services', as
                   contentType: 'application/json',
                   body: JSON.stringify({
                       id,
+                      name: 'An Artist',
                       relations: artistRelations(artwork, id),
                   }),
               }
-            : (artistImageResponse(artwork, url) ?? { status: 404 });
+            : (artistSourceResponse(artwork, url) ?? { status: 404 });
         response.writeHead(served.status, {
             ...(served.contentType && { 'Content-Type': served.contentType }),
         });
@@ -1031,6 +1031,8 @@ test('demo mode loads its downloaded Artist image through the mock services', as
             },
             loadArtistImage: async () => portrait,
         });
+        // A missing image is looked for again with the discography.
+        await openArtist(artistId, true);
         assert.deepEqual(await getArtistImage(artistId), portrait);
         assert.equal(await getArtistImage(otherId), null);
     } finally {

@@ -35,7 +35,8 @@ async function collectionIds(configDirectory: string) {
         const wishlist: { id: string }[] = await (await getWishlist()).json();
         return {
             library: library.map(({ id }) => id).sort(),
-            wishlist: wishlist.map(({ id }) => id).sort(),
+            // An Album is listed once for each of its wishes.
+            wishlist: [...new Set(wishlist.map(({ id }) => id))].sort(),
         };
     } finally {
         if (previousDirectory === undefined)

@@ -13,9 +13,14 @@ import { startDetached } from './start-detached.mjs';
 
 const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--selector <css> ...]
          [--outline <css>] [--widths 1280,390] --out <path-prefix> [--wait <css>]
-         [--click <css> ...] [--hold <url-pattern> ...] [--timeout <ms>]
-         [--height <px>]
+         [--click <css> ...] [--press <key> ...] [--hover <css> ...]
+         [--hold <url-pattern> ...] [--fail <url-pattern> ...]
+         [--answer "<url-pattern> <status> [<file>]" ...]
+         [--changes-after <steps>] [--timeout <ms>] [--height <px>]
        npm run shot -- --recipe <name> [any option above, overriding the recipe]
+--click, --press and --hover run in the order given.
+--hold, --fail and --answer change requests from the start, or only after
+--changes-after steps; 0 is once the page has loaded.
 Recipes are JSON files in scripts/shot-recipes/.`;
 
 const defaultRecipeDir = resolve(
@@ -35,6 +40,39 @@ export function loadRecipe(name, recipeDir = defaultRecipeDir) {
     return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+/**
+ * Gives back the path that was typed. Git Bash turns an argument such as
+ * `/albums/1` into a Windows path below the folder it is installed in, such as
+ * `C:/Program Files/Git/albums/1`; that folder is known by its MSYS library.
+ */
+function withoutGitBashFolder(value) {
+    if (!/^[a-z]:\//iu.test(value)) return value;
+    for (
+        let end = value.indexOf('/');
+        end !== -1;
+        end = value.indexOf('/', end + 1)
+    )
+        if (existsSync(`${value.slice(0, end)}/usr/bin/msys-2.0.dll`))
+            return value.slice(end);
+    return value;
+}
+
+/**
+ * What is done on the page before the picture, in order.
+ * @typedef {{ click: string } | { press: string } | { hover: string }} Step
+ */
+const stepNames = ['click', 'press', 'hover'];
+
+function isStep(value) {
+    if (typeof value !== 'object' || value === null) return false;
+    const entries = Object.entries(value);
+    return (
+        entries.length === 1 &&
+        stepNames.includes(entries[0][0]) &&
+        typeof entries[0][1] === 'string'
+    );
+}
+
 /** Parses the command line; throws an Error (with usage) on invalid input. */
 export function parseShotArgs(argv, { recipeDir } = {}) {
     const args = {
@@ -44,8 +82,13 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
         widths: [1280, 390],
         out: undefined,
         wait: undefined,
-        clicks: [],
+        /** @type {Step[]} */
+        steps: [],
         holds: [],
+        fails: [],
+        /** @type {{ pattern: string, status: number, file?: string }[]} */
+        answers: [],
+        changesAfter: undefined,
         timeout: 30_000,
         height: undefined,
     };
@@ -55,6 +98,16 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     const positiveInteger = (value, message) => {
         if (!/^[1-9]\d*$/u.test(value)) fail(message);
         return Number(value);
+    };
+    const parseAnswer = (value) => {
+        const [, pattern, status, file] =
+            /^(\S+)\s+([2-5]\d\d)(?:\s+(.+))?$/u.exec(value) ?? [];
+        if (!pattern)
+            fail(
+                '--answer must be a URL pattern, a status from 200 to 599 and, if the answer has a body, its file.',
+            );
+        if (file && !existsSync(file)) fail(`--answer has no file "${file}".`);
+        return { pattern, status: Number(status), file };
     };
     // Read the text of a flag, or a recipe's value turned into that text.
     const numbers = {
@@ -72,6 +125,13 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 value,
                 '--height must be a positive integer in pixels.',
             ),
+        changesAfter: (value) => {
+            if (!/^\d+$/u.test(value))
+                fail(
+                    '--changes-after must be a whole number of steps, from 0.',
+                );
+            return Number(value);
+        },
         timeout: (value) =>
             positiveInteger(
                 value,
@@ -96,11 +156,13 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 args.height = numbers.height(value);
                 break;
             case '--url':
-                args.url = value;
+                args.url = withoutGitBashFolder(value);
+                if (/^[a-z]:[\\/]/iu.test(args.url))
+                    fail(
+                        `--url is the Windows path "${value}"; give a path of the app, such as /demo, or a whole URL.`,
+                    );
                 break;
             case '--selector':
-                if (!given.has('--selector-seen')) args.selectors = [];
-                given.add('--selector-seen');
                 args.selectors.push(value);
                 break;
             case '--outline':
@@ -113,14 +175,25 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 args.wait = value;
                 break;
             case '--click':
-                if (!given.has('--click-seen')) args.clicks = [];
-                given.add('--click-seen');
-                args.clicks.push(value);
+                args.steps.push({ click: value });
+                break;
+            case '--press':
+                args.steps.push({ press: value });
+                break;
+            case '--hover':
+                args.steps.push({ hover: value });
+                break;
+            case '--fail':
+                args.fails.push(value);
+                break;
+            case '--answer':
+                args.answers.push(parseAnswer(value));
                 break;
             case '--hold':
-                if (!given.has('--hold-seen')) args.holds = [];
-                given.add('--hold-seen');
                 args.holds.push(value);
+                break;
+            case '--changes-after':
+                args.changesAfter = numbers.changesAfter(value);
                 break;
             case '--widths':
                 args.widths = numbers.widths(value);
@@ -134,15 +207,31 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     }
     if (args.recipe) {
         const recipe = loadRecipe(args.recipe, recipeDir);
+        if (recipe.steps && recipe.clicks)
+            fail('A recipe has either steps or clicks, not both.');
+        if (
+            recipe.steps &&
+            !(Array.isArray(recipe.steps) && recipe.steps.every(isStep))
+        )
+            fail(
+                `A recipe's steps must be a list of objects with one of ${stepNames.join(', ')}, such as { "press": "Escape" }.`,
+            );
+        if (args.steps.length === 0)
+            args.steps =
+                recipe.steps ??
+                (recipe.clicks ?? []).map((click) => ({ click }));
+        if (args.answers.length === 0)
+            args.answers = (recipe.answers ?? []).map(parseAnswer);
         const flags = {
             url: '--url',
-            selectors: '--selector-seen',
+            selectors: '--selector',
             outline: '--outline',
             widths: '--widths',
             out: '--out',
             wait: '--wait',
-            clicks: '--click-seen',
-            holds: '--hold-seen',
+            holds: '--hold',
+            fails: '--fail',
+            changesAfter: '--changes-after',
             timeout: '--timeout',
             height: '--height',
         };
@@ -156,6 +245,15 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     if (args.selectors.length === 0)
         fail('At least one --selector is required.');
     if (!args.out) fail('--out is required.');
+    if (
+        args.changesAfter !== undefined &&
+        args.holds.length + args.fails.length + args.answers.length === 0
+    )
+        fail('--changes-after needs --hold, --fail or --answer.');
+    if (args.changesAfter > args.steps.length)
+        fail(
+            `--changes-after is ${args.changesAfter}, but there are only ${args.steps.length} steps (--click, --press and --hover).`,
+        );
     return args;
 }
 
@@ -249,12 +347,18 @@ async function resolveUrl(url) {
 }
 
 /**
- * Leaves the requests that match the patterns unanswered, so the page keeps its
- * loading state. `settled` stands in for the network idle wait, which a held
- * request never lets happen: it waits until no other request has been open for
- * half a second. `check` fails if a pattern has held nothing.
+ * Decides how the requests that match a pattern end: a held one stays
+ * unanswered, so the page keeps its loading state, a failed one gets no answer
+ * from the network, and an answered one gets the given status and file. When
+ * several patterns match, an answer goes before a failure and a failure before
+ * a hold, and the last one given goes first among the same kind. Requests end
+ * as usual until `start` is called.
+ *
+ * `settled` stands in for the network idle wait, which a held request never
+ * lets happen: it waits until no other request has been open for half a
+ * second. `check` fails if a pattern has matched nothing.
  */
-async function holdRequests(page, patterns, timeout) {
+async function changeRequests(page, { holds, fails, answers, timeout }) {
     const open = new Set();
     let changed = Date.now();
     const finished = (request) => {
@@ -267,12 +371,29 @@ async function holdRequests(page, patterns, timeout) {
     });
     page.on('requestfinished', finished);
     page.on('requestfailed', finished);
-    const unmatched = new Set(patterns);
-    for (const pattern of patterns)
+    const unmatched = new Set();
+    const change = async (flag, pattern, handle) => {
+        const name = `${flag} ${pattern}`;
+        unmatched.add(name);
         await page.route(pattern, (route) => {
-            unmatched.delete(pattern);
-            finished(route.request());
+            unmatched.delete(name);
+            return handle(route);
         });
+    };
+    const start = async () => {
+        // Playwright asks the route that was added last first.
+        for (const pattern of holds)
+            await change('--hold', pattern, (route) =>
+                finished(route.request()),
+            );
+        for (const pattern of fails)
+            await change('--fail', pattern, (route) => route.abort('failed'));
+        for (const { pattern, status, file } of answers)
+            await change('--answer', pattern, (route) =>
+                // The file's extension gives the content type.
+                route.fulfill({ status, path: file }),
+            );
+    };
     const until = async (done, message) => {
         const deadline = Date.now() + timeout;
         while (!done()) {
@@ -282,6 +403,7 @@ async function holdRequests(page, patterns, timeout) {
     };
     const quiet = () => open.size === 0 && Date.now() - changed >= 500;
     return {
+        start,
         settled: () => {
             changed = Date.now();
             return until(
@@ -292,9 +414,26 @@ async function holdRequests(page, patterns, timeout) {
         check: () =>
             until(
                 () => unmatched.size === 0,
-                () => `No request matched --hold ${[...unmatched].join(', ')}.`,
+                () => `No request matched ${[...unmatched].join(', ')}.`,
             ),
     };
+}
+
+/** Lets a dialog, menu or tooltip finish opening. */
+async function animationsDone(page) {
+    await page.evaluate(() =>
+        Promise.all(
+            document
+                .getAnimations()
+                // A loading state may pulse or spin forever.
+                .filter(
+                    (animation) =>
+                        animation.effect?.getComputedTiming().endTime !==
+                        Infinity,
+                )
+                .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+    );
 }
 
 async function main() {
@@ -324,40 +463,52 @@ async function main() {
                 );
                 document.adoptedStyleSheets.push(sheet);
             });
-            const held =
-                args.holds.length > 0
-                    ? await holdRequests(page, args.holds, args.timeout)
+            const changed =
+                args.holds.length + args.fails.length + args.answers.length > 0
+                    ? await changeRequests(page, args)
                     : undefined;
+            // Without --changes-after, the first request is changed already.
+            if (args.changesAfter === undefined) await changed?.start();
             const settled =
-                held?.settled ?? (() => page.waitForLoadState('networkidle'));
+                changed?.settled ??
+                (() => page.waitForLoadState('networkidle'));
             await page.goto(target, {
-                waitUntil: held ? 'load' : 'networkidle',
+                waitUntil: changed ? 'load' : 'networkidle',
             });
-            if (held) await settled();
+            if (changed) await settled();
             if (args.wait) await page.waitForSelector(args.wait);
-            for (const selector of args.clicks) {
-                await page.click(selector);
+            // The changes start once `changesAfter` steps are done.
+            const changeAfter = async (done) => {
+                if (done === args.changesAfter) await changed?.start();
+            };
+            await changeAfter(0);
+            let hovering = false;
+            for (const [index, step] of args.steps.entries()) {
+                if ('press' in step) await page.keyboard.press(step.press);
+                else if ('hover' in step) await page.hover(step.hover);
+                else await page.click(step.click);
+                if (!('press' in step)) hovering = 'hover' in step;
                 await settled();
-                // Let a dialog or menu finish opening before the next step.
-                await page.evaluate(() =>
-                    Promise.all(
-                        document
-                            .getAnimations()
-                            // A loading state may pulse or spin forever.
-                            .filter(
-                                (animation) =>
-                                    animation.effect?.getComputedTiming()
-                                        .endTime !== Infinity,
-                            )
-                            .map((animation) =>
-                                animation.finished.catch(() => undefined),
-                            ),
-                    ),
-                );
+                await animationsDone(page);
+                await changeAfter(index + 1);
             }
-            await held?.check();
+            await changed?.check();
+            // No step has waited for what the changed requests lead to.
+            if (args.changesAfter === args.steps.length) {
+                await settled();
+                await animationsDone(page);
+            }
+            if (hovering) {
+                // A tooltip opens a moment after the pointer arrives. One that
+                // never does is reported when the crop is measured.
+                for (const selector of args.selectors)
+                    await page
+                        .waitForSelector(selector, { state: 'attached' })
+                        .catch(() => undefined);
+                await animationsDone(page);
+            }
             // Moves the pointer off the page content so no hover state shows.
-            await page.mouse.move(0, 0);
+            else await page.mouse.move(0, 0);
             await page.waitForTimeout(200);
             const box = await page.evaluate(
                 ({ selectors, outline }) => {
@@ -415,7 +566,7 @@ async function main() {
                 clip,
                 fullPage: !fits,
                 // Takes a pulsing or spinning loading state at its start.
-                animations: held ? 'disabled' : 'allow',
+                animations: args.holds.length > 0 ? 'disabled' : 'allow',
             });
             written.push(file);
             await page.close();

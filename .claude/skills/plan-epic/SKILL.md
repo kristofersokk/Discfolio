@@ -23,5 +23,8 @@ the project docs win: [conventions](../../../docs/conventions.md) (above all [pl
    issue tracker workflow places them. Decide the split and blocking edges
    yourself, as the conventions say. Done when every spec has tickets, every
    `Blocked by` names a real ticket, and every map lists all its tickets.
-3. **Report** each epic created, its ticket count and frontier, and any
-   product decision a spec left open for the user.
+3. **Ideas.** Delete from `docs/ideas.md` what the new specs cover, as
+   [Ideas](../../../docs/conventions/planner.md#ideas) says. Done when every
+   idea left in the file holds something no spec covers.
+4. **Report** each epic created, its ticket count and frontier, the ideas
+   deleted, and any product decision a spec left open for the user.

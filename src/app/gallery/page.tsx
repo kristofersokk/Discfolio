@@ -12,7 +12,9 @@ import {
     NavigationLink,
     type NavigationCount,
 } from '@/components/molecules/navigation-link';
+import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isGalleryAvailable } from './availability';
+import { ConfirmationDialogExample } from './confirmation-dialog-example';
 import { FailedCoverExample } from './failed-cover-example';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
@@ -174,17 +176,14 @@ export default function GalleryPage() {
             </Component>
 
             <Component title='Missing image'>
-                <Group scope='missing-image' title='Covers, on a card'>
+                <Group scope='missing-image' title='On a card'>
                     <div className='flex flex-wrap gap-3 rounded-xl bg-surface p-4'>
-                        {(['cover', 'album', 'release'] as const).map(
+                        {(['cover', 'album', 'release', 'artist'] as const).map(
                             (kind) => (
                                 <MissingImageSizes key={kind} kind={kind} />
                             ),
                         )}
                     </div>
-                </Group>
-                <Group scope='missing-image' title='Portrait, on the page' row>
-                    <MissingImageSizes kind='artist' />
                 </Group>
             </Component>
 
@@ -279,7 +278,7 @@ export default function GalleryPage() {
                 </Group>
                 <Group
                     scope='format-selector'
-                    title='Segmented, in the collection dialog'
+                    title='Segmented, in the Library dialog'
                 >
                     <div className='release-picker'>
                         <FormatSelectorExample look='segmented' />
@@ -324,6 +323,50 @@ export default function GalleryPage() {
                         ))}
                     </Group>
                 ))}
+            </Component>
+
+            <Component title='Confirmation dialog'>
+                <Group
+                    scope='confirmation-dialog'
+                    title='A removal, a long one and discarded edits'
+                    row
+                >
+                    <ConfirmationDialogExample />
+                </Group>
+            </Component>
+
+            <Component title='Saved badges'>
+                <Group scope='saved-badges' title='States, on a card'>
+                    <div className='grid gap-3 rounded-xl border border-border bg-surface p-4'>
+                        {(
+                            [
+                                ['In the Library', true, false],
+                                ['On the Wishlist', false, true],
+                                ['In both', true, true],
+                                ['In neither', false, false],
+                                ['With another', true, true, 'Saved-only'],
+                            ] as const
+                        ).map(([state, inLibrary, onWishlist, other]) => (
+                            <Row key={state}>
+                                <span className='w-32 text-sm text-muted-foreground'>
+                                    {state}
+                                </span>
+                                <span data-state={state}>
+                                    <SavedBadges
+                                        inLibrary={inLibrary}
+                                        onWishlist={onWishlist}
+                                    >
+                                        {other && (
+                                            <span className='browse-badge'>
+                                                {other}
+                                            </span>
+                                        )}
+                                    </SavedBadges>
+                                </span>
+                            </Row>
+                        ))}
+                    </div>
+                </Group>
             </Component>
 
             <Component title='Collection action'>

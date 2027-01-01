@@ -53,11 +53,6 @@ export function BrowseCardSkeletons({
     );
 }
 
-/** A small Skeleton in the place of a card's saved-status badge. */
-export function SavedStatusSkeleton() {
-    return <Skeleton className='browse-badge-skeleton w-20' />;
-}
-
 /**
  * A loading status message: announced to assistive technology, and shown as
  * a Skeleton line where the finished status will appear.

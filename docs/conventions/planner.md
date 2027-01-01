@@ -1,9 +1,9 @@
 # Conventions: planner
 
 Read before writing or triaging epics and tickets: a spec, a map, a follow-up,
-or the findings of a retro. The hard rules for every session are in
-[Always](always.md), including who may write an epic. Where the files go, their
-numbers, maps, statuses and [triage](../agents/issue-tracker.md#triaging-follow-ups)
+the findings of a retro, or the ideas file. The hard rules for every session
+are in [Always](always.md), including who may write an epic. Where the files
+go, their numbers, maps, statuses and [triage](../agents/issue-tracker.md#triaging-follow-ups)
 are in the [issue tracker](../agents/issue-tracker.md).
 
 ## Which skill
@@ -50,6 +50,29 @@ are in the [issue tracker](../agents/issue-tracker.md).
   as appropriate. When a rule follows from an ADR, keep the rule and link the
   ADR for the reason. Do not turn conventions into a history of one-off
   feature details.
+
+## Ideas
+
+[`docs/ideas.md`](../ideas.md) holds the user's raw ideas, one per heading, put
+there by `/ideas` or by hand. They are not agreed work: an idea is planned or
+built only after the user has discussed it.
+
+- **When a grilling session starts**, read the file. If the user gave a topic,
+  name the ideas that bear on it and bring them into the questions. If not,
+  list the headings and ask which to take up.
+- **While grilling**, treat an idea as a starting point that may be out of
+  date: check it against the code and the epics before asking about it.
+- **When the session ends**, the summary gives each idea taken up one outcome:
+    - **agreed**: it stays in the file until its spec or ticket is written. The
+      session that writes that, such as `/plan-epic`, deletes the idea in the
+      same change, so an abandoned chat loses nothing;
+    - **dropped**: delete it once the user has said so;
+    - **kept** for later: leave it, and add what the session settled.
+- When only part of an idea is agreed or dropped, delete that part and keep the
+  rest.
+- Commit a change to the file alone as `Ideas: <what changed>`. Git keeps the
+  deleted ideas, so the file has no archive or statuses.
+- Oxfmt ignores the file, so that rough notes never fail a check.
 
 ## From findings to tickets
 

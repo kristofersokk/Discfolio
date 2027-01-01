@@ -30,13 +30,15 @@ export function pidAlive(pid) {
  */
 export function listProcesses() {
     if (process.platform === 'win32') {
+        // Without UTF-8 it writes in the OEM code page, which turns characters
+        // such as `“` into `"` and so breaks the JSON.
         const out = execFileSync(
             'powershell.exe',
             [
                 '-NoProfile',
                 '-NonInteractive',
                 '-Command',
-                'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n="StartedAt";e={if ($_.CreationDate) {([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}}} | ConvertTo-Json -Compress',
+                '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n="StartedAt";e={if ($_.CreationDate) {([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}}} | ConvertTo-Json -Compress',
             ],
             {
                 encoding: 'utf8',

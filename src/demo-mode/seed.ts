@@ -12,6 +12,8 @@ import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
 import { unknownEditionName } from '@/library/schemas';
 import {
+    albumWishAlbum,
+    everyLevelWishes,
     movedRelease,
     previewAlbums,
     previewReleaseIdentification,
@@ -258,28 +260,57 @@ export async function seedDemoDatabase(
                 );
             }
 
-            for (const [index, album] of previewWishlistAlbums.entries()) {
-                await run(
+            const addWish = (
+                index: number,
+                albumId: string,
+                wishedEditionId: string | null,
+                releaseId: string | null,
+                formats: string[],
+            ) =>
+                run(
                     `insert into wishlist_selections
                     (id, album_id, edition_id, release_id, formats)
                  values (?, ?, ?, ?, ?)`,
                     [
                         wishId(index),
-                        album.id,
-                        await editionFor(
-                            album.id,
-                            album.wishlistReleaseId,
-                            editionId(100 + index),
-                        ),
-                        album.wishlistReleaseId,
-                        JSON.stringify(
-                            album.wishlistReleaseId
-                                ? []
-                                : album.wishlistFormats,
-                        ),
+                        albumId,
+                        wishedEditionId,
+                        releaseId,
+                        JSON.stringify(formats),
                     ],
                 );
-            }
+            for (const [index, album] of previewWishlistAlbums.entries())
+                await addWish(
+                    index,
+                    album.id,
+                    album === albumWishAlbum
+                        ? null
+                        : await editionFor(
+                              album.id,
+                              album.wishlistReleaseId,
+                              editionId(100 + index),
+                          ),
+                    album.wishlistReleaseId,
+                    album.wishlistReleaseId ? [] : album.wishlistFormats,
+                );
+            await addWish(
+                previewWishlistAlbums.length + 1,
+                everyLevelWishes.albumId,
+                null,
+                null,
+                everyLevelWishes.albumFormats,
+            );
+            await addWish(
+                previewWishlistAlbums.length + 2,
+                everyLevelWishes.albumId,
+                await editionFor(
+                    everyLevelWishes.albumId,
+                    null,
+                    editionId(202),
+                ),
+                null,
+                everyLevelWishes.standardEditionFormats,
+            );
 
             await run(
                 `insert into editions (id, album_id, kind, name) values (?, ?, 'collector', ?)`,
@@ -294,20 +325,16 @@ export async function seedDemoDatabase(
                 [movedRelease.id, movedRelease.edition.id],
             );
 
-            await run(
-                `insert into wishlist_selections
-                    (id, album_id, edition_id, release_id, formats)
-                 values (?, ?, ?, ?, '[]')`,
-                [
-                    wishId(previewWishlistAlbums.length),
+            await addWish(
+                previewWishlistAlbums.length,
+                unlistedWishedRelease.albumId,
+                await editionFor(
                     unlistedWishedRelease.albumId,
-                    await editionFor(
-                        unlistedWishedRelease.albumId,
-                        unlistedWishedRelease.id,
-                        editionId(201),
-                    ),
                     unlistedWishedRelease.id,
-                ],
+                    editionId(201),
+                ),
+                unlistedWishedRelease.id,
+                [],
             );
             for (const { id, albumId, movedTo } of unlistedReleases) {
                 await run(

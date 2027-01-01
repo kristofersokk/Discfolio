@@ -1,15 +1,19 @@
 // A `node --test` reporter that records how long each test file took, slowest
 // first, in .scratch/check-logs/test-timings.json. It prints nothing, so it
-// runs beside the reporter that prints the results.
+// runs beside the reporter that prints the results. log-reporter.mjs records
+// the same and also writes the results.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const path = join('.scratch', 'check-logs', 'test-timings.json');
 
-// The file is rewritten after every test file, so an interrupted run keeps the
-// timings it got to.
-/** @param {AsyncIterable<import('node:test/reporters').TestEvent>} source */
-export default async function* timingsReporter(source) {
+/**
+ * Passes the events on and records the timings in them. The file is rewritten
+ * after every test file, so an interrupted run keeps the timings it got to.
+ *
+ * @param {AsyncIterable<import('node:test/reporters').TestEvent>} source
+ */
+export async function* recordTimings(source) {
     /** @type {{ file: string, seconds: number, passed: boolean }[]} */
     const timings = [];
     const write = () => {
@@ -17,7 +21,9 @@ export default async function* timingsReporter(source) {
         writeFileSync(path, `${JSON.stringify(timings, null, 4)}\n`);
     };
     write();
-    for await (const { type, data } of source) {
+    for await (const event of source) {
+        yield event;
+        const { type, data } = event;
         // Besides its tests, each file completes as a top-level test named
         // after it, which lasts as long as the file's process.
         if (
@@ -35,5 +41,10 @@ export default async function* timingsReporter(source) {
         timings.sort((a, b) => b.seconds - a.seconds);
         write();
     }
+}
+
+/** @param {AsyncIterable<import('node:test/reporters').TestEvent>} source */
+export default async function* timingsReporter(source) {
+    for await (const _event of recordTimings(source));
     yield* [];
 }

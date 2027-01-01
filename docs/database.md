@@ -91,8 +91,12 @@ matches, renames or removes it; the collector deletes it once no Release, Copy
 or wish uses it. Deleting the correction restores the derived result. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 
-Owned Copies and Wishlist selections always refer to an Edition and may also
-name a specific catalog Release; one that names a Release follows it to its
+Owned Copies always refer to an Edition, and so do Wishlist selections, except an
+Album wish: it has no `edition_id`, an Album has at most one, and derivation and
+the removal of other entries leave it alone. The database refuses a second one
+for the Album and a selection that names a Release without an Edition. Copies and
+Wishlist selections with an Edition may also name a specific catalog Release; one
+that names a Release follows it to its
 derived Edition, and keeps its Edition when the Album no longer has the
 Release. One for a whole Standard or Unknown edition follows that kind when
 another Edition takes it; two wishes that meet there become one. Catalog Release Formats remain independent of owned Copies.
@@ -125,6 +129,26 @@ Completed Artist and Album search pages are cached independently, with
 timestamps for freshness and expiration. Expired pages are removed during
 search-cache access; clearing search history does not modify collection
 tables.
+An `artist_discographies` row holds an Artist's details with the complete
+discography from the last load that finished: the Albums, the IDs of those hidden
+because they are not eligible or of another type, whether MusicBrainz sent an
+Album that could not be read, and when the load was completed. The server
+collects a load's pages in memory and writes the row once, with the last page,
+so an unfinished load leaves the row as it was. So does one during which
+MusicBrainz got or lost an Album, and one that began before the load that is
+stored. The row is not tied to saved Albums and does not expire. The eligibility
+saved for a saved Album is newer and wins over it.
+A `cached_artist_images` row holds an Artist's image with its credit, and an
+`artists_without_image` row says that the Artist's sources have no image that
+may be shown. A failure of a source, such as an answer that cannot be read,
+stores neither. An update or a refresh of the discography sets `due` on that
+row, so that the next request for the image looks again. The row stays as it is
+when a source fails then.
+An `artist_descriptions` row holds an Artist's description as Wikipedia sent it,
+with the title and address of its article, or nothing but the Artist's ID when
+there is no description. An introduction of more than 20,000 characters, likely a
+whole article without headings, counts as none. The row has a `due` of its own
+that works in the same way.
 
 ## Creating and applying migrations
 

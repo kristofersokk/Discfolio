@@ -10,7 +10,7 @@ import { GET } from '@/app/api/library/[id]/route';
 import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const artistId = '00000000-0000-4000-8000-000000000002';
@@ -33,19 +33,22 @@ function album(albumId: string) {
 /** Saves the Album's Unknown edition in the Library with these formats. */
 async function update(formats: string[], albumId = id, confirmRemoval = false) {
     // Without a database, the save itself is to fail.
-    const editions = await draftEditions(albumId).catch(() => []);
+    const opened = await madeFrom(albumId).catch(() => ({
+        editions: [],
+        entryIds: [],
+    }));
     return saveSelections(
         new Request(`http://localhost/api/albums/${albumId}/selections`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list: 'library',
-                draftEditions: editions,
+                madeFrom: opened,
                 album: album(albumId),
                 selections: formats.length
                     ? [{ editionId: null, formats }]
                     : [],
-                confirmRemoval,
+                confirmedCopyIds: confirmRemoval ? await copyIds(albumId) : [],
             }),
         }),
         { params: Promise.resolve({ id: albumId }) },

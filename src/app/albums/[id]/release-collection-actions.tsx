@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import { collectionListLabels } from '@/library/release-collection';
 import {
@@ -12,11 +12,11 @@ const lists = ['library', 'wishlist'] as const;
 
 /**
  * A Release row's Library and Wishlist actions, on for the lists that hold the
- * exact Release. An off action adds the Release; an on
- * action opens the collection dialog, where removing it is a deliberate step,
- * so neither is a toggle and each is named for what it does. An owned Release
- * cannot be wished for, and one that another Album holds cannot be added (see
- * `releaseCollectionState`).
+ * exact Release. An off action adds the Release. An on heart removes the wish
+ * at once; an on Library action opens the Library dialog, where removing the
+ * Release is a deliberate step. The names say what a press does, so neither is
+ * a toggle. An owned Release cannot be wished for, and one that another Album
+ * holds cannot be added (see `releaseCollectionState`).
  *
  * A row has them twice, and the stylesheet shows one by the row's own width:
  * with text before the Release menu, and in narrow rows as icons after it.
@@ -32,8 +32,10 @@ export function ReleaseCollectionButtons({
     const collection = useReleaseCollection();
     const state = collection.state(release.id);
     const reasonId = useId();
+    const buttons = useRef<HTMLSpanElement>(null);
     return (
         <span
+            ref={buttons}
             className={
                 iconOnly
                     ? 'release-collection-icons'
@@ -44,9 +46,11 @@ export function ReleaseCollectionButtons({
                 const label = collectionListLabels[list];
                 const on = state[list];
                 const blocked = state.blocked[list];
-                const name = on
-                    ? `${list === 'library' ? 'In' : 'On'} ${label}: edit collection…`
-                    : `Add to ${label}`;
+                const name = !on
+                    ? `Add to ${label}`
+                    : list === 'library'
+                      ? 'In Library: edit collection…'
+                      : 'On Wishlist: remove wish';
                 const pending =
                     collection.pending?.list === list &&
                     collection.pending.releaseId === release.id;
@@ -58,7 +62,9 @@ export function ReleaseCollectionButtons({
                         size='sm'
                         iconOnly={iconOnly}
                         name={name}
-                        aria-haspopup={on ? 'dialog' : undefined}
+                        aria-haspopup={
+                            on && list === 'library' ? 'dialog' : undefined
+                        }
                         aria-describedby={
                             blocked ? `${reasonId}-${list}` : undefined
                         }
@@ -70,15 +76,21 @@ export function ReleaseCollectionButtons({
                                 !collection.available ||
                                 release.editionId === null)
                         }
-                        onClick={(event) =>
-                            on
-                                ? collection.edit(
-                                      list,
-                                      release,
-                                      event.currentTarget,
-                                  )
-                                : collection.add(list, release)
+                        // Without its wish, an owned Release's heart is blocked.
+                        focusIfDisabled={() =>
+                            buttons.current?.querySelector<HTMLElement>(
+                                '[data-list="library"]',
+                            ) ?? null
                         }
+                        onClick={(event) => {
+                            if (!on) collection.add(list, release);
+                            else if (list === 'library')
+                                collection.editLibrary(
+                                    release,
+                                    event.currentTarget,
+                                );
+                            else collection.removeWish(release);
+                        }}
                     />
                 );
             })}

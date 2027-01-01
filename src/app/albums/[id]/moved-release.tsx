@@ -31,7 +31,7 @@ export function ReleaseElsewhereStrip({
     /** What gets the focus when the strip is gone with its button. */
     focusAfterMove: () => HTMLElement | null | undefined;
     /** Called when a link is followed; the event can prevent it. */
-    onNavigate?: (event: { preventDefault: () => void }) => void;
+    onNavigate?: (event: { preventDefault: () => void }, href: string) => void;
 }) {
     const collection = useReleaseCollection();
     const { elsewhere } = collection.state(release.id);
@@ -40,13 +40,21 @@ export function ReleaseElsewhereStrip({
     const textId = useId();
     const button = useRef<HTMLButtonElement>(null);
     const pressed = useRef(false);
-    // The button loses the focus while it is disabled or when it is removed.
+    // The focus is lost when the button is removed.
     useEffect(() => {
         if (!pressed.current || moving) return;
         pressed.current = false;
-        const target = button.current ?? focusAfterMove();
-        const active = document.activeElement;
-        if (target && (!active || active.contains(target))) target.focus();
+        if (button.current) return;
+        const focusTarget = () => {
+            const target = focusAfterMove();
+            const active = document.activeElement;
+            if (target && (!active || active.contains(target))) target.focus();
+        };
+        focusTarget();
+        // When a focused element is removed from a dialog, Base UI focuses the
+        // dialog itself, and once more in the next frame. It asks for that frame
+        // in a microtask queued before this one, so this comes after it.
+        queueMicrotask(() => requestAnimationFrame(focusTarget));
     });
     const Icon = elsewhere?.library.length ? LibraryIcon : WishlistIcon;
     return (
@@ -61,23 +69,23 @@ export function ReleaseElsewhereStrip({
                         id={textId}
                         className='min-w-0 flex-[1_1_9rem] wrap-anywhere'
                     >
-                        {releaseElsewhereParts(elsewhere).map((part, index) =>
-                            typeof part === 'string' ? (
-                                part
-                            ) : (
+                        {releaseElsewhereParts(elsewhere).map((part, index) => {
+                            if (typeof part === 'string') return part;
+                            const href = albumHref(part.id, collection.ownPath);
+                            return (
                                 <Link
                                     key={`${part.id}-${index}`}
                                     className='text-tertiary underline underline-offset-4 hover:no-underline'
-                                    href={albumHref(
-                                        part.id,
-                                        collection.ownPath,
-                                    )}
-                                    {...(onNavigate && { onNavigate })}
+                                    href={href}
+                                    {...(onNavigate && {
+                                        onNavigate: (event) =>
+                                            onNavigate(event, href),
+                                    })}
                                 >
                                     {part.title}
                                 </Link>
-                            ),
-                        )}
+                            );
+                        })}
                     </span>
                     <Button
                         ref={button}

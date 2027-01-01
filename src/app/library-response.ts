@@ -1,16 +1,20 @@
 import { z } from 'zod';
 import { savedAlbumSchema, wishedAlbumSchema } from '@/library/schemas';
-import { editionsChangedCode } from '@/library/store';
+import type { OutdatedCode } from '@/library/store';
 
-/** Whether a save was refused because its draft's Editions are outdated. */
-export async function editionsChanged(response: Response): Promise<boolean> {
-    if (response.status !== 409) return false;
+/** Why a change was refused because it was made from an outdated page, or null. */
+export async function outdatedCode(
+    response: Response,
+): Promise<OutdatedCode | null> {
+    if (response.status !== 409) return null;
     const body: unknown = await response
         .clone()
         .json()
         .catch(() => null);
-    return z.object({ code: z.literal(editionsChangedCode) }).safeParse(body)
-        .success;
+    const refusal = z
+        .object({ code: z.enum(['editions-changed', 'selections-changed']) })
+        .safeParse(body);
+    return refusal.data?.code ?? null;
 }
 
 export async function readLibraryResponse(

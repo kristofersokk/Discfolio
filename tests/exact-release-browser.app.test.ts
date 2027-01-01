@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
+import { confirmQuestion, question } from './support/confirmation.ts';
 import { readBoxes } from './support/read-boxes.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -654,20 +655,25 @@ test(
             assert.equal(selections.libraryReleaseIds.length, 2);
             assert.equal(selections.editions[0].libraryFormats, null);
             // An owned Release cannot be wished for, and says why.
-            await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog
-                .getByLabel('Standard edition', { exact: true })
-                .check();
-            await standard
-                .getByText('Choose exact Releases', { exact: true })
-                .click();
-            const ownedChoice = standard.getByRole('checkbox', {
-                name: /^Unknown format.*Already in your Library/u,
-            });
-            assert.equal(await ownedChoice.isDisabled(), true);
-            page.once('dialog', (prompt) => prompt.accept());
-            await page.keyboard.press('Escape');
-            await dialog.waitFor({ state: 'hidden' });
+            const releaseRow = (title: string) =>
+                page
+                    .getByRole('region', { name: 'Releases' })
+                    .getByRole('listitem')
+                    .filter({
+                        has: page.getByRole('heading', {
+                            name: title,
+                            exact: true,
+                        }),
+                    });
+            const ownedHeart = releaseRow('Unknown format').getByRole(
+                'button',
+                { name: 'Add to Wishlist', exact: true },
+            );
+            await releaseRow('Unknown format')
+                .getByText('Already in your Library', { exact: true })
+                .first()
+                .waitFor({ state: 'attached' });
+            assert.equal(await ownedHeart.isDisabled(), true);
             // Wishes saved before that rule stay, and the rest of this test
             // covers them.
             const legacyOrm = await MikroORM.init({
@@ -692,7 +698,7 @@ test(
                     );
             await legacyOrm.close();
             await page.reload();
-            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Standard edition', { exact: true })
                 .check();
@@ -701,11 +707,6 @@ test(
                 .click();
             await standard.getByRole('tab', { name: 'Unknown' }).click();
             assert.equal(await standard.getByText(/Multi format/).count(), 0);
-            await standard
-                .getByRole('checkbox', {
-                    name: /^Unknown format/,
-                })
-                .check();
             await standard
                 .getByRole('checkbox', { name: /^Valid date/u })
                 .check();
@@ -720,7 +721,7 @@ test(
             await standard.getByRole('tab', { name: 'CD' }).click();
             await standard
                 .getByRole('checkbox', { name: /^Multi format/ })
-                .check();
+                .waitFor();
             await standard.getByRole('tab', { name: 'Vinyl/LP' }).click();
             assert.equal(
                 await standard
@@ -802,22 +803,9 @@ test(
                 }),
                 { page: true, dialog: true },
             );
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
-            const both = await (
-                await page.request.get(`${base}/api/albums/${id}/selections`)
-            ).json();
-            assert.equal(both.wishlistReleaseIds.length, 4);
-            assert.equal(
-                both.wishlistReleaseIds.filter(
-                    (releaseId: string) =>
-                        releaseId === '00000000-0000-4000-8000-000000000002',
-                ).length,
-                1,
-            );
-            assert.deepEqual(both.editions[0].wishlistFormats, []);
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Standard edition', { exact: true })
@@ -908,13 +896,13 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Multi format/ })
                 .uncheck();
-            page.once('dialog', async (prompt) => {
-                assert.match(prompt.message(), /all.*Copies/i);
-                await prompt.accept();
-            });
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await question(page)
+                .getByRole('button', { name: 'Remove 2 Copies' })
+                .waitFor();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
@@ -933,10 +921,10 @@ test(
             );
             await openAlbumMenuItem(page, 'Manage Library');
             await standard.getByLabel('CD', { exact: true }).uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden' });
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
@@ -948,62 +936,32 @@ test(
             await standard
                 .getByRole('checkbox', { name: /^Unknown format/ })
                 .uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
             await dialog
                 .getByRole('button', { name: 'Save selections' })
                 .click();
+            await confirmQuestion(page);
             await dialog.waitFor({ state: 'hidden', timeout: 5000 });
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
             ).json();
             assert.deepEqual(current.libraryReleaseIds, []);
-            assert.equal(
-                (
-                    await page.request.put(
-                        `${base}/api/albums/${id}/selections`,
-                        {
-                            data: {
-                                list: 'wishlist',
-                                draftEditions: current.editions,
-                                selections: [
-                                    {
-                                        editionId:
-                                            '00000000-0000-4000-8000-000000000010',
-                                        formats: [],
-                                    },
-                                ],
-                            },
-                        },
-                    )
-                ).status(),
-                200,
-            );
-            await page.reload();
-            await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog
-                .getByLabel('Standard edition', { exact: true })
-                .check();
-            await standard
-                .getByText('Choose exact Releases', { exact: true })
+            // No longer owned, it still has the wish, which its heart removes.
+            await releaseRow('Unknown format')
+                .getByRole('button', { name: 'On Wishlist: remove wish' })
                 .click();
-            await standard
-                .getByRole('checkbox', { name: /^Unknown format/ })
-                .uncheck();
-            page.once('dialog', (prompt) => prompt.accept());
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
-            await dialog.waitFor({ state: 'hidden' });
+            await releaseRow('Unknown format')
+                .getByRole('button', { name: 'Add to Wishlist' })
+                .waitFor();
             current = await (
                 await page.request.get(`${base}/api/albums/${id}/selections`)
             ).json();
-            assert.equal(current.editions[0].wishlistFormats, null);
             assert.equal(
                 current.wishlistReleaseIds.includes(
                     '00000000-0000-4000-8000-000000000003',
                 ),
                 false,
             );
+            assert.equal(current.hasWishlist, false);
             await page.route(`**/api/albums/${id}/selections`, (route) =>
                 route.fulfill({
                     status: 503,

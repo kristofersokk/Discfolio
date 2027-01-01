@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import {
+    albumWishAlbum,
+    everyLevelWishes,
     previewAlbums,
     previewReleases,
     previewWishlistAlbums,
@@ -61,6 +63,23 @@ test('demo seed creates constrained copies and isolated fixture counts', async (
         assert.equal(
             Number(wishlistAlbums[0]?.count),
             previewWishlistAlbums.length,
+        );
+        // One Album has only an Album wish, and one has wishes at every level.
+        const wishes = await connection.execute<
+            { album_id: string; levels: string }[]
+        >(
+            `select album_id, group_concat(level) as levels from (
+                select distinct album_id, case when edition_id is null then 'Album' when release_id is null then 'Edition' else 'Release' end as level
+                from wishlist_selections where album_id in (?, ?) order by level
+            ) group by album_id`,
+            [albumWishAlbum.id, everyLevelWishes.albumId],
+        );
+        assert.deepEqual(
+            new Map(wishes.map((row) => [row.album_id, row.levels])),
+            new Map([
+                [albumWishAlbum.id, 'Album'],
+                [everyLevelWishes.albumId, 'Album,Edition,Release'],
+            ]),
         );
         assert.equal(Number(copies[0]?.count), previewAlbums.length);
         assert.equal(Number(constrainedCopies[0]?.count), 0);
