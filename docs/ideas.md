@@ -24,3 +24,15 @@ requests. Not now: the first version of price search skips such stores and only
 links to their search. Checked on 2027-01-01: muziker.ee answers with a
 Cloudflare Turnstile challenge, and its robots.txt also disallows its search and
 product pages.
+
+## Onboarding that asks for new preferences
+
+Add an onboarding that asks for the preferences that haven't been asked about
+yet. When an update adds a new preference, onboarding opens again and asks only
+that one. It can be skipped, so every preference needs a default value.
+
+Discussed on 2027-01-01, before the Settings page existed: one step per
+preference, with "Skip" and "Skip all". A skipped preference takes its default,
+counts as asked and doesn't come back. Everything stays editable in Settings.
+Country has no safe default, so onboarding could suggest one from the browser's
+language.
