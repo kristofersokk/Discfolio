@@ -37,7 +37,10 @@ out as the Dockerfile does it, first with `DISCFOLIO_CONFIG_DIR` set and also
 without it. It passes on Windows, and on Linux in WSL, where it was run once
 through a temporary test file.
 
-The Docker image was not built or started: Docker was not running.
+The Docker image was built and started on 2027-01-01, after the review fixes: it
+is 311 MB, applies the migration to an empty `/config`, and serves the start page,
+its stylesheet and `/api/library`. An image was not built from the code before
+this epic.
 
 Seen failing first, with `npm run test:standalone`: on the old build,
 "Standalone output must not include docs/"; with only the comment, "Cannot find
