@@ -851,6 +851,11 @@ h2 {
     pointer-events: none;
     overflow-wrap: anywhere;
 }
+/* A toast with an offer stays while it is pointed at. */
+.toast-offer {
+    flex-wrap: wrap;
+    pointer-events: auto;
+}
 .toast-error {
     border-inline-start: 0.55rem solid var(--color-destructive);
 }

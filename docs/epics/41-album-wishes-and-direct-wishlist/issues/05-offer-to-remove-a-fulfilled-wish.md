@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 04
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The button appears after adding from a Release row and from the Library dialog, when an Album wish or the wish for the Copy's Edition names one of its Formats or any Format. A wish for other Formats or another Edition brings no button.
 - [ ] Pressing it removes only the wishes that fit, and the hearts, hints and counts follow. If it fails, the wishes stay and the error is shown.

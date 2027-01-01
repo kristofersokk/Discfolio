@@ -346,7 +346,29 @@ export const wishSaveSchema = z.union([
     }),
 ]);
 
-export const wishRemovalSchema = z.strictObject({ target: wishTargetSchema });
+/**
+ * Wishes to remove: the one for a target, or those of the named ones that the
+ * named Copies still fulfil (see `removeFulfilledWishes`).
+ */
+export const wishRemovalSchema = z.union([
+    z.strictObject({ target: wishTargetSchema }),
+    z.strictObject({
+        fulfilled: z.strictObject({
+            copyIds: z.array(z.uuid()).min(1),
+            wishIds: z.array(z.uuid()).min(1),
+        }),
+    }),
+]);
+
+/** A wish that new Copies fulfil, as its offer to remove it names it. */
+const fulfilledWishSchema = z.object({
+    id: z.uuid(),
+    /** Null for the Album wish, which is for any Edition. */
+    editionName: z.string().nullable(),
+    /** None means any. */
+    formats: z.array(ownedFormatSchema),
+});
+export type FulfilledWish = z.infer<typeof fulfilledWishSchema>;
 
 const albumLinkSchema = z.object({ id: albumIdSchema, title: z.string() });
 export type AlbumLink = z.infer<typeof albumLinkSchema>;
@@ -367,6 +389,17 @@ export const editionSelectionsResponseSchema = z.object({
         )
         .default([]),
     wishlistReleaseIds: z.array(z.uuid()).default([]),
+    /**
+     * Only in the answer to a change that added Copies: those that fulfil
+     * wishes, and these wishes, or null for none.
+     */
+    fulfilled: z
+        .object({
+            copyIds: z.array(z.uuid()),
+            wishes: z.array(fulfilledWishSchema),
+        })
+        .nullable()
+        .default(null),
     /**
      * The Album's Releases that a Copy or wish in another Album names, with
      * those Albums: MusicBrainz moved the Release here from them.
@@ -422,6 +455,12 @@ export const editionSelectionsResponseSchema = z.object({
         }),
     ),
 });
+/** The answer to the removal of fulfilled wishes. */
+export const fulfilledWishRemovalResponseSchema =
+    editionSelectionsResponseSchema.extend({
+        /** The named wishes that stay, as the Copies fulfil them no more. */
+        keptWishIds: z.array(z.uuid()),
+    });
 /** The Albums other than its own in which Copies and wishes name a Release. */
 export type ReleaseElsewhere = Pick<
     z.infer<

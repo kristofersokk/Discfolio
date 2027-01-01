@@ -25,8 +25,10 @@ import {
     type editionSelectionsChangeSchema,
     type releaseCollectionChangeSchema,
     type scopedCollectionRemovalSchema,
+    type wishRemovalSchema,
     type wishSaveSchema,
     type AlbumLink,
+    type FulfilledWish,
     type OwnedFormat,
     type WishTarget,
 } from './schemas.ts';
@@ -533,6 +535,74 @@ async function releaseToSave(
 }
 
 /**
+ * The Album's wishes that one of the Copies fulfils, the Album wish first, and
+ * the Copies that fulfil them. A Copy fulfils the Album wish and the wish for
+ * its whole Edition when the wish names one of its Formats or any. A wish for
+ * an exact Release is none of them: it goes when that Release is added.
+ */
+async function fulfilledWishes(
+    em: EntityManager,
+    albumId: string,
+    copyIds: ReadonlySet<string>,
+) {
+    if (!copyIds.size) return { copies: [], wishes: [] };
+    const copies = (
+        await em
+            .getRepository(CopyEntity)
+            .find({ album: albumId }, { populate: ['release'] })
+    ).filter(({ id }) => copyIds.has(id));
+    const wishes = await em
+        .getRepository(WishlistSelectionEntity)
+        .find({ album: albumId, release: null }, { populate: ['edition'] });
+    const fulfils = (
+        { edition, release, format }: (typeof copies)[number],
+        wish: (typeof wishes)[number],
+    ) =>
+        (!wish.edition || wish.edition.id === edition.id) &&
+        (!wish.formats.length ||
+            wish.formats.some((wished) =>
+                release ? release.formats.includes(wished) : format === wished,
+            ));
+    return {
+        copies: copies.filter((copy) =>
+            wishes.some((wish) => fulfils(copy, wish)),
+        ),
+        wishes: wishes
+            .filter((wish) => copies.some((copy) => fulfils(copy, wish)))
+            .toSorted((a, b) =>
+                a.edition && b.edition
+                    ? compareEditions(a.edition, b.edition)
+                    : Number(a.edition !== null) - Number(b.edition !== null),
+            ),
+    };
+}
+
+/** What the answer to a change that added the Copies says of wishes. */
+async function fulfilledAnswer(
+    em: EntityManager,
+    albumId: string,
+    addedCopyIds: readonly string[],
+) {
+    const { copies, wishes } = await fulfilledWishes(
+        em,
+        albumId,
+        new Set(addedCopyIds),
+    );
+    return wishes.length
+        ? {
+              copyIds: copies.map(({ id }) => id),
+              wishes: wishes.map(({ id, edition, formats }): FulfilledWish => ({
+                  id,
+                  editionName: edition ? editionDisplayName(edition) : null,
+                  formats: ownedFormats.filter((format) =>
+                      formats.includes(format),
+                  ),
+              })),
+          }
+        : null;
+}
+
+/**
  * Applies a Release row's change to one exact Release. It names only that
  * Release, so a row whose view of the other selections is out of date can
  * never replace or delete them.
@@ -541,7 +611,7 @@ export async function changeReleaseCollection(
     albumId: string,
     change: z.infer<typeof releaseCollectionChangeSchema>,
 ) {
-    await withDatabase((orm) =>
+    const fulfilled = await withDatabase((orm) =>
         queueWrite(orm, async (em) => {
             const { release, edition } = await releaseToSave(
                 em,
@@ -552,6 +622,7 @@ export async function changeReleaseCollection(
             const copies = await em
                 .getRepository(CopyEntity)
                 .count({ album: albumId, release: change.releaseId });
+            const added: string[] = [];
             if (!copies) {
                 await refuseSavedElsewhere(em, albumId, change.releaseId);
                 // Adding an exact Release to the Library removes its exact
@@ -560,7 +631,7 @@ export async function changeReleaseCollection(
                     .getRepository(WishlistSelectionEntity)
                     .find({ album: albumId, release: change.releaseId });
                 for (const wish of wishes) em.remove(wish);
-                em.create(CopyEntity, {
+                const { id } = em.create(CopyEntity, {
                     id: randomUUID(),
                     album,
                     edition,
@@ -568,11 +639,13 @@ export async function changeReleaseCollection(
                     format: null,
                     dateAdded: new Date().toISOString(),
                 });
+                added.push(id);
             }
             await em.flush();
+            return fulfilledAnswer(em, albumId, added);
         }),
     );
-    return listEditionSelections(albumId);
+    return { ...(await listEditionSelections(albumId)), fulfilled };
 }
 
 /**
@@ -701,12 +774,48 @@ export async function removeWish(albumId: string, target: WishTarget) {
 }
 
 /**
+ * Removes those of the named wishes that the named Copies fulfil now. A wish
+ * that was changed meanwhile, or whose Copy is gone, may no longer be one and
+ * stays, as does any other wish, also one that was added since.
+ */
+export async function removeFulfilledWishes(
+    albumId: string,
+    {
+        copyIds,
+        wishIds,
+    }: Extract<
+        z.infer<typeof wishRemovalSchema>,
+        { fulfilled: unknown }
+    >['fulfilled'],
+) {
+    const keptWishIds = await withDatabase((orm) =>
+        queueWrite(orm, async (em) => {
+            const { wishes } = await fulfilledWishes(
+                em,
+                albumId,
+                new Set(copyIds),
+            );
+            for (const wish of wishes)
+                if (wishIds.includes(wish.id)) em.remove(wish);
+            await em.flush();
+            const left = await em
+                .getRepository(WishlistSelectionEntity)
+                .find({ album: albumId });
+            return left
+                .map(({ id }) => id)
+                .filter((id) => wishIds.includes(id));
+        }),
+    );
+    return { ...(await listEditionSelections(albumId)), keptWishIds };
+}
+
+/**
  * Saves the Library dialog's draft, which replaces the whole-Edition Copies.
  * It is refused when the Album's shown Editions are not the
  * ones the draft was made from.
  */
 export async function saveEditionSelections(albumId: string, change: Change) {
-    await withDatabase((orm) =>
+    const fulfilled = await withDatabase((orm) =>
         queueWrite(orm, async (em) => {
             const album = await savedAlbum(em, albumId, change.album);
 
@@ -722,6 +831,7 @@ export async function saveEditionSelections(albumId: string, change: Change) {
             )
                 throw new EditionsChangedError();
             const dateAdded = new Date().toISOString();
+            const added: string[] = [];
             if (change.removeReleaseIds.length) {
                 const copies = await em.getRepository(CopyEntity).find({
                     album: albumId,
@@ -776,8 +886,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                             .find({ album: albumId, release: releaseId });
                         for (const wish of wishes) em.remove(wish);
                     }
-                    if (!copies.length)
-                        em.create(CopyEntity, {
+                    if (!copies.length) {
+                        const { id } = em.create(CopyEntity, {
                             id: randomUUID(),
                             album,
                             edition,
@@ -785,6 +895,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                             format: null,
                             dateAdded,
                         });
+                        added.push(id);
+                    }
                 }
             }
             const copies = await em
@@ -810,8 +922,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                                 copy.edition.id === edition.id &&
                                 copy.format === format,
                         )
-                    )
-                        em.create(CopyEntity, {
+                    ) {
+                        const { id } = em.create(CopyEntity, {
                             id: randomUUID(),
                             album,
                             edition,
@@ -819,6 +931,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                             format,
                             dateAdded,
                         });
+                        added.push(id);
+                    }
                 }
             }
             if (matchingWishesToRemove.size) {
@@ -833,7 +947,8 @@ export async function saveEditionSelections(albumId: string, change: Change) {
                         em.remove(wish);
             }
             await em.flush();
+            return fulfilledAnswer(em, albumId, added);
         }),
     );
-    return listEditionSelections(albumId);
+    return { ...(await listEditionSelections(albumId)), fulfilled };
 }

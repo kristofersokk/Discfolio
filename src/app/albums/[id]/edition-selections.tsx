@@ -5,12 +5,14 @@ import { Menu } from '@base-ui/react/menu';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import type { z } from 'zod';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
     unknownEditionName,
     editionSelectionsChangeSchema,
     editionSelectionsResponseSchema,
+    fulfilledWishRemovalResponseSchema,
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
@@ -88,6 +90,7 @@ import {
     type ReleaseCollection,
     type RowRelease,
 } from './release-collection-context';
+import { FulfilledWishes } from './fulfilled-wishes';
 import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
 import {
     albumRefreshMenuActions,
@@ -96,6 +99,7 @@ import {
 } from '@/app/catalog-actions';
 
 const releaseFormats = formatFilterOptions(true);
+const wishNames = new Intl.ListFormat('en-GB');
 type Draft = {
     /** Null is the Unknown edition that saving creates for an Album without Editions. */
     editionId: string | null;
@@ -147,12 +151,17 @@ function rowAfterMove(row: Draft, releaseId: string): Draft {
     };
 }
 
-function readSelections(value: unknown) {
-    const result = editionSelectionsResponseSchema.safeParse(value);
+/** The Copies that a change added and the wishes that they fulfil. */
+type Fulfilled = NonNullable<ReturnType<typeof readSelections>['fulfilled']>;
+
+function readAnswer<T>(schema: z.ZodType<T>, value: unknown): T {
+    const result = schema.safeParse(value);
     if (!result.success)
         throw new Error('Editions returned an invalid response. Please retry.');
     return result.data;
 }
+const readSelections = (value: unknown) =>
+    readAnswer(editionSelectionsResponseSchema, value);
 
 function makeDraft(editions: EditionSelection[]): Draft[] {
     const rows: { id: string | null; name: string }[] = editions.length
@@ -287,6 +296,13 @@ export function EditionSelections({
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
+    // Withdraws the offers to remove fulfilled wishes that are still shown.
+    const offers = useRef(new Set<() => void>());
+    // Called once no change is being saved (see `noChangeRunning`).
+    const waiting = useRef<(() => void)[]>([]);
+    const changing =
+        busy || rowPending !== null || moving !== null || savingWish;
+    const isChanging = useRef(changing);
     const scopedDraft = draft
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
@@ -361,6 +377,19 @@ export function EditionSelections({
         })();
         return () => controller.abort();
     }, [album.id, dialogOpen, releaseRevision, releaseAttempt, notify]);
+
+    useEffect(() => {
+        isChanging.current = changing;
+        if (!changing) waiting.current.shift()?.();
+    }, [changing]);
+
+    // Another page would not show what an offer's button changes here.
+    useEffect(() => {
+        const shown = offers.current;
+        return () => {
+            for (const withdraw of shown) withdraw();
+        };
+    }, []);
 
     /** Opens the Library dialog, for one Edition or for all of them. */
     function open(
@@ -495,12 +524,11 @@ export function EditionSelections({
         setRowErrors(({ [releaseId]: _previous, ...rest }) => rest);
         setMoveErrors(({ [releaseId]: _previous, ...rest }) => rest);
         try {
-            applySelections(
-                readSelections(
-                    await readLibraryResponse(await send(), 'Editions'),
-                ),
+            const data = readSelections(
+                await readLibraryResponse(await send(), 'Editions'),
             );
-            notify(done);
+            applySelections(data);
+            notifySaved(done, data.fulfilled);
         } catch (caught) {
             const message = notifyError(notify, caught, failure);
             setRowErrors((current) => ({ ...current, [releaseId]: message }));
@@ -576,6 +604,7 @@ export function EditionSelections({
     /** What saves the Album with its first entry. */
     const albumDetails = { ...album, credits: album.credits ?? [] };
 
+    const wishPath = `/api/albums/${encodeURIComponent(album.id)}/wish`;
     const sendWish = (
         method: 'PUT' | 'DELETE',
         body: {
@@ -584,7 +613,7 @@ export function EditionSelections({
             album?: typeof albumDetails;
         },
     ) =>
-        fetch(`/api/albums/${encodeURIComponent(album.id)}/wish`, {
+        fetch(wishPath, {
             method,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -711,6 +740,81 @@ export function EditionSelections({
                 caught,
                 `${label} could not be ${formats ? 'saved on' : 'removed from'} Wishlist. Please retry.`,
             );
+        } finally {
+            setSavingWish(false);
+        }
+    }
+
+    /** Says that a change is saved, and offers to remove the wishes it fulfils. */
+    function notifySaved(message: string, fulfilled: Fulfilled | null) {
+        if (!fulfilled) {
+            notify(message);
+            return;
+        }
+        offers.current.add(
+            notify(message, 'success', {
+                details: <FulfilledWishes wishes={fulfilled.wishes} />,
+                action: 'Remove from Wishlist',
+                run: () => removeFulfilledWishes(fulfilled),
+            }),
+        );
+    }
+
+    /**
+     * Resolves when no other change is being saved. The offer's button is
+     * outside this page, which cannot disable it meanwhile, and answers that
+     * overlap could show the older selections last.
+     */
+    async function noChangeRunning() {
+        while (isChanging.current)
+            await new Promise<void>((resolve) => waiting.current.push(resolve));
+    }
+
+    /**
+     * Removes the wishes that the new Copies still fulfil, and resolves to why
+     * that failed, or to null. A wish that was changed since stays.
+     */
+    async function removeFulfilledWishes({
+        copyIds,
+        wishes,
+    }: Fulfilled): Promise<string | null> {
+        await noChangeRunning();
+        setSavingWish(true);
+        setOutdatedError('');
+        try {
+            const response = await fetch(wishPath, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fulfilled: { copyIds, wishIds: wishes.map(({ id }) => id) },
+                }),
+            });
+            const data = readAnswer(
+                fulfilledWishRemovalResponseSchema,
+                await readLibraryResponse(response, 'Editions'),
+            );
+            applySelections(data);
+            const names = (kept: boolean) =>
+                wishes
+                    .filter(({ id }) => data.keptWishIds.includes(id) === kept)
+                    .map(
+                        ({ editionName }) =>
+                            editionName ??
+                            `${anyEditionLabel} of ${album.title}`,
+                    );
+            const removed = names(false);
+            const kept = names(true);
+            if (removed.length)
+                notify(`${wishNames.format(removed)} removed from Wishlist.`);
+            if (kept.length)
+                notify(
+                    `${wishNames.format(kept)} kept on Wishlist, as no new Copy fulfils ${kept.length === 1 ? 'it' : 'them'} now.`,
+                );
+            return null;
+        } catch (caught) {
+            return caught instanceof Error
+                ? caught.message
+                : 'Nothing was removed. Please retry.';
         } finally {
             setSavingWish(false);
         }
@@ -1011,11 +1115,12 @@ export function EditionSelections({
                 await restartDraft();
                 return;
             }
-            applySelections(
-                readSelections(await readLibraryResponse(response, 'Editions')),
+            const data = readSelections(
+                await readLibraryResponse(response, 'Editions'),
             );
+            applySelections(data);
             closeDialogAndRestoreFocus();
-            notify('Library selections saved.');
+            notifySaved('Library selections saved.', data.fulfilled);
         } catch (caught) {
             if (
                 parsed.data.selections.some(

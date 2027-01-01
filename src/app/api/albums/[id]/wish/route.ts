@@ -1,6 +1,10 @@
 import { albumIdSchema } from '@/catalog/schemas';
 import { wishRemovalSchema, wishSaveSchema } from '@/library/schemas';
-import { removeWish, saveWish } from '@/library/selections';
+import {
+    removeFulfilledWishes,
+    removeWish,
+    saveWish,
+} from '@/library/selections';
 import {
     EditionsChangedError,
     editionsChangedCode,
@@ -60,7 +64,7 @@ export async function PUT(
     );
 }
 
-/** Removes only the wish that the body names. */
+/** Removes only the wish that the body names, or the fulfilled ones. */
 export async function DELETE(
     request: Request,
     { params }: Context,
@@ -76,7 +80,10 @@ export async function DELETE(
     const removal = wishRemovalSchema.safeParse(body);
     if (!removal.success) return invalid('Invalid removal.');
     return answer(
-        () => removeWish(id.data, removal.data.target),
-        'The wish was not removed. Please retry.',
+        () =>
+            'target' in removal.data
+                ? removeWish(id.data, removal.data.target)
+                : removeFulfilledWishes(id.data, removal.data.fulfilled),
+        'Nothing was removed. Please retry.',
     );
 }

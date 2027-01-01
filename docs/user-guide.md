@@ -75,6 +75,14 @@ One press adds the wish and another removes it. A Release in your Library cannot
 be wished for, nor can one that you have under another Album; point at the heart
 to read why.
 
+When you add a Copy, the message at the top names the Album wish and the wish for
+its Edition that it fulfils: those for any Format or for one of the Copy's. Press
+**Remove from Wishlist** there to remove them, or leave them as they are; the
+hearts can remove them at any time. The message stays for 12 seconds, and longer
+while you point at it or its button has the focus. On a keyboard, F6 goes to the
+button and back. A wish that you have changed meanwhile is removed only if the
+Copy still fulfils it.
+
 The Library controls of an Album and its Editions show whether anything of it is
 in your Library. An off control opens the Library dialog; an on one removes the
 Copies of that Album or Edition, after confirmation. Use the three-dot actions to

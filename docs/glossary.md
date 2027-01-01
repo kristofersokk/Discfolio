@@ -105,6 +105,12 @@ A wish for an **Album** in any **Edition**, optionally only in some
 wishes for the Album's Editions and Releases: adding or removing one leaves the
 others as they are.
 
+**Fulfilled wish**:
+An **Album wish**, or a wish for a whole **Edition**, that a **Copy** fits: the
+Copy is of that Album or Edition, and the wish names one of the Copy's
+**Formats** or any Format. It stays until the collector removes it, which the
+message about the new Copy offers.
+
 **Library**:
 The collection of a person's owned **Copies**. An exact **Release** is never
 both owned and wanted: adding it to the Library removes the **Wishlist**'s wish
