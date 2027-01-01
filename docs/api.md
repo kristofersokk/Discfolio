@@ -30,12 +30,20 @@ is kept in memory for 30 minutes after its last page; a later request gets
 status 409, and the load has to start again. Pages asked for without `load` are
 not stored.
 
+Both answers of `/api/artists/{id}` have the stored `description` of the Artist:
+its `text`, and the `title` and `url` of its Wikipedia article, `null` when the
+Artist has none, and no field when that is not known yet. With `descriptionDue`
+set, as after `refresh=1`, ask `/api/artists/{id}/description` for it. That
+endpoint asks Wikidata and Wikipedia only when it is due, stores the result and
+answers with `description`, or with status 503 when a service failed, which
+changes nothing that is stored.
+
 ## Isolated integration tests
 
 `DISCFOLIO_MUSICBRAINZ_URL` can point to a controlled MusicBrainz-compatible API
 root instead of the public service. `DISCFOLIO_ARTWORK_URL` similarly
 overrides the Cover Art Archive root for saved-artwork requests.
-`DISCFOLIO_WIKIDATA_URL` and `DISCFOLIO_COMMONS_URL` override the roots of
-Wikidata and Wikimedia Commons, whose `w/api.php` below that root the Artist
-image loader asks. With `DISCFOLIO_COMMONS_URL` set, image files may also come
+`DISCFOLIO_WIKIDATA_URL`, `DISCFOLIO_COMMONS_URL` and `DISCFOLIO_WIKIPEDIA_URL`
+override the roots of Wikidata, Wikimedia Commons and the English Wikipedia, whose
+`w/api.php` below that root the loaders of Artist images and descriptions ask. With `DISCFOLIO_COMMONS_URL` set, image files may also come
 from that origin.

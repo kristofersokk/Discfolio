@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const {
-    artistImageResponse,
+    artistSourceResponse,
     artistRelations,
     artworkResponse,
     downloadDemoArtwork,
@@ -247,7 +247,7 @@ test('the mock image services answer nothing for an Artist image that is absent 
     const dir = folder();
     try {
         const status = (path: string) =>
-            artistImageResponse(dir, new URL(path, 'http://127.0.0.1:9'))
+            artistSourceResponse(dir, new URL(path, 'http://127.0.0.1:9'))
                 ?.status;
         const paths = [
             '/wikidata/w/api.php?action=wbgetentities&ids=Q1',
@@ -269,6 +269,50 @@ test('the mock image services answer nothing for an Artist image that is absent 
     }
 });
 
+test('the mock services know an Artist with a description, also without an image', async () => {
+    const dir = folder();
+    try {
+        const described = {
+            artistId,
+            title: 'An Artist (band)',
+            url: 'https://en.wikipedia.org/wiki/An_Artist_(band)',
+            text: 'An introduction.',
+        };
+        const sources = { descriptions: [described] };
+        const [relation] = artistRelations(dir, artistId, sources);
+        const item = relation?.url.resource.split('/').at(-1) ?? '';
+        const answer = (path: string) =>
+            JSON.parse(
+                String(
+                    artistSourceResponse(
+                        dir,
+                        new URL(path, 'http://127.0.0.1:9'),
+                        sources,
+                    )?.body,
+                ),
+            );
+        const entity = answer(`/wikidata/w/api.php?ids=${item}`).entities[item];
+        assert.deepEqual(entity.sitelinks, {
+            enwiki: { site: 'enwiki', title: described.title },
+        });
+        assert.equal(entity.claims.P434[0].mainsnak.datavalue.value, artistId);
+        assert.equal(entity.claims.P18, undefined);
+        const page = (title: string) =>
+            answer(
+                `/wikipedia/w/api.php?${new URLSearchParams({ titles: title })}`,
+            ).query.pages[0];
+        assert.deepEqual(page(described.title), {
+            title: described.title,
+            extract: described.text,
+            canonicalurl: described.url,
+        });
+        assert.deepEqual(page('Other'), { title: 'Other', missing: true });
+        assert.deepEqual(artistRelations(dir, groupId, sources), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test('the mock Wikidata fails for the Artist whose image is meant to fail', () => {
     const dir = folder();
     try {
@@ -280,8 +324,8 @@ test('the mock Wikidata fails for the Artist whose image is meant to fail', () =
             `/wikidata/w/api.php?action=wbgetentities&ids=${item}`,
             'http://127.0.0.1:9',
         );
-        assert.equal(artistImageResponse(dir, url, failing)?.status, 503);
-        assert.equal(artistImageResponse(dir, url)?.status, 404);
+        assert.equal(artistSourceResponse(dir, url, failing)?.status, 503);
+        assert.equal(artistSourceResponse(dir, url)?.status, 404);
         // Other Artists are left alone.
         assert.deepEqual(artistRelations(dir, groupId, failing), []);
     } finally {

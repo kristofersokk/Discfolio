@@ -969,7 +969,7 @@ test('an image file outside Wikimedia is refused when no Commons service is conf
 });
 
 test('demo mode loads its downloaded Artist image through the mock services', async () => {
-    const { artistImageResponse, artistRelations, downloadDemoArtwork } =
+    const { artistSourceResponse, artistRelations, downloadDemoArtwork } =
         (await import(
             new URL('../scripts/demo-artwork.mjs', import.meta.url).href
         )) as typeof import('../scripts/demo-artwork.mjs');
@@ -1002,7 +1002,7 @@ test('demo mode loads its downloaded Artist image through the mock services', as
                       relations: artistRelations(artwork, id),
                   }),
               }
-            : (artistImageResponse(artwork, url) ?? { status: 404 });
+            : (artistSourceResponse(artwork, url) ?? { status: 404 });
         response.writeHead(served.status, {
             ...(served.contentType && { 'Content-Type': served.contentType }),
         });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { imageTypeOf } from '@/lib/image-type';
-import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
+import { artistLinks } from './artist-links.ts';
 import {
     askMediaWiki,
     mediaWikiObject,
@@ -314,24 +314,15 @@ export async function commonsImage(
 export async function loadVerifiedArtistImage(
     id: string,
 ): Promise<VerifiedArtistImage | null> {
-    let relationships;
-    try {
-        relationships = await artistImageRelationships(id);
-    } catch (error) {
-        // MusicBrainz does not have this Artist, so there is no image either.
-        if (error instanceof CatalogError && error.sourceStatus === 404)
-            return null;
-        throw error;
-    }
     const failures: unknown[] = [];
     const resources: string[] = [];
-    for (const relation of relationships) {
-        if (relation.type === 'image') {
-            resources.push(relation.resource);
+    for (const { type, resource } of await artistLinks(id)) {
+        if (type === 'image') {
+            resources.push(resource);
             continue;
         }
         try {
-            const item = await wikidataItem(relation.resource, id);
+            const item = await wikidataItem(resource, id);
             for (const name of item?.images ?? [])
                 resources.push(
                     `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`,

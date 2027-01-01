@@ -351,10 +351,9 @@ test(
                     await artistCard.getAttribute('aria-busy'),
                     'true',
                 );
-                // The image, the name and the details. A description may not
-                // come, so nothing stands for it.
+                // The image, the name, the details and 4 lines of description.
                 const skeletons = artistCard.locator('[data-slot="skeleton"]');
-                assert.equal(await skeletons.count(), 3);
+                assert.equal(await skeletons.count(), 7);
                 assert.equal(await skeletonCards.count(), 6);
                 assert.equal(await columns(skeletonCards), 3);
                 const [artwork, line] = await boxes(
@@ -436,6 +435,7 @@ test(
                     held.releaseAll();
                     await portrait.waitFor();
                     assert.equal(await placeholder.count(), 0);
+                    await routeArtist(page);
                 },
             );
 

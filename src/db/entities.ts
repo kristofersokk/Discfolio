@@ -267,6 +267,20 @@ export const ArtistWithoutImageEntity = defineEntity({
     },
 });
 
+/** An Artist's description, or that there is none when it has no text. */
+export const ArtistDescriptionEntity = defineEntity({
+    name: 'ArtistDescription',
+    tableName: 'artist_descriptions',
+    properties: {
+        artistId: p.string().primary(),
+        text: p.text().nullable(),
+        title: p.string().nullable(),
+        url: p.string().nullable(),
+        /** Whether an update or a refresh asks to fetch it again. */
+        due: p.boolean(),
+    },
+});
+
 export const SavedAlbumEligibilityEntity = defineEntity({
     name: 'SavedAlbumEligibility',
     tableName: 'saved_album_eligibility',

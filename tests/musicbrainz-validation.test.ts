@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test, type TestContext } from 'node:test';
 import {
-    artistImageRelationships,
+    getArtistLinks,
     CatalogError,
     getAlbumForRefresh,
     searchAlbums,
@@ -219,7 +219,7 @@ test('a response missing a field that its include returns is an error', async (t
                     /invalid/u.test(error.message),
             );
             await assert.rejects(
-                artistImageRelationships(artistId),
+                getArtistLinks(artistId),
                 (error: unknown) =>
                     error instanceof CatalogError && error.status === 502,
             );

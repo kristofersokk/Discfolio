@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
+import type { ArtistDescription } from '@/catalog/artist-description';
 import type { Artist } from '@/catalog/musicbrainz';
 import { ArtistImage } from '@/app/artist-image';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';
 import { Skeleton } from '@/components/atoms/skeleton';
+import {
+    ArtistDescriptionSkeleton,
+    ArtistDescriptionText,
+} from './artist-description';
 
 /**
- * The Artist's image, name, menu and details. An Artist that was not loaded
+ * The Artist's image, name, menu, details and description. An Artist that was not loaded
  * can be known by name from saved Albums; one without a name has no card once
  * the loading has ended.
  */
@@ -15,6 +20,8 @@ export function ArtistCard({
     artist,
     savedName,
     loading,
+    description,
+    descriptionPending,
     imageLook,
     children,
 }: {
@@ -24,6 +31,9 @@ export function ArtistCard({
     savedName: string | undefined;
     /** Whether an Artist that is not here yet may still come. */
     loading: boolean;
+    description: ArtistDescription | null | undefined;
+    /** Whether a description that is not known yet may come soon. */
+    descriptionPending: boolean;
     /** Another number looks again for a missing image. */
     imageLook: number;
     /** The menu's items for the discography. */
@@ -39,7 +49,7 @@ export function ArtistCard({
         <section
             className='album-hero artist-card'
             aria-label='Artist details'
-            aria-busy={waiting}
+            aria-busy={waiting || descriptionPending}
         >
             {name ? (
                 <ArtistImage id={id} name={name} look={imageLook} />
@@ -68,6 +78,17 @@ export function ArtistCard({
                     <div className='artist-details artist-details-skeleton'>
                         <Skeleton />
                     </div>
+                )}
+                {description ? (
+                    <ArtistDescriptionText
+                        key={id}
+                        artistId={id}
+                        description={description}
+                    />
+                ) : (
+                    (waiting || descriptionPending) && (
+                        <ArtistDescriptionSkeleton />
+                    )
                 )}
             </div>
         </section>

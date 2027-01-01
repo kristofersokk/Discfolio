@@ -909,45 +909,11 @@ export async function searchArtists(input: unknown): Promise<ArtistSearchPage> {
     };
 }
 
-const artistLookup = {
-    schema: artistSchema,
-    label: 'Artist',
-    invalid: 'MusicBrainz returned an invalid artist. Please retry.',
-} satisfies MusicBrainzRequest<z.ZodType>;
+/** A link of an Artist that leads to its image or description. */
+export type ArtistLink = { type: 'image' | 'wikidata'; resource: string };
 
-export async function getArtist(id: string): Promise<Artist> {
-    const parsed = albumIdSchema.safeParse(id);
-    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
-    const value = await requestValidated(
-        `artist/${parsed.data}`,
-        new URLSearchParams({ fmt: 'json' }),
-        artistLookup,
-    );
-    if (value.id !== parsed.data)
-        throw new CatalogError(artistLookup.invalid, 502);
-    return artist(value);
-}
-
-const artistRelationshipsLookup = {
-    inc: 'url-rels',
-    schema: zArtist.extend({ id: zMbid, relations: z.array(zRelation) }),
-    label: 'Artist with URL relationships',
-    invalid: 'Invalid artist relationships.',
-} satisfies MusicBrainzRequest<z.ZodType>;
-
-export async function artistImageRelationships(
-    id: string,
-): Promise<{ type: 'image' | 'wikidata'; resource: string }[]> {
-    const parsed = albumIdSchema.safeParse(id);
-    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
-    const value = await requestValidated(
-        `artist/${parsed.data}`,
-        new URLSearchParams({ fmt: 'json' }),
-        artistRelationshipsLookup,
-    );
-    if (value.id !== parsed.data)
-        throw new CatalogError(artistRelationshipsLookup.invalid, 502);
-    return value.relations.flatMap((relation) => {
+function links(relations: z.output<typeof zRelation>[]): ArtistLink[] {
+    return relations.flatMap((relation) => {
         const type = relation.type;
         const resource = relation.url?.resource;
         if (
@@ -958,6 +924,52 @@ export async function artistImageRelationships(
             return [];
         return [{ type, resource }];
     });
+}
+
+const artistLookup = {
+    inc: 'url-rels',
+    schema: artistSchema,
+    label: 'Artist',
+    invalid: 'MusicBrainz returned an invalid artist. Please retry.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
+/** The Artist, with its links unless they could not be read. */
+export async function getArtist(
+    id: string,
+): Promise<{ artist: Artist; links: ArtistLink[] | null }> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
+    const value = await requestValidated(
+        `artist/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json' }),
+        artistLookup,
+    );
+    if (value.id !== parsed.data)
+        throw new CatalogError(artistLookup.invalid, 502);
+    return {
+        artist: artist(value),
+        links: value.relations ? links(value.relations) : null,
+    };
+}
+
+const artistRelationshipsLookup = {
+    inc: 'url-rels',
+    schema: zArtist.extend({ id: zMbid, relations: z.array(zRelation) }),
+    label: 'Artist with URL relationships',
+    invalid: 'Invalid artist relationships.',
+} satisfies MusicBrainzRequest<z.ZodType>;
+
+export async function getArtistLinks(id: string): Promise<ArtistLink[]> {
+    const parsed = albumIdSchema.safeParse(id);
+    if (!parsed.success) throw new CatalogError('Invalid artist ID.', 400);
+    const value = await requestValidated(
+        `artist/${parsed.data}`,
+        new URLSearchParams({ fmt: 'json' }),
+        artistRelationshipsLookup,
+    );
+    if (value.id !== parsed.data)
+        throw new CatalogError(artistRelationshipsLookup.invalid, 502);
+    return links(value.relations);
 }
 
 const releaseEligibilityBrowse = {

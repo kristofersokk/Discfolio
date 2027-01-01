@@ -120,6 +120,14 @@ image is looked for again when the discography is updated or refreshed. If a
 service cannot be reached then, the placeholder stays and your next visit looks
 again.
 
+The Artist description is the introduction of the Artist's article in the English
+Wikipedia, found through the Artist's Wikidata entry. A long one is cut off after
+four lines: **Read more** shows all of it and **Show less** shortens it again.
+Below it, **Wikipedia** opens the article and **CC BY-SA 4.0** the text's
+licence. The description is stored, and fetched again when the discography is
+updated or refreshed. If that fails, the stored one stays and your next visit
+tries again. An Artist without an English article has no description.
+
 Returning to an Artist restores your position. Saved-only Albums are identified
 only after catalog discovery completes without losing an Album. Search says
 in the same way when some of its results could not be read.

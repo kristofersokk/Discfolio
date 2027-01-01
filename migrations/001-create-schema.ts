@@ -193,6 +193,15 @@ export class Migration001CreateSchema extends Migration {
             );`,
         );
         this.addSql(
+            `create table \`artist_descriptions\` (
+                \`artist_id\` text not null primary key,
+                \`text\` text null,
+                \`title\` text null,
+                \`url\` text null,
+                \`due\` integer not null
+            );`,
+        );
+        this.addSql(
             `create table \`artist_discographies\` (
                 \`artist_id\` text not null primary key,
                 \`name\` text not null,
@@ -210,6 +219,7 @@ export class Migration001CreateSchema extends Migration {
 
     override down(): void {
         this.addSql('drop table `artist_discographies`;');
+        this.addSql('drop table `artist_descriptions`;');
         this.addSql('drop table `artists_without_image`;');
         this.addSql('drop table `cached_artist_images`;');
         this.addSql('drop table `catalog_search_cache`;');

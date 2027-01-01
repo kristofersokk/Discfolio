@@ -304,6 +304,47 @@ h2 {
     height: 0.9em;
     width: calc(100% / 3);
 }
+.artist-description {
+    line-height: 1.55;
+    margin-top: 1rem;
+}
+/* Cut off after 4 lines, as `SHORTENED_LINES` in `artist-description.tsx`. */
+.artist-description-text {
+    overflow: hidden;
+    /* Where closing a text that starts above the window scrolls to. */
+    scroll-margin-top: 1rem;
+}
+.artist-description-text[data-shortened='true'] {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+}
+.album-hero .artist-description-text p {
+    margin: 0;
+}
+.album-hero .artist-description-text p + p {
+    margin-top: 0.75rem;
+}
+.artist-description-toggle {
+    margin-top: 0.6rem;
+}
+.album-hero .artist-description-credit {
+    color: var(--color-muted-foreground);
+    font-size: 0.625rem;
+    line-height: 1.5;
+    margin: 0.7rem 0 0;
+}
+.artist-description-credit a {
+    text-decoration: underline;
+}
+.artist-description-skeleton {
+    display: grid;
+    gap: calc(1lh - 0.9em);
+}
+.artist-description-skeleton .skeleton {
+    height: 0.9em;
+    width: 100%;
+}
 .discography-card {
     border: 1px solid var(--color-border);
     border-radius: 0.9rem;

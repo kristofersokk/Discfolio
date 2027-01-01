@@ -7,9 +7,11 @@ import {
     type Artist,
     type DiscographyPage,
 } from '@/catalog/musicbrainz';
+import { keepArtistLinks } from '@/catalog/artist-links';
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
 import {
+    ArtistDescriptionEntity,
     ArtistDiscographyEntity,
     ArtistWithoutImageEntity,
 } from '@/db/entities';
@@ -19,6 +21,10 @@ import {
     replaceDiscography,
     type StoredDiscography,
 } from '@/library/discography-pages';
+import {
+    readDescription,
+    type KnownDescription,
+} from '@/library/artist-description';
 import { recordAlbumEligibility } from '@/library/eligibility';
 
 const LOAD_KEPT_FOR = 30 * 60_000;
@@ -74,14 +80,15 @@ function allPages({ pages }: DiscographyLoad): LoadedPage[] | null {
     return found;
 }
 
-async function readStored(
-    artistId: string,
-): Promise<{ artist: Artist; discography: StoredDiscography } | null> {
+async function readStored(artistId: string): Promise<{
+    artist: Artist;
+    description: KnownDescription;
+    discography: StoredDiscography;
+} | null> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
-        const stored = await orm.em
-            .fork()
-            .findOne(ArtistDiscographyEntity, { artistId });
+        const em = orm.em.fork();
+        const stored = await em.findOne(ArtistDiscographyEntity, { artistId });
         if (!stored) return null;
         const age = Date.now() - Date.parse(stored.completedAt);
         return {
@@ -92,6 +99,7 @@ async function readStored(
                 type: stored.type ?? null,
                 country: stored.country ?? null,
             },
+            description: await readDescription(em, artistId),
             discography: {
                 albums: stored.albums,
                 ineligibleIds: stored.ineligibleIds,
@@ -130,19 +138,31 @@ async function store(artist: Artist, pages: LoadedPage[]): Promise<void> {
 }
 
 /**
- * Lets the next visit look again for what an update or a refresh of the
- * discography fetches again with it. What is stored stays until then.
+ * What is stored about the description of an Artist that comes from
+ * MusicBrainz. An update or a refresh fetches it again and looks again for a
+ * missing image: both are marked as due, and what is stored stays until then.
  */
-async function markArtistLookupsDue(artistId: string): Promise<void> {
+async function descriptionOf(
+    artistId: string,
+    refresh: boolean,
+): Promise<KnownDescription> {
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
-        await queueWrite(orm, (em) =>
-            em.nativeUpdate(
-                ArtistWithoutImageEntity,
-                { artistId },
-                { due: true },
-            ),
-        );
+        if (refresh)
+            await queueWrite(orm, async (em) => {
+                const due = { due: true };
+                await em.nativeUpdate(
+                    ArtistDescriptionEntity,
+                    { artistId },
+                    due,
+                );
+                await em.nativeUpdate(
+                    ArtistWithoutImageEntity,
+                    { artistId },
+                    due,
+                );
+            });
+        return await readDescription(orm.em.fork(), artistId);
     } finally {
         await orm.close();
     }
@@ -156,24 +176,33 @@ async function markArtistLookupsDue(artistId: string): Promise<void> {
 export async function openArtist(
     artistId: string,
     refresh = false,
-): Promise<Artist & ({ discography: StoredDiscography } | { load: string })> {
+): Promise<
+    Artist &
+        KnownDescription &
+        ({ discography: StoredDiscography } | { load: string })
+> {
     const parsed = albumIdSchema.safeParse(artistId);
     if (parsed.success && !refresh)
         try {
             const stored = await readStored(parsed.data);
             if (stored)
-                return { ...stored.artist, discography: stored.discography };
+                return {
+                    ...stored.artist,
+                    ...stored.description,
+                    discography: stored.discography,
+                };
         } catch (error) {
             console.error('Stored discography could not be read:', error);
         }
-    const artist = await getArtist(artistId);
-    if (refresh)
-        try {
-            await markArtistLookupsDue(artist.id);
-        } catch (error) {
-            console.error('Artist lookups could not be marked as due:', error);
-        }
-    return { ...artist, load: startLoad(artist) };
+    const { artist, links } = await getArtist(artistId);
+    if (links) keepArtistLinks(artist.id, links);
+    let description: KnownDescription = { descriptionDue: true };
+    try {
+        description = await descriptionOf(artist.id, refresh);
+    } catch (error) {
+        console.error('Stored description could not be read:', error);
+    }
+    return { ...artist, ...description, load: startLoad(artist) };
 }
 
 /**

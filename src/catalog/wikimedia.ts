@@ -91,6 +91,9 @@ const entitySchema = z.union([
                 P18: z.array(z.unknown()).optional(),
             }),
         ),
+        sitelinks: mediaWikiObject(
+            z.object({ enwiki: z.object({ title: z.string() }).optional() }),
+        ).optional(),
     }),
 ]);
 
@@ -127,6 +130,11 @@ function itemId(resource: string): string | null {
 export type ArtistItem = {
     /** The names of its image files at Commons. */
     images: string[];
+    /**
+     * The title of its article in the English Wikipedia, null when it has none
+     * and undefined when Wikidata did not say.
+     */
+    article: string | null | undefined;
 };
 
 /**
@@ -144,7 +152,8 @@ export async function wikidataItem(
         {
             action: 'wbgetentities',
             ids: item,
-            props: 'claims',
+            props: 'claims|sitelinks',
+            sitefilter: 'enwiki',
             format: 'json',
         },
     );
@@ -160,5 +169,9 @@ export async function wikidataItem(
     const isArtist = claimValues(entity.claims.P434).some(
         (value) => value.toLowerCase() === artistId.toLowerCase(),
     );
-    return isArtist ? { images: claimValues(entity.claims.P18) } : null;
+    if (!isArtist) return null;
+    return {
+        images: claimValues(entity.claims.P18),
+        article: entity.sitelinks && (entity.sitelinks.enwiki?.title ?? null),
+    };
 }

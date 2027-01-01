@@ -4,7 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { artistLinks } from '@/catalog/artist-links';
 import { createDatabaseConfig } from '@/db/config';
+import { GET as getDescriptionRoute } from '@/app/api/artists/[id]/description/route';
+import { getArtistDescription } from '@/library/artist-description';
 import { getArtistImage } from '@/library/artist-image';
 import { openArtist } from '@/library/discography-store';
 
@@ -13,18 +16,23 @@ const pixel = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     'base64',
 );
+const text =
+    'An Artist is a band. \nIt has two paragraphs, "quotes" & <signs>.';
+const articleUrl = 'https://en.wikipedia.org/wiki/An_Artist_(band)';
+const found = { text, title: 'An Artist (band)', url: articleUrl };
 const statement = (value: string) => ({
     rank: 'normal',
     mainsnak: { snaktype: 'value', datavalue: { type: 'string', value } },
 });
 
 /**
- * Answers MusicBrainz, Wikidata and Commons for one Artist, with a fresh
+ * Answers MusicBrainz, Wikidata, Commons and Wikipedia for one Artist, with a fresh
  * database. Change the returned `services` to change the answers.
  */
 async function withServices(t: TestContext) {
     t.mock.method(console, 'warn', () => undefined);
     t.mock.method(console, 'error', () => undefined);
+    forgetLinks();
     const directory = mkdtempSync(
         join(process.cwd(), '.scratch', 'stored-artist-lookups-'),
     );
@@ -48,12 +56,23 @@ async function withServices(t: TestContext) {
     const services = {
         /** The file that Wikidata names as the Artist's image. */
         image: null as string | null,
+        /** The MusicBrainz ID that the Wikidata item names. */
+        itemArtist: artistId,
+        /** The title that Wikidata gives the article, and the article. */
+        article: null as string | null,
+        page: {
+            title: 'An Artist (band)',
+            extract: text,
+            canonicalurl: articleUrl,
+        } as Record<string, unknown>,
         /** Answers that replace those of a host. */
         instead: {} as Record<string, () => Response>,
         requests: [] as string[],
     };
     t.mock.method(globalThis, 'fetch', async (input: string | URL) => {
         const url = new URL(String(input));
+        const has = (name: string, value: string) =>
+            url.searchParams.get(name)?.split('|').includes(value) ?? false;
         services.requests.push(url.hostname);
         const instead = services.instead[url.hostname];
         if (instead) return instead();
@@ -61,13 +80,18 @@ async function withServices(t: TestContext) {
             return Response.json({
                 id: artistId,
                 name: 'An Artist',
-                relations: [
-                    {
-                        type: 'wikidata',
-                        'target-type': 'url',
-                        url: { resource: 'https://www.wikidata.org/wiki/Q42' },
-                    },
-                ],
+                // Only sent when asked for.
+                relations: has('inc', 'url-rels')
+                    ? [
+                          {
+                              type: 'wikidata',
+                              'target-type': 'url',
+                              url: {
+                                  resource: 'https://www.wikidata.org/wiki/Q42',
+                              },
+                          },
+                      ]
+                    : undefined,
             });
         if (url.hostname === 'www.wikidata.org')
             return Response.json({
@@ -75,12 +99,29 @@ async function withServices(t: TestContext) {
                     Q42: {
                         id: 'Q42',
                         claims: {
-                            P434: [statement(artistId)],
+                            P434: [statement(services.itemArtist)],
                             ...(services.image && {
                                 P18: [statement(services.image)],
                             }),
                         },
+                        ...(has('props', 'sitelinks') && {
+                            sitelinks: services.article
+                                ? { enwiki: { title: services.article } }
+                                : {},
+                        }),
                     },
+                },
+            });
+        if (url.hostname === 'en.wikipedia.org')
+            return Response.json({
+                query: {
+                    pages:
+                        has('exintro', '1') &&
+                        has('explaintext', '1') &&
+                        has('prop', 'extracts') &&
+                        has('titles', services.article ?? '')
+                            ? [services.page]
+                            : [],
                 },
             });
         if (url.hostname === 'commons.wikimedia.org')
@@ -113,6 +154,11 @@ async function withServices(t: TestContext) {
         });
     });
     return services;
+}
+
+/** As after a restart. */
+function forgetLinks() {
+    globalThis.discfolioArtistLinks?.received.clear();
 }
 
 const unavailable = () => new Response(null, { status: 404 });
@@ -224,4 +270,242 @@ test('a Wikidata item that was merged into another is still found', async (t) =>
             },
         });
     assert.equal((await getArtistImage(artistId))?.credit, 'Photographer');
+});
+
+/** What the Artist route answers about the description. */
+async function known(refresh = false) {
+    const { description, descriptionDue } = await openArtist(artistId, refresh);
+    return { description, descriptionDue };
+}
+
+test('a description is stored unchanged with its article, and no service is asked again', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    assert.deepEqual(await known(), {
+        description: undefined,
+        descriptionDue: true,
+    });
+    assert.deepEqual(await getArtistDescription(artistId), found);
+    forgetLinks();
+    services.requests.length = 0;
+    assert.deepEqual(await getArtistDescription(artistId), found);
+    assert.deepEqual(services.requests, []);
+    assert.deepEqual(await known(), {
+        description: found,
+        descriptionDue: false,
+    });
+});
+
+for (const [reason, change] of [
+    [
+        'a Wikidata item that names another Artist',
+        (services) => {
+            services.itemArtist = '00000000-0000-4000-8000-000000000043';
+        },
+    ],
+    [
+        'no Wikidata item',
+        (services) => {
+            services.instead['www.wikidata.org'] = () =>
+                Response.json({ error: { code: 'no-such-entity' } });
+        },
+    ],
+    [
+        'no link to Wikidata',
+        (services) => {
+            services.instead['musicbrainz.org'] = () =>
+                Response.json({
+                    id: artistId,
+                    name: 'An Artist',
+                    relations: [],
+                });
+        },
+    ],
+    [
+        'no English article',
+        (services) => {
+            services.article = null;
+        },
+    ],
+    [
+        'an article that is gone',
+        (services) => {
+            services.page = { title: 'An Artist (band)', missing: true };
+        },
+    ],
+    [
+        'an article that redirects to another subject',
+        (services) => {
+            services.page = { ...services.page, extract: '', redirect: true };
+        },
+    ],
+] as [string, (services: Awaited<ReturnType<typeof withServices>>) => void][])
+    test(`${reason}: that there is no description is stored`, async (t) => {
+        const services = await withServices(t);
+        services.article = 'An Artist (band)';
+        change(services);
+        assert.equal(await getArtistDescription(artistId), null);
+        services.requests.length = 0;
+        assert.equal(await getArtistDescription(artistId), null);
+        assert.deepEqual(services.requests, []);
+        assert.deepEqual(await known(), {
+            description: null,
+            descriptionDue: false,
+        });
+    });
+
+test('a description is fetched again when the discography is updated or refreshed', async (t) => {
+    const services = await withServices(t);
+    assert.equal(await getArtistDescription(artistId), null);
+    services.article = 'An Artist (band)';
+    assert.deepEqual(await known(true), {
+        description: null,
+        descriptionDue: true,
+    });
+    assert.deepEqual(await getArtistDescription(artistId), found);
+    services.page = { ...services.page, extract: 'Another text.' };
+    assert.deepEqual(await known(true), {
+        description: found,
+        descriptionDue: true,
+    });
+    assert.equal((await getArtistDescription(artistId))?.text, 'Another text.');
+    services.article = null;
+    await known(true);
+    assert.equal(await getArtistDescription(artistId), null);
+    assert.deepEqual(await known(), {
+        description: null,
+        descriptionDue: false,
+    });
+});
+
+for (const [host, failure, answer] of [
+    ['musicbrainz.org', 'an error', () => new Response('{}', { status: 400 })],
+    ['www.wikidata.org', 'an error', () => new Response(null, { status: 503 })],
+    ['www.wikidata.org', 'another shape', () => Response.json({})],
+    [
+        'www.wikidata.org',
+        'an item without its articles',
+        () =>
+            Response.json({
+                entities: {
+                    Q42: {
+                        id: 'Q42',
+                        claims: { P434: [statement(artistId)] },
+                    },
+                },
+            }),
+    ],
+    ['en.wikipedia.org', 'an error', () => new Response(null, { status: 503 })],
+    ['en.wikipedia.org', 'a page that is not JSON', broken],
+    ['en.wikipedia.org', 'another shape', () => Response.json({})],
+    [
+        'en.wikipedia.org',
+        'a link to another site',
+        () =>
+            Response.json({
+                query: {
+                    pages: [
+                        {
+                            title: 'An Artist (band)',
+                            extract: text,
+                            canonicalurl: 'https://example.org/wiki/Artist',
+                        },
+                    ],
+                },
+            }),
+    ],
+] as const)
+    test(`a failure of ${host} (${failure}) keeps the description, and the next visit tries again`, async (t) => {
+        const services = await withServices(t);
+        services.article = 'An Artist (band)';
+        // Nothing is stored yet.
+        services.instead[host] = answer;
+        await assert.rejects(getArtistDescription(artistId));
+        services.instead = {};
+        assert.deepEqual(await known(), {
+            description: undefined,
+            descriptionDue: true,
+        });
+        assert.deepEqual(await getArtistDescription(artistId), found);
+
+        await known(true);
+        forgetLinks();
+        services.instead[host] = answer;
+        await assert.rejects(getArtistDescription(artistId));
+        services.instead = {};
+        services.page = { ...services.page, extract: 'Another text.' };
+        // The details come from MusicBrainz, as no discography is stored here.
+        assert.deepEqual(await known(), {
+            description: found,
+            descriptionDue: true,
+        });
+        assert.equal(
+            (await getArtistDescription(artistId))?.text,
+            'Another text.',
+        );
+    });
+
+test('the image and the description need no request to MusicBrainz of their own', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    services.image = 'Portrait.png';
+    for (const refresh of [false, true]) {
+        services.requests.length = 0;
+        await openArtist(artistId, refresh);
+        assert.ok(await getArtistImage(artistId));
+        assert.ok(await getArtistDescription(artistId));
+        assert.deepEqual(
+            services.requests.filter((host) => host === 'musicbrainz.org'),
+            ['musicbrainz.org'],
+        );
+        assert.ok(services.requests.includes('en.wikipedia.org'));
+    }
+});
+
+test('lookups at the same time ask for the links of an Artist once', async (t) => {
+    const services = await withServices(t);
+    const [links, others] = await Promise.all([
+        artistLinks(artistId),
+        artistLinks(artistId),
+    ]);
+    assert.deepEqual(links, [
+        { type: 'wikidata', resource: 'https://www.wikidata.org/wiki/Q42' },
+    ]);
+    assert.deepEqual(others, links);
+    assert.deepEqual(services.requests, ['musicbrainz.org']);
+});
+
+test('unreadable links do not stop the Artist from being shown', async (t) => {
+    const services = await withServices(t);
+    services.instead['musicbrainz.org'] = () =>
+        Response.json({ id: artistId, name: 'An Artist', relations: 'none' });
+    assert.equal((await openArtist(artistId)).name, 'An Artist');
+    await assert.rejects(getArtistDescription(artistId));
+});
+
+test('a configured Wikipedia is asked instead of the public one', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    process.env.DISCFOLIO_WIKIPEDIA_URL = 'http://127.0.0.1:9/wikipedia';
+    t.after(() => delete process.env.DISCFOLIO_WIKIPEDIA_URL);
+    services.instead['127.0.0.1'] = () =>
+        Response.json({ query: { pages: [services.page] } });
+    assert.deepEqual(await getArtistDescription(artistId), found);
+    assert.equal(services.requests.at(-1), '127.0.0.1');
+});
+
+test('the description route answers the description, and says when it is unavailable', async (t) => {
+    const services = await withServices(t);
+    services.article = 'An Artist (band)';
+    const get = (id: string) =>
+        getDescriptionRoute(new Request('http://localhost/'), {
+            params: Promise.resolve({ id }),
+        });
+    assert.equal((await get('not-an-id')).status, 400);
+    services.instead['en.wikipedia.org'] = broken;
+    assert.equal((await get(artistId)).status, 503);
+    services.instead = {};
+    const response = await get(artistId.toUpperCase());
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await response.json(), { description: found });
 });

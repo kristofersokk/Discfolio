@@ -15,6 +15,7 @@ import {
 import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import type { AlbumDetail, Artist } from '@/catalog/musicbrainz';
+import type { ArtistDescription } from '@/catalog/artist-description';
 import { albumIdSchema } from '@/catalog/schemas';
 import {
     filterDiscography,
@@ -62,6 +63,11 @@ const artistSchema = z.object({
     type: z.string().nullable(),
     country: z.string().nullable(),
 });
+const descriptionSchema = z.object({
+    text: z.string(),
+    title: z.string(),
+    url: z.url().startsWith('https://en.wikipedia.org/wiki/'),
+});
 /** The Artist with what the server has stored, or with a new load's ID. */
 const openedArtistSchema = artistSchema.extend({
     discography: z
@@ -74,6 +80,11 @@ const openedArtistSchema = artistSchema.extend({
         })
         .optional(),
     load: z.string().optional(),
+    description: descriptionSchema.nullish(),
+    descriptionDue: z.boolean().default(false),
+});
+const descriptionAnswerSchema = z.object({
+    description: descriptionSchema.nullable(),
 });
 const discographySortOptions = [
     { value: 'year-desc', label: 'Newest year first' },
@@ -93,6 +104,10 @@ const pageSchema = z.object({
 });
 type Discography = DiscographyContents & {
     artist: Artist | null;
+    /** Null when the Artist has none, undefined while that is not known. */
+    description: ArtistDescription | null | undefined;
+    /** Whether the server has to look for the description. */
+    descriptionDue: boolean;
     staleAlbums: AlbumDetail[];
     eligibilityKnown: boolean;
     /** Whether the load asks MusicBrainz also when a discography is stored. */
@@ -118,6 +133,8 @@ const eligibilitySchema = z.object({
 const catalogFailure = 'The catalog request failed. Please retry.';
 const eligibilityFailure =
     'Saved album eligibility could not be loaded. Please retry.';
+/** How long a Skeleton stands for a description that may not come. */
+const DESCRIPTION_SKELETON_FOR = 3000;
 const cache = new Map<string, Discography>();
 const savedCache = new Map<
     string,
@@ -128,6 +145,8 @@ function initial(id: string): Discography {
     return (
         cache.get(id) ?? {
             artist: null,
+            description: undefined,
+            descriptionDue: false,
             albums: [],
             staleAlbums: [],
             eligibilityKnown: false,
@@ -221,6 +240,9 @@ export function ArtistDiscography({
     const [refreshing, setRefreshing] = useState(false);
     // Counts the updates and refreshes, which look again for a missing image.
     const [imageLook, setImageLook] = useState(0);
+    const [descriptionPending, setDescriptionPending] = useState(
+        () => data.descriptionDue && data.description === undefined,
+    );
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<DiscographySort>('year-desc');
     const [eligibilityPending, setEligibilityPending] = useState(
@@ -431,8 +453,26 @@ export function ArtistDiscography({
                 );
             if (refresh && !controller.signal.aborted)
                 setImageLook((value) => value + 1);
-            const { discography, load = null, ...artist } = parsed.data;
-            return { artist, discography, load };
+            const {
+                discography,
+                load = null,
+                description,
+                descriptionDue,
+                ...artist
+            } = parsed.data;
+            return {
+                discography,
+                load,
+                opened: {
+                    artist,
+                    // What is shown stays when the server does not know it.
+                    description:
+                        description === undefined
+                            ? current.description
+                            : description,
+                    descriptionDue,
+                },
+            };
         }
 
         /** The page at an offset, or null when the server lost the load. */
@@ -458,23 +498,23 @@ export function ArtistDiscography({
         }
 
         /**
-         * Shows an updated discography. When the list begins above the window,
-         * the Albums in view stay where they are, and otherwise the changes
-         * are animated. Returns how far the page was scrolled for that.
+         * Shows an update. When the list begins above the window, the Albums in
+         * view stay where they are, and otherwise the changes are animated.
+         * Returns how far the page was scrolled for that.
          */
-        function showUpdated(updated: Discography): number {
+        function inPlace(update: () => void): number {
             const cards = [
                 ...(sectionRef.current?.querySelectorAll(
                     '.browse-results .album-card',
                 ) ?? []),
             ].map((card) => ({ card, box: card.getBoundingClientRect() }));
             if (!cards[0] || cards[0].box.top >= 0) {
-                setData(updated);
+                update();
                 return 0;
             }
             let moved = 0;
             withoutListAnimation(() => {
-                flushSync(() => setData(updated));
+                flushSync(update);
                 const kept = cards.find(
                     ({ card, box }) => box.bottom > 0 && card.isConnected,
                 );
@@ -487,6 +527,49 @@ export function ArtistDiscography({
             return moved;
         }
 
+        /** Shows what changed without the visitor asking for it. */
+        function showChanged(changed: Discography, alsoChange = () => {}) {
+            const moved = inPlace(() => {
+                setData(changed);
+                alsoChange();
+            });
+            // An Album may have been opened just now.
+            const scroll = cache.get(id)?.scroll ?? 0;
+            current = { ...changed, scroll: scroll && scroll + moved };
+            cache.set(id, current);
+        }
+
+        /**
+         * Shows the description once the server has found it. A failure changes
+         * and says nothing: it stays due, so the next visit tries again.
+         */
+        async function lookForDescription() {
+            const pending =
+                current.descriptionDue && current.description === undefined;
+            setDescriptionPending(pending);
+            if (!current.descriptionDue) return;
+            const stopWaiting = (changed: Discography) =>
+                showChanged(changed, () => setDescriptionPending(false));
+            const timer = window.setTimeout(() => {
+                if (pending && !controller.signal.aborted) stopWaiting(current);
+            }, DESCRIPTION_SKELETON_FOR);
+            try {
+                const response = await fetch(`/api/artists/${id}/description`, {
+                    signal: controller.signal,
+                });
+                if (!response.ok) throw new Error('No description.');
+                const { description } = descriptionAnswerSchema.parse(
+                    await response.json(),
+                );
+                if (controller.signal.aborted) return;
+                stopWaiting({ ...current, description, descriptionDue: false });
+            } catch {
+                if (pending && !controller.signal.aborted) stopWaiting(current);
+            } finally {
+                window.clearTimeout(timer);
+            }
+        }
+
         /**
          * Replaces an old stored discography once all of it has arrived. A
          * failure changes and says nothing: it stays old, so the next visit
@@ -494,7 +577,10 @@ export function ArtistDiscography({
          */
         async function updateInBackground() {
             try {
-                const { artist, load } = await fetchArtist(true);
+                const { opened, load } = await fetchArtist(true);
+                if (controller.signal.aborted) return;
+                current = { ...current, ...opened, artist: current.artist };
+                void lookForDescription();
                 const pages: z.infer<typeof pageSchema>[] = [];
                 for (let offset: number | null = 0; offset !== null;) {
                     const page = await fetchPage(offset, load);
@@ -504,17 +590,12 @@ export function ArtistDiscography({
                 }
                 if (controller.signal.aborted) return;
                 pages.forEach(observe);
-                current = {
+                showChanged({
                     ...current,
                     ...replaceDiscography(current, pages),
-                    artist,
+                    artist: opened.artist,
                     staleAt: Date.now() + DISCOGRAPHY_FRESH_FOR,
-                };
-                const moved = showUpdated(current);
-                // An Album may have been opened just now.
-                const scroll = cache.get(id)?.scroll ?? 0;
-                current = { ...current, scroll: scroll && scroll + moved };
-                cache.set(id, current);
+                });
             } catch {
                 // What is shown stays.
             }
@@ -569,11 +650,14 @@ export function ArtistDiscography({
                     );
                 }
             })();
+            // Otherwise the Artist is asked for first, and says whether to look.
+            if (current.started || current.complete) void lookForDescription();
+            else setDescriptionPending(false);
             try {
                 let lostLoad = false;
                 while (!current.complete) {
                     if (!current.started) {
-                        const { artist, discography, load } = await fetchArtist(
+                        const { opened, discography, load } = await fetchArtist(
                             current.refresh,
                         );
                         if (controller.signal.aborted) return;
@@ -582,7 +666,7 @@ export function ArtistDiscography({
                             current = {
                                 ...current,
                                 ...contents,
-                                artist,
+                                ...opened,
                                 staleAlbums: [],
                                 complete: true,
                                 staleAt: Date.now() + freshFor,
@@ -595,12 +679,13 @@ export function ArtistDiscography({
                         } else
                             current = {
                                 ...current,
-                                artist,
+                                ...opened,
                                 load,
                                 started: true,
                             };
                         cache.set(id, current);
                         setData(current);
+                        void lookForDescription();
                         continue;
                     }
                     const page = await fetchPage(current.offset, current.load);
@@ -743,6 +828,8 @@ export function ArtistDiscography({
                 artist={data.artist}
                 savedName={savedArtistName}
                 loading={loadingCatalog}
+                description={data.description}
+                descriptionPending={descriptionPending}
                 imageLook={imageLook}
             >
                 <RefreshMenuItem
