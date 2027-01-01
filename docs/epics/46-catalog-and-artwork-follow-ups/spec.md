@@ -1,6 +1,6 @@
 # 46: Catalog and artwork follow-ups
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 

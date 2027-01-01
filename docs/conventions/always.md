@@ -61,6 +61,8 @@ are listed in the [conventions index](../conventions.md).
   tickets, then implementation) in this chat. Put that instruction under
   `## Needed from you`. A triage or retro session writes the epics and tickets
   the user agreed to itself, without `/plan-epic`.
+- A grilling session starts by reading [the ideas file](../ideas.md), and
+  deals with each idea it takes up as [Ideas](planner.md#ideas) says.
 - At the start of an epic implementation, ask the user whether to turn on
   alert mode, and run `npm run alerts -- on` if they say yes;
   `npm run alerts -- off` turns it off. Both change only the chat whose agent

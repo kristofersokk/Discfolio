@@ -8,7 +8,7 @@ for every session. A rule is written in one file, and the others link to it.
 - [Always](conventions/always.md): hard rules for every session, imported
   into CLAUDE.md. Formatting with Oxfmt, the check levels, worktrees, commit
   subjects, secrets, status messages, handing epics to `/plan-epic` or `/deliver-epic`,
-  and alert mode.
+  reading the ideas file before grilling, and alert mode.
 - [Coordinator](conventions/coordinator.md): read before running epics.
   Claims, several epics at a time, subagents and their models, worktrees,
   design rounds, the review, landing an epic, retros and alert mode.
@@ -18,7 +18,8 @@ for every session. A rule is written in one file, and the others link to it.
 - [Reviewer](conventions/reviewer.md): read before reviewing an epic. What a
   review covers, and the rules that only a review enforces.
 - [Planner](conventions/planner.md): read before writing or triaging epics and
-  tickets. Which skill to use, specs and tickets, and retro findings.
+  tickets. Which skill to use, specs and tickets, the ideas file, and retro
+  findings.
 
 Two files hold shared rules by subject:
 
