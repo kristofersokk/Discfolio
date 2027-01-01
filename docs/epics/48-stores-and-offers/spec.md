@@ -1,6 +1,6 @@
 # 48: Stores and Offers
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
