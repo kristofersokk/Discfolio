@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Sending requests (queue, retries, validation), reading Releases and their media, Albums, and Artists with their discographies are in separate modules.
 - [ ] Every request still goes through the one queue, which only the request module can reach.
