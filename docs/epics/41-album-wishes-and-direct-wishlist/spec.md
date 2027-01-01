@@ -1,6 +1,6 @@
 # 41: Album wishes and a direct Wishlist
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
