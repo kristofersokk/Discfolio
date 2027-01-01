@@ -102,7 +102,7 @@ function ReleaseFilter({
                                 ? `${title}, ${chosen.length} chosen`
                                 : title
                         }
-                        className={`relative h-9.5 gap-0.5 border-0 px-2 font-normal focus-visible:-outline-offset-2! data-popup-open:bg-border max-[24rem]:px-1.5 min-[48rem]:max-[50rem]:px-1.5 ${chosen.length ? 'bg-tertiary/15' : ''}`}
+                        className={`relative h-9.5 gap-1 border-0 px-2 font-normal focus-visible:-outline-offset-2! data-popup-open:bg-border max-[24rem]:px-1.5 min-[48rem]:max-[50rem]:gap-0.5 min-[48rem]:max-[50rem]:px-1.5 ${chosen.length ? 'bg-tertiary/15' : ''}`}
                     />
                 }
             >
