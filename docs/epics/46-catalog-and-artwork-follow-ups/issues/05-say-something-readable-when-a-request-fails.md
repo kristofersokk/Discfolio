@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] When the app cannot be reached, loading and retrying on the Library, Wishlist, Search and Album pages each show a sentence that names what failed and says to try again.
 - [ ] The same holds for each action that shows its error in a toast or a dialog: saving and removing Copies and wishes, refreshing, hiding Releases and correcting Editions.

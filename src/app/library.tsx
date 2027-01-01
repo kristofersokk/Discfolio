@@ -32,6 +32,7 @@ import { anyEditionLabel } from '@/library/wishes';
 import { isCardInteractiveTarget } from './card-navigation';
 import { requestCollectionCountRefresh } from './collection-counts';
 import { useListAnimation } from './list-animation';
+import { readableMessage } from './readable-error';
 import { focusAfterRetry, retryAreaProps } from './retry-focus';
 import { rememberUnknownFormat } from './unknown-format-cookie';
 import {
@@ -108,9 +109,10 @@ export function Library({
             } catch (caught) {
                 if (!controller.signal.aborted) {
                     setError(
-                        caught instanceof Error
-                            ? caught.message
-                            : `${list} could not be loaded.`,
+                        readableMessage(
+                            caught,
+                            `${list} could not be loaded. Please retry.`,
+                        ),
                     );
                 }
             }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { savedAlbumSchema, wishedAlbumSchema } from '@/library/schemas';
 import type { OutdatedCode } from '@/library/store';
+import { ReadableError } from './readable-error';
 
 /** Why a change was refused because it was made from an outdated page, or null. */
 export async function outdatedCode(
@@ -25,11 +26,13 @@ export async function readLibraryResponse(
     try {
         data = await response.json();
     } catch {
-        throw new Error(`${list} returned an invalid response. Please retry.`);
+        throw new ReadableError(
+            `${list} returned an invalid response. Please retry.`,
+        );
     }
     if (!response.ok) {
         const error = z.object({ error: z.string() }).safeParse(data);
-        throw new Error(
+        throw new ReadableError(
             error.success
                 ? error.data.error
                 : `${list} request failed. Please retry.`,
@@ -42,27 +45,35 @@ export async function readLibraryResponse(
 export function readWishedAlbum(value: unknown) {
     const result = wishedAlbumSchema.nullable().safeParse(value);
     if (!result.success)
-        throw new Error('Wishlist returned an invalid album. Please retry.');
+        throw new ReadableError(
+            'Wishlist returned an invalid album. Please retry.',
+        );
     return result.data;
 }
 
 export function readWishlist(value: unknown) {
     const result = z.array(wishedAlbumSchema).safeParse(value);
     if (!result.success)
-        throw new Error('Wishlist returned invalid entries. Please retry.');
+        throw new ReadableError(
+            'Wishlist returned invalid entries. Please retry.',
+        );
     return result.data;
 }
 
 export function readSavedAlbum(value: unknown) {
     const result = savedAlbumSchema.nullable().safeParse(value);
     if (!result.success)
-        throw new Error('Library returned an invalid album. Please retry.');
+        throw new ReadableError(
+            'Library returned an invalid album. Please retry.',
+        );
     return result.data;
 }
 
 export function readLibrary(value: unknown) {
     const result = z.array(savedAlbumSchema).safeParse(value);
     if (!result.success)
-        throw new Error('Library returned invalid entries. Please retry.');
+        throw new ReadableError(
+            'Library returned invalid entries. Please retry.',
+        );
     return result.data;
 }

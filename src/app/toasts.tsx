@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { ErrorMark } from '@/components/atoms/error-mark';
 import { Button } from '@/components/atoms/button';
+import { readableMessage } from '@/app/readable-error';
 import type { ReactNode } from 'react';
 
 type ToastKind = 'success' | 'error';
@@ -46,14 +47,17 @@ type Notify = (
 /** How long a toast with an offer stays, as there is more to read and decide. */
 const offerDuration = 12_000;
 
+/**
+ * Shows `fallback` in a toast, and returns what to show beside the failed part:
+ * the reason if it is readable, and otherwise `fallback` too.
+ */
 export function notifyError(
     notify: Notify,
     error: unknown,
     fallback: string,
 ): string {
-    const message = error instanceof Error ? error.message : fallback;
     notify(fallback, 'error');
-    return message;
+    return readableMessage(error, fallback);
 }
 
 const ToastContext = createContext<Notify | null>(null);

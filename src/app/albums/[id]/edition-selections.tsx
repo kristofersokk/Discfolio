@@ -27,6 +27,7 @@ import { outdatedMessages, type OutdatedCode } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { outdatedCode, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
+import { ReadableError, readableMessage } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
     FormatSelector,
@@ -158,7 +159,9 @@ type Fulfilled = NonNullable<ReturnType<typeof readSelections>['fulfilled']>;
 function readAnswer<T>(schema: z.ZodType<T>, value: unknown): T {
     const result = schema.safeParse(value);
     if (!result.success)
-        throw new Error('Editions returned an invalid response. Please retry.');
+        throw new ReadableError(
+            'Editions returned an invalid response. Please retry.',
+        );
     return result.data;
 }
 const readSelections = (value: unknown) =>
@@ -863,9 +866,11 @@ export function EditionSelections({
                     );
                 return null;
             } catch (caught) {
-                return caught instanceof Error
-                    ? caught.message
-                    : 'Nothing was removed. Please retry.';
+                // Without an answer, they may be removed all the same.
+                return readableMessage(
+                    caught,
+                    'Removal from Wishlist failed. Please retry.',
+                );
             } finally {
                 setWishesSaving((count) => count - 1);
             }

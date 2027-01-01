@@ -10,6 +10,7 @@ import {
 } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
+import { ReadableError } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import { FilterField, SortField } from '@/components/molecules/browse-field';
 import { filterAndSortReleases } from '@/library/release-order';
@@ -184,7 +185,7 @@ export function CatalogReleases({
                     );
                     const parsed = catalogReleasePageSchema.safeParse(body);
                     if (!parsed.success)
-                        throw new Error(
+                        throw new ReadableError(
                             'Releases returned an invalid response. Please retry.',
                         );
                     if (controller.signal.aborted) return;
@@ -230,7 +231,7 @@ export function CatalogReleases({
                     const message = notifyError(
                         notify,
                         caught,
-                        'Catalog releases could not be loaded.',
+                        'Catalog releases could not be loaded. Please retry.',
                     );
                     setError(message);
                 }
