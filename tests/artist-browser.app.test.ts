@@ -180,6 +180,8 @@ test(
                     JSON.stringify({
                         id: empty ? albumId(92) : artistId,
                         name: empty ? 'Thomas' : 'Thom Yorke',
+                        // As MusicBrainz says that there are no links.
+                        relations: [],
                     }),
                 );
             } else if (
@@ -1393,7 +1395,15 @@ test(
                     await reopened.route('**/api/artists/*/image', (route) =>
                         route.fulfill({ status: 404 }),
                     );
+                    const answered = reopened.waitForResponse(
+                        `${base}/api/artists/${artistId}`,
+                    );
                     await reopened.goto(`${base}/artists/${artistId}`);
+                    // Nor is there a description to ask for.
+                    assert.match(
+                        await (await answered).text(),
+                        /"descriptionDue":false/u,
+                    );
                     await reopened
                         .getByRole('heading', { name: 'Thom Yorke' })
                         .waitFor();

@@ -564,7 +564,11 @@ export function ArtistDiscography({
                 const response = await fetch(`/api/artists/${id}/description`, {
                     signal: controller.signal,
                 });
-                if (!response.ok) throw new Error('No description.');
+                if (!response.ok) {
+                    // An unread body would keep the request open.
+                    await response.body?.cancel();
+                    throw new Error('No description.');
+                }
                 const { description } = descriptionAnswerSchema.parse(
                     await response.json(),
                 );

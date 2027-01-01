@@ -38,8 +38,10 @@ The Artist card shows the introduction of the English Wikipedia article, cut to 
 - An answer of more than 4 MB from Wikidata, Commons or Wikipedia is not read further and counts as a failure.
 - An introduction of more than 20,000 characters counts as no description, because every opening of the page sends it and the text may not be cut off. Of 20 well-known musicians, asked on 2027-01-01, Johann Sebastian Bach has the longest one, with 4,306 characters.
 - An unreadable MusicBrainz link or MusicBrainz ID at Wikidata was stored as "no description". It is a failure now, as [06](./06-remember-that-an-artist-has-no-image.md) describes.
+- A failed lookup kept its request open in the browser, because the page did not read the answer. It cancels it now, as [40/05](../../40-interface-and-image-follow-ups/issues/05-finish-failed-image-requests.md) does for images. "A failure shows nothing, keeps the text, and is tried again" in `tests/artist-description-browser.app.test.ts` was seen failing for it.
+- `tests/artist-browser.app.test.ts` failed at times, because its MusicBrainz sent an Artist without the list of links. The app then looked for the description at every visit, also where the test expects no request. The list is sent now, empty, and the test checks that no description is due.
 
-Tests seen failing for these, in `tests/stored-artist-lookups.test.ts`: the new cases of "keeps the description, and the next visit tries again" and "that there is no description is stored", "lookups of a description at the same time ask each service once" and "an answer without an end is not read to it".
+Tests seen failing for the first four, in `tests/stored-artist-lookups.test.ts`: the new cases of "keeps the description, and the next visit tries again" and "that there is no description is stored", "lookups of a description at the same time ask each service once" and "an answer without an end is not read to it".
 
 **Requests checked against the live services**, on 2027-01-01 with the User-Agent `generic-client/1.0`:
 

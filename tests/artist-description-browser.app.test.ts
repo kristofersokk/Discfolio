@@ -331,20 +331,35 @@ test(
                 async () => {
                     let known: Answer = { descriptionDue: true };
                     let asked = 0;
+                    const ended: string[] = [];
+                    for (const event of ['requestfinished', 'requestfailed'])
+                        page.on(event as 'requestfinished', (request) =>
+                            ended.push(request.url()),
+                        );
                     await routeArtist(page, () => known);
                     await page.route(`${artistUrl}/description`, (route) => {
                         asked += 1;
-                        return route.fulfill({
-                            status: 503,
-                            json: { error: 'Artist description unavailable.' },
-                        });
+                        // The server cannot reach MusicBrainz and answers 503.
+                        // An answer of the test would end by itself.
+                        return route.continue();
                     });
-                    await open();
-                    await readUntil(
-                        async () => asked,
-                        (count) => count === 1,
+                    const answer = page.waitForResponse(
+                        `${artistUrl}/description`,
                     );
+                    await open();
+                    assert.equal((await answer).status(), 503);
+                    assert.equal(asked, 1);
                     await skeletons.first().waitFor({ state: 'detached' });
+                    assert.ok(
+                        await readUntil(
+                            async () =>
+                                ended.some((url) =>
+                                    url.endsWith('/description'),
+                                ),
+                            Boolean,
+                        ),
+                        'the failed request stays open',
+                    );
                     assert.equal(await description.count(), 0);
                     assert.equal(
                         await page.getByRole('main').getByRole('alert').count(),
