@@ -21,4 +21,4 @@
 | [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md)           | None       | resolved     |
 | [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                                         | None       | claimed      |
 | [07: Say something readable when a request fails on the other pages](./issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md)     | None       | needs-triage |
-| [08: Stop the Albums from moving up when they replace their Skeletons](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md) | None       | needs-triage |
+| [08: Stop the Albums from moving up when they replace their Skeletons](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md) | None       | claimed      |
