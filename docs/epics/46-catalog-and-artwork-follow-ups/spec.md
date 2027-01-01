@@ -1,6 +1,6 @@
 # 46: Catalog and artwork follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
