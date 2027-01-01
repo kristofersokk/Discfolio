@@ -72,7 +72,7 @@ status. It is the place to find the next spec to implement. Each epic's own
 | [43: Release filters and Edition names](43-release-filters-and-edition-names/spec.md)                                                   | 41             | resolved        |
 | [46: Catalog and artwork follow-ups](46-catalog-and-artwork-follow-ups/spec.md)                                                         | 41             | resolved        |
 | [44: Retro findings: focus, design coverage and waiting](44-retro-findings-focus-design-coverage-and-waiting/spec.md)                   |                | resolved        |
-| [45: Split the largest source files](45-split-the-largest-source-files/spec.md)                                                         | 41, 42, 43, 46 | ready-for-agent |
+| [45: Split the largest source files](45-split-the-largest-source-files/spec.md)                                                         | 41, 42, 43, 46 | claimed         |
 | [47: Settings and My formats](47-settings-and-my-formats/spec.md)                                                                       | 41, 43, 45     | ready-for-agent |
 | [48: Stores and Offers](48-stores-and-offers/spec.md)                                                                                   |                | ready-for-agent |
 | [49: Prices on Album pages](49-prices-on-album-pages/spec.md)                                                                           | 47, 48         | ready-for-agent |

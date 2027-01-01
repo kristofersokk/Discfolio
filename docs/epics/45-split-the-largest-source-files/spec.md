@@ -1,6 +1,6 @@
 # 45: Split the largest source files
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
