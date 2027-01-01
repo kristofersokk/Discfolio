@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { AlbumDetail } from '@/catalog/musicbrainz';
+import type { AlbumDetail } from '@/catalog/musicbrainz-albums';
 import {
     filterDiscography,
     sortDiscography,

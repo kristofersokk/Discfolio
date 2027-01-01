@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { CatalogError } from '@/catalog/catalog-error';
+import { getArtist, type Artist } from '@/catalog/musicbrainz-artists';
 import {
     browseDiscography,
-    CatalogError,
-    getArtist,
-    type Artist,
     type DiscographyPage,
-} from '@/catalog/musicbrainz';
+} from '@/catalog/musicbrainz-discography';
 import { keepArtistLinks } from '@/catalog/artist-links';
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';

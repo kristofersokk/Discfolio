@@ -31,6 +31,27 @@
             }
         },
         {
+            "files": ["src/**"],
+            "excludeFiles": ["src/catalog/musicbrainz-request.ts"],
+            "rules": {
+                "no-restricted-globals": [
+                    "error",
+                    {
+                        "name": "discfolioMusicBrainzQueue",
+                        "message": "Send MusicBrainz requests with `requestValidated` from `@/catalog/musicbrainz-request`; only that module uses the queue."
+                    }
+                ],
+                "no-restricted-properties": [
+                    "error",
+                    {
+                        "object": "globalThis",
+                        "property": "discfolioMusicBrainzQueue",
+                        "message": "Send MusicBrainz requests with `requestValidated` from `@/catalog/musicbrainz-request`; only that module uses the queue."
+                    }
+                ]
+            }
+        },
+        {
             "files": ["scripts/**"],
             "rules": {
                 "no-restricted-imports": "off"

@@ -3,8 +3,8 @@ import type { z } from 'zod';
 import type {
     AlbumDetail,
     AlbumSearchPage,
-    ArtistSearchPage,
-} from '@/catalog/musicbrainz';
+} from '@/catalog/musicbrainz-albums';
+import type { ArtistSearchPage } from '@/catalog/musicbrainz-artists';
 import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
 import type {
     ReleaseDisc,

@@ -1,4 +1,4 @@
-import { CatalogError } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { listCachedCatalogReleases } from '@/library/editions';

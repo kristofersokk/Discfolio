@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Album } from '@/catalog/musicbrainz';
+import type { Album } from '@/catalog/musicbrainz-albums';
 import {
     editionsResponseSchema,
     refreshCursorSchema,

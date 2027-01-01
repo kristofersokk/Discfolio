@@ -1,13 +1,9 @@
 import { createHash } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { albumSearchSchema, artistSearchSchema } from './schemas.ts';
-import {
-    CatalogError,
-    searchAlbums,
-    searchArtists,
-    type AlbumSearchPage,
-    type ArtistSearchPage,
-} from './musicbrainz.ts';
+import { CatalogError } from './catalog-error.ts';
+import { searchAlbums, type AlbumSearchPage } from './musicbrainz-albums.ts';
+import { searchArtists, type ArtistSearchPage } from './musicbrainz-artists.ts';
 import { createDatabaseConfig } from '@/db/config';
 import { CatalogSearchCacheEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';

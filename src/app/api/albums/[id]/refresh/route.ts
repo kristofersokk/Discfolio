@@ -1,5 +1,5 @@
 import { albumIdSchema } from '@/catalog/schemas';
-import { CatalogError } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
 import { refreshSavedAlbum } from '@/library/refresh';
 import { refreshCursorSchema } from '@/library/schemas';
 import { LibraryError } from '@/library/store';

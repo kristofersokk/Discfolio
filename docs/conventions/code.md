@@ -172,6 +172,10 @@ These conventions apply when the planned integration is implemented.
   independently of search debouncing. Account for other traffic sharing the
   same IP; respect throttling, including HTTP 503, with bounded retries and
   backoff rather than retrying immediately.
+- Send every request with `requestValidated` from
+  `src/catalog/musicbrainz-request.ts`, which keeps the one queue of the
+  process. The queue is on `globalThis`, because Next.js can load the module
+  more than once; lint refuses its use in the rest of `src/`.
 - Use MusicBrainz IDs for source identities, validate external responses, and
   handle missing fields and incomplete pages without treating them as proof
   that data does not exist. Keep source values and user corrections separate,

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { GET } from '@/app/api/albums/search/route';
 import { GET as getAlbum } from '@/app/api/albums/[id]/route';
-import { browseReleases } from '@/catalog/musicbrainz';
+import { browseReleases } from '@/catalog/musicbrainz-releases';
 import { createDatabaseConfig } from '@/db/config';
 
 const group = (id: string, changes: Record<string, unknown> = {}) => ({

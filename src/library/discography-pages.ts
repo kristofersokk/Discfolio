@@ -1,4 +1,5 @@
-import type { AlbumDetail, DiscographyPage } from '@/catalog/musicbrainz';
+import type { AlbumDetail } from '@/catalog/musicbrainz-albums';
+import type { DiscographyPage } from '@/catalog/musicbrainz-discography';
 
 /** How long a stored discography is shown without updating it. */
 export const DISCOGRAPHY_FRESH_FOR = 7 * 24 * 60 * 60 * 1000;

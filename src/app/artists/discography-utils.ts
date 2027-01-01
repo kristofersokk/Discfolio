@@ -1,4 +1,4 @@
-import type { AlbumDetail } from '@/catalog/musicbrainz';
+import type { AlbumDetail } from '@/catalog/musicbrainz-albums';
 
 export type DiscographySort = 'year-desc' | 'year-asc' | 'title';
 

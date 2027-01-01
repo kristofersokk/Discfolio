@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { MikroORM } from '@mikro-orm/sqlite';
-import { getAlbum } from '@/catalog/musicbrainz';
+import { getAlbum } from '@/catalog/musicbrainz-albums';
 import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity, ReleaseDiscoveryEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';

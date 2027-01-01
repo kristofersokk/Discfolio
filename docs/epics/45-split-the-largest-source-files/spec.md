@@ -1,6 +1,6 @@
 # 45: Split the largest source files
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

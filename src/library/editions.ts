@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import {
     browseReleases,
-    getAlbum,
     type CatalogRelease,
-} from '@/catalog/musicbrainz';
+} from '@/catalog/musicbrainz-releases';
+import { getAlbum } from '@/catalog/musicbrainz-albums';
 import { createDatabaseConfig } from '@/db/config';
 import {
     AlbumEntity,
@@ -27,7 +27,7 @@ import {
     type Edition,
     type OwnedFormat,
 } from './schemas.ts';
-import type { AlbumDetail } from '@/catalog/musicbrainz';
+import type { AlbumDetail } from '@/catalog/musicbrainz-albums';
 import {
     albumDisplayedProvenance,
     getDisplayedMetadataEntry,

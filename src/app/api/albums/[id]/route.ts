@@ -1,4 +1,5 @@
-import { CatalogError, getAlbum } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
+import { getAlbum } from '@/catalog/musicbrainz-albums';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

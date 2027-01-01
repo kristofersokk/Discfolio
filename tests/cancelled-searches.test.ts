@@ -7,11 +7,9 @@ import { after, before, beforeEach, mock, test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { GET as searchAlbumRoute } from '@/app/api/albums/search/route';
 import { GET as searchArtistRoute } from '@/app/api/artists/search/route';
-import {
-    CatalogError,
-    searchAlbums,
-    searchArtists,
-} from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
+import { searchAlbums } from '@/catalog/musicbrainz-albums';
+import { searchArtists } from '@/catalog/musicbrainz-artists';
 import { createDatabaseConfig } from '@/db/config';
 
 const directory = mkdtempSync(

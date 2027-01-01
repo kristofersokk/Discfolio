@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ArtistDescription } from '@/catalog/artist-description';
-import type { Artist } from '@/catalog/musicbrainz';
+import type { Artist } from '@/catalog/musicbrainz-artists';
 import { ArtistImage } from '@/app/artist-image';
 import { musicBrainzUrl } from '@/app/catalog-actions';
 import { CatalogSourceMenu } from '@/app/catalog-source-menu';

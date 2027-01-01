@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import './support/no-request-spacing.ts';
-import { searchAlbums } from '@/catalog/musicbrainz';
+import { searchAlbums } from '@/catalog/musicbrainz-albums';
 import {
     demoPageArtistIds,
     demoVisualReviewTableMarkers,
