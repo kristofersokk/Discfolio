@@ -8,22 +8,22 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
 ## Acceptance criteria
 
-- [ ] Nothing in `src/` uses `next/font/google`, and `next build` and `next dev`
+- [x] Nothing in `src/` uses `next/font/google`, and `next build` and `next dev`
       need no Google Fonts: a build with Google's font hosts unreachable passes,
       shown without changing the computer's network settings or hosts file.
-- [ ] The interface looks as before at every weight, style and character set:
+- [x] The interface looks as before at every weight, style and character set:
       the same character sets with their `unicode-range`, weights 100 to 900,
       `font-display: swap`, the two preloaded Latin files, the fallback metrics
       and `--font-inter`, also for characters that Inter has not, compared with
       screenshots before and after.
-- [ ] The Inter files are the ones Google Fonts serves, unmodified, with the SIL
+- [x] The Inter files are the ones Google Fonts serves, unmodified, with the SIL
       Open Font License beside them and a note of source and version.
-- [ ] No page preloads more font data than before.
-- [ ] No doc says that a build needs Google Fonts.
+- [x] No page preloads more font data than before.
+- [x] No doc says that a build needs Google Fonts.
 
 ## Comments
 
@@ -31,3 +31,33 @@
 
 2027-01-01: The user decided that epic 44 builds this, with the Inter font file
 in the repository.
+
+## Answer
+
+The seven files that `next/font/google` served are in
+[`src/app/fonts`](../../../../src/app/fonts/README.md), with the OFL text and a
+note of source and version (Inter 4.001, Google Fonts `v21`). `next/font/local`
+serves them, one family for each character set, because it cannot give each file
+of one call its own `unicode-range`; `--font-inter` in `theme.css` lists the
+families, and `globals.css` defines `Inter Fallback` with the metrics of before.
+The font mocks of the test build and the demo are gone, so tests and demos now
+draw with Inter, not a fallback.
+
+- **Offline:** with `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` set to a closed
+  local port for the one command, on an empty build folder, `next build` of the
+  old code failed with "Failed to fetch Inter from Google Fonts", and of the new
+  code passed. `next dev` with the same settings served both Latin files with no
+  font error. No network setting was changed.
+- **Same look:** screenshots of the home page, an album page and a sample of
+  every weight, italic and character set, with and without the font files
+  loading, are byte-identical before and after. The seven served files have the
+  same SHA-256 hashes as before.
+- **Sizes:** preloaded before and after: 48,260 bytes (Latin) and 84,800 bytes
+  (Latin Extended), 133,060 in all. Cyrillic 18,540, Cyrillic Extended 25,856,
+  Greek 18,972, Greek Extended 11,244 and Vietnamese 10,284 load when a page
+  needs them, as before.
+- **Seen failing:** both tests of `tests/font-browser.app.test.ts`: "only Latin
+  and Latin Extended are preloaded" got no preloaded file, and the search for
+  `next/font/google` found `src/app/layout.tsx`.
+- No test or assertion was removed or weakened. The test build's font mock,
+  which existed to keep tests off the network, was removed with its reason.

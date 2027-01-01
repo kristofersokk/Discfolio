@@ -15,6 +15,7 @@
 - [09](./issues/09-remove-what-a-stopped-linux-test-run-left.md): A Linux test run cleans up after a forced stop on Windows, and each run first removes what killed runs left, unless another run is going
 - [10](./issues/10-list-processes-with-curly-quotes-on-windows.md): PowerShell writes the Windows process list as UTF-8, so curly quotes no longer break it; taken over from 41/01
 - [11](./issues/11-change-requests-only-after-the-page-has-loaded.md): `npm run shot` takes `--changes-after <steps>`, so that `--hold`, `--fail` and `--answer` start only after that many steps; `0` is once the page has loaded
+- [12](./issues/12-the-build-needs-google-fonts.md): Inter is served from the files Google served, in `src/app/fonts` with their license, through `next/font/local`; a build needs no internet, and the pages look as before
 
 ## Issue order
 
@@ -31,5 +32,5 @@
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | resolved     |
 | [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | resolved     |
 | [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | resolved     |
-| [12: The build fails when Google Fonts cannot be reached](./issues/12-the-build-needs-google-fonts.md)              | None       | claimed      |
+| [12: The build fails when Google Fonts cannot be reached](./issues/12-the-build-needs-google-fonts.md)              | None       | resolved     |
 | [13: The Docker image has Inter without its license text](./issues/13-the-docker-image-has-no-font-license.md)      | None       | needs-triage |
