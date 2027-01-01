@@ -34,6 +34,16 @@ async function hold(page: Page, pattern: string) {
     return { release, requested: first };
 }
 
+/** How far below its heading the content of an Album page section starts. */
+async function headingDistance(section: Locator, content: string) {
+    const [heading, first] = await readBoxes(
+        section.getByRole('heading', { level: 2 }),
+        section.locator(content).filter({ visible: true }).first(),
+    );
+    assert.ok(heading && first);
+    return Math.round(first.y - heading.y - heading.height);
+}
+
 const skeletons = (scope: Locator) =>
     scope.locator('[data-slot="skeleton"]').filter({ visible: true });
 
@@ -140,6 +150,27 @@ test(
             const hero = page.getByRole('region', { name: 'Album details' });
             assert.ok((await skeletons(hero).count()) >= 2);
 
+            // The cards are as far below their heading as the Releases' tabs
+            // below theirs, also while they load.
+            const releases = page.getByRole('region', {
+                name: 'Releases',
+                exact: true,
+            });
+            await releases
+                .getByText('Catalog results may be incomplete')
+                .waitFor({ state: 'detached' });
+            const sameDistances = async (when: string) => {
+                for (const width of [1280, 390]) {
+                    await page.setViewportSize({ width, height: 844 });
+                    assert.equal(
+                        await headingDistance(editions, '.edition-cards'),
+                        await headingDistance(releases, '.release-tabs'),
+                        `${when}, ${width} wide`,
+                    );
+                }
+            };
+            await sameDistances('loading');
+
             held.release();
             await page
                 .getByRole('button', {
@@ -151,6 +182,7 @@ test(
                 .getByRole('status')
                 .getByText('Editions loaded.')
                 .waitFor({ state: 'attached' });
+            await sameDistances('loaded');
             await page
                 .getByRole('button', {
                     name: /^(Add Album to Wishlist|On Wishlist: change or remove Album wish)$/,

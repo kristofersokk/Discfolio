@@ -41,6 +41,8 @@ export type PreviewRelease = {
     status: string | null;
     date: string | null;
     country: string | null;
+    /** Where else it came out on the same date. */
+    otherCountries?: string[];
     formats: string[];
     /**
      * Per disc, in the order of `formats`: its title and the MusicBrainz
@@ -193,6 +195,35 @@ const utgardRecordings = [
     '55cea44e-268a-403a-ab77-f68d57a3708e',
     'd06aae9d-8a10-4e75-92a6-d5cd1e33f935',
 ];
+
+// The recordings of The Shins' Port of Morrow: on every Release, on the second CD
+// of the 2-CD Release, and at the end of the digital one.
+const portOfMorrowRecordings = [
+    '0aa89583-8d2a-4af9-bfa6-8d271f604003',
+    'fa82feef-3ebe-444b-a44a-73d3b966bcc4',
+    '64b181da-8352-487d-b8d7-402343c61702',
+    '2d6a8fe7-1c7f-41e5-b9e2-4adc3fb78b28',
+    'c78be18b-bf24-432a-be04-09da151620da',
+    '7fc3be63-3ee7-4339-b28a-97e56d5128a1',
+    '2e468891-662b-470a-8a36-dde1fbb0aa66',
+    '4838f290-f026-4b05-9743-3d25b019f8e9',
+    '1bd13602-e1a4-472c-8a2f-edea810924f6',
+    'f12f99ab-c9b2-4d93-a28b-b2ea92d91c2b',
+];
+const portOfMorrowAcousticEp = [
+    'b3bfa2b3-8c2e-4fdb-847c-c1887a59b5b6',
+    'ea534700-a747-455c-9aa6-c4c0116b3f1d',
+    '17f37e7c-b3f1-41af-b2a7-056e365cc4b0',
+    'ae6fd6de-19cd-4923-97cc-1e8e1336e769',
+];
+const portOfMorrowDownloads = [
+    '9a16bed3-523b-4662-9302-fec81334f1ee',
+    '12faffb6-0b2f-4813-af74-d04fa4ccec7a',
+    '174c323a-eaa0-48b3-a8c7-676be744e1d9',
+    '3726a990-0dc2-4846-afe0-efeedda095d1',
+];
+const columbiaId = '011d1192-6f65-45bd-85c4-0400dd45693e';
+const auralApothecaryId = '5e0e3124-1e42-4f49-bfda-31918e472927';
 
 export const previewReleases: PreviewRelease[] = [
     {
@@ -401,6 +432,8 @@ export const previewReleases: PreviewRelease[] = [
         status: 'Official',
         date: '2016-04-15',
         country: 'GB',
+        // Made up, for a row with several countries: MusicBrainz has only GB.
+        otherCountries: ['DE', 'US'],
         formats: ['12" Vinyl'],
         tracklist: [{ title: null, recordings: noJacketRequiredRecordings }],
         identification: {
@@ -810,6 +843,104 @@ export const previewReleases: PreviewRelease[] = [
             'https://musicbrainz.org/release/d2241531-ce10-4b28-8adc-ddf267d809dc',
         artwork: 'available',
     },
+    {
+        id: '20bbcaf2-39d1-4469-b71f-323c81b84fac',
+        albumId: '0197ed2f-6365-498c-944e-df2c3120d885',
+        title: 'Port of Morrow',
+        status: 'Official',
+        date: '2012-03-15',
+        country: 'XE',
+        formats: ['CD'],
+        tracklist: [{ title: null, recordings: portOfMorrowRecordings }],
+        identification: {
+            packaging: 'Jewel Case',
+            disambiguation: '',
+            barcode: '886919574425',
+            labels: [
+                {
+                    id: columbiaId,
+                    name: 'Columbia',
+                    catalogNumber: '886919574425',
+                },
+            ],
+            quality: 'normal',
+        },
+        case: 'standard',
+        sourceUrl:
+            'https://musicbrainz.org/release/20bbcaf2-39d1-4469-b71f-323c81b84fac',
+        artwork: 'missing',
+    },
+    {
+        id: '191d6c3e-2f2a-4961-abc3-d10bda2c1b80',
+        albumId: '0197ed2f-6365-498c-944e-df2c3120d885',
+        title: 'Port of Morrow',
+        status: 'Official',
+        date: '2012-03-20',
+        country: 'US',
+        formats: ['CD', 'CD'],
+        tracklist: [
+            { title: null, recordings: portOfMorrowRecordings },
+            { title: 'Acoustic EP', recordings: portOfMorrowAcousticEp },
+        ],
+        identification: {
+            packaging: 'Digipak',
+            disambiguation: '',
+            barcode: '886919267020',
+            labels: [
+                {
+                    id: columbiaId,
+                    name: 'Columbia',
+                    catalogNumber: '88691926701',
+                },
+                {
+                    id: auralApothecaryId,
+                    name: 'Aural Apothecary',
+                    catalogNumber: null,
+                },
+            ],
+            quality: 'normal',
+        },
+        case: 'expanded',
+        sourceUrl:
+            'https://musicbrainz.org/release/191d6c3e-2f2a-4961-abc3-d10bda2c1b80',
+        artwork: 'available',
+    },
+    {
+        id: '94476f7c-ce18-4249-bc2b-adbcef8895fc',
+        albumId: '0197ed2f-6365-498c-944e-df2c3120d885',
+        title: 'Port of Morrow',
+        status: 'Official',
+        date: '2012-03-16',
+        country: null,
+        formats: ['Digital Media'],
+        tracklist: [
+            {
+                title: null,
+                recordings: [
+                    ...portOfMorrowRecordings,
+                    ...portOfMorrowDownloads,
+                ],
+            },
+        ],
+        identification: {
+            packaging: 'None',
+            disambiguation: '',
+            barcode: '886443366145',
+            labels: [
+                {
+                    id: auralApothecaryId,
+                    name: 'Aural Apothecary',
+                    catalogNumber: null,
+                },
+                { id: columbiaId, name: 'Columbia', catalogNumber: null },
+            ],
+            quality: 'normal',
+        },
+        case: 'expanded',
+        sourceUrl:
+            'https://musicbrainz.org/release/94476f7c-ce18-4249-bc2b-adbcef8895fc',
+        artwork: 'available',
+    },
 
     {
         id: '1f197be5-5b40-478d-b285-710d95b466aa',
@@ -913,7 +1044,7 @@ export function previewReleaseMedia(release: PreviewRelease) {
 /**
  * A preview Release's Packaging, disambiguation, barcode, labels, release
  * events and data quality as MusicBrainz lists them. A Release without
- * `identification` has them unknown, apart from its one release event.
+ * `identification` has them unknown, apart from its release events.
  */
 export function previewReleaseIdentification(release: PreviewRelease) {
     const details = release.identification;
@@ -927,14 +1058,14 @@ export function previewReleaseIdentification(release: PreviewRelease) {
         })),
         'release-events':
             release.country || release.date
-                ? [
-                      {
+                ? [release.country, ...(release.otherCountries ?? [])].map(
+                      (country) => ({
                           ...(release.date ? { date: release.date } : {}),
-                          area: release.country
-                              ? { 'iso-3166-1-codes': [release.country] }
+                          area: country
+                              ? { 'iso-3166-1-codes': [country] }
                               : null,
-                      },
-                  ]
+                      }),
+                  )
                 : [],
         ...(details ? { quality: details.quality } : {}),
     };

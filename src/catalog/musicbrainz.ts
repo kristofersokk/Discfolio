@@ -39,7 +39,7 @@ import {
     type ReleaseIdentification,
     type SourceIdentifiers,
 } from '@/library/metadata';
-import type { ReleaseDisc } from '@/library/release-details';
+import { isDigitalFormat, type ReleaseDisc } from '@/library/release-details';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
 
 const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
@@ -480,8 +480,7 @@ function releaseFormat(value: unknown): OwnedFormat | null {
     )
         return 'vinyl';
     if (format === 'cd' || format === 'compact disc') return 'cd';
-    if (format === 'digital media' || format === 'digital' || format === 'file')
-        return 'digital';
+    if (isDigitalFormat(format)) return 'digital';
     if (format.includes('cassette')) return 'cassette';
     return null;
 }

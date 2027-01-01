@@ -4,7 +4,6 @@ import { Button } from '@/components/atoms/button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     catalogReleasePageSchema,
-    formatLabels,
     type CatalogRelease,
     type Edition,
 } from '@/library/schemas';
@@ -12,8 +11,11 @@ import { readLibraryResponse } from '@/app/library-response';
 import { useListAnimation } from '@/app/list-animation';
 import { ReadableError } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
-import { FilterField, SortField } from '@/components/molecules/browse-field';
-import { filterAndSortReleases } from '@/library/release-order';
+import {
+    filterReleases,
+    hasChosenValues,
+    type ReleaseFilters,
+} from '@/library/release-filters';
 import { releaseDateLabels, releaseGroups } from '@/library/release-groups';
 import { notifyError, useToasts } from '@/app/toasts';
 import {
@@ -22,29 +24,14 @@ import {
     formatFilterOptions,
     type FormatFilter,
 } from '@/components/molecules/format-selector';
+import { ReleaseFilterBar } from './release-filter-bar';
 import { ReleaseGroupSection } from './release-group';
 import { ReleaseRow } from './release-row';
 import { MoveReleaseDialog } from './edition-corrections';
 import { ReleaseListSkeleton } from './release-list-skeleton';
+import { NoReleasesShown, ShownReleasesStatus } from './shown-releases';
 
 const releaseFormats = formatFilterOptions(true);
-
-const releaseSortOptions = [
-    { value: 'date', label: 'Newest first' },
-    { value: 'title', label: 'Title A to Z' },
-] as const;
-
-/** Says which filter hid every Release, such as "No CD Releases match “live”." */
-function emptyReleasesMessage(format: FormatFilter, query: string) {
-    const releases =
-        format === 'all'
-            ? 'Releases'
-            : format === 'unknown'
-              ? 'Releases with an unknown Format'
-              : `${formatLabels[format]} Releases`;
-    const text = query.trim();
-    return text ? `No ${releases} match “${text}”.` : `No ${releases}.`;
-}
 
 export function CatalogReleases({
     albumId,
@@ -69,8 +56,7 @@ export function CatalogReleases({
     const [busy, setBusy] = useState(true);
     const [error, setError] = useState('');
     const [incomplete, setIncomplete] = useState(true);
-    const [filter, setFilter] = useState('');
-    const [sort, setSort] = useState<'date' | 'title'>('date');
+    const [filters, setFilters] = useState<ReleaseFilters>({});
     const [format, setFormat] = useState<FormatFilter>('all');
     const cursor = useRef<{ phase: 'cache' | 'discovery'; offset: number }>({
         phase: 'cache',
@@ -81,6 +67,7 @@ export function CatalogReleases({
     const discoveryToken = useRef<string | null>(null);
     const releasesRef = useListAnimation<HTMLDivElement>();
     const statusArea = useRef<HTMLDivElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
     const [moving, setMoving] = useState<CatalogRelease | null>(null);
     const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
     // Collapsed Edition groups by Edition ID, kept while filters change.
@@ -116,13 +103,9 @@ export function CatalogReleases({
             }),
         [editions, releases],
     );
-    const visibleReleases = filterAndSortReleases(placed, {
-        format,
-        query: filter,
-        sort,
-    });
+    const visibleReleases = filterReleases(placed, { format, filters });
     const groups = releaseGroups(editions, placed, visibleReleases);
-    const hasReleaseFilters = filter.trim().length > 0 || format !== 'all';
+    const narrowed = format !== 'all' || hasChosenValues(filters);
 
     useEffect(() => {
         onReleasesChanged(placed);
@@ -279,31 +262,40 @@ export function CatalogReleases({
             >
                 {(formatSelector) => (
                     <>
-                        {formatSelector}
+                        <div
+                            data-slot='release-controls'
+                            className='mb-4 flex flex-wrap items-center justify-between gap-2'
+                        >
+                            {formatSelector}
+                            <ReleaseFilterBar
+                                releases={placed}
+                                loading={busy}
+                                filters={filters}
+                                onFiltersChange={setFilters}
+                            />
+                        </div>
+                        {/* Outside the panel, which is busy while it loads. */}
+                        <ShownReleasesStatus
+                            count={visibleReleases.length}
+                            format={format}
+                            filters={filters}
+                        />
                         <FormatSelectorPanel
+                            ref={panel}
                             className='segmented-tabs-panel release-panel'
                             value={format}
                             aria-busy={busy}
                         >
-                            <div className='release-list-controls'>
-                                <FilterField
-                                    label='Filter Releases'
-                                    placeholder='Title, country, or date'
-                                    value={filter}
-                                    onValueChange={setFilter}
+                            {visibleReleases.length === 0 && narrowed && (
+                                <NoReleasesShown
+                                    format={format}
+                                    filters={filters}
+                                    onClear={(pressed) => {
+                                        focusAfterRetry(pressed, panel.current);
+                                        setFilters({});
+                                    }}
                                 />
-                                <SortField
-                                    options={releaseSortOptions}
-                                    value={sort}
-                                    onValueChange={setSort}
-                                />
-                            </div>
-                            {visibleReleases.length === 0 &&
-                                hasReleaseFilters && (
-                                    <p className='muted' role='status'>
-                                        {emptyReleasesMessage(format, filter)}
-                                    </p>
-                                )}
+                            )}
                             <div className='release-groups' ref={releasesRef}>
                                 {groups.map((group) => {
                                     const groupKey =

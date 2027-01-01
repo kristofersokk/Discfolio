@@ -58,6 +58,34 @@
     background: var(--color-tertiary);
 }
 
+/* Every enabled control shows the pointer, as browsers show it for links only.
+   In the base layer, so that the cursors of disabled and pending controls win:
+   those of the components, and of the rules below. */
+@layer base {
+    :is(
+        button,
+        select,
+        summary,
+        input:is([type='checkbox'], [type='radio']),
+        label:has(
+            :is([type='checkbox'], [type='radio']):not(
+                :disabled,
+                [aria-disabled='true']
+            )
+        ),
+        [role='button'],
+        [role='checkbox'],
+        [role='link'],
+        [role^='menuitem'],
+        [role='option'],
+        [role='radio'],
+        [role='switch'],
+        [role='tab']
+    ):not(:disabled, [aria-disabled='true']) {
+        cursor: pointer;
+    }
+}
+
 :focus-visible {
     outline: 3px solid var(--color-tertiary);
     outline-offset: 3px;
@@ -557,7 +585,6 @@ h2 {
     border: 0;
     border-radius: 999px;
     color: var(--color-foreground);
-    cursor: pointer;
     font: inherit;
     font-size: 0.9rem;
     padding: 0.4rem 0.85rem;
@@ -575,6 +602,13 @@ h2 {
 .format-pill[aria-pressed='true'] {
     background: var(--color-tertiary);
     color: var(--color-background);
+}
+/* Its tick stands in the padding, so that choosing it moves no chip. */
+.format-pill-steady {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    padding: 0.625rem 1.25rem;
+    position: relative;
 }
 .format-pill:disabled {
     cursor: not-allowed;
@@ -800,7 +834,6 @@ h2 {
 .collection-menu-item {
     align-items: center;
     border-radius: 0.35rem;
-    cursor: pointer;
     display: flex;
     min-height: 2.5rem;
     outline: none;
@@ -1011,6 +1044,8 @@ h2 {
     display: grid;
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    /* As far from their heading as the format tabs of the Releases. */
+    margin-top: 1rem;
 }
 .edition-cards .edition-editor {
     background: linear-gradient(
@@ -1102,7 +1137,6 @@ h2 {
     border: 0;
     border-radius: 0.45rem;
     color: var(--color-muted-foreground);
-    cursor: pointer;
     flex: 0 0 auto;
     font: inherit;
     padding: 0.5rem 0.85rem;
@@ -1123,7 +1157,6 @@ h2 {
     background: none;
     border: 0;
     color: var(--color-foreground);
-    cursor: pointer;
     display: flex;
     inset-block: 1px;
     justify-content: center;
@@ -1191,12 +1224,6 @@ h2 {
     border-top: 1px solid var(--color-border);
     margin-top: 2rem;
     padding-top: 1.5rem;
-}
-.release-list-controls {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    margin: 1rem 0;
 }
 /* The Releases list: Edition groups as borderless tinted panels with
    sticky headers, and plain Release rows split by dividers. */
@@ -1559,7 +1586,6 @@ h2 {
 }
 .edition-switch {
     align-items: center;
-    cursor: pointer;
     display: flex;
     gap: 1rem;
     justify-content: space-between;
@@ -1577,7 +1603,6 @@ h2 {
             no-repeat,
         color-mix(in srgb, var(--color-foreground) 22%, transparent);
     border-radius: 999px;
-    cursor: pointer;
     flex: none;
     height: 1.55rem;
     margin: 0;
@@ -1621,7 +1646,6 @@ h2 {
     background: var(--color-background);
     border: 1.5px solid var(--color-input);
     border-radius: 0.25rem;
-    cursor: pointer;
     display: grid;
     place-content: center;
 }
@@ -1662,7 +1686,6 @@ h2 {
 }
 .release-picker summary {
     color: var(--color-muted-foreground);
-    cursor: pointer;
     font-size: 0.9rem;
     font-weight: 600;
 }

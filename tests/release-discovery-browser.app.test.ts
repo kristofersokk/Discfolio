@@ -10,6 +10,7 @@ import { chromium, type Page } from 'playwright';
 import { waitForServer } from './support/wait-for-server.ts';
 import { heldRequests } from './support/held-requests.ts';
 import { readUntil } from './support/read-until.ts';
+import { releaseFilters } from './support/release-filters.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
     await page.getByLabel('Album actions').click();
@@ -255,6 +256,11 @@ test(
                                     {
                                         ...release(13, 'Year only'),
                                         date: '2021',
+                                        // No country has this code.
+                                        country: 'QQ',
+                                        releaseEvents: [
+                                            { country: 'QQ', date: '2021' },
+                                        ],
                                         formats: ['digital'],
                                         packaging: 'None',
                                         barcode: '',
@@ -616,7 +622,7 @@ test(
                 .locator('.release-row')
                 .filter({ hasText: 'Newest' });
             // Alone in its Edition, the date shows only its year.
-            await newestCard.getByText('Official · Europe · 2021').waitFor();
+            await newestCard.getByText('Official · Europe +1 · 2021').waitFor();
             assert.equal(
                 await newestCard.locator('time').getAttribute('datetime'),
                 '2021-06-02',
@@ -793,7 +799,8 @@ test(
                 'Disambiguation marigold yellow vinyl MusicBrainz · Displayed',
                 'Barcode 199806983331 MusicBrainz · Displayed',
                 'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',
-                'Release events Europe, 2021-06-02; GB, date unknown MusicBrainz · Displayed',
+                'Country Europe Unknown · Displayed',
+                'Release events Europe, 2021-06-02; United Kingdom, date unknown MusicBrainz · Displayed',
                 'Data quality High MusicBrainz · Displayed',
                 // A classification is its name alone, listed once.
                 'Classifications Album, Single Unknown · Displayed',
@@ -827,6 +834,9 @@ test(
                 // It has no Packaging and no barcode, unlike unknown ones.
                 'Packaging No packaging Unknown · Displayed',
                 'Barcode No barcode Unknown · Displayed',
+                // A code without a name stays as it is.
+                'Country QQ Unknown · Displayed',
+                'Release events QQ, 2021 Unknown · Displayed',
             ])
                 await yearOnlyMetadata
                     .getByRole('row', { name: row, exact: true })
@@ -840,13 +850,11 @@ test(
             // size stands in for it, announced only to screen readers.
             // Rows stay mounted across tabs, so remount this one by filtering
             // it away; a missing cover is not cached and loads again.
-            const hideFilter = section.getByRole('searchbox', {
-                name: 'Filter Releases',
-            });
-            await hideFilter.fill('zzz');
+            const filters = releaseFilters(page);
+            await filters.choose('Country', 'United States');
             await newestCard.waitFor({ state: 'detached' });
             exactArtworkMode = 'held';
-            await hideFilter.fill('');
+            await filters.clear.click();
             const coverLoading = newestCard.locator('[aria-busy="true"]');
             await coverLoading
                 .getByRole('status')
@@ -891,39 +899,17 @@ test(
                     .evaluate((element) => !element.closest('.release-groups')),
                 true,
             );
-            const releaseFilter = section.getByRole('searchbox', {
-                name: 'Filter Releases',
-            });
-            await releaseFilter.fill('Europe');
-            await section
-                .getByText('A tied', { exact: true })
-                .waitFor({ state: 'detached' });
+            await filters.choose('Country', 'Europe');
             await expectCachedTitles(['Newest']);
-            await releaseFilter.fill('XE');
-            await expectCachedTitles(['Newest']);
-            await releaseFilter.fill('GB');
+            await filters.choose('Country', 'United States');
+            await expectCachedTitles(['B tied', 'Newest']);
+            await filters.choose('Packaging', 'No packaging');
             await section
-                .getByText('Newest', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['A tied']);
-            await releaseFilter.fill('2021-06-02');
-            await section
-                .getByText('A tied', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['Newest']);
-            await section.getByLabel('Sort by').selectOption('title');
-            await releaseFilter.fill('tied');
-            await section
-                .getByText('Newest', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['A tied', 'B tied']);
-            await releaseFilter.fill('no matching release');
-            await section
-                .getByRole('status')
-                .getByText('No Releases match “no matching release”.')
+                .locator('[data-slot="no-releases-shown"]')
+                .getByText('No Releases match these filters.')
                 .waitFor();
-            await releaseFilter.fill('');
-            await section.getByLabel('Sort by').selectOption('date');
+            await expectCachedTitles([]);
+            await filters.clear.click();
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
             await page.waitForFunction(
                 () =>

@@ -11,6 +11,7 @@ const fullCircle = 'e6c09cdc-f128-4c56-a00e-a1a1872947fb';
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
 const ten = '3d22d747-fada-49f5-b649-ca1901beb3f2';
 const gimmeSomeTruth = '565bc302-648b-4f0e-a866-1794d6fa2211';
+const portOfMorrow = '0197ed2f-6365-498c-944e-df2c3120d885';
 const utgard = 'c3975843-f064-4778-b341-cce2bad5c4be';
 
 type EditionsResponse = {
@@ -86,6 +87,22 @@ test('Ten tells apart its two deluxe editions by track count', async () => {
         { name: 'Standard edition', formats: ['cd'], releases: 1 },
         { name: 'Deluxe edition (28 tracks)', formats: ['cd'], releases: 1 },
         { name: 'Deluxe edition (32 tracks)', formats: ['cd'], releases: 1 },
+    ]);
+});
+
+test('Port of Morrow tells apart its two Expanded editions by an extra Disc and by Format', async () => {
+    assert.deepEqual(summary(await editionsOf(portOfMorrow)), [
+        { name: 'Standard edition', formats: ['cd'], releases: 1 },
+        {
+            name: 'Expanded edition (+4 tracks, Acoustic EP)',
+            formats: ['cd'],
+            releases: 1,
+        },
+        {
+            name: 'Expanded edition (+4 tracks, Digital)',
+            formats: ['digital'],
+            releases: 1,
+        },
     ]);
 });
 

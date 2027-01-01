@@ -337,7 +337,7 @@ type MoveTarget = { kind: 'edition'; editionId: string } | { kind: 'new' };
 const newEditionTarget: MoveTarget = { kind: 'new' };
 
 const radioRow =
-    'flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5';
+    'flex items-start gap-3 rounded-md px-3 py-2.5 hover:bg-foreground/5';
 const radioClass =
     'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-input data-[checked]:border-tertiary';
 

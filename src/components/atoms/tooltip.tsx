@@ -1,7 +1,14 @@
 'use client';
 
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
-import type { ReactElement, ReactNode } from 'react';
+import {
+    type ReactElement,
+    type ReactNode,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+} from 'react';
 import { cn } from '@/lib/utils';
 
 /** Tooltips inside one provider open at once after the first has opened. */
@@ -18,7 +25,9 @@ function TooltipProvider({ children }: { children: ReactNode }) {
  * the eye what the child already tells assistive technology, so the child
  * needs an accessible name of its own. The child must pass on its props and
  * ref. While `disabled` it never opens; `opensWhen` is asked each time it is
- * about to open. `wraps` breaks a long content into lines.
+ * about to open. `wraps` breaks a long content into lines. `opensOnPress` also
+ * opens it on a press, such as a tap, and keeps it until a press elsewhere; it
+ * is for a child whose press does nothing else.
  */
 function Tooltip({
     content,
@@ -27,6 +36,7 @@ function Tooltip({
     disabled = false,
     opensWhen,
     wraps = false,
+    opensOnPress = false,
     children,
 }: {
     content: ReactNode;
@@ -36,16 +46,45 @@ function Tooltip({
     disabled?: boolean;
     opensWhen?: () => boolean;
     wraps?: boolean;
+    opensOnPress?: boolean;
     children: ReactElement;
 }) {
+    const [open, setOpen] = useState(false);
+    const tapped = useRef(false);
+    const change = (next: boolean) => {
+        if (!next) tapped.current = false;
+        setOpen(next);
+    };
+    useEscapeFirst(open && opensOnPress, () => change(false));
     return (
         <TooltipPrimitive.Root
             disabled={disabled}
-            onOpenChange={(open, details) => {
-                if (open && opensWhen && !opensWhen()) details.cancel();
+            open={open}
+            onOpenChange={(next, details) => {
+                // The mouse events that follow a tap are no pointer that leaves.
+                const leftByTap =
+                    !next &&
+                    tapped.current &&
+                    details.reason === 'trigger-hover';
+                if (leftByTap || (next && opensWhen && !opensWhen()))
+                    details.cancel();
+                else change(next);
             }}
         >
-            <TooltipPrimitive.Trigger render={children} />
+            <TooltipPrimitive.Trigger
+                render={children}
+                closeOnClick={!opensOnPress}
+                onClick={
+                    opensOnPress
+                        ? ({ nativeEvent }) => {
+                              tapped.current =
+                                  nativeEvent instanceof PointerEvent &&
+                                  nativeEvent.pointerType === 'touch';
+                              change(true);
+                          }
+                        : undefined
+                }
+            />
             <TooltipPrimitive.Portal>
                 <TooltipPrimitive.Positioner
                     side={side}
@@ -58,7 +97,7 @@ function Tooltip({
                         className={cn(
                             'flex items-baseline gap-2 border border-input bg-surface px-[0.85rem] py-[0.4rem] text-sm text-foreground motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0',
                             wraps
-                                ? 'max-w-60 rounded-2xl wrap-anywhere'
+                                ? 'max-w-[min(15rem,var(--available-width))] rounded-2xl wrap-anywhere'
                                 : 'rounded-full whitespace-nowrap',
                         )}
                     >
@@ -79,6 +118,24 @@ function Tooltip({
             </TooltipPrimitive.Portal>
         </TooltipPrimitive.Root>
     );
+}
+
+/**
+ * Calls `close` on Escape while `active`, before a dialog around the tooltip
+ * sees the key, which would close too.
+ */
+function useEscapeFirst(active: boolean, close: () => void) {
+    const onEscape = useEffectEvent((event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        close();
+    });
+    useEffect(() => {
+        if (!active) return;
+        const listener = (event: KeyboardEvent) => onEscape(event);
+        window.addEventListener('keydown', listener, true);
+        return () => window.removeEventListener('keydown', listener, true);
+    }, [active]);
 }
 
 export { Tooltip, TooltipProvider };

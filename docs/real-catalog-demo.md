@@ -66,6 +66,11 @@ into derived Editions:
   two DVDs). The wish names the deluxe 2CD. A deluxe digital Release dated
   before the CD is left out, since its date would make it the Standard
   edition.
+- **Port of Morrow** (The Shins, Wishlist): Standard edition (CD) and two
+  Expanded editions that add four different tracks each and are told apart by
+  what differs: "Expanded edition (+4 tracks, Acoustic EP)" (2CD, with the
+  title of its second Disc) and "Expanded edition (+4 tracks, Digital)". The
+  wish is for the Standard edition on CD. Its other Releases are left out.
 
 Every other demo Release has no tracklist and so is in its Album's Unknown
 edition.

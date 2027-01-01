@@ -23,7 +23,7 @@ import {
     type ReleaseQuality,
 } from '@/library/release-details';
 import { countLabel } from '@/library/release-presentation';
-import { releaseRegionName } from '@/library/release-region';
+import { countryName } from '@/library/release-region';
 
 export function CatalogSourceMenu({
     label,
@@ -359,7 +359,7 @@ function formatReleaseEvent(value: MetadataValue): string | null {
     const { country, date } = value;
     return `${
         typeof country === 'string'
-            ? (releaseRegionName(country) ?? country)
+            ? (countryName(country) ?? country)
             : 'Unknown country'
     }, ${typeof date === 'string' ? date : 'date unknown'}`;
 }
@@ -373,6 +373,8 @@ const qualityLabels: Record<ReleaseQuality, string> = {
 function formatMetadataValue(field: string, value: MetadataValue): string {
     const quality = field === 'quality' ? releaseQuality(value) : null;
     if (quality) return qualityLabels[quality];
+    if (field === 'country' && typeof value === 'string')
+        return countryName(value) ?? value;
     if (field === 'barcode' && value === NO_BARCODE) return 'No barcode';
     if (field === 'packaging' && value === NO_PACKAGING) return 'No packaging';
     for (const [listField, format] of [

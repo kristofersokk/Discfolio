@@ -116,9 +116,17 @@ move all its Copies and its wish to the new Album. The move is saved at once and
 keeps the dates they were added.
 
 Catalog Release Formats describe the catalog issuing,
-not personal ownership. The Releases section keeps Format tabs and title,
-country, and date filters outside its bounded, scrollable list. It defaults to
-newest-first ordering; choose title order to scan alphabetically. Incomplete
+not personal ownership. The Releases section lists the newest Releases
+first. Narrow it with the Format tabs and the filters beside them: **Packaging**,
+**Discs**, **Tracks** and **Country**. A filter appears only when the Album's
+Releases differ in that detail. Press one to open its values, each with its number
+of Releases, and choose as many as you like: a Release has to match one of them,
+and also the other filters and the Format tab. A Release of several countries is
+found under each of them. A list with more than 10 values has a search field.
+Releases with a detail that the catalog does not know are under **Unknown**, apart
+from those with **No packaging** and from digital ones, which have no disc count.
+**Clear** in a list clears that filter, and **Clear** at the end of the bar clears
+them all; both leave the Format tab. Incomplete
 Release discovery is identified because filtered results may omit matches.
 Each Release uses only its own front cover: confirmed missing art has a
 placeholder, and retrieval failures can be retried. Supported vinyl sizes are
@@ -127,7 +135,10 @@ appear only when the source identifies LP media; other known vinyl counts are
 distinguished, and incomplete medium data does not produce a count. Each Release card also shows its number of discs,
 the format of each disc, such as 2× 12" Vinyl or CD + DVD, and its total track
 count; its metadata table lists each disc's position, format, title and track
-count. Cards also show the Release's Packaging, such as Gatefold Cover, and
+count. A digital Release shows no number of discs. A Release that came out in
+several countries shows the first and how many others, such as United Kingdom
++2: point at the number, move the keyboard focus to it or tap it to see them all.
+Cards also show the Release's Packaging, such as Gatefold Cover, and
 its disambiguation, such as marigold yellow vinyl. The metadata table lists the
 barcode, labels with catalog numbers, every release country and date, the
 status and MusicBrainz's data quality, each with its origin. Details

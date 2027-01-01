@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
-import { assertFilterRow } from './support/filter-row.ts';
 import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
 
@@ -163,46 +162,15 @@ test(
                 'Deluxe edition',
                 'Expanded edition (+1 track)',
             ]);
-            // Search and sort work with it.
-            await assertFilterRow(releases, {
-                label: 'Filter Releases',
-                placeholder: 'Title, country, or date',
-            });
-            const search = releases.getByRole('searchbox', {
-                name: 'Filter Releases',
-            });
-            await search.fill('1985');
-            await expectHeaders(['Expanded edition (+1 track)']);
-            await search.fill('');
-            await releases
-                .getByRole('combobox', { name: 'Sort by' })
-                .selectOption('title');
-            await expectHeaders([
-                'Deluxe edition',
-                'Expanded edition (+1 track)',
-            ]);
 
-            // An empty result names the filter that hid everything.
+            // An empty result names the Format that hid everything.
             await formats
                 .getByRole('tab', { name: 'Cassette', exact: true })
                 .click();
             await releases
                 .getByRole('status')
                 .filter({ hasText: 'No Cassette Releases.' })
-                .waitFor();
-            await formats
-                .getByRole('tab', { name: 'All', exact: true })
-                .click();
-            await search.fill('zzz');
-            await releases
-                .getByRole('status')
-                .filter({ hasText: 'No Releases match “zzz”.' })
-                .waitFor();
-            await formats.getByRole('tab', { name: 'CD', exact: true }).click();
-            await releases
-                .getByRole('status')
-                .filter({ hasText: 'No CD Releases match “zzz”.' })
-                .waitFor();
+                .waitFor({ state: 'attached' });
             await expectHeaders([]);
         }),
 );

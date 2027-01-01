@@ -23,6 +23,13 @@ export const releaseDiscSchema = z.object({
 });
 export type ReleaseDisc = z.infer<typeof releaseDiscSchema>;
 
+/** Whether a Disc's format, as MusicBrainz names it, is a digital one. */
+export function isDigitalFormat(format: string | null): boolean {
+    return ['digital media', 'digital', 'file'].includes(
+        format?.trim().toLowerCase() ?? '',
+    );
+}
+
 /** A label of a Release with its catalog number. */
 export const releaseLabelSchema = z.object({
     id: z.string().nullable(),
