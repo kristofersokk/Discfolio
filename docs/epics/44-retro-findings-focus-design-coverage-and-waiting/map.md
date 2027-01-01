@@ -31,4 +31,5 @@
 | [09: Remove what a stopped Linux test run left](./issues/09-remove-what-a-stopped-linux-test-run-left.md)           | None       | resolved     |
 | [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | resolved     |
 | [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | resolved     |
-| [12: The build fails when Google Fonts cannot be reached](./issues/12-the-build-needs-google-fonts.md)              | None       | needs-triage |
+| [12: The build fails when Google Fonts cannot be reached](./issues/12-the-build-needs-google-fonts.md)              | None       | claimed      |
+| [13: The Docker image has Inter without its license text](./issues/13-the-docker-image-has-no-font-license.md)      | None       | needs-triage |

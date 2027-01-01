@@ -152,8 +152,9 @@ parts are listed in the [conventions index](../conventions.md).
   changes, menu items, which close their menu (a running album refresh still
   shows the Spinner in its disabled item), and a Retry that brings its
   loading region back.
-- The `font-sans` utility uses Inter, downloaded at build time and self-hosted
-  through Next.js. Building requires access to Google Fonts.
+- The `font-sans` utility uses Inter, from the files in
+  [`src/app/fonts`](../../src/app/fonts/README.md), so that building and running
+  need no internet. Add a font the same way, not with `next/font/google`.
 
 ## Image analysis
 

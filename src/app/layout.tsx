@@ -1,19 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 import { cookies } from 'next/headers';
 import {
     isSidebarCollapsed,
     sidebarCookie,
 } from '@/components/organisms/sidebar-cookie';
+import { interVariables } from './fonts/inter';
 import { Navigation } from './navigation';
 import { ToastProvider } from './toasts';
 import './globals.css';
-
-const inter = Inter({
-    subsets: ['latin', 'latin-ext'],
-    display: 'swap',
-    variable: '--font-inter',
-});
 
 export const metadata: Metadata = {
     title: 'Discfolio',
@@ -28,7 +22,7 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
     const sidebar = (await cookies()).get(sidebarCookie)?.value;
     return (
-        <html lang='en' className={inter.variable}>
+        <html lang='en' className={interVariables}>
             <body className='min-h-screen bg-background font-sans text-foreground'>
                 <a className='skip-link' href='#main-content'>
                     Skip to content
