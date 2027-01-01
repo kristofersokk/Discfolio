@@ -2,23 +2,17 @@
 
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    editionSelectionsChangeSchema,
-    catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
-    changedSince,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
 } from '@/library/schemas';
-import type { OutdatedCode } from '@/library/store';
-import { outdatedCode, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
@@ -54,18 +48,13 @@ import {
     RefreshMenuItem,
 } from '@/app/catalog-source-menu';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
-import { notifyError, useToasts } from '@/app/toasts';
-import {
-    discardConfirmation,
-    draftRemovalConfirmation,
-} from '@/library/collection-confirmations';
 import {
     anyEditionLabel,
     wishesBelowAlbum,
     wishesBelowEdition,
 } from '@/library/wishes';
 import { compareReleases } from '@/library/release-order';
-import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
+import { releaseBadge } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
 import {
     ReleaseDetailChips,
@@ -75,21 +64,10 @@ import {
 import { releaseCollectionState } from '@/library/release-collection';
 import { ReleaseCollectionContext } from './release-collection-context';
 import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
-import {
-    changeIsSaved,
-    draftChange,
-    makeDraft,
-    toggled,
-    type DraftRow,
-} from './library-draft';
-import {
-    albumDetails,
-    loadSelections,
-    readSelections,
-    sendSelections,
-} from './selection-requests';
+import { makeDraft, toggled, type DraftRow } from './library-draft';
+import { useLibraryDialog } from './use-library-dialog';
 import { useLibraryDraft } from './use-library-draft';
-import { outdatedMessage, useOutdatedNotice } from './use-outdated-notice';
+import { useOutdatedNotice } from './use-outdated-notice';
 import { useSavedSelections, type ShowOwn } from './use-saved-selections';
 import { useLibraryRemoval } from './use-library-removal';
 import { useReleaseChanges } from './use-release-changes';
@@ -131,19 +109,9 @@ export function EditionSelections({
     /** The Releases list, whose rows act on the exact Releases. */
     children?: ReactNode;
 }) {
-    const notify = useToasts();
-    const router = useRouter();
     const { ask, dialog: question } = useConfirmation();
     const selections = useSavedSelections(album.id, editionRevision);
-    const {
-        saved,
-        loading,
-        error,
-        setError,
-        statusUnknown,
-        setStatusUnknown,
-        inTurn,
-    } = selections;
+    const { saved, loading, error, statusUnknown } = selections;
     const { editions } = saved;
     const outdated = useOutdatedNotice({
         showCurrent: selections.showCurrent,
@@ -174,20 +142,18 @@ export function EditionSelections({
         key: string;
         values: MetadataValues;
     }>({ key: '', values: {} });
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [scope, setScope] = useState<string | null | undefined>(undefined);
-    const [saving, setSaving] = useState(false);
-    const busy = saving || removing !== null;
-    const [releases, setReleases] = useState<CatalogRelease[]>([]);
-    const [releaseError, setReleaseError] = useState('');
-    const [releaseLoading, setReleaseLoading] = useState(false);
-    const [releaseAttempt, setReleaseAttempt] = useState(0);
-    const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
-    const [releasesIncomplete, setReleasesIncomplete] = useState(false);
-    // The exact Release choice to focus once the dialog has loaded it.
-    const exactReleaseChoice = useRef<HTMLInputElement | null>(null);
-    const focusExactRelease = useRef(false);
-    const dialogTrigger = useRef<HTMLElement | null>(null);
+    const dialog = useLibraryDialog({
+        album,
+        selections,
+        draft,
+        outdated,
+        releaseRevision,
+        removing: removing !== null,
+        ask,
+        notifySaved,
+        focusHeading,
+    });
+    const { busy, open, exactReleases } = dialog;
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
     const corrections = useCorrections();
@@ -202,106 +168,10 @@ export function EditionSelections({
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
-    const scopedDraft = draft.rows
-        .map((item, index) => ({ item, index }))
-        .filter(({ item }) => scope === undefined || item.editionId === scope);
-
-    useEffect(() => {
-        if (!dialogOpen) return;
-        const controller = new AbortController();
-        void (async () => {
-            setReleaseLoading(true);
-            setReleaseError('');
-            try {
-                let offset: number | null = 0;
-                const found: CatalogRelease[] = [];
-                let incomplete = false;
-                do {
-                    const response = await fetch(
-                        `/api/albums/${encodeURIComponent(album.id)}/releases?offset=${offset}`,
-                        { signal: controller.signal },
-                    );
-                    const page = catalogReleasePageSchema.parse(
-                        await readLibraryResponse(response, 'Releases'),
-                    );
-                    found.push(...page.releases);
-                    incomplete ||= page.incomplete;
-                    offset = page.nextOffset;
-                } while (offset !== null);
-                if (!controller.signal.aborted) {
-                    setReleases(found);
-                    setReleasesIncomplete(incomplete);
-                }
-            } catch (caught) {
-                if (!controller.signal.aborted) {
-                    const message = notifyError(
-                        notify,
-                        caught,
-                        'Releases could not be loaded.',
-                    );
-                    setReleaseError(message);
-                }
-            } finally {
-                if (!controller.signal.aborted) setReleaseLoading(false);
-            }
-        })();
-        return () => controller.abort();
-    }, [album.id, dialogOpen, releaseRevision, releaseAttempt, notify]);
-
-    /** Opens the Library dialog, for one Edition or for all of them. */
-    function open(
-        edition?: string | null,
-        trigger?: HTMLElement | null,
-        exactRelease?: string,
-    ) {
-        dialogTrigger.current =
-            trigger ??
-            (document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null);
-        setScope(edition);
-        focusExactRelease.current = exactRelease !== undefined;
-        const rows = makeDraft(editions).map((row) =>
-            exactRelease !== undefined && row.editionId === edition
-                ? { ...row, exactRelease }
-                : row,
-        );
-        draft.start(rows, saved);
-        setError('');
-        outdated.clear();
-        setDialogOpen(true);
-    }
-
-    /**
-     * Replaces an outdated draft with the current Editions and their saved
-     * selections, and asks to choose again. The unsaved choices are dropped:
-     * which Edition they are meant for now would be a guess. All Editions are
-     * shown, as the one the dialog was opened for may be gone.
-     */
-    async function restartDraft(code: OutdatedCode) {
-        const current = await selections.showCurrent();
-        if (current) {
-            draft.start(makeDraft(current.editions), current);
-            setScope(undefined);
-            setOpenPickers({});
-            setReleaseAttempt((value) => value + 1);
-        }
-        const message = outdatedMessage(code, current !== null);
-        setError(message);
-        notify(message, 'error');
-    }
-
     /** Why the Release cannot be chosen in the dialog, or null: another Album holds it. */
     const choiceBlocked = (releaseId: string) =>
         releaseCollectionState(saved, releaseId).blocked.library;
 
-    /** The date each Release shows: its year, or month and year when Releases of its Edition share the year. */
-    const releaseDates = new Map<string, string>();
-    for (const edition of new Set(releases.map((r) => r.editionId)))
-        for (const [id, label] of releaseDateLabels(
-            releases.filter((release) => release.editionId === edition),
-        ))
-            releaseDates.set(id, label);
     const copyCount = (releaseId: string) =>
         saved.libraryReleaseCopyCounts.find(
             (entry) => entry.releaseId === releaseId,
@@ -319,13 +189,6 @@ export function EditionSelections({
         openLibrary: open,
     });
     const { moving } = releaseCollection;
-
-    // Focuses the Release the dialog was opened for once its choice shows.
-    useEffect(() => {
-        if (!focusExactRelease.current || !exactReleaseChoice.current) return;
-        focusExactRelease.current = false;
-        exactReleaseChoice.current.focus();
-    });
 
     // A button that cannot work yet is not shown: a Skeleton keeps its place.
     const heroActionSkeleton = (
@@ -424,151 +287,12 @@ export function EditionSelections({
         );
     }
 
-    function closeDialogAndRestoreFocus() {
-        const trigger = dialogTrigger.current;
-        setDialogOpen(false);
-        if (trigger)
-            requestAnimationFrame(() => {
-                // Removing the last entry can remove the trigger's card, and a
-                // new width can hide a Release row's button.
-                if (trigger.checkVisibility()) trigger.focus();
-                else focusHeading();
-            });
-    }
-
-    /** The question before the unsaved choices are dropped, null without any. */
-    const unsavedChoices = () =>
-        dialogOpen
-            ? discardConfirmation({
-                  initial: draft.initial,
-                  draft: draft.rows,
-                  removedReleaseIds: draft.removedReleaseIds,
-                  releases,
-                  releaseDates,
-              })
-            : null;
-
-    async function close() {
-        if (busy || !(await ask(unsavedChoices()))) return;
-        closeDialogAndRestoreFocus();
-        if (!statusUnknown) setError('');
-    }
-
-    /** Follows a link in the dialog only once its choices may be dropped. */
-    function leave(event: { preventDefault: () => void }, href: string) {
-        const unsaved = unsavedChoices();
-        if (!busy && !unsaved) return;
-        event.preventDefault();
-        if (!busy)
-            void ask(unsaved).then((confirmed) => {
-                if (confirmed) router.push(href);
-            });
-    }
-
-    async function save(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (moving) return;
-        // Known without asking the server, and before a question about removing
-        // what only seems deselected.
-        const known = changedSince(draft.madeFrom(), {
-            editions,
-            entryIds: saved.entries.map(({ id }) => id),
-        });
-        if (known) {
-            setSaving(true);
-            setError('');
-            await inTurn(() => restartDraft(known));
-            setSaving(false);
-            return;
-        }
-        const value = {
-            list: 'library',
-            madeFrom: draft.madeFrom(),
-            album: albumDetails(album),
-            ...draftChange({
-                draft: draft.rows,
-                removedReleaseIds: draft.removedReleaseIds,
-                releases,
-                libraryReleaseIds: saved.libraryReleaseIds,
-            }),
-        };
-        const parsed = editionSelectionsChangeSchema.safeParse(value);
-        if (!parsed.success) {
-            setError(
-                parsed.error.issues[0]?.message ??
-                    'Invalid Edition selections.',
-            );
-            return;
-        }
-        const removal = draftRemovalConfirmation({
-            editions,
-            draft: draft.rows,
-            removedReleaseIds: draft.removedReleaseIds,
-            releases,
-            releaseDates,
-        });
-        if (!(await ask(removal))) return;
-        setSaving(true);
-        setError('');
-        await inTurn(async () => {
-            try {
-                const response = await sendSelections(album.id, 'PUT', {
-                    ...parsed.data,
-                    madeFrom: draft.madeFrom(),
-                    confirmedCopyIds: removal?.copyIds ?? [],
-                });
-                const code = await outdatedCode(response);
-                if (code) {
-                    await restartDraft(code);
-                    return;
-                }
-                const data = await readSelections(response);
-                selections.show(data);
-                closeDialogAndRestoreFocus();
-                notifySaved('Library selections saved.', data.fulfilled);
-            } catch (caught) {
-                if (
-                    parsed.data.selections.some(
-                        (selection) =>
-                            selection.removeWish ||
-                            selection.removeWishReleaseIds.length > 0,
-                    )
-                ) {
-                    try {
-                        const current = await loadSelections(album.id);
-                        selections.show(current);
-                        if (changeIsSaved(parsed.data, current)) {
-                            closeDialogAndRestoreFocus();
-                            notify('Library selections saved.');
-                            return;
-                        }
-                    } catch {
-                        setStatusUnknown(true);
-                        const message =
-                            'Wishlist state could not be confirmed. Reload the page before making changes.';
-                        setError(message);
-                        notify(message, 'error');
-                        return;
-                    }
-                }
-                const message = notifyError(
-                    notify,
-                    caught,
-                    'Selections could not be saved. Please retry.',
-                );
-                setError(message);
-            } finally {
-                setSaving(false);
-            }
-        });
-    }
-
     // Inside the Library dialog while that is open, so that it stays below.
     const confirmationDialog = (overDialog: boolean) => (
         <ConfirmationDialog
             {...question}
             confirmation={
-                overDialog === dialogOpen ? question.confirmation : null
+                overDialog === dialog.isOpen ? question.confirmation : null
             }
             subject={album.title}
             cover={
@@ -633,7 +357,7 @@ export function EditionSelections({
                                     loading || busy || savingWish || !!error
                                 }
                                 aria-haspopup='dialog'
-                                aria-expanded={dialogOpen}
+                                aria-expanded={dialog.isOpen}
                                 onClick={() =>
                                     open(undefined, albumActionsTrigger.current)
                                 }
@@ -993,7 +717,7 @@ export function EditionSelections({
                     Boolean(error) || selections.retried,
                 )}
             >
-                {!dialogOpen && error && (
+                {!dialog.isOpen && error && (
                     <div role='alert'>
                         <p>{error}</p>
                         <Button
@@ -1017,16 +741,16 @@ export function EditionSelections({
                 )}
             </div>
             <Dialog.Root
-                open={dialogOpen}
+                open={dialog.isOpen}
                 onOpenChange={(openValue) => {
-                    if (!openValue) void close();
+                    if (!openValue) void dialog.close();
                 }}
             >
                 <Dialog.Portal>
                     <Dialog.Backdrop className='format-dialog-backdrop' />
                     <Dialog.Popup
                         className='format-dialog'
-                        finalFocus={dialogTrigger}
+                        finalFocus={dialog.trigger}
                         aria-busy={busy}
                     >
                         <Dialog.Title>Library Editions</Dialog.Title>
@@ -1036,7 +760,10 @@ export function EditionSelections({
                         <form
                             className='collection-form'
                             aria-busy={busy}
-                            onSubmit={save}
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                if (!moving) void dialog.save();
+                            }}
                         >
                             <p className='sr-only'>
                                 Digital means owned or downloaded music, not
@@ -1051,7 +778,7 @@ export function EditionSelections({
                                     counts; ordinary edits preserve them.
                                 </p>
                             )}
-                            {scopedDraft.map(({ item, index }) => (
+                            {dialog.rows.map(({ item, index }) => (
                                 <fieldset
                                     key={item.editionId ?? 'unknown'}
                                     disabled={busy || statusUnknown}
@@ -1189,7 +916,8 @@ export function EditionSelections({
                                             <details
                                                 className='release-picker'
                                                 aria-busy={
-                                                    releaseLoading || undefined
+                                                    exactReleases.loading ||
+                                                    undefined
                                                 }
                                                 open={
                                                     item.exactRelease !==
@@ -1199,11 +927,9 @@ export function EditionSelections({
                                                     const open =
                                                         event.currentTarget
                                                             .open;
-                                                    setOpenPickers(
-                                                        (current) => ({
-                                                            ...current,
-                                                            [index]: open,
-                                                        }),
+                                                    exactReleases.showPicker(
+                                                        index,
+                                                        open,
                                                     );
                                                 }}
                                             >
@@ -1214,18 +940,19 @@ export function EditionSelections({
                                                     className='sr-only'
                                                     role='status'
                                                 >
-                                                    {releaseLoading
+                                                    {exactReleases.loading
                                                         ? 'Loading Releases...'
                                                         : ''}
                                                 </p>
-                                                {releaseError && (
+                                                {exactReleases.error && (
                                                     <p role='alert'>
-                                                        {releaseError} Close and
-                                                        reopen to retry.
+                                                        {exactReleases.error}{' '}
+                                                        Close and reopen to
+                                                        retry.
                                                     </p>
                                                 )}
-                                                {!releaseLoading &&
-                                                    releasesIncomplete && (
+                                                {!exactReleases.loading &&
+                                                    exactReleases.incomplete && (
                                                         <p role='status'>
                                                             Release discovery is
                                                             incomplete; more
@@ -1259,10 +986,10 @@ export function EditionSelections({
                                                                     item.releaseFilter
                                                                 }
                                                             >
-                                                                {releaseLoading && (
+                                                                {exactReleases.loading && (
                                                                     <ReleasePickerSkeleton />
                                                                 )}
-                                                                {releases
+                                                                {exactReleases.releases
                                                                     .filter(
                                                                         (
                                                                             release,
@@ -1303,7 +1030,8 @@ export function EditionSelections({
                                                                                 }
                                                                             >
                                                                                 <div className='release-pick'>
-                                                                                    {(openPickers[
+                                                                                    {(exactReleases
+                                                                                        .openPickers[
                                                                                         index
                                                                                     ] ??
                                                                                     item.exactRelease !==
@@ -1369,7 +1097,7 @@ export function EditionSelections({
                                                                                             release={
                                                                                                 release
                                                                                             }
-                                                                                            date={releaseDates.get(
+                                                                                            date={exactReleases.dates.get(
                                                                                                 release.id,
                                                                                             )}
                                                                                             id={`release-pick-${index}-${release.id}-details`}
@@ -1413,7 +1141,7 @@ export function EditionSelections({
                                                                                         ref={
                                                                                             release.id ===
                                                                                             item.exactRelease
-                                                                                                ? exactReleaseChoice
+                                                                                                ? dialog.exactReleaseChoice
                                                                                                 : undefined
                                                                                         }
                                                                                         checked={
@@ -1498,7 +1226,7 @@ export function EditionSelections({
                                                                                                     : choice;
                                                                                             }}
                                                                                             onNavigate={
-                                                                                                leave
+                                                                                                dialog.leave
                                                                                             }
                                                                                         />
                                                                                     </div>
@@ -1618,7 +1346,7 @@ export function EditionSelections({
                                     type='button'
                                     variant='filled'
                                     disabled={busy}
-                                    onClick={() => void close()}
+                                    onClick={() => void dialog.close()}
                                 >
                                     Close
                                 </Button>
