@@ -86,6 +86,5 @@ conflicts. Spec 10 changes the baseline migration from 09.
 
 ## Open follow-ups
 
-| Issue                                                                                                                                                              | Status       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| [44/14: The standalone output has the whole project](44-retro-findings-focus-design-coverage-and-waiting/issues/14-the-standalone-output-has-the-whole-project.md) | needs-triage |
+| Issue | Status |
+| ----- | ------ |

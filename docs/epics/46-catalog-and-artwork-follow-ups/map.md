@@ -18,3 +18,5 @@
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | resolved        |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved        |
 | [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | ready-for-agent |
+| [06: Build only what the app needs](./issues/06-build-only-what-the-app-needs.md)                                     | None       | ready-for-agent |
+| [07: Pick every changed browser test on Linux](./issues/07-pick-every-changed-browser-test-on-linux.md)               | None       | ready-for-agent |
