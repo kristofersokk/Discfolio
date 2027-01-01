@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A filter appears only when the Album's Releases differ in its detail, and stays while it is used or while more Releases load.
 - [ ] Several values of one filter show the Releases of each. Different filters and the Format tab all have to match.
