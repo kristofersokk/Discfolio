@@ -2,6 +2,7 @@
 // build that `npm test` made in `.builds/test`; with --dev it runs `next dev`
 // in the build folder that DISCFOLIO_NEXT_DIST_DIR names, for the dev-only
 // features (demo mode and the component gallery).
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 
 if (
@@ -70,6 +71,15 @@ process.env.NODE_ENV = dev ? 'development' : 'production';
 
 const port = Number(process.env.PORT);
 const hostname = '127.0.0.1';
+// The port is taken before the app is prepared, which takes seconds, so that no
+// other test gets it meanwhile. If one has it already, this ends the process, or
+// the test would go on against that server. Requests wait until the app is ready.
+const ready = Promise.withResolvers();
+const server = createServer((request, response) => {
+    void ready.promise.then((handle) => handle(request, response));
+});
+server.listen(port, hostname);
+await once(server, 'listening');
 // Imported here because Next.js and React read NODE_ENV as they load.
 const { default: next } = await import('next');
 const app = next({
@@ -80,7 +90,7 @@ const app = next({
     port,
 });
 await app.prepare();
-const server = createServer(app.getRequestHandler());
+ready.resolve(app.getRequestHandler());
 const upgradedSockets = new Set();
 server.on('upgrade', (_request, socket) => {
     upgradedSockets.add(socket);
@@ -88,7 +98,6 @@ server.on('upgrade', (_request, socket) => {
         upgradedSockets.delete(socket);
     });
 });
-server.listen(port, hostname);
 
 process.on('SIGTERM', () => {
     server.close(() => {
