@@ -1,6 +1,6 @@
 # 43: Release filters and Edition names
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
