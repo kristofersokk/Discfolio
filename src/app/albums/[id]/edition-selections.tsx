@@ -19,8 +19,7 @@ import {
     type OwnedFormat,
     type WishTarget,
 } from '@/library/schemas';
-import { outdatedMessages, type OutdatedCode } from '@/library/store';
-import { requestCollectionCountRefresh } from '@/app/collection-counts';
+import type { OutdatedCode } from '@/library/store';
 import { outdatedCode, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { readableMessage } from '@/app/readable-error';
@@ -93,7 +92,7 @@ import {
     changeIsSaved,
     draftChange,
     makeDraft,
-    rowAfterMove,
+    toggled,
     type DraftRow,
 } from './library-draft';
 import {
@@ -106,6 +105,9 @@ import {
     type Fulfilled,
     type Selections,
 } from './selection-requests';
+import { useLibraryDraft } from './use-library-draft';
+import { outdatedMessage, useOutdatedNotice } from './use-outdated-notice';
+import { useSavedSelections } from './use-saved-selections';
 import {
     albumRefreshMenuActions,
     editionReleases,
@@ -147,54 +149,36 @@ export function EditionSelections({
     const notify = useToasts();
     const router = useRouter();
     const { ask, dialog: question } = useConfirmation();
-    const [editions, setEditions] = useState<EditionSelection[]>([]);
-    const [membership, setMembership] = useState({
-        hasLibrary: false,
-        hasWishlist: false,
+    const selections = useSavedSelections(album.id, editionRevision);
+    const {
+        saved,
+        loading,
+        error,
+        setError,
+        statusUnknown,
+        setStatusUnknown,
+        inTurn,
+    } = selections;
+    const { editions } = saved;
+    const outdated = useOutdatedNotice({
+        showCurrent: selections.showCurrent,
+        onEditionsOutdated,
     });
-    const [albumWishFormats, setAlbumWishFormats] = useState<
-        OwnedFormat[] | null
-    >(null);
-    const [loading, setLoading] = useState(true);
+    const draft = useLibraryDraft();
     const [showAlbumMetadata, setShowAlbumMetadata] = useState(false);
     const [showEditionMetadata, setShowEditionMetadata] = useState(false);
     const [editionMetadata, setEditionMetadata] = useState<{
         key: string;
         values: MetadataValues;
     }>({ key: '', values: {} });
-    const [error, setError] = useState('');
-    const [attempt, setAttempt] = useState(0);
-    /** Says that a change was refused because the page was outdated. */
-    const [outdatedError, setOutdatedError] = useState('');
     const [dialogOpen, setDialogOpen] = useState(false);
     const [scope, setScope] = useState<string | null | undefined>(undefined);
-    const [draft, setDraftState] = useState<DraftRow[]>([]);
-    const [initial, setInitial] = useState<DraftRow[]>([]);
-    // The Editions the draft was made from; `editions` can change under it.
-    const [draftEditions, setDraftEditions] = useState<EditionSelection[]>([]);
-    // The Album's Copies and wishes, and those the draft was made from, which
-    // include what this page itself changed since.
-    const [entries, setEntries] = useState<CollectionEntry[]>([]);
-    const draftEntries = useRef<CollectionEntry[]>([]);
-    // Counts the drafts, so that a late answer can tell whether its own is open.
-    const draftNumber = useRef(0);
     const [busy, setBusy] = useState(false);
     // The Edition whose removal from the Library is running (`null`: the Album).
     const [removing, setRemoving] = useState<{
         editionId: string | null;
     } | null>(null);
-    const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
-    const [savedReleases, setSavedReleases] = useState<
-        Record<CollectionList, string[]>
-    >({
-        library: [],
-        wishlist: [],
-    });
-    const [releaseCopyCounts, setReleaseCopyCounts] = useState<
-        { releaseId: string; count: number }[]
-    >([]);
-    const [removedReleaseIds, setRemovedReleaseIds] = useState<string[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
     const [releaseAttempt, setReleaseAttempt] = useState(0);
@@ -206,9 +190,6 @@ export function EditionSelections({
     const [wishesSaving, setWishesSaving] = useState(0);
     const savingWish = wishesSaving > 0;
     const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
-    const [releasesElsewhere, setReleasesElsewhere] = useState<
-        Selections['releasesElsewhere']
-    >([]);
     // The Release whose entries are being moved here from another Album.
     const [moving, setMoving] = useState<string | null>(null);
     const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
@@ -233,36 +214,9 @@ export function EditionSelections({
     );
     // Withdraws the offers to remove fulfilled wishes that are still shown.
     const offers = useRef(new Set<() => void>());
-    // Settles once the last change is saved and shown (see `inTurn`).
-    const lastChange = useRef<Promise<unknown>>(Promise.resolve());
-    const scopedDraft = draft
+    const scopedDraft = draft.rows
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
-    const setDraft = setDraftState;
-
-    useEffect(() => {
-        const controller = new AbortController();
-        void inTurn(async () => {
-            try {
-                const data = await loadSelections(album.id, {
-                    signal: controller.signal,
-                });
-                if (!controller.signal.aborted) applySelections(data, false);
-            } catch (caught) {
-                if (!controller.signal.aborted) {
-                    const message = notifyError(
-                        notify,
-                        caught,
-                        'Editions could not be loaded. Please retry.',
-                    );
-                    setError(message);
-                }
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
-            }
-        });
-        return () => controller.abort();
-    }, [album.id, attempt, editionRevision, notify]);
 
     useEffect(() => {
         if (!dialogOpen) return;
@@ -332,22 +286,10 @@ export function EditionSelections({
                 ? { ...row, exactRelease }
                 : row,
         );
-        startDraft(rows, { editions, entries });
+        draft.start(rows, saved);
         setError('');
-        setOutdatedError('');
+        outdated.clear();
         setDialogOpen(true);
-    }
-
-    function startDraft(
-        rows: DraftRow[],
-        madeFrom: { editions: EditionSelection[]; entries: CollectionEntry[] },
-    ) {
-        draftNumber.current += 1;
-        setDraft(rows);
-        setInitial(rows);
-        setDraftEditions(madeFrom.editions);
-        draftEntries.current = madeFrom.entries;
-        setRemovedReleaseIds([]);
     }
 
     /**
@@ -357,9 +299,9 @@ export function EditionSelections({
      * shown, as the one the dialog was opened for may be gone.
      */
     async function restartDraft(code: OutdatedCode) {
-        const current = await showCurrentEditions();
+        const current = await selections.showCurrent();
         if (current) {
-            startDraft(makeDraft(current.editions), current);
+            draft.start(makeDraft(current.editions), current);
             setScope(undefined);
             setOpenPickers({});
             setReleaseAttempt((value) => value + 1);
@@ -369,77 +311,18 @@ export function EditionSelections({
         notify(message, 'error');
     }
 
-    const outdatedMessage = (code: OutdatedCode, currentShown: boolean) =>
-        `${outdatedMessages[code]} ${
-            currentShown
-                ? 'Check the current ones and choose again.'
-                : 'The current ones could not be loaded. Please retry.'
-        }`;
-
-    /** Loads and shows the current Editions, or resolves to null. */
-    async function showCurrentEditions() {
-        try {
-            const current = await loadSelections(album.id);
-            applySelections(current);
-            return current;
-        } catch {
-            return null;
-        }
-    }
-
-    /**
-     * After a change outside the dialog was refused, shows the current Editions
-     * with the reason above them, if they could be loaded.
-     */
-    async function showWhatChanged(code: OutdatedCode) {
-        onEditionsOutdated();
-        const current = await showCurrentEditions();
-        const message = outdatedMessage(code, current !== null);
-        notify(message, 'error');
-        if (current) setOutdatedError(message);
-        return { current, message };
-    }
-
-    /**
-     * Shows the saved selections; after a change, the navigation counts are
-     * refreshed too. `own` tells which entries the change of this page was
-     * about: an open draft takes them over, and stays outdated by any others.
-     */
-    function applySelections(
+    /** Shows the answer to a change of the entries that `own` tells. */
+    function showOwn(
         data: Selections,
-        changed = true,
-        own?: (entry: CollectionEntry) => boolean,
+        own: (entry: CollectionEntry) => boolean,
     ) {
-        setEditions(data.editions);
-        setEntries(data.entries);
-        if (own)
-            draftEntries.current = [
-                ...draftEntries.current.filter((entry) => !own(entry)),
-                ...data.entries.filter(own),
-            ];
-        setSavedReleases({
-            library: data.libraryReleaseIds,
-            wishlist: data.wishlistReleaseIds,
-        });
-        setReleasesElsewhere(data.releasesElsewhere);
-        setReleaseCopyCounts(data.libraryReleaseCopyCounts);
-        setMembership({
-            hasLibrary: data.hasLibrary,
-            hasWishlist: data.hasWishlist,
-        });
-        setAlbumWishFormats(data.albumWishFormats);
-        if (changed) requestCollectionCountRefresh();
+        selections.show(data);
+        draft.takeOver(data.entries, own);
     }
 
-    const releaseSelections = {
-        libraryReleaseIds: savedReleases.library,
-        wishlistReleaseIds: savedReleases.wishlist,
-        releasesElsewhere,
-        editions,
-    };
     /** Why the Release cannot be chosen in the dialog, or null: another Album holds it. */
     const choiceBlocked = (releaseId: string) =>
-        releaseCollectionState(releaseSelections, releaseId).blocked.library;
+        releaseCollectionState(saved, releaseId).blocked.library;
 
     /** The date each Release shows: its year, or month and year when Releases of its Edition share the year. */
     const releaseDates = new Map<string, string>();
@@ -449,19 +332,9 @@ export function EditionSelections({
         ))
             releaseDates.set(id, label);
     const copyCount = (releaseId: string) =>
-        releaseCopyCounts.find((entry) => entry.releaseId === releaseId)
-            ?.count ?? 0;
-
-    /**
-     * Runs a change, or loads the selections, once the changes before it are
-     * saved and shown: answers that overlap could show the older selections
-     * last. The control that started a change shows at once that it is pending.
-     */
-    function inTurn<T>(change: () => Promise<T>): Promise<T> {
-        const turn = lastChange.current.then(change);
-        lastChange.current = turn.catch(() => {});
-        return turn;
-    }
+        saved.libraryReleaseCopyCounts.find(
+            (entry) => entry.releaseId === releaseId,
+        )?.count ?? 0;
 
     /**
      * Sends a change that a Release row made to one exact Release. It names
@@ -480,11 +353,7 @@ export function EditionSelections({
         await inTurn(async () => {
             try {
                 const data = await readSelections(await send());
-                applySelections(
-                    data,
-                    true,
-                    (entry) => entry.releaseId === releaseId,
-                );
+                showOwn(data, (entry) => entry.releaseId === releaseId);
                 notifySaved(done, data.fulfilled);
             } catch (caught) {
                 const message = notifyError(notify, caught, failure);
@@ -505,20 +374,19 @@ export function EditionSelections({
      * closed meanwhile, and a draft started since is left alone.
      */
     async function moveEntriesHere(release: RowRelease) {
-        const movedIn = draftNumber.current;
+        const fitDraft = draft.awaitMove(release);
         setMoving(release.id);
         setMoveErrors(({ [release.id]: _previous, ...rest }) => rest);
         const own = (entry: CollectionEntry) => entry.releaseId === release.id;
         await inTurn(async () => {
             try {
                 try {
-                    applySelections(
+                    showOwn(
                         await readSelections(
                             await sendSelections(album.id, 'POST', {
                                 releaseId: release.id,
                             }),
                         ),
-                        true,
                         own,
                     );
                 } catch (caught) {
@@ -528,23 +396,12 @@ export function EditionSelections({
                         () => null,
                     );
                     if (!current) throw caught;
-                    applySelections(current, true, own);
+                    showOwn(current, own);
                     const state = releaseCollectionState(current, release.id);
                     if (state.elsewhere || !(state.library || state.wishlist))
                         throw caught;
                 }
-                if (draftNumber.current === movedIn) {
-                    setRemovedReleaseIds((ids) =>
-                        ids.filter((id) => id !== release.id),
-                    );
-                    setDraft((current) =>
-                        current.map((row) =>
-                            row.editionId === release.editionId
-                                ? rowAfterMove(row, release.id)
-                                : row,
-                        ),
-                    );
-                }
+                fitDraft();
                 notify(`${release.title} moved to this Album.`);
             } catch (caught) {
                 const message = notifyError(
@@ -587,8 +444,7 @@ export function EditionSelections({
         moveErrors,
         move: (release) => void moveEntriesHere(release),
         ownPath,
-        state: (releaseId) =>
-            releaseCollectionState(releaseSelections, releaseId),
+        state: (releaseId) => releaseCollectionState(saved, releaseId),
         pending: rowPending,
         errors: rowErrors,
         add(list, release) {
@@ -648,7 +504,7 @@ export function EditionSelections({
         formats: OwnedFormat[] | null,
     ): Promise<string | null> {
         setWishesSaving((count) => count + 1);
-        setOutdatedError('');
+        outdated.clear();
         return inTurn(async () => {
             try {
                 const response = await (formats
@@ -660,11 +516,12 @@ export function EditionSelections({
                     : sendWish(album.id, 'DELETE', { target }));
                 const code = await outdatedCode(response);
                 if (code) {
-                    const { current, message } = await showWhatChanged(code);
+                    const { current, message } =
+                        await outdated.showWhatChanged(code);
                     // Without them, the popover stays to try again.
                     return current ? null : message;
                 }
-                applySelections(await readSelections(response));
+                selections.show(await readSelections(response));
                 notify(
                     formats
                         ? `${label} saved on Wishlist.`
@@ -707,7 +564,7 @@ export function EditionSelections({
         wishes,
     }: Fulfilled): Promise<string | null> {
         setWishesSaving((count) => count + 1);
-        setOutdatedError('');
+        outdated.clear();
         return inTurn(async () => {
             try {
                 const data = await readFulfilledWishRemoval(
@@ -718,7 +575,7 @@ export function EditionSelections({
                         },
                     }),
                 );
-                applySelections(data, true, ({ id }) =>
+                showOwn(data, ({ id }) =>
                     wishes.some((wish) => wish.id === id),
                 );
                 const names = (kept: boolean) =>
@@ -765,7 +622,7 @@ export function EditionSelections({
         setBusy(true);
         setRemoving({ editionId: edition?.editionId ?? null });
         setError('');
-        setOutdatedError('');
+        outdated.clear();
         // The card of an Edition that nothing uses any more is gone.
         const focusIfGone = (shown: readonly EditionSelection[]) => {
             if (
@@ -783,13 +640,14 @@ export function EditionSelections({
                 });
                 const code = await outdatedCode(response);
                 if (code) {
-                    const { current, message } = await showWhatChanged(code);
+                    const { current, message } =
+                        await outdated.showWhatChanged(code);
                     if (current) focusIfGone(current.editions);
                     else setError(message);
                     return;
                 }
                 const data = await readSelections(response);
-                applySelections(data);
+                selections.show(data);
                 focusIfGone(data.editions);
                 notify(
                     `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from Library.`,
@@ -823,17 +681,13 @@ export function EditionSelections({
         return (
             <WishHeart
                 name={
-                    albumWishFormats
+                    saved.albumWishFormats
                         ? 'On Wishlist: change or remove Album wish'
                         : 'Add Album to Wishlist'
                 }
                 target={target}
-                formats={albumWishFormats}
-                below={wishesBelowAlbum({
-                    albumWishFormats,
-                    wishlistReleaseIds: savedReleases.wishlist,
-                    editions,
-                })}
+                formats={saved.albumWishFormats}
+                below={wishesBelowAlbum(saved)}
                 disabled={busy || !!error}
                 onSave={change}
                 onRemove={() => change(null)}
@@ -925,9 +779,9 @@ export function EditionSelections({
     const unsavedChoices = () =>
         dialogOpen
             ? discardConfirmation({
-                  initial,
-                  draft,
-                  removedReleaseIds,
+                  initial: draft.initial,
+                  draft: draft.rows,
+                  removedReleaseIds: draft.removedReleaseIds,
                   releases,
                   releaseDates,
               })
@@ -950,20 +804,14 @@ export function EditionSelections({
             });
     }
 
-    /** What the draft was made from, as a save sends it. */
-    const madeFrom = () => ({
-        editions: draftEditions.map(({ id, kind }) => ({ id, kind })),
-        entryIds: draftEntries.current.map(({ id }) => id),
-    });
-
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (moving) return;
         // Known without asking the server, and before a question about removing
         // what only seems deselected.
-        const known = changedSince(madeFrom(), {
+        const known = changedSince(draft.madeFrom(), {
             editions,
-            entryIds: entries.map(({ id }) => id),
+            entryIds: saved.entries.map(({ id }) => id),
         });
         if (known) {
             setBusy(true);
@@ -974,13 +822,13 @@ export function EditionSelections({
         }
         const value = {
             list: 'library',
-            madeFrom: madeFrom(),
+            madeFrom: draft.madeFrom(),
             album: albumDetails(album),
             ...draftChange({
-                draft,
-                removedReleaseIds,
+                draft: draft.rows,
+                removedReleaseIds: draft.removedReleaseIds,
                 releases,
-                libraryReleaseIds: savedReleases.library,
+                libraryReleaseIds: saved.libraryReleaseIds,
             }),
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
@@ -993,8 +841,8 @@ export function EditionSelections({
         }
         const removal = draftRemovalConfirmation({
             editions,
-            draft,
-            removedReleaseIds,
+            draft: draft.rows,
+            removedReleaseIds: draft.removedReleaseIds,
             releases,
             releaseDates,
         });
@@ -1005,7 +853,7 @@ export function EditionSelections({
             try {
                 const response = await sendSelections(album.id, 'PUT', {
                     ...parsed.data,
-                    madeFrom: madeFrom(),
+                    madeFrom: draft.madeFrom(),
                     confirmedCopyIds: removal?.copyIds ?? [],
                 });
                 const code = await outdatedCode(response);
@@ -1014,7 +862,7 @@ export function EditionSelections({
                     return;
                 }
                 const data = await readSelections(response);
-                applySelections(data);
+                selections.show(data);
                 closeDialogAndRestoreFocus();
                 notifySaved('Library selections saved.', data.fulfilled);
             } catch (caught) {
@@ -1027,7 +875,7 @@ export function EditionSelections({
                 ) {
                     try {
                         const current = await loadSelections(album.id);
-                        applySelections(current);
+                        selections.show(current);
                         if (changeIsSaved(parsed.data, current)) {
                             closeDialogAndRestoreFocus();
                             notify('Library selections saved.');
@@ -1096,7 +944,7 @@ export function EditionSelections({
                         />
                     </p>
                     <div className='album-hero-actions'>
-                        {libraryAction(membership.hasLibrary)}
+                        {libraryAction(saved.hasLibrary)}
                         {albumHeart()}
                         <CatalogSourceMenu
                             label='Album actions'
@@ -1133,8 +981,7 @@ export function EditionSelections({
                             </Menu.Item>
                             {albumRefreshMenuActions({
                                 hasMembership:
-                                    membership.hasLibrary ||
-                                    membership.hasWishlist,
+                                    saved.hasLibrary || saved.hasWishlist,
                                 refreshingAlbum: refreshingAlbumMetadata,
                                 refreshingReleases,
                             }).map((action) => (
@@ -1210,9 +1057,9 @@ export function EditionSelections({
                         }
                     />
                 )}
-                {outdatedError && (
+                {outdated.message && (
                     <p role='alert' className='m-0 mt-1 mb-4'>
-                        {outdatedError}
+                        {outdated.message}
                     </p>
                 )}
                 <p className='sr-only' role='status'>
@@ -1470,12 +1317,12 @@ export function EditionSelections({
             </section>
             <div className='sr-only' aria-live='polite'>
                 <p>
-                    {membership.hasLibrary
+                    {saved.hasLibrary
                         ? 'In your Library'
                         : 'Not in your Library'}
                 </p>
                 <p>
-                    {membership.hasWishlist
+                    {saved.hasWishlist
                         ? 'In your Wishlist'
                         : 'Not in your Wishlist'}
                 </p>
@@ -1484,7 +1331,7 @@ export function EditionSelections({
                 ref={statusArea}
                 {...retryAreaProps(
                     'Edition selections status',
-                    Boolean(error) || attempt > 0,
+                    Boolean(error) || selections.retried,
                 )}
             >
                 {!dialogOpen && error && (
@@ -1502,9 +1349,7 @@ export function EditionSelections({
                                     event.currentTarget,
                                     statusArea.current,
                                 );
-                                setLoading(true);
-                                setError('');
-                                setAttempt((value) => value + 1);
+                                selections.retry();
                             }}
                         >
                             {statusUnknown ? 'Reload page' : 'Retry'}
@@ -1538,7 +1383,7 @@ export function EditionSelections({
                                 Digital means owned or downloaded music, not
                                 streaming access alone.
                             </p>
-                            {releaseCopyCounts.some(
+                            {saved.libraryReleaseCopyCounts.some(
                                 (entry) => entry.count > 1,
                             ) && (
                                 <p>
@@ -1565,18 +1410,13 @@ export function EditionSelections({
                                                 role='switch'
                                                 checked={item.selected}
                                                 onChange={(event) =>
-                                                    setDraft((current) =>
-                                                        current.map((row, i) =>
-                                                            i === index
-                                                                ? {
-                                                                      ...row,
-                                                                      selected:
-                                                                          event
-                                                                              .target
-                                                                              .checked,
-                                                                  }
-                                                                : row,
-                                                        ),
+                                                    draft.changeRow(
+                                                        index,
+                                                        () => ({
+                                                            selected:
+                                                                event.target
+                                                                    .checked,
+                                                        }),
                                                     )
                                                 }
                                             />
@@ -1623,26 +1463,14 @@ export function EditionSelections({
                                                                     onChange={(
                                                                         event,
                                                                     ) =>
-                                                                        setDraft(
-                                                                            (
-                                                                                current,
-                                                                            ) =>
-                                                                                current.map(
-                                                                                    (
-                                                                                        row,
-                                                                                        i,
-                                                                                    ) =>
-                                                                                        i ===
-                                                                                        index
-                                                                                            ? {
-                                                                                                  ...row,
-                                                                                                  removeWish:
-                                                                                                      event
-                                                                                                          .target
-                                                                                                          .checked,
-                                                                                              }
-                                                                                            : row,
-                                                                                ),
+                                                                        draft.changeRow(
+                                                                            index,
+                                                                            () => ({
+                                                                                removeWish:
+                                                                                    event
+                                                                                        .target
+                                                                                        .checked,
+                                                                            }),
                                                                         )
                                                                     }
                                                                 />{' '}
@@ -1671,37 +1499,20 @@ export function EditionSelections({
                                                                         onChange={(
                                                                             event,
                                                                         ) =>
-                                                                            setDraft(
+                                                                            draft.changeRow(
+                                                                                index,
                                                                                 (
-                                                                                    current,
-                                                                                ) =>
-                                                                                    current.map(
-                                                                                        (
-                                                                                            row,
-                                                                                            i,
-                                                                                        ) =>
-                                                                                            i ===
-                                                                                            index
-                                                                                                ? {
-                                                                                                      ...row,
-                                                                                                      formats:
-                                                                                                          event
-                                                                                                              .target
-                                                                                                              .checked
-                                                                                                              ? [
-                                                                                                                    ...row.formats,
-                                                                                                                    format,
-                                                                                                                ]
-                                                                                                              : row.formats.filter(
-                                                                                                                    (
-                                                                                                                        value,
-                                                                                                                    ) =>
-                                                                                                                        value !==
-                                                                                                                        format,
-                                                                                                                ),
-                                                                                                  }
-                                                                                                : row,
-                                                                                    ),
+                                                                                    row,
+                                                                                ) => ({
+                                                                                    formats:
+                                                                                        toggled(
+                                                                                            row.formats,
+                                                                                            format,
+                                                                                            event
+                                                                                                .target
+                                                                                                .checked,
+                                                                                        ),
+                                                                                }),
                                                                             )
                                                                         }
                                                                     />{' '}
@@ -1770,16 +1581,11 @@ export function EditionSelections({
                                                     onValueChange={(
                                                         releaseFilter,
                                                     ) =>
-                                                        setDraft((current) =>
-                                                            current.map(
-                                                                (row, i) =>
-                                                                    i === index
-                                                                        ? {
-                                                                              ...row,
-                                                                              releaseFilter,
-                                                                          }
-                                                                        : row,
-                                                            ),
+                                                        draft.changeRow(
+                                                            index,
+                                                            () => ({
+                                                                releaseFilter,
+                                                            }),
                                                         )
                                                     }
                                                     label='Release formats'
@@ -1878,7 +1684,7 @@ export function EditionSelections({
                                                                                             className='release-pick-status'
                                                                                             id={`release-pick-${index}-${release.id}-note`}
                                                                                         >
-                                                                                            {savedReleases.library.includes(
+                                                                                            {saved.libraryReleaseIds.includes(
                                                                                                 release.id,
                                                                                             ) && (
                                                                                                 <span>
@@ -1955,10 +1761,10 @@ export function EditionSelections({
                                                                                             item.releaseIds.includes(
                                                                                                 release.id,
                                                                                             ) ||
-                                                                                            (savedReleases.library.includes(
+                                                                                            (saved.libraryReleaseIds.includes(
                                                                                                 release.id,
                                                                                             ) &&
-                                                                                                !removedReleaseIds.includes(
+                                                                                                !draft.removedReleaseIds.includes(
                                                                                                     release.id,
                                                                                                 ))
                                                                                         }
@@ -1970,93 +1776,36 @@ export function EditionSelections({
                                                                                                     .target
                                                                                                     .checked;
                                                                                             if (
-                                                                                                savedReleases.library.includes(
+                                                                                                saved.libraryReleaseIds.includes(
                                                                                                     release.id,
                                                                                                 )
                                                                                             ) {
-                                                                                                setRemovedReleaseIds(
-                                                                                                    (
-                                                                                                        current,
-                                                                                                    ) =>
-                                                                                                        checked
-                                                                                                            ? current.filter(
-                                                                                                                  (
-                                                                                                                      id,
-                                                                                                                  ) =>
-                                                                                                                      id !==
-                                                                                                                      release.id,
-                                                                                                              )
-                                                                                                            : [
-                                                                                                                  ...current,
-                                                                                                                  release.id,
-                                                                                                              ],
+                                                                                                draft.keepRelease(
+                                                                                                    release.id,
+                                                                                                    checked,
                                                                                                 );
-                                                                                                if (
-                                                                                                    !checked
-                                                                                                )
-                                                                                                    setDraft(
-                                                                                                        (
-                                                                                                            current,
-                                                                                                        ) =>
-                                                                                                            current.map(
-                                                                                                                (
-                                                                                                                    row,
-                                                                                                                ) => ({
-                                                                                                                    ...row,
-                                                                                                                    removeWishReleaseIds:
-                                                                                                                        row.removeWishReleaseIds.filter(
-                                                                                                                            (
-                                                                                                                                id,
-                                                                                                                            ) =>
-                                                                                                                                id !==
-                                                                                                                                release.id,
-                                                                                                                        ),
-                                                                                                                }),
-                                                                                                            ),
-                                                                                                    );
                                                                                                 return;
                                                                                             }
-                                                                                            setDraft(
+                                                                                            draft.changeRow(
+                                                                                                index,
                                                                                                 (
-                                                                                                    current,
-                                                                                                ) =>
-                                                                                                    current.map(
-                                                                                                        (
-                                                                                                            row,
-                                                                                                            i,
-                                                                                                        ) =>
-                                                                                                            i ===
-                                                                                                            index
-                                                                                                                ? {
-                                                                                                                      ...row,
-                                                                                                                      releaseIds:
-                                                                                                                          event
-                                                                                                                              .target
-                                                                                                                              .checked
-                                                                                                                              ? [
-                                                                                                                                    ...row.releaseIds,
-                                                                                                                                    release.id,
-                                                                                                                                ]
-                                                                                                                              : row.releaseIds.filter(
-                                                                                                                                    (
-                                                                                                                                        id,
-                                                                                                                                    ) =>
-                                                                                                                                        id !==
-                                                                                                                                        release.id,
-                                                                                                                                ),
-                                                                                                                      removeWishReleaseIds:
-                                                                                                                          checked
-                                                                                                                              ? row.removeWishReleaseIds
-                                                                                                                              : row.removeWishReleaseIds.filter(
-                                                                                                                                    (
-                                                                                                                                        id,
-                                                                                                                                    ) =>
-                                                                                                                                        id !==
-                                                                                                                                        release.id,
-                                                                                                                                ),
-                                                                                                                  }
-                                                                                                                : row,
-                                                                                                    ),
+                                                                                                    row,
+                                                                                                ) => ({
+                                                                                                    releaseIds:
+                                                                                                        toggled(
+                                                                                                            row.releaseIds,
+                                                                                                            release.id,
+                                                                                                            checked,
+                                                                                                        ),
+                                                                                                    removeWishReleaseIds:
+                                                                                                        checked
+                                                                                                            ? row.removeWishReleaseIds
+                                                                                                            : toggled(
+                                                                                                                  row.removeWishReleaseIds,
+                                                                                                                  release.id,
+                                                                                                                  false,
+                                                                                                              ),
+                                                                                                }),
                                                                                             );
                                                                                         }}
                                                                                     />
@@ -2095,13 +1844,13 @@ export function EditionSelections({
                                                                                         />
                                                                                     </div>
                                                                                 </div>
-                                                                                {savedReleases.wishlist.includes(
+                                                                                {saved.wishlistReleaseIds.includes(
                                                                                     release.id,
                                                                                 ) &&
-                                                                                    !removedReleaseIds.includes(
+                                                                                    !draft.removedReleaseIds.includes(
                                                                                         release.id,
                                                                                     ) &&
-                                                                                    savedReleases.library.includes(
+                                                                                    saved.libraryReleaseIds.includes(
                                                                                         release.id,
                                                                                     ) && (
                                                                                         <label>
@@ -2117,35 +1866,18 @@ export function EditionSelections({
                                                                                                         event
                                                                                                             .target
                                                                                                             .checked;
-                                                                                                    setDraft(
+                                                                                                    draft.changeRow(
+                                                                                                        index,
                                                                                                         (
-                                                                                                            current,
-                                                                                                        ) =>
-                                                                                                            current.map(
-                                                                                                                (
-                                                                                                                    row,
-                                                                                                                    i,
-                                                                                                                ) =>
-                                                                                                                    i ===
-                                                                                                                    index
-                                                                                                                        ? {
-                                                                                                                              ...row,
-                                                                                                                              removeWishReleaseIds:
-                                                                                                                                  checked
-                                                                                                                                      ? [
-                                                                                                                                            ...row.removeWishReleaseIds,
-                                                                                                                                            release.id,
-                                                                                                                                        ]
-                                                                                                                                      : row.removeWishReleaseIds.filter(
-                                                                                                                                            (
-                                                                                                                                                id,
-                                                                                                                                            ) =>
-                                                                                                                                                id !==
-                                                                                                                                                release.id,
-                                                                                                                                        ),
-                                                                                                                          }
-                                                                                                                        : row,
-                                                                                                            ),
+                                                                                                            row,
+                                                                                                        ) => ({
+                                                                                                            removeWishReleaseIds:
+                                                                                                                toggled(
+                                                                                                                    row.removeWishReleaseIds,
+                                                                                                                    release.id,
+                                                                                                                    checked,
+                                                                                                                ),
+                                                                                                        }),
                                                                                                     );
                                                                                                 }}
                                                                                             />{' '}
@@ -2174,24 +1906,14 @@ export function EditionSelections({
                                                                 item.includeUnspecified
                                                             }
                                                             onChange={(event) =>
-                                                                setDraft(
-                                                                    (current) =>
-                                                                        current.map(
-                                                                            (
-                                                                                row,
-                                                                                i,
-                                                                            ) =>
-                                                                                i ===
-                                                                                index
-                                                                                    ? {
-                                                                                          ...row,
-                                                                                          includeUnspecified:
-                                                                                              event
-                                                                                                  .target
-                                                                                                  .checked,
-                                                                                      }
-                                                                                    : row,
-                                                                        ),
+                                                                draft.changeRow(
+                                                                    index,
+                                                                    () => ({
+                                                                        includeUnspecified:
+                                                                            event
+                                                                                .target
+                                                                                .checked,
+                                                                    }),
                                                                 )
                                                             }
                                                         />{' '}
