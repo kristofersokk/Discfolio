@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Locator } from 'playwright';
+import { wrongCursors } from './support/control-cursors.ts';
 import { assertFilterRow } from './support/filter-row.ts';
 import { waitForServer } from './support/wait-for-server.ts';
 
@@ -157,6 +158,9 @@ test(
             await page
                 .getByRole('heading', { level: 1, name: 'Component gallery' })
                 .waitFor();
+
+            // Every control of every component, pending and disabled ones too.
+            assert.deepEqual(await wrongCursors(page), []);
 
             // The missing-image placeholder, by role and name, per kind.
             const missing = page.getByRole('region', { name: 'Missing image' });

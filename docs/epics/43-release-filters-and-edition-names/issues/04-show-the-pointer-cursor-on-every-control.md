@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Enabled buttons, links, tabs, menu items, selects, checkboxes, switches and radio buttons with their labels, and expanders have the pointer cursor.
 - [ ] Disabled controls keep the not-allowed cursor and pending ones the wait cursor. Text fields and Skeletons are unchanged.
