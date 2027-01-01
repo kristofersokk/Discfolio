@@ -1375,7 +1375,7 @@ h2 {
         margin: 0;
     }
 }
-/* The collection dialog. Each Edition is a borderless tinted card: its name
+/* The Library dialog. Each Edition is a borderless tinted card: its name
    with a switch, its owned formats as plain checkboxes, and one darker inset
    block for its exact Releases. The legend floats so it stays a plain block
    that the card's other children clear. */
@@ -1460,7 +1460,7 @@ h2 {
     height: 1.2rem;
     width: 1.2rem;
 }
-/* The collection dialog's checkboxes are native, drawn like the Edition
+/* The Library dialog's checkboxes are native, drawn like the Edition
    switch: the owned (secondary) green when checked, with a dark tick. */
 .format-options input,
 .release-pick > input {

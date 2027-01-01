@@ -16,6 +16,6 @@
 | [01: Choose the wish popover, hints and confirmation](./issues/01-choose-the-wish-popover-hints-and-confirmation.md)    | None       | resolved        |
 | [02: Confirm in Discfolio's own dialog](./issues/02-confirm-in-discfolios-own-dialog.md)                                | 01         | resolved        |
 | [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved        |
-| [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | ready-for-agent |
+| [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | claimed         |
 | [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | ready-for-agent |
 | [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | needs-triage    |

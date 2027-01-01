@@ -2,7 +2,7 @@
 
 import { Popover } from '@base-ui/react/popover';
 import { Toggle } from '@base-ui/react/toggle';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/atoms/button';
 import { WishlistIcon } from '@/components/atoms/collection-icons';
 import { Tooltip } from '@/components/atoms/tooltip';
@@ -52,6 +52,7 @@ export function WishHeart({
     iconOnly = false,
     onSave,
     onRemove,
+    onRemovedWhileOpen,
 }: Wish & {
     /** The accessible name (see `CollectionAction`). */
     name: string;
@@ -60,6 +61,8 @@ export function WishHeart({
     iconOnly?: boolean;
     onSave: WishChange<[formats: OwnedFormat[]]>;
     onRemove: WishChange<[]>;
+    /** Called when the heart goes with its popover open, which had the focus. */
+    onRemovedWhileOpen?: () => void;
 }) {
     // Counts the openings, so that each starts from the saved wish.
     const [opening, setOpening] = useState(0);
@@ -67,6 +70,12 @@ export function WishHeart({
     const [pending, setPending] = useState<'save' | 'remove' | null>(null);
     const [bottomPadding, setBottomPadding] = useState(0);
     const sentenceId = useId();
+
+    const whenRemoved = useRef<(() => void) | undefined>(undefined);
+    useEffect(() => {
+        whenRemoved.current = open ? onRemovedWhileOpen : undefined;
+    });
+    useEffect(() => () => whenRemoved.current?.(), []);
 
     async function run(action: 'save' | 'remove', change: WishChange<[]>) {
         setPending(action);

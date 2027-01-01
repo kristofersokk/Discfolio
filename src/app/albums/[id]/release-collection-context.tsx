@@ -13,7 +13,7 @@ export type RowRelease = Pick<CatalogRelease, 'id' | 'title' | 'editionId'>;
 /**
  * What the Release rows need from the Album's collection: whether each exact
  * Release is in the Library and Wishlist, and the actions on it. The Edition
- * selections provide it, since they own the collection dialog.
+ * selections provide it, since they own the Library dialog.
  */
 export type ReleaseCollection = {
     /** False while the selections load, after they fail, or during an action. */
@@ -34,12 +34,10 @@ export type ReleaseCollection = {
     /** The path of this Album page, for the back link of a linked Album. */
     ownPath: string;
     add: (list: CollectionList, release: RowRelease) => void;
-    /** Opens the collection dialog at the Release, where it can be removed. */
-    edit: (
-        list: CollectionList,
-        release: RowRelease,
-        trigger: HTMLElement | null,
-    ) => void;
+    /** Opens the Library dialog at the Release, where it can be removed. */
+    editLibrary: (release: RowRelease, trigger: HTMLElement | null) => void;
+    /** Removes the wish for the Release at once. */
+    removeWish: (release: RowRelease) => void;
 };
 
 export const ReleaseCollectionContext = createContext<ReleaseCollection | null>(

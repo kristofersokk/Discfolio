@@ -18,6 +18,7 @@ import {
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
+    type WishTarget,
 } from '@/library/schemas';
 import { editionsChangedMessage } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
@@ -64,7 +65,11 @@ import {
     draftRemovalConfirmation,
     scopedRemovalConfirmation,
 } from '@/library/collection-confirmations';
-import { anyEditionLabel, wishesBelowAlbum } from '@/library/wishes';
+import {
+    anyEditionLabel,
+    wishesBelowAlbum,
+    wishesBelowEdition,
+} from '@/library/wishes';
 import { compareReleases } from '@/library/release-order';
 import { releaseBadge, releaseDateLabels } from '@/library/release-groups';
 import { ReleaseArtwork } from './release-artwork';
@@ -89,8 +94,6 @@ import {
     editionReleases,
     musicBrainzUrl,
 } from '@/app/catalog-actions';
-
-type List = CollectionList;
 
 const releaseFormats = formatFilterOptions(true);
 type Draft = {
@@ -151,16 +154,13 @@ function readSelections(value: unknown) {
     return result.data;
 }
 
-function makeDraft(list: List, editions: EditionSelection[]): Draft[] {
+function makeDraft(editions: EditionSelection[]): Draft[] {
     const rows: { id: string | null; name: string }[] = editions.length
         ? editions
         : [{ id: null, name: unknownEditionName }];
     return rows.map(({ id, name }) => {
         const edition = editions.find((item) => item.id === id);
-        const formats =
-            list === 'library'
-                ? edition?.libraryFormats
-                : edition?.wishlistFormats;
+        const formats = edition?.libraryFormats;
         return {
             editionId: id,
             name,
@@ -182,6 +182,7 @@ export function EditionSelections({
     ownPath,
     catalogReleases,
     editionRevision,
+    onEditionsOutdated,
     releaseRevision,
     onRefreshAlbumMetadata,
     refreshingAlbumMetadata,
@@ -195,6 +196,8 @@ export function EditionSelections({
     catalogReleases: CatalogRelease[];
     /** Changes when Release discovery or a refresh derived the Editions again. */
     editionRevision: number;
+    /** Called when the server says that the shown Editions are not current. */
+    onEditionsOutdated: () => void;
     releaseRevision: number;
     onRefreshAlbumMetadata: () => void;
     refreshingAlbumMetadata: boolean;
@@ -223,7 +226,9 @@ export function EditionSelections({
     }>({ key: '', values: {} });
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
-    const [list, setList] = useState<List | null>(null);
+    /** Says that a wish was refused because the Editions have changed. */
+    const [outdatedError, setOutdatedError] = useState('');
+    const [dialogOpen, setDialogOpen] = useState(false);
     const [scope, setScope] = useState<string | null | undefined>(undefined);
     const [draft, setDraftState] = useState<Draft[]>([]);
     const [initial, setInitial] = useState<Draft[]>([]);
@@ -232,14 +237,15 @@ export function EditionSelections({
     // Counts the drafts, so that a late answer can tell whether its own is open.
     const draftNumber = useRef(0);
     const [busy, setBusy] = useState(false);
-    // The list and Edition whose removal is running (`null`: the Album).
+    // The Edition whose removal from the Library is running (`null`: the Album).
     const [removing, setRemoving] = useState<{
-        list: List;
         editionId: string | null;
     } | null>(null);
     const [statusUnknown, setStatusUnknown] = useState(false);
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
-    const [savedReleases, setSavedReleases] = useState<Record<List, string[]>>({
+    const [savedReleases, setSavedReleases] = useState<
+        Record<CollectionList, string[]>
+    >({
         library: [],
         wishlist: [],
     });
@@ -315,7 +321,7 @@ export function EditionSelections({
     }, [album.id, attempt, editionRevision, notify]);
 
     useEffect(() => {
-        if (!list) return;
+        if (!dialogOpen) return;
         const controller = new AbortController();
         void (async () => {
             setReleaseLoading(true);
@@ -354,10 +360,10 @@ export function EditionSelections({
             }
         })();
         return () => controller.abort();
-    }, [album.id, list, releaseRevision, releaseAttempt, notify]);
+    }, [album.id, dialogOpen, releaseRevision, releaseAttempt, notify]);
 
+    /** Opens the Library dialog, for one Edition or for all of them. */
     function open(
-        next: List,
         edition?: string | null,
         trigger?: HTMLElement | null,
         exactRelease?: string,
@@ -369,14 +375,15 @@ export function EditionSelections({
                 : null);
         setScope(edition);
         focusExactRelease.current = exactRelease !== undefined;
-        const rows = makeDraft(next, editions).map((row) =>
+        const rows = makeDraft(editions).map((row) =>
             exactRelease !== undefined && row.editionId === edition
                 ? { ...row, exactRelease }
                 : row,
         );
         startDraft(rows, editions);
         setError('');
-        setList(next);
+        setOutdatedError('');
+        setDialogOpen(true);
     }
 
     function startDraft(rows: Draft[], madeFrom: EditionSelection[]) {
@@ -393,8 +400,28 @@ export function EditionSelections({
      * which Edition they are meant for now would be a guess. All Editions are
      * shown, as the one the dialog was opened for may be gone.
      */
-    async function restartDraft(next: List) {
-        let message = `${editionsChangedMessage} Check the current ones and choose again.`;
+    async function restartDraft() {
+        const current = await showCurrentEditions();
+        if (current) {
+            startDraft(makeDraft(current.editions), current.editions);
+            setScope(undefined);
+            setOpenPickers({});
+            setReleaseAttempt((value) => value + 1);
+        }
+        const message = outdatedMessage(current !== null);
+        setError(message);
+        notify(message, 'error');
+    }
+
+    const outdatedMessage = (currentShown: boolean) =>
+        `${editionsChangedMessage} ${
+            currentShown
+                ? 'Check the current ones and choose again.'
+                : 'The current ones could not be loaded. Please retry.'
+        }`;
+
+    /** Loads and shows the current Editions, or resolves to null. */
+    async function showCurrentEditions() {
         try {
             const response = await fetch(
                 `/api/albums/${encodeURIComponent(album.id)}/selections`,
@@ -403,15 +430,10 @@ export function EditionSelections({
                 await readLibraryResponse(response, 'Editions'),
             );
             applySelections(current);
-            startDraft(makeDraft(next, current.editions), current.editions);
-            setScope(undefined);
-            setOpenPickers({});
-            setReleaseAttempt((value) => value + 1);
+            return current;
         } catch {
-            message = `${editionsChangedMessage} The current ones could not be loaded. Please retry.`;
+            return null;
         }
-        setError(message);
-        notify(message, 'error');
     }
 
     /**
@@ -443,14 +465,9 @@ export function EditionSelections({
         releasesElsewhere,
         editions,
     };
-    /**
-     * Why the Release cannot be chosen in the open dialog, or null: it is
-     * owned, in the Wishlist dialog, or another Album holds it.
-     */
+    /** Why the Release cannot be chosen in the dialog, or null: another Album holds it. */
     const choiceBlocked = (releaseId: string) =>
-        releaseCollectionState(releaseSelections, releaseId).blocked[
-            list ?? 'library'
-        ];
+        releaseCollectionState(releaseSelections, releaseId).blocked.library;
 
     /** The date each Release shows: its year, or month and year when Releases of its Edition share the year. */
     const releaseDates = new Map<string, string>();
@@ -464,34 +481,24 @@ export function EditionSelections({
             ?.count ?? 0;
 
     /**
-     * Saves a change a Release row made to one exact Release. It names only
-     * that Release, so the server keeps every other selection as saved.
+     * Sends a change that a Release row made to one exact Release. It names
+     * only that Release, so the server keeps every other selection as saved.
      */
-    async function saveRowAddition(
-        next: List,
+    async function saveRowChange(
+        list: CollectionList,
         releaseId: string,
+        send: () => Promise<Response>,
         done: string,
         failure: string,
     ) {
-        setRowPending({ list: next, releaseId });
+        setRowPending({ list, releaseId });
         setRowErrors(({ [releaseId]: _previous, ...rest }) => rest);
         setMoveErrors(({ [releaseId]: _previous, ...rest }) => rest);
         try {
-            const response = await fetch(
-                `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        list: next,
-                        action: 'add',
-                        releaseId,
-                        album: { ...album, credits: album.credits ?? [] },
-                    }),
-                },
-            );
             applySelections(
-                readSelections(await readLibraryResponse(response, 'Editions')),
+                readSelections(
+                    await readLibraryResponse(await send(), 'Editions'),
+                ),
             );
             notify(done);
         } catch (caught) {
@@ -566,6 +573,27 @@ export function EditionSelections({
         }
     }
 
+    /** What saves the Album with its first entry. */
+    const albumDetails = { ...album, credits: album.credits ?? [] };
+
+    const sendWish = (
+        method: 'PUT' | 'DELETE',
+        body: {
+            target: WishTarget;
+            formats?: OwnedFormat[];
+            album?: typeof albumDetails;
+        },
+    ) =>
+        fetch(`/api/albums/${encodeURIComponent(album.id)}/wish`, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+    const releaseTarget = ({ id }: RowRelease): WishTarget => ({
+        type: 'release',
+        releaseId: id,
+    });
+
     const releaseCollection: ReleaseCollection = {
         available:
             !loading &&
@@ -590,17 +618,47 @@ export function EditionSelections({
             releaseCollectionState(releaseSelections, releaseId),
         pending: rowPending,
         errors: rowErrors,
-        add(next, release) {
+        add(list, release) {
             if (release.editionId === null) return;
-            void saveRowAddition(
-                next,
+            void saveRowChange(
+                list,
                 release.id,
-                `${release.title} added to ${collectionListLabels[next]}.`,
-                `${release.title} could not be added to ${collectionListLabels[next]}. Please retry.`,
+                () =>
+                    list === 'library'
+                        ? fetch(
+                              `/api/albums/${encodeURIComponent(album.id)}/selections`,
+                              {
+                                  method: 'PATCH',
+                                  headers: {
+                                      'Content-Type': 'application/json',
+                                  },
+                                  body: JSON.stringify({
+                                      list,
+                                      action: 'add',
+                                      releaseId: release.id,
+                                      album: albumDetails,
+                                  }),
+                              },
+                          )
+                        : sendWish('PUT', {
+                              target: releaseTarget(release),
+                              album: albumDetails,
+                          }),
+                `${release.title} added to ${collectionListLabels[list]}.`,
+                `${release.title} could not be added to ${collectionListLabels[list]}. Please retry.`,
             );
         },
-        edit(next, release, trigger) {
-            open(next, release.editionId, trigger, release.id);
+        editLibrary(release, trigger) {
+            open(release.editionId, trigger, release.id);
+        },
+        removeWish(release) {
+            void saveRowChange(
+                'wishlist',
+                release.id,
+                () => sendWish('DELETE', { target: releaseTarget(release) }),
+                `${release.title} removed from Wishlist.`,
+                `${release.title} could not be removed from Wishlist. Please retry.`,
+            );
         },
     };
 
@@ -612,35 +670,32 @@ export function EditionSelections({
     });
 
     /**
-     * Saves the wish of a heart, or removes it when `formats` is null, and
-     * resolves to why that failed, or to null.
+     * Saves the wish of an Album's or Edition's heart, or removes it when
+     * `formats` is null, and resolves to why that failed, or to null. When the
+     * Edition is no longer what the page shows, the current Editions are shown
+     * with the reason above them, and the popover closes too.
      */
     async function changeWish(
-        target: { type: 'album' },
+        target: WishTarget,
         label: string,
         formats: OwnedFormat[] | null,
     ): Promise<string | null> {
         setSavingWish(true);
+        setOutdatedError('');
         try {
-            const response = await fetch(
-                `/api/albums/${encodeURIComponent(album.id)}/wish`,
-                {
-                    method: formats ? 'PUT' : 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(
-                        formats
-                            ? {
-                                  target,
-                                  formats,
-                                  album: {
-                                      ...album,
-                                      credits: album.credits ?? [],
-                                  },
-                              }
-                            : { target },
-                    ),
-                },
-            );
+            const response = await (formats
+                ? sendWish('PUT', { target, formats, album: albumDetails })
+                : sendWish('DELETE', { target }));
+            if (await editionsChanged(response)) {
+                onEditionsOutdated();
+                const current = await showCurrentEditions();
+                const message = outdatedMessage(current !== null);
+                notify(message, 'error');
+                // Without them, the popover stays to try again.
+                if (!current) return message;
+                setOutdatedError(message);
+                return null;
+            }
             applySelections(
                 readSelections(await readLibraryResponse(response, 'Editions')),
             );
@@ -661,19 +716,18 @@ export function EditionSelections({
         }
     }
 
-    async function remove(next: List, edition?: Draft) {
-        const label = collectionListLabels[next];
+    async function remove(edition?: Draft) {
         const target = edition === undefined ? 'this Album' : edition.name;
         const removal = scopedRemovalConfirmation(
-            next,
             edition === undefined
                 ? editions
                 : editions.filter(({ id }) => id === edition.editionId),
         );
         if (!(await ask(removal))) return;
         setBusy(true);
-        setRemoving({ list: next, editionId: edition?.editionId ?? null });
+        setRemoving({ editionId: edition?.editionId ?? null });
         setError('');
+        setOutdatedError('');
         try {
             const response = await fetch(
                 `/api/albums/${encodeURIComponent(album.id)}/selections`,
@@ -681,7 +735,7 @@ export function EditionSelections({
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        list: next,
+                        list: 'library',
                         editionId: edition?.editionId ?? undefined,
                         confirmRemoval: true,
                     }),
@@ -698,7 +752,7 @@ export function EditionSelections({
             )
                 editionsHeading.current?.focus();
             notify(
-                `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from ${label}.`,
+                `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from Library.`,
             );
         } catch (caught) {
             const message = notifyError(
@@ -746,19 +800,50 @@ export function EditionSelections({
         );
     }
 
-    function action(
-        next: List,
-        active: boolean,
-        edition?: Draft,
-        hero = false,
-    ) {
-        const label = collectionListLabels[next];
-        const target = edition === undefined ? 'Album' : edition.name;
-        const name = `${active ? 'Remove' : 'Add'} ${target} ${active ? 'from' : 'to'} ${label}`;
+    /** The heart of an Edition's card, without `edition` while none is stored. */
+    function editionHeart(name: string, edition: EditionSelection | undefined) {
+        const formats = edition?.wishlistFormats ?? null;
+        const change = (next: OwnedFormat[] | null) =>
+            changeWish(
+                {
+                    type: 'edition',
+                    editionId: edition?.id ?? null,
+                    kind: edition?.kind ?? 'unknown',
+                },
+                name,
+                next,
+            );
+        return (
+            <WishHeart
+                name={
+                    formats
+                        ? `On Wishlist: change or remove ${name} wish`
+                        : `Add ${name} to Wishlist`
+                }
+                target={name}
+                formats={formats}
+                below={edition ? wishesBelowEdition(edition) : null}
+                iconOnly
+                disabled={loading || busy || !!error}
+                onSave={change}
+                onRemove={() => change(null)}
+                // The card of an Edition that nothing uses any more is gone.
+                onRemovedWhileOpen={() => editionsHeading.current?.focus()}
+            />
+        );
+    }
+
+    /** The Library action of the Album, or of an Edition's card. */
+    function libraryAction(active: boolean, edition?: Draft) {
+        const hero = edition === undefined;
+        const target = hero ? 'Album' : edition.name;
+        const name = active
+            ? `Remove ${target} from Library`
+            : `Add ${target} to Library`;
         if (loading && hero) return heroActionSkeleton;
         return (
             <CollectionAction
-                list={next}
+                list='library'
                 on={active}
                 // The hero shows "In Library" when on, so its name starts with
                 // that label (Label in Name). The names say what a press does,
@@ -770,16 +855,14 @@ export function EditionSelections({
                 offVariant='filled'
                 title={hero ? undefined : name}
                 pending={
-                    removing?.list === next &&
+                    removing !== null &&
                     removing.editionId === (edition?.editionId ?? null)
                 }
                 disabled={loading || busy || savingWish || !!error}
                 // A failed removal's error disables the actions until a Retry.
                 focusIfDisabled={() => statusArea.current}
                 onClick={() =>
-                    active
-                        ? void remove(next, edition)
-                        : open(next, edition?.editionId)
+                    active ? void remove(edition) : open(edition?.editionId)
                 }
             />
         );
@@ -787,7 +870,7 @@ export function EditionSelections({
 
     function closeDialogAndRestoreFocus() {
         const trigger = dialogTrigger.current;
-        setList(null);
+        setDialogOpen(false);
         if (trigger)
             requestAnimationFrame(() => {
                 // Removing the last entry can remove the trigger's card, and a
@@ -799,15 +882,15 @@ export function EditionSelections({
 
     /** The question before the unsaved choices are dropped, null without any. */
     const unsavedChoices = () =>
-        list &&
-        discardConfirmation({
-            list,
-            initial,
-            draft,
-            removedReleaseIds,
-            releases,
-            releaseDates,
-        });
+        dialogOpen
+            ? discardConfirmation({
+                  initial,
+                  draft,
+                  removedReleaseIds,
+                  releases,
+                  releaseDates,
+              })
+            : null;
 
     async function close() {
         if (busy || !(await ask(unsavedChoices()))) return;
@@ -828,20 +911,20 @@ export function EditionSelections({
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!list || moving) return;
+        if (moving) return;
         // Known without asking the server, and before a question about removing
         // what only seems deselected.
         if (!sameEditions(editions, draftEditions)) {
             setBusy(true);
             setError('');
-            await restartDraft(list);
+            await restartDraft();
             setBusy(false);
             return;
         }
         const value = {
-            list,
+            list: 'library',
             draftEditions: draftEditions.map(({ id, kind }) => ({ id, kind })),
-            album: { ...album, credits: album.credits ?? [] },
+            album: albumDetails,
             removeReleaseIds: removedReleaseIds,
             selections: draft
                 .filter((item) => {
@@ -853,13 +936,10 @@ export function EditionSelections({
                         );
                     const hasSavedRelease = releases.some(
                         (release) =>
-                            savedReleases[list].includes(release.id) &&
+                            savedReleases.library.includes(release.id) &&
                             release.editionId === item.editionId,
                     );
                     return !(
-                        (list === 'library' ||
-                            (removedReleaseIds.length > 0 &&
-                                !item.includeUnspecified)) &&
                         hasSavedRelease &&
                         item.formats.length === 0 &&
                         item.releaseIds.length === 0 &&
@@ -906,7 +986,6 @@ export function EditionSelections({
             return;
         }
         const removal = draftRemovalConfirmation({
-            list,
             editions,
             draft,
             removedReleaseIds,
@@ -929,15 +1008,14 @@ export function EditionSelections({
                 },
             );
             if (await editionsChanged(response)) {
-                await restartDraft(list);
+                await restartDraft();
                 return;
             }
             applySelections(
                 readSelections(await readLibraryResponse(response, 'Editions')),
             );
             closeDialogAndRestoreFocus();
-            const message = `${collectionListLabels[list]} selections saved.`;
-            notify(message);
+            notify('Library selections saved.');
         } catch (caught) {
             if (
                 parsed.data.selections.some(
@@ -1014,12 +1092,12 @@ export function EditionSelections({
         }
     }
 
-    // Inside the collection dialog while that is open, so that it stays below.
+    // Inside the Library dialog while that is open, so that it stays below.
     const confirmationDialog = (overDialog: boolean) => (
         <ConfirmationDialog
             {...question}
             confirmation={
-                overDialog === (list !== null) ? question.confirmation : null
+                overDialog === dialogOpen ? question.confirmation : null
             }
             subject={album.title}
             cover={
@@ -1031,6 +1109,10 @@ export function EditionSelections({
             }
         />
     );
+
+    /** Null for an Album without Editions, whose card is the Unknown edition's. */
+    const unknownId =
+        editions.find(({ kind }) => kind === 'unknown')?.id ?? null;
 
     return (
         <ReleaseCollectionContext.Provider value={releaseCollection}>
@@ -1052,12 +1134,7 @@ export function EditionSelections({
                         />
                     </p>
                     <div className='album-hero-actions'>
-                        {action(
-                            'library',
-                            membership.hasLibrary,
-                            undefined,
-                            true,
-                        )}
+                        {libraryAction(membership.hasLibrary)}
                         {albumHeart()}
                         <CatalogSourceMenu
                             label='Album actions'
@@ -1083,31 +1160,12 @@ export function EditionSelections({
                                 className='collection-menu-item'
                                 disabled={loading || !!error}
                                 aria-haspopup='dialog'
-                                aria-expanded={list === 'library'}
+                                aria-expanded={dialogOpen}
                                 onClick={() =>
-                                    open(
-                                        'library',
-                                        undefined,
-                                        albumActionsTrigger.current,
-                                    )
+                                    open(undefined, albumActionsTrigger.current)
                                 }
                             >
                                 Manage Library
-                            </Menu.Item>
-                            <Menu.Item
-                                className='collection-menu-item'
-                                disabled={loading || !!error}
-                                aria-haspopup='dialog'
-                                aria-expanded={list === 'wishlist'}
-                                onClick={() =>
-                                    open(
-                                        'wishlist',
-                                        undefined,
-                                        albumActionsTrigger.current,
-                                    )
-                                }
-                            >
-                                Manage Wishlist
                             </Menu.Item>
                             {albumRefreshMenuActions({
                                 hasMembership:
@@ -1188,6 +1246,11 @@ export function EditionSelections({
                         }
                     />
                 )}
+                {outdatedError && (
+                    <p role='alert' className='m-0 mt-1 mb-4'>
+                        {outdatedError}
+                    </p>
+                )}
                 <p className='sr-only' role='status'>
                     {loading
                         ? 'Loading Editions...'
@@ -1197,7 +1260,7 @@ export function EditionSelections({
                 </p>
                 {loading && <EditionCardSkeletons />}
                 <div className='edition-cards' hidden={loading}>
-                    {makeDraft('library', editions).map((item) => {
+                    {makeDraft(editions).map((item) => {
                         const key = item.editionId ?? 'unknown';
                         const associatedReleases = item.editionId
                             ? editionReleases(catalogReleases, item.editionId)
@@ -1237,7 +1300,13 @@ export function EditionSelections({
                             : [];
                         return (
                             <article
-                                key={key}
+                                // The Unknown edition keeps its card, and the
+                                // focus in it, when it is stored.
+                                key={
+                                    item.editionId === unknownId
+                                        ? 'unknown'
+                                        : key
+                                }
                                 className='edition-editor edition-card'
                             >
                                 <AlbumArtwork
@@ -1284,21 +1353,11 @@ export function EditionSelections({
                                     ))}
                                 </div>
                                 <div className='edition-actions'>
-                                    {(['library', 'wishlist'] as const).map(
-                                        (next) => {
-                                            const active =
-                                                next === 'library'
-                                                    ? (selected?.libraryCount ??
-                                                          0) > 0
-                                                    : (selected?.wishlistCount ??
-                                                          0) > 0;
-                                            return (
-                                                <span key={next}>
-                                                    {action(next, active, item)}
-                                                </span>
-                                            );
-                                        },
+                                    {libraryAction(
+                                        (selected?.libraryCount ?? 0) > 0,
+                                        item,
                                     )}
+                                    {editionHeart(item.name, selected)}
                                     <CatalogSourceMenu
                                         triggerRef={(
                                             element: HTMLButtonElement | null,
@@ -1426,7 +1485,6 @@ export function EditionSelections({
                                             aria-label={`Edit ${item.name} Library selections and exact Releases`}
                                             onClick={() =>
                                                 open(
-                                                    'library',
                                                     item.editionId,
                                                     editionMenuTriggers.current.get(
                                                         key,
@@ -1435,25 +1493,6 @@ export function EditionSelections({
                                             }
                                         >
                                             Edit Library selections
-                                        </Menu.Item>
-                                        <Menu.Item
-                                            className='collection-menu-item'
-                                            disabled={
-                                                loading || busy || !!error
-                                            }
-                                            aria-haspopup='dialog'
-                                            aria-label={`Edit ${item.name} Wishlist selections and exact Releases`}
-                                            onClick={() =>
-                                                open(
-                                                    'wishlist',
-                                                    item.editionId,
-                                                    editionMenuTriggers.current.get(
-                                                        key,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            Edit Wishlist selections
                                         </Menu.Item>
                                     </CatalogSourceMenu>
                                 </div>
@@ -1481,7 +1520,7 @@ export function EditionSelections({
                     Boolean(error) || attempt > 0,
                 )}
             >
-                {!list && error && (
+                {!dialogOpen && error && (
                     <div role='alert'>
                         <p>{error}</p>
                         <Button
@@ -1507,7 +1546,7 @@ export function EditionSelections({
                 )}
             </div>
             <Dialog.Root
-                open={list !== null}
+                open={dialogOpen}
                 onOpenChange={(openValue) => {
                     if (!openValue) void close();
                 }}
@@ -1519,9 +1558,7 @@ export function EditionSelections({
                         finalFocus={dialogTrigger}
                         aria-busy={busy}
                     >
-                        <Dialog.Title>
-                            {list && collectionListLabels[list]} Editions
-                        </Dialog.Title>
+                        <Dialog.Title>Library Editions</Dialog.Title>
                         <Dialog.Description className='sr-only'>
                             Select Editions and save your choices.
                         </Dialog.Description>
@@ -1530,23 +1567,19 @@ export function EditionSelections({
                             aria-busy={busy}
                             onSubmit={save}
                         >
-                            {list === 'library' && (
-                                <p className='sr-only'>
-                                    Digital means owned or downloaded music, not
-                                    streaming access alone.
+                            <p className='sr-only'>
+                                Digital means owned or downloaded music, not
+                                streaming access alone.
+                            </p>
+                            {releaseCopyCounts.some(
+                                (entry) => entry.count > 1,
+                            ) && (
+                                <p>
+                                    Multiple Copies of an exact Release are
+                                    saved. Open Choose exact Releases to see the
+                                    counts; ordinary edits preserve them.
                                 </p>
                             )}
-                            {list === 'library' &&
-                                releaseCopyCounts.some(
-                                    (entry) => entry.count > 1,
-                                ) && (
-                                    <p>
-                                        Multiple Copies of an exact Release are
-                                        saved. Open Choose exact Releases to see
-                                        the counts; ordinary edits preserve
-                                        them.
-                                    </p>
-                                )}
                             {scopedDraft.map(({ item, index }) => (
                                 <fieldset
                                     key={item.editionId ?? 'unknown'}
@@ -1593,25 +1626,21 @@ export function EditionSelections({
                                             }
                                         />
                                     </div>
-                                    {list === 'library' &&
-                                        (editions.find(
-                                            (edition) =>
-                                                edition.id === item.editionId,
-                                        )?.libraryCopyCount ?? 0) > 1 && (
-                                            <p>
-                                                Multiple unspecified-release
-                                                Copies are saved for this
-                                                Edition.
-                                            </p>
-                                        )}
+                                    {(editions.find(
+                                        (edition) =>
+                                            edition.id === item.editionId,
+                                    )?.libraryCopyCount ?? 0) > 1 && (
+                                        <p>
+                                            Multiple unspecified-release Copies
+                                            are saved for this Edition.
+                                        </p>
+                                    )}
                                     {(item.selected ||
                                         item.exactRelease !== null) && (
                                         <>
                                             {item.selected && (
                                                 <>
-                                                    {list === 'library' &&
-                                                        item.formats.length >
-                                                            0 &&
+                                                    {item.formats.length > 0 &&
                                                         editions.find(
                                                             (edition) =>
                                                                 edition.id ===
@@ -1656,9 +1685,10 @@ export function EditionSelections({
                                                             </label>
                                                         )}
                                                     <p className='sr-only'>
-                                                        {list === 'library'
-                                                            ? 'Unspecified Release: choose at least one owned format, or choose exact Releases below.'
-                                                            : 'Unspecified Release: desired formats (leave empty for any format), or choose exact Releases below.'}
+                                                        Unspecified Release:
+                                                        choose at least one
+                                                        owned format, or choose
+                                                        exact Releases below.
                                                     </p>
                                                     <div className='format-options'>
                                                         {ownedFormats.map(
@@ -1881,10 +1911,7 @@ export function EditionSelections({
                                                                                             className='release-pick-status'
                                                                                             id={`release-pick-${index}-${release.id}-note`}
                                                                                         >
-                                                                                            {savedReleases[
-                                                                                                list ??
-                                                                                                    'library'
-                                                                                            ].includes(
+                                                                                            {savedReleases.library.includes(
                                                                                                 release.id,
                                                                                             ) && (
                                                                                                 <span>
@@ -1892,35 +1919,19 @@ export function EditionSelections({
                                                                                                     saved
                                                                                                 </span>
                                                                                             )}
-                                                                                            {list ===
-                                                                                                'wishlist' &&
-                                                                                                savedReleases.library.includes(
-                                                                                                    release.id,
-                                                                                                ) &&
-                                                                                                !savedReleases.wishlist.includes(
-                                                                                                    release.id,
-                                                                                                ) && (
-                                                                                                    <span>
-                                                                                                        Already
-                                                                                                        in
-                                                                                                        your
-                                                                                                        Library
-                                                                                                    </span>
-                                                                                                )}
-                                                                                            {list ===
-                                                                                                'library' &&
-                                                                                                copyCount(
-                                                                                                    release.id,
-                                                                                                ) >
-                                                                                                    1 && (
-                                                                                                    <span>
-                                                                                                        {copyCount(
-                                                                                                            release.id,
-                                                                                                        )}{' '}
-                                                                                                        Copies
-                                                                                                        saved
-                                                                                                    </span>
-                                                                                                )}
+
+                                                                                            {copyCount(
+                                                                                                release.id,
+                                                                                            ) >
+                                                                                                1 && (
+                                                                                                <span>
+                                                                                                    {copyCount(
+                                                                                                        release.id,
+                                                                                                    )}{' '}
+                                                                                                    Copies
+                                                                                                    saved
+                                                                                                </span>
+                                                                                            )}
                                                                                         </p>
                                                                                         <ReleaseDetailsLine
                                                                                             release={
@@ -1977,10 +1988,7 @@ export function EditionSelections({
                                                                                             item.releaseIds.includes(
                                                                                                 release.id,
                                                                                             ) ||
-                                                                                            (savedReleases[
-                                                                                                list ??
-                                                                                                    'library'
-                                                                                            ].includes(
+                                                                                            (savedReleases.library.includes(
                                                                                                 release.id,
                                                                                             ) &&
                                                                                                 !removedReleaseIds.includes(
@@ -1995,10 +2003,7 @@ export function EditionSelections({
                                                                                                     .target
                                                                                                     .checked;
                                                                                             if (
-                                                                                                savedReleases[
-                                                                                                    list ??
-                                                                                                        'library'
-                                                                                                ].includes(
+                                                                                                savedReleases.library.includes(
                                                                                                     release.id,
                                                                                                 )
                                                                                             ) {
@@ -2123,11 +2128,9 @@ export function EditionSelections({
                                                                                         />
                                                                                     </div>
                                                                                 </div>
-                                                                                {list ===
-                                                                                    'library' &&
-                                                                                    savedReleases.wishlist.includes(
-                                                                                        release.id,
-                                                                                    ) &&
+                                                                                {savedReleases.wishlist.includes(
+                                                                                    release.id,
+                                                                                ) &&
                                                                                     !removedReleaseIds.includes(
                                                                                         release.id,
                                                                                     ) &&

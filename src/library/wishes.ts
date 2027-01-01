@@ -50,3 +50,15 @@ export function wishesBelowAlbum({
         albumWishFormats !== null,
     );
 }
+
+/** The wishes for the Edition's Releases, below the Edition's heart. */
+export const wishesBelowEdition = ({
+    wishlistFormats,
+    wishlistCount,
+}: Pick<
+    EditionSelection,
+    'wishlistFormats' | 'wishlistCount'
+>): WishesBelow | null =>
+    wishesBelow({
+        releases: wishlistCount - (wishlistFormats === null ? 0 : 1),
+    });

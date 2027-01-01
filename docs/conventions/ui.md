@@ -132,7 +132,7 @@ parts are listed in the [conventions index](../conventions.md).
   belongs to one option, such as a name field for "New…", sits under or inside
   that option.
 - A format filter over Releases, such as the album page's Releases list and
-  the collection dialog's exact Release picker, uses the shared
+  the Library dialog's exact Release picker, uses the shared
   `FormatSelector`'s segmented look, the Releases list's selector. The Library
   and Wishlist page filters keep the pills look.
 - Show loading with the shared `Skeleton` and `Spinner` components. A data

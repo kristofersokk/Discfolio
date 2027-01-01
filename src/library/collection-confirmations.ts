@@ -1,8 +1,4 @@
 import { releaseDetailChips } from '@/library/release-presentation';
-import {
-    collectionListLabels,
-    type CollectionList,
-} from '@/library/release-collection';
 import { compareReleases } from '@/library/release-order';
 import { countryName } from '@/library/release-region';
 import {
@@ -23,7 +19,7 @@ export type Confirmation = {
     confirm: string;
 };
 
-/** The choices for one Edition in the collection dialog. */
+/** The choices for one Edition in the Library dialog. */
 export type DraftChoices = {
     editionId: string | null;
     name: string;
@@ -41,12 +37,9 @@ type ReleaseTexts = {
     releaseDates: ReadonlyMap<string, string>;
 };
 
-/** A number of Copies or wishes, such as "1 Copy" or "3 wishes". */
-function entryCount(list: CollectionList, count: number): string {
-    const [one, many] =
-        list === 'library' ? ['Copy', 'Copies'] : ['wish', 'wishes'];
-    return `${count} ${count === 1 ? one : many}`;
-}
+/** A number of Copies, such as "1 Copy" or "3 Copies". */
+const copyCount = (count: number) =>
+    `${count} ${count === 1 ? 'Copy' : 'Copies'}`;
 
 const formatNames = (formats: readonly OwnedFormat[]) =>
     ownedFormats
@@ -57,7 +50,7 @@ const formatNames = (formats: readonly OwnedFormat[]) =>
 /** An Edition and its Copies, such as "Deluxe edition · 1 Copy: Vinyl/LP". */
 function copiesRow(name: string, copies: EditionSelection['copies']): string {
     const formats = formatNames(copies.flatMap((copy) => copy.formats));
-    return `${name} · ${entryCount('library', copies.length)}${formats && `: ${formats}`}`;
+    return `${name} · ${copyCount(copies.length)}${formats && `: ${formats}`}`;
 }
 
 /** A Release's date, country and Format, such as "1985 · Germany · CD". */
@@ -79,53 +72,39 @@ function releaseText(
     );
 }
 
-function removal(
-    list: CollectionList,
-    count: number,
-    rows: string[],
-): Confirmation {
+function removal(count: number, rows: string[]): Confirmation {
     return {
-        title: `Remove from ${collectionListLabels[list]}`,
+        title: 'Remove from Library',
         rows,
         note: 'Kept: the Album’s details and your Edition corrections.',
         cancel: 'Cancel',
-        confirm: `Remove ${entryCount(list, count)}`,
+        confirm: `Remove ${copyCount(count)}`,
     };
 }
 
-/** Asks to remove all Copies or wishes of the given Editions. */
+/** Asks to remove all Copies of the given Editions. */
 export function scopedRemovalConfirmation(
-    list: CollectionList,
     editions: readonly EditionSelection[],
 ): Confirmation {
-    const entries = (edition: EditionSelection) =>
-        list === 'library' ? edition.copies.length : edition.wishlistCount;
-    const affected = editions.filter((edition) => entries(edition) > 0);
+    const affected = editions.filter(({ copies }) => copies.length > 0);
     return removal(
-        list,
-        affected.reduce((total, edition) => total + entries(edition), 0),
-        affected.map((edition) =>
-            list === 'library'
-                ? copiesRow(edition.name, edition.copies)
-                : `${edition.name} · ${entryCount(list, entries(edition))}`,
-        ),
+        affected.reduce((total, { copies }) => total + copies.length, 0),
+        affected.map(({ name, copies }) => copiesRow(name, copies)),
     );
 }
 
 /**
- * Asks to remove what saving the collection dialog removes, or null when it
- * removes nothing: the Copies or wishes for whole Editions that are no longer
- * chosen, and those of the deselected Releases.
+ * Asks to remove what saving the Library dialog removes, or null when it
+ * removes nothing: the Copies of whole Editions that are no longer chosen, and
+ * those of the deselected Releases.
  */
 export function draftRemovalConfirmation({
-    list,
     editions,
     draft,
     removedReleaseIds,
     releases,
     releaseDates,
 }: ReleaseTexts & {
-    list: CollectionList;
     /** The Editions as they are saved. */
     editions: readonly EditionSelection[];
     draft: readonly DraftChoices[];
@@ -135,11 +114,6 @@ export function draftRemovalConfirmation({
     const editionRows = editions.flatMap((edition) => {
         const choices = draft.find((row) => row.editionId === edition.id);
         const formats = choices?.selected ? choices.formats : null;
-        if (list === 'wishlist') {
-            if (edition.wishlistFormats === null || formats) return [];
-            count += 1;
-            return [`${edition.name} · ${entryCount(list, 1)}`];
-        }
         const removed = edition.copies.filter(
             (copy) =>
                 copy.releaseId === null &&
@@ -162,27 +136,22 @@ export function draftRemovalConfirmation({
         editionRows.length > 0 ||
         new Set(removedReleases.map(({ edition }) => edition.id)).size > 1;
     const releaseRows = removedReleases.map(({ edition, release }) => {
-        const entries =
-            list === 'library'
-                ? editions
-                      .flatMap(({ copies }) => copies)
-                      .filter(({ releaseId }) => releaseId === release.id)
-                      .length
-                : 1;
-        count += entries;
+        const copies = editions
+            .flatMap((entry) => entry.copies)
+            .filter(({ releaseId }) => releaseId === release.id).length;
+        count += copies;
         return [
             ...(named ? [edition.name] : []),
             releaseText(release, releaseDates),
-            ...(entries > 1 ? [entryCount(list, entries)] : []),
+            ...(copies > 1 ? [copyCount(copies)] : []),
         ].join(' · ');
     });
     const rows = [...editionRows, ...releaseRows];
-    return rows.length ? removal(list, count, rows) : null;
+    return rows.length ? removal(count, rows) : null;
 }
 
-/** What changed for a whole Edition in the collection dialog, or null. */
+/** What changed for a whole Edition in the Library dialog, or null. */
 function editionEdit(
-    list: CollectionList,
     before: DraftChoices | undefined,
     now: DraftChoices,
 ): string | null {
@@ -195,10 +164,7 @@ function editionEdit(
             !now.includeUnspecified
         )
             return null;
-        const formats =
-            formatNames(now.formats) ||
-            (list === 'wishlist' ? 'any format' : '');
-        return ['added', formats].filter(Boolean).join(', ');
+        return ['added', formatNames(now.formats)].filter(Boolean).join(', ');
     }
     const added = formatNames(
         now.formats.filter((format) => !before.formats.includes(format)),
@@ -214,18 +180,16 @@ function editionEdit(
 }
 
 /**
- * Asks to discard the unsaved choices of the collection dialog, or null when
+ * Asks to discard the unsaved choices of the Library dialog, or null when
  * there are none to lose.
  */
 export function discardConfirmation({
-    list,
     initial,
     draft,
     removedReleaseIds,
     releases,
     releaseDates,
 }: ReleaseTexts & {
-    list: CollectionList;
     /** The choices as they were when the dialog opened. */
     initial: readonly DraftChoices[];
     draft: readonly DraftChoices[];
@@ -233,7 +197,6 @@ export function discardConfirmation({
 }): Confirmation | null {
     const rows = draft.flatMap((now) => {
         const edit = editionEdit(
-            list,
             initial.find((row) => row.editionId === now.editionId),
             now,
         );

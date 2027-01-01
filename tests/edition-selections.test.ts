@@ -11,6 +11,7 @@ import { GET as getSavedAlbum } from '@/app/api/library/[id]/route';
 import { GET as getWishedAlbum } from '@/app/api/wishlist/[id]/route';
 import { savedAlbumSchema } from '@/library/schemas';
 import { draftEditions } from './support/draft-editions.ts';
+import { wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const context = { params: Promise.resolve({ id }) };
@@ -135,15 +136,7 @@ test('Edition selections require explicit valid Library formats and persist inde
                 ),
             [{ count: 2 }],
         );
-        assert.equal(
-            (
-                await save({
-                    list: 'wishlist',
-                    selections: [{ editionId: unknownId, formats: [] }],
-                })
-            ).status,
-            200,
-        );
+        assert.equal((await wishForEdition(id, unknownId, [])).status, 200);
         const wishes = await GET(new Request('http://localhost'), context);
         const wished = unknownOf((await wishes.json()).editions);
         assert.deepEqual(wished.wishlistFormats, []);
@@ -239,17 +232,8 @@ test('Edition selections require explicit valid Library formats and persist inde
             400,
         );
         assert.equal(
-            (
-                await save({
-                    list: 'wishlist',
-                    selections: [
-                        {
-                            editionId: standardId,
-                            formats: ['cassette', 'cassette'],
-                        },
-                    ],
-                })
-            ).status,
+            (await wishForEdition(id, standardId, ['cassette', 'cassette']))
+                .status,
             400,
         );
         assert.equal(
@@ -274,16 +258,9 @@ test('Edition selections require explicit valid Library formats and persist inde
             ).libraryFormats,
             ['cd'],
         );
+        assert.equal((await wishForEdition(id, unknownId, [])).status, 200);
         assert.equal(
-            (
-                await save({
-                    list: 'wishlist',
-                    selections: [
-                        { editionId: unknownId, formats: [] },
-                        { editionId: standardId, formats: ['cd'] },
-                    ],
-                })
-            ).status,
+            (await wishForEdition(id, standardId, ['cd'])).status,
             200,
         );
         await orm.em
