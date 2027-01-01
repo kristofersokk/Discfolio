@@ -6,9 +6,19 @@ Found while building [03](./03-drop-the-disc-count-of-digital-releases.md). Rele
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] The metadata dialog names the countries of a Release as its row does, and keeps an unknown code.
+- [x] The metadata dialog names the countries of a Release as its row does, and keeps an unknown code.
+
+## Answer
+
+The country and the release events of the "View metadata" dialog go through `countryName`, as the Release rows do, so former countries have their own names too. An unknown code stays as it is. The Artist's metadata is unchanged.
+
+Pictures, from the demo: [1280 wide](../screenshots/43-06/metadata-1280.png), [390 wide](../screenshots/43-06/metadata-390.png).
+
+**Seen failing first:** `release-discovery-browser.app.test.ts` found no row "Country Europe", as it said "XE". The run stopped there, so the expectations for the release events and for the unknown code "QQ", which passed before as well, were not seen failing.
+
+**Changed tests:** none removed or weakened. The same test expects "United Kingdom, date unknown" instead of "GB, date unknown".
 
 ## Comments
 
