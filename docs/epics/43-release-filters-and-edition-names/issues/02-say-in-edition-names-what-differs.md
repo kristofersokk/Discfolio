@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A test with the Releases of "Port of Morrow" fails first and then gives "Expanded edition (+4 tracks, Acoustic EP)" and "Expanded edition (+4 tracks, Digital)".
 - [ ] Editions that these details leave alike, or one without such a detail, are told apart by country, date or number as before.

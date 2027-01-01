@@ -74,12 +74,16 @@ it for a Release that is in another Album now: then it is kept, and a group of
 its kind takes it, with the rename, when its Releases come back. Giving its
 rename to another Edition removes it, with a move that waits in it. Editions stored before `track_count` counted tracks have the number of
 recordings instead, so derivation looks for a stored Edition by either count.
+Editions that share a name are told apart by the title of an extra Disc, else by
+their Format, before the country, date or number. Ones stored before these two
+details were used have a name such as "Expanded edition (+4 tracks, 2012-03-20)",
+so derivation also looks for a stored Edition by the name of the former rules.
 A derived Edition that no
 group holds but that is still used is numbered, such as "Standard edition 2",
 when another has its name. A derived name that matches one the collector gave
 another Edition shown on the Album, compared without case, gives way: it gets
-its track count, then a country or date, else a number, such as "Deluxe edition
-(20 tracks)", until the collector's name is gone. Collector corrections are stored apart
+its track count, then a Disc title, Format, country or date, else a number, such
+as "Deluxe edition (20 tracks)", until the collector's name is gone. Collector corrections are stored apart
 from the derived values ([ADR 0002](adr/0002-separate-catalog-values-from-collector-corrections.md)):
 an Edition's nullable `corrected_name` wins over its derived `name`, and a
 `release_moves` row puts a Release in another Edition of its Album. Moves

@@ -1036,11 +1036,11 @@ export const realCatalogFixtures = [
         firstReleaseDate: '',
     },
     {
-        title: 'Dragons',
-        artistName: 'Ike Moriz',
-        releaseGroupId: '96803ef5-4cfd-4955-8a37-d39a5e4cdfab',
-        artistId: null,
-        firstReleaseDate: '',
+        title: 'Port of Morrow',
+        artistName: 'The Shins',
+        releaseGroupId: '0197ed2f-6365-498c-944e-df2c3120d885',
+        artistId: '6c8b9855-ba8b-48f9-ac1d-42167f7f7b18',
+        firstReleaseDate: '2012-03-15',
     },
     {
         title: 'Gold Rush',

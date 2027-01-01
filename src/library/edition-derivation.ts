@@ -14,6 +14,7 @@ import { countryName } from './release-region.ts';
 import {
     editionDisplayName,
     editionNameKey,
+    formatLabels,
     ownedFormats,
     standardEditionName,
     unknownEditionName,
@@ -28,9 +29,13 @@ type Group = {
     parts: NameParts;
     trackCount: number | null;
     releases: Release[];
+    /** The titles that can tell the group apart; see `extraDiscTitles`. */
+    discTitles: string[];
+    /** Its name by the rules before 43/02; see `formerNames`. */
+    formerName?: string;
 };
 /** What a stored Edition is recognized by. */
-type Identity = Pick<Group, 'kind' | 'parts' | 'trackCount'>;
+type Identity = Pick<Group, 'kind' | 'parts' | 'trackCount' | 'formerName'>;
 /** Counts the tracks of the tracklist the Releases share. */
 type TrackCounter = (releases: Release[]) => number;
 
@@ -143,7 +148,7 @@ function tracksLabel(count: number): string {
 
 /**
  * A derived name in parts: "Expanded edition", a number when nothing else
- * tells it apart, and details such as "+1 track" or "Japan".
+ * tells it apart, and details such as "+1 track", "Acoustic EP" or "Japan".
  */
 type NameParts = { base: string; number?: number; details: string[] };
 
@@ -191,40 +196,159 @@ function allKnownAndDifferent(values: (string | null)[]): boolean {
     );
 }
 
+/** The words of a title in lower case, each with a space on both sides. */
+function spacedWords(title: string): string {
+    const words = title.toLocaleLowerCase('en').match(/[\p{L}\p{M}\p{N}]+/gu);
+    return ` ${(words ?? []).join(' ')} `;
+}
+
+/** Whether a Disc title says no more than the Edition's name and the Album's title. */
+function repeatsNames(
+    title: string,
+    editionName: string,
+    albumTitle: string,
+): boolean {
+    const nameWords = spacedWords(editionName);
+    return spacedWords(title)
+        .replace(spacedWords(albumTitle), ' ')
+        .split(' ')
+        .every((word) => nameWords.includes(` ${word} `) || word === '');
+}
+
+/** The Release's Disc titles, the first Disc's last: it is seldom an extra one. */
+function discTitles({ discs }: Release): string[] {
+    const [first, ...later] = (discs ?? []).map(({ title }) =>
+        title?.trim().replace(/\s+/gu, ' '),
+    );
+    return [...later, first].filter((title) => title !== undefined);
+}
+
 /**
- * Tells apart Editions that share a name: a named Edition by its track
- * count; then by the country of its earliest Release if those all differ,
- * else by that Release's date; else by a number in earliest-Release order.
- * A name that is already unique is kept.
+ * The titles of the group's Discs that the Standard edition does not have,
+ * without those that only repeat the Edition's name or the Album's title.
  */
-function disambiguate(named: Group[]): void {
+function extraDiscTitles(
+    { parts, releases }: Pick<Group, 'parts' | 'releases'>,
+    standard: Release[],
+    albumTitle: string,
+): string[] {
+    const standardTitles = new Set(
+        standard.flatMap(discTitles).map(editionNameKey),
+    );
+    return releases
+        .toSorted(compareReleaseDates)
+        .flatMap(discTitles)
+        .filter(
+            (title) =>
+                !standardTitles.has(editionNameKey(title)) &&
+                !repeatsNames(title, parts.base, albumTitle),
+        );
+}
+
+/** The Format that all of the group's Releases have as their only one. */
+function sharedFormat({ releases }: Group): string | null {
+    const [format, ...others] = new Set(
+        releases.flatMap(({ formats }) => formats),
+    );
+    return format &&
+        !others.length &&
+        releases.every(({ formats }) => formats.length)
+        ? formatLabels[format]
+        : null;
+}
+
+/**
+ * Adds to each group's name the first of its details that none of the others
+ * has, and returns the groups without one.
+ */
+function addOwnDetails(
+    groups: Group[],
+    detailsOf: (group: Group) => string[],
+): Group[] {
+    const keys = groups.map(
+        (group) => new Set(detailsOf(group).map(editionNameKey)),
+    );
+    const left: Group[] = [];
+    for (const [index, group] of groups.entries()) {
+        const own = detailsOf(group).find((detail) =>
+            keys.every(
+                (others, other) =>
+                    other === index || !others.has(editionNameKey(detail)),
+            ),
+        );
+        if (own === undefined) left.push(group);
+        else group.parts.details.push(own);
+    }
+    return left;
+}
+
+/** Adds the track count to the names of named Editions that share one. */
+function addTrackCounts(named: Group[]): void {
     for (const items of collisions(named))
         for (const { kind, parts, trackCount } of items)
             if (kind === 'named')
                 parts.details.push(tracksLabel(trackCount ?? 0));
+}
+
+/**
+ * Tells Editions apart by the country of their earliest Release if those all
+ * differ, else by that Release's date, else by a number in earliest-Release
+ * order.
+ */
+function addReleaseDetails(groups: Group[]): void {
+    const earliest = groups.map(({ releases }) => earliestRelease(releases));
+    const countries = earliest.map((release) =>
+        countryName(release.country ?? null),
+    );
+    const dates = earliest.map((release) => release.date ?? null);
+    if (allKnownAndDifferent(countries))
+        groups.forEach(({ parts }, index) =>
+            parts.details.push(countries[index]!),
+        );
+    else if (allKnownAndDifferent(dates))
+        groups.forEach(({ parts }, index) => parts.details.push(dates[index]!));
+    else
+        groups
+            .map((group, index) => ({ group, release: earliest[index]! }))
+            .sort((a, b) => compareReleaseDates(a.release, b.release))
+            .forEach(({ group }, index) => {
+                if (index > 0) group.parts.number = index + 1;
+            });
+}
+
+/**
+ * Tells apart Editions that share a name: a named Edition by its track count;
+ * then each by the title of an extra Disc that no other has, else by a Format
+ * that no other has; then the rest as `addReleaseDetails` does. A name that is
+ * already unique is kept.
+ */
+function disambiguate(named: Group[]): void {
+    addTrackCounts(named);
     // Names can still match after the track counts, so look again.
     for (const items of collisions(named)) {
-        const earliest = items.map(({ releases }) => earliestRelease(releases));
-        const countries = earliest.map((release) =>
-            countryName(release.country ?? null),
+        const untitled = addOwnDetails(items, (group) => group.discTitles);
+        addReleaseDetails(
+            addOwnDetails(untitled, (group) => {
+                const format = sharedFormat(group);
+                return format === null ? [] : [format];
+            }),
         );
-        const dates = earliest.map((release) => release.date ?? null);
-        if (allKnownAndDifferent(countries))
-            items.forEach(({ parts }, index) =>
-                parts.details.push(countries[index]!),
-            );
-        else if (allKnownAndDifferent(dates))
-            items.forEach(({ parts }, index) =>
-                parts.details.push(dates[index]!),
-            );
-        else
-            items
-                .map((item, index) => ({ item, release: earliest[index]! }))
-                .sort((a, b) => compareReleaseDates(a.release, b.release))
-                .forEach(({ item }, index) => {
-                    if (index > 0) item.parts.number = index + 1;
-                });
     }
+}
+
+/**
+ * The names the groups had before 43/02, when no Disc title or Format told
+ * them apart. An Edition keeps such a name until a group holds it again.
+ * Takes groups that `disambiguate` has not changed yet, and leaves them so.
+ */
+function formerNames(named: Group[]): string[] {
+    const former = named.map((group) => ({
+        ...group,
+        parts: { ...group.parts, details: [...group.parts.details] },
+    }));
+    addTrackCounts(former);
+    for (const items of collisions(former)) addReleaseDetails(items);
+    return former.map(({ parts }) => renderName(parts));
 }
 
 /**
@@ -250,7 +374,12 @@ function nameApartFrom(group: Group, taken: ReadonlySet<string>): string {
     if (free(counted)) return renderName(counted);
     if (kind !== 'unknown') {
         const { country, date } = earliestRelease(releases);
-        for (const detail of [countryName(country ?? null), date ?? null]) {
+        for (const detail of [
+            ...group.discTitles,
+            sharedFormat(group),
+            countryName(country ?? null),
+            date ?? null,
+        ]) {
             const detailed = withDetail(counted, detail);
             if (free(detailed)) return renderName(detailed);
         }
@@ -269,17 +398,23 @@ function nameTracklists(
     tracklists: Release[][],
     standard: Release[] | undefined,
     countOf: TrackCounter,
+    albumTitle: string,
 ): { groups: Group[]; unknown: Release[] } {
     const standardRecordings = new Set(standard?.[0]?.tracklistFingerprint);
     const groups: Group[] = [];
     const unknown: Release[] = [];
+    const add = (group: Omit<Group, 'discTitles'>) =>
+        groups.push({
+            ...group,
+            discTitles: extraDiscTitles(group, standard ?? [], albumTitle),
+        });
     for (const releases of tracklists) {
         const recordings = releases[0]!.tracklistFingerprint ?? [];
         const keyword = keywordName(releases);
         const trackCount = countOf(releases);
         const group = { trackCount, releases };
         if (keyword)
-            groups.push({
+            add({
                 ...group,
                 kind: 'named',
                 parts: { base: keyword, details: [] },
@@ -290,7 +425,7 @@ function nameTracklists(
             [...standardRecordings].every((id) => recordings.includes(id))
         ) {
             const extra = trackCount - countOf(standard);
-            groups.push({
+            add({
                 ...group,
                 kind: 'expanded',
                 parts: {
@@ -305,6 +440,8 @@ function nameTracklists(
             });
         } else unknown.push(...releases);
     }
+    for (const [index, formerName] of formerNames(groups).entries())
+        groups[index]!.formerName = formerName;
     disambiguate(groups);
     return { groups, unknown };
 }
@@ -315,7 +452,11 @@ function nameTracklists(
  * for every other Release. `countOf` decides only their track counts and
  * names, not the groups or their order.
  */
-function groupReleases(releases: Release[], countOf: TrackCounter): Group[] {
+function groupReleases(
+    releases: Release[],
+    countOf: TrackCounter,
+    albumTitle: string,
+): Group[] {
     const tracklists = new Map<string, Release[]>();
     const unknown: Release[] = [];
     for (const release of releases) {
@@ -331,6 +472,7 @@ function groupReleases(releases: Release[], countOf: TrackCounter): Group[] {
         [...tracklists.values()].filter((tracklist) => tracklist !== standard),
         standard,
         countOf,
+        albumTitle,
     );
     unknown.push(...others.unknown);
     return [
@@ -341,6 +483,7 @@ function groupReleases(releases: Release[], countOf: TrackCounter): Group[] {
                       parts: { base: standardEditionName, details: [] },
                       trackCount: countOf(standard),
                       releases: standard,
+                      discTitles: [],
                   },
               ]
             : []),
@@ -352,6 +495,7 @@ function groupReleases(releases: Release[], countOf: TrackCounter): Group[] {
                       parts: { base: unknownEditionName, details: [] },
                       trackCount: null,
                       releases: unknown,
+                      discTitles: [],
                   },
               ]
             : []),
@@ -377,8 +521,9 @@ function storedIdentities(
     groups: Group[],
     releases: Release[],
     stored: Edition[],
+    albumTitle: string,
 ): Map<Group, Identity>[] {
-    const recorded = groupReleases(releases, recordingCountOf);
+    const recorded = groupReleases(releases, recordingCountOf, albumTitle);
     const byTracks = new Map<Group, Identity>(
         groups.map((group) => [group, group]),
     );
@@ -403,7 +548,8 @@ function storedIdentities(
  * of those. An Edition is also found by keyword and track count when only the
  * details in its derived name differ, as when it is told apart from a
  * collector's name, if just one group and one Edition fit. Names and track
- * counts are compared in both ways of counting (see `storedIdentities`).
+ * counts are compared in both ways of counting (see `storedIdentities`), and
+ * names also by their former rules (see `formerNames`).
  *
  * Before any Release has an Edition, any group otherwise takes the Unknown
  * edition a selection made before discovery. The Album may also have lost all
@@ -421,6 +567,7 @@ function matchStoredEditions(
     releases: Release[],
     moved: ReadonlySet<string>,
     held: ReadonlySet<string | undefined>,
+    albumTitle: string,
 ): Map<Group, Edition> {
     const pairs = groups.flatMap((group) =>
         stored.flatMap((edition) => {
@@ -446,10 +593,16 @@ function matchStoredEditions(
     }
     // Also true for an Album whose Releases all moved to other Albums.
     const beforeDiscovery = releases.every((release) => !release.edition);
-    for (const identities of storedIdentities(groups, releases, stored)) {
+    for (const identities of storedIdentities(
+        groups,
+        releases,
+        stored,
+        albumTitle,
+    )) {
         for (const fits of [
-            ({ kind, parts }: Identity, edition: Edition) =>
-                edition.kind === kind && edition.name === renderName(parts),
+            ({ kind, parts, formerName }: Identity, edition: Edition) =>
+                edition.kind === kind &&
+                [renderName(parts), formerName].includes(edition.name),
             ({ kind }: Identity, edition: Edition) =>
                 (kind === 'standard' || kind === 'unknown') &&
                 edition.kind === kind,
@@ -644,6 +797,8 @@ export async function deriveEditions(
     album: InferEntity<typeof AlbumEntity>,
     undoneMove?: string,
 ): Promise<void> {
+    // An Album reached through a Release may only have its ID so far.
+    const { title } = await em.findOneOrFail(AlbumEntity, { id: album.id });
     const releases = await em.find(CatalogReleaseEntity, { album });
     const stored = await em.find(EditionEntity, { album });
     const moves = new Map(
@@ -657,7 +812,7 @@ export async function deriveEditions(
         edition: { $ne: null },
     });
     const entries = [...copies, ...wishes];
-    const groups = groupReleases(releases, trackCountOf);
+    const groups = groupReleases(releases, trackCountOf, title);
     // Collector-made Editions are corrections: no group takes their
     // identity, and they are kept until the collector deletes them.
     const derived = stored.filter((edition) => edition.kind !== 'collector');
@@ -672,6 +827,7 @@ export async function deriveEditions(
                 ...entries.filter((entry) => entry.release),
             ].map(({ edition }) => edition?.id),
         ),
+        title,
     );
     // What a whole-Edition Copy or wish means is the kind its Edition had.
     const previousKinds = new Map(
