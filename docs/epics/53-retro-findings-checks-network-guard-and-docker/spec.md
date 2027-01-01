@@ -1,6 +1,6 @@
 # 53: Retro findings: checks, network guard and Docker
 
-Status: ready-for-agent
+Status: claimed
 
 ## Problem Statement
 
