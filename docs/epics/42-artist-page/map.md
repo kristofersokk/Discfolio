@@ -11,6 +11,7 @@
 - [03](./issues/03-put-the-artist-and-discography-in-cards.md): two cards as in 01; the loading card has no Skeleton for the description until 04 adds it
 - [06](./issues/06-remember-that-an-artist-has-no-image.md): that there is no image is stored, and looked for again only on an update or refresh; an unreadable answer is a failure, never "no image"
 - [08](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md): Album card Skeletons stand 16px below the filter and sort, as the Albums do
+- [04](./issues/04-show-an-artist-description.md): English Wikipedia introduction found through Wikidata, stored with the Artist; its Skeleton stands for at most 3 seconds, and a failure says nothing
 
 ## Issue order
 
@@ -19,7 +20,7 @@
 | [01: Choose the Artist page layout](./issues/01-choose-the-artist-page-layout.md)                                                                       | None       | resolved     |
 | [02: Store the Artist and discography](./issues/02-store-the-artist-and-discography.md)                                                                 | None       | resolved     |
 | [03: Put the Artist and discography in cards](./issues/03-put-the-artist-and-discography-in-cards.md)                                                   | 01, 02     | resolved     |
-| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                             | 01, 02, 03 | claimed      |
+| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                             | 01, 02, 03 | resolved     |
 | [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md)           | None       | resolved     |
 | [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                                         | None       | resolved     |
 | [07: Say something readable when a request fails on the other pages](./issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md)     | None       | needs-triage |

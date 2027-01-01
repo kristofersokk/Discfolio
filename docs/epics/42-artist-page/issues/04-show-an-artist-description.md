@@ -6,14 +6,51 @@
 
 **Blocked by:** 01, 02, 03
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] The article is found through a Wikidata item that names the Artist's MusicBrainz ID. An item that names another ID is not used.
-- [ ] The introduction is stored unchanged as plain text with the article's title and link, and later visits ask no service for it.
-- [ ] That there is no Wikidata item, no English article or no introduction is stored, and the page then shows no description and no empty space for it.
-- [ ] It is fetched again when the discography is updated or refreshed. A failure of any service shows no error, keeps the stored text, and is tried again on the next visit.
-- [ ] A description that waits or fails delays neither the name, the image nor the discography.
-- [ ] "Read more" and "Show less" appear only when the text is cut off, and work by keyboard and screen reader.
-- [ ] The credit links to the article and to the CC BY-SA 4.0 licence.
-- [ ] The demo has an Artist with a long description and one without, linked from `/demo`.
-- [ ] The roadmap no longer lists Artist descriptions and images as deferred, and the user guide and the development guide describe the description and its service address.
+- [x] The article is found through a Wikidata item that names the Artist's MusicBrainz ID. An item that names another ID is not used.
+- [x] The introduction is stored unchanged as plain text with the article's title and link, and later visits ask no service for it.
+- [x] That there is no Wikidata item, no English article or no introduction is stored, and the page then shows no description and no empty space for it.
+- [x] It is fetched again when the discography is updated or refreshed. A failure of any service shows no error, keeps the stored text, and is tried again on the next visit.
+- [x] A description that waits or fails delays neither the name, the image nor the discography.
+- [x] "Read more" and "Show less" appear only when the text is cut off, and work by keyboard and screen reader.
+- [x] The credit links to the article and to the CC BY-SA 4.0 licence.
+- [x] The demo has an Artist with a long description and one without, linked from `/demo`.
+- [x] The roadmap no longer lists Artist descriptions and images as deferred, and the user guide and the development guide describe the description and its service address.
+
+## Answer
+
+The Artist card shows the introduction of the English Wikipedia article, cut to four lines with "Read more", and the 10px credit with links to the article and the licence. It is built as [01](./01-choose-the-artist-page-layout.md) chose it, and no part had to differ.
+
+**How it is found.** The Artist's MusicBrainz links now come with the Artist's own request (`inc=url-rels`) and are shared by the image and the description, so a page load costs MusicBrainz no extra request. `src/catalog/artist-description.ts` follows them to Wikidata and Wikipedia. The page asks `/api/artists/[id]/description` for a description that is due, and gets a stored one with the Artist. It is stored in `artist_descriptions`, where a row without a text means that there is none.
+
+**Choices the design left open**
+
+- The Skeleton lines stand until the lookup ends, at most 3 seconds. A text that arrives later still appears. An Artist whose description was not found shows no Skeleton when the visitor returns from an Album.
+- When the text arrives or the Skeleton goes, the discography moves on a phone or tablet, where the text stands above it. If the list already begins above the window, the Albums in view stay in place.
+- "Show less" scrolls to the start of the text if that is above the window. An opened text is still open on return from an Album.
+- Paragraphs stand 0.75rem apart, and that gap counts inside the four lines.
+- An article that only redirects has no introduction of its own and counts as no description.
+
+**Requests checked against the live services**, on 2027-01-01 with the User-Agent `generic-client/1.0`:
+
+- Wikidata `wbgetentities` with `props=claims|sitelinks/urls` and `sitefilter=enwiki`: Q58391 and Q12377012 name an English article, Q102045831 has `sitelinks: {}`, Q99999999999 is `no-such-entity`, and the merged Q12433172 is answered with the ID Q1299.
+- Wikipedia `prop=extracts|info` with `exintro=1`, `explaintext=1` and `inprop=url`: "The Shins", "Ringo Starr" and "Raye" give plain text with a line break between paragraphs, a missing article gives `missing: true`, and the redirects "Steveland Morris" and "Raye (singer)" give an empty text.
+- The code read these saved answers correctly. MusicBrainz answered 503 at the one try, and the app itself was not run against the live services.
+
+**Demo:** RAYE has the real introduction of the article ["Raye"](https://en.wikipedia.org/wiki/Raye), revision 1394291350, CC BY-SA 4.0. Tom Misch has none. Both are linked from `/demo`. RAYE's image in the pictures below is cut from 01's picture, and its Commons link is made up.
+
+**Pictures:** shortened at [1280](../screenshots/42-04/shortened-1280.png), [768](../screenshots/42-04/shortened-768.png) and [390](../screenshots/42-04/shortened-390.png); opened at [1280](../screenshots/42-04/opened-1280.png) and [390](../screenshots/42-04/opened-390.png); without a description at [1280](../screenshots/42-04/none-1280.png) and [390](../screenshots/42-04/none-390.png); [keyboard focus](../screenshots/42-04/focus-1280.png); [32px text](../screenshots/42-04/shortened-1280-32px.png).
+
+**Tests seen failing first**
+
+- `tests/stored-artist-lookups.test.ts`: 20 of 35 failed, as no description was answered and unreadable answers were not refused.
+- `tests/artist-description-browser.app.test.ts`: all 12 parts written first failed, with no text, button or lookup.
+- "returning from an Album finds the same place after a failure", in the same file: the Albums came back 105px too low, because the Skeleton stood again. The first full check found this through `tests/artist-browser.app.test.ts`. The part "while it is looked for" failed on the first version of the fix: an answer that came while the page was being left removed the Skeleton but kept the old position.
+- Not seen failing: "lookups at the same time ask for the links once", and the new assertions for the demo page and the test server.
+
+**Changed assertions:** the loading page has 7 Skeletons instead of 3, and the demo page has 19 links instead of 18, 4 of them to Artists instead of 3. No assertion was removed.
+
+**Not checked:** a real screen reader (the button's role, name and `aria-expanded` are), 200% browser zoom (32px text was), and browsers other than Chromium.
+
+**Full check**, for 04, 06 and 08 together: the first run failed on the position after returning from an Album, described above. After the fix, all 11 checks of `npm run check` passed.
