@@ -481,6 +481,11 @@ h2 {
 .discography-card .browse-results {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
 }
+/* Takes back the bottom margin of the empty list before them, so that the
+   Skeletons stand where the Albums appear. */
+.discography-card > .results:empty + .browse-results {
+    margin-top: -1.5rem;
+}
 .discography-card .album-card:not(:hover, :focus-within),
 .discography-card .album-card.browse-card-skeleton {
     border-color: transparent;

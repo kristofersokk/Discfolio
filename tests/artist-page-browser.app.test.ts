@@ -389,6 +389,55 @@ test(
                 );
             });
 
+            for (const width of [1280, 768, 390])
+                await t.test(
+                    `the Albums appear where their Skeletons stood, at ${width}`,
+                    async () => {
+                        await page.setViewportSize({ width, height: 900 });
+                        await routeArtist(page);
+                        const held = heldRequests();
+                        await page.route(
+                            `${artistUrl}/albums?*`,
+                            async (route) => {
+                                await held.hold();
+                                await route.fallback();
+                            },
+                        );
+                        await page.goto(`${base}/artists/${artistId}`);
+                        await held.held();
+                        const firstCard = discographyCard.locator(
+                            '.browse-results .album-card',
+                        );
+                        const place = async () => {
+                            const [sort, album] = await boxes(
+                                page.getByLabel('Sort by'),
+                                firstCard.first(),
+                            );
+                            return {
+                                x: album!.x,
+                                y: album!.y,
+                                below: album!.y - sort!.bottom,
+                            };
+                        };
+                        await heading.waitFor();
+                        await skeletonCards.first().waitFor();
+                        const before = await place();
+                        held.releaseAll();
+                        await page.getByText('Discography complete.').waitFor();
+                        await skeletonCards
+                            .first()
+                            .waitFor({ state: 'detached' });
+                        const after = await readUntil(
+                            place,
+                            (found) => found.y === before.y,
+                            2000,
+                        );
+                        assert.deepEqual(after, before);
+                        near(before.below, 16, 'space below the sort');
+                    },
+                );
+            await page.setViewportSize({ width: 1280, height: 900 });
+
             await t.test('an Artist without an image', async () => {
                 await routeArtist(page);
                 await open();
