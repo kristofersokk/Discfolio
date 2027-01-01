@@ -12,13 +12,13 @@
 
 ## Issue order
 
-| Ticket                                                                                                                                                  | Blocked by | Status          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Choose the Artist page layout](./issues/01-choose-the-artist-page-layout.md)                                                                       | None       | resolved        |
-| [02: Store the Artist and discography](./issues/02-store-the-artist-and-discography.md)                                                                 | None       | resolved        |
-| [03: Put the Artist and discography in cards](./issues/03-put-the-artist-and-discography-in-cards.md)                                                   | 01, 02     | resolved        |
-| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                             | 01, 02, 03 | ready-for-agent |
-| [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md)           | None       | resolved        |
-| [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                                         | None       | claimed         |
-| [07: Say something readable when a request fails on the other pages](./issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md)     | None       | needs-triage    |
-| [08: Stop the Albums from moving up when they replace their Skeletons](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md) | None       | needs-triage    |
+| Ticket                                                                                                                                                  | Blocked by | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
+| [01: Choose the Artist page layout](./issues/01-choose-the-artist-page-layout.md)                                                                       | None       | resolved     |
+| [02: Store the Artist and discography](./issues/02-store-the-artist-and-discography.md)                                                                 | None       | resolved     |
+| [03: Put the Artist and discography in cards](./issues/03-put-the-artist-and-discography-in-cards.md)                                                   | 01, 02     | resolved     |
+| [04: Show an Artist description](./issues/04-show-an-artist-description.md)                                                                             | 01, 02, 03 | claimed      |
+| [05: Say something readable when the eligibility check times out](./issues/05-say-something-readable-when-the-eligibility-check-times-out.md)           | None       | resolved     |
+| [06: Remember that an Artist has no image](./issues/06-remember-that-an-artist-has-no-image.md)                                                         | None       | claimed      |
+| [07: Say something readable when a request fails on the other pages](./issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md)     | None       | needs-triage |
+| [08: Stop the Albums from moving up when they replace their Skeletons](./issues/08-stop-the-albums-from-moving-up-when-they-replace-their-skeletons.md) | None       | needs-triage |

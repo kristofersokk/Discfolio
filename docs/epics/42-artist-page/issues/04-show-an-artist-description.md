@@ -6,7 +6,7 @@
 
 **Blocked by:** 01, 02, 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The article is found through a Wikidata item that names the Artist's MusicBrainz ID. An item that names another ID is not used.
 - [ ] The introduction is stored unchanged as plain text with the article's title and link, and later visits ask no service for it.
