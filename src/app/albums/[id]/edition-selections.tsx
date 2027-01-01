@@ -2365,6 +2365,9 @@ export function EditionSelections({
                                     type='submit'
                                     pending={busy}
                                     disabled={statusUnknown || moving !== null}
+                                    // Keeps the focus after a save that could
+                                    // not be confirmed.
+                                    focusableWhenDisabled
                                 >
                                     Save selections
                                 </Button>

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tsImport } from 'tsx/esm/api';
 import {
-    artistImageResponse,
     artistRelations,
+    artistSourceResponse,
     artworkResponse,
     demoArtworkDirectory,
     downloadDemoArtwork,
@@ -52,6 +52,7 @@ const {
     browsePreviewReleaseGroupsByArtist,
     hasPreviewArtwork,
     previewAlbums,
+    previewArtistDescriptions,
     previewReleases,
     previewWishlistAlbums,
     browsePreviewReleasesByArtist,
@@ -74,7 +75,10 @@ const { seedDemoDatabase } = await tsImport(
     import.meta.url,
 );
 
-const demoImages = { failingArtistId: failedImageArtist.id };
+const demoSources = {
+    failingArtistId: failedImageArtist.id,
+    descriptions: previewArtistDescriptions,
+};
 
 async function listen(server) {
     await new Promise((resolve, reject) => {
@@ -164,7 +168,7 @@ function catalogResponse(request, response) {
 
     const served = path.startsWith('/artwork/')
         ? artworkResponse(artworkDirectory, path.slice('/artwork/'.length))
-        : artistImageResponse(artworkDirectory, url, demoImages);
+        : artistSourceResponse(artworkDirectory, url, demoSources);
     if (served) {
         response.writeHead(served.status, {
             'Cache-Control': 'no-store',
@@ -194,7 +198,11 @@ function catalogResponse(request, response) {
         }
         json(response, 200, {
             ...artist,
-            relations: artistRelations(artworkDirectory, artist.id, demoImages),
+            relations: artistRelations(
+                artworkDirectory,
+                artist.id,
+                demoSources,
+            ),
         });
         return;
     }
@@ -327,7 +335,6 @@ const temporaryDirectory = await mkdtemp(
 // Lets a later demo of any checkout see that this folder is in use.
 await writeFile(join(temporaryDirectory, demoPidFile), String(process.pid));
 const configDirectory = join(temporaryDirectory, 'config');
-const fontMock = join(temporaryDirectory, 'font-mock.cjs');
 writeRecord(
     {
         status: 'starting',
@@ -344,10 +351,6 @@ let stopRequested = false;
 
 try {
     await seedDemoDatabase(configDirectory);
-    await writeFile(
-        fontMock,
-        `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: local('Arial'); font-weight: 100 900; }" });`,
-    );
 
     catalog = createServer(catalogResponse);
     const catalogPort = await listen(catalog);
@@ -373,7 +376,7 @@ try {
                 DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/artwork/`,
                 DISCFOLIO_WIKIDATA_URL: `http://127.0.0.1:${catalogPort}/wikidata/`,
                 DISCFOLIO_COMMONS_URL: `http://127.0.0.1:${catalogPort}/commons/`,
-                NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
+                DISCFOLIO_WIKIPEDIA_URL: `http://127.0.0.1:${catalogPort}/wikipedia/`,
                 NEXT_TELEMETRY_DISABLED: '1',
             },
             stdio: 'inherit',

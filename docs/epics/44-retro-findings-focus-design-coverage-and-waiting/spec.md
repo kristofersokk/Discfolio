@@ -1,6 +1,6 @@
 # 44: Retro findings: focus, design coverage and waiting
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

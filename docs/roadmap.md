@@ -55,6 +55,8 @@ workflows remain. Accounts and shared libraries are out of scope.
   albums and clearly indicate that the discography is incomplete. Also show
   eligible saved albums absent from the completed catalog result as saved-only;
   incomplete or failed loading must not imply catalog absence.
+- Show the artist's image from Wikimedia Commons and the introduction of their
+  English Wikipedia article, both stored and credited with their licence.
 
 ### Albums, editions, and formats
 
@@ -114,8 +116,7 @@ workflows remain. Accounts and shared libraries are out of scope.
 ### Deferred
 
 Price discovery, MP3 CDs, other unsupported formats, tracklists, artist
-following, artist biographies and photos, notes, ratings, purchase prices, and
-an edition-merge tool are outside this first workflow. New albums initially
+following, notes, ratings, purchase prices, and an edition-merge tool are outside this first workflow. New albums initially
 come from MusicBrainz; manual edition creation is supported, but fully manual
 album creation is deferred.
 

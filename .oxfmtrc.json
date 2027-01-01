@@ -8,6 +8,7 @@
     "sortPackageJson": false,
     "ignorePatterns": [
         "AGENTS.md",
+        "docs/ideas.md",
         "next-env.d.ts",
         "openapi/musicbrainz/apis-io/"
     ]

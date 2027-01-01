@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 import {
     demoPageArtistIds,
     failedImageArtist,
+    previewArtistDescriptions,
     previewArtists,
     unreadableItemArtist,
 } from '@/demo-mode/fixtures';
@@ -120,7 +121,7 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 20);
+            assert.equal(hrefs.length, 21);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
@@ -132,7 +133,7 @@ test(
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,
-                3,
+                4,
             );
             // Each card has a title link and a separate description.
             for (const card of await cards.all()) {
@@ -160,6 +161,41 @@ test(
                     .getByRole('link', { name: 'Wikimedia Commons' })
                     .getAttribute('href'),
                 storedImage.sourceUrl,
+            );
+            // So does the description, with its credit.
+            const details = page.getByRole('region', {
+                name: 'Artist details',
+            });
+            const [described] = previewArtistDescriptions;
+            assert.ok(described);
+            await details.getByRole('button', { name: 'Read more' }).waitFor();
+            assert.deepEqual(
+                await details
+                    .locator('[data-shortened]')
+                    .getByRole('paragraph')
+                    .allTextContents(),
+                described.text.split('\n'),
+            );
+            assert.equal(
+                await details
+                    .getByRole('link', { name: 'Wikipedia', exact: true })
+                    .getAttribute('href'),
+                described.url,
+            );
+            await page.goto(`${base}/demo`);
+            await page
+                .getByRole('link', { name: 'Artist without a description' })
+                .click();
+            await details.getByRole('heading').waitFor();
+            await details
+                .locator('[data-slot="skeleton"]')
+                .first()
+                .waitFor({ state: 'detached' });
+            assert.equal(
+                await details
+                    .locator('[data-slot="artist-description"]')
+                    .count(),
+                0,
             );
             // The other Artist's image fails, and so does a retry.
             await page.goto(`${base}/demo`);

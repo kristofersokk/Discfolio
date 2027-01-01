@@ -11,6 +11,7 @@ import {
     previewArtist,
     previewReleases,
     previewWishlistAlbums,
+    undescribedArtist,
     unlistedRelease,
     unlistedWishedRelease,
     unreadableItemArtist,
@@ -111,8 +112,15 @@ export default function DemoPage() {
                 <DemoCard
                     href={`/artists/${previewArtist.id}`}
                     title={`${previewArtist.name} discography`}
-                    description='The Artist page with its Albums and Library status.'
+                    description='The Artist page with a long description from Wikipedia, its Albums and Library status.'
                 />
+                {undescribedArtist && (
+                    <DemoCard
+                        href={`/artists/${undescribedArtist.id}`}
+                        title='Artist without a description'
+                        description={`The ${undescribedArtist.name} page, where the mock Wikidata names no Wikipedia article.`}
+                    />
+                )}
                 <DemoCard
                     href={`/artists/${failedImageArtist.id}`}
                     title='Artist image that fails to load'

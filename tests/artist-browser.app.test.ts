@@ -5,12 +5,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { chromium, type Locator, type Page, type Route } from 'playwright';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { albumHref, artistHref } from '@/app/detail-navigation';
-import { createDatabaseConfig } from '@/db/config';
+import { createDatabaseConfig, getDatabasePath } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
 import { assertFilterRow } from './support/filter-row.ts';
 import { fitsWindow } from './support/fits-window.ts';
@@ -179,6 +180,8 @@ test(
                     JSON.stringify({
                         id: empty ? albumId(92) : artistId,
                         name: empty ? 'Thomas' : 'Thom Yorke',
+                        // As MusicBrainz says that there are no links.
+                        relations: [],
                     }),
                 );
             } else if (
@@ -905,7 +908,7 @@ test(
                     continueRefresh = resolve;
                 });
                 await page.route(
-                    `**/api/artists/${artistId}/albums?offset=0`,
+                    `**/api/artists/${artistId}/albums?offset=0&*`,
                     async (route) => {
                         refreshOffsets.push(
                             new URL(route.request().url()).searchParams.get(
@@ -935,7 +938,7 @@ test(
                 continueRefresh();
                 await page.getByText('Discography complete').waitFor();
                 await page.unroute(
-                    `**/api/artists/${artistId}/albums?offset=0`,
+                    `**/api/artists/${artistId}/albums?offset=0&*`,
                 );
                 assert.deepEqual(refreshOffsets, ['0']);
                 assert.deepEqual(
@@ -1403,11 +1406,76 @@ test(
                     `${base}/api/albums/${albumId(10)}/artwork?edition=standard`,
                 );
                 assert.equal(cachedEditionArtwork.status(), 200);
+                // The stored discography needs no MusicBrainz, also when it is
+                // down.
+                catalogOffline = true;
+                const requestsWhenStored = catalogRequests.length;
+                const reopened = await browser.newPage();
+                try {
+                    await reopened.route('**/api/artists/*/image', (route) =>
+                        route.fulfill({ status: 404 }),
+                    );
+                    const answered = reopened.waitForResponse(
+                        `${base}/api/artists/${artistId}`,
+                    );
+                    await reopened.goto(`${base}/artists/${artistId}`);
+                    // Nor is there a description to ask for.
+                    assert.match(
+                        await (await answered).text(),
+                        /"descriptionDue":false/u,
+                    );
+                    await reopened
+                        .getByRole('heading', { name: 'Thom Yorke' })
+                        .waitFor();
+                    await reopened.getByText('Discography complete.').waitFor();
+                    await reopened
+                        .getByRole('listitem')
+                        .filter({ hasText: 'Saved collaboration' })
+                        .getByText('Saved-only')
+                        .waitFor();
+                    assert.deepEqual(
+                        await reopened
+                            .getByRole('list', { name: 'Discography' })
+                            .locator('strong')
+                            .allTextContents(),
+                        [
+                            'Another later',
+                            'Later',
+                            'Mixed releases',
+                            'Earlier collaboration',
+                            'Saved collaboration',
+                            'Another unknown',
+                            'Unknown',
+                        ],
+                    );
+                    assert.deepEqual(
+                        catalogRequests
+                            .slice(requestsWhenStored)
+                            .map(({ path }) => path),
+                        [],
+                    );
+                } finally {
+                    await reopened.close();
+                }
+                catalogOffline = false;
+                const forgetStored = () => {
+                    const database = new DatabaseSync(
+                        getDatabasePath(join(directory, 'config')),
+                        // The app may be writing just now.
+                        { timeout: 5000 },
+                    );
+                    try {
+                        database.exec('delete from artist_discographies');
+                    } finally {
+                        database.close();
+                    }
+                };
+                forgetStored();
                 const resume = await browser.newPage();
                 let failResumePage = true;
                 let resumePageRequests = 0;
                 await resume.route(
-                    new RegExp(`/api/artists/${artistId}/albums\\?offset=25$`),
+                    new RegExp(`/api/artists/${artistId}/albums\\?offset=25&`),
                     async (route) => {
                         resumePageRequests += 1;
                         if (failResumePage) {
@@ -1439,6 +1507,7 @@ test(
                 } finally {
                     await resume.close();
                 }
+                forgetStored();
                 catalogOffline = true;
                 const offline = await browser.newPage();
                 try {
@@ -1589,7 +1658,7 @@ test(
                         route.fulfill({ status: 404 }),
                     );
                     await loading.route(
-                        `**/api/artists/${loadingArtistId}`,
+                        `**/api/artists/${loadingArtistId}*`,
                         (route) =>
                             route.fulfill({
                                 json: {
@@ -1926,7 +1995,7 @@ test(
                         ],
                     });
                     await unreadable.route(
-                        `**/api/artists/${unreadableArtistId}`,
+                        `**/api/artists/${unreadableArtistId}*`,
                         (route) =>
                             route.fulfill({
                                 json: {

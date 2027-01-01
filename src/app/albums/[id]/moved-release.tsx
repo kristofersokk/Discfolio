@@ -40,13 +40,21 @@ export function ReleaseElsewhereStrip({
     const textId = useId();
     const button = useRef<HTMLButtonElement>(null);
     const pressed = useRef(false);
-    // The button loses the focus while it is disabled or when it is removed.
+    // The focus is lost when the button is removed.
     useEffect(() => {
         if (!pressed.current || moving) return;
         pressed.current = false;
-        const target = button.current ?? focusAfterMove();
-        const active = document.activeElement;
-        if (target && (!active || active.contains(target))) target.focus();
+        if (button.current) return;
+        const focusTarget = () => {
+            const target = focusAfterMove();
+            const active = document.activeElement;
+            if (target && (!active || active.contains(target))) target.focus();
+        };
+        focusTarget();
+        // When a focused element is removed from a dialog, Base UI focuses the
+        // dialog itself, and once more in the next frame. It asks for that frame
+        // in a microtask queued before this one, so this comes after it.
+        queueMicrotask(() => requestAnimationFrame(focusTarget));
     });
     const Icon = elsewhere?.library.length ? LibraryIcon : WishlistIcon;
     return (

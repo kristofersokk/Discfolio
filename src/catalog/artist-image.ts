@@ -1,15 +1,23 @@
 import { z } from 'zod';
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { imageTypeOf } from '@/lib/image-type';
-import { artistImageRelationships, CatalogError } from './musicbrainz.ts';
+import { artistLinks } from './artist-links.ts';
+import {
+    askMediaWiki,
+    bytesWithin,
+    mediaWikiObject,
+    readAnswer,
+    requestWikimedia,
+    wikidataItem,
+} from './wikimedia.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const WIKIDATA_URL = 'https://www.wikidata.org/';
 const COMMONS_URL = 'https://commons.wikimedia.org/';
 const COMMONS_FILES_HOST = 'upload.wikimedia.org';
 const commonsResponse = z.object({
     query: z.object({
-        pages: z.array(
+        // One for the title asked for, also when there is no such file.
+        pages: z.tuple([
             z.object({
                 title: z.string(),
                 imageinfo: z
@@ -19,37 +27,33 @@ const commonsResponse = z.object({
                             mime: z.string(),
                             // Commons mixes in non-text values (for example
                             // CommonsMetadataExtension: 1.2); only text is read.
-                            extmetadata: z
-                                .record(
-                                    z.string(),
-                                    z.object({ value: z.unknown() }),
-                                )
-                                .transform(
-                                    (metadata) =>
-                                        Object.fromEntries(
-                                            Object.entries(metadata).flatMap(
-                                                ([key, { value }]) =>
+                            extmetadata: mediaWikiObject(
+                                z
+                                    .record(
+                                        z.string(),
+                                        z.object({ value: z.unknown() }),
+                                    )
+                                    .transform(
+                                        (metadata) =>
+                                            Object.fromEntries(
+                                                Object.entries(
+                                                    metadata,
+                                                ).flatMap(([key, { value }]) =>
                                                     typeof value === 'string'
                                                         ? [[key, { value }]]
                                                         : [],
-                                            ),
-                                        ) as Record<string, { value: string }>,
-                                ),
+                                                ),
+                                            ) as Record<
+                                                string,
+                                                { value: string }
+                                            >,
+                                    ),
+                            ),
                         }),
                     )
                     .optional(),
             }),
-        ),
-    }),
-});
-const mediaWikiError = z.object({
-    error: z.object({ code: z.unknown().optional() }),
-});
-const claim = z.object({
-    rank: z.string(),
-    mainsnak: z.object({
-        snaktype: z.literal('value'),
-        datavalue: z.object({ type: z.literal('string'), value: z.string() }),
+        ]),
     }),
 });
 
@@ -189,11 +193,6 @@ function hasControlCharacter(value: string): boolean {
     return false;
 }
 
-/** The MediaWiki API of a service, at its configured or its public root. */
-function mediaWikiApi(base: string): URL {
-    return new URL('w/api.php', base.endsWith('/') ? base : `${base}/`);
-}
-
 /** Whether an image file is at Wikimedia or at the configured Commons service. */
 function isCommonsFile(url: URL): boolean {
     if (url.username || url.password) return false;
@@ -209,142 +208,10 @@ function isCommonsFile(url: URL): boolean {
     );
 }
 
-/** The bytes of a file, or null when it is too large. */
-async function imageBytes(response: Response): Promise<Buffer | null> {
-    if (!response.body) return Buffer.alloc(0);
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let size = 0;
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > MAX_IMAGE_BYTES) {
-            await reader.cancel();
-            return null;
-        }
-        chunks.push(Buffer.from(value));
-    }
-    return Buffer.concat(chunks, size);
-}
-
-/**
- * The response, or null when the service does not have what was asked for.
- * Throws when the service failed.
- */
-async function request(
-    url: URL,
-    headers?: Record<string, string>,
-): Promise<Response | null> {
-    const response = await fetch(url, {
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-        ...(headers && { headers }),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok)
-        throw new Error(`${url.hostname} returned HTTP ${response.status}.`);
-    return response;
-}
-
-/**
- * The JSON answer of a MediaWiki API, or null when it does not have what was
- * asked for. Throws when the service failed.
- */
-async function askMediaWiki(
-    base: string,
-    parameters: Record<string, string>,
-): Promise<unknown> {
-    const api = mediaWikiApi(base);
-    api.search = new URLSearchParams(parameters).toString();
-    const response = await request(api, {
-        'User-Agent':
-            'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )',
-    });
-    if (!response) return null;
-    const body: unknown = await response.json();
-    // MediaWiki sends its errors, such as `ratelimited`, with status 200.
-    const failure = mediaWikiError.safeParse(body);
-    if (!failure.success) return body;
-    const { code } = failure.data.error;
-    if (code === 'no-such-entity') return null;
-    throw new Error(`${api.hostname} answered with the error ${String(code)}.`);
-}
-
-/** The images a Wikidata item names. Throws when Wikidata failed. */
-async function wikidataImages(
-    resource: string,
-    artistId: string,
-): Promise<string[]> {
-    let url: URL;
-    try {
-        url = new URL(resource);
-    } catch {
-        return [];
-    }
-    if (
-        url.protocol !== 'https:' ||
-        url.hostname !== 'www.wikidata.org' ||
-        url.port ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        !/^\/wiki\/Q[1-9][0-9]*$/u.test(url.pathname)
-    )
-        return [];
-    const item = url.pathname.slice('/wiki/'.length);
-    const answer = await askMediaWiki(
-        process.env.DISCFOLIO_WIKIDATA_URL ?? WIKIDATA_URL,
-        {
-            action: 'wbgetentities',
-            ids: item,
-            props: 'claims',
-            format: 'json',
-        },
-    );
-    const parsed = z
-        .object({
-            entities: z.record(
-                z.string(),
-                z.object({
-                    id: z.string(),
-                    claims: z.object({
-                        P434: z.array(z.unknown()).optional(),
-                        P18: z.array(z.unknown()).optional(),
-                    }),
-                }),
-            ),
-        })
-        .safeParse(answer);
-    if (!parsed.success) return [];
-    const entity = parsed.data.entities[item];
-    if (!entity || entity.id !== item) return [];
-    const validClaims = (values: unknown[] | undefined) =>
-        (values ?? []).flatMap((value) => {
-            const result = claim.safeParse(value);
-            return result.success && result.data.rank !== 'deprecated'
-                ? [result.data]
-                : [];
-        });
-    if (
-        !validClaims(entity.claims.P434).some(
-            (value) =>
-                value.mainsnak.datavalue.value.toLowerCase() ===
-                artistId.toLowerCase(),
-        )
-    )
-        return [];
-    return validClaims(entity.claims.P18).map(
-        (value) =>
-            `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(value.mainsnak.datavalue.value)}`,
-    );
-}
-
 /**
  * The image of a Commons file page, or null when there is none with an
- * accepted licence. Throws when Commons failed, or sent a file with broken
- * bytes.
+ * accepted licence. Throws when Commons failed, or sent an answer or a file that
+ * cannot be read.
  */
 export async function commonsImage(
     resource: string,
@@ -362,10 +229,9 @@ export async function commonsImage(
             titles: title,
         },
     );
-    const parsed = commonsResponse.safeParse(answer);
-    if (!parsed.success) return null;
-    const page = parsed.data.query.pages[0];
-    if (page?.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
+    if (answer === null) return null;
+    const [page] = readAnswer(commonsResponse, answer, 'Commons').query.pages;
+    if (page.title.replaceAll('_', ' ') !== title.replaceAll('_', ' '))
         return null;
     const info = page.imageinfo?.[0];
     if (!info) return null;
@@ -401,11 +267,9 @@ export async function commonsImage(
         return null;
     }
     if (!isCommonsFile(imageUrl)) return null;
-    const image = await request(imageUrl);
+    const image = await requestWikimedia(imageUrl);
     if (!image) return null;
-    if (Number(image.headers.get('content-length')) > MAX_IMAGE_BYTES)
-        return null;
-    const bytes = await imageBytes(image);
+    const bytes = await bytesWithin(image, MAX_IMAGE_BYTES);
     if (!bytes) return null;
     const data = bytes.toString('base64');
     const contentType = imageTypeOf(data);
@@ -431,24 +295,26 @@ export async function commonsImage(
 export async function loadVerifiedArtistImage(
     id: string,
 ): Promise<VerifiedArtistImage | null> {
-    let relationships;
-    try {
-        relationships = await artistImageRelationships(id);
-    } catch (error) {
-        // MusicBrainz does not have this Artist, so there is no image either.
-        if (error instanceof CatalogError && error.sourceStatus === 404)
-            return null;
-        throw error;
-    }
     const failures: unknown[] = [];
     const resources: string[] = [];
-    for (const relation of relationships) {
-        if (relation.type === 'image') {
-            resources.push(relation.resource);
+    const { links, incomplete } = await artistLinks(id);
+    if (incomplete)
+        failures.push(new Error('MusicBrainz sent a link that is unreadable.'));
+    for (const { type, resource } of links) {
+        if (type === 'image') {
+            resources.push(resource);
             continue;
         }
         try {
-            resources.push(...(await wikidataImages(relation.resource, id)));
+            const item = await wikidataItem(resource, id);
+            for (const name of item?.images ?? [])
+                resources.push(
+                    `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`,
+                );
+            if (item?.lostImages)
+                failures.push(
+                    new Error('Wikidata sent an image that is unreadable.'),
+                );
         } catch (error) {
             failures.push(error);
         }

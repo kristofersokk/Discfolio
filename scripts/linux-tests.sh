@@ -5,8 +5,8 @@
 # The input holds both lists, and then stays open for as long as the run is wanted.
 #
 # It writes only to its cache folder in the home folder, which it keeps, and to new
-# folders in /tmp and /dev/shm, which it removes. It installs nothing for the whole
-# system.
+# folders in /tmp and /dev/shm, which it removes, like those that a killed run left.
+# It installs nothing for the whole system.
 set -euo pipefail
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/discfolio-linux-tests"
@@ -112,29 +112,75 @@ run_tests() {
     "$@"
 }
 
-# Stops every process that works in the run's folder, detached ones included.
-stop_processes() {
-    local _ folder pid found
+# Removes the given folders, after stopping every process that works in one of them,
+# detached ones included.
+remove_folders() {
+    local _ process cwd folder found
     for _ in 1 2 3 4 5; do
         found=
-        for folder in /proc/[0-9]*; do
-            pid=${folder#/proc/}
-            [[ $(readlink "$folder/cwd") == "$run"/* && $pid != "$$" ]] || continue
-            kill -KILL "$pid"
-            found=1
+        for process in /proc/[0-9]*; do
+            cwd=$(readlink "$process/cwd") || continue
+            for folder in "$@"; do
+                [[ $cwd/ == "$folder"/* && ${process#/proc/} != "$$" ]] || continue
+                kill -KILL "${process#/proc/}"
+                found=1
+            done
         done
-        [[ -n $found ]] || return 0
+        [[ -n $found ]] || break
         sleep 0.2
     done
+    rm -rf "$@"
+} 2>/dev/null
+
+# Whether this script runs for another run too, from any worktree. What a killed one
+# started has the same command line, but works in the run's folder.
+another_run_goes() {
+    local process words
+    for process in /proc/[0-9]*; do
+        [[ ${process#/proc/} != "$$" ]] || continue
+        words=()
+        mapfile -d '' -t words <"$process/cmdline" || continue
+        [[ ${words[1]:-} == *linux-tests.sh ]] || continue
+        [[ $(readlink "$process/cwd") == /tmp/discfolio-linux-* ]] || return 0
+    done
+    return 1
+} 2>/dev/null
+
+# Removes what earlier runs left because they were killed. The folders are listed
+# before the look for other runs, so one of a run that starts meanwhile is not among
+# them. A run that was just stopped gets some time to remove its own.
+remove_leftovers() {
+    local _ folders
+    for _ in {1..20}; do
+        mapfile -d '' -t folders < <(find /tmp /dev/shm -mindepth 1 -maxdepth 1 \
+            -type d -user "$UID" -name 'discfolio-linux-??????' -print0)
+        [[ ${#folders[@]} -gt 0 ]] || return 0
+        if ! another_run_goes; then
+            if remove_folders "${folders[@]}"; then
+                echo "Removed what a stopped run left: ${folders[*]}."
+            else
+                echo "Could not remove all that a stopped run left: ${folders[*]}."
+            fi
+            return 0
+        fi
+        sleep 0.5
+    done
+    echo "Kept ${folders[*]}, because another run is going."
+}
+
+# Ends the script once. A forced stop on Windows sends HUP, and the watcher TERM at
+# the same moment; a second `exit` would skip the clean-up.
+stop() {
+    [[ -z ${stopping:-} ]] || return 0
+    stopping=1
+    exit 143
 }
 
 clean_up() {
     set +e
     trap '' HUP INT TERM
     [[ -z ${watcher:-} ]] || kill "$watcher"
-    stop_processes
-    rm -rf "${run:?}"
-    [[ -z ${memory:-} ]] || rm -rf "${memory:?}"
+    remove_folders "$run" ${memory:+"$memory"}
 } 2>/dev/null
 
 # Windows folders in PATH would offer programs that a Linux system does not have.
@@ -144,9 +190,10 @@ export GIT_CONFIG_GLOBAL=/dev/null
 export LANG=C.UTF-8
 
 check_programs
+remove_leftovers
 run=$(mktemp -d /tmp/discfolio-linux-XXXXXX)
 trap clean_up EXIT
-trap 'exit 143' HUP INT TERM
+trap stop HUP INT TERM
 # The tests' temporary files, such as databases and browser profiles, are kept in
 # memory. The install and the build leave a lot to write to the disk, and SQLite
 # would wait for it on every commit, for seconds, while the server answers nothing.
@@ -165,4 +212,5 @@ tests=$!
 watcher=$!
 code=0
 wait "$tests" || code=$?
+stopping=1
 exit "$code"

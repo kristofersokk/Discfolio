@@ -83,6 +83,13 @@ A short catalog comment that tells otherwise identical **Releases** apart,
 such as "marigold yellow vinyl". It is neither an **Edition** name nor a
 **Packaging**.
 
+**Special release**:
+A **Release** issued as something other than the ordinary one, such as a
+limited, numbered or coloured vinyl pressing or a box set. It says nothing about
+the tracklist: a Special release can belong to the **Standard edition**, and a
+deluxe **Edition** can have ordinary Releases.
+_Avoid_: Limited edition, special edition
+
 **Release event**:
 Where and when a **Release** came out: a country or region and a date. A
 Release can have several.
@@ -126,3 +133,19 @@ wants. A wish for an Album or an Edition can specify desired **Formats**. An
 **Release** is never both: it leaves the wishlist when it is added to the
 Library, and a Release in the Library cannot be added to the wishlist. A wish
 for its whole Edition and an **Album wish** stay.
+
+**Store**:
+A shop that sells **Albums** online and whose prices Discfolio can look up.
+
+**Offer**:
+One item a **Store** lists for sale, with its **Format**, price and
+**Availability**. It belongs to an **Album**, and to a **Release** once that is
+confirmed, such as by its barcode. An Offer that fits an **Edition** or
+Release only by its text might match it, until the collector accepts or rejects
+it.
+_Avoid_: Listing, product, deal
+
+**Availability**:
+Whether and when a **Store** can send the item of an **Offer**: In stock,
+Order-in (the Store gets it from a supplier first), Pre-order, Sold out, or
+Unknown.

@@ -135,10 +135,36 @@ album credit to browse their album-level discography. Discographies load
 automatically, indicate when results are incomplete or a request fails, say
 when some albums from MusicBrainz could not be read, and default to newest year
 first with unknown years last. Filter by Album or Artist
-text and sort by newest year, oldest year, or title. **Refresh discography** in
-the Artist actions menu loads the catalog again. Filtering and sorting remain available while more pages load;
-returning to an Artist restores its completed catalog and position or resumes
-an incomplete catalog from saved progress. Saved-only Albums are identified
+text and sort by newest year, oldest year, or title. Filtering and sorting
+remain available while more pages load.
+
+Once a discography has loaded completely, it is stored with the Artist's name,
+type, country and disambiguation, whether or not you saved any of the Albums.
+From then on the page opens from storage, also after a reload or restart and
+when MusicBrainz is busy or down. A stored discography is fresh for 7 days. An
+older one is still shown at once, and your visit updates it in the background:
+new Albums appear and removed ones go when the whole update has arrived. If the
+update fails, or the discography changes at MusicBrainz during it, the page stays
+as it is and your next visit tries again. Stored discographies do not expire.
+**Refresh discography** in the Artist actions menu loads the discography and the
+Artist's details again at any age and reports the result; if it fails or you leave, the stored discography is kept. A discography
+that did not finish loading is not stored: returning to it goes on where it
+stopped, and a reload starts over.
+
+The Artist's image is stored too, and so is that an Artist has none. A missing
+image is looked for again when the discography is updated or refreshed. If a
+service cannot be reached then, the placeholder stays and your next visit looks
+again.
+
+The Artist description is the introduction of the Artist's article in the English
+Wikipedia, found through the Artist's Wikidata entry. A long one is cut off after
+four lines: **Read more** shows all of it and **Show less** shortens it again.
+Below it, **Wikipedia** opens the article and **CC BY-SA 4.0** the text's
+licence. The description is stored, and fetched again when the discography is
+updated or refreshed. If that fails, the stored one stays and your next visit
+tries again. An Artist without an English article has no description.
+
+Returning to an Artist restores your position. Saved-only Albums are identified
 only after catalog discovery completes without losing an Album. Search says
 in the same way when some of its results could not be read.
 

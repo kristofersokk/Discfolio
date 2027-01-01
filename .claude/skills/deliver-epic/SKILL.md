@@ -14,7 +14,8 @@ project docs win: [conventions](../../../docs/conventions.md) (above all [planne
 
 1. **Plan.** Follow [`plan-epic`](../plan-epic/SKILL.md). Done when its report
    is written.
-2. **Commit** the new specs, tickets and maps on the current branch, so that
-   integration branches and worktrees contain them.
+2. **Commit** the new specs, tickets and maps, and the change to
+   `docs/ideas.md`, on the current branch, so that integration
+   branches and worktrees contain them.
 3. **Implement.** Follow [`implement-epic`](../implement-epic/SKILL.md) for
    the epics from step 1, through its report.

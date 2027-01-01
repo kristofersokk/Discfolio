@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -73,6 +73,15 @@ try {
             'Standalone output must not include a local collection database.',
         );
     }
+    const license = 'src/app/fonts/OFL.txt';
+    assert.ok(
+        existsSync(join(standalone, license)),
+        'Standalone output must include the license text of the font files.',
+    );
+    assert.deepEqual(
+        readFileSync(join(standalone, license)),
+        readFileSync(license),
+    );
     async function start() {
         child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
             windowsHide: true,
