@@ -6,7 +6,7 @@ Found while building [03](./03-drop-the-disc-count-of-digital-releases.md). Rele
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The metadata dialog names the countries of a Release as its row does, and keeps an unknown code.
 
