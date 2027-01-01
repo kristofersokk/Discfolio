@@ -34,7 +34,8 @@ unless the user says otherwise.
   [queue by themselves](implementer.md#check-levels) across all worktrees.
 - Merge epics into `main` one by one. When `main` has moved since an epic's
   last full check, merge `main` into its integration branch and rerun the
-  full check there before merging the epic.
+  full check there before merging the epic. Commits that change only
+  `docs/ideas.md` do not count as a move.
 
 ## Subagents
 
