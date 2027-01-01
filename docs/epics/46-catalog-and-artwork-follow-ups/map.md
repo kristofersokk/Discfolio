@@ -8,6 +8,7 @@
 - [04](./issues/04-show-and-finish-album-artwork-requests.md): Retry on an Album artwork shows the Skeleton, and an answer that is not used has its body cancelled.
 - [03](./issues/03-take-cancelled-searches-out-of-the-queue.md): A cancelled search is not sent, or not tried again, once its turn comes; one that was already sent finishes and is saved.
 - [01](./issues/01-refuse-a-save-when-the-saved-selections-changed.md): A save from the Library dialog names the Editions, Copies and wishes its draft was made from, and every removal names the Copies that its question listed; the server refuses with 409 when they are not the saved ones
+- [05](./issues/05-say-something-readable-when-a-request-fails.md): A failed request shows only messages written for the collector (`ReadableError`), and otherwise the sentence of the page for that failure
 
 ## Issue order
 
@@ -17,6 +18,6 @@
 | [02: Keep quiet when a stored cover is gone](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md)                   | None       | resolved        |
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | resolved        |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved        |
-| [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | claimed         |
+| [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | resolved        |
 | [06: Build only what the app needs](./issues/06-build-only-what-the-app-needs.md)                                     | None       | ready-for-agent |
 | [07: Pick every changed browser test on Linux](./issues/07-pick-every-changed-browser-test-on-linux.md)               | None       | ready-for-agent |
