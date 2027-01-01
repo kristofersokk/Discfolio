@@ -361,6 +361,59 @@ test(
                 },
             );
 
+            for (const failed of [true, false])
+                await t.test(
+                    `returning from an Album finds the same place ${failed ? 'after a failure' : 'while it is looked for'}`,
+                    async () => {
+                        await page.setViewportSize({ width: 390, height: 500 });
+                        await routeArtist(page, () => ({
+                            descriptionDue: true,
+                        }));
+                        await page.route('**/api/albums/**', (route) =>
+                            route.fulfill({
+                                status: 503,
+                                json: { error: 'Busy.' },
+                            }),
+                        );
+                        const held = heldRequests();
+                        await page.route(
+                            `${artistUrl}/description`,
+                            async (route) => {
+                                await held.hold();
+                                // The page may have been left meanwhile.
+                                await route
+                                    .fulfill({ status: 503, json: {} })
+                                    .catch(() => {});
+                            },
+                        );
+                        await open();
+                        await held.held();
+                        if (failed) {
+                            held.releaseAll();
+                            await skeletons
+                                .first()
+                                .waitFor({ state: 'detached' });
+                        }
+                        await album(3).scrollIntoViewIfNeeded();
+                        const top = async () =>
+                            (await readBoxes(album(3)))[0]!.y;
+                        const before = await top();
+                        await album(3).click();
+                        await page.waitForURL('**/albums/**');
+                        held.releaseAll();
+                        await page.goBack();
+                        await held.held();
+                        const stays = (found: number) =>
+                            Math.abs(found - before) <= 1;
+                        near(await readUntil(top, stays, 2000), before, 'back');
+                        held.releaseAll();
+                        await skeletons.first().waitFor({ state: 'detached' });
+                        await nextFrames(page);
+                        near(await top(), before, 'after the answer');
+                    },
+                );
+            await page.setViewportSize({ width: 1280, height: 900 });
+
             await t.test('a refresh fetches it again', async () => {
                 let known: Answer = { description: short };
                 await routeArtist(page, () => known);

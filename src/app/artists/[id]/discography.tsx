@@ -108,6 +108,11 @@ type Discography = DiscographyContents & {
     description: ArtistDescription | null | undefined;
     /** Whether the server has to look for the description. */
     descriptionDue: boolean;
+    /**
+     * Whether a Skeleton stands for it. Kept with the rest, so that the page has
+     * the height it was left with when it is returned to.
+     */
+    descriptionPending: boolean;
     staleAlbums: AlbumDetail[];
     eligibilityKnown: boolean;
     /** Whether the load asks MusicBrainz also when a discography is stored. */
@@ -147,6 +152,7 @@ function initial(id: string): Discography {
             artist: null,
             description: undefined,
             descriptionDue: false,
+            descriptionPending: false,
             albums: [],
             staleAlbums: [],
             eligibilityKnown: false,
@@ -195,6 +201,7 @@ function startedOver(current: Discography): Discography {
             ).values(),
         ],
         lostAlbums: false,
+        descriptionPending: false,
         started: false,
         load: null,
         offset: 0,
@@ -240,9 +247,6 @@ export function ArtistDiscography({
     const [refreshing, setRefreshing] = useState(false);
     // Counts the updates and refreshes, which look again for a missing image.
     const [imageLook, setImageLook] = useState(0);
-    const [descriptionPending, setDescriptionPending] = useState(
-        () => data.descriptionDue && data.description === undefined,
-    );
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<DiscographySort>('year-desc');
     const [eligibilityPending, setEligibilityPending] = useState(
@@ -460,17 +464,17 @@ export function ArtistDiscography({
                 descriptionDue,
                 ...artist
             } = parsed.data;
+            // What is shown stays when the server does not know it.
+            const known =
+                description === undefined ? current.description : description;
             return {
                 discography,
                 load,
                 opened: {
                     artist,
-                    // What is shown stays when the server does not know it.
-                    description:
-                        description === undefined
-                            ? current.description
-                            : description,
+                    description: known,
                     descriptionDue,
+                    descriptionPending: descriptionDue && known === undefined,
                 },
             };
         }
@@ -528,11 +532,8 @@ export function ArtistDiscography({
         }
 
         /** Shows what changed without the visitor asking for it. */
-        function showChanged(changed: Discography, alsoChange = () => {}) {
-            const moved = inPlace(() => {
-                setData(changed);
-                alsoChange();
-            });
+        function showChanged(changed: Discography) {
+            const moved = inPlace(() => setData(changed));
             // An Album may have been opened just now.
             const scroll = cache.get(id)?.scroll ?? 0;
             current = { ...changed, scroll: scroll && scroll + moved };
@@ -544,15 +545,19 @@ export function ArtistDiscography({
          * and says nothing: it stays due, so the next visit tries again.
          */
         async function lookForDescription() {
-            const pending =
-                current.descriptionDue && current.description === undefined;
-            setDescriptionPending(pending);
             if (!current.descriptionDue) return;
-            const stopWaiting = (changed: Discography) =>
-                showChanged(changed, () => setDescriptionPending(false));
-            const timer = window.setTimeout(() => {
-                if (pending && !controller.signal.aborted) stopWaiting(current);
-            }, DESCRIPTION_SKELETON_FOR);
+            // The page is gone from the window a moment before its requests are
+            // stopped. A change then could not keep the remembered position right.
+            const left = () =>
+                controller.signal.aborted || !sectionRef.current?.isConnected;
+            const removeSkeleton = () => {
+                if (current.descriptionPending && !left())
+                    showChanged({ ...current, descriptionPending: false });
+            };
+            const timer = window.setTimeout(
+                removeSkeleton,
+                DESCRIPTION_SKELETON_FOR,
+            );
             try {
                 const response = await fetch(`/api/artists/${id}/description`, {
                     signal: controller.signal,
@@ -561,10 +566,15 @@ export function ArtistDiscography({
                 const { description } = descriptionAnswerSchema.parse(
                     await response.json(),
                 );
-                if (controller.signal.aborted) return;
-                stopWaiting({ ...current, description, descriptionDue: false });
+                if (left()) return;
+                showChanged({
+                    ...current,
+                    description,
+                    descriptionDue: false,
+                    descriptionPending: false,
+                });
             } catch {
-                if (pending && !controller.signal.aborted) stopWaiting(current);
+                removeSkeleton();
             } finally {
                 window.clearTimeout(timer);
             }
@@ -579,7 +589,12 @@ export function ArtistDiscography({
             try {
                 const { opened, load } = await fetchArtist(true);
                 if (controller.signal.aborted) return;
-                current = { ...current, ...opened, artist: current.artist };
+                current = {
+                    ...current,
+                    ...opened,
+                    artist: current.artist,
+                    descriptionPending: current.descriptionPending,
+                };
                 void lookForDescription();
                 const pages: z.infer<typeof pageSchema>[] = [];
                 for (let offset: number | null = 0; offset !== null;) {
@@ -652,7 +667,6 @@ export function ArtistDiscography({
             })();
             // Otherwise the Artist is asked for first, and says whether to look.
             if (current.started || current.complete) void lookForDescription();
-            else setDescriptionPending(false);
             try {
                 let lostLoad = false;
                 while (!current.complete) {
@@ -829,7 +843,7 @@ export function ArtistDiscography({
                 savedName={savedArtistName}
                 loading={loadingCatalog}
                 description={data.description}
-                descriptionPending={descriptionPending}
+                descriptionPending={data.descriptionPending}
                 imageLook={imageLook}
             >
                 <RefreshMenuItem
