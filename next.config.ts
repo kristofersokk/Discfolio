@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
         '/*': ['./.data/**/*'],
         'next-server': ['./.data/**/*'],
     },
+    // The app serves the font files, whose license text has to come with them.
+    outputFileTracingIncludes: { '/*': ['./src/app/fonts/OFL.txt'] },
     ...(buildName
         ? {
               distDir: `.builds/${buildName}`,

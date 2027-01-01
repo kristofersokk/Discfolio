@@ -16,6 +16,7 @@
 - [10](./issues/10-list-processes-with-curly-quotes-on-windows.md): PowerShell writes the Windows process list as UTF-8, so curly quotes no longer break it; taken over from 41/01
 - [11](./issues/11-change-requests-only-after-the-page-has-loaded.md): `npm run shot` takes `--changes-after <steps>`, so that `--hold`, `--fail` and `--answer` start only after that many steps; `0` is once the page has loaded
 - [12](./issues/12-the-build-needs-google-fonts.md): Inter is served from the files Google served, in `src/app/fonts` with their license, through `next/font/local`; a build needs no internet, and the pages look as before
+- [13](./issues/13-the-docker-image-has-no-font-license.md): The standalone output, and with it the Docker image, has the license text of Inter at `src/app/fonts/OFL.txt`, through `outputFileTracingIncludes`
 
 ## Issue order
 
@@ -33,4 +34,5 @@
 | [10: List processes with curly quotes on Windows](./issues/10-list-processes-with-curly-quotes-on-windows.md)       | None       | resolved     |
 | [11: Change requests only after the page has loaded](./issues/11-change-requests-only-after-the-page-has-loaded.md) | None       | resolved     |
 | [12: The build fails when Google Fonts cannot be reached](./issues/12-the-build-needs-google-fonts.md)              | None       | resolved     |
-| [13: The Docker image has Inter without its license text](./issues/13-the-docker-image-has-no-font-license.md)      | None       | needs-triage |
+| [13: The Docker image has Inter without its license text](./issues/13-the-docker-image-has-no-font-license.md)      | None       | resolved     |
+| [14: The standalone output has the whole project](./issues/14-the-standalone-output-has-the-whole-project.md)       | None       | needs-triage |

@@ -12,6 +12,8 @@ The font of the interface, by The Inter Project Authors, under the
   the ones it serves to a macOS user agent, which `next/font/google` also built
   into the app. The license text is `ofl/inter/OFL.txt` of
   [google/fonts](https://github.com/google/fonts/tree/main/ofl/inter).
+  `outputFileTracingIncludes` in `next.config.ts` copies it into the standalone
+  output, at the same path, and so into the Docker image.
 - **Contents:** upright, weights 100 to 900, no optical size axis. Italic is
   made up by the browser.
 
