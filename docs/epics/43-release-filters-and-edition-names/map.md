@@ -11,11 +11,11 @@
 
 ## Issue order
 
-| Ticket                                                                                                  | Blocked by | Status       |
-| ------------------------------------------------------------------------------------------------------- | ---------- | ------------ |
-| [01: Choose the Release filters](./issues/01-choose-the-release-filters.md)                             | None       | resolved     |
-| [02: Say in Edition names what differs](./issues/02-say-in-edition-names-what-differs.md)               | None       | resolved     |
-| [03: Drop the disc count of digital Releases](./issues/03-drop-the-disc-count-of-digital-releases.md)   | None       | resolved     |
-| [04: Show the pointer cursor on every control](./issues/04-show-the-pointer-cursor-on-every-control.md) | None       | resolved     |
-| [05: Filter Releases by their details](./issues/05-filter-releases-by-their-details.md)                 | 01, 03     | claimed      |
-| [06: Name countries in the Release metadata](./issues/06-name-countries-in-the-release-metadata.md)     | None       | needs-triage |
+| Ticket                                                                                                  | Blocked by | Status          |
+| ------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
+| [01: Choose the Release filters](./issues/01-choose-the-release-filters.md)                             | None       | resolved        |
+| [02: Say in Edition names what differs](./issues/02-say-in-edition-names-what-differs.md)               | None       | resolved        |
+| [03: Drop the disc count of digital Releases](./issues/03-drop-the-disc-count-of-digital-releases.md)   | None       | resolved        |
+| [04: Show the pointer cursor on every control](./issues/04-show-the-pointer-cursor-on-every-control.md) | None       | resolved        |
+| [05: Filter Releases by their details](./issues/05-filter-releases-by-their-details.md)                 | 01, 03     | claimed         |
+| [06: Name countries in the Release metadata](./issues/06-name-countries-in-the-release-metadata.md)     | None       | ready-for-agent |
