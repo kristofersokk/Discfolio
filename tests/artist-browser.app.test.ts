@@ -445,20 +445,46 @@ test(
                         )
                     ).json();
                     const selections = `${base}/api/albums/${albumId(number)}/selections`;
-                    const { editions } = (await (
+                    const { editions, entries } = (await (
                         await page.request.get(selections)
-                    ).json()) as { editions: { id: string; kind: string }[] };
-                    const response = await page.request.put(selections, {
-                        data: {
-                            list,
-                            draftEditions: editions.map(({ id, kind }) => ({
-                                id,
-                                kind,
-                            })),
-                            album,
-                            selections: [{ editionId: null, formats }],
-                        },
-                    });
+                    ).json()) as {
+                        editions: { id: string; kind: string }[];
+                        entries: { id: string }[];
+                    };
+                    const unknown = editions.find(
+                        ({ kind }) => kind === 'unknown',
+                    );
+                    const response =
+                        list === 'library'
+                            ? await page.request.put(selections, {
+                                  data: {
+                                      list,
+                                      madeFrom: {
+                                          editions: editions.map(
+                                              ({ id, kind }) => ({ id, kind }),
+                                          ),
+                                          entryIds: entries.map(({ id }) => id),
+                                      },
+                                      album,
+                                      selections: [
+                                          { editionId: null, formats },
+                                      ],
+                                  },
+                              })
+                            : await page.request.put(
+                                  `${base}/api/albums/${albumId(number)}/wish`,
+                                  {
+                                      data: {
+                                          target: {
+                                              type: 'edition',
+                                              editionId: unknown?.id ?? null,
+                                              kind: 'unknown',
+                                          },
+                                          formats,
+                                          album,
+                                      },
+                                  },
+                              );
                     assert.equal(response.status(), 200, await response.text());
                 };
                 await save(5, 'library', ['cd']);
@@ -1612,8 +1638,8 @@ test(
                 }
                 const loading = await browser.newPage();
                 try {
-                    // The discography shows skeleton cards and saved-status
-                    // skeletons while held responses load, announcing its
+                    // The discography shows skeleton cards while held
+                    // responses load, announcing its
                     // progress without showing loading text.
                     const loadingArtistId = albumId(95);
                     const pages = heldRequests();
@@ -1744,12 +1770,13 @@ test(
                         true,
                     );
                     await skeletonCards.first().waitFor();
-                    // Its saved status is still being checked. The cover
-                    // loads on its own timing, so its Skeleton is left out.
+                    // Nothing stands in for its saved status, which is still
+                    // being checked. The cover loads on its own timing, so its
+                    // Skeleton is left out.
                     const statusSkeletons = card(96).locator(
                         ':not([data-slot="album-artwork"]) > [data-slot="skeleton"]',
                     );
-                    assert.equal(await statusSkeletons.count(), 1);
+                    assert.equal(await statusSkeletons.count(), 0);
                     releaseSaved();
                     await loading
                         .getByText('Checking saved album status...')

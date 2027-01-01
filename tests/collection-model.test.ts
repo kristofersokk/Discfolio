@@ -290,7 +290,7 @@ test('the append-only model separates Editions, catalog Releases, Copies and wis
                 'insert into wishlist_selections (id, album_id, edition_id, release_id, formats) values (?, ?, ?, ?, ?)',
                 ['wish-no-edition', 'album-id', null, 'release-id', '[]'],
             ),
-            /not null constraint failed/iu,
+            /CHECK constraint failed: wishlist_selections_release_with_edition_check/u,
         );
 
         const release = await connection.execute(

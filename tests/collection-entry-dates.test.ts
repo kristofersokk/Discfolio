@@ -7,7 +7,8 @@ import { GET as getLibrary } from '@/app/api/library/route';
 import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as getWishlist } from '@/app/api/wishlist/route';
 import { createDatabaseConfig } from '@/db/config';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
+import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 const legacyId = '00000000-0000-4000-8000-000000000001';
 const albumId = '00000000-0000-4000-8000-000000000002';
@@ -16,7 +17,7 @@ const legacyDate = '2000-01-01T00:00:00.000Z';
 
 async function save(
     id: string,
-    list: 'library' | 'wishlist',
+    list: 'library',
     selections: Array<{ editionId: null; formats: string[] }>,
 ) {
     return saveSelections(
@@ -25,9 +26,9 @@ async function save(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(id),
+                madeFrom: await madeFrom(id),
                 selections,
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(id),
             }),
         }),
         context(id),
@@ -143,9 +144,7 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
             ) > Date.parse(legacyDate),
         );
 
-        const wishAdded = await save(albumId, 'wishlist', [
-            { editionId: null, formats: [] },
-        ]);
+        const wishAdded = await wishForEdition(albumId, null, []);
         assert.equal(wishAdded.status, 200);
         await orm.em
             .getConnection()
@@ -153,29 +152,15 @@ test('new entries receive dates, edits preserve dates, removals reset dates, and
                 'update wishlist_selections set date_added = ? where album_id = ?',
                 [legacyDate, albumId],
             );
-        assert.equal(
-            (
-                await save(albumId, 'wishlist', [
-                    { editionId: null, formats: [] },
-                ])
-            ).status,
-            200,
-        );
+        assert.equal((await wishForEdition(albumId, null, [])).status, 200);
         assert.equal(
             (await (await getWishlist()).json()).find(
                 (entry: { id: string }) => entry.id === albumId,
             ).dateAdded,
             legacyDate,
         );
-        assert.equal((await save(albumId, 'wishlist', [])).status, 200);
-        assert.equal(
-            (
-                await save(albumId, 'wishlist', [
-                    { editionId: null, formats: [] },
-                ])
-            ).status,
-            200,
-        );
+        assert.equal((await unwishEdition(albumId, null)).status, 200);
+        assert.equal((await wishForEdition(albumId, null, [])).status, 200);
         assert.ok(
             Date.parse(
                 (await (await getWishlist()).json()).find(

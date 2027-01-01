@@ -40,6 +40,7 @@ const variants = [
     'link',
 ];
 
+import { readBoxes } from './support/read-boxes.ts';
 import { readUntil } from './support/read-until.ts';
 
 function readLook(button: Locator) {
@@ -316,6 +317,44 @@ test(
                 .getByText('A long text, such as the whole title')
                 .waitFor();
 
+            // On a phone, a list too long for the dialog scrolls, also by
+            // keyboard, and leaves the title and the buttons in view.
+            await page.setViewportSize({ width: 390, height: 700 });
+            const confirmations = page.getByRole('region', {
+                name: 'Confirmation dialog',
+            });
+            const asked = page.getByRole('alertdialog');
+            for (const [name, scrolls] of [
+                ['Remove Copies', false],
+                ['Remove many Copies', true],
+                ['Discard edits', false],
+            ] as const) {
+                await confirmations
+                    .getByRole('button', { name, exact: true })
+                    .click();
+                const list = asked.getByRole('list');
+                assert.equal(
+                    await list.evaluate(
+                        (element) =>
+                            element.scrollHeight > element.clientHeight &&
+                            element.tabIndex === 0,
+                    ),
+                    scrolls,
+                    name,
+                );
+                const [title, cancel, confirm] = await readBoxes(
+                    asked.getByRole('heading'),
+                    asked.getByRole('button').first(),
+                    asked.getByRole('button').last(),
+                );
+                assert.ok(title!.y >= 0, `${name}: title`);
+                assert.ok(confirm!.y + confirm!.height <= 700, name);
+                assert.equal(cancel!.width, confirm!.width, name);
+                await asked.getByRole('button').first().click();
+                await asked.waitFor({ state: 'detached' });
+            }
+            await page.setViewportSize({ width: 1280, height: 720 });
+
             const credits = page.getByRole('region', {
                 name: 'Artist credits',
             });
@@ -324,6 +363,47 @@ test(
                     .getByRole('region', { name })
                     .getByRole('link', { name: 'Linked Artist' })
                     .waitFor();
+
+            // The saved badges for each place an Album can be saved in.
+            const savedStates = page
+                .getByRole('region', { name: 'Saved badges' })
+                .locator('[data-state]');
+            assert.deepEqual(
+                await savedStates.evaluateAll((elements) =>
+                    elements.map((element) =>
+                        [...element.querySelectorAll('.browse-badge')].map(
+                            (badge) => badge.textContent,
+                        ),
+                    ),
+                ),
+                [
+                    ['In Library'],
+                    ['On Wishlist'],
+                    ['In Library', 'On Wishlist'],
+                    [],
+                    ['In Library', 'On Wishlist', 'Saved-only'],
+                ],
+            );
+            // Only the saved state is filled.
+            assert.deepEqual(
+                await savedStates
+                    .last()
+                    .locator('.browse-badge')
+                    .evaluateAll((elements) =>
+                        elements.map((element) => {
+                            const style = getComputedStyle(element);
+                            return [
+                                style.backgroundColor === 'rgba(0, 0, 0, 0)',
+                                style.borderTopColor === 'rgba(0, 0, 0, 0)',
+                            ];
+                        }),
+                    ),
+                [
+                    [false, true],
+                    [false, true],
+                    [true, false],
+                ],
+            );
 
             // The Collection action molecule in every state, labelled and
             // icon-only.

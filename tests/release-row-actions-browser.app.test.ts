@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
+import { confirmQuestion } from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 import { nextFrames } from './support/next-frames.ts';
@@ -26,7 +27,8 @@ function releaseRow(page: Page, date: string) {
 
 /**
  * The row's button for a list, named for what it does: an off button adds
- * the Release, an on button opens the collection dialog.
+ * the Release, an on heart removes its wish, and an on Library button opens
+ * the Library dialog.
  */
 function listButton(
     page: Page,
@@ -36,7 +38,9 @@ function listButton(
 ) {
     return releaseRow(page, date).getByRole('button', {
         name: on
-            ? `${list === 'Library' ? 'In' : 'On'} ${list}: edit collection…`
+            ? list === 'Library'
+                ? 'In Library: edit collection…'
+                : 'On Wishlist: remove wish'
             : `Add to ${list}`,
         exact: true,
     });
@@ -73,30 +77,11 @@ async function waitForFocus(page: Page, locator: Locator) {
 
 /** Wishes for the US CD through the API, before the page loads. */
 async function wishForWanted(base: string) {
-    const albumReleases = (await (
-        await fetch(`${base}/api/albums/${noJacketRequired}/releases`)
-    ).json()) as { releases: { id: string; editionId: string }[] };
-    const wanted = albumReleases.releases.find(
-        (release) => release.id === wantedId,
-    );
-    assert.ok(wanted);
-    const selections = `${base}/api/albums/${noJacketRequired}/selections`;
-    const { editions } = (await (await fetch(selections)).json()) as {
-        editions: { id: string; kind: string }[];
-    };
-    const wished = await fetch(selections, {
+    const wished = await fetch(`${base}/api/albums/${noJacketRequired}/wish`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            list: 'wishlist',
-            draftEditions: editions,
-            selections: [
-                {
-                    editionId: wanted.editionId,
-                    formats: null,
-                    releaseIds: [wanted.id],
-                },
-            ],
+            target: { type: 'release', releaseId: wantedId },
         }),
     });
     assert.equal(wished.status, 200, await wished.text());
@@ -115,7 +100,7 @@ test(
             await page.goto(`${base}/albums/${noJacketRequired}`);
 
             // Desktop: every row has both buttons, on for its lists. No
-            // button is a toggle: an on button opens the collection dialog.
+            // button is a toggle: the names say what a press does.
             await expectPressed(page, ownedDate, 'Library', true);
             await expectPressed(page, ownedDate, 'Wishlist', false);
             await expectPressed(page, wantedDate, 'Library', false);
@@ -176,7 +161,7 @@ test(
             assert.equal(await add.isDisabled(), false);
             await page.unroute('**/selections');
 
-            // An on button opens the collection dialog at that Release,
+            // An on Library button opens the Library dialog at that Release,
             // where removing it is a deliberate step.
             const owned = listButton(page, ownedDate, 'Library', true);
             await owned.click();
@@ -290,8 +275,8 @@ test(
             await focused(menu);
             await page.setViewportSize({ width: 390, height: 844 });
 
-            // An on button opens the collection dialog, which gives it the
-            // focus back.
+            // An on Library button opens the Library dialog, which gives it
+            // the focus back.
             const owned = listButton(page, ownedDate, 'Library', true);
             const dialog = page.getByRole('dialog', {
                 name: 'Library Editions',
@@ -318,9 +303,7 @@ test(
             // failure is shown in the row.
             const requests = heldRequests();
             let fail = true;
-            await page.route('**/selections', async (route) => {
-                if (route.request().method() !== 'PATCH')
-                    return route.continue();
+            await page.route('**/wish', async (route) => {
                 await requests.hold();
                 return fail
                     ? route.fulfill({
@@ -330,10 +313,11 @@ test(
                     : route.continue();
             });
             const alert = releaseRow(page, otherDate).getByRole('alert');
-            const pressWish = async () => {
-                await wish.click();
+            const pressWish = async (on: boolean) => {
+                const heart = listButton(page, otherDate, 'Wishlist', on);
+                await heart.click();
                 await requests.held();
-                await wish.locator('[data-slot="spinner"]').waitFor();
+                await heart.locator('[data-slot="spinner"]').waitFor();
                 assert.equal(
                     await page
                         .locator('.release-row [data-slot="spinner"]')
@@ -344,12 +328,24 @@ test(
                 );
                 requests.releaseNext();
             };
-            await pressWish();
+            await pressWish(false);
             await alert.filter({ hasText: 'The wish is stuck.' }).waitFor();
             fail = false;
-            await pressWish();
+            await pressWish(false);
             await expectPressed(page, otherDate, 'Wishlist', true);
             assert.equal(await alert.count(), 0);
+
+            // A second press removes the wish, without a dialog.
+            fail = true;
+            await pressWish(true);
+            await alert.filter({ hasText: 'The wish is stuck.' }).waitFor();
+            await expectPressed(page, otherDate, 'Wishlist', true);
+            fail = false;
+            await pressWish(true);
+            await expectPressed(page, otherDate, 'Wishlist', false);
+            assert.equal(await alert.count(), 0);
+            assert.equal(await page.getByRole('dialog').count(), 0);
+            assert.equal(await page.getByRole('alertdialog').count(), 0);
         }),
 );
 
@@ -358,7 +354,7 @@ for (const [layout, width] of [
     ['narrow', 390],
 ] as const)
     test(
-        `adding a Release from its ${layout} row keeps the focus on the button`,
+        `adding a Release from its ${layout} row, and removing its wish, keeps the focus on the button`,
         { timeout: 180_000 },
         () =>
             withDemoApp('release-row-actions-browser', async (base, page) => {
@@ -366,8 +362,8 @@ for (const [layout, width] of [
                 await page.goto(`${base}/albums/${noJacketRequired}`);
                 const requests = heldRequests();
                 let fail = true;
-                await page.route('**/selections', async (route) => {
-                    if (route.request().method() !== 'PATCH')
+                await page.route(/\/(selections|wish)$/u, async (route) => {
+                    if (route.request().method() === 'GET')
                         return route.continue();
                     await requests.hold();
                     return fail
@@ -419,10 +415,12 @@ for (const [layout, width] of [
                 await press(wish);
                 requests.releaseNext();
                 await expectPressed(page, otherDate, 'Wishlist', true);
-                await waitForFocus(
-                    page,
-                    listButton(page, otherDate, 'Wishlist', true),
-                );
+                const wished = listButton(page, otherDate, 'Wishlist', true);
+                await waitForFocus(page, wished);
+                await press(wished);
+                requests.releaseNext();
+                await expectPressed(page, otherDate, 'Wishlist', false);
+                await waitForFocus(page, wish);
                 await press(library);
                 requests.releaseNext();
                 await expectPressed(page, otherDate, 'Library', true);
@@ -452,13 +450,13 @@ test(
                       })
                     : route.continue();
             });
-            page.on('dialog', (confirmation) => void confirmation.accept());
             const remove = page.getByRole('button', {
                 name: 'In Library: remove Album',
             });
             const press = async () => {
                 await remove.focus();
                 await page.keyboard.press('Enter');
+                await confirmQuestion(page);
                 await requests.held();
                 await remove.locator('[data-slot="spinner"]').waitFor();
                 await nextFrames(page);
@@ -529,7 +527,7 @@ test(
                 wishedAlbums - 1,
             );
 
-            // From the collection dialog: choosing a wished Release and
+            // From the Library dialog: choosing a wished Release and
             // saving leaves it in the Library only.
             await listButton(page, digitalDate, 'Wishlist', false).click();
             await expectPressed(page, digitalDate, 'Wishlist', true);
@@ -560,6 +558,65 @@ test(
                 saved.wishlistReleaseIds.length,
                 0,
                 JSON.stringify(saved.wishlistReleaseIds),
+            );
+        }),
+);
+
+test(
+    "a Release's heart removes the Album's last entry at once",
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('release-row-actions-browser', async (base, page) => {
+            const url = `${base}/api/albums/${noJacketRequired}/selections`;
+            const { editions } = (await (await fetch(url)).json()) as {
+                editions: { copies: { id: string }[] }[];
+            };
+            const response = await fetch(url, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    list: 'library',
+                    confirmedCopyIds: editions.flatMap(({ copies }) =>
+                        copies.map(({ id }) => id),
+                    ),
+                }),
+            });
+            assert.equal(response.status, 200, await response.text());
+            await wishForWanted(base);
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            const albumHeart = page.getByRole('button', {
+                name: 'Add Album to Wishlist',
+                exact: true,
+            });
+            await albumHeart.waitFor();
+            await page
+                .locator('[data-slot="wish-count"]')
+                .first()
+                .getByText('1', { exact: true })
+                .waitFor();
+            await listButton(page, wantedDate, 'Wishlist', true).click();
+            await expectPressed(page, wantedDate, 'Wishlist', false);
+            assert.equal(await page.getByRole('dialog').count(), 0);
+            assert.equal(await page.getByRole('alertdialog').count(), 0);
+            await page
+                .getByRole('status')
+                .getByText('No Jacket Required removed from Wishlist.')
+                .waitFor();
+            await waitForFocus(
+                page,
+                listButton(page, wantedDate, 'Wishlist', false),
+            );
+            assert.equal(
+                await page.locator('[data-slot="wish-count"]').count(),
+                0,
+            );
+            const saved = await (
+                await fetch(`${base}/api/albums/${noJacketRequired}/selections`)
+            ).json();
+            assert.deepEqual(
+                [saved.hasLibrary, saved.hasWishlist],
+                [false, false],
             );
         }),
 );

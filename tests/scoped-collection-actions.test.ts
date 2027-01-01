@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import * as route from '@/app/api/albums/[id]/selections/route';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
+import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 test('removing an Edition from Library preserves other Editions and the Wishlist', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'scoped-'));
@@ -38,31 +39,37 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             "insert into catalog_releases (id, album_id, edition_id, title, formats) values ('00000000-0000-4000-8000-0000000000a1', ?, ?, 'Standard Release', '[]'), ('00000000-0000-4000-8000-0000000000a2', ?, ?, 'Unknown Release', '[]')",
             [id, standard, id, unknown],
         );
-        for (const list of ['library', 'wishlist']) {
+        assert.equal(
+            (
+                await route.PUT(
+                    request('PUT', {
+                        list: 'library',
+                        madeFrom: await madeFrom(id),
+                        selections: [
+                            { editionId: standard, formats: ['cd'] },
+                            { editionId: unknown, formats: ['vinyl'] },
+                        ],
+                    }),
+                    context,
+                )
+            ).status,
+            200,
+        );
+        for (const [editionId, format] of [
+            [standard, 'cd'],
+            [unknown, 'vinyl'],
+        ] as const)
             assert.equal(
-                (
-                    await route.PUT(
-                        request('PUT', {
-                            list,
-                            draftEditions: await draftEditions(id),
-                            selections: [
-                                { editionId: standard, formats: ['cd'] },
-                                { editionId: unknown, formats: ['vinyl'] },
-                            ],
-                        }),
-                        context,
-                    )
-                ).status,
+                (await wishForEdition(id, editionId, [format])).status,
                 200,
             );
-        }
         assert.equal(
             (
                 await route.DELETE(
                     request('DELETE', {
                         list: 'library',
                         editon: standard,
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )
@@ -85,7 +92,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             request('DELETE', {
                 list: 'library',
                 editionId: standard,
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(id, standard),
             }),
             context,
         );
@@ -150,7 +157,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                     request('DELETE', {
                         list: 'library',
                         editionId: standard,
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id, standard),
                     }),
                     context,
                 )
@@ -161,27 +168,21 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             await route.GET(new Request('http://localhost'), context)
         ).json();
         assert.deepEqual(afterExactRemoval.libraryReleaseIds, [unknownRelease]);
-        assert.equal(
-            (
-                await route.DELETE(
-                    request('DELETE', { list: 'wishlist' }),
-                    context,
-                )
-            ).status,
-            409,
-        );
+        // Wishes are removed one at a time, by their hearts.
         assert.equal(
             (
                 await route.DELETE(
                     request('DELETE', {
                         list: 'wishlist',
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )
             ).status,
-            200,
+            400,
         );
+        for (const editionId of [standard, unknown])
+            assert.equal((await unwishEdition(id, editionId)).status, 200);
         assert.equal(
             (
                 await route.DELETE(
@@ -205,7 +206,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.DELETE(
                     request('DELETE', {
                         list: 'library',
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )

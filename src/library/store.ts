@@ -7,19 +7,27 @@ export class LibraryError extends Error {
     }
 }
 
-/** Marks the 409 of `EditionsChangedError` in a response, apart from others. */
-export const editionsChangedCode = 'editions-changed';
+/**
+ * Why a change made from an outdated page was refused, without what to do
+ * next. The key is the `code` of the 409, which tells it apart from others.
+ */
+export const outdatedMessages = {
+    'editions-changed':
+        'The Editions of this Album have changed, so nothing was saved.',
+    'selections-changed':
+        'The Copies or wishes of this Album have changed, so nothing was saved.',
+};
+export type OutdatedCode = keyof typeof outdatedMessages;
 
-/** Why the save was refused, without what to do next. */
-export const editionsChangedMessage =
-    'The Editions of this Album have changed, so nothing was saved.';
+/** A change made from Editions, Copies or wishes that are not the saved ones. */
+export class OutdatedError extends LibraryError {
+    readonly code: OutdatedCode;
 
-/** A save made from Editions that are no longer the Album's shown ones. */
-export class EditionsChangedError extends LibraryError {
-    constructor() {
+    constructor(code: OutdatedCode) {
         super(
-            `${editionsChangedMessage} Check the current ones and choose again.`,
+            `${outdatedMessages[code]} Check the current ones and choose again.`,
             409,
         );
+        this.code = code;
     }
 }

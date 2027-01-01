@@ -90,7 +90,7 @@ workflows remain. Accounts and shared libraries are out of scope.
   from the library without changing its wishlist entry.
 - A wishlist entry can specify multiple desired formats or accept any format.
   Its selections record interest without defining whether one or all formats
-  are required. Re-adding an existing wish opens its selections for editing.
+  are required. The heart of an existing wish opens its formats for editing.
 - An edition can be in both lists, and a desired format can already be owned.
   Ownership does not automatically remove or change a wish; when marking a
   wishlisted edition as owned, offer to remove it from the wishlist.
@@ -110,10 +110,8 @@ workflows remain. Accounts and shared libraries are out of scope.
   unknown legacy values are not overwritten by refreshes.
 - Cache artwork for albums stored locally and for Release covers shown on an
   Album page, not for unsaved search results.
-  Retain unlisted edition metadata while another edition of the album remains
-  saved. Warn before removing the final library or wishlist entry: doing so
-  removes the album's local metadata and edition corrections; cached artwork
-  remains.
+  Removing entries, also an album's last one, keeps its local metadata, edition
+  corrections and cached artwork, so they are there if it is added again.
 
 ### Deferred
 

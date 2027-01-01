@@ -91,8 +91,12 @@ matches, renames or removes it; the collector deletes it once no Release, Copy
 or wish uses it. Deleting the correction restores the derived result. Removing an Album's
 final selection does not delete catalog metadata or cached artwork.
 
-Owned Copies and Wishlist selections always refer to an Edition and may also
-name a specific catalog Release; one that names a Release follows it to its
+Owned Copies always refer to an Edition, and so do Wishlist selections, except an
+Album wish: it has no `edition_id`, an Album has at most one, and derivation and
+the removal of other entries leave it alone. The database refuses a second one
+for the Album and a selection that names a Release without an Edition. Copies and
+Wishlist selections with an Edition may also name a specific catalog Release; one
+that names a Release follows it to its
 derived Edition, and keeps its Edition when the Album no longer has the
 Release. One for a whole Standard or Unknown edition follows that kind when
 another Edition takes it; two wishes that meet there become one. Catalog Release Formats remain independent of owned Copies.

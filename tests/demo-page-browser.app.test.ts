@@ -121,15 +121,16 @@ test(
                 .evaluateAll((links) =>
                     links.map((link) => link.getAttribute('href')),
                 );
-            assert.equal(hrefs.length, 19);
+            assert.equal(hrefs.length, 22);
             assert.ok(hrefs.includes('/'));
             assert.ok(hrefs.includes('/wishlist'));
             assert.ok(hrefs.includes('/gallery'));
             assert.ok(hrefs.includes('/search?q=RAYE'));
             assert.ok(hrefs.includes('/search?q=Tom%20Misch'));
+            assert.ok(hrefs.includes('/search?q=F+Gregory+Holland'));
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/albums/')).length,
-                9,
+                11,
             );
             assert.equal(
                 hrefs.filter((h) => h?.startsWith('/artists/')).length,

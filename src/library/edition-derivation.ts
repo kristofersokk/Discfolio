@@ -420,7 +420,7 @@ function matchStoredEditions(
     stored: Edition[],
     releases: Release[],
     moved: ReadonlySet<string>,
-    held: ReadonlySet<string>,
+    held: ReadonlySet<string | undefined>,
 ): Map<Group, Edition> {
     const pairs = groups.flatMap((group) =>
         stored.flatMap((edition) => {
@@ -496,10 +496,10 @@ function matchStoredEditions(
  * each, or for any Format if one of them is, and has the latest date.
  */
 function joinWishes(em: EntityManager, wishes: Wish[]): void {
-    const wholeEdition = wishes.filter((wish) => !wish.release);
+    const wholeEdition = wishes.filter((wish) => wish.edition && !wish.release);
     for (const [kept, ...others] of Map.groupBy(
         wholeEdition,
-        (wish) => wish.edition.id,
+        (wish) => wish.edition?.id,
     ).values()) {
         if (!kept) continue;
         for (const other of others) {
@@ -621,7 +621,8 @@ async function removeUnusedEditions(
  * Copies and wishes naming a Release follow it to its Edition, and stay where
  * they are when the Album no longer has the Release. A whole-Edition Copy or
  * wish of the Standard or Unknown edition follows that kind to the Edition
- * whose group has it now.
+ * whose group has it now. An Album wish names no Edition, so it stays as it is
+ * and keeps no Edition in use.
  *
  * A derived Edition left without Releases is kept while a Copy or wish
  * references it, it has a rename, or a move into it waits for a Release that
@@ -651,7 +652,10 @@ export async function deriveEditions(
         ),
     );
     const copies = await em.find(CopyEntity, { album });
-    const wishes = await em.find(WishlistSelectionEntity, { album });
+    const wishes = await em.find(WishlistSelectionEntity, {
+        album,
+        edition: { $ne: null },
+    });
     const entries = [...copies, ...wishes];
     const groups = groupReleases(releases, trackCountOf);
     // Collector-made Editions are corrections: no group takes their
@@ -666,7 +670,7 @@ export async function deriveEditions(
             [
                 ...moves.values(),
                 ...entries.filter((entry) => entry.release),
-            ].map(({ edition }) => edition.id),
+            ].map(({ edition }) => edition?.id),
         ),
     );
     // What a whole-Edition Copy or wish means is the kind its Edition had.
@@ -728,7 +732,7 @@ export async function deriveEditions(
             .map(([edition, { kind }]) => [kind, edition]),
     );
     for (const entry of entries) {
-        const kind = previousKinds.get(entry.edition.id);
+        const kind = entry.edition && previousKinds.get(entry.edition.id);
         const edition = entry.release
             ? releaseEditions.get(entry.release.id)
             : kind && kindHolders.get(kind);
@@ -737,7 +741,7 @@ export async function deriveEditions(
     joinWishes(em, wishes);
     const used = new Set([
         ...releases.map((release) => release.edition?.id),
-        ...entries.map((entry) => entry.edition.id),
+        ...entries.map((entry) => entry.edition?.id),
     ]);
     // A hidden Edition's rename does not count until the Edition is used again.
     tellApart(

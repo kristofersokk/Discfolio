@@ -10,7 +10,8 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
+import { wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000011';
@@ -26,6 +27,13 @@ async function saveSelection(
     list: 'library' | 'wishlist',
     formats: string[] | null,
 ) {
+    const album = {
+        id: albumId,
+        title: 'Kid A',
+        artist: 'Radiohead',
+        year: null,
+        credits: [],
+    };
     const { PUT } = await import('@/app/api/albums/[id]/selections/route');
     const { GET } = await import('@/app/api/albums/[id]/editions/route');
     // Saves to the Album's first derived Edition, or to its Unknown edition
@@ -37,22 +45,18 @@ async function saveSelection(
     const editionId: string | null = editions.ok
         ? ((await editions.json()).editions[0]?.id ?? null)
         : null;
+    if (list === 'wishlist' && formats)
+        return wishForEdition(albumId, editionId, formats, { album });
     return PUT(
         new Request(`http://localhost/api/albums/${albumId}/selections`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(albumId),
-                album: {
-                    id: albumId,
-                    title: 'Kid A',
-                    artist: 'Radiohead',
-                    year: null,
-                    credits: [],
-                },
+                madeFrom: await madeFrom(albumId),
+                album,
                 selections: formats ? [{ editionId, formats }] : [],
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(albumId),
             }),
         }),
         { params: Promise.resolve({ id: albumId }) },

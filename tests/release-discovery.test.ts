@@ -16,13 +16,14 @@ const { createDatabaseConfig } = await import('@/db/config');
 const { catalogReleaseSchema } = await import('@/library/schemas');
 const { listSelectedAlbums, saveEditionSelections } =
     await import('@/library/selections');
-const { draftEditions } = await import('./support/draft-editions.ts');
+const { madeFrom } = await import('./support/made-from.ts');
 
 /** Saves a CD Copy of the Album's Unknown edition in the Library. */
 async function saveToLibrary(id: string) {
     return saveEditionSelections(id, {
         list: 'library',
-        draftEditions: await draftEditions(id),
+        madeFrom: await madeFrom(id),
+        confirmedCopyIds: [],
         removeReleaseIds: [],
         album: {
             id,
@@ -363,8 +364,8 @@ test('discovering Releases for an unsaved Album caches results without collectio
             await cleanup.em
                 .getConnection()
                 .execute('delete from wishlist_selections');
-            // An Album removed with its local metadata and saved again is
-            // not fresh.
+            // An Album that is not stored any more is not fresh when it is
+            // saved again.
             await cleanup.em
                 .getConnection()
                 .execute('delete from saved_albums where id = ?', [id]);
