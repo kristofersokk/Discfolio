@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { albumSearchSchema, artistSearchSchema } from './schemas.ts';
+import { CatalogError } from './catalog-error.ts';
 import {
-    CatalogError,
     searchAlbums,
     searchArtists,
     type AlbumSearchPage,

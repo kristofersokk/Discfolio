@@ -1,4 +1,4 @@
-import { CatalogError } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
 import { searchArtistPage } from '@/catalog/search-cache';
 
 export const runtime = 'nodejs';

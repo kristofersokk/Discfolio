@@ -23,7 +23,6 @@ import {
     droppedFields,
     lostItems,
     lostParts,
-    parseMusicBrainzResponse,
     receivedCount,
 } from './musicbrainz-response.ts';
 import {
@@ -41,11 +40,16 @@ import {
 } from '@/library/metadata';
 import { isDigitalFormat, type ReleaseDisc } from '@/library/release-details';
 import type { artistCreditSchema, OwnedFormat } from '@/library/schemas';
+import { CatalogError } from './catalog-error.ts';
+import {
+    PAGE_SIZE,
+    REFRESH_REQUEST_BUDGET,
+    type MusicBrainzRequest,
+    requestValidated,
+    count,
+    terms,
+} from './musicbrainz-request.ts';
 
-const MUSICBRAINZ_URL = 'https://musicbrainz.org/ws/2/';
-const USER_AGENT =
-    'Discfolio/0.1.0 ( https://github.com/kristofersokk/Discfolio )';
-const PAGE_SIZE = 25;
 const ARTIST_RELEASE_PAGE_SIZE = 100;
 // MusicBrainz itself ends a page that includes recordings near 500 tracks, so
 // a popular Album gets 20 to 50 Releases per page and a smaller limit would only
@@ -53,15 +57,6 @@ const ARTIST_RELEASE_PAGE_SIZE = 100;
 const RELEASE_BROWSE_PAGE_SIZE = 100;
 const ARTIST_RELEASE_EVIDENCE_TTL = 5 * 60_000;
 const MAX_CACHED_ARTIST_RELEASE_EVIDENCE = 50;
-const REQUEST_INTERVAL = 1000;
-// The waits after busy answers, so a request is tried once more than these.
-const RETRY_DELAYS = [1_000, 1_500, 2_250, 3_400];
-const MAX_RETRY_DELAY = 30_000;
-// Covers all five tries: a second for the request's turn, 8.15 seconds of
-// RETRY_DELAYS and five answers. The largest Release browse pages took about
-// 0.6 seconds, so the whole takes about 12.3 seconds. A longer Retry-After can
-// end the request before its last try.
-const REFRESH_REQUEST_BUDGET = 14_000;
 
 export type Album = {
     id: string;
@@ -165,23 +160,6 @@ export type CatalogReleasePage = {
     incomplete: boolean;
 };
 
-export class CatalogError extends Error {
-    readonly status: number;
-    /** The status MusicBrainz answered with, when that was the error. */
-    readonly sourceStatus: number | undefined;
-
-    constructor(message: string, status: number, sourceStatus?: number) {
-        super(message);
-        this.status = status;
-        this.sourceStatus = sourceStatus;
-    }
-}
-
-type RequestQueue = {
-    tail: Promise<void>;
-    nextRequestAt: number;
-};
-
 type ArtistReleaseEvidence = {
     nextOffset: number;
     total: number | null;
@@ -193,192 +171,20 @@ type ArtistReleaseEvidence = {
 
 declare global {
     // Shared by route modules within the server process.
-    var discfolioMusicBrainzQueue: RequestQueue | undefined;
     var discfolioArtistReleaseEvidence:
         | Map<string, ArtistReleaseEvidence>
         | undefined;
 }
 
-const queue = (globalThis.discfolioMusicBrainzQueue ??= {
-    tail: Promise.resolve(),
-    nextRequestAt: 0,
-});
 const artistReleaseEvidence = (globalThis.discfolioArtistReleaseEvidence ??=
     new Map());
-
-function sleep(milliseconds: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-function retryDelay(response: Response, attempt: number): number {
-    const header = response.headers.get('retry-after');
-    let delay = RETRY_DELAYS[attempt] ?? REQUEST_INTERVAL;
-    if (header) {
-        const seconds = Number(header);
-        const date = Date.parse(header);
-        if (Number.isFinite(seconds)) {
-            delay = Math.max(delay, seconds * 1000);
-        } else if (Number.isFinite(date)) {
-            delay = Math.max(delay, date - Date.now());
-        }
-    }
-    return delay;
-}
-
-/**
- * Once the signal aborts, the request is not sent, or not tried again after a
- * busy answer. An answer that still comes is returned.
- */
-async function request(
-    path: string,
-    parameters: URLSearchParams,
-    budget?: number,
-    signal?: AbortSignal,
-): Promise<unknown> {
-    const deadline = budget === undefined ? Infinity : Date.now() + budget;
-    const timeoutError = () =>
-        new CatalogError('MusicBrainz request timed out. Please retry.', 503);
-    const run = async (): Promise<unknown> => {
-        const base = process.env.DISCFOLIO_MUSICBRAINZ_URL ?? MUSICBRAINZ_URL;
-        const url = new URL(path, base.endsWith('/') ? base : `${base}/`);
-        url.search = parameters.toString();
-
-        for (let attempt = 0; ; attempt += 1) {
-            const wait = Math.max(0, queue.nextRequestAt - Date.now());
-            if (Date.now() + wait >= deadline) throw timeoutError();
-            if (wait > MAX_RETRY_DELAY) {
-                throw new CatalogError(
-                    'MusicBrainz is busy or rate-limiting requests. Please retry later.',
-                    503,
-                );
-            }
-            await sleep(wait);
-            if (Date.now() >= deadline) throw timeoutError();
-            if (signal?.aborted)
-                throw new CatalogError('The request was cancelled.', 499);
-            queue.nextRequestAt = Date.now() + REQUEST_INTERVAL;
-            let response: Response;
-            try {
-                response = await fetch(url, {
-                    headers: {
-                        'User-Agent': USER_AGENT,
-                        Accept: 'application/json',
-                    },
-                    cache: 'no-store',
-                    signal: AbortSignal.timeout(
-                        Math.max(1, Math.min(15_000, deadline - Date.now())),
-                    ),
-                });
-            } catch (error) {
-                console.error('MusicBrainz request failed:', error);
-                throw new CatalogError(
-                    'MusicBrainz could not be reached. Please retry.',
-                    502,
-                );
-            } finally {
-                queue.nextRequestAt = Math.max(
-                    queue.nextRequestAt,
-                    Date.now() + REQUEST_INTERVAL,
-                );
-            }
-
-            if (response.status === 429 || response.status === 503) {
-                const delay = retryDelay(response, attempt);
-                queue.nextRequestAt = Math.max(
-                    queue.nextRequestAt,
-                    Date.now() + delay,
-                );
-                if (attempt < RETRY_DELAYS.length && delay <= MAX_RETRY_DELAY)
-                    continue;
-                throw new CatalogError(
-                    'MusicBrainz is busy or rate-limiting requests. Please retry.',
-                    503,
-                );
-            }
-            if (!response.ok) {
-                if (
-                    response.status === 404 &&
-                    path.startsWith('release-group/')
-                ) {
-                    throw new CatalogError(
-                        'Album not found in MusicBrainz.',
-                        404,
-                    );
-                }
-                throw new CatalogError(
-                    `MusicBrainz returned HTTP ${response.status}. Please retry.`,
-                    502,
-                    response.status,
-                );
-            }
-            try {
-                return await response.json();
-            } catch (error) {
-                console.error('Invalid MusicBrainz JSON:', error);
-                throw new CatalogError(
-                    'MusicBrainz returned an invalid response. Please retry.',
-                    502,
-                );
-            }
-        }
-    };
-
-    const result = queue.tail.then(run);
-    queue.tail = result.then(
-        () => undefined,
-        () => undefined,
-    );
-    if (budget === undefined) return result;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        return await Promise.race([
-            result,
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(timeoutError()), budget);
-            }),
-        ]);
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-type MusicBrainzRequest<S extends z.ZodType> = {
-    /**
-     * The `inc` parameter. The schema requires the fields it adds, so that a
-     * forgotten include fails loudly.
-     */
-    inc?: string;
-    schema: S;
-    /** What the response holds, for logs. */
-    label: string;
-    /** The error reported when the response is invalid. */
-    invalid: string;
-};
-
-async function requestValidated<S extends z.ZodType>(
-    path: string,
-    parameters: URLSearchParams,
-    definition: MusicBrainzRequest<S>,
-    budget?: number,
-    signal?: AbortSignal,
-): Promise<z.output<S>> {
-    if (definition.inc !== undefined) parameters.set('inc', definition.inc);
-    const parsed = parseMusicBrainzResponse(
-        definition.schema,
-        await request(path, parameters, budget, signal),
-        definition.label,
-    );
-    if (!parsed.success) throw new CatalogError(definition.invalid, 502);
-    return parsed.data;
-}
-
-const count = z.int().nonnegative();
 
 type ArtistCredits = z.output<typeof zArtistCredit>[] | undefined;
 
 // A Release of a Release Group, as Release Group searches and `inc=releases`
 // list them.
 const groupReleaseSchema = zRelease.pick({ status: true });
+
 type GroupReleases = z.output<typeof groupReleaseSchema>[] | undefined;
 
 const albumSchema = zReleaseGroup.extend({
@@ -387,6 +193,7 @@ const albumSchema = zReleaseGroup.extend({
     'primary-type': z.string(),
     releases: z.array(groupReleaseSchema).optional(),
 });
+
 type AlbumGroup = z.output<typeof albumSchema>;
 
 const albumWithCreditsSchema = albumSchema.extend({
@@ -394,18 +201,8 @@ const albumWithCreditsSchema = albumSchema.extend({
 });
 
 const artistSchema = zArtist.extend({ id: zMbid, name: z.string() });
-type ArtistValue = z.output<typeof artistSchema>;
 
-function terms(value: string, fields: string[]): string[] {
-    return value
-        .trim()
-        .split(/\s+/u)
-        .filter(Boolean)
-        .map((term) => {
-            const escaped = term.replace(/[+\-&|!(){}[\]^"~*?:\\/]/gu, '\\$&');
-            return `(${fields.map((field) => `${field}:${escaped}*`).join(' OR ')})`;
-        });
-}
+type ArtistValue = z.output<typeof artistSchema>;
 
 function artistCredit(credits: ArtistCredits): string {
     const names = (credits ?? []).map(
@@ -587,11 +384,13 @@ function mediumDetails(
 const releaseTrackSchema = zTrack.extend({
     recording: zRecording.extend({ id: zMbid }),
 });
+
 const releaseMediumSchema = zRelease.shape.media.unwrap().element.extend({
     tracks: z.array(releaseTrackSchema),
     pregap: releaseTrackSchema.optional(),
     'data-tracks': z.array(releaseTrackSchema).optional(),
 });
+
 type ReleaseMedium = z.output<typeof releaseMediumSchema>;
 
 // Every Release of a Release Group with what Release discovery stores.

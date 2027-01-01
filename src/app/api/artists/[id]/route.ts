@@ -1,4 +1,4 @@
-import { CatalogError } from '@/catalog/musicbrainz';
+import { CatalogError } from '@/catalog/catalog-error';
 import { openArtist } from '@/library/discography-store';
 
 export const runtime = 'nodejs';

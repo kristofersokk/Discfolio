@@ -1,5 +1,5 @@
+import { CatalogError } from './catalog-error.ts';
 import {
-    CatalogError,
     getArtistLinks,
     type ArtistLink,
     type ArtistLinks,

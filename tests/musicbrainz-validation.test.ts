@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test, type TestContext } from 'node:test';
+import { CatalogError } from '@/catalog/catalog-error';
 import {
     getArtistLinks,
-    CatalogError,
     getAlbumForRefresh,
     searchAlbums,
     browseReleases,

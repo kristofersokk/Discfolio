@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { MikroORM } from '@mikro-orm/sqlite';
+import { CatalogError } from '@/catalog/catalog-error';
 import {
     browseDiscography,
-    CatalogError,
     getArtist,
     type Artist,
     type DiscographyPage,
