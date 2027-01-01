@@ -116,9 +116,17 @@ move all its Copies and its wish to the new Album. The move is saved at once and
 keeps the dates they were added.
 
 Catalog Release Formats describe the catalog issuing,
-not personal ownership. The Releases section keeps Format tabs and title,
-country, and date filters outside its bounded, scrollable list. It defaults to
-newest-first ordering; choose title order to scan alphabetically. Incomplete
+not personal ownership. The Releases section lists the newest Releases
+first. Narrow it with the Format tabs and the filters beside them: **Packaging**,
+**Discs**, **Tracks** and **Country**. A filter appears only when the Album's
+Releases differ in that detail. Press one to open its values, each with its number
+of Releases, and choose as many as you like: a Release has to match one of them,
+and also the other filters and the Format tab. A Release of several countries is
+found under each of them. A list with more than 10 values has a search field.
+Releases with a detail that the catalog does not know are under **Unknown**, apart
+from those with **No packaging** and from digital ones, which have no disc count.
+**Clear** in a list clears that filter, and **Clear** at the end of the bar clears
+them all; both leave the Format tab. Incomplete
 Release discovery is identified because filtered results may omit matches.
 Each Release uses only its own front cover: confirmed missing art has a
 placeholder, and retrieval failures can be retried. Supported vinyl sizes are

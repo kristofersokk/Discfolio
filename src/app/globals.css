@@ -603,6 +603,13 @@ h2 {
     background: var(--color-tertiary);
     color: var(--color-background);
 }
+/* Its tick stands in the padding, so that choosing it moves no chip. */
+.format-pill-steady {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    padding: 0.625rem 1.25rem;
+    position: relative;
+}
 .format-pill:disabled {
     cursor: not-allowed;
     opacity: 0.4;
@@ -1217,12 +1224,6 @@ h2 {
     border-top: 1px solid var(--color-border);
     margin-top: 2rem;
     padding-top: 1.5rem;
-}
-.release-list-controls {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    margin: 1rem 0;
 }
 /* The Releases list: Edition groups as borderless tinted panels with
    sticky headers, and plain Release rows split by dividers. */

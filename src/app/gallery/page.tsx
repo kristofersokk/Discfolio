@@ -14,10 +14,12 @@ import {
 } from '@/components/molecules/navigation-link';
 import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isGalleryAvailable } from './availability';
+import { ChoiceChipExample } from './choice-chip-example';
 import { ConfirmationDialogExample } from './confirmation-dialog-example';
 import { FailedCoverExample } from './failed-cover-example';
 import { FilterRowExample } from './filter-row-example';
 import { FormatSelectorExample } from './format-selector-example';
+import { PopoverPanelExample } from './popover-panel-example';
 
 function longLabel(size: string) {
     return `Load more ${size} Albums by Godspeed You! Black Emperor and the London Contemporary Orchestra`;
@@ -234,6 +236,32 @@ export default function GalleryPage() {
                     >
                         <Button variant='outline'>press</Button>
                     </Tooltip>
+                </Group>
+            </Component>
+
+            <Component title='Popover panel'>
+                <Group
+                    scope='popover-panel'
+                    title='Fading, or also growing'
+                    row
+                >
+                    <PopoverPanelExample />
+                    <PopoverPanelExample grows />
+                </Group>
+            </Component>
+
+            <Component title='Choice chip'>
+                <Group scope='choice-chip' title='With a tick before the text'>
+                    <ChoiceChipExample />
+                </Group>
+                <Group
+                    scope='choice-chip'
+                    title='Steady, with a tick in the padding'
+                >
+                    <ChoiceChipExample steady />
+                </Group>
+                <Group scope='choice-chip' title='Unavailable'>
+                    <ChoiceChipExample disabled />
                 </Group>
             </Component>
 

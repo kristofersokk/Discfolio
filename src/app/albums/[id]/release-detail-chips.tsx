@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/components/atoms/button';
 import { Tooltip } from '@/components/atoms/tooltip';
-import {
-    releaseDetailChips,
-    type ReleaseDetailChip,
-} from '@/library/release-presentation';
+import { releaseDetailChips } from '@/library/release-presentation';
 import type { CatalogRelease } from '@/library/schemas';
 import { releaseCountryNames } from '@/library/release-region';
+import { ReleaseDetailIcon, releaseDetailIcons } from './release-detail-icon';
 
 /** The disambiguation, such as marigold yellow vinyl, as a badge under the Release title, shown with a capital first letter. */
 export function ReleaseDisambiguation({
@@ -85,24 +83,6 @@ export function ReleaseDetailsLine({
     );
 }
 
-function Icon({ children }: { children: ReactNode }) {
-    return (
-        <svg
-            aria-hidden='true'
-            data-slot='release-detail-icon'
-            className='size-3.5 shrink-0'
-            fill='none'
-            stroke='currentColor'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-            strokeWidth='2'
-            viewBox='0 0 24 24'
-        >
-            {children}
-        </svg>
-    );
-}
-
 /** Says that the collector moved the Release to the Edition it is listed under. */
 export function ReleaseMovedNote() {
     return (
@@ -110,50 +90,16 @@ export function ReleaseMovedNote() {
             <span className='inline-flex gap-1.5'>
                 {/* As tall as a line, so it stays level with the first one. */}
                 <span className='inline-flex h-[1lh] items-center'>
-                    <Icon>
+                    <ReleaseDetailIcon>
                         <path d='m15 14 5-5-5-5' />
                         <path d='M4 20v-7a4 4 0 0 1 4-4h12' />
-                    </Icon>
+                    </ReleaseDetailIcon>
                 </span>
                 Moved here by you
             </span>
         </p>
     );
 }
-
-const icons: Record<ReleaseDetailChip['kind'], ReactNode> = {
-    discs: (
-        <Icon>
-            <circle cx='12' cy='12' r='9' />
-            <circle cx='12' cy='12' r='2' />
-        </Icon>
-    ),
-    format: (
-        <Icon>
-            <path d='M12 3 3 8l9 5 9-5-9-5Z' />
-            <path d='m3 13 9 5 9-5' />
-        </Icon>
-    ),
-    tracks: (
-        <Icon>
-            <path d='M9 18V5l11-2v13' />
-            <circle cx='6' cy='18' r='3' />
-            <circle cx='17' cy='16' r='3' />
-        </Icon>
-    ),
-    packaging: (
-        <Icon>
-            <path d='M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z' />
-            <path d='m3 7.5 9 4.5 9-4.5M12 12v9' />
-        </Icon>
-    ),
-    classification: (
-        <Icon>
-            <path d='M3 12V3h9l9 9-9 9-9-9Z' />
-            <circle cx='7.5' cy='7.5' r='1' />
-        </Icon>
-    ),
-};
 
 /**
  * A Release's disc count, formats, tracks, Packaging and classifications as
@@ -192,7 +138,7 @@ export function ReleaseDetailChips({
                             : 'inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-0.5 text-sm text-muted-foreground italic'
                     }
                 >
-                    {icons[kind]}
+                    {releaseDetailIcons[kind]}
                     {known ? (
                         label
                     ) : (

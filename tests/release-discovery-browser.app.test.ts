@@ -10,6 +10,7 @@ import { chromium, type Page } from 'playwright';
 import { waitForServer } from './support/wait-for-server.ts';
 import { heldRequests } from './support/held-requests.ts';
 import { readUntil } from './support/read-until.ts';
+import { releaseFilters } from './support/release-filters.ts';
 
 async function openAlbumMenuItem(page: Page, name: string) {
     await page.getByLabel('Album actions').click();
@@ -849,13 +850,11 @@ test(
             // size stands in for it, announced only to screen readers.
             // Rows stay mounted across tabs, so remount this one by filtering
             // it away; a missing cover is not cached and loads again.
-            const hideFilter = section.getByRole('searchbox', {
-                name: 'Filter Releases',
-            });
-            await hideFilter.fill('zzz');
+            const filters = releaseFilters(page);
+            await filters.choose('Country', 'United States');
             await newestCard.waitFor({ state: 'detached' });
             exactArtworkMode = 'held';
-            await hideFilter.fill('');
+            await filters.clear.click();
             const coverLoading = newestCard.locator('[aria-busy="true"]');
             await coverLoading
                 .getByRole('status')
@@ -900,39 +899,17 @@ test(
                     .evaluate((element) => !element.closest('.release-groups')),
                 true,
             );
-            const releaseFilter = section.getByRole('searchbox', {
-                name: 'Filter Releases',
-            });
-            await releaseFilter.fill('Europe');
-            await section
-                .getByText('A tied', { exact: true })
-                .waitFor({ state: 'detached' });
+            await filters.choose('Country', 'Europe');
             await expectCachedTitles(['Newest']);
-            await releaseFilter.fill('XE');
-            await expectCachedTitles(['Newest']);
-            await releaseFilter.fill('GB');
+            await filters.choose('Country', 'United States');
+            await expectCachedTitles(['B tied', 'Newest']);
+            await filters.choose('Packaging', 'No packaging');
             await section
-                .getByText('Newest', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['A tied']);
-            await releaseFilter.fill('2021-06-02');
-            await section
-                .getByText('A tied', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['Newest']);
-            await section.getByLabel('Sort by').selectOption('title');
-            await releaseFilter.fill('tied');
-            await section
-                .getByText('Newest', { exact: true })
-                .waitFor({ state: 'detached' });
-            await expectCachedTitles(['A tied', 'B tied']);
-            await releaseFilter.fill('no matching release');
-            await section
-                .getByRole('status')
-                .getByText('No Releases match “no matching release”.')
+                .locator('[data-slot="no-releases-shown"]')
+                .getByText('No Releases match these filters.')
                 .waitFor();
-            await releaseFilter.fill('');
-            await section.getByLabel('Sort by').selectOption('date');
+            await expectCachedTitles([]);
+            await filters.clear.click();
             await section.getByRole('tab', { name: 'Vinyl/LP' }).click();
             await page.waitForFunction(
                 () =>

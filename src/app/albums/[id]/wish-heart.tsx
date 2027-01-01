@@ -1,10 +1,11 @@
 'use client';
 
 import { Popover } from '@base-ui/react/popover';
-import { Toggle } from '@base-ui/react/toggle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/atoms/button';
+import { ChoiceChip } from '@/components/atoms/choice-chip';
 import { WishlistIcon } from '@/components/atoms/collection-icons';
+import { PopoverPanel } from '@/components/atoms/popover-panel';
 import { Tooltip } from '@/components/atoms/tooltip';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import {
@@ -27,15 +28,6 @@ type Wish = {
     /** The wishes below this one, which the heart counts. */
     below: WishesBelow | null;
 };
-
-/**
- * The room that the page keeps at the bottom of the window for the phone's
- * navigation bar (see `globals.css`), which the popover must not open into.
- */
-function bottomBarHeight(): number {
-    const room = getComputedStyle(document.documentElement).scrollPaddingBottom;
-    return Number.parseFloat(room) || 0;
-}
 
 /**
  * The heart of an Album or Edition. It is on only for its own wish, and opens
@@ -68,7 +60,6 @@ export function WishHeart({
     const [opening, setOpening] = useState(0);
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState<'save' | 'remove' | null>(null);
-    const [bottomPadding, setBottomPadding] = useState(0);
     const sentenceId = useId();
 
     const whenRemoved = useRef<(() => void) | undefined>(undefined);
@@ -91,10 +82,7 @@ export function WishHeart({
             onOpenChange={(next) => {
                 // A change that is being saved is not a draft to discard.
                 if (pending) return;
-                if (next) {
-                    setOpening((value) => value + 1);
-                    setBottomPadding(bottomBarHeight());
-                }
+                if (next) setOpening((value) => value + 1);
                 setOpen(next);
             }}
         >
@@ -137,38 +125,21 @@ export function WishHeart({
                     </>
                 )}
             </span>
-            <Popover.Portal>
-                <Popover.Positioner
-                    className='z-30'
-                    side='bottom'
-                    align='start'
-                    sideOffset={8}
-                    collisionPadding={{
-                        top: 8,
-                        right: 8,
-                        bottom: Math.max(8, bottomPadding),
-                        left: 8,
-                    }}
-                >
-                    <Popover.Popup
-                        data-slot='wish-popover'
-                        aria-busy={pending !== null}
-                        className='max-h-(--available-height) w-72 max-w-(--available-width) overflow-y-auto rounded-lg border border-border bg-surface p-4 text-foreground shadow-[0_0.6rem_1.75rem_rgb(0_0_0/35%)] motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0'
-                    >
-                        <WishForm
-                            key={opening}
-                            target={target}
-                            formats={formats}
-                            below={below}
-                            pending={pending}
-                            onSave={(chosen) =>
-                                run('save', () => onSave(chosen))
-                            }
-                            onRemove={() => run('remove', onRemove)}
-                        />
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
+            <PopoverPanel
+                data-slot='wish-popover'
+                aria-busy={pending !== null}
+                className='w-72'
+            >
+                <WishForm
+                    key={opening}
+                    target={target}
+                    formats={formats}
+                    below={below}
+                    pending={pending}
+                    onSave={(chosen) => run('save', () => onSave(chosen))}
+                    onRemove={() => run('remove', onRemove)}
+                />
+            </PopoverPanel>
         </Popover.Root>
     );
 }
@@ -221,19 +192,19 @@ function WishForm({
                 aria-label='Formats'
                 className='format-pills mt-4'
             >
-                <FormatChip
-                    label='Any format'
-                    chosen={!chosen.length}
+                <ChoiceChip
+                    pressed={!chosen.length}
                     disabled={pending !== null}
-                    onPress={() => setChosen([])}
-                />
+                    onPressedChange={() => setChosen([])}
+                >
+                    Any format
+                </ChoiceChip>
                 {ownedFormats.map((format) => (
-                    <FormatChip
+                    <ChoiceChip
                         key={format}
-                        label={formatLabels[format]}
-                        chosen={chosen.includes(format)}
+                        pressed={chosen.includes(format)}
                         disabled={pending !== null}
-                        onPress={() =>
+                        onPressedChange={() =>
                             setChosen((current) =>
                                 ownedFormats.filter(
                                     (other) =>
@@ -242,7 +213,9 @@ function WishForm({
                                 ),
                             )
                         }
-                    />
+                    >
+                        {formatLabels[format]}
+                    </ChoiceChip>
                 ))}
             </div>
             {error && (
@@ -278,30 +251,5 @@ function WishForm({
                 </Button>
             </div>
         </>
-    );
-}
-
-/** A Format to choose, or "Any format"; a chosen one starts with a tick. */
-function FormatChip({
-    label,
-    chosen,
-    disabled,
-    onPress,
-}: {
-    label: string;
-    chosen: boolean;
-    disabled: boolean;
-    onPress: () => void;
-}) {
-    return (
-        <Toggle
-            className='format-pill'
-            pressed={chosen}
-            disabled={disabled}
-            onPressedChange={onPress}
-        >
-            {chosen && <span aria-hidden='true'>✓ </span>}
-            {label}
-        </Toggle>
     );
 }

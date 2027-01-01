@@ -305,6 +305,29 @@ test(
             // A tooltip opens on keyboard focus, on the side it is given. The
             // Tab makes the browser take the focus for the keyboard's: the
             // last input was the click that opened this page.
+            const chips = page.getByRole('region', { name: 'Choice chip' });
+            for (const [name, widens] of [
+                ['With a tick before the text', true],
+                ['Steady, with a tick in the padding', false],
+            ] as const) {
+                const japan = chips
+                    .getByRole('region', { name, exact: true })
+                    .getByRole('button', { name: 'Japan' });
+                const [before] = await readBoxes(japan);
+                await japan.click();
+                assert.equal(await japan.getAttribute('aria-pressed'), 'true');
+                const [after] = await readBoxes(japan);
+                assert.ok(before && after);
+                assert.equal(after.width > before.width, widens, name);
+            }
+            for (const name of ['Fading popover', 'Growing popover']) {
+                await page.getByRole('button', { name }).click();
+                const popover = page.getByRole('dialog', { name });
+                await popover.waitFor();
+                await page.keyboard.press('Escape');
+                await popover.waitFor({ state: 'detached' });
+            }
+
             const tooltips = page.getByRole('region', { name: 'Tooltip' });
             await page.keyboard.press('Tab');
             for (const side of ['top', 'right', 'bottom', 'left']) {

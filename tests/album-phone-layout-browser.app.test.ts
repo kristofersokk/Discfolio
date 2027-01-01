@@ -96,7 +96,9 @@ test(
                         };
                         return {
                             inset: box(
-                                region.querySelector('.release-list-controls'),
+                                region.querySelector(
+                                    '[data-slot="release-controls"]',
+                                ),
                             ),
                             overflow:
                                 document.documentElement.scrollWidth -

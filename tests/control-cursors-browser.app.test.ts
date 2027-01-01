@@ -4,6 +4,7 @@ import type { Page } from 'playwright';
 import { wrongCursors } from './support/control-cursors.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
+import { releaseFilters } from './support/release-filters.ts';
 
 // A demo Library Album with three Editions.
 const album = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -115,6 +116,15 @@ test(
                 .getByRole('button', { name: /Wishlist/u });
             await wish.waitFor();
             await assertCursors(page, 'Album page');
+            const filters = releaseFilters(page);
+            await filters.filter('Country').click();
+            const countries = filters.list('Country');
+            await countries.getByRole('button').first().click();
+            await countries.getByRole('button', { name: 'Clear' }).waitFor();
+            await assertCursors(page, 'list of a Release filter');
+            await countries.getByRole('button', { name: 'Clear' }).click();
+            await countries.getByRole('button', { name: 'Done' }).click();
+            await countries.waitFor({ state: 'detached' });
             await wish.click();
             await page.getByRole('button', { name: 'Any format' }).waitFor();
             await assertCursors(page, 'wish popover');
