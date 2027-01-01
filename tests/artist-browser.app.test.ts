@@ -1431,6 +1431,8 @@ test(
                 const forgetStored = () => {
                     const database = new DatabaseSync(
                         getDatabasePath(join(directory, 'config')),
+                        // The app may be writing just now.
+                        { timeout: 5000 },
                     );
                     try {
                         database.exec('delete from artist_discographies');

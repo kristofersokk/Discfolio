@@ -51,7 +51,7 @@ Tests seen failing for these: four in `tests/stored-discography.test.ts`, in whi
 - `tests/stored-discography.test.ts`: 9 of 10 failed, because the Artist's answer had no `discography` or `load`, an unknown load was not refused, and the table did not exist. "Pages without a load, or with a page missing, store nothing" passed from the start, as nothing was stored then.
 - `tests/stored-discography-browser.app.test.ts`: the stored Albums never appeared. "A load that the server no longer has starts over by itself" was cut off by the time limit then, so it was seen failing later, with the restart taken out. The two "without a jump" tests also failed with the position correction taken out: the first Album in view moved by up to 184 px.
 
-**Changed tests:** in `tests/artist-browser.app.test.ts` no assertion was removed or weakened. The mocked addresses accept `load` and `refresh=1`, and the stored discography is deleted before the two parts that need an unfinished load. A new part opens the stored page with MusicBrainz down.
+**Changed tests:** in `tests/artist-browser.app.test.ts` no assertion was removed or weakened. The mocked addresses accept `load` and `refresh=1`, and the stored discography is deleted before the two parts that need an unfinished load. A new part opens the stored page with MusicBrainz down. After the review, a full check failed once with "database is locked" when the test deleted the stored discography while the app was writing; the test now waits up to 5 seconds for the app.
 
 **Full check:** every test passed. `build` failed once because Google Fonts could not be reached, and `test:standalone` with it. Both passed when run again on the same files.
 
