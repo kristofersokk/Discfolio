@@ -6,6 +6,18 @@
    could fail to hydrate. */
 @source not '../../.scratch';
 
+/* Arial with Inter's line heights and average width, so that text does not move
+   when Inter arrives. It also draws what Inter's files leave out, as far as
+   Arial has it. */
+@font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial');
+    ascent-override: 90.44%;
+    descent-override: 22.52%;
+    line-gap-override: 0%;
+    size-adjust: 107.12%;
+}
+
 /* A cover of up to 104 px. Its frame is a `cover` container. */
 @custom-variant small-cover (@container cover (width <= 6.5rem));
 
@@ -894,7 +906,8 @@ h2 {
     color: var(--color-tertiary);
     text-decoration: underline;
 }
-.format-dialog [aria-disabled='true'] {
+/* A Button has its own look for this. */
+.format-dialog [aria-disabled='true']:not([data-slot='button']) {
     cursor: wait;
     opacity: 0.7;
 }

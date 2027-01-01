@@ -335,7 +335,6 @@ const temporaryDirectory = await mkdtemp(
 // Lets a later demo of any checkout see that this folder is in use.
 await writeFile(join(temporaryDirectory, demoPidFile), String(process.pid));
 const configDirectory = join(temporaryDirectory, 'config');
-const fontMock = join(temporaryDirectory, 'font-mock.cjs');
 writeRecord(
     {
         status: 'starting',
@@ -352,10 +351,6 @@ let stopRequested = false;
 
 try {
     await seedDemoDatabase(configDirectory);
-    await writeFile(
-        fontMock,
-        `module.exports = new Proxy({}, { get: () => "@font-face { font-family: 'Inter'; src: local('Arial'); font-weight: 100 900; }" });`,
-    );
 
     catalog = createServer(catalogResponse);
     const catalogPort = await listen(catalog);
@@ -382,7 +377,6 @@ try {
                 DISCFOLIO_WIKIDATA_URL: `http://127.0.0.1:${catalogPort}/wikidata/`,
                 DISCFOLIO_COMMONS_URL: `http://127.0.0.1:${catalogPort}/commons/`,
                 DISCFOLIO_WIKIPEDIA_URL: `http://127.0.0.1:${catalogPort}/wikipedia/`,
-                NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMock,
                 NEXT_TELEMETRY_DISABLED: '1',
             },
             stdio: 'inherit',

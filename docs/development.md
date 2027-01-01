@@ -87,36 +87,84 @@ with `npm run demo -- --stop`). That demo writes its output to
 prints the end of it. The crop is the union of all `--selector`
 matches plus padding. Nothing is drawn on the page; `--outline <css>` puts a red
 outline on its matches, for the rare picture that needs one.
-Optional: `--wait <css>` waits for an element, `--click <css>` (repeatable)
-clicks an element before the crop is measured, such as a button that opens a
-dialog, and `--timeout <ms>` (default 30000). A crop that fits the viewport is
+Optional: `--wait <css>` waits for an element after the page has loaded, and
+`--timeout <ms>` (default 30000) limits each wait. A crop that fits the viewport is
 captured without a full-page screenshot, so fixed dialogs keep their layout.
 `--height <px>` (or the `SHOT_HEIGHT` environment variable; default 900) sets a
 taller viewport, so a long dialog fits the crop. The Next.js dev indicator is
 hidden in the shot browser only, on every page a click loads too; the dev server
-still shows it to people browsing. The pointer is moved off the page before the
-crop, so no hover state shows. In Git Bash, set `MSYS_NO_PATHCONV=1` or a
-leading `/` in `--url` is rewritten into a Windows path.
+still shows it to people browsing. Git Bash rewrites a leading `/` in `--url`
+into a Windows path; `shot` turns it back.
 
-`--hold <url-pattern>` (repeatable) leaves the matching requests unanswered
-while the picture is taken, to show a loading state:
+Three repeatable options act on the page before the crop is measured, in the
+order given:
+
+- `--click <css>` clicks an element, such as a button that opens a dialog;
+- `--press <key>` presses a key, such as `Escape`, `Tab` or `Shift+Tab`
+  ([Playwright's names](https://playwright.dev/docs/api/class-keyboard#keyboard-press)),
+  on the element that has the focus;
+- `--hover <css>` points at an element, such as one with a tooltip. The pointer
+  stays there for the picture unless a click follows, and `shot` waits for the
+  `--selector` matches to appear. Without it, the pointer is moved off the page,
+  so no hover state shows.
+
+```sh
+npm run shot -- --url /albums/86b4651b-a6ea-3ac2-ba99-dcac079938d2 \
+  --click 'role=button[name="Album actions"]' --press ArrowDown \
+  --selector "[role=menu]" --out .scratch/shots/menu-key
+npm run shot -- --url /gallery --hover 'role=button[name="top"]' \
+  --selector "[data-slot=tooltip]" --out .scratch/shots/tooltip
+```
+
+Three more repeatable options change how the browser's requests end, for images
+as well as API calls:
+
+- `--hold <url-pattern>` leaves them unanswered while the picture is taken, to
+  show a loading state;
+- `--fail <url-pattern>` makes them fail, as without a network;
+- `--answer "<url-pattern> <status> [<file>]"` answers them with the status and
+  the file as the body. The file's extension gives the content type, and its
+  path is relative to the project folder.
 
 ```sh
 npm run shot -- --url / --hold "**/api/library" --selector main \
   --out .scratch/shots/library-loading
+npm run shot -- --url / --answer "**/api/library 503 .scratch/busy.json" \
+  --selector main --out .scratch/shots/library-busy
 ```
 
 The pattern is a [Playwright URL glob](https://playwright.dev/docs/network#glob-url-patterns),
 matched against the whole URL. A pattern that no request matches fails the
-shot. With `--hold`, `shot` does not wait for the network to be idle, only for
-half a second without any other open request, and a pulsing or spinning element
-is taken at the start of its animation.
+shot. If several match, `--answer` goes before `--fail` and `--fail` before
+`--hold`; among the same option, the last one given goes first. Requests that the
+app's server makes itself, such as to MusicBrainz, are out of reach. With any of
+the three, `shot` does not wait for the network to be idle, only for half a
+second without any other open request. With `--hold`, a pulsing or spinning
+element is taken at the start of its animation.
+
+The three options change requests from the first one on.
+`--changes-after <steps>` starts them only after that many `--click`, `--press`
+and `--hover` steps, counted in the order given; `0` starts them once the page
+has loaded and `--wait` has matched. It needs at least one of the three. Use it when a later request asks for the
+same URL as an earlier one, such as a refresh of a list that has loaded:
+
+```sh
+npm run shot -- --url /artists/<id> \
+  --click 'role=button[name="Artist actions"]' \
+  --click 'role=menuitem[name="Refresh discography"]' \
+  --hold "**/api/artists/*/discography*" --changes-after 1 \
+  --selector main --out .scratch/shots/artist-refreshing
+```
 
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
-(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `clicks`,
-`holds`, `timeout`, `height`); any flag on the command line replaces the
-recipe's value (`--selector`, `--click` and `--hold` replace the whole list).
-Clicks and `wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
+(keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `steps`,
+`holds`, `fails`, `answers`, `changesAfter`, `timeout`, `height`); any flag on the command line
+replaces the recipe's value, and a repeatable one the whole list. `steps` is the
+list of clicks, keys and hovers, such as
+`[{ "click": "text=Edit" }, { "press": "Escape" }]`, which any `--click`,
+`--press` or `--hover` replaces; a recipe that only clicks may have `clicks`, a
+list of selectors, instead. `answers` has the same texts as `--answer`. Steps and
+`wait` may be Playwright selectors such as `role=button[name="Album actions"]`, but
 `selectors` and `outline` must be CSS (they are measured with
 `document.querySelectorAll`). `collection-dialog` shows the Library dialog of the demo
 album with three Editions, two exact Release pickers open:
@@ -234,6 +282,8 @@ npm start
 Two commands run these checks together: `npm run check:quick` (the fast
 checks, in seconds) and `npm run check` (everything CI runs, in about 2
 minutes). See [Check levels](conventions/implementer.md#check-levels).
+`npm run check:wait` waits for a check or test run of the same worktree that goes
+on in the background, and prints its result.
 
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.
@@ -289,6 +339,12 @@ changes count, so run it before the epic is merged.
   a new folder in `/tmp`, with the line endings and file modes that a checkout on
   Linux has. The copy is removed at the end, also when the tests fail or the
   command is stopped, together with any process still working in it.
+- A forced stop on Windows, such as `taskkill /T /F`, also ends the run in WSL: its
+  script notices, stops its processes and removes its folders within seconds. If
+  the script itself is killed there, or WSL is shut down, they stay until the next
+  run, which starts by removing the `discfolio-linux-…` folders of runs that have
+  ended, and the processes still working in them, and says so. While another run
+  goes, from any worktree, it keeps them all and leaves the rest to a later run.
 - The temporary files of the tests, such as their databases, are in a folder in
   `/dev/shm`, in memory, and are removed too. On the disk, a database commit can
   wait for seconds while the system writes what the install and the build left,

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Locator, Page } from 'playwright';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
+import { nextFrames } from './support/next-frames.ts';
 
 // A demo Library Album whose Library Copy names its 1985 European CD.
 const noJacketRequired = '86b4651b-a6ea-3ac2-ba99-dcac079938d2';
@@ -382,17 +383,17 @@ for (const [layout, width] of [
                 });
                 const library = listButton(page, otherDate, 'Library', false);
                 const wish = listButton(page, otherDate, 'Wishlist', false);
-                /** Presses the button and waits until it has lost the focus. */
+                /** Presses the button, which keeps the focus while pending. */
                 const press = async (button: Locator) => {
                     await button.focus();
                     await page.keyboard.press('Enter');
                     await requests.held();
-                    await page.waitForFunction(
-                        () => document.activeElement === document.body,
-                    );
+                    await button.locator('[data-slot="spinner"]').waitFor();
+                    await nextFrames(page);
+                    await waitForFocus(page, button);
                 };
 
-                // A failure gives it back, without scrolling to the button.
+                // It keeps it after a failure, without scrolling to the button.
                 await press(wish);
                 await page.evaluate(() => window.scrollTo(0, 0));
                 requests.releaseNext();
@@ -408,13 +409,12 @@ for (const [layout, width] of [
                 await menu.focus();
                 requests.releaseNext();
                 await alert.waitFor();
-                await page.waitForFunction(
-                    (button) => !(button as HTMLButtonElement).disabled,
-                    await wish.elementHandle(),
-                );
+                await wish
+                    .locator('[data-slot="spinner"]')
+                    .waitFor({ state: 'hidden' });
                 await waitForFocus(page, menu);
 
-                // A success gives it back too, to the button that is on now.
+                // After a success too, when the button is on.
                 fail = false;
                 await press(wish);
                 requests.releaseNext();
@@ -460,9 +460,9 @@ test(
                 await remove.focus();
                 await page.keyboard.press('Enter');
                 await requests.held();
-                await page.waitForFunction(
-                    () => document.activeElement === document.body,
-                );
+                await remove.locator('[data-slot="spinner"]').waitFor();
+                await nextFrames(page);
+                await waitForFocus(page, remove);
                 requests.releaseNext();
             };
 
