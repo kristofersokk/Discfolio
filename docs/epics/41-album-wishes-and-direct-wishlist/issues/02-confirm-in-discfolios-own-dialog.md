@@ -79,3 +79,8 @@ Removed or replaced, because the browser's dialog is gone:
 - `browser`, `exact-release-browser`, `moved-release-browser` and
   `outdated-edition-dialog-browser`: the old questions' texts, now the new rows,
   the button, or that no confirmation dialog is open.
+
+**Changed after the review of the epic:** an outdated page deleted Copies that the
+question had not listed, or without a question. The request now names the Copies
+that the question listed, and is refused when it would remove another one.
+[46/01](../../46-catalog-and-artwork-follow-ups/issues/01-refuse-a-save-when-the-saved-selections-changed.md) describes it, with its tests.

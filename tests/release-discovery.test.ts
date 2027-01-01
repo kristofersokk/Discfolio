@@ -16,13 +16,14 @@ const { createDatabaseConfig } = await import('@/db/config');
 const { catalogReleaseSchema } = await import('@/library/schemas');
 const { listSelectedAlbums, saveEditionSelections } =
     await import('@/library/selections');
-const { draftEditions } = await import('./support/draft-editions.ts');
+const { madeFrom } = await import('./support/made-from.ts');
 
 /** Saves a CD Copy of the Album's Unknown edition in the Library. */
 async function saveToLibrary(id: string) {
     return saveEditionSelections(id, {
         list: 'library',
-        draftEditions: await draftEditions(id),
+        madeFrom: await madeFrom(id),
+        confirmedCopyIds: [],
         removeReleaseIds: [],
         album: {
             id,

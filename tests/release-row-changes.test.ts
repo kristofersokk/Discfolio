@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { GET, PATCH, PUT } from '@/app/api/albums/[id]/selections/route';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import {
     changeWish,
     unwishEdition,
@@ -90,7 +90,7 @@ const changeRow = (body: unknown) => PATCH(request('PATCH', body), context);
 
 async function save(body: object): Promise<Added> {
     const response = await PUT(
-        request('PUT', { draftEditions: await draftEditions(id), ...body }),
+        request('PUT', { madeFrom: await madeFrom(id), ...body }),
         context,
     );
     assert.equal(response.status, 200, await response.clone().text());
@@ -254,7 +254,7 @@ test('the Library requests refuse the Wishlist', () =>
             await PUT(
                 request('PUT', {
                     list,
-                    draftEditions: await draftEditions(id),
+                    madeFrom: await madeFrom(id),
                     selections: [{ editionId: standard, formats: ['cd'] }],
                 }),
                 context,
@@ -383,7 +383,7 @@ test('the wishes stay when the Copy that fulfilled them is gone', () =>
             list: 'library',
             removeReleaseIds: [cd],
             selections: [],
-            confirmRemoval: true,
+            confirmedCopyIds: await copyIds(id),
         });
         assert.deepEqual(
             await removeFulfilled(added),

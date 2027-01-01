@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { wishForEdition, wishForRelease } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -44,7 +44,7 @@ test('a Release selected in two Editions is rejected without changing the Librar
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
-                    draftEditions: await draftEditions(id),
+                    madeFrom: await madeFrom(id),
                     selections: [
                         {
                             editionId: standard,
@@ -111,7 +111,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                     method: 'PUT',
                     body: JSON.stringify({
                         list,
-                        draftEditions: await draftEditions(id),
+                        madeFrom: await madeFrom(id),
                         selections: [
                             {
                                 editionId: standard,
@@ -128,7 +128,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
-                    draftEditions: await draftEditions(id),
+                    madeFrom: await madeFrom(id),
                     selections: [
                         { editionId: standard, formats: null, releaseIds: [] },
                     ],
@@ -142,7 +142,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
-                    draftEditions: await draftEditions(id),
+                    madeFrom: await madeFrom(id),
                     selections: [
                         {
                             editionId: standard,
@@ -229,7 +229,7 @@ test('exact Releases can be saved without an implicit unspecified selection', as
                 method: 'PUT',
                 body: JSON.stringify({
                     list: 'library',
-                    draftEditions: await draftEditions(id),
+                    madeFrom: await madeFrom(id),
                     selections: [
                         {
                             editionId: standard,
@@ -253,22 +253,22 @@ test('exact Releases can be saved without an implicit unspecified selection', as
             ).count,
             2,
         );
-        const remove = async (confirmRemoval: boolean) =>
+        const remove = async (confirmedCopyIds: string[]) =>
             PUT(
                 new Request('http://localhost', {
                     method: 'PUT',
                     body: JSON.stringify({
                         list: 'library',
-                        draftEditions: await draftEditions(id),
+                        madeFrom: await madeFrom(id),
                         selections: [{ editionId: standard, formats: ['cd'] }],
                         removeReleaseIds: [multi],
-                        confirmRemoval,
+                        confirmedCopyIds,
                     }),
                 }),
                 context,
             );
-        assert.equal((await remove(false)).status, 409);
-        assert.equal((await remove(true)).status, 200);
+        assert.equal((await remove([])).status, 409);
+        assert.equal((await remove(await copyIds(id))).status, 200);
         const afterRemoval = await (
             await GET(new Request('http://localhost'), context)
         ).json();
@@ -313,7 +313,7 @@ test('adding a wished Release to the Library removes its wish and keeps the Edit
                     method: 'PUT',
                     body: JSON.stringify({
                         list,
-                        draftEditions: await draftEditions(id),
+                        madeFrom: await madeFrom(id),
                         selections: [{ editionId: standard, ...selection }],
                     }),
                 }),

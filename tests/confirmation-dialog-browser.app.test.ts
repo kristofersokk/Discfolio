@@ -12,12 +12,14 @@ const kept = 'Kept: the Album’s details and your Edition corrections.';
 
 type Selections = {
     libraryReleaseIds: string[];
+    entries: { id: string }[];
     editions: {
         id: string;
         kind: string;
         name: string;
         libraryFormats: string[] | null;
         libraryCount: number;
+        copies: { id: string }[];
     }[];
 };
 
@@ -30,7 +32,7 @@ async function readSelections(base: string): Promise<Selections> {
 
 /** The Copies: Deluxe on vinyl, Expanded as CD and as the two exact CDs. */
 async function saveCopies(base: string) {
-    const { editions, libraryReleaseIds } = await readSelections(base);
+    const { editions, entries, libraryReleaseIds } = await readSelections(base);
     const idOf = (name: string) => {
         const edition = editions.find((item) => item.name === name);
         assert.ok(edition, name);
@@ -42,8 +44,13 @@ async function saveCopies(base: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             list: 'library',
-            confirmRemoval: true,
-            draftEditions: editions.map(({ id, kind }) => ({ id, kind })),
+            madeFrom: {
+                editions: editions.map(({ id, kind }) => ({ id, kind })),
+                entryIds: entries.map(({ id }) => id),
+            },
+            confirmedCopyIds: editions.flatMap(({ copies }) =>
+                copies.map(({ id }) => id),
+            ),
             removeReleaseIds: libraryReleaseIds.filter(
                 (id) => !chosen.includes(id),
             ),

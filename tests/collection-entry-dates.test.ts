@@ -7,7 +7,7 @@ import { GET as getLibrary } from '@/app/api/library/route';
 import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as getWishlist } from '@/app/api/wishlist/route';
 import { createDatabaseConfig } from '@/db/config';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 const legacyId = '00000000-0000-4000-8000-000000000001';
@@ -26,9 +26,9 @@ async function save(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(id),
+                madeFrom: await madeFrom(id),
                 selections,
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(id),
             }),
         }),
         context(id),

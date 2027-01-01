@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import * as route from '@/app/api/albums/[id]/selections/route';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 test('removing an Edition from Library preserves other Editions and the Wishlist', async () => {
@@ -44,7 +44,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.PUT(
                     request('PUT', {
                         list: 'library',
-                        draftEditions: await draftEditions(id),
+                        madeFrom: await madeFrom(id),
                         selections: [
                             { editionId: standard, formats: ['cd'] },
                             { editionId: unknown, formats: ['vinyl'] },
@@ -69,7 +69,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                     request('DELETE', {
                         list: 'library',
                         editon: standard,
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )
@@ -92,7 +92,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
             request('DELETE', {
                 list: 'library',
                 editionId: standard,
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(id, standard),
             }),
             context,
         );
@@ -157,7 +157,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                     request('DELETE', {
                         list: 'library',
                         editionId: standard,
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id, standard),
                     }),
                     context,
                 )
@@ -174,7 +174,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.DELETE(
                     request('DELETE', {
                         list: 'wishlist',
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )
@@ -206,7 +206,7 @@ test('removing an Edition from Library preserves other Editions and the Wishlist
                 await route.DELETE(
                     request('DELETE', {
                         list: 'library',
-                        confirmRemoval: true,
+                        confirmedCopyIds: await copyIds(id),
                     }),
                     context,
                 )

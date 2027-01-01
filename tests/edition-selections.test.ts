@@ -10,7 +10,7 @@ import { GET as getWishlist } from '@/app/api/wishlist/route';
 import { GET as getSavedAlbum } from '@/app/api/library/[id]/route';
 import { GET as getWishedAlbum } from '@/app/api/wishlist/[id]/route';
 import { savedAlbumSchema } from '@/library/schemas';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -27,7 +27,7 @@ async function save(body: object) {
         new Request(`http://localhost/api/albums/${id}/selections`, {
             method: 'PUT',
             body: JSON.stringify({
-                draftEditions: await draftEditions(id),
+                madeFrom: await madeFrom(id),
                 ...body,
             }),
         }),
@@ -208,13 +208,13 @@ test('Edition selections require explicit valid Library formats and persist inde
             selections: remaining,
         });
         assert.equal(unconfirmed.status, 409);
-        assert.match((await unconfirmed.json()).error, /confirm/i);
+        assert.equal((await unconfirmed.json()).code, 'selections-changed');
         assert.equal(
             (
                 await save({
                     list: 'library',
                     selections: remaining,
-                    confirmRemoval: true,
+                    confirmedCopyIds: await copyIds(id),
                 })
             ).status,
             200,
@@ -342,7 +342,7 @@ test('Edition selections require explicit valid Library formats and persist inde
                 await save({
                     list: 'library',
                     selections: [],
-                    confirmRemoval: true,
+                    confirmedCopyIds: await copyIds(id),
                 })
             ).status,
             200,

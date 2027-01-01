@@ -12,7 +12,7 @@ import { createDatabaseConfig } from '@/db/config';
 import { AlbumEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const standard = '00000000-0000-4000-8000-0000000000e1';
@@ -93,7 +93,7 @@ const unwish = () => change('DELETE', { target });
 async function saveDialog(body: object) {
     const response = await selectionsRoute.PUT(
         request('PUT', {
-            draftEditions: await draftEditions(id),
+            madeFrom: await madeFrom(id),
             album,
             ...body,
         }),
@@ -210,7 +210,10 @@ test('changing and removing the other entries leaves the Album wish as it is', (
         unchanged('no other wishes left');
         assert.equal(storedWishes(database).length, 1);
         const removed = await selectionsRoute.DELETE(
-            request('DELETE', { list: 'library', confirmRemoval: true }),
+            request('DELETE', {
+                list: 'library',
+                confirmedCopyIds: await copyIds(id),
+            }),
             context,
         );
         assert.equal(removed.status, 200);

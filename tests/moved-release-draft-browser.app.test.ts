@@ -331,6 +331,41 @@ test(
 );
 
 test(
+    'a move does not hide from the next save what another tab changed',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('moved-release-draft', async (base, page, database) => {
+            await withoutCovers(page);
+            const dialog = await openPicker(page, base);
+            withDatabase(database, (db) =>
+                db
+                    .prepare(
+                        `insert into copies (id, album_id, edition_id, release_id, format)
+                         select ?, album_id, edition_id, null, 'cassette' from catalog_releases where id = ?`,
+                    )
+                    .run('40000000-0000-4000-8000-000000000999', moved.id),
+            );
+            await dialog.move();
+            await dialog.dialog
+                .getByRole('button', { name: 'Save selections' })
+                .click();
+            await dialog.dialog
+                .getByRole('alert')
+                .filter({ hasText: /^The Copies or wishes .* changed/u })
+                .waitFor();
+            assert.deepEqual(
+                savedEntries(database, 'library', moved.movedTo.id).map(
+                    ({ release, format }) => [release, format],
+                ),
+                [
+                    [null, 'cassette'],
+                    [moved.id, null],
+                ],
+            );
+        }),
+);
+
+test(
     'the answer to a move leaves a dialog opened after it alone',
     { timeout: 180_000 },
     () =>

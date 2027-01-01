@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { Page } from 'playwright';
 import type { editionSelectionsResponseSchema } from '@/library/schemas';
@@ -125,7 +126,13 @@ test(
                               ...edition,
                               id,
                               libraryFormats: ['cd'],
-                              copies: [{ releaseId: null, formats: ['cd'] }],
+                              copies: [
+                                  {
+                                      id: randomUUID(),
+                                      releaseId: null,
+                                      formats: ['cd'],
+                                  },
+                              ],
                           }
                         : edition,
                 ),

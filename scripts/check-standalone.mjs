@@ -129,22 +129,28 @@ try {
             body: JSON.stringify(body),
         });
     // Both save the Album's Unknown edition, as it has no Releases.
-    const readEditions = async () =>
-        (await (await fetch(`${base}/api/albums/${id}/selections`)).json())
-            .editions;
-    const saveLibrary = async (formats) =>
-        send('selections', {
+    const readSelections = async () =>
+        (await fetch(`${base}/api/albums/${id}/selections`)).json();
+    const saveLibrary = async (formats) => {
+        const { editions, entries } = await readSelections();
+        return send('selections', {
             list: 'library',
-            draftEditions: (await readEditions()).map((edition) => ({
-                id: edition.id,
-                kind: edition.kind,
-            })),
+            madeFrom: {
+                editions: editions.map((edition) => ({
+                    id: edition.id,
+                    kind: edition.kind,
+                })),
+                entryIds: entries.map((entry) => entry.id),
+            },
             album,
             selections: [{ editionId: null, formats }],
-            confirmRemoval: true,
+            confirmedCopyIds: editions.flatMap((edition) =>
+                edition.copies.map((copy) => copy.id),
+            ),
         });
+    };
     const saveWish = async (formats) => {
-        const unknown = (await readEditions()).find(
+        const unknown = (await readSelections()).editions.find(
             (edition) => edition.kind === 'unknown',
         );
         return send('wish', {

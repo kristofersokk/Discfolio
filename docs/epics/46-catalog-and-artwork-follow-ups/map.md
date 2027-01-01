@@ -6,12 +6,13 @@
 - The tickets do not depend on each other. 01 comes first because it is the only one about wrongly saved data.
 - [02](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md): A 404 for a cover is no failure of a refresh, also when a cover is stored, which stays.
 - [04](./issues/04-show-and-finish-album-artwork-requests.md): Retry on an Album artwork shows the Skeleton, and an answer that is not used has its body cancelled.
+- [01](./issues/01-refuse-a-save-when-the-saved-selections-changed.md): A save from the Library dialog names the Editions, Copies and wishes its draft was made from, and every removal names the Copies that its question listed; the server refuses with 409 when they are not the saved ones
 
 ## Issue order
 
 | Ticket                                                                                                                | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Refuse a save when the saved selections changed](./issues/01-refuse-a-save-when-the-saved-selections-changed.md) | None       | ready-for-agent |
+| [01: Refuse a save when the saved selections changed](./issues/01-refuse-a-save-when-the-saved-selections-changed.md) | None       | resolved        |
 | [02: Keep quiet when a stored cover is gone](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md)                   | None       | resolved        |
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | ready-for-agent |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved        |

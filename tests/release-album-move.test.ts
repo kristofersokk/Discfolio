@@ -31,7 +31,7 @@ import {
     saveEditionSelections,
     saveWish,
 } from '@/library/selections';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 
 // MusicBrainz moves a Release to another Release Group, and both Albums are
 // saved.
@@ -197,7 +197,7 @@ async function select(
     }
     await saveEditionSelections(album, {
         list,
-        draftEditions: await draftEditions(album),
+        madeFrom: await madeFrom(album),
         selections: [
             {
                 editionId: await editionIdOf(album, releaseId),
@@ -208,7 +208,7 @@ async function select(
             },
         ],
         removeReleaseIds: [],
-        confirmRemoval: false,
+        confirmedCopyIds: [],
     });
 }
 
@@ -483,11 +483,11 @@ for (const [how, list, removeLast] of [
     [
         'its card',
         'library',
-        (editionId: string) =>
+        async (editionId: string) =>
             removeScopedCollection(oldAlbum, {
                 list: 'library',
                 editionId,
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(oldAlbum),
             }),
     ],
     [
@@ -496,10 +496,10 @@ for (const [how, list, removeLast] of [
         async () =>
             saveEditionSelections(oldAlbum, {
                 list: 'library',
-                draftEditions: await draftEditions(oldAlbum),
+                madeFrom: await madeFrom(oldAlbum),
                 selections: [],
                 removeReleaseIds: [moving],
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(oldAlbum),
             }),
     ],
     [
@@ -538,7 +538,7 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     await select(oldAlbum, 'library', moving);
     await removeScopedCollection(oldAlbum, {
         list: 'library',
-        confirmRemoval: true,
+        confirmedCopyIds: await copyIds(oldAlbum),
     });
     assert.ok(
         (await listEditions(oldAlbum)).editions.some(({ id }) => id === made),
@@ -548,11 +548,11 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     await discover(newAlbum);
     const save = async (
         editionId: string | null,
-        openedWith?: Awaited<ReturnType<typeof draftEditions>>,
+        openedWith?: Awaited<ReturnType<typeof madeFrom>>,
     ) =>
         saveEditionSelections(newAlbum, {
             list: 'library',
-            draftEditions: openedWith ?? (await draftEditions(newAlbum)),
+            madeFrom: openedWith ?? (await madeFrom(newAlbum)),
             selections: [
                 {
                     editionId,
@@ -563,12 +563,12 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
                 },
             ],
             removeReleaseIds: [],
-            confirmRemoval: false,
+            confirmedCopyIds: [],
         });
-    const removeAll = () =>
+    const removeAll = async () =>
         removeScopedCollection(newAlbum, {
             list: 'library',
-            confirmRemoval: true,
+            confirmedCopyIds: await copyIds(newAlbum),
         });
     const [unknown] = (await save(null)).editions;
     assert.ok(unknown);
@@ -577,7 +577,10 @@ test('removing the last entry keeps a collector-made Edition, and an Album witho
     // A dialog that still shows the Edition is outdated once it is hidden.
     await removeAll();
     await assert.rejects(
-        save(unknown.id, [{ id: unknown.id, kind: 'unknown' }]),
+        save(unknown.id, {
+            editions: [{ id: unknown.id, kind: 'unknown' }],
+            entryIds: [],
+        }),
         { status: 409 },
     );
     await assert.rejects(save(unknown.id), { status: 409 });
@@ -600,7 +603,7 @@ test('removing the last entry keeps the Album, a renamed Edition and a moved Rel
                 movedReleaseIds,
             })),
             copies: (await listEditionSelections(oldAlbum)).editions.map(
-                ({ copies }) => copies,
+                ({ copies }) => copies.map(({ id: _id, ...copy }) => copy),
             ),
         };
     };
@@ -618,7 +621,7 @@ test('removing the last entry keeps the Album, a renamed Edition and a moved Rel
 
     const left = await removeScopedCollection(oldAlbum, {
         list: 'library',
-        confirmRemoval: true,
+        confirmedCopyIds: await copyIds(oldAlbum),
     });
     assert.equal(left.hasLibrary || left.hasWishlist, false);
     assert.deepEqual(await stored(), { ...before, copies: [[]] });
@@ -824,7 +827,8 @@ test('moving takes every Copy to the new Album with its date, keeps other entrie
             ids.push(await addEntry('copies', oldAlbum, edition, null));
             await saveEditionSelections(oldAlbum, {
                 list: 'library',
-                draftEditions: await draftEditions(oldAlbum),
+                confirmedCopyIds: [],
+                madeFrom: await madeFrom(oldAlbum),
                 selections: [
                     {
                         editionId: edition,
@@ -837,7 +841,7 @@ test('moving takes every Copy to the new Album with its date, keeps other entrie
             });
         },
     );
-    const openedWith = await draftEditions(newAlbum);
+    const openedWith = await madeFrom(newAlbum);
     const response = await moveHere();
     assert.equal(response.status, 200, await response.clone().text());
     const moved = await response.json();
@@ -872,10 +876,14 @@ test('moving takes every Copy to the new Album with its date, keeps other entrie
         [[oldEdition, ['vinyl'], []]],
     );
 
-    // The dialog that was open sends the Editions it was opened with.
+    // The dialog that was open takes over only the moved entries.
     await saveEditionSelections(newAlbum, {
         list: 'library',
-        draftEditions: openedWith,
+        madeFrom: {
+            ...openedWith,
+            entryIds: moved.entries.map(({ id }: { id: string }) => id),
+        },
+        confirmedCopyIds: [],
         selections: [
             {
                 editionId: newEdition,
@@ -981,7 +989,7 @@ test('a move is refused when the entry was removed or the Release moved on meanw
     await removeScopedCollection(oldAlbum, {
         list: 'library',
         editionId: oldEdition,
-        confirmRemoval: true,
+        confirmedCopyIds: await copyIds(oldAlbum),
     });
     const gone = await moveHere();
     assert.equal(gone.status, 409);

@@ -19,6 +19,9 @@ export type Confirmation = {
     confirm: string;
 };
 
+/** Asks to remove Copies, and says which, so that no others are removed. */
+export type RemovalConfirmation = Confirmation & { copyIds: string[] };
+
 /** The choices for one Edition in the Library dialog. */
 export type DraftChoices = {
     editionId: string | null;
@@ -72,23 +75,27 @@ function releaseText(
     );
 }
 
-function removal(count: number, rows: string[]): Confirmation {
+function removal(
+    copies: EditionSelection['copies'],
+    rows: string[],
+): RemovalConfirmation {
     return {
         title: 'Remove from Library',
         rows,
         note: 'Kept: the Album’s details and your Edition corrections.',
         cancel: 'Cancel',
-        confirm: `Remove ${copyCount(count)}`,
+        confirm: `Remove ${copyCount(copies.length)}`,
+        copyIds: copies.map(({ id }) => id),
     };
 }
 
 /** Asks to remove all Copies of the given Editions. */
 export function scopedRemovalConfirmation(
     editions: readonly EditionSelection[],
-): Confirmation {
+): RemovalConfirmation {
     const affected = editions.filter(({ copies }) => copies.length > 0);
     return removal(
-        affected.reduce((total, { copies }) => total + copies.length, 0),
+        affected.flatMap(({ copies }) => copies),
         affected.map(({ name, copies }) => copiesRow(name, copies)),
     );
 }
@@ -109,8 +116,8 @@ export function draftRemovalConfirmation({
     editions: readonly EditionSelection[];
     draft: readonly DraftChoices[];
     removedReleaseIds: readonly string[];
-}): Confirmation | null {
-    let count = 0;
+}): RemovalConfirmation | null {
+    const removedCopies: EditionSelection['copies'] = [];
     const editionRows = editions.flatMap((edition) => {
         const choices = draft.find((row) => row.editionId === edition.id);
         const formats = choices?.selected ? choices.formats : null;
@@ -119,7 +126,7 @@ export function draftRemovalConfirmation({
                 copy.releaseId === null &&
                 !copy.formats.some((format) => formats?.includes(format)),
         );
-        count += removed.length;
+        removedCopies.push(...removed);
         return removed.length ? [copiesRow(edition.name, removed)] : [];
     });
     const removedReleases = editions.flatMap((edition) =>
@@ -138,16 +145,16 @@ export function draftRemovalConfirmation({
     const releaseRows = removedReleases.map(({ edition, release }) => {
         const copies = editions
             .flatMap((entry) => entry.copies)
-            .filter(({ releaseId }) => releaseId === release.id).length;
-        count += copies;
+            .filter(({ releaseId }) => releaseId === release.id);
+        removedCopies.push(...copies);
         return [
             ...(named ? [edition.name] : []),
             releaseText(release, releaseDates),
-            ...(copies > 1 ? [copyCount(copies)] : []),
+            ...(copies.length > 1 ? [copyCount(copies.length)] : []),
         ].join(' · ');
     });
     const rows = [...editionRows, ...releaseRows];
-    return rows.length ? removal(count, rows) : null;
+    return rows.length ? removal(removedCopies, rows) : null;
 }
 
 /** What changed for a whole Edition in the Library dialog, or null. */

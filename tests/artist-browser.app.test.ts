@@ -445,9 +445,12 @@ test(
                         )
                     ).json();
                     const selections = `${base}/api/albums/${albumId(number)}/selections`;
-                    const { editions } = (await (
+                    const { editions, entries } = (await (
                         await page.request.get(selections)
-                    ).json()) as { editions: { id: string; kind: string }[] };
+                    ).json()) as {
+                        editions: { id: string; kind: string }[];
+                        entries: { id: string }[];
+                    };
                     const unknown = editions.find(
                         ({ kind }) => kind === 'unknown',
                     );
@@ -456,9 +459,12 @@ test(
                             ? await page.request.put(selections, {
                                   data: {
                                       list,
-                                      draftEditions: editions.map(
-                                          ({ id, kind }) => ({ id, kind }),
-                                      ),
+                                      madeFrom: {
+                                          editions: editions.map(
+                                              ({ id, kind }) => ({ id, kind }),
+                                          ),
+                                          entryIds: entries.map(({ id }) => id),
+                                      },
                                       album,
                                       selections: [
                                           { editionId: null, formats },

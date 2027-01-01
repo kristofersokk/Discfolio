@@ -94,3 +94,15 @@ Removed or changed, because the Wishlist dialog and its questions are gone:
   `scoped-collection-actions`, `edition-selection-browser`, `artist-browser` and
   `check-standalone` save their wishes through the hearts' route.
   `wishlist` now expects Formats in Discfolio's order, not in the order sent.
+
+**Changed after the review of the epic:** a heart could show as off although its
+wish was stored, when a Release row's change or another wish was still being saved:
+the older answer came last. Every change of the page, and every loading of its
+selections, now waits until the one before it is saved and shown (`inTurn` in
+`edition-selections.tsx`). The pressed control shows its Spinner from the start.
+"Manage Library" and "Edit Library selections" are unavailable while a wish or a
+removal is being saved, as the Library button was before.
+
+Seen failing, in `overlapping-changes-browser`: "a wish waits for another change…"
+and "the offer, a Release row and "In Library" wait…", against the page as it was
+(the second request was sent at once).

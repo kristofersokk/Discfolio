@@ -11,6 +11,7 @@
 - [04](./issues/04-wish-for-editions-and-releases-from-their-hearts.md): Edition hearts open the Format popover for their own wish, Release hearts switch theirs in one press, and the collection dialog is the Library dialog only
 - [05](./issues/05-offer-to-remove-a-fulfilled-wish.md): The toast of an added Copy names the wishes it fulfils for 12 seconds; the server removes only those that the Copy still fulfils, and F6 reaches the button
 - [06](./issues/06-show-in-search-what-is-saved.md): Search and the Artist page share `SavedBadges`, filled green and gold, and `useSavedAlbums`, with the same message and Retry when it cannot be loaded which Albums are saved
+- Review of the epic: six findings were fixed. An outdated page deletes no Copy that no question named, built together with [46/01](../46-catalog-and-artwork-follow-ups/issues/01-refuse-a-save-when-the-saved-selections-changed.md); changes wait for each other, so a heart never shows an older state; and the offer's toast lets presses through to an open dialog, gives the focus to nothing that is closing and has room for its Spinner. The Answers of [02](./issues/02-confirm-in-discfolios-own-dialog.md), [04](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) and [05](./issues/05-offer-to-remove-a-fulfilled-wish.md) describe them
 
 ## Issue order
 

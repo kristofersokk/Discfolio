@@ -5,11 +5,7 @@ import {
     removeWish,
     saveWish,
 } from '@/library/selections';
-import {
-    EditionsChangedError,
-    editionsChangedCode,
-    LibraryError,
-} from '@/library/store';
+import { LibraryError, OutdatedError } from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,9 +21,9 @@ async function answer(
     try {
         return Response.json(await change());
     } catch (error) {
-        if (error instanceof EditionsChangedError)
+        if (error instanceof OutdatedError)
             return Response.json(
-                { error: error.message, code: editionsChangedCode },
+                { error: error.message, code: error.code },
                 { status: error.status },
             );
         if (error instanceof LibraryError)

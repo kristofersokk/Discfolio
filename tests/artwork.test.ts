@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { Migration001CreateSchema } from '@migrations/001-create-schema';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -53,10 +53,10 @@ async function saveSelection(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(albumId),
+                madeFrom: await madeFrom(albumId),
                 album,
                 selections: formats ? [{ editionId, formats }] : [],
-                confirmRemoval: true,
+                confirmedCopyIds: await copyIds(albumId),
             }),
         }),
         { params: Promise.resolve({ id: albumId }) },

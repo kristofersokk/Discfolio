@@ -10,6 +10,7 @@ import {
     catalogReleaseSchema,
     editionSelectionsResponseSchema,
     type EditionSelection,
+    type OwnedFormat,
 } from '@/library/schemas';
 
 const id = (value: number) =>
@@ -78,24 +79,33 @@ const european = release(13, editionId.standard, {
 });
 const releases = [german, british, european];
 
+/** A Copy, whose id ends in a number of its own. */
+const copy = (
+    number: number,
+    releaseId: string | null,
+    formats: OwnedFormat[],
+) => ({ id: id(200 + number), releaseId, formats });
+const copyIds = (...numbers: number[]) =>
+    numbers.map((number) => id(200 + number));
+
 const editions = [
     edition('Standard edition', editionId.standard, {
-        copies: [{ releaseId: european.id, formats: ['digital'] }],
+        copies: [copy(1, european.id, ['digital'])],
         wishlistFormats: [],
         wishlistCount: 1,
     }),
     edition('Deluxe edition', editionId.deluxe, {
         libraryFormats: ['vinyl'],
-        copies: [{ releaseId: null, formats: ['vinyl'] }],
+        copies: [copy(2, null, ['vinyl'])],
     }),
     edition('Expanded edition (+1 track)', editionId.expanded, {
         libraryFormats: ['cd', 'digital'],
         copies: [
-            { releaseId: null, formats: ['digital'] },
-            { releaseId: null, formats: ['cd'] },
-            { releaseId: german.id, formats: ['cd'] },
-            { releaseId: british.id, formats: ['cd'] },
-            { releaseId: british.id, formats: ['cd'] },
+            copy(3, null, ['digital']),
+            copy(4, null, ['cd']),
+            copy(5, german.id, ['cd']),
+            copy(6, british.id, ['cd']),
+            copy(7, british.id, ['cd']),
         ],
         wishlistCount: 2,
     }),
@@ -128,15 +138,17 @@ test('removing an Album’s or Edition’s Copies lists each Edition with its Co
         note: kept,
         cancel: 'Cancel',
         confirm: 'Remove 7 Copies',
+        copyIds: copyIds(1, 2, 3, 4, 5, 6, 7),
     });
     const one = scopedRemovalConfirmation([editions[0]!]);
     assert.equal(one.confirm, 'Remove 1 Copy');
+    assert.deepEqual(one.copyIds, copyIds(1));
 });
 
 test('a Copy whose Formats are unknown is counted without them', () => {
     const { rows } = scopedRemovalConfirmation([
         edition('Standard edition', editionId.standard, {
-            copies: [{ releaseId: id(99), formats: [] }],
+            copies: [copy(8, id(99), [])],
         }),
     ]);
     assert.deepEqual(rows, ['Standard edition · 1 Copy']);
@@ -169,6 +181,7 @@ test('a save that removes one Edition’s Releases lists them, with each Copy co
         '1985 · United Kingdom · CD · 2 Copies',
     ]);
     assert.equal(removal?.confirm, 'Remove 3 Copies');
+    assert.deepEqual(removal?.copyIds, copyIds(5, 6, 7));
 });
 
 test('a save that removes Releases of several Editions names the Edition of each', () => {
@@ -197,6 +210,7 @@ test('a save that deselects Editions and Formats and removes Releases lists ever
         note: kept,
         cancel: 'Cancel',
         confirm: 'Remove 3 Copies',
+        copyIds: copyIds(2, 3, 5),
     });
 });
 
@@ -205,9 +219,9 @@ test('a save counts every Copy with a deselected Format', () => {
         editions: [
             edition('Standard edition', editionId.standard, {
                 copies: [
-                    { releaseId: null, formats: ['cd'] },
-                    { releaseId: null, formats: ['cd'] },
-                    { releaseId: null, formats: ['vinyl'] },
+                    copy(9, null, ['cd']),
+                    copy(10, null, ['cd']),
+                    copy(11, null, ['vinyl']),
                 ],
             }),
         ],
@@ -220,6 +234,7 @@ test('a save counts every Copy with a deselected Format', () => {
     });
     assert.deepEqual(removal?.rows, ['Standard edition · 2 Copies: CD']);
     assert.equal(removal?.confirm, 'Remove 2 Copies');
+    assert.deepEqual(removal?.copyIds, copyIds(9, 10));
 });
 
 test('a Release without a date, country or Format is listed by its title', () => {
@@ -227,7 +242,7 @@ test('a Release without a date, country or Format is listed by its title', () =>
     const removal = draftRemovalConfirmation({
         editions: [
             edition('Standard edition', editionId.standard, {
-                copies: [{ releaseId: bare.id, formats: [] }],
+                copies: [copy(12, bare.id, [])],
             }),
         ],
         draft: [],

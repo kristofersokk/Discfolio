@@ -10,7 +10,7 @@ import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as listWishlist } from '@/app/api/wishlist/route';
 import { GET as getWish } from '@/app/api/wishlist/[id]/route';
 import { createDatabaseConfig } from '@/db/config';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
 import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -43,10 +43,10 @@ async function save(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(albumId),
+                madeFrom: await madeFrom(albumId),
                 album: details(albumId),
                 selections: formats ? [{ editionId: null, formats }] : [],
-                confirmRemoval,
+                confirmedCopyIds: confirmRemoval ? await copyIds(albumId) : [],
             }),
         }),
         { params: Promise.resolve({ id: albumId }) },

@@ -60,6 +60,7 @@ type Selections = {
         name: string;
         wishlistFormats: string[] | null;
         wishlistCount: number;
+        copies: { id: string }[];
     }[];
 };
 
@@ -83,10 +84,16 @@ async function savedWishes(base: string, albumId: string) {
 
 /** Removes the Copies of the Album, as another tab would. */
 async function removeCopies(base: string, albumId: string) {
+    const { editions } = await readSelections(base, albumId);
     const response = await fetch(`${base}/api/albums/${albumId}/selections`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ list: 'library', confirmRemoval: true }),
+        body: JSON.stringify({
+            list: 'library',
+            confirmedCopyIds: editions.flatMap(({ copies }) =>
+                copies.map(({ id }) => id),
+            ),
+        }),
     });
     assert.equal(response.status, 200, await response.text());
 }

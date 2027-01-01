@@ -26,7 +26,7 @@ const { AlbumEntity, CopyEntity, WishlistSelectionEntity } =
 const { deriveEditions } = await import('@/library/edition-derivation');
 const { refreshSavedAlbum } = await import('@/library/refresh');
 const { listSelectedAlbums } = await import('@/library/selections');
-const { draftEditions } = await import('./support/draft-editions.ts');
+const { copyIds, madeFrom } = await import('./support/made-from.ts');
 const { changeWish, unwishEdition, wishForEdition } =
     await import('./support/wishes.ts');
 
@@ -211,7 +211,7 @@ async function withCatalog(t: TestContext, initial: Json[]) {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        draftEditions: await draftEditions(hopeId),
+                        madeFrom: await madeFrom(hopeId),
                         ...body,
                     }),
                 }),
@@ -1935,7 +1935,7 @@ test('a save from a page opened before the Editions were derived again is refuse
     assert.ok(standard);
     const draft = {
         list: 'library',
-        draftEditions: await draftEditions(hopeId),
+        madeFrom: await madeFrom(hopeId),
         selections: [{ editionId: standard.id, formats: ['cd'] }],
     };
     const target = {
@@ -1989,7 +1989,7 @@ test('a save from a page opened before the Album had any Editions is refused', a
     ]);
     const draft = {
         list: 'library',
-        draftEditions: await draftEditions(hopeId),
+        madeFrom: await madeFrom(hopeId),
         selections: [{ editionId: null, formats: ['cd'] }],
     };
     await catalog.discover();
@@ -2014,7 +2014,7 @@ test('a save goes through when only the name of an Edition changed since the dia
     assert.ok(standard);
     const draft = {
         list: 'library',
-        draftEditions: await draftEditions(hopeId),
+        madeFrom: await madeFrom(hopeId),
         selections: [{ editionId: standard.id, formats: ['cd'] }],
     };
     await catalog.rename(standard.id, 'Marigold');
@@ -2022,12 +2022,12 @@ test('a save goes through when only the name of an Edition changed since the dia
     assert.deepEqual([saved.name, saved.libraryFormats], ['Marigold', ['cd']]);
 });
 
-test('a save that does not say which Editions its draft was made from is refused', async (t) => {
+test('a save that does not say what its draft was made from is refused', async (t) => {
     const catalog = await withCatalog(t, [hopeRelease(cd)]);
     await catalog.discover();
     const response = await catalog.save({
         list: 'library',
-        draftEditions: undefined,
+        madeFrom: undefined,
         selections: [],
     });
     assert.equal(response.status, 400);
@@ -2226,7 +2226,11 @@ test('a renamed Edition without Releases is shown while a Copy keeps it, and hid
         'Standard edition',
         'Marigold',
     ]);
-    await catalog.select({ list: 'library', selections: [] });
+    await catalog.select({
+        list: 'library',
+        selections: [],
+        confirmedCopyIds: await copyIds(hopeId),
+    });
     assert.deepEqual(await shownNames(catalog), ['Standard edition']);
 });
 
@@ -2338,14 +2342,22 @@ test('saving to the Unknown edition uses a hidden one only while no Edition is s
     };
     const [unknown] = (await catalog.select(toUnknown)).editions;
     await catalog.rename(unknown.id, 'Marigold');
-    await catalog.select({ list: 'library', selections: [] });
+    await catalog.select({
+        list: 'library',
+        selections: [],
+        confirmedCopyIds: await copyIds(hopeId),
+    });
     assert.deepEqual(await shownNames(catalog), []);
     const [again] = (await catalog.select(toUnknown)).editions;
     assert.deepEqual([again.id, again.name], [unknown.id, 'Marigold']);
 
     // With a Standard edition shown and the Unknown one hidden, the save
     // comes from a page that is out of date.
-    await catalog.select({ list: 'library', selections: [] });
+    await catalog.select({
+        list: 'library',
+        selections: [],
+        confirmedCopyIds: await copyIds(hopeId),
+    });
     catalog.state.releases = [
         hopeRelease(cd),
         withoutTracks(hopeRelease(marigoldVinyl)),

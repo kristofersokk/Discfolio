@@ -567,17 +567,20 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('release-row-actions-browser', async (base, page) => {
-            const response = await fetch(
-                `${base}/api/albums/${noJacketRequired}/selections`,
-                {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        list: 'library',
-                        confirmRemoval: true,
-                    }),
-                },
-            );
+            const url = `${base}/api/albums/${noJacketRequired}/selections`;
+            const { editions } = (await (await fetch(url)).json()) as {
+                editions: { copies: { id: string }[] }[];
+            };
+            const response = await fetch(url, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    list: 'library',
+                    confirmedCopyIds: editions.flatMap(({ copies }) =>
+                        copies.map(({ id }) => id),
+                    ),
+                }),
+            });
             assert.equal(response.status, 200, await response.text());
             await wishForWanted(base);
             await page.setViewportSize({ width: 1280, height: 900 });

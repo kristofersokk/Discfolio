@@ -98,6 +98,10 @@ A Release's Library control adds a Copy at once, and opens the Library dialog wh
 you own it. The confirmation lists what is removed. The Album's details and your Edition
 corrections are always kept, also after the last entry is removed, and are there
 if you add the Album again.
+If Copies or wishes of the Album were added or removed meanwhile, for example in
+another tab, a save from the Library dialog changes nothing, and neither does a
+removal that would remove a Copy the confirmation did not list. The page shows
+what is saved now and asks you to choose again.
 An Edition's actions also list its associated catalog Releases; Editions
 themselves do not have a MusicBrainz identity. Each Release card names the
 Edition derived for it. When MusicBrainz adds a Release, Copies and wishes keep
