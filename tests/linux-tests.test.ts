@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const scriptUrl = new URL('../scripts/linux-tests.mjs', import.meta.url);
 const {
-    changedBrowserTests,
+    changedAppTests,
     checkWsl,
     copiedFiles,
     linuxCommand,
@@ -107,14 +107,16 @@ test('a run without test files, or with something else, is refused', () => {
     refused(['../other/tests/a.test.ts'], /outside this worktree/u);
 });
 
-test('the changed browser tests are those that differ from the merge base with main', (t) => {
+test('the changed app tests are those that differ from the merge base with main', (t) => {
     const { root, git, write, commit } = repository(t);
-    assert.deepEqual(changedBrowserTests(root), []);
+    assert.deepEqual(changedAppTests(root), []);
 
     write('committed-browser.app.test.ts', '// changed\n');
     write('new-committed-browser.app.test.ts', '// new\n');
     write('library.test.ts', '// changed\n');
-    write('demo-mode.app.test.ts', '// an app test without a browser\n');
+    // App tests whose names say nothing of a browser.
+    write('browser.app.test.ts', '// new\n');
+    write('sheet.app.test.ts', '// new\n');
     commit('Change tests');
     // What changes on main after the branch started is not the branch's.
     git('checkout', '--quiet', 'main');
@@ -132,17 +134,19 @@ test('the changed browser tests are those that differ from the merge base with m
         'tests/old-browser.app.test.ts',
         'tests/renamed-browser.app.test.ts',
     );
-    assert.deepEqual(changedBrowserTests(root), [
+    assert.deepEqual(changedAppTests(root), [
+        'tests/browser.app.test.ts',
         'tests/committed-browser.app.test.ts',
         'tests/edited-browser.app.test.ts',
         'tests/new-committed-browser.app.test.ts',
         'tests/renamed-browser.app.test.ts',
+        'tests/sheet.app.test.ts',
         'tests/staged-browser.app.test.ts',
         'tests/é new-browser.app.test.ts',
     ]);
 });
 
-test('a run of the changed browser tests succeeds and says so when there are none', (t) => {
+test('a run of the changed app tests succeeds and says so when there are none', (t) => {
     const { root } = repository(t);
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [fileURLToPath(scriptUrl), ...args], {
@@ -152,7 +156,7 @@ test('a run of the changed browser tests succeeds and says so when there are non
         });
     const none = run('--changed');
     assert.equal(none.status, 0, none.stderr);
-    assert.match(none.stdout, /No browser test differs from main/u);
+    assert.match(none.stdout, /No app test differs from main/u);
 
     const mixed = run('--changed', 'tests/same-browser.app.test.ts');
     assert.equal(mixed.status, 1);

@@ -353,7 +353,7 @@ test('a run without any test is reported with the reason', async (context) => {
     assert.equal(code, PASSED);
     assert.match(
         text,
-        /^npm run test:linux -- --changed passed \(.*\)\. No browser test differs from main, so none was run\.$/u,
+        /^npm run test:linux -- --changed passed \(.*\)\. No app test differs from main, so none was run\.$/u,
     );
 });
 

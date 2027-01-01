@@ -231,6 +231,11 @@ export function changedSince(
  */
 const confirmedCopyIdsSchema = z.array(z.uuid()).default([]);
 
+const releaseIdsSchema = z
+    .array(z.uuid())
+    .max(500, 'Choose at most 500 Releases at a time.')
+    .default([]);
+
 /** A wish is saved and removed by its target instead (see `wishSaveSchema`). */
 const libraryOnlySchema = z.literal('library');
 
@@ -238,7 +243,7 @@ export const editionSelectionsChangeSchema = z
     .object({
         list: libraryOnlySchema,
         confirmedCopyIds: confirmedCopyIdsSchema,
-        removeReleaseIds: z.array(z.uuid()).max(500).default([]),
+        removeReleaseIds: releaseIdsSchema,
         // The save is refused when this is not the current state.
         madeFrom: madeFromSchema,
         selections: z
@@ -249,13 +254,10 @@ export const editionSelectionsChangeSchema = z
                     // with Editions but no Unknown one refuses null.
                     editionId: z.uuid().nullable(),
                     formats: editionFormatsSchema.nullable(),
-                    releaseIds: z.array(z.uuid()).max(500).default([]),
+                    releaseIds: releaseIdsSchema,
                     removeWish: z.boolean().optional(),
                     // Only removes their wishes, and adds no Copy.
-                    removeWishReleaseIds: z
-                        .array(z.uuid())
-                        .max(500)
-                        .default([]),
+                    removeWishReleaseIds: releaseIdsSchema,
                 }),
             )
             .max(100),

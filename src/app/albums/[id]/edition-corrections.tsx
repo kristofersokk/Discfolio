@@ -17,6 +17,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { editionsResponseSchema, type Edition } from '@/library/schemas';
 import { readLibraryResponse } from '@/app/library-response';
+import { readableMessage } from '@/app/readable-error';
 import { useToasts } from '@/app/toasts';
 import { ErrorMark } from '@/components/atoms/error-mark';
 import { Button } from '@/components/atoms/button';
@@ -164,10 +165,6 @@ export function EditionCorrections({
     );
 }
 
-function errorMessage(caught: unknown, fallback: string): string {
-    return caught instanceof Error ? caught.message : fallback;
-}
-
 /** The Edition a Release is in, and whether the collector moved it there. */
 function editionOfRelease(editions: Edition[], releaseId: string) {
     const current = editions.find((edition) =>
@@ -206,7 +203,7 @@ function CorrectionMenuItem({
             onClick={() => {
                 onError('');
                 void correct().then(onDone, (caught: unknown) =>
-                    onError(errorMessage(caught, failure)),
+                    onError(readableMessage(caught, failure)),
                 );
             }}
         >
@@ -278,7 +275,7 @@ function useDialogSubmit(close: () => void) {
             close();
             return true;
         } catch (caught) {
-            setError(errorMessage(caught, failure));
+            setError(readableMessage(caught, failure));
             return false;
         } finally {
             setBusy(false);
@@ -417,7 +414,7 @@ export function MoveReleaseDialog({
             if (
                 !(await submit(
                     () => makeEdition(releaseId, newName),
-                    'The Release could not be moved.',
+                    'The Release could not be moved. Please retry.',
                 ))
             )
                 nameInput.current?.focus();
@@ -429,7 +426,7 @@ export function MoveReleaseDialog({
         }
         await submit(
             () => move(releaseId, target.editionId),
-            'The Release could not be moved.',
+            'The Release could not be moved. Please retry.',
         );
     }
     return (
@@ -690,7 +687,7 @@ export function RenameEditionDialog({
         }
         await submit(
             () => rename(edition.id, name),
-            'The Edition could not be renamed.',
+            'The Edition could not be renamed. Please retry.',
         );
     }
     return (

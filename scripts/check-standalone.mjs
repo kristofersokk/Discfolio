@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { copyOutput, stop } from './standalone-checks.mjs';
 const id = '00000000-0000-4000-8000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
+const config = join(directory, 'config');
 const pixel = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     'base64',
@@ -44,56 +46,63 @@ async function close(server) {
     );
 }
 
-async function stop() {
-    if (child && child.exitCode === null) {
-        const exited = once(child, 'exit');
-        child.kill();
-        await exited;
-    }
-}
-
 try {
     const catalogPort = await listen(catalog);
     const probe = createServer();
     const port = await listen(probe);
     await close(probe);
     const base = `http://127.0.0.1:${port}`;
-    const standalone = resolve('.next', 'standalone');
-    cpSync('migrations', join(standalone, 'migrations'), { recursive: true });
-    cpSync('src/db', join(standalone, 'src', 'db'), { recursive: true });
-    mkdirSync(join(standalone, 'scripts'), { recursive: true });
-    cpSync(
-        'scripts/start-standalone.mjs',
-        join(standalone, 'scripts', 'start-standalone.mjs'),
-    );
+    const output = resolve('.next', 'standalone');
+    for (const folder of ['docs', 'tests']) {
+        assert.equal(
+            existsSync(join(output, folder)),
+            false,
+            `Standalone output must not include ${folder}/: something makes the build trace the whole project.`,
+        );
+    }
     for (const suffix of ['', '-wal', '-shm', '-journal']) {
         assert.equal(
-            existsSync(join(standalone, '.data', `discfolio.sqlite${suffix}`)),
+            existsSync(join(output, '.data', `discfolio.sqlite${suffix}`)),
             false,
             'Standalone output must not include a local collection database.',
         );
     }
     const license = 'src/app/fonts/OFL.txt';
     assert.ok(
-        existsSync(join(standalone, license)),
+        existsSync(join(output, license)),
         'Standalone output must include the license text of the font files.',
     );
     assert.deepEqual(
-        readFileSync(join(standalone, license)),
+        readFileSync(join(output, license)),
         readFileSync(license),
     );
-    async function start() {
+    // The app runs from a copy outside the repository, laid out as the
+    // Dockerfile does it, so that nothing the output lacks is found here.
+    const app = join(directory, 'app');
+    copyOutput(output, app);
+    for (const path of [
+        '.next/static',
+        'public',
+        'migrations',
+        'src/db',
+        'scripts/start-standalone.mjs',
+    ])
+        cpSync(path, join(app, path), { recursive: true });
+    async function start(configDirectory) {
+        const env = {
+            ...process.env,
+            PORT: String(port),
+            HOSTNAME: '127.0.0.1',
+            DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/`,
+            DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/`,
+        };
+        delete env.NODE_PATH;
+        delete env.DISCFOLIO_CONFIG_DIR;
+        if (configDirectory) env.DISCFOLIO_CONFIG_DIR = configDirectory;
         child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
             windowsHide: true,
-            cwd: standalone,
-            env: {
-                ...process.env,
-                PORT: String(port),
-                HOSTNAME: '127.0.0.1',
-                DISCFOLIO_CONFIG_DIR: directory,
-                DISCFOLIO_MUSICBRAINZ_URL: `http://127.0.0.1:${catalogPort}/`,
-                DISCFOLIO_ARTWORK_URL: `http://127.0.0.1:${catalogPort}/`,
-            },
+            cwd: app,
+            env,
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         child.stdout.on('data', (chunk) => {
@@ -164,7 +173,16 @@ try {
         });
     };
 
-    await start();
+    await start(config);
+    const page = await (await fetch(base)).text();
+    const assets = new Set(page.match(/\/_next\/static\/[^"'\\\s)]+/gu));
+    assert.ok(assets.size > 0, 'The start page must name its static files.');
+    for (const asset of assets)
+        assert.equal(
+            (await fetch(`${base}${asset}`)).status,
+            200,
+            `Standalone must serve ${asset}.`,
+        );
     let response = await fetch(`${base}/api/albums/${id}/artwork`, {
         cache: 'no-store',
     });
@@ -180,9 +198,9 @@ try {
     assert.equal(response.status, 200, await response.text());
     response = await saveWish([]);
     assert.equal(response.status, 200, await response.text());
-    await stop();
+    await stop(child);
     await close(catalog);
-    await start();
+    await start(config);
     response = await fetch(`${base}/api/albums/${id}/artwork`, {
         cache: 'no-store',
     });
@@ -210,11 +228,17 @@ try {
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/library`);
     assert.deepEqual((await response.json())[0].formats, ['digital']);
+    await stop(child);
+    // Without DISCFOLIO_CONFIG_DIR, the database is in .data beside the app.
+    await start();
+    response = await fetch(`${base}/api/library`);
+    assert.deepEqual(await response.json(), []);
+    assert.ok(existsSync(join(app, '.data', 'discfolio.sqlite')));
     console.log(
         'Standalone Library, Wishlist, and Edition persistence and offline editing passed.',
     );
 } finally {
-    await stop();
+    await stop(child);
     if (catalog.listening) await close(catalog);
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: 10 });
 }

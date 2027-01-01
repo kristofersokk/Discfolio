@@ -1,6 +1,6 @@
 # 46: Catalog and artwork follow-ups
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 
@@ -53,3 +53,5 @@ Epics 39 and 40 left these flaws:
 - Written from the follow-up triage on 2026-12-28, with the user's approval. Replaces [39/10](../39-catalog-follow-ups/issues/10-do-not-ask-for-a-retry-when-a-stored-cover-is-gone.md), [39/12](../39-catalog-follow-ups/issues/12-do-not-let-a-stale-dialog-undo-another-tab.md), [39/14](../39-catalog-follow-ups/issues/14-do-not-let-abandoned-searches-hold-up-a-new-one.md), [40/11](../40-interface-and-image-follow-ups/issues/11-show-that-a-retried-album-artwork-loads.md) and [40/13](../40-interface-and-image-follow-ups/issues/13-finish-failed-album-artwork-requests.md).
 - Waits for epic 41, which changes the same dialog. [Epic 45](../45-split-the-largest-source-files/spec.md) waits for this one, because it splits files that 01 and 03 change.
 - 05 was added on 2027-01-01 with the user's approval. It replaces [42/07](../42-artist-page/issues/07-say-something-readable-when-a-request-fails-on-the-other-pages.md).
+- 06 and 07 were added on 2027-01-01 with the user's approval. 06 replaces [44/14](../44-retro-findings-focus-design-coverage-and-waiting/issues/14-the-standalone-output-has-the-whole-project.md). Neither changes what the collector sees.
+- 01 was built and landed with [epic 41](../41-album-wishes-and-direct-wishlist/spec.md), whose review needed the same check.

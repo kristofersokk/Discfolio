@@ -6,7 +6,7 @@ import {
     readLibraryResponse,
     readWishlist,
 } from './library-response';
-import { request } from './request';
+import { readableMessage } from './readable-error';
 import { Button } from '@/components/atoms/button';
 import { collectionListLabels } from '@/library/release-collection';
 import type { SavedAlbum, WishedAlbum } from '@/library/schemas';
@@ -57,11 +57,9 @@ export function useSavedAlbums(attempt: number): SavedAlbums {
             set({ items: last, pending: true, error: '' });
             const label = collectionListLabels[list];
             try {
-                const response = await request(
-                    `/api/${list}`,
-                    controller.signal,
-                    `${label} request failed. Please retry.`,
-                );
+                const response = await fetch(`/api/${list}`, {
+                    signal: controller.signal,
+                });
                 const items = read(await readLibraryResponse(response, label));
                 if (controller.signal.aborted) return;
                 loaded(items);
@@ -71,10 +69,10 @@ export function useSavedAlbums(attempt: number): SavedAlbums {
                 set({
                     items: last,
                     pending: false,
-                    error:
-                        caught instanceof Error
-                            ? caught.message
-                            : 'Saved albums could not be loaded. Please retry.',
+                    error: readableMessage(
+                        caught,
+                        `${label} request failed. Please retry.`,
+                    ),
                 });
             }
         }

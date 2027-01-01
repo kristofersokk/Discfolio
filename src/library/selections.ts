@@ -248,16 +248,21 @@ export async function removeScopedCollection(
 ) {
     await withDatabase((orm) =>
         queueWrite(orm, async (em) => {
-            const copies = await em
-                .getRepository(CopyEntity)
-                .find({ album: albumId });
+            // Also the confirmed ones that are in another Album by now.
+            const copies = await em.getRepository(CopyEntity).find({
+                $or: [
+                    { album: albumId },
+                    { id: { $in: change.confirmedCopyIds } },
+                ],
+            });
             const scoped = copies.filter(
-                ({ edition }) =>
-                    change.editionId === undefined ||
-                    edition.id === change.editionId,
+                ({ album, edition }) =>
+                    album.id === albumId &&
+                    (change.editionId === undefined ||
+                        edition.id === change.editionId),
             );
             refuseUnconfirmed(scoped, change.confirmedCopyIds);
-            // One that is in another Edition now would stay unnoticed.
+            // One that is in another Edition or Album now would stay unnoticed.
             if (
                 copies.some(
                     (copy) =>
