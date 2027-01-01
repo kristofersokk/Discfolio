@@ -6,9 +6,38 @@
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] `next build` no longer warns that it traces the whole project, and the standalone output has only what the app needs. The Answer names its size before and after.
-- [ ] `npm run test:standalone` fails when the output holds `docs/` or `tests/`, and passes.
-- [ ] The output still has the font's license text, the migrations and what the start script needs, and a start with `DISCFOLIO_CONFIG_DIR` set and one without it both work.
-- [ ] The Docker image builds and starts, or the Answer says that this could not be tried.
+- [x] `next build` no longer warns that it traces the whole project, and the standalone output has only what the app needs. The Answer names its size before and after.
+- [x] `npm run test:standalone` fails when the output holds `docs/` or `tests/`, and passes.
+- [x] The output still has the font's license text, the migrations and what the start script needs, and a start with `DISCFOLIO_CONFIG_DIR` set and one without it both work.
+- [x] The Docker image builds and starts, or the Answer says that this could not be tried.
+
+## Answer
+
+`getConfigDirectory` has `/*turbopackIgnore: true*/`, and the build no longer
+warns. The standalone output, measured on Windows right after `next build`, went
+from 90.1 MB to 31.4 MB. Before, it had `.next`, `migrations`, `node_modules`,
+`src`, `docs` (53 MB), `tests`, `scripts`, `openapi` and the project's root
+files. Now it has `.next`, `migrations`, `node_modules`, `src`, `package.json`
+and `server.js`.
+
+The output did not hold everything the start script needs, before this ticket
+either: a copy of it outside the repository stopped with "Cannot find package
+'@mikro-orm/sqlite'". The build bundles that package and
+`@mikro-orm/migrations` into the server, and the start script imports them from
+`node_modules`. Only the repository's `node_modules` hid this, so the Docker
+image most likely did not start. Both are now in `serverExternalPackages`, which
+puts them and what they need into the output's `node_modules`.
+
+`test:standalone` now starts a copy of the output outside the repository, laid
+out as the Dockerfile does it, first with `DISCFOLIO_CONFIG_DIR` set and also
+without it. It passes on Windows, and on Linux in WSL, where it was run once
+through a temporary test file.
+
+The Docker image was not built or started: Docker was not running.
+
+Seen failing first, with `npm run test:standalone`: on the old build,
+"Standalone output must not include docs/"; with only the comment, "Cannot find
+package '@mikro-orm/sqlite'". No assertion was removed or weakened; the checks
+for a local database and the font license still read the output itself.

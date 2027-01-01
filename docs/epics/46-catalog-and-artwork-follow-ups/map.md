@@ -10,6 +10,7 @@
 - [01](./issues/01-refuse-a-save-when-the-saved-selections-changed.md): A save from the Library dialog names the Editions, Copies and wishes its draft was made from, and every removal names the Copies that its question listed; the server refuses with 409 when they are not the saved ones
 - [05](./issues/05-say-something-readable-when-a-request-fails.md): A failed request shows only messages written for the collector (`ReadableError`), and otherwise the sentence of the page for that failure
 - [07](./issues/07-pick-every-changed-browser-test-on-linux.md): `test:linux -- --changed` picks every changed app test, by the same check as the app test guard
+- [06](./issues/06-build-only-what-the-app-needs.md): The standalone output has only what the app and its start script need, and `test:standalone` starts a copy of it outside the repository
 
 ## Issue order
 
@@ -20,5 +21,5 @@
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | resolved |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved |
 | [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | resolved |
-| [06: Build only what the app needs](./issues/06-build-only-what-the-app-needs.md)                                     | None       | claimed  |
+| [06: Build only what the app needs](./issues/06-build-only-what-the-app-needs.md)                                     | None       | resolved |
 | [07: Pick every changed browser test on Linux](./issues/07-pick-every-changed-browser-test-on-linux.md)               | None       | resolved |
