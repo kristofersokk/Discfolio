@@ -5,14 +5,10 @@ import { Menu } from '@base-ui/react/menu';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { z } from 'zod';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    unknownEditionName,
     editionSelectionsChangeSchema,
-    editionSelectionsResponseSchema,
-    fulfilledWishRemovalResponseSchema,
     catalogReleasePageSchema,
     formatLabels,
     ownedFormats,
@@ -27,13 +23,12 @@ import { outdatedMessages, type OutdatedCode } from '@/library/store';
 import { requestCollectionCountRefresh } from '@/app/collection-counts';
 import { outdatedCode, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
-import { ReadableError, readableMessage } from '@/app/readable-error';
+import { readableMessage } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
     FormatSelector,
     FormatSelectorPanel,
     formatFilterOptions,
-    type FormatFilter,
 } from '@/components/molecules/format-selector';
 import { Button } from '@/components/atoms/button';
 import {
@@ -95,6 +90,23 @@ import {
 import { FulfilledWishes } from './fulfilled-wishes';
 import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
 import {
+    changeIsSaved,
+    draftChange,
+    makeDraft,
+    rowAfterMove,
+    type DraftRow,
+} from './library-draft';
+import {
+    albumDetails,
+    loadSelections,
+    readFulfilledWishRemoval,
+    readSelections,
+    sendSelections,
+    sendWish,
+    type Fulfilled,
+    type Selections,
+} from './selection-requests';
+import {
     albumRefreshMenuActions,
     editionReleases,
     musicBrainzUrl,
@@ -102,93 +114,6 @@ import {
 
 const releaseFormats = formatFilterOptions(true);
 const wishNames = new Intl.ListFormat('en-GB');
-type Draft = {
-    /** Null is the Unknown edition that saving creates for an Album without Editions. */
-    editionId: string | null;
-    name: string;
-    selected: boolean;
-    /** Whether the Edition had an Edition-level selection when the draft started. */
-    saved: boolean;
-    formats: OwnedFormat[];
-    removeWish: boolean;
-    removeWishReleaseIds: string[];
-    releaseIds: string[];
-    includeUnspecified: boolean;
-    releaseFilter: FormatFilter;
-    /**
-     * The Release the dialog was opened for from its row, or that was moved
-     * here in the dialog, in its Edition's row: the exact Releases are shown
-     * open, even for an Edition that has no Edition-level selection.
-     */
-    exactRelease: string | null;
-};
-
-/**
- * The row after a Release of its Edition was moved here. An Edition that was
- * switched on only to reach its exact Releases is switched off again, with
- * those still open, so that saving adds nothing for the whole Edition. Where
- * they were open without the switch, it was switched on for the Edition itself.
- */
-function rowAfterMove(row: Draft, releaseId: string): Draft {
-    const others = (ids: string[]) => ids.filter((id) => id !== releaseId);
-    // Choices about this Release were made before it was here.
-    const kept = {
-        ...row,
-        releaseIds: others(row.releaseIds),
-        removeWishReleaseIds: others(row.removeWishReleaseIds),
-    };
-    if (
-        !row.selected ||
-        row.saved ||
-        row.exactRelease !== null ||
-        row.formats.length > 0 ||
-        row.includeUnspecified
-    )
-        return kept;
-    return {
-        ...kept,
-        selected: false,
-        removeWish: false,
-        exactRelease: releaseId,
-    };
-}
-
-/** The Copies that a change added and the wishes that they fulfil. */
-type Fulfilled = NonNullable<ReturnType<typeof readSelections>['fulfilled']>;
-
-function readAnswer<T>(schema: z.ZodType<T>, value: unknown): T {
-    const result = schema.safeParse(value);
-    if (!result.success)
-        throw new ReadableError(
-            'Editions returned an invalid response. Please retry.',
-        );
-    return result.data;
-}
-const readSelections = (value: unknown) =>
-    readAnswer(editionSelectionsResponseSchema, value);
-
-function makeDraft(editions: EditionSelection[]): Draft[] {
-    const rows: { id: string | null; name: string }[] = editions.length
-        ? editions
-        : [{ id: null, name: unknownEditionName }];
-    return rows.map(({ id, name }) => {
-        const edition = editions.find((item) => item.id === id);
-        const formats = edition?.libraryFormats;
-        return {
-            editionId: id,
-            name,
-            selected: formats != null,
-            saved: formats != null,
-            formats: formats ?? [],
-            removeWish: false,
-            removeWishReleaseIds: [],
-            releaseIds: [],
-            includeUnspecified: formats != null,
-            releaseFilter: 'all',
-            exactRelease: null,
-        };
-    });
-}
 
 export function EditionSelections({
     album,
@@ -243,8 +168,8 @@ export function EditionSelections({
     const [outdatedError, setOutdatedError] = useState('');
     const [dialogOpen, setDialogOpen] = useState(false);
     const [scope, setScope] = useState<string | null | undefined>(undefined);
-    const [draft, setDraftState] = useState<Draft[]>([]);
-    const [initial, setInitial] = useState<Draft[]>([]);
+    const [draft, setDraftState] = useState<DraftRow[]>([]);
+    const [initial, setInitial] = useState<DraftRow[]>([]);
     // The Editions the draft was made from; `editions` can change under it.
     const [draftEditions, setDraftEditions] = useState<EditionSelection[]>([]);
     // The Album's Copies and wishes, and those the draft was made from, which
@@ -282,7 +207,7 @@ export function EditionSelections({
     const savingWish = wishesSaving > 0;
     const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
     const [releasesElsewhere, setReleasesElsewhere] = useState<
-        ReturnType<typeof readSelections>['releasesElsewhere']
+        Selections['releasesElsewhere']
     >([]);
     // The Release whose entries are being moved here from another Album.
     const [moving, setMoving] = useState<string | null>(null);
@@ -319,13 +244,9 @@ export function EditionSelections({
         const controller = new AbortController();
         void inTurn(async () => {
             try {
-                const response = await fetch(
-                    `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                    { signal: controller.signal },
-                );
-                const data = readSelections(
-                    await readLibraryResponse(response, 'Editions'),
-                );
+                const data = await loadSelections(album.id, {
+                    signal: controller.signal,
+                });
                 if (!controller.signal.aborted) applySelections(data, false);
             } catch (caught) {
                 if (!controller.signal.aborted) {
@@ -418,7 +339,7 @@ export function EditionSelections({
     }
 
     function startDraft(
-        rows: Draft[],
+        rows: DraftRow[],
         madeFrom: { editions: EditionSelection[]; entries: CollectionEntry[] },
     ) {
         draftNumber.current += 1;
@@ -458,12 +379,7 @@ export function EditionSelections({
     /** Loads and shows the current Editions, or resolves to null. */
     async function showCurrentEditions() {
         try {
-            const response = await fetch(
-                `/api/albums/${encodeURIComponent(album.id)}/selections`,
-            );
-            const current = readSelections(
-                await readLibraryResponse(response, 'Editions'),
-            );
+            const current = await loadSelections(album.id);
             applySelections(current);
             return current;
         } catch {
@@ -490,7 +406,7 @@ export function EditionSelections({
      * about: an open draft takes them over, and stays outdated by any others.
      */
     function applySelections(
-        data: ReturnType<typeof readSelections>,
+        data: Selections,
         changed = true,
         own?: (entry: CollectionEntry) => boolean,
     ) {
@@ -563,9 +479,7 @@ export function EditionSelections({
         setMoveErrors(({ [releaseId]: _previous, ...rest }) => rest);
         await inTurn(async () => {
             try {
-                const data = readSelections(
-                    await readLibraryResponse(await send(), 'Editions'),
-                );
+                const data = await readSelections(await send());
                 applySelections(
                     data,
                     true,
@@ -591,16 +505,6 @@ export function EditionSelections({
      * closed meanwhile, and a draft started since is left alone.
      */
     async function moveEntriesHere(release: RowRelease) {
-        const request = async (init?: RequestInit) =>
-            readSelections(
-                await readLibraryResponse(
-                    await fetch(
-                        `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                        init,
-                    ),
-                    'Editions',
-                ),
-            );
         const movedIn = draftNumber.current;
         setMoving(release.id);
         setMoveErrors(({ [release.id]: _previous, ...rest }) => rest);
@@ -609,18 +513,20 @@ export function EditionSelections({
             try {
                 try {
                     applySelections(
-                        await request({
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ releaseId: release.id }),
-                        }),
+                        await readSelections(
+                            await sendSelections(album.id, 'POST', {
+                                releaseId: release.id,
+                            }),
+                        ),
                         true,
                         own,
                     );
                 } catch (caught) {
                     // The answer to a finished move may be lost, and the entry may
                     // be gone, so what is saved now is shown.
-                    const current = await request().catch(() => null);
+                    const current = await loadSelections(album.id).catch(
+                        () => null,
+                    );
                     if (!current) throw caught;
                     applySelections(current, true, own);
                     const state = releaseCollectionState(current, release.id);
@@ -656,23 +562,6 @@ export function EditionSelections({
         });
     }
 
-    /** What saves the Album with its first entry. */
-    const albumDetails = { ...album, credits: album.credits ?? [] };
-
-    const wishPath = `/api/albums/${encodeURIComponent(album.id)}/wish`;
-    const sendWish = (
-        method: 'PUT' | 'DELETE',
-        body: {
-            target: WishTarget;
-            formats?: OwnedFormat[];
-            album?: typeof albumDetails;
-        },
-    ) =>
-        fetch(wishPath, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-        });
     const releaseTarget = ({ id }: RowRelease): WishTarget => ({
         type: 'release',
         releaseId: id,
@@ -709,24 +598,15 @@ export function EditionSelections({
                 release.id,
                 () =>
                     list === 'library'
-                        ? fetch(
-                              `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                              {
-                                  method: 'PATCH',
-                                  headers: {
-                                      'Content-Type': 'application/json',
-                                  },
-                                  body: JSON.stringify({
-                                      list,
-                                      action: 'add',
-                                      releaseId: release.id,
-                                      album: albumDetails,
-                                  }),
-                              },
-                          )
-                        : sendWish('PUT', {
+                        ? sendSelections(album.id, 'PATCH', {
+                              list,
+                              action: 'add',
+                              releaseId: release.id,
+                              album: albumDetails(album),
+                          })
+                        : sendWish(album.id, 'PUT', {
                               target: releaseTarget(release),
-                              album: albumDetails,
+                              album: albumDetails(album),
                           }),
                 `${release.title} added to ${collectionListLabels[list]}.`,
                 `${release.title} could not be added to ${collectionListLabels[list]}. Please retry.`,
@@ -739,7 +619,10 @@ export function EditionSelections({
             void saveRowChange(
                 'wishlist',
                 release.id,
-                () => sendWish('DELETE', { target: releaseTarget(release) }),
+                () =>
+                    sendWish(album.id, 'DELETE', {
+                        target: releaseTarget(release),
+                    }),
                 `${release.title} removed from Wishlist.`,
                 `${release.title} could not be removed from Wishlist. Please retry.`,
             );
@@ -769,19 +652,19 @@ export function EditionSelections({
         return inTurn(async () => {
             try {
                 const response = await (formats
-                    ? sendWish('PUT', { target, formats, album: albumDetails })
-                    : sendWish('DELETE', { target }));
+                    ? sendWish(album.id, 'PUT', {
+                          target,
+                          formats,
+                          album: albumDetails(album),
+                      })
+                    : sendWish(album.id, 'DELETE', { target }));
                 const code = await outdatedCode(response);
                 if (code) {
                     const { current, message } = await showWhatChanged(code);
                     // Without them, the popover stays to try again.
                     return current ? null : message;
                 }
-                applySelections(
-                    readSelections(
-                        await readLibraryResponse(response, 'Editions'),
-                    ),
-                );
+                applySelections(await readSelections(response));
                 notify(
                     formats
                         ? `${label} saved on Wishlist.`
@@ -827,19 +710,13 @@ export function EditionSelections({
         setOutdatedError('');
         return inTurn(async () => {
             try {
-                const response = await fetch(wishPath, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                const data = await readFulfilledWishRemoval(
+                    await sendWish(album.id, 'DELETE', {
                         fulfilled: {
                             copyIds,
                             wishIds: wishes.map(({ id }) => id),
                         },
                     }),
-                });
-                const data = readAnswer(
-                    fulfilledWishRemovalResponseSchema,
-                    await readLibraryResponse(response, 'Editions'),
                 );
                 applySelections(data, true, ({ id }) =>
                     wishes.some((wish) => wish.id === id),
@@ -877,7 +754,7 @@ export function EditionSelections({
         });
     }
 
-    async function remove(edition?: Draft) {
+    async function remove(edition?: DraftRow) {
         const target = edition === undefined ? 'this Album' : edition.name;
         const removal = scopedRemovalConfirmation(
             edition === undefined
@@ -899,18 +776,11 @@ export function EditionSelections({
         };
         await inTurn(async () => {
             try {
-                const response = await fetch(
-                    `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                    {
-                        method: 'DELETE',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            list: 'library',
-                            editionId: edition?.editionId ?? undefined,
-                            confirmedCopyIds: removal.copyIds,
-                        }),
-                    },
-                );
+                const response = await sendSelections(album.id, 'DELETE', {
+                    list: 'library',
+                    editionId: edition?.editionId ?? undefined,
+                    confirmedCopyIds: removal.copyIds,
+                });
                 const code = await outdatedCode(response);
                 if (code) {
                     const { current, message } = await showWhatChanged(code);
@@ -918,9 +788,7 @@ export function EditionSelections({
                     else setError(message);
                     return;
                 }
-                const data = readSelections(
-                    await readLibraryResponse(response, 'Editions'),
-                );
+                const data = await readSelections(response);
                 applySelections(data);
                 focusIfGone(data.editions);
                 notify(
@@ -1007,7 +875,7 @@ export function EditionSelections({
     }
 
     /** The Library action of the Album, or of an Edition's card. */
-    function libraryAction(active: boolean, edition?: Draft) {
+    function libraryAction(active: boolean, edition?: DraftRow) {
         const hero = edition === undefined;
         const target = hero ? 'Album' : edition.name;
         const name = active
@@ -1107,53 +975,13 @@ export function EditionSelections({
         const value = {
             list: 'library',
             madeFrom: madeFrom(),
-            album: albumDetails,
-            removeReleaseIds: removedReleaseIds,
-            selections: draft
-                .filter((item) => {
-                    // Shown only for its exact Releases: saves only those.
-                    if (!item.selected)
-                        return (
-                            item.releaseIds.length > 0 ||
-                            item.removeWishReleaseIds.length > 0
-                        );
-                    const hasSavedRelease = releases.some(
-                        (release) =>
-                            savedReleases.library.includes(release.id) &&
-                            release.editionId === item.editionId,
-                    );
-                    return !(
-                        hasSavedRelease &&
-                        item.formats.length === 0 &&
-                        item.releaseIds.length === 0 &&
-                        item.removeWishReleaseIds.length === 0
-                    );
-                })
-                .map(
-                    ({
-                        editionId,
-                        selected,
-                        formats,
-                        removeWish,
-                        releaseIds,
-                        removeWishReleaseIds,
-                        includeUnspecified,
-                    }) => ({
-                        editionId,
-                        formats:
-                            !selected ||
-                            ((releaseIds.length ||
-                                removeWishReleaseIds.length) &&
-                                !includeUnspecified &&
-                                formats.length === 0)
-                                ? null
-                                : formats,
-                        removeWish:
-                            selected && removeWish && formats.length > 0,
-                        releaseIds,
-                        removeWishReleaseIds,
-                    }),
-                ),
+            album: albumDetails(album),
+            ...draftChange({
+                draft,
+                removedReleaseIds,
+                releases,
+                libraryReleaseIds: savedReleases.library,
+            }),
         };
         const parsed = editionSelectionsChangeSchema.safeParse(value);
         if (!parsed.success) {
@@ -1175,26 +1003,17 @@ export function EditionSelections({
         setError('');
         await inTurn(async () => {
             try {
-                const response = await fetch(
-                    `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                    {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            ...parsed.data,
-                            madeFrom: madeFrom(),
-                            confirmedCopyIds: removal?.copyIds ?? [],
-                        }),
-                    },
-                );
+                const response = await sendSelections(album.id, 'PUT', {
+                    ...parsed.data,
+                    madeFrom: madeFrom(),
+                    confirmedCopyIds: removal?.copyIds ?? [],
+                });
                 const code = await outdatedCode(response);
                 if (code) {
                     await restartDraft(code);
                     return;
                 }
-                const data = readSelections(
-                    await readLibraryResponse(response, 'Editions'),
-                );
+                const data = await readSelections(response);
                 applySelections(data);
                 closeDialogAndRestoreFocus();
                 notifySaved('Library selections saved.', data.fulfilled);
@@ -1207,53 +1026,9 @@ export function EditionSelections({
                     )
                 ) {
                     try {
-                        const response = await fetch(
-                            `/api/albums/${encodeURIComponent(album.id)}/selections`,
-                        );
-                        const current = readSelections(
-                            await readLibraryResponse(response, 'Editions'),
-                        );
+                        const current = await loadSelections(album.id);
                         applySelections(current);
-                        const actual = current.editions.filter(
-                            (edition) => edition.libraryFormats !== null,
-                        );
-                        const confirmed =
-                            actual.length === parsed.data.selections.length &&
-                            parsed.data.removeReleaseIds.every(
-                                (id) => !current.libraryReleaseIds.includes(id),
-                            ) &&
-                            parsed.data.selections.every((selection) => {
-                                if (
-                                    selection.removeWishReleaseIds.some((id) =>
-                                        current.wishlistReleaseIds.includes(id),
-                                    ) ||
-                                    selection.releaseIds.some(
-                                        (id) =>
-                                            !current.libraryReleaseIds.includes(
-                                                id,
-                                            ),
-                                    )
-                                )
-                                    return false;
-                                if (selection.formats === null) return true;
-                                const edition = actual.find((item) =>
-                                    selection.editionId === null
-                                        ? item.kind === 'unknown'
-                                        : item.id === selection.editionId,
-                                );
-                                return (
-                                    edition?.libraryFormats?.length ===
-                                        selection.formats.length &&
-                                    selection.formats.every((format) =>
-                                        edition.libraryFormats?.includes(
-                                            format,
-                                        ),
-                                    ) &&
-                                    (!selection.removeWish ||
-                                        edition.wishlistFormats === null)
-                                );
-                            });
-                        if (confirmed) {
+                        if (changeIsSaved(parsed.data, current)) {
                             closeDialogAndRestoreFocus();
                             notify('Library selections saved.');
                             return;
