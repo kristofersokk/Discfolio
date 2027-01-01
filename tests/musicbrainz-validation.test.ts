@@ -3,11 +3,11 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test, type TestContext } from 'node:test';
 import { CatalogError } from '@/catalog/catalog-error';
+import { browseReleases } from '@/catalog/musicbrainz-releases';
 import {
     getArtistLinks,
     getAlbumForRefresh,
     searchAlbums,
-    browseReleases,
 } from '@/catalog/musicbrainz';
 
 const albumId = '00000000-0000-4000-8000-000000000001';

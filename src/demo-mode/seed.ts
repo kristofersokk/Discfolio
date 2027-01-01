@@ -6,7 +6,10 @@ import {
     isNewDatabase,
     reportMigrationFailure,
 } from '@/db/startup-migration';
-import { releaseIdentification, tracklistDetails } from '@/catalog/musicbrainz';
+import {
+    releaseIdentification,
+    tracklistDetails,
+} from '@/catalog/musicbrainz-releases';
 import { AlbumEntity } from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
 import { deriveEditions } from '@/library/edition-derivation';

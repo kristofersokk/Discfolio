@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { CatalogError } from '@/catalog/catalog-error';
-import { browseReleases } from '@/catalog/musicbrainz';
+import { browseReleases } from '@/catalog/musicbrainz-releases';
 
 const albumId = '00000000-0000-4000-8000-000000000001';
 const requestInterval = 1_000;
