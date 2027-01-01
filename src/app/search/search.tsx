@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent, MouseEvent } from 'react';
+import type { FormEvent, MouseEvent, RefObject } from 'react';
 import type { Album, Artist } from '@/catalog/musicbrainz';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/atoms/button';
@@ -15,14 +15,22 @@ import {
     LoadingStatusText,
 } from '@/app/browse-card-skeleton';
 import { ArtistCredits } from '@/components/molecules/artist-credits';
+import { SavedBadges } from '@/components/molecules/saved-badges';
 import { isCardInteractiveTarget } from '@/app/card-navigation';
 import { useListAnimation } from '@/app/list-animation';
 import { focusAfterRetry } from '@/app/retry-focus';
+import {
+    SavedAlbumsError,
+    SavedAlbumsStatus,
+    savedStateOf,
+    useSavedAlbums,
+} from '@/app/saved-albums';
 import {
     readAlbumPage,
     readArtistPage,
     readCatalogResponse,
 } from '@/app/catalog-response';
+import { LoadMoreButton } from './load-more-button';
 import { timeAgo } from './time-ago';
 
 type SearchStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -293,14 +301,19 @@ function SearchStatusLine<T>({
     kind,
     results,
     hasQuery,
+    lineRef: line,
+    retryRef,
     onRetry,
 }: {
     kind: 'artist' | 'album';
     results: SearchResults<T>;
     hasQuery: boolean;
+    /** The line itself, which takes the focus of a Retry that goes away. */
+    lineRef: RefObject<HTMLDivElement | null>;
+    /** The Retry of a page that failed to load. */
+    retryRef: RefObject<HTMLButtonElement | null>;
     onRetry: (request: SearchRequest) => void;
 }) {
-    const line = useRef<HTMLDivElement>(null);
     const retry = (event: MouseEvent<HTMLElement>) => {
         if (!results.request) return;
         focusAfterRetry(event.currentTarget, line.current);
@@ -324,7 +337,12 @@ function SearchStatusLine<T>({
                 />
             </div>
             {hasFailedPage(results) && (
-                <Button variant='outline' type='button' onClick={retry}>
+                <Button
+                    ref={retryRef}
+                    variant='outline'
+                    type='button'
+                    onClick={retry}
+                >
                     Retry {kind} search
                 </Button>
             )}
@@ -420,6 +438,23 @@ function SearchStatusContent<T>({
     );
 }
 
+/**
+ * What gets the focus when a section's "Load more" is gone: the Retry that
+ * replaces it, or else the first new result, or the last one without any new.
+ */
+function focusAfterLoadMore(
+    retry: HTMLElement | null,
+    section: HTMLElement | null,
+    firstNew: number,
+) {
+    if (retry) return retry;
+    const items = section?.querySelectorAll(
+        '[data-slot="search-results"] > li',
+    );
+    const item = items?.[firstNew] ?? items?.[items.length - 1];
+    return item?.querySelector('a');
+}
+
 export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     const router = useRouter();
     const [query, setQuery] = useState(initialQuery);
@@ -435,6 +470,14 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
     } = useCatalogSearch(query, requestAlbumPage);
     const artistListRef = useListAnimation<HTMLUListElement>();
     const albumListRef = useListAnimation<HTMLUListElement>();
+    const artistSection = useRef<HTMLElement>(null);
+    const albumSection = useRef<HTMLElement>(null);
+    const artistLine = useRef<HTMLDivElement>(null);
+    const albumLine = useRef<HTMLDivElement>(null);
+    const artistRetry = useRef<HTMLButtonElement>(null);
+    const albumRetry = useRef<HTMLButtonElement>(null);
+    const [savedAttempt, setSavedAttempt] = useState(0);
+    const saved = useSavedAlbums(savedAttempt);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasQuery = Boolean(query.trim());
     const ownPath = `/search?${new URLSearchParams({ q: query })}`;
@@ -492,7 +535,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         type='submit'
                         // As tall as the field where it sits beside it.
                         className='min-[30.01rem]:h-full min-[30.01rem]:min-w-32'
-                        // Not for a typed search: a disabled button would
+                        // Not for a typed search: a pending button would
                         // also block Enter, which asks for fresh results.
                         pending={
                             isRunning(artists, 'submit') ||
@@ -505,6 +548,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                 </div>
             </form>
             <section
+                ref={artistSection}
                 className='search-result-section'
                 aria-labelledby='artist-results-heading'
                 aria-busy={artistsLoading}
@@ -514,6 +558,8 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     kind='artist'
                     results={artists}
                     hasQuery={hasQuery}
+                    lineRef={artistLine}
+                    retryRef={artistRetry}
                     onRetry={({ action, offset }) =>
                         void searchArtists(action, offset)
                     }
@@ -523,6 +569,7 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         ref={artistListRef}
                         className='results browse-results artist-results'
                         aria-label='Artist results'
+                        data-slot='search-results'
                     >
                         {artists.items.map((item) => (
                             <li key={item.id}>
@@ -558,25 +605,31 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         continued={artists.items.length > 0}
                     />
                 )}
-                {artists.nextOffset !== null && !hasFailedPage(artists) && (
-                    <Button
-                        variant='outline'
-                        wrap
-                        type='button'
-                        pending={isRunning(artists, 'more')}
-                        disabled={artists.status === 'loading'}
-                        onClick={() => {
-                            const offset = artists.nextOffset;
-                            if (offset !== null)
-                                void searchArtists('more', offset);
-                        }}
-                    >
-                        Load more artists
-                    </Button>
-                )}
+                <LoadMoreButton
+                    shown={
+                        artists.nextOffset !== null && !hasFailedPage(artists)
+                    }
+                    pending={isRunning(artists, 'more')}
+                    disabled={artists.status === 'loading'}
+                    count={artists.items.length}
+                    focusAfter={(firstNew) =>
+                        focusAfterLoadMore(
+                            artistRetry.current,
+                            artistSection.current,
+                            firstNew,
+                        )
+                    }
+                    onPress={() => {
+                        const offset = artists.nextOffset;
+                        if (offset !== null) void searchArtists('more', offset);
+                    }}
+                >
+                    Load more artists
+                </LoadMoreButton>
             </section>
 
             <section
+                ref={albumSection}
                 className='search-result-section'
                 aria-labelledby='album-results-heading'
                 aria-busy={albumsLoading}
@@ -586,15 +639,32 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                     kind='album'
                     results={albums}
                     hasQuery={hasQuery}
+                    lineRef={albumLine}
+                    retryRef={albumRetry}
                     onRetry={({ action, offset }) =>
                         void searchAlbums(action, offset)
                     }
                 />
+                {/* Silent until a Retry, as the page opens without results. */}
+                <SavedAlbumsStatus saved={saved} announced={savedAttempt > 0} />
+                {albums.items.length > 0 && (
+                    <SavedAlbumsError
+                        saved={saved}
+                        onRetry={(event) => {
+                            focusAfterRetry(
+                                event.currentTarget,
+                                albumLine.current,
+                            );
+                            setSavedAttempt((value) => value + 1);
+                        }}
+                    />
+                )}
                 {albums.items.length > 0 && (
                     <ul
                         ref={albumListRef}
                         className='results browse-results'
                         aria-label='Album results'
+                        data-slot='search-results'
                     >
                         {albums.items.map((item) => (
                             <li key={item.id}>
@@ -639,6 +709,9 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                                                 ownPath={ownPath}
                                             />
                                         </span>
+                                        <SavedBadges
+                                            {...savedStateOf(saved, item.id)}
+                                        />
                                     </span>
                                 </div>
                             </li>
@@ -652,22 +725,25 @@ export function CatalogSearch({ initialQuery }: { initialQuery: string }) {
                         continued={albums.items.length > 0}
                     />
                 )}
-                {albums.nextOffset !== null && !hasFailedPage(albums) && (
-                    <Button
-                        variant='outline'
-                        wrap
-                        type='button'
-                        pending={isRunning(albums, 'more')}
-                        disabled={albums.status === 'loading'}
-                        onClick={() => {
-                            const offset = albums.nextOffset;
-                            if (offset !== null)
-                                void searchAlbums('more', offset);
-                        }}
-                    >
-                        Load more albums
-                    </Button>
-                )}
+                <LoadMoreButton
+                    shown={albums.nextOffset !== null && !hasFailedPage(albums)}
+                    pending={isRunning(albums, 'more')}
+                    disabled={albums.status === 'loading'}
+                    count={albums.items.length}
+                    focusAfter={(firstNew) =>
+                        focusAfterLoadMore(
+                            albumRetry.current,
+                            albumSection.current,
+                            firstNew,
+                        )
+                    }
+                    onPress={() => {
+                        const offset = albums.nextOffset;
+                        if (offset !== null) void searchAlbums('more', offset);
+                    }}
+                >
+                    Load more albums
+                </LoadMoreButton>
             </section>
         </>
     );

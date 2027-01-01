@@ -150,6 +150,7 @@ test('demo Copies and wishes sit in derived Editions, not only Standard ones', a
         { name: 'Standard edition', libraryCount: 1, wishlistCount: 0 },
     ]);
     assert.deepEqual(await collectedEditions(ten), [
+        { name: 'Standard edition', libraryCount: 0, wishlistCount: 1 },
         {
             name: 'Deluxe edition (28 tracks)',
             libraryCount: 0,

@@ -134,17 +134,36 @@ function escapeHtml(text) {
 }
 
 /**
+ * What the mock Wikidata and Wikipedia know besides the downloaded images.
+ *
+ * @typedef {object} DemoSources
+ * @property {string} [failingArtistId] The Artist whose Wikidata item is
+ * answered with a 503, to show an Artist image that failed to load.
+ * @property {readonly { artistId: string, title: string, url: string, text: string }[]} [descriptions]
+ * The Artists with an article, and its introduction.
+ */
+
+/**
  * The relationships the mock MusicBrainz gives an Artist: a link to Wikidata
- * when the Artist's image is downloaded or meant to fail, and none otherwise.
+ * when the Artist has a description, or an image that is downloaded or meant
+ * to fail, and none otherwise.
  *
  * @param {string} dir
  * @param {string} artistId
- * @param {{ failingArtistId?: string }} [options] The Artist whose image
- * fails to load, as `artistImageResponse` takes it.
+ * @param {DemoSources} [sources]
  */
-export function artistRelations(dir, artistId, { failingArtistId } = {}) {
+export function artistRelations(
+    dir,
+    artistId,
+    { failingArtistId, descriptions = [] } = {},
+) {
     const id = artistId.toLowerCase();
-    if (id !== failingArtistId && !storedArtistImage(dir, id)) return [];
+    if (
+        id !== failingArtistId &&
+        !storedArtistImage(dir, id) &&
+        !descriptions.some((description) => description.artistId === id)
+    )
+        return [];
     return [
         {
             type: 'wikidata',
@@ -156,10 +175,12 @@ export function artistRelations(dir, artistId, { failingArtistId } = {}) {
     ];
 }
 
-function wikidataEntities(dir, item) {
-    const id = storedArtistIds(dir).find((id) => wikidataItem(id) === item);
-    const image = id && storedArtistImage(dir, id);
-    if (!image) return null;
+function wikidataEntities(dir, item, descriptions) {
+    const isItem = (id) => wikidataItem(id) === item;
+    const storedId = storedArtistIds(dir).find(isItem);
+    const image = storedId && storedArtistImage(dir, storedId);
+    const article = descriptions.find(({ artistId }) => isItem(artistId));
+    if (!image && !article) return null;
     const statement = (value) => ({
         rank: 'normal',
         mainsnak: {
@@ -173,9 +194,14 @@ function wikidataEntities(dir, item) {
                 id: item,
                 claims: {
                     // The MusicBrainz artist ID, and the image.
-                    P434: [statement(id)],
-                    P18: [statement(image.title.slice('File:'.length))],
+                    P434: [statement(article?.artistId ?? storedId)],
+                    ...(image && {
+                        P18: [statement(image.title.slice('File:'.length))],
+                    }),
                 },
+                sitelinks: article
+                    ? { enwiki: { site: 'enwiki', title: article.title } }
+                    : {},
             },
         },
     };
@@ -216,19 +242,41 @@ function commonsImageInfo(dir, title, origin) {
     return null;
 }
 
+function wikipediaPages(title, descriptions) {
+    const article = descriptions.find((value) => value.title === title);
+    return {
+        query: {
+            pages: [
+                article
+                    ? {
+                          title,
+                          extract: article.text,
+                          canonicalurl: article.url,
+                      }
+                    : { title, missing: true },
+            ],
+        },
+    };
+}
+
 /**
- * The answer of the mock Wikidata (`/wikidata/`) and Commons (`/commons/`)
- * services, made from the downloaded Artist images, so that the app's own
- * loader runs in the demo. Undefined for a path of another service.
+ * The answer of the mock Wikidata (`/wikidata/`), Commons (`/commons/`) and
+ * Wikipedia (`/wikipedia/`) services, made from the downloaded Artist images
+ * and the given descriptions, so that the app's own loaders run in the demo.
+ * Undefined for a path of another service.
  *
  * @param {string} dir
  * @param {URL} url The whole request URL; image links use its origin.
- * @param {{ failingArtistId?: string }} [options] The Artist whose Wikidata
- * item is answered with a 503, to show an Artist image that failed to load.
+ * @param {DemoSources} [sources]
  * @returns {{ status: number, contentType?: string, body?: Buffer | string } | undefined}
  */
-export function artistImageResponse(dir, url, { failingArtistId } = {}) {
-    if (!/^\/(?:wikidata|commons)\//u.test(url.pathname)) return undefined;
+export function artistSourceResponse(
+    dir,
+    url,
+    { failingArtistId, descriptions = [] } = {},
+) {
+    if (!/^\/(?:wikidata|commons|wikipedia)\//u.test(url.pathname))
+        return undefined;
     const file = new RegExp(`^/commons/files/(${idPattern})$`, 'u').exec(
         url.pathname,
     );
@@ -246,12 +294,17 @@ export function artistImageResponse(dir, url, { failingArtistId } = {}) {
         const item = url.searchParams.get('ids') ?? '';
         if (failingArtistId && item === wikidataItem(failingArtistId))
             return { status: 503 };
-        value = wikidataEntities(dir, item);
+        value = wikidataEntities(dir, item, descriptions);
     } else if (url.pathname === '/commons/w/api.php')
         value = commonsImageInfo(
             dir,
             url.searchParams.get('titles') ?? '',
             url.origin,
+        );
+    else if (url.pathname === '/wikipedia/w/api.php')
+        value = wikipediaPages(
+            url.searchParams.get('titles') ?? '',
+            descriptions,
         );
     if (!value) return { status: 404 };
     return {

@@ -79,28 +79,33 @@ export function AlbumDetail({
         setEditions(updated);
         setEditionRevision((value) => value + 1);
     }, []);
+    /** Shows the Album's current Editions, and resolves to whether it did. */
+    const reloadEditions = useCallback(async () => {
+        const update = ++editionsUpdate.current;
+        try {
+            const updated = editionsResponseSchema.parse(
+                await readLibraryResponse(
+                    await fetch(
+                        `/api/albums/${encodeURIComponent(id)}/editions`,
+                    ),
+                    'Editions',
+                ),
+            );
+            if (update !== editionsUpdate.current) return false;
+            setEditions(updated.editions);
+            return true;
+        } catch {
+            // The stored Editions stay shown; the next load retries.
+            return false;
+        }
+    }, [id]);
     // Release discovery derives the Album's Editions again.
     const releasesDiscovered = useCallback(() => {
         artworkChanged();
-        const update = ++editionsUpdate.current;
-        void (async () => {
-            try {
-                const updated = editionsResponseSchema.parse(
-                    await readLibraryResponse(
-                        await fetch(
-                            `/api/albums/${encodeURIComponent(id)}/editions`,
-                        ),
-                        'Editions',
-                    ),
-                );
-                if (update !== editionsUpdate.current) return;
-                setEditions(updated.editions);
-                setEditionRevision((value) => value + 1);
-            } catch {
-                // The stored Editions stay shown; the next load retries.
-            }
-        })();
-    }, [artworkChanged, id]);
+        void reloadEditions().then((shown) => {
+            if (shown) setEditionRevision((value) => value + 1);
+        });
+    }, [artworkChanged, reloadEditions]);
     useEffect(() => {
         const controller = new AbortController();
         const update = ++editionsUpdate.current;
@@ -274,6 +279,7 @@ export function AlbumDetail({
                         ownPath={albumHref(id, returnTo)}
                         catalogReleases={releases}
                         editionRevision={editionRevision}
+                        onEditionsOutdated={() => void reloadEditions()}
                         releaseRevision={artworkRevision}
                         onRefreshAlbumMetadata={() => void refreshCatalog()}
                         refreshingAlbumMetadata={refreshing}

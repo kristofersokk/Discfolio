@@ -72,7 +72,8 @@ test(
                 ),
             );
             assert.equal(library.length, 100);
-            assert.equal(wishlist.length, 50);
+            // An Album is listed once for each of its wishes.
+            assert.equal(new Set(wishlist.map(({ id }) => id)).size, 50);
 
             const representativeReleaseArtwork = await fetch(
                 `${url}/api/releases/8a503784-648b-4638-98f6-6d3ba624d198/artwork`,

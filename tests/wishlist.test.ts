@@ -10,33 +10,43 @@ import { PUT as saveSelections } from '@/app/api/albums/[id]/selections/route';
 import { GET as listWishlist } from '@/app/api/wishlist/route';
 import { GET as getWish } from '@/app/api/wishlist/[id]/route';
 import { createDatabaseConfig } from '@/db/config';
-import { draftEditions } from './support/draft-editions.ts';
+import { copyIds, madeFrom } from './support/made-from.ts';
+import { unwishEdition, wishForEdition } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const secondId = '00000000-0000-4000-8000-000000000002';
 
+const details = (albumId: string) => ({
+    id: albumId,
+    title: albumId === id ? 'Zulu' : 'Alpha',
+    artist: 'Artist',
+    year: null,
+    credits: [],
+});
+
+/** Saves the Album's Unknown edition in a list, or removes it without Formats. */
 async function save(
     list: 'library' | 'wishlist',
     formats: string[] | undefined,
     albumId = id,
     confirmRemoval = false,
 ) {
+    if (list === 'wishlist')
+        return formats
+            ? wishForEdition(albumId, null, formats, {
+                  album: details(albumId),
+              })
+            : unwishEdition(albumId, null);
     return saveSelections(
         new Request(`http://localhost/${albumId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 list,
-                draftEditions: await draftEditions(albumId),
-                album: {
-                    id: albumId,
-                    title: albumId === id ? 'Zulu' : 'Alpha',
-                    artist: 'Artist',
-                    year: null,
-                    credits: [],
-                },
+                madeFrom: await madeFrom(albumId),
+                album: details(albumId),
                 selections: formats ? [{ editionId: null, formats }] : [],
-                confirmRemoval,
+                confirmedCopyIds: confirmRemoval ? await copyIds(albumId) : [],
             }),
         }),
         { params: Promise.resolve({ id: albumId }) },
@@ -94,7 +104,7 @@ test('Wishlist keeps existing data and stays independent of the Library', async 
         );
         failing.close();
         assert.equal((await save('wishlist', [])).status, 500);
-        assert.deepEqual(await wishedFormats(), ['cd', 'vinyl']);
+        assert.deepEqual(await wishedFormats(), ['vinyl', 'cd']);
         const recovery = new DatabaseSync(join(directory, 'discfolio.sqlite'));
         recovery.exec('drop trigger fail_wish_update');
         recovery.close();

@@ -12,12 +12,18 @@ seed or of git: after the demo is ready it downloads covers (Cover Art Archive)
 and the linked Artist's portrait into the gitignored `.scratch/demo-artwork/`
 folder, which survives restarts, and the mock artwork service serves the
 covers. Mock MusicBrainz relationships, Wikidata and Commons services serve the
-Artist image to the app's own loader. For Stevie Wonder the mock Wikidata always
+Artist image to the app's own loader. A mock Wikipedia serves the description of
+RAYE: the real introduction of the article [Raye](https://en.wikipedia.org/wiki/Raye)
+by its authors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+kept in `src/demo-mode/fixtures.ts`. Every other Artist has none, and the demo page
+links to Tom Misch as the example. For Stevie Wonder the mock Wikidata always
 answers 503, so the demo page also links to an Artist image that failed to load.
 Offline, or for anything not downloaded, artwork requests return 404 so the UI
 shows honest placeholders; failed downloads are retried on the next start,
 covers the source does not have after 7 days, and existing files are reused
-(`scripts/demo-artwork.mjs`).
+(`scripts/demo-artwork.mjs`). An Artist page that was opened before its image was
+downloaded keeps the placeholder until **Refresh discography** or a restart of
+the demo.
 
 ## Representative Release subset
 

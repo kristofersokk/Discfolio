@@ -76,11 +76,21 @@ async function fetchArtistImage(
     }
 }
 
-export function ArtistImage({ id, name }: { id: string; name: string }) {
+export function ArtistImage({
+    id,
+    name,
+    look = 0,
+}: {
+    id: string;
+    name: string;
+    /** Another number looks again for an image that is not shown. */
+    look?: number;
+}) {
     const source = `/api/artists/${encodeURIComponent(id)}/image`;
     const key = `${source}\u0000portrait`;
     const [attempt, setAttempt] = useState(0);
     const frame = useRef<HTMLDivElement>(null);
+    const [tookFocus, setTookFocus] = useState(false);
     // Remember which Artist the image belongs to, so a previous Artist's image
     // is never shown while the next one loads.
     const [loaded, setLoaded] = useState<{
@@ -100,6 +110,12 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
                 if (controller.signal.aborted) {
                     if (image) URL.revokeObjectURL(image.url);
                     return;
+                }
+                // Another look than that of Retry removes a Retry too.
+                const area = frame.current;
+                if (area?.contains(document.activeElement)) {
+                    area.focus({ preventScroll: true });
+                    setTookFocus(true);
                 }
                 if (!image) {
                     setLoaded({ key, state: { status: 'missing' } });
@@ -121,7 +137,7 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
             }
         })();
         return () => controller.abort();
-    }, [attempt, key, source]);
+    }, [attempt, key, look, source]);
     useEffect(() => {
         if (!shown) return;
         imageCache.retain(key, shown);
@@ -135,7 +151,7 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
             className='artist-image'
             {...retryAreaProps(
                 `${name} Artist image`,
-                state.status === 'failed' || attempt > 0,
+                state.status === 'failed' || attempt > 0 || tookFocus,
             )}
         >
             {state.status === 'ready' ? (
@@ -159,7 +175,7 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
                 <div className='artist-portrait-error'>
                     <span role='status'>Artist image could not be loaded.</span>
                     <Button
-                        variant='outline'
+                        variant='filled'
                         type='button'
                         onClick={(event) => {
                             focusAfterRetry(event.currentTarget, frame.current);

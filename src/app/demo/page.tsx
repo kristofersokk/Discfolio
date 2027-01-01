@@ -2,13 +2,17 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import {
+    albumWishAlbum,
     demoFeaturedAlbums,
+    everyLevelWishes,
     failedImageArtist,
     movedRelease,
     previewAlbums,
     previewArtist,
     previewReleases,
     previewWishlistAlbums,
+    savedSearchArtist,
+    undescribedArtist,
     unlistedRelease,
     unlistedWishedRelease,
     unreadableItemArtist,
@@ -63,7 +67,17 @@ export default function DemoPage() {
                 <DemoCard
                     href={`/albums/${unlistedRelease.movedTo.id}`}
                     title='Album a Release moved to'
-                    description='Open the Album that lists the Release now, and move the Copy there from its row or the collection dialog.'
+                    description='Open the Album that lists the Release now, and move the Copy there from its row or the Library dialog.'
+                />
+                <DemoCard
+                    href={`/albums/${albumWishAlbum.id}`}
+                    title='Album wished for in any edition'
+                    description={`Open ${albumWishAlbum.title}, which is on the Wishlist as an Album, and change its Formats or remove it from its heart.`}
+                />
+                <DemoCard
+                    href={`/albums/${everyLevelWishes.albumId}`}
+                    title='Wishes at every level'
+                    description='Open an Album that is wished for in any edition, in its Standard edition and as exact Releases, and see the count on its heart.'
                 />
                 <DemoCard
                     href={`/albums/${unlistedWishedRelease.albumId}`}
@@ -97,10 +111,22 @@ export default function DemoPage() {
                     description='Artist and Album search results for an Artist in the Library.'
                 />
                 <DemoCard
+                    href={`/search?${new URLSearchParams({ q: savedSearchArtist })}`}
+                    title='Search with saved Albums'
+                    description='Album search results that are in the Library and on the Wishlist.'
+                />
+                <DemoCard
                     href={`/artists/${previewArtist.id}`}
                     title={`${previewArtist.name} discography`}
-                    description='The Artist page with its Albums and Library status.'
+                    description='The Artist page with a long description from Wikipedia, its Albums and Library status.'
                 />
+                {undescribedArtist && (
+                    <DemoCard
+                        href={`/artists/${undescribedArtist.id}`}
+                        title='Artist without a description'
+                        description={`The ${undescribedArtist.name} page, where the mock Wikidata names no Wikipedia article.`}
+                    />
+                )}
                 <DemoCard
                     href={`/artists/${failedImageArtist.id}`}
                     title='Artist image that fails to load'

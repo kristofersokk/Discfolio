@@ -134,10 +134,11 @@ export class Migration001CreateSchema extends Migration {
             `create table \`wishlist_selections\` (
                 \`id\` text not null primary key,
                 \`album_id\` text not null,
-                \`edition_id\` text not null,
+                \`edition_id\` text null,
                 \`release_id\` text null,
                 \`formats\` json not null,
                 \`date_added\` text null, constraint \`wishlist_selections_formats_check\` check (json_valid(\`formats\`) and json_type(\`formats\`) = 'array'),
+                constraint \`wishlist_selections_release_with_edition_check\` check (\`release_id\` is null or \`edition_id\` is not null),
                 foreign key (\`album_id\`) references \`saved_albums\` (\`id\`) on update cascade on delete cascade,
                 foreign key (\`edition_id\`) references \`editions\` (\`id\`) on update cascade on delete restrict,
                 foreign key (\`release_id\`) references \`catalog_releases\` (\`id\`) on update cascade on delete restrict
@@ -145,6 +146,9 @@ export class Migration001CreateSchema extends Migration {
         );
         this.addSql(
             `create index \`wishlist_selections_album_id_index\` on \`wishlist_selections\` (\`album_id\`);`,
+        );
+        this.addSql(
+            `create unique index \`wishlist_selections_album_wish_unique\` on \`wishlist_selections\` (\`album_id\`) where \`edition_id\` is null;`,
         );
         this.addSql(
             `create index \`wishlist_selections_edition_id_index\` on \`wishlist_selections\` (\`edition_id\`);`,
@@ -186,9 +190,41 @@ export class Migration001CreateSchema extends Migration {
                 \`source_url\` text not null
             );`,
         );
+        this.addSql(
+            `create table \`artists_without_image\` (
+                \`artist_id\` text not null primary key,
+                \`due\` integer not null
+            );`,
+        );
+        this.addSql(
+            `create table \`artist_descriptions\` (
+                \`artist_id\` text not null primary key,
+                \`text\` text null,
+                \`title\` text null,
+                \`url\` text null,
+                \`due\` integer not null
+            );`,
+        );
+        this.addSql(
+            `create table \`artist_discographies\` (
+                \`artist_id\` text not null primary key,
+                \`name\` text not null,
+                \`disambiguation\` text null,
+                \`type\` text null,
+                \`country\` text null,
+                \`albums\` json not null,
+                \`ineligible_ids\` json not null,
+                \`pseudo_only_ids\` json not null,
+                \`lost_albums\` integer not null,
+                \`completed_at\` text not null
+            );`,
+        );
     }
 
     override down(): void {
+        this.addSql('drop table `artist_discographies`;');
+        this.addSql('drop table `artist_descriptions`;');
+        this.addSql('drop table `artists_without_image`;');
         this.addSql('drop table `cached_artist_images`;');
         this.addSql('drop table `catalog_search_cache`;');
         this.addSql('drop table `release_discovery`;');

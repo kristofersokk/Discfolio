@@ -15,16 +15,18 @@ if (
     process.exit(1);
 }
 
-// Only the demo serves these two. For other tests nothing listens there, so an
-// Artist image is never fetched from the public services.
+// Only the demo serves these three. For other tests nothing listens there, so an
+// Artist's image and description are never fetched from the public services.
 process.env.DISCFOLIO_WIKIDATA_URL ??= 'http://127.0.0.1:1/';
 process.env.DISCFOLIO_COMMONS_URL ??= 'http://127.0.0.1:1/';
+process.env.DISCFOLIO_WIKIPEDIA_URL ??= 'http://127.0.0.1:1/';
 
 for (const endpoint of [
     process.env.DISCFOLIO_MUSICBRAINZ_URL,
     process.env.DISCFOLIO_ARTWORK_URL,
     process.env.DISCFOLIO_WIKIDATA_URL,
     process.env.DISCFOLIO_COMMONS_URL,
+    process.env.DISCFOLIO_WIKIPEDIA_URL,
 ]) {
     let url;
     try {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { albumIdSchema } from '@/catalog/schemas';
 import { catalogSources, metadataSources } from '@/library/metadata';
+import type { OutdatedCode } from '@/library/store';
 import {
     releaseDiscSchema,
     releaseEventSchema,
@@ -190,7 +191,7 @@ type DraftEdition = z.infer<typeof draftEditionSchema>;
  * whole-Edition Copy or wish follows the kind, so a draft made from others
  * could put it back on the wrong Edition. Names do not matter.
  */
-export function sameEditions(
+function sameEditions(
     one: readonly DraftEdition[],
     other: readonly DraftEdition[],
 ): boolean {
@@ -201,14 +202,45 @@ export function sameEditions(
     );
 }
 
+/** What the Library dialog's draft was made from. */
+const madeFromSchema = z.object({
+    /** The shown Editions, none for an Album that had none. */
+    editions: z.array(draftEditionSchema).max(500),
+    /** The Album's Copies and wishes. */
+    entryIds: z.array(z.uuid()),
+});
+type MadeFrom = z.infer<typeof madeFromSchema>;
+
+/** What of the Album is no longer as it was for the draft, or null. */
+export function changedSince(
+    madeFrom: MadeFrom,
+    current: MadeFrom,
+): OutdatedCode | null {
+    if (!sameEditions(madeFrom.editions, current.editions))
+        return 'editions-changed';
+    return new Set(madeFrom.entryIds).symmetricDifference(
+        new Set(current.entryIds),
+    ).size
+        ? 'selections-changed'
+        : null;
+}
+
+/**
+ * The Copies that the collector confirmed to remove, none when nothing was
+ * asked. A change that would remove others is refused.
+ */
+const confirmedCopyIdsSchema = z.array(z.uuid()).default([]);
+
+/** A wish is saved and removed by its target instead (see `wishSaveSchema`). */
+const libraryOnlySchema = z.literal('library');
+
 export const editionSelectionsChangeSchema = z
     .object({
-        list: z.enum(['library', 'wishlist']),
-        confirmRemoval: z.boolean().optional(),
+        list: libraryOnlySchema,
+        confirmedCopyIds: confirmedCopyIdsSchema,
         removeReleaseIds: z.array(z.uuid()).max(500).default([]),
-        // The shown Editions the draft was made from, none for an Album that
-        // had none. The save is refused when they are not the current ones.
-        draftEditions: z.array(draftEditionSchema).max(500),
+        // The save is refused when this is not the current state.
+        madeFrom: madeFromSchema,
         selections: z
             .array(
                 z.object({
@@ -219,6 +251,7 @@ export const editionSelectionsChangeSchema = z
                     formats: editionFormatsSchema.nullable(),
                     releaseIds: z.array(z.uuid()).max(500).default([]),
                     removeWish: z.boolean().optional(),
+                    // Only removes their wishes, and adds no Copy.
                     removeWishReleaseIds: z
                         .array(z.uuid())
                         .max(500)
@@ -238,26 +271,21 @@ export const editionSelectionsChangeSchema = z
                 });
             }
             editionIds.add(selection.editionId);
-            if (
-                selection.removeWishReleaseIds.some(
-                    (id) => !selection.releaseIds.includes(id),
-                ) ||
-                (selection.removeWish && selection.formats === null)
-            )
+            if (selection.removeWish && selection.formats === null)
                 context.addIssue({
                     code: 'custom',
                     message: 'Remove only wishes matching selected entries.',
                 });
-            if (selection.formats === null && selection.releaseIds.length === 0)
+            if (
+                selection.formats === null &&
+                selection.releaseIds.length === 0 &&
+                selection.removeWishReleaseIds.length === 0
+            )
                 context.addIssue({
                     code: 'custom',
                     message: 'Choose an unspecified or exact Release.',
                 });
-            if (
-                value.list === 'library' &&
-                selection.formats !== null &&
-                selection.formats.length === 0
-            ) {
+            if (selection.formats !== null && selection.formats.length === 0) {
                 context.addIssue({
                     code: 'custom',
                     message:
@@ -279,12 +307,12 @@ export const editionSelectionsChangeSchema = z
     });
 
 /**
- * A Release row's change to one exact Release: it adds the Release to a list
- * and leaves every other selection as it is saved. Removing it is a step in
- * the collection dialog, so a row cannot.
+ * A Release row's change to one exact Release: it adds the Release to the
+ * Library and leaves every other selection as it is saved. Removing it is a
+ * step in the Library dialog, so a row cannot.
  */
 export const releaseCollectionChangeSchema = z.strictObject({
-    list: z.enum(['library', 'wishlist']),
+    list: libraryOnlySchema,
     action: z.literal('add'),
     releaseId: z.uuid(),
     album: albumMetadataSchema.optional(),
@@ -297,17 +325,89 @@ export const releaseCollectionChangeSchema = z.strictObject({
 export const releaseEntriesMoveSchema = z.strictObject({ releaseId: z.uuid() });
 
 export const scopedCollectionRemovalSchema = z.strictObject({
-    list: z.enum(['library', 'wishlist']),
+    list: libraryOnlySchema,
     editionId: z.uuid().optional(),
-    confirmRemoval: z.boolean().optional(),
+    confirmedCopyIds: confirmedCopyIdsSchema,
 });
+
+const albumWishTargetSchema = z.strictObject({ type: z.literal('album') });
+/**
+ * The Edition as the page shows it. A whole-Edition wish follows the kind, so
+ * an Edition that has another kind now is not the one that was meant.
+ */
+const editionWishTargetSchema = z.strictObject({
+    type: z.literal('edition'),
+    // Null is the Unknown edition that an Album without Editions shows, which
+    // saving the wish creates.
+    editionId: z.uuid().nullable(),
+    kind: editionKindSchema,
+});
+const releaseWishTargetSchema = z.strictObject({
+    type: z.literal('release'),
+    releaseId: z.uuid(),
+});
+
+/** What a wish is for. A saved or removed wish names this one target. */
+const wishTargetSchema = z.discriminatedUnion('type', [
+    albumWishTargetSchema,
+    editionWishTargetSchema,
+    releaseWishTargetSchema,
+]);
+export type WishTarget = z.infer<typeof wishTargetSchema>;
+
+/**
+ * Saves the wish for a target, new or existing. No Format means any; a wish
+ * for a Release has none, as the Release has its own.
+ */
+export const wishSaveSchema = z.union([
+    z.strictObject({
+        target: z.discriminatedUnion('type', [
+            albumWishTargetSchema,
+            editionWishTargetSchema,
+        ]),
+        formats: editionFormatsSchema,
+        /** Saves the Album with its first entry. */
+        album: albumMetadataSchema.optional(),
+    }),
+    z.strictObject({
+        target: releaseWishTargetSchema,
+        album: albumMetadataSchema.optional(),
+    }),
+]);
+
+/**
+ * Wishes to remove: the one for a target, or those of the named ones that the
+ * named Copies still fulfil (see `removeFulfilledWishes`).
+ */
+export const wishRemovalSchema = z.union([
+    z.strictObject({ target: wishTargetSchema }),
+    z.strictObject({
+        fulfilled: z.strictObject({
+            copyIds: z.array(z.uuid()).min(1),
+            wishIds: z.array(z.uuid()).min(1),
+        }),
+    }),
+]);
+
+/** A wish that new Copies fulfil, as its offer to remove it names it. */
+const fulfilledWishSchema = z.object({
+    id: z.uuid(),
+    /** Null for the Album wish, which is for any Edition. */
+    editionName: z.string().nullable(),
+    /** None means any. */
+    formats: z.array(ownedFormatSchema),
+});
+export type FulfilledWish = z.infer<typeof fulfilledWishSchema>;
 
 const albumLinkSchema = z.object({ id: albumIdSchema, title: z.string() });
 export type AlbumLink = z.infer<typeof albumLinkSchema>;
 
 export const editionSelectionsResponseSchema = z.object({
     hasLibrary: z.boolean(),
+    /** Whether the Album, an Edition or a Release of it is wished for. */
     hasWishlist: z.boolean(),
+    /** The Formats of the Album wish, none for any; null without that wish. */
+    albumWishFormats: z.array(ownedFormatSchema).nullable().default(null),
     libraryReleaseIds: z.array(z.uuid()).default([]),
     libraryReleaseCopyCounts: z
         .array(
@@ -318,6 +418,21 @@ export const editionSelectionsResponseSchema = z.object({
         )
         .default([]),
     wishlistReleaseIds: z.array(z.uuid()).default([]),
+    /** Each of the Album's Copies and wishes, with the Release it names. */
+    entries: z
+        .array(z.object({ id: z.uuid(), releaseId: z.uuid().nullable() }))
+        .default([]),
+    /**
+     * Only in the answer to a change that added Copies: those that fulfil
+     * wishes, and these wishes, or null for none.
+     */
+    fulfilled: z
+        .object({
+            copyIds: z.array(z.uuid()),
+            wishes: z.array(fulfilledWishSchema),
+        })
+        .nullable()
+        .default(null),
     /**
      * The Album's Releases that a Copy or wish in another Album names, with
      * those Albums: MusicBrainz moved the Release here from them.
@@ -353,6 +468,19 @@ export const editionSelectionsResponseSchema = z.object({
                     }),
                 )
                 .default([]),
+            /**
+             * Each of the Edition's Copies: the Release it names, or null for
+             * a whole-Edition Copy, and its Formats.
+             */
+            copies: z
+                .array(
+                    z.object({
+                        id: z.uuid(),
+                        releaseId: z.uuid().nullable(),
+                        formats: z.array(ownedFormatSchema),
+                    }),
+                )
+                .default([]),
             libraryFormats: z.array(ownedFormatSchema).nullable(),
             wishlistFormats: z.array(ownedFormatSchema).nullable(),
             libraryCopyCount: z.number().int().nonnegative(),
@@ -361,6 +489,12 @@ export const editionSelectionsResponseSchema = z.object({
         }),
     ),
 });
+/** The answer to the removal of fulfilled wishes. */
+export const fulfilledWishRemovalResponseSchema =
+    editionSelectionsResponseSchema.extend({
+        /** The named wishes that stay, as the Copies fulfil them no more. */
+        keptWishIds: z.array(z.uuid()),
+    });
 /** The Albums other than its own in which Copies and wishes name a Release. */
 export type ReleaseElsewhere = Pick<
     z.infer<
@@ -368,6 +502,9 @@ export type ReleaseElsewhere = Pick<
     >['releasesElsewhere'][number],
     'library' | 'wishlist'
 >;
+export type CollectionEntry = z.infer<
+    typeof editionSelectionsResponseSchema
+>['entries'][number];
 export type EditionSelection = z.infer<
     typeof editionSelectionsResponseSchema
 >['editions'][number];
@@ -458,6 +595,8 @@ export type SavedAlbum = z.infer<typeof savedAlbumSchema>;
 export const wishedAlbumSchema = albumMetadataSchema.extend({
     formats: z.array(ownedFormatSchema),
     dateAdded: z.string().nullable().optional(),
+    /** Whether this is the Album wish, which has no Edition. */
+    anyEdition: z.boolean().optional(),
     editionId: z.uuid().optional(),
     editionName: z.string().optional(),
 });

@@ -114,14 +114,16 @@ The full level includes the quick one.
 - A subagent's foreground command is moved to the background after about 180
   seconds, queued or running, whatever its timeout. If it is the check of
   [step 6](#building-a-ticket) or another test run, start no second one and do not
-  end your turn, or the coordinator gets an empty report. Repeat a foreground
-  loop such as
-  `for i in $(seq 16); do grep -qE 'checks (passed|failed)' "<output file>" && break; sleep 10; done`,
-  reading the file after each in case the run broke off, until it has the result.
-  Only `npm run check` prints `checks passed`: for another test run, wait for its closing `ℹ fail` count
-  (`grep -q '^ℹ fail '`) or its completion notice. A `checks passed` from a
-  Git hook is not this run's result. If you give up, stop it as the
-  next bullet says.
+  end your turn, or the coordinator gets an empty report. Run
+  `npm run check:wait` in the same worktree, in the foreground, until it gives a
+  result. It waits for that worktree's `npm run check`, `npm test`,
+  `npm run test:files` or `npm run test:linux`, for at most 150 seconds at a
+  time, and prints only the result, with the extract and the log of what failed. Its exit code is 0
+  for passed, 1 for failed, 2 for still queued or running (run it again), and 3
+  for a run that was broken off or was never started, or if the command itself
+  fails. Runs of only fast checks,
+  such as those of a Git hook, are not waited for. If you give up, stop the run
+  as the next bullet says.
 - Stop a check or test run of yours with its whole process tree. Killed alone,
   it frees the queue while its tests run on, and the next run's tests then
   overlap with them. On Windows, run `taskkill /PID <id> /T /F` in PowerShell with the

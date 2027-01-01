@@ -1,6 +1,10 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { z } from 'zod';
-import type { AlbumSearchPage, ArtistSearchPage } from '@/catalog/musicbrainz';
+import type {
+    AlbumDetail,
+    AlbumSearchPage,
+    ArtistSearchPage,
+} from '@/catalog/musicbrainz';
 import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
 import type {
     ReleaseDisc,
@@ -204,6 +208,17 @@ export const WishlistSelectionEntity = defineEntity({
             expression:
                 "json_valid(`formats`) and json_type(`formats`) = 'array'",
         },
+        {
+            name: 'wishlist_selections_release_with_edition_check',
+            expression: '`release_id` is null or `edition_id` is not null',
+        },
+    ],
+    uniques: [
+        {
+            name: 'wishlist_selections_album_wish_unique',
+            properties: ['album'],
+            where: '`edition_id` is null',
+        },
     ],
     properties: {
         id: p.string().primary(),
@@ -212,9 +227,11 @@ export const WishlistSelectionEntity = defineEntity({
                 .manyToOne(AlbumEntity)
                 .deleteRule('cascade')
                 .updateRule('cascade'),
+        /** Null for an Album wish, which is for any Edition. */
         edition: () =>
             p
                 .manyToOne(EditionEntity)
+                .nullable()
                 .deleteRule('restrict')
                 .updateRule('cascade'),
         release: () =>
@@ -249,6 +266,31 @@ export const CachedArtistImageEntity = defineEntity({
         license: p.string(),
         licenseUrl: p.string().nullable(),
         sourceUrl: p.string(),
+    },
+});
+
+/** An Artist whose sources said that there is no accepted image. */
+export const ArtistWithoutImageEntity = defineEntity({
+    name: 'ArtistWithoutImage',
+    tableName: 'artists_without_image',
+    properties: {
+        artistId: p.string().primary(),
+        /** Whether an update or a refresh asks to look for one again. */
+        due: p.boolean(),
+    },
+});
+
+/** An Artist's description, or that there is none when it has no text. */
+export const ArtistDescriptionEntity = defineEntity({
+    name: 'ArtistDescription',
+    tableName: 'artist_descriptions',
+    properties: {
+        artistId: p.string().primary(),
+        text: p.text().nullable(),
+        title: p.string().nullable(),
+        url: p.string().nullable(),
+        /** Whether an update or a refresh asks to fetch it again. */
+        due: p.boolean(),
     },
 });
 
@@ -297,6 +339,24 @@ export const CatalogSearchCacheEntity = defineEntity({
         queryHash: p.string(),
         offset: p.integer(),
         page: p.json<AlbumSearchPage | ArtistSearchPage>(),
+        completedAt: p.string(),
+    },
+});
+
+/** An Artist with a complete discography, as the last load received them. */
+export const ArtistDiscographyEntity = defineEntity({
+    name: 'ArtistDiscography',
+    tableName: 'artist_discographies',
+    properties: {
+        artistId: p.string().primary(),
+        name: p.string(),
+        disambiguation: p.string().nullable(),
+        type: p.string().nullable(),
+        country: p.string().nullable(),
+        albums: p.json<AlbumDetail[]>(),
+        ineligibleIds: p.json<string[]>(),
+        pseudoOnlyIds: p.json<string[]>(),
+        lostAlbums: p.boolean(),
         completedAt: p.string(),
     },
 });

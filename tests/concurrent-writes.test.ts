@@ -13,7 +13,7 @@ import { listEditions, renameEdition } from '@/library/editions';
 import { refreshSavedAlbum } from '@/library/refresh';
 import { discoverReleasePage } from '@/library/release-discovery';
 import { saveEditionSelections } from '@/library/selections';
-import { draftEditions } from './support/draft-editions.ts';
+import { madeFrom } from './support/made-from.ts';
 
 // Every write opens its own connection, as each request in the app does, so
 // two that start in the same tick meet in the database.
@@ -119,7 +119,8 @@ async function save(): Promise<void> {
 async function saveTo(id: string, editionId: string): Promise<void> {
     await saveEditionSelections(id, {
         list: 'library',
-        draftEditions: await draftEditions(id),
+        madeFrom: await madeFrom(id),
+        confirmedCopyIds: [],
         removeReleaseIds: [],
         selections: [
             {

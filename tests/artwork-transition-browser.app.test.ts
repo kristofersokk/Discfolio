@@ -394,11 +394,7 @@ test(
                 'a failed replacement must not leave the prior artwork visible as current',
             );
             const dialog = page.locator('.format-dialog');
-            await page
-                .getByRole('button', {
-                    name: 'Add Standard edition to Wishlist',
-                })
-                .click();
+            await openAlbumMenuItem(page, 'Manage Library');
             await dialog.waitFor();
             assert.notEqual(
                 await dialog.evaluate(
@@ -593,11 +589,7 @@ test(
                 Array.isArray(durations) &&
                     durations.every((duration: unknown) => duration === 0),
             );
-            await page
-                .getByRole('button', {
-                    name: 'Add Standard edition to Wishlist',
-                })
-                .click();
+            await openAlbumMenuItem(page, 'Manage Library');
             assert.equal(
                 await page
                     .locator('.format-dialog')

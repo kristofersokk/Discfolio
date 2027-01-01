@@ -144,18 +144,18 @@ test(
             await t.test('each Edition line names its Formats', async () => {
                 const owned = await openList(page, base, 'library');
                 assert.deepEqual(await lines(editions(owned.nth(0))), [
-                    'Standard · CD, Vinyl/LP',
+                    'Standard edition · CD, Vinyl/LP',
                 ]);
                 assert.deepEqual(await lines(editions(owned.nth(1))), [
-                    'Standard · Unknown format',
+                    'Standard edition · Unknown format',
                     'Deluxe · Digital, Unknown format',
                 ]);
                 const wished = await openList(page, base, 'wishlist');
                 assert.deepEqual(await lines(editions(wished.nth(0))), [
-                    'Standard · CD, Vinyl/LP',
+                    'Standard edition · CD, Vinyl/LP',
                 ]);
                 assert.deepEqual(await lines(editions(wished.nth(1))), [
-                    'Standard · Any format',
+                    'Standard edition · Any format',
                 ]);
             });
 

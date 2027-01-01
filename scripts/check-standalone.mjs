@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -73,6 +73,15 @@ try {
             'Standalone output must not include a local collection database.',
         );
     }
+    const license = 'src/app/fonts/OFL.txt';
+    assert.ok(
+        existsSync(join(standalone, license)),
+        'Standalone output must include the license text of the font files.',
+    );
+    assert.deepEqual(
+        readFileSync(join(standalone, license)),
+        readFileSync(license),
+    );
     async function start() {
         child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
             windowsHide: true,
@@ -106,29 +115,52 @@ try {
         }
         throw new Error(`Standalone failed to start:\n${logs}`);
     }
-    // Saves the Album's Unknown edition, as it has no Releases.
-    const save = async (list, formats) => {
-        const selections = `${base}/api/albums/${id}/selections`;
-        const { editions } = await (await fetch(selections)).json();
-        return fetch(selections, {
+    const album = {
+        id,
+        title: 'Standalone album',
+        artist: 'Standalone artist',
+        year: null,
+        credits: [],
+    };
+    const send = (path, body) =>
+        fetch(`${base}/api/albums/${id}/${path}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                list,
-                draftEditions: editions.map((edition) => ({
+            body: JSON.stringify(body),
+        });
+    // Both save the Album's Unknown edition, as it has no Releases.
+    const readSelections = async () =>
+        (await fetch(`${base}/api/albums/${id}/selections`)).json();
+    const saveLibrary = async (formats) => {
+        const { editions, entries } = await readSelections();
+        return send('selections', {
+            list: 'library',
+            madeFrom: {
+                editions: editions.map((edition) => ({
                     id: edition.id,
                     kind: edition.kind,
                 })),
-                album: {
-                    id,
-                    title: 'Standalone album',
-                    artist: 'Standalone artist',
-                    year: null,
-                    credits: [],
-                },
-                selections: [{ editionId: null, formats }],
-                confirmRemoval: true,
-            }),
+                entryIds: entries.map((entry) => entry.id),
+            },
+            album,
+            selections: [{ editionId: null, formats }],
+            confirmedCopyIds: editions.flatMap((edition) =>
+                edition.copies.map((copy) => copy.id),
+            ),
+        });
+    };
+    const saveWish = async (formats) => {
+        const unknown = (await readSelections()).editions.find(
+            (edition) => edition.kind === 'unknown',
+        );
+        return send('wish', {
+            target: {
+                type: 'edition',
+                editionId: unknown?.id ?? null,
+                kind: 'unknown',
+            },
+            formats,
+            album,
         });
     };
 
@@ -144,9 +176,9 @@ try {
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
     response = await fetch(`${base}/api/library`);
     assert.deepEqual(await response.json(), []);
-    response = await save('library', ['vinyl', 'cd']);
+    response = await saveLibrary(['vinyl', 'cd']);
     assert.equal(response.status, 200, await response.text());
-    response = await save('wishlist', []);
+    response = await saveWish([]);
     assert.equal(response.status, 200, await response.text());
     await stop();
     await close(catalog);
@@ -170,11 +202,11 @@ try {
     const albums = await response.json();
     assert.equal(albums[0].title, 'Standalone album');
     assert.deepEqual(albums[0].formats.sort(), ['cd', 'vinyl']);
-    response = await save('library', ['digital']);
+    response = await saveLibrary(['digital']);
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/wishlist`);
     assert.deepEqual((await response.json())[0].formats, []);
-    response = await save('wishlist', ['cd']);
+    response = await saveWish(['cd']);
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/library`);
     assert.deepEqual((await response.json())[0].formats, ['digital']);

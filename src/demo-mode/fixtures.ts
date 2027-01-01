@@ -1059,6 +1059,17 @@ const allAlbums: PreviewAlbum[] = realCatalogFixtures.map((album, index) => {
 
 export const previewAlbums = allAlbums.slice(0, 100);
 export const previewWishlistAlbums = allAlbums.slice(100, 150);
+/** A Wishlist Album wished for in any Edition; its wish is an Album wish. */
+export const albumWishAlbum = previewWishlistAlbums[0]!;
+/**
+ * Ten, whose wishes name a Release, is also wished for as an Album and in its
+ * Standard edition, so that it has a wish at every level.
+ */
+export const everyLevelWishes = {
+    albumId: '3d22d747-fada-49f5-b649-ca1901beb3f2',
+    albumFormats: ['vinyl', 'cassette'] satisfies OwnedFormat[],
+    standardEditionFormats: ['cd'] satisfies OwnedFormat[],
+};
 const previewAlbumById = new Map(
     allAlbums.map((album) => [album.id.toLowerCase(), album]),
 );
@@ -1116,6 +1127,35 @@ export const demoFeaturedAlbums = previewAlbums.filter((album) =>
     ['THIS MUSIC MAY CONTAIN HOPE.', 'Full Circle'].includes(album.title),
 );
 
+/**
+ * The Artist descriptions that the mock Wikidata and Wikipedia know; every other
+ * Artist has none. The text is the real, unchanged introduction of the article,
+ * by its authors, under CC BY-SA 4.0
+ * (https://creativecommons.org/licenses/by-sa/4.0/), from revision 1394291350 of
+ * 1 January 2027: https://en.wikipedia.org/w/index.php?oldid=1394291350
+ */
+export const previewArtistDescriptions = [
+    {
+        artistId: rayeId,
+        title: 'Raye',
+        url: 'https://en.wikipedia.org/wiki/Raye',
+        text: [
+            'Rachel Agatha Keen (born 24 October 1997), known professionally as Raye (/reɪ/ RAY), is a British singer-songwriter and record producer. Her music blends elements of jazz, pop, dance, R&B, and soul, and her lyrics address personal experiences and contemporary issues. She has contributed as a songwriter to music by numerous other artists.',
+            'She signed with Polydor Records in 2014 and gained recognition in 2016 through collaborations on Jonas Blue\'s "By Your Side"—her first entry on the UK Singles Chart—and Jax Jones\'s "You Don\'t Know Me", which reached the UK top three. Raye later released several extended plays, as well as the project Euphoric Sad Songs (2020), which spawned the UK top-ten single "Secrets", a collaboration with Regard. In 2021, she collaborated with Joel Corry and David Guetta on the UK top-three entry "Bed", and departed Polydor, citing the label\'s refusal to release her debut studio album.',
+            'Raye signed with Human Re Sources in 2022 and independently released her debut studio album, My 21st Century Blues (2023), to critical acclaim. Its third single, "Escapism", became her first UK chart-topper. Raye\'s second studio album, This Music May Contain Hope (2026), also received critical acclaim and became her first number-one album on the UK Albums Chart. Its lead single, "Where Is My Husband!", became her second UK chart-topper and her highest-charting release on the Billboard Global 200.',
+            "The first female recipient of the Brit Award for Songwriter of the Year, Raye has won seven Brit Awards, two Ivor Novello Awards, and a Mercury Prize, in addition to awards from the Recording Academy and the Songwriters Hall of Fame and nominations for fifteen Grammy Awards. Her six wins at the Brit Awards 2024 set the record for the most awards received by an artist in a single year. Her eleven nominations at the Grammy Awards 2027 tied Beyoncé's record for most nominated woman in a single year.",
+        ].join('\n'),
+    },
+];
+
+/** An Artist whose mock Wikidata item names no article. */
+export const undescribedArtist = previewArtists.find(
+    (artist) => artist.name === 'Tom Misch',
+);
+
+/** An Artist with Albums in the Library and on the Wishlist. */
+export const savedSearchArtist = 'F Gregory Holland';
+
 const failedImageArtistId = '1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e';
 
 /** The Artist whose image fails in the demo: the mock Wikidata answers 503. */
@@ -1154,7 +1194,7 @@ export const demoPageArtistIds = [
     ...new Set(
         [
             previewArtist.id,
-            previewArtists.find((artist) => artist.name === 'Tom Misch')?.id,
+            undescribedArtist?.id,
             ...[...previewAlbums.slice(0, 2), ...demoFeaturedAlbums].map(
                 (album) => album.artistId,
             ),

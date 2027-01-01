@@ -6,6 +6,18 @@
    could fail to hydrate. */
 @source not '../../.scratch';
 
+/* Arial with Inter's line heights and average width, so that text does not move
+   when Inter arrives. It also draws what Inter's files leave out, as far as
+   Arial has it. */
+@font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial');
+    ascent-override: 90.44%;
+    descent-override: 22.52%;
+    line-gap-override: 0%;
+    size-adjust: 107.12%;
+}
+
 /* A cover of up to 104 px. Its frame is a `cover` container. */
 @custom-variant small-cover (@container cover (width <= 6.5rem));
 
@@ -76,6 +88,9 @@
     padding: 1rem 1.25rem calc(7rem + env(safe-area-inset-bottom));
 }
 @media (max-width: 47.99rem) {
+    .browse-page .discography-card {
+        padding: 1rem;
+    }
     /* Focused controls stop above the bottom bar, not behind it. */
     html {
         scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
@@ -214,8 +229,7 @@ h2 {
 /* The frame around an Artist image in every state. */
 .artist-image {
     border-radius: 0.75rem;
-    margin: 1rem 0;
-    max-width: 20rem;
+    min-width: 0;
 }
 .artist-portrait {
     margin: 0;
@@ -226,12 +240,12 @@ h2 {
 .artist-portrait-error,
 .artist-portrait-loading {
     aspect-ratio: 1;
-    background: var(--color-surface);
+    background: var(--color-background);
     border-radius: 0.75rem;
     width: 100%;
 }
 
-.artist-portrait-skeleton {
+.skeleton.artist-portrait-skeleton {
     border-radius: inherit;
     height: 100%;
     width: 100%;
@@ -244,7 +258,8 @@ h2 {
 
 .artist-portrait figcaption {
     color: var(--color-muted-foreground);
-    font-size: 0.8rem;
+    font-size: 0.625rem;
+    line-height: 1.5;
     overflow-wrap: anywhere;
     padding-top: 0.4rem;
 }
@@ -253,7 +268,6 @@ h2 {
     text-decoration: underline;
 }
 
-.artist-heading,
 .edition-section-heading,
 .release-row-heading {
     align-items: center;
@@ -263,15 +277,102 @@ h2 {
     justify-content: space-between;
     min-width: 0;
 }
-.artist-heading h1,
 .edition-section-heading h2,
 .release-row-heading h4 {
     margin: 0;
     min-width: 0;
     overflow-wrap: anywhere;
 }
-.artist-discography h2 {
-    margin-top: 1.75rem;
+/* The Artist's card is the Album page's top panel (`.album-hero`) with all of
+   it at the top, however long its text gets. */
+.album-hero.artist-card {
+    align-items: start;
+}
+.artist-heading {
+    align-items: start;
+    display: flex;
+    gap: 0.75rem;
+}
+.artist-heading h1 {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.album-hero .artist-details {
+    margin: 0.4rem 0 0;
+}
+/* These take the room of a name of one line beside the menu, and of one line of
+   details. */
+.artist-name-skeleton {
+    height: 2.75rem;
+}
+.artist-name-skeleton .skeleton {
+    height: 2.5rem;
+    width: 40%;
+}
+.artist-details-skeleton {
+    height: 1lh;
+}
+.artist-details-skeleton .skeleton {
+    height: 0.9em;
+    width: calc(100% / 3);
+}
+.artist-description {
+    line-height: 1.55;
+    margin-top: 1rem;
+}
+/* Cut off after 4 lines, as `SHORTENED_LINES` in `artist-description.tsx`. */
+.artist-description-text {
+    overflow: hidden;
+    /* Where closing a text that starts above the window scrolls to. */
+    scroll-margin-top: 1rem;
+}
+.artist-description-text[data-shortened='true'] {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+}
+.album-hero .artist-description-text p {
+    margin: 0;
+}
+.album-hero .artist-description-text p + p {
+    margin-top: 0.75rem;
+}
+.artist-description-toggle {
+    margin-top: 0.6rem;
+}
+.album-hero .artist-description-credit {
+    color: var(--color-muted-foreground);
+    font-size: 0.625rem;
+    line-height: 1.5;
+    margin: 0.7rem 0 0;
+}
+.artist-description-credit a {
+    text-decoration: underline;
+}
+.artist-description-skeleton {
+    display: grid;
+    gap: calc(1lh - 0.9em);
+}
+.artist-description-skeleton .skeleton {
+    height: 0.9em;
+    width: 100%;
+}
+.discography-card {
+    border: 1px solid var(--color-border);
+    border-radius: 0.9rem;
+    padding: 1.5rem 2rem;
+}
+.artist-card + .discography-card {
+    margin-top: 1.5rem;
+}
+/* A status that is only announced takes no room, but can have the focus after a
+   Retry: its outline then stands midway between the heading and the filter. */
+.discography-card > .search-status:has(> .sr-only) {
+    position: relative;
+    top: -0.625rem;
+}
+.discography-card > .results:last-child {
+    margin-bottom: 0;
 }
 .discography-controls {
     display: grid;
@@ -313,8 +414,28 @@ h2 {
     display: inline-block;
     font-size: 0.75rem;
     line-height: 1.3;
-    margin: 0.5rem 0.35rem 0 0;
+    margin: 0.5rem 0 0;
     padding: 0.2rem 0.5rem;
+}
+/* Side by side as long as they fit, with no room lost after the last one. The
+   gap lets two fit an Artist page card at 1280 px on Linux too, where the text
+   is 2 px wider than on Windows. */
+.saved-badges {
+    column-gap: 0.25rem;
+    display: flex;
+    flex-wrap: wrap;
+}
+/* Whether an Album is saved: filled, in the colours of its list. */
+.browse-badge[data-list] {
+    border-color: transparent;
+}
+.browse-badge[data-list='library'] {
+    background: var(--color-secondary);
+    color: var(--color-secondary-foreground);
+}
+.browse-badge[data-list='wishlist'] {
+    background: var(--color-wishlist);
+    color: var(--color-wishlist-foreground);
 }
 /* The type after a card's name, in the line of its last word or, where it does
    not fit there, whole on the next line. */
@@ -341,7 +462,7 @@ h2 {
 .album-card.browse-card-skeleton:hover {
     border-color: var(--color-border);
 }
-.browse-art-skeleton {
+.album-card.browse-card-skeleton > .browse-art-skeleton {
     border-radius: 0.35rem;
     flex: 0 0 auto;
     height: 5rem;
@@ -349,10 +470,7 @@ h2 {
 }
 .skeleton.browse-badge-skeleton {
     border-radius: 999px;
-    display: inline-block;
     height: calc(0.75rem * 1.3 + 0.4rem + 2px);
-    margin: 0.5rem 0.35rem 0 0;
-    vertical-align: middle;
 }
 .browse-title-skeleton {
     height: 1.05rem;
@@ -386,6 +504,20 @@ h2 {
 }
 .album-card:focus-within {
     border-color: var(--color-tertiary);
+}
+/* The discography's card has the outline, so the Albums in it have none until
+   they are used. */
+.discography-card .browse-results {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+/* Takes back the bottom margin of the empty list before them, so that the
+   Skeletons stand where the Albums appear. */
+.discography-card > .results:empty + .browse-results {
+    margin-top: -1.5rem;
+}
+.discography-card .album-card:not(:hover, :focus-within),
+.discography-card .album-card.browse-card-skeleton {
+    border-color: transparent;
 }
 .clickable-card {
     cursor: pointer;
@@ -437,6 +569,16 @@ h2 {
     background: var(--color-tertiary);
     color: var(--color-background);
     font-weight: 700;
+}
+/* A chip that can be chosen with others. Its weight stays, so that the chips
+   beside it move only for its tick. */
+.format-pill[aria-pressed='true'] {
+    background: var(--color-tertiary);
+    color: var(--color-background);
+}
+.format-pill:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
 }
 .format-pill:focus-visible {
     outline: 3px solid var(--color-tertiary);
@@ -495,6 +637,10 @@ h2 {
 }
 .collection-editions > * + * {
     margin-top: 0.25rem;
+}
+/* A wish may take two lines, so more room sets one apart from the next. */
+.collection-wishes > * + * {
+    margin-top: 0.75rem;
 }
 .collection-card .album-art {
     aspect-ratio: 1;
@@ -574,7 +720,8 @@ h2 {
 }
 /* The top panel is laid out by the room it has here, not by the window's
    width, because the sidebar takes a part of the window that varies. */
-.album-detail {
+.album-detail,
+.artist-discography {
     container: album-detail / inline-size;
     min-width: 0;
 }
@@ -683,6 +830,15 @@ h2 {
     .album-hero .album-art {
         width: min(100%, 14rem);
     }
+    .artist-image {
+        max-width: 14rem;
+    }
+}
+/* Too narrow for the filter beside the longest sort, as with enlarged text. */
+@container album-detail (max-width: 26rem) {
+    .discography-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .format-dialog-backdrop,
@@ -727,6 +883,21 @@ h2 {
     border-radius: 0.75rem;
     background: var(--color-surface);
     color: var(--color-foreground);
+}
+/* The confirmation dialog, over the dialog it may open in. Its list scrolls by
+   itself, so that the title and the buttons stay in view. */
+.confirmation-dialog-backdrop {
+    z-index: 22;
+}
+.confirmation-dialog {
+    display: flex;
+    flex-direction: column;
+    z-index: 23;
+}
+.confirmation-dialog .album-art {
+    border-radius: 0.25rem;
+    height: 4rem;
+    width: 4rem;
 }
 .dialog-text-input {
     background: var(--color-background);
@@ -781,7 +952,8 @@ h2 {
     color: var(--color-tertiary);
     text-decoration: underline;
 }
-.format-dialog [aria-disabled='true'] {
+/* A Button has its own look for this. */
+.format-dialog [aria-disabled='true']:not([data-slot='button']) {
     cursor: wait;
     opacity: 0.7;
 }
@@ -821,6 +993,16 @@ h2 {
     padding: 0.75rem 1rem;
     pointer-events: none;
     overflow-wrap: anywhere;
+}
+/* A toast with an offer stays while it is pointed at. */
+.toast-offer {
+    flex-wrap: wrap;
+    pointer-events: auto;
+}
+/* An open modal dialog hides the toasts from assistive technology. Only their
+   buttons take presses then, so that what they cover can be used. */
+[aria-hidden='true'] .toast-offer {
+    pointer-events: none;
 }
 .toast-error {
     border-inline-start: 0.55rem solid var(--color-destructive);
@@ -1167,9 +1349,6 @@ h2 {
 .release-artwork-loading {
     background: var(--color-background);
 }
-.artist-portrait-error {
-    background: var(--color-surface);
-}
 .release-artwork-placeholder,
 .release-artwork-error,
 .artist-portrait-error {
@@ -1189,6 +1368,9 @@ h2 {
 .artist-portrait-error {
     flex-direction: column;
     gap: 0.5rem;
+}
+.artist-portrait-error {
+    gap: 0.75rem;
 }
 /* The strip that says another Album holds the Release, below its chips. */
 .release-row-content > [data-slot='release-elsewhere'] {
@@ -1346,7 +1528,7 @@ h2 {
         margin: 0;
     }
 }
-/* The collection dialog. Each Edition is a borderless tinted card: its name
+/* The Library dialog. Each Edition is a borderless tinted card: its name
    with a switch, its owned formats as plain checkboxes, and one darker inset
    block for its exact Releases. The legend floats so it stays a plain block
    that the card's other children clear. */
@@ -1431,7 +1613,7 @@ h2 {
     height: 1.2rem;
     width: 1.2rem;
 }
-/* The collection dialog's checkboxes are native, drawn like the Edition
+/* The Library dialog's checkboxes are native, drawn like the Edition
    switch: the owned (secondary) green when checked, with a dark tick. */
 .format-options input,
 .release-pick > input {

@@ -55,6 +55,8 @@ workflows remain. Accounts and shared libraries are out of scope.
   albums and clearly indicate that the discography is incomplete. Also show
   eligible saved albums absent from the completed catalog result as saved-only;
   incomplete or failed loading must not imply catalog absence.
+- Show the artist's image from Wikimedia Commons and the introduction of their
+  English Wikipedia article, both stored and credited with their licence.
 
 ### Albums, editions, and formats
 
@@ -88,7 +90,7 @@ workflows remain. Accounts and shared libraries are out of scope.
   from the library without changing its wishlist entry.
 - A wishlist entry can specify multiple desired formats or accept any format.
   Its selections record interest without defining whether one or all formats
-  are required. Re-adding an existing wish opens its selections for editing.
+  are required. The heart of an existing wish opens its formats for editing.
 - An edition can be in both lists, and a desired format can already be owned.
   Ownership does not automatically remove or change a wish; when marking a
   wishlisted edition as owned, offer to remove it from the wishlist.
@@ -108,16 +110,13 @@ workflows remain. Accounts and shared libraries are out of scope.
   unknown legacy values are not overwritten by refreshes.
 - Cache artwork for albums stored locally and for Release covers shown on an
   Album page, not for unsaved search results.
-  Retain unlisted edition metadata while another edition of the album remains
-  saved. Warn before removing the final library or wishlist entry: doing so
-  removes the album's local metadata and edition corrections; cached artwork
-  remains.
+  Removing entries, also an album's last one, keeps its local metadata, edition
+  corrections and cached artwork, so they are there if it is added again.
 
 ### Deferred
 
 Price discovery, MP3 CDs, other unsupported formats, tracklists, artist
-following, artist biographies and photos, notes, ratings, purchase prices, and
-an edition-merge tool are outside this first workflow. New albums initially
+following, notes, ratings, purchase prices, and an edition-merge tool are outside this first workflow. New albums initially
 come from MusicBrainz; manual edition creation is supported, but fully manual
 album creation is deferred.
 

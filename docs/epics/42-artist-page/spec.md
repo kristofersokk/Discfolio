@@ -1,6 +1,6 @@
 # 42: Artist page
 
-Status: claimed
+Status: resolved
 
 ## Problem Statement
 

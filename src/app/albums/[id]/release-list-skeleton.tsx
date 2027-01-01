@@ -95,7 +95,7 @@ export function EditionCardSkeletons() {
     );
 }
 
-/** Skeleton rows for the collection dialog's Release picker, shaped like its rows. */
+/** Skeleton rows for the Library dialog's Release picker, shaped like its rows. */
 export function ReleasePickerSkeleton() {
     return (
         <div className='release-picker-skeleton' aria-hidden='true'>
