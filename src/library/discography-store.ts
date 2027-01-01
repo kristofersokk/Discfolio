@@ -9,7 +9,10 @@ import {
 } from '@/catalog/musicbrainz';
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
-import { ArtistDiscographyEntity } from '@/db/entities';
+import {
+    ArtistDiscographyEntity,
+    ArtistWithoutImageEntity,
+} from '@/db/entities';
 import { queueWrite } from '@/db/write-queue';
 import {
     DISCOGRAPHY_FRESH_FOR,
@@ -127,6 +130,25 @@ async function store(artist: Artist, pages: LoadedPage[]): Promise<void> {
 }
 
 /**
+ * Lets the next visit look again for what an update or a refresh of the
+ * discography fetches again with it. What is stored stays until then.
+ */
+async function markArtistLookupsDue(artistId: string): Promise<void> {
+    const orm = await MikroORM.init(createDatabaseConfig());
+    try {
+        await queueWrite(orm, (em) =>
+            em.nativeUpdate(
+                ArtistWithoutImageEntity,
+                { artistId },
+                { due: true },
+            ),
+        );
+    } finally {
+        await orm.close();
+    }
+}
+
+/**
  * The Artist with the stored discography, or, when none is stored or for a
  * refresh, the Artist from MusicBrainz with the ID of a new load, whose pages
  * `loadDiscographyPage` gets.
@@ -145,6 +167,12 @@ export async function openArtist(
             console.error('Stored discography could not be read:', error);
         }
     const artist = await getArtist(artistId);
+    if (refresh)
+        try {
+            await markArtistLookupsDue(artist.id);
+        } catch (error) {
+            console.error('Artist lookups could not be marked as due:', error);
+        }
     return { ...artist, load: startLoad(artist) };
 }
 

@@ -6,6 +6,7 @@ import {
     AlbumEntity,
     AlbumRefreshProgressEntity,
     ArtistDiscographyEntity,
+    ArtistWithoutImageEntity,
     CachedArtworkEntity,
     CachedArtistImageEntity,
     CatalogSearchCacheEntity,
@@ -57,6 +58,7 @@ export function createDatabaseConfig(
             CatalogSearchCacheEntity,
             SavedAlbumEligibilityEntity,
             ArtistDiscographyEntity,
+            ArtistWithoutImageEntity,
         ],
         extensions: [Migrator],
         migrations: {

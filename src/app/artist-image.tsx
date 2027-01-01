@@ -76,7 +76,16 @@ async function fetchArtistImage(
     }
 }
 
-export function ArtistImage({ id, name }: { id: string; name: string }) {
+export function ArtistImage({
+    id,
+    name,
+    look = 0,
+}: {
+    id: string;
+    name: string;
+    /** Another number looks again for an image that is not shown. */
+    look?: number;
+}) {
     const source = `/api/artists/${encodeURIComponent(id)}/image`;
     const key = `${source}\u0000portrait`;
     const [attempt, setAttempt] = useState(0);
@@ -121,7 +130,7 @@ export function ArtistImage({ id, name }: { id: string; name: string }) {
             }
         })();
         return () => controller.abort();
-    }, [attempt, key, source]);
+    }, [attempt, key, look, source]);
     useEffect(() => {
         if (!shown) return;
         imageCache.retain(key, shown);

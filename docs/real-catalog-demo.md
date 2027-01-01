@@ -17,7 +17,9 @@ answers 503, so the demo page also links to an Artist image that failed to load.
 Offline, or for anything not downloaded, artwork requests return 404 so the UI
 shows honest placeholders; failed downloads are retried on the next start,
 covers the source does not have after 7 days, and existing files are reused
-(`scripts/demo-artwork.mjs`).
+(`scripts/demo-artwork.mjs`). An Artist page that was opened before its image was
+downloaded keeps the placeholder until **Refresh discography** or a restart of
+the demo.
 
 ## Representative Release subset
 

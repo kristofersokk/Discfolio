@@ -219,6 +219,8 @@ export function ArtistDiscography({
     const [eligibilityError, setEligibilityError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    // Counts the updates and refreshes, which look again for a missing image.
+    const [imageLook, setImageLook] = useState(0);
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<DiscographySort>('year-desc');
     const [eligibilityPending, setEligibilityPending] = useState(
@@ -427,6 +429,8 @@ export function ArtistDiscography({
                 throw new Error(
                     'The catalog returned an invalid artist. Please retry.',
                 );
+            if (refresh && !controller.signal.aborted)
+                setImageLook((value) => value + 1);
             const { discography, load = null, ...artist } = parsed.data;
             return { artist, discography, load };
         }
@@ -739,6 +743,7 @@ export function ArtistDiscography({
                 artist={data.artist}
                 savedName={savedArtistName}
                 loading={loadingCatalog}
+                imageLook={imageLook}
             >
                 <RefreshMenuItem
                     label='Refresh discography'

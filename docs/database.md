@@ -133,6 +133,11 @@ collects a load's pages in memory and writes the row once, with the last page,
 so an unfinished load leaves the row as it was. The row is not tied to saved
 Albums and does not expire. The eligibility saved for a saved Album is newer and
 wins over it.
+A `cached_artist_images` row holds an Artist's image with its credit, and an
+`artists_without_image` row says that the Artist's sources have no image that
+may be shown. A failure of a source stores neither. An update or a refresh of the
+discography sets `due` on that row, so that the next request for the image looks
+again. The row stays as it is when a source fails then.
 
 ## Creating and applying migrations
 

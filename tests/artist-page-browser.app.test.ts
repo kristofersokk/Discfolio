@@ -412,6 +412,33 @@ test(
                 );
             });
 
+            await t.test(
+                'a refresh looks again for a missing image',
+                async () => {
+                    await routeArtist(page);
+                    await open();
+                    const placeholder = artistCard.getByRole('img', {
+                        name: 'Artist image missing',
+                    });
+                    await placeholder.waitFor();
+                    const held = heldRequests();
+                    await page.route(`${artistUrl}/image`, async (route) => {
+                        await held.hold();
+                        await route.fulfill(image);
+                    });
+                    await menu.click();
+                    await page
+                        .getByRole('menuitem', { name: 'Refresh discography' })
+                        .click();
+                    await held.held();
+                    // The placeholder stays until there is an image.
+                    assert.equal(await placeholder.count(), 1);
+                    held.releaseAll();
+                    await portrait.waitFor();
+                    assert.equal(await placeholder.count(), 0);
+                },
+            );
+
             await t.test('an Artist without details', async () => {
                 await page.route(`${artistUrl}*`, (route) =>
                     route.fulfill({

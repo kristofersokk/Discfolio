@@ -15,6 +15,7 @@ export function ArtistCard({
     artist,
     savedName,
     loading,
+    imageLook,
     children,
 }: {
     id: string;
@@ -23,6 +24,8 @@ export function ArtistCard({
     savedName: string | undefined;
     /** Whether an Artist that is not here yet may still come. */
     loading: boolean;
+    /** Another number looks again for a missing image. */
+    imageLook: number;
     /** The menu's items for the discography. */
     children: ReactNode;
 }) {
@@ -39,7 +42,7 @@ export function ArtistCard({
             aria-busy={waiting}
         >
             {name ? (
-                <ArtistImage id={id} name={name} />
+                <ArtistImage id={id} name={name} look={imageLook} />
             ) : (
                 <div className='artist-image'>
                     <div className='artist-portrait-loading'>

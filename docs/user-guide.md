@@ -115,6 +115,11 @@ result; if it fails or you leave, the stored discography is kept. A discography
 that did not finish loading is not stored: returning to it goes on where it
 stopped, and a reload starts over.
 
+The Artist's image is stored too, and so is that an Artist has none. A missing
+image is looked for again when the discography is updated or refreshed. If a
+service cannot be reached then, the placeholder stays and your next visit looks
+again.
+
 Returning to an Artist restores your position. Saved-only Albums are identified
 only after catalog discovery completes without losing an Album. Search says
 in the same way when some of its results could not be read.

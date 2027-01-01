@@ -256,6 +256,17 @@ export const CachedArtistImageEntity = defineEntity({
     },
 });
 
+/** An Artist whose sources said that there is no accepted image. */
+export const ArtistWithoutImageEntity = defineEntity({
+    name: 'ArtistWithoutImage',
+    tableName: 'artists_without_image',
+    properties: {
+        artistId: p.string().primary(),
+        /** Whether an update or a refresh asks to look for one again. */
+        due: p.boolean(),
+    },
+});
+
 export const SavedAlbumEligibilityEntity = defineEntity({
     name: 'SavedAlbumEligibility',
     tableName: 'saved_album_eligibility',
