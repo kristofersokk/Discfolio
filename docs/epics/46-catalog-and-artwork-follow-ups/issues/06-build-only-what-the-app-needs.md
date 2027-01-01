@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `next build` no longer warns that it traces the whole project, and the standalone output has only what the app needs. The Answer names its size before and after.
 - [ ] `npm run test:standalone` fails when the output holds `docs/` or `tests/`, and passes.

@@ -14,6 +14,10 @@ if (buildName && !/^[a-z-]+$/u.test(buildName)) {
 
 const nextConfig: NextConfig = {
     output: 'standalone',
+    // The start script migrates the database with these before the server runs,
+    // outside the build. Bundled, they would be missing from the output's
+    // `node_modules`.
+    serverExternalPackages: ['@mikro-orm/migrations', '@mikro-orm/sqlite'],
     outputFileTracingExcludes: {
         '/*': ['./.data/**/*'],
         'next-server': ['./.data/**/*'],
