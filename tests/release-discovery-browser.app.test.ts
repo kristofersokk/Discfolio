@@ -255,6 +255,11 @@ test(
                                     {
                                         ...release(13, 'Year only'),
                                         date: '2021',
+                                        // No country has this code.
+                                        country: 'QQ',
+                                        releaseEvents: [
+                                            { country: 'QQ', date: '2021' },
+                                        ],
                                         formats: ['digital'],
                                         packaging: 'None',
                                         barcode: '',
@@ -793,7 +798,8 @@ test(
                 'Disambiguation marigold yellow vinyl MusicBrainz · Displayed',
                 'Barcode 199806983331 MusicBrainz · Displayed',
                 'Labels Human Re Sources, TMMCHLP01; Unknown label, no catalog number MusicBrainz · Displayed',
-                'Release events Europe, 2021-06-02; GB, date unknown MusicBrainz · Displayed',
+                'Country Europe Unknown · Displayed',
+                'Release events Europe, 2021-06-02; United Kingdom, date unknown MusicBrainz · Displayed',
                 'Data quality High MusicBrainz · Displayed',
                 // A classification is its name alone, listed once.
                 'Classifications Album, Single Unknown · Displayed',
@@ -827,6 +833,9 @@ test(
                 // It has no Packaging and no barcode, unlike unknown ones.
                 'Packaging No packaging Unknown · Displayed',
                 'Barcode No barcode Unknown · Displayed',
+                // A code without a name stays as it is.
+                'Country QQ Unknown · Displayed',
+                'Release events QQ, 2021 Unknown · Displayed',
             ])
                 await yearOnlyMetadata
                     .getByRole('row', { name: row, exact: true })
