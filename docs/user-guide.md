@@ -10,17 +10,17 @@ the app refreshes them. The line above the results says when saved results were
 saved. Press **Search** to fetch fresh results, also for an unchanged query. If
 a refresh fails, for example because MusicBrainz is down, the page shows the
 saved results, if there are any, and the line offers **Retry**. Open an Album
-result and choose Editions before saving Library or Wishlist selections.
+result to add it to your Library or Wishlist.
 Editions are derived from the Releases' tracklists: the Standard edition holds
 the Releases with the original tracklist, and the Unknown edition holds every
 other Release, including those whose tracks MusicBrainz does not list. The
 Standard edition appears first. An Album whose Releases are not known yet
-offers the Unknown edition. Selection changes are not recorded until
-**Save selections** is pressed.
+offers the Unknown edition.
 
-For an unspecified Release, select at least one Library Format; each selected
-Format creates one Copy. Wishlist Formats are optional: an empty selection means
-any Format is acceptable.
+An off Library control, or **Manage Library** in the Album's three-dot menu, opens
+the Library dialog, where you choose which Editions you own. For an unspecified
+Release, select at least one Format; each selected Format creates one Copy.
+Changes are not recorded until **Save selections** is pressed.
 
 To identify a particular issuing, select an Edition and open **Choose exact
 Releases**. The list includes the Edition's Releases, including those with
@@ -43,7 +43,7 @@ no known Format says “Unknown format”, and a Wishlist Edition without chosen
 Formats says “Any format”. A long title is cut to two lines; point at it or focus
 it to read it whole.
 
-New Copies and Wishlist selections record when they were added. Editing an
+New Copies and wishes record when they were added. Editing an
 existing entry preserves its date; removing it and adding it again records a
 new date. Older entries without a recorded date remain undated.
 
@@ -64,11 +64,31 @@ wish for separately; point at the heart, or open the popover, to read how many o
 each. Adding, changing or removing the Album wish leaves those wishes as they
 are, and they leave it as it is.
 
-An Album's Library control, and an Edition's Library and Wishlist controls, show
-aggregate membership. An inactive control opens the selection editor; an active
-control removes only that list at the indicated scope, after confirmation. Use
-the three-dot actions to edit selections or choose exact Releases without removing the whole scope.
-The confirmation lists what is removed. The Album's details and your Edition
+The heart on an Edition's card works the same way for that Edition: it is on only
+for a wish for the whole Edition, and a number on its corner counts the wishes for
+its exact Releases. If the Edition has changed or gone since the page loaded, the
+wish is not saved; the page shows the current Editions and asks you to choose
+again.
+
+The heart in a Release's row wishes for that exact Release, in its own Formats.
+One press adds the wish and another removes it. A Release in your Library cannot
+be wished for, nor can one that you have under another Album; point at the heart
+to read why.
+
+When you add a Copy, the message at the top names the Album wish and the wish for
+its Edition that it fulfils: those for any Format or for one of the Copy's. Press
+**Remove from Wishlist** there to remove them, or leave them as they are; the
+hearts can remove them at any time. The message stays for 12 seconds, and longer
+while you point at it or its button has the focus. On a keyboard, F6 goes to the
+button and back. A wish that you have changed meanwhile is removed only if the
+Copy still fulfils it.
+
+The Library controls of an Album and its Editions show whether anything of it is
+in your Library. An off control opens the Library dialog; an on one removes the
+Copies of that Album or Edition, after confirmation. Use the three-dot actions to
+edit the Library selections or choose exact Releases without removing everything.
+A Release's Library control adds a Copy at once, and opens the Library dialog when
+you own it. The confirmation lists what is removed. The Album's details and your Edition
 corrections are always kept, also after the last entry is removed, and are there
 if you add the Album again.
 An Edition's actions also list its associated catalog Releases; Editions
@@ -80,7 +100,7 @@ there, but Copies and wishes that name it stay where you saved them. The card of
 their Edition then says “Release moved”, with a **Go to** button for the new
 Album. There, the Release says “In your Library under” or “On your Wishlist
 under” and the old Album's title, and cannot be added again. Press **Move here**,
-in the Releases section or among the exact Releases of the selection editor, to
+in the Releases section or among the exact Releases of the Library dialog, to
 move all its Copies and its wish to the new Album. The move is saved at once and
 keeps the dates they were added.
 

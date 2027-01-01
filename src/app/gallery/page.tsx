@@ -280,7 +280,7 @@ export default function GalleryPage() {
                 </Group>
                 <Group
                     scope='format-selector'
-                    title='Segmented, in the collection dialog'
+                    title='Segmented, in the Library dialog'
                 >
                     <div className='release-picker'>
                         <FormatSelectorExample look='segmented' />

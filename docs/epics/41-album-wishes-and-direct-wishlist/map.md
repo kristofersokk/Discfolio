@@ -8,14 +8,16 @@
 - [01](./issues/01-choose-the-wish-popover-hints-and-confirmation.md): Popover B with chips, a count on the heart with a tooltip and the sentence in the popover, a gold "Any edition" chip with Formats below, one confirmation dialog with cover and list, and a toast that names the fulfilled wishes for 12 seconds.
 - [02](./issues/02-confirm-in-discfolios-own-dialog.md): One shared `ConfirmationDialog` with the `useConfirmation` hook asks about removals and discarded edits, lists exactly what goes, and the browser's own dialogs are refused by `no-alert`.
 - [03](./issues/03-wish-for-an-album.md): An Album wish has no Edition; the Album's heart (`WishHeart`) adds, changes and removes it in a popover and counts the wishes below, and the Wishlist lists it as "Any edition". Search shows no saved state (06).
+- [04](./issues/04-wish-for-editions-and-releases-from-their-hearts.md): Edition hearts open the Format popover for their own wish, Release hearts switch theirs in one press, and the collection dialog is the Library dialog only
+- [05](./issues/05-offer-to-remove-a-fulfilled-wish.md): The toast of an added Copy names the wishes it fulfils for 12 seconds; the server removes only those that the Copy still fulfils, and F6 reaches the button
 
 ## Issue order
 
-| Ticket                                                                                                                  | Blocked by | Status          |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Choose the wish popover, hints and confirmation](./issues/01-choose-the-wish-popover-hints-and-confirmation.md)    | None       | resolved        |
-| [02: Confirm in Discfolio's own dialog](./issues/02-confirm-in-discfolios-own-dialog.md)                                | 01         | resolved        |
-| [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved        |
-| [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | ready-for-agent |
-| [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | ready-for-agent |
-| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | claimed         |
+| Ticket                                                                                                                  | Blocked by | Status   |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [01: Choose the wish popover, hints and confirmation](./issues/01-choose-the-wish-popover-hints-and-confirmation.md)    | None       | resolved |
+| [02: Confirm in Discfolio's own dialog](./issues/02-confirm-in-discfolios-own-dialog.md)                                | 01         | resolved |
+| [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved |
+| [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | resolved |
+| [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | resolved |
+| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | claimed  |

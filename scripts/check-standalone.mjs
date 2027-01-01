@@ -106,29 +106,46 @@ try {
         }
         throw new Error(`Standalone failed to start:\n${logs}`);
     }
-    // Saves the Album's Unknown edition, as it has no Releases.
-    const save = async (list, formats) => {
-        const selections = `${base}/api/albums/${id}/selections`;
-        const { editions } = await (await fetch(selections)).json();
-        return fetch(selections, {
+    const album = {
+        id,
+        title: 'Standalone album',
+        artist: 'Standalone artist',
+        year: null,
+        credits: [],
+    };
+    const send = (path, body) =>
+        fetch(`${base}/api/albums/${id}/${path}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                list,
-                draftEditions: editions.map((edition) => ({
-                    id: edition.id,
-                    kind: edition.kind,
-                })),
-                album: {
-                    id,
-                    title: 'Standalone album',
-                    artist: 'Standalone artist',
-                    year: null,
-                    credits: [],
-                },
-                selections: [{ editionId: null, formats }],
-                confirmRemoval: true,
-            }),
+            body: JSON.stringify(body),
+        });
+    // Both save the Album's Unknown edition, as it has no Releases.
+    const readEditions = async () =>
+        (await (await fetch(`${base}/api/albums/${id}/selections`)).json())
+            .editions;
+    const saveLibrary = async (formats) =>
+        send('selections', {
+            list: 'library',
+            draftEditions: (await readEditions()).map((edition) => ({
+                id: edition.id,
+                kind: edition.kind,
+            })),
+            album,
+            selections: [{ editionId: null, formats }],
+            confirmRemoval: true,
+        });
+    const saveWish = async (formats) => {
+        const unknown = (await readEditions()).find(
+            (edition) => edition.kind === 'unknown',
+        );
+        return send('wish', {
+            target: {
+                type: 'edition',
+                editionId: unknown?.id ?? null,
+                kind: 'unknown',
+            },
+            formats,
+            album,
         });
     };
 
@@ -144,9 +161,9 @@ try {
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
     response = await fetch(`${base}/api/library`);
     assert.deepEqual(await response.json(), []);
-    response = await save('library', ['vinyl', 'cd']);
+    response = await saveLibrary(['vinyl', 'cd']);
     assert.equal(response.status, 200, await response.text());
-    response = await save('wishlist', []);
+    response = await saveWish([]);
     assert.equal(response.status, 200, await response.text());
     await stop();
     await close(catalog);
@@ -170,11 +187,11 @@ try {
     const albums = await response.json();
     assert.equal(albums[0].title, 'Standalone album');
     assert.deepEqual(albums[0].formats.sort(), ['cd', 'vinyl']);
-    response = await save('library', ['digital']);
+    response = await saveLibrary(['digital']);
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/wishlist`);
     assert.deepEqual((await response.json())[0].formats, []);
-    response = await save('wishlist', ['cd']);
+    response = await saveWish(['cd']);
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/library`);
     assert.deepEqual((await response.json())[0].formats, ['digital']);

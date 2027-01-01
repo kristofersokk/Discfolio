@@ -1,7 +1,15 @@
 import { albumIdSchema } from '@/catalog/schemas';
 import { wishRemovalSchema, wishSaveSchema } from '@/library/schemas';
-import { removeAlbumWish, saveAlbumWish } from '@/library/selections';
-import { LibraryError } from '@/library/store';
+import {
+    removeFulfilledWishes,
+    removeWish,
+    saveWish,
+} from '@/library/selections';
+import {
+    EditionsChangedError,
+    editionsChangedCode,
+    LibraryError,
+} from '@/library/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +25,11 @@ async function answer(
     try {
         return Response.json(await change());
     } catch (error) {
+        if (error instanceof EditionsChangedError)
+            return Response.json(
+                { error: error.message, code: editionsChangedCode },
+                { status: error.status },
+            );
         if (error instanceof LibraryError)
             return Response.json(
                 { error: error.message },
@@ -46,12 +59,12 @@ export async function PUT(
     if (wish.data.album && wish.data.album.id !== id.data)
         return invalid('Album ID does not match.');
     return answer(
-        () => saveAlbumWish(id.data, wish.data),
+        () => saveWish(id.data, wish.data),
         'The wish was not saved. Please retry.',
     );
 }
 
-/** Removes only the wish that the body names. */
+/** Removes only the wish that the body names, or the fulfilled ones. */
 export async function DELETE(
     request: Request,
     { params }: Context,
@@ -64,10 +77,13 @@ export async function DELETE(
     } catch {
         return invalid('Invalid JSON.');
     }
-    if (!wishRemovalSchema.safeParse(body).success)
-        return invalid('Invalid removal.');
+    const removal = wishRemovalSchema.safeParse(body);
+    if (!removal.success) return invalid('Invalid removal.');
     return answer(
-        () => removeAlbumWish(id.data),
-        'The wish was not removed. Please retry.',
+        () =>
+            'target' in removal.data
+                ? removeWish(id.data, removal.data.target)
+                : removeFulfilledWishes(id.data, removal.data.fulfilled),
+        'Nothing was removed. Please retry.',
     );
 }

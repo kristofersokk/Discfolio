@@ -9,6 +9,7 @@ import {
     formatLabels,
     type SavedAlbum,
     type WishedAlbum,
+    standardEditionName,
 } from '@/library/schemas';
 import {
     BrowseFieldSkeleton,
@@ -398,7 +399,7 @@ function EntryLine({ entry }: { entry: SavedAlbum | WishedAlbum }) {
         );
     return (
         <div>
-            {entry.editionName || 'Standard'}{' '}
+            {entry.editionName || standardEditionName}{' '}
             {/* Moves to the next line as a whole, so that no line ends in the dot. */}
             <span className='inline-block'>· {formatNames(entry)}</span>
         </div>

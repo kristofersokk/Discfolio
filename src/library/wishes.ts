@@ -1,7 +1,15 @@
-import type { EditionSelection } from '@/library/schemas';
+import {
+    formatLabels,
+    type EditionSelection,
+    type FulfilledWish,
+} from '@/library/schemas';
 
 /** What an Album wish shows in place of an Edition's name. */
 export const anyEditionLabel = 'Any edition';
+
+/** A wish with its Formats, such as "Any edition (any format)". */
+export const fulfilledWishText = ({ editionName, formats }: FulfilledWish) =>
+    `${editionName ?? anyEditionLabel} (${formats.map((format) => formatLabels[format]).join(', ') || 'any format'})`;
 
 /** The wishes below the one a heart changes: how many, and in words. */
 export type WishesBelow = { count: number; sentence: string };
@@ -50,3 +58,15 @@ export function wishesBelowAlbum({
         albumWishFormats !== null,
     );
 }
+
+/** The wishes for the Edition's Releases, below the Edition's heart. */
+export const wishesBelowEdition = ({
+    wishlistFormats,
+    wishlistCount,
+}: Pick<
+    EditionSelection,
+    'wishlistFormats' | 'wishlistCount'
+>): WishesBelow | null =>
+    wishesBelow({
+        releases: wishlistCount - (wishlistFormats === null ? 0 : 1),
+    });

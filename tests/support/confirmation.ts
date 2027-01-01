@@ -13,7 +13,7 @@ export const confirmQuestion = (page: Page) =>
     answer(
         page,
         question(page).getByRole('button', {
-            name: /^(Remove \d+ (Cop(y|ies)|wish(es)?)|Discard changes)$/u,
+            name: /^(Remove \d+ Cop(y|ies)|Discard changes)$/u,
         }),
     );
 

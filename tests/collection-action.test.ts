@@ -40,7 +40,7 @@ test('a wished action is solid gold with a filled heart and says On Wishlist', (
     const markup = render({
         list: 'wishlist',
         on: true,
-        name: 'On Wishlist: edit collection…',
+        name: 'On Wishlist: remove wish',
     });
     assert.match(markup, /bg-wishlist/u);
     assert.match(markup, /text-wishlist-foreground/u);

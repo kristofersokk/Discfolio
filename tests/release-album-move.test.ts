@@ -27,7 +27,9 @@ import {
     changeReleaseCollection,
     listEditionSelections,
     removeScopedCollection,
+    removeWish,
     saveEditionSelections,
+    saveWish,
 } from '@/library/selections';
 import { draftEditions } from './support/draft-editions.ts';
 
@@ -189,6 +191,10 @@ async function select(
     list: 'library' | 'wishlist',
     releaseId: string,
 ) {
+    if (list === 'wishlist') {
+        await saveWish(album, { target: { type: 'release', releaseId } });
+        return;
+    }
     await saveEditionSelections(album, {
         list,
         draftEditions: await draftEditions(album),
@@ -473,48 +479,54 @@ test('giving its derived name to another Edition keeps a waiting move', async (t
     ]);
 });
 
-for (const [how, removeLast] of [
+for (const [how, list, removeLast] of [
     [
         'its card',
-        (list: 'library' | 'wishlist', editionId: string) =>
+        'library',
+        (editionId: string) =>
             removeScopedCollection(oldAlbum, {
-                list,
+                list: 'library',
                 editionId,
                 confirmRemoval: true,
             }),
     ],
     [
         'the dialog',
-        async (list: 'library' | 'wishlist') =>
+        'library',
+        async () =>
             saveEditionSelections(oldAlbum, {
-                list,
+                list: 'library',
                 draftEditions: await draftEditions(oldAlbum),
                 selections: [],
                 removeReleaseIds: [moving],
                 confirmRemoval: true,
             }),
     ],
+    [
+        'its heart',
+        'wishlist',
+        () => removeWish(oldAlbum, { type: 'release', releaseId: moving }),
+    ],
 ] as const)
-    for (const list of ['library', 'wishlist'] as const)
-        test(`an Edition kept for a ${list} entry is not shown after the entry is removed with ${how}`, async (t) => {
-            const catalog = await withCatalog(t);
-            await discover(oldAlbum);
-            await discover(newAlbum);
-            await select(oldAlbum, list, moving);
-            catalog.moveTo(newAlbum);
-            await discover(newAlbum);
-            const kept = (await listEditionSelections(oldAlbum)).editions.find(
-                (edition) => edition.movedReleases.length > 0,
-            );
-            assert.ok(kept);
+    test(`an Edition kept for a ${list} entry is not shown after the entry is removed with ${how}`, async (t) => {
+        const catalog = await withCatalog(t);
+        await discover(oldAlbum);
+        await discover(newAlbum);
+        await select(oldAlbum, list, moving);
+        catalog.moveTo(newAlbum);
+        await discover(newAlbum);
+        const kept = (await listEditionSelections(oldAlbum)).editions.find(
+            (edition) => edition.movedReleases.length > 0,
+        );
+        assert.ok(kept);
 
-            const { editions: left } = await removeLast(list, kept.id);
-            assert.deepEqual(
-                left.map(({ name }) => name),
-                ['Standard edition'],
-            );
-            assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
-        });
+        const { editions: left } = await removeLast(kept.id);
+        assert.deepEqual(
+            left.map(({ name }) => name),
+            ['Standard edition'],
+        );
+        assert.deepEqual(await shownNames(oldAlbum), ['Standard edition']);
+    });
 
 test('removing the last entry keeps a collector-made Edition, and an Album without Releases can be saved to again', async (t) => {
     const catalog = await withCatalog(t);
@@ -790,15 +802,15 @@ for (const list of ['library', 'wishlist'] as const) {
                 status: 409,
                 message: /under Album\. Move it here instead\.$/u,
             });
-            await assert.rejects(
-                changeReleaseCollection(newAlbum, {
-                    list: next,
-                    action: 'add',
-                    releaseId: moving,
-                }),
-                { status: 409 },
-            );
         }
+        await assert.rejects(
+            changeReleaseCollection(newAlbum, {
+                list: 'library',
+                action: 'add',
+                releaseId: moving,
+            }),
+            { status: 409 },
+        );
         assert.deepEqual(await listEditionSelections(newAlbum), before);
     });
 }

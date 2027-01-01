@@ -445,17 +445,37 @@ test(
                     const { editions } = (await (
                         await page.request.get(selections)
                     ).json()) as { editions: { id: string; kind: string }[] };
-                    const response = await page.request.put(selections, {
-                        data: {
-                            list,
-                            draftEditions: editions.map(({ id, kind }) => ({
-                                id,
-                                kind,
-                            })),
-                            album,
-                            selections: [{ editionId: null, formats }],
-                        },
-                    });
+                    const unknown = editions.find(
+                        ({ kind }) => kind === 'unknown',
+                    );
+                    const response =
+                        list === 'library'
+                            ? await page.request.put(selections, {
+                                  data: {
+                                      list,
+                                      draftEditions: editions.map(
+                                          ({ id, kind }) => ({ id, kind }),
+                                      ),
+                                      album,
+                                      selections: [
+                                          { editionId: null, formats },
+                                      ],
+                                  },
+                              })
+                            : await page.request.put(
+                                  `${base}/api/albums/${albumId(number)}/wish`,
+                                  {
+                                      data: {
+                                          target: {
+                                              type: 'edition',
+                                              editionId: unknown?.id ?? null,
+                                              kind: 'unknown',
+                                          },
+                                          formats,
+                                          album,
+                                      },
+                                  },
+                              );
                     assert.equal(response.status(), 200, await response.text());
                 };
                 await save(5, 'library', ['cd']);

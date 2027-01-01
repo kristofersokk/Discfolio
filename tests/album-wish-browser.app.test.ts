@@ -244,7 +244,9 @@ test(
             });
             await page.setViewportSize({ width: 1280, height: 900 });
             await page.goto(`${base}/albums/${ten}`);
-            const count = page.locator('[data-slot="wish-count"]');
+            const count = page
+                .getByRole('region', { name: 'Album details' })
+                .locator('[data-slot="wish-count"]');
             const tooltip = page.locator('[data-slot="tooltip"]');
             const also = '1 Edition and 2 Releases also on your Wishlist';
             assert.equal(await count.innerText(), '3');
@@ -406,7 +408,7 @@ test(
             ]);
             const [first, second] = await lines('Ten');
             assert.equal(first, 'Any edition\nVinyl/LP, Cassette');
-            assert.equal(second, 'Standard · CD');
+            assert.equal(second, 'Standard edition · CD');
             await page
                 .getByRole('link', {
                     name: /^A Test Album Test Artist Any edition Digital$/u,

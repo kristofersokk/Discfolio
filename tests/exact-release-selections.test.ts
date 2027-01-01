@@ -6,6 +6,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { createDatabaseConfig } from '@/db/config';
 import { GET, PUT } from '@/app/api/albums/[id]/selections/route';
 import { draftEditions } from './support/draft-editions.ts';
+import { wishForEdition, wishForRelease } from './support/wishes.ts';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const multi = '00000000-0000-4000-8000-000000000002';
@@ -14,7 +15,7 @@ const standard = '00000000-0000-4000-8000-0000000000e1';
 const otherEdition = '00000000-0000-4000-8000-0000000000e2';
 const context = { params: Promise.resolve({ id }) };
 
-test('a Release selected in two Editions is rejected without changing either list', async () => {
+test('a Release selected in two Editions is rejected without changing the Library', async () => {
     const directory = mkdtempSync(join(process.cwd(), '.scratch', 'exact-'));
     const previous = process.env.DISCFOLIO_CONFIG_DIR;
     process.env.DISCFOLIO_CONFIG_DIR = directory;
@@ -38,36 +39,33 @@ test('a Release selected in two Editions is rejected without changing either lis
             'insert into catalog_releases (id, album_id, title, formats, edition_id) values (?, ?, ?, ?, ?)',
             [unknown, id, 'Unknown', '[]', standard],
         );
-        for (const list of ['library', 'wishlist']) {
-            const response = await PUT(
-                new Request('http://localhost', {
-                    method: 'PUT',
-                    body: JSON.stringify({
-                        list,
-                        draftEditions: await draftEditions(id),
-                        selections: [
-                            {
-                                editionId: standard,
-                                formats: null,
-                                releaseIds: [unknown],
-                            },
-                            {
-                                editionId: otherEdition,
-                                formats: null,
-                                releaseIds: [unknown],
-                            },
-                        ],
-                    }),
+        const response = await PUT(
+            new Request('http://localhost', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    list: 'library',
+                    draftEditions: await draftEditions(id),
+                    selections: [
+                        {
+                            editionId: standard,
+                            formats: null,
+                            releaseIds: [unknown],
+                        },
+                        {
+                            editionId: otherEdition,
+                            formats: null,
+                            releaseIds: [unknown],
+                        },
+                    ],
                 }),
-                context,
-            );
-            assert.equal(response.status, 400, await response.clone().text());
-        }
+            }),
+            context,
+        );
+        assert.equal(response.status, 400, await response.clone().text());
         const result = await (
             await GET(new Request('http://localhost'), context)
         ).json();
         assert.deepEqual(result.libraryReleaseCopyCounts, []);
-        assert.deepEqual(result.wishlistReleaseIds, []);
     } finally {
         await orm.close();
         if (previous === undefined) delete process.env.DISCFOLIO_CONFIG_DIR;
@@ -187,7 +185,8 @@ test('exact Releases can be saved without an implicit unspecified selection', as
         );
         // Owned Releases cannot be wished for; wishes saved before that rule
         // remain, as these do.
-        assert.equal((await save('wishlist', null)).status, 409);
+        for (const releaseId of [multi, unknown])
+            assert.equal((await wishForRelease(id, releaseId)).status, 409);
         for (const [wishId, releaseId] of [
             ['00000000-0000-4000-8000-000000000007', multi],
             ['00000000-0000-4000-8000-000000000008', unknown],
@@ -320,11 +319,12 @@ test('adding a wished Release to the Library removes its wish and keeps the Edit
                 }),
                 context,
             );
-        const wished = await save('wishlist', {
-            formats: ['vinyl'],
-            releaseIds: [multi, unknown],
-        });
-        assert.equal(wished.status, 200, await wished.clone().text());
+        for (const wished of [
+            await wishForEdition(id, standard, ['vinyl']),
+            await wishForRelease(id, multi),
+            await wishForRelease(id, unknown),
+        ])
+            assert.equal(wished.status, 200, await wished.clone().text());
 
         const added = await save('library', {
             formats: null,

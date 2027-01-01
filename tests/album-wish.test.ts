@@ -28,6 +28,13 @@ const album = {
     credits: [],
 };
 const target = { type: 'album' };
+const standardTarget = {
+    type: 'edition',
+    editionId: standard,
+    kind: 'standard',
+};
+const deluxeTarget = { type: 'edition', editionId: deluxe, kind: 'collector' };
+const vinylTarget = { type: 'release', releaseId: vinyl };
 
 type Row = Record<string, unknown>;
 
@@ -166,12 +173,8 @@ test('the database refuses a second Album wish, and a wish for a Release without
 test('removing the Album wish keeps the other wishes, and removing it again is harmless', () =>
     withDatabase(async (database) => {
         addAlbum(database);
-        await saveDialog({
-            list: 'wishlist',
-            selections: [
-                { editionId: standard, formats: ['cd'], releaseIds: [vinyl] },
-            ],
-        });
+        await change('PUT', { target: standardTarget, formats: ['cd'] });
+        await change('PUT', { target: vinylTarget });
         const others = storedWishes(database);
         await wish([]);
         assert.equal(storedWishes(database).length, 3);
@@ -191,13 +194,9 @@ test('changing and removing the other entries leaves the Album wish as it is', (
         const unchanged = (step: string) =>
             assert.deepEqual(albumWish(database), stored, step);
 
-        await saveDialog({
-            list: 'wishlist',
-            selections: [
-                { editionId: standard, formats: [], releaseIds: [vinyl] },
-                { editionId: deluxe, formats: ['digital'] },
-            ],
-        });
+        await change('PUT', { target: standardTarget, formats: [] });
+        await change('PUT', { target: vinylTarget });
+        await change('PUT', { target: deluxeTarget, formats: ['digital'] });
         unchanged('wishes for Editions and a Release');
         await saveDialog({
             list: 'library',
@@ -206,31 +205,22 @@ test('changing and removing the other entries leaves the Album wish as it is', (
             ],
         });
         unchanged('a Copy that removes the wish for its Edition');
-        // The dialog's Wishlist half replaces the wishes for Editions only.
-        await saveDialog({
-            list: 'wishlist',
-            removeReleaseIds: [vinyl],
-            selections: [],
-        });
-        unchanged('no wishes left in the dialog');
+        await change('DELETE', { target: vinylTarget });
+        await change('DELETE', { target: deluxeTarget });
+        unchanged('no other wishes left');
         assert.equal(storedWishes(database).length, 1);
-        for (const list of ['library', 'wishlist']) {
-            const removed = await selectionsRoute.DELETE(
-                request('DELETE', { list, confirmRemoval: true }),
-                context,
-            );
-            assert.equal(removed.status, 200);
-            unchanged(`the Album's ${list} entries removed`);
-        }
+        const removed = await selectionsRoute.DELETE(
+            request('DELETE', { list: 'library', confirmRemoval: true }),
+            context,
+        );
+        assert.equal(removed.status, 200);
+        unchanged("the Album's Copies removed");
     }));
 
 test('deriving the Editions again leaves the Album wish as it is and uses no Edition for it', () =>
     withDatabase(async (database, orm) => {
         addAlbum(database);
-        await saveDialog({
-            list: 'wishlist',
-            selections: [{ editionId: standard, formats: ['cd'] }],
-        });
+        await change('PUT', { target: standardTarget, formats: ['cd'] });
         await wish(['vinyl']);
         const stored = albumWish(database);
         const derive = () =>
@@ -260,10 +250,7 @@ test('deriving the Editions again leaves the Album wish as it is and uses no Edi
 test('the Wishlist lists the Album wish beside the wishes for its Editions', () =>
     withDatabase(async (database) => {
         addAlbum(database);
-        await saveDialog({
-            list: 'wishlist',
-            selections: [{ editionId: standard, formats: ['cd'] }],
-        });
+        await change('PUT', { target: standardTarget, formats: ['cd'] });
         await wish(['vinyl']);
         const entries: Row[] = await (await listWishlist()).json();
         assert.deepEqual(
@@ -294,6 +281,104 @@ test('the Wishlist lists the Album wish beside the wishes for its Editions', () 
         );
     }));
 
+test("an Edition's wish is saved, changed and removed without touching the others", () =>
+    withDatabase(async (database) => {
+        addAlbum(database);
+        await wish(['vinyl']);
+        await change('PUT', { target: deluxeTarget, formats: ['cd'] });
+        await change('PUT', { target: vinylTarget });
+        const others = storedWishes(database);
+
+        await change('PUT', {
+            target: standardTarget,
+            formats: ['cassette', 'cd'],
+        });
+        const stored = () =>
+            storedWishes(database).filter(
+                ({ edition_id, release_id }) =>
+                    edition_id === standard && release_id === null,
+            );
+        const added = '2026-01-01T00:00:00.000Z';
+        assert.deepEqual(
+            stored().map(({ formats }) => formats),
+            ['["cd","cassette"]'],
+        );
+        database.exec(
+            `update wishlist_selections set date_added = '${added}' where edition_id = '${standard}' and release_id is null`,
+        );
+        await change('PUT', { target: standardTarget, formats: [] });
+        assert.deepEqual(
+            stored().map(({ formats, date_added }) => [formats, date_added]),
+            [['[]', added]],
+        );
+
+        const { editions } = await change('DELETE', { target: standardTarget });
+        assert.deepEqual(storedWishes(database), others);
+        assert.deepEqual(
+            editions.map(
+                ({ id: editionId, wishlistFormats, wishlistCount }: Row) => [
+                    editionId,
+                    wishlistFormats,
+                    wishlistCount,
+                ],
+            ),
+            [
+                [standard, null, 1],
+                [deluxe, ['cd'], 1],
+            ],
+        );
+        // Removing it again is harmless.
+        await change('DELETE', { target: standardTarget });
+        assert.deepEqual(storedWishes(database), others);
+    }));
+
+test('a wish for an Edition that is gone, hidden or of another kind is refused with 409', () =>
+    withDatabase(async (database) => {
+        addAlbum(database);
+        await change('PUT', { target: standardTarget, formats: ['cd'] });
+        const hidden = '00000000-0000-4000-8000-0000000000e3';
+        database.exec(
+            `insert into editions (id, album_id, kind, name) values ('${hidden}', '${id}', 'named', 'Hidden edition')`,
+        );
+        const before = storedWishes(database);
+        for (const outdated of [
+            { ...standardTarget, editionId: cd },
+            { ...standardTarget, editionId: hidden, kind: 'named' },
+            // Discovery made it another Edition since the page loaded.
+            { ...standardTarget, kind: 'unknown' },
+            // The Album had no Editions when the page loaded.
+            { type: 'edition', editionId: null, kind: 'unknown' },
+        ])
+            for (const method of ['PUT', 'DELETE'] as const) {
+                const response = await wishRoute[method](
+                    request(method, {
+                        target: outdated,
+                        ...(method === 'PUT' ? { formats: [] } : {}),
+                    }),
+                    context,
+                );
+                assert.equal(response.status, 409, JSON.stringify(outdated));
+                assert.equal((await response.json()).code, 'editions-changed');
+                assert.deepEqual(storedWishes(database), before);
+            }
+    }));
+
+test('the first wish for an Edition of an Album without any creates its Unknown edition', () =>
+    withDatabase(async () => {
+        const { editions } = await change('PUT', {
+            target: { type: 'edition', editionId: null, kind: 'unknown' },
+            formats: ['digital'],
+            album,
+        });
+        assert.deepEqual(
+            editions.map(({ kind, wishlistFormats }: Row) => [
+                kind,
+                wishlistFormats,
+            ]),
+            [['unknown', ['digital']]],
+        );
+    }));
+
 test('invalid wish requests are refused and store nothing', () =>
     withDatabase(async (database) => {
         for (const [method, body, status] of [
@@ -304,6 +389,10 @@ test('invalid wish requests are refused and store nothing', () =>
             // The Album is not saved and its details are missing.
             ['PUT', { target, formats: [] }, 409],
             ['DELETE', {}, 400],
+            ['DELETE', { target: { type: 'edition' } }, 400],
+            ['PUT', { target: standardTarget, album }, 400],
+            // A Release has its own Formats.
+            ['PUT', { target: vinylTarget, formats: ['cd'], album }, 400],
         ] as const) {
             const response = await wishRoute[method](
                 request(method, body),

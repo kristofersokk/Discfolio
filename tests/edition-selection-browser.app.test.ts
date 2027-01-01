@@ -9,6 +9,7 @@ import { MikroORM } from '@mikro-orm/sqlite';
 import { chromium, type Page } from 'playwright';
 import { createDatabaseConfig } from '@/db/config';
 import { confirmQuestion, question } from './support/confirmation.ts';
+import { saveEditionWish } from './support/edition-heart.ts';
 import { fitsWindow } from './support/fits-window.ts';
 import { readUntil } from './support/read-until.ts';
 import { waitForServer } from './support/wait-for-server.ts';
@@ -354,7 +355,7 @@ test(
                     .evaluate((element) => element === document.activeElement),
                 true,
             );
-            await openAlbumMenuItem(page, 'Manage Wishlist');
+            await openAlbumMenuItem(page, 'Manage Library');
             await page.keyboard.press('Escape');
             await dialog.waitFor({ state: 'hidden' });
             assert.equal(
@@ -518,13 +519,13 @@ test(
                     return trigger !== null && !trigger.disabled;
                 });
                 await albumActions.click();
-                const manageWishlist = page.getByRole('menuitem', {
-                    name: 'Manage Wishlist',
+                const manageLibrary = page.getByRole('menuitem', {
+                    name: 'Manage Library',
                 });
-                await manageWishlist.waitFor({ state: 'visible' });
-                await manageWishlist.focus();
+                await manageLibrary.waitFor({ state: 'visible' });
+                await manageLibrary.focus();
                 await page.keyboard.press('Escape');
-                await manageWishlist.waitFor({
+                await manageLibrary.waitFor({
                     state: 'hidden',
                 });
                 assert.equal(
@@ -533,13 +534,7 @@ test(
                     ),
                     true,
                 );
-                await albumActions.click();
-                await manageWishlist.click();
-                await dialog.getByLabel('Unknown edition').check();
-                await dialog
-                    .getByRole('button', { name: 'Save selections' })
-                    .click();
-                await dialog.waitFor({ state: 'hidden' });
+                await saveEditionWish(page, 'Unknown edition', []);
                 await delayedMembershipRefresh.started;
                 assert.equal(
                     await page
@@ -562,22 +557,7 @@ test(
             assert.equal(wished[0].editionName, 'Unknown edition');
             assert.deepEqual(wished[0].formats, []);
             await page.reload();
-            await openAlbumMenuItem(page, 'Manage Wishlist');
-            assert.deepEqual(
-                (await dialog.locator('legend').allTextContents()).map((item) =>
-                    item.trim(),
-                ),
-                ['Standard edition', 'Unknown edition'],
-            );
-            await dialog.getByLabel('Standard edition').check();
-            await dialog
-                .getByRole('group', { name: 'Standard edition' })
-                .getByLabel('CD', { exact: true })
-                .check();
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
-            await dialog.waitFor({ state: 'hidden' });
+            await saveEditionWish(page, 'Standard edition', ['CD']);
             const updated = await (
                 await page.request.get(`${base}/api/wishlist`)
             ).json();
@@ -598,6 +578,12 @@ test(
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
                 .waitFor();
+            assert.deepEqual(
+                (await dialog.locator('legend').allTextContents()).map((item) =>
+                    item.trim(),
+                ),
+                ['Standard edition', 'Unknown edition'],
+            );
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
                 .check();
@@ -610,12 +596,7 @@ test(
             ).json();
             assert.equal(remainingWishes.length, 1);
             assert.deepEqual(remainingWishes[0].formats, ['cd']);
-            await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Unknown edition', { exact: true }).check();
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
-            await dialog.waitFor({ state: 'hidden' });
+            await saveEditionWish(page, 'Unknown edition', []);
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')
@@ -681,12 +662,7 @@ test(
             assert.equal(confirmedWishes.length, 1);
             await page.unroute(selectionsRoute);
 
-            await openAlbumMenuItem(page, 'Manage Wishlist');
-            await dialog.getByLabel('Unknown edition', { exact: true }).check();
-            await dialog
-                .getByRole('button', { name: 'Save selections' })
-                .click();
-            await dialog.waitFor({ state: 'hidden' });
+            await saveEditionWish(page, 'Unknown edition', []);
             await openAlbumMenuItem(page, 'Manage Library');
             await dialog
                 .getByLabel('Remove Unknown edition from Wishlist')

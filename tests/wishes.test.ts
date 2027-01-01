@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { wishesBelow, wishesBelowAlbum } from '@/library/wishes';
+import {
+    wishesBelow,
+    wishesBelowAlbum,
+    wishesBelowEdition,
+} from '@/library/wishes';
 
 test('the wishes below a heart are counted in words', () => {
     for (const [counts, sentence] of [
@@ -57,5 +61,24 @@ test('the Album counts wishes for its Editions and Releases, not its own', () =>
             editions: [{ wishlistFormats: null }],
         }),
         null,
+    );
+});
+
+test("an Edition's heart counts the wishes for its Releases, not its own", () => {
+    assert.equal(
+        wishesBelowEdition({ wishlistFormats: null, wishlistCount: 0 }),
+        null,
+    );
+    assert.equal(
+        wishesBelowEdition({ wishlistFormats: [], wishlistCount: 1 }),
+        null,
+    );
+    assert.deepEqual(
+        wishesBelowEdition({ wishlistFormats: ['cd'], wishlistCount: 2 }),
+        { count: 1, sentence: '1 Release on your Wishlist' },
+    );
+    assert.deepEqual(
+        wishesBelowEdition({ wishlistFormats: null, wishlistCount: 2 }),
+        { count: 2, sentence: '2 Releases on your Wishlist' },
     );
 });

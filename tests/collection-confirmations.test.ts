@@ -118,7 +118,7 @@ function choices(of: string, values: Partial<DraftChoices> = {}): DraftChoices {
 const kept = 'Kept: the Album’s details and your Edition corrections.';
 
 test('removing an Album’s or Edition’s Copies lists each Edition with its Copies and Formats', () => {
-    assert.deepEqual(scopedRemovalConfirmation('library', editions), {
+    assert.deepEqual(scopedRemovalConfirmation(editions), {
         title: 'Remove from Library',
         rows: [
             'Standard edition · 1 Copy: Digital',
@@ -129,30 +129,17 @@ test('removing an Album’s or Edition’s Copies lists each Edition with its Co
         cancel: 'Cancel',
         confirm: 'Remove 7 Copies',
     });
-    const one = scopedRemovalConfirmation('library', [editions[0]!]);
+    const one = scopedRemovalConfirmation([editions[0]!]);
     assert.equal(one.confirm, 'Remove 1 Copy');
 });
 
 test('a Copy whose Formats are unknown is counted without them', () => {
-    const { rows } = scopedRemovalConfirmation('library', [
+    const { rows } = scopedRemovalConfirmation([
         edition('Standard edition', editionId.standard, {
             copies: [{ releaseId: id(99), formats: [] }],
         }),
     ]);
     assert.deepEqual(rows, ['Standard edition · 1 Copy']);
-});
-
-test('removing wishes counts wishes', () => {
-    const { title, rows, confirm } = scopedRemovalConfirmation(
-        'wishlist',
-        editions,
-    );
-    assert.equal(title, 'Remove from Wishlist');
-    assert.deepEqual(rows, [
-        'Standard edition · 1 wish',
-        'Expanded edition (+1 track) · 2 wishes',
-    ]);
-    assert.equal(confirm, 'Remove 3 wishes');
 });
 
 const unchanged = [
@@ -161,13 +148,8 @@ const unchanged = [
     choices(editionId.expanded, { selected: true, formats: ['cd', 'digital'] }),
 ];
 
-function draftRemoval(
-    draft: DraftChoices[],
-    removedReleaseIds: string[] = [],
-    list: 'library' | 'wishlist' = 'library',
-) {
+function draftRemoval(draft: DraftChoices[], removedReleaseIds: string[] = []) {
     return draftRemovalConfirmation({
-        list,
         editions,
         draft,
         removedReleaseIds,
@@ -220,7 +202,6 @@ test('a save that deselects Editions and Formats and removes Releases lists ever
 
 test('a save counts every Copy with a deselected Format', () => {
     const removal = draftRemovalConfirmation({
-        list: 'library',
         editions: [
             edition('Standard edition', editionId.standard, {
                 copies: [
@@ -241,31 +222,9 @@ test('a save counts every Copy with a deselected Format', () => {
     assert.equal(removal?.confirm, 'Remove 2 Copies');
 });
 
-test('a Wishlist save lists deselected Editions and Releases, not changed Formats', () => {
-    const removal = draftRemoval(
-        [choices(editionId.standard)],
-        [german.id],
-        'wishlist',
-    );
-    assert.deepEqual(removal?.rows, [
-        'Standard edition · 1 wish',
-        'Expanded edition (+1 track) · March 1985 · Germany · CD',
-    ]);
-    assert.equal(removal?.confirm, 'Remove 2 wishes');
-    assert.equal(
-        draftRemoval(
-            [choices(editionId.standard, { selected: true, formats: ['cd'] })],
-            [],
-            'wishlist',
-        ),
-        null,
-    );
-});
-
 test('a Release without a date, country or Format is listed by its title', () => {
     const bare = release(14, editionId.standard);
     const removal = draftRemovalConfirmation({
-        list: 'library',
         editions: [
             edition('Standard edition', editionId.standard, {
                 copies: [{ releaseId: bare.id, formats: [] }],
@@ -283,10 +242,8 @@ function discarded(
     draft: DraftChoices[],
     removedReleaseIds: string[] = [],
     initial = unchanged,
-    list: 'library' | 'wishlist' = 'library',
 ) {
     return discardConfirmation({
-        list,
         initial,
         draft,
         removedReleaseIds,
@@ -350,18 +307,6 @@ test('discarding lists chosen and removed Releases and wishes to remove', () => 
             'Expanded edition (+1 track) · 1985 · Germany · CD: removed',
             'Expanded edition (+1 track) · 1985 · United Kingdom · CD: removed from Wishlist',
         ],
-    );
-});
-
-test('discarding an Edition wished for in any Format says so', () => {
-    assert.deepEqual(
-        discarded(
-            [choices(editionId.standard, { selected: true })],
-            [],
-            [choices(editionId.standard)],
-            'wishlist',
-        )?.rows,
-        ['Standard edition: added, any format'],
     );
 });
 

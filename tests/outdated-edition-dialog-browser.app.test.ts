@@ -22,99 +22,91 @@ async function readSelections(base: string): Promise<Selections> {
     return (await response.json()) as Selections;
 }
 
+/** Makes the Edition "Tour edition", as another tab would. */
+async function makeTourEdition(base: string) {
+    const made = await fetch(
+        `${base}/api/albums/${noJacketRequired}/editions`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ releaseId: usCd, name: 'Tour edition' }),
+        },
+    );
+    assert.equal(made.ok, true, await made.text());
+}
+
 async function openAlbumMenuItem(page: Page, name: string) {
     await page.getByRole('button', { name: 'Album actions' }).click();
     await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
-for (const list of ['Library', 'Wishlist'] as const)
-    test(
-        `a ${list} dialog open while the Editions change shows the current ones and asks to choose again`,
-        { timeout: 180_000 },
-        () =>
-            withDemoApp('outdated-edition-dialog', async (base, page) => {
-                await page.goto(`${base}/albums/${noJacketRequired}`);
-                // Opened for one Edition, which may be gone afterwards.
-                await page
-                    .getByRole('button', { name: 'Deluxe edition actions' })
-                    .click();
-                await page
-                    .getByRole('menuitem', {
-                        name: `Edit Deluxe edition ${list} selections and exact Releases`,
-                    })
-                    .click();
-                const dialog = page.getByRole('dialog');
-                const edition = (name: string) =>
-                    dialog.getByRole('switch', { name, exact: true });
-                await edition('Deluxe edition').check();
-                await dialog
-                    .getByRole('checkbox', { name: 'CD', exact: true })
-                    .check();
+test(
+    'a Library dialog open while the Editions change shows the current ones and asks to choose again',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('outdated-edition-dialog', async (base, page) => {
+            await page.goto(`${base}/albums/${noJacketRequired}`);
+            // Opened for one Edition, which may be gone afterwards.
+            await page
+                .getByRole('button', { name: 'Deluxe edition actions' })
+                .click();
+            await page
+                .getByRole('menuitem', {
+                    name: 'Edit Deluxe edition Library selections and exact Releases',
+                })
+                .click();
+            const dialog = page.getByRole('dialog');
+            const edition = (name: string) =>
+                dialog.getByRole('switch', { name, exact: true });
+            await edition('Deluxe edition').check();
+            await dialog
+                .getByRole('checkbox', { name: 'CD', exact: true })
+                .check();
 
-                // Another tab makes an Edition.
-                const made = await fetch(
-                    `${base}/api/albums/${noJacketRequired}/editions`,
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            releaseId: usCd,
-                            name: 'Tour edition',
-                        }),
-                    },
-                );
-                assert.equal(made.ok, true, await made.text());
-                const saved = await readSelections(base);
+            await makeTourEdition(base);
+            const saved = await readSelections(base);
 
-                const save = dialog.getByRole('button', {
-                    name: 'Save selections',
-                });
-                await save.click();
-                await dialog
-                    .getByRole('alert')
-                    .filter({ hasText: /Editions .* changed.*choose again/iu })
-                    .waitFor();
-                assert.deepEqual(await readSelections(base), saved);
-                // Every current Edition, with its saved selection.
-                assert.equal(await edition('Tour edition').isChecked(), false);
-                assert.equal(
-                    await edition('Deluxe edition').isChecked(),
-                    false,
-                );
-                assert.equal(
-                    await dialog.getByRole('switch').count(),
-                    saved.editions.length,
-                );
+            const save = dialog.getByRole('button', {
+                name: 'Save selections',
+            });
+            await save.click();
+            await dialog
+                .getByRole('alert')
+                .filter({ hasText: /Editions .* changed.*choose again/iu })
+                .waitFor();
+            assert.deepEqual(await readSelections(base), saved);
+            // Every current Edition, with its saved selection.
+            assert.equal(await edition('Tour edition').isChecked(), false);
+            assert.equal(await edition('Deluxe edition').isChecked(), false);
+            assert.equal(
+                await dialog.getByRole('switch').count(),
+                saved.editions.length,
+            );
 
-                // The new choice is saved, and the picker has the Releases
-                // where they are now.
-                await edition('Tour edition').check();
-                const tour = dialog.getByRole('group', {
-                    name: 'Tour edition',
-                });
-                await tour
-                    .getByRole('checkbox', { name: 'CD', exact: true })
-                    .check();
-                await tour
-                    .getByText('Choose exact Releases', { exact: true })
-                    .click();
-                await tour
-                    .getByRole('checkbox', { name: /1985$/u })
-                    .first()
-                    .waitFor();
-                await save.click();
-                await dialog.waitFor({ state: 'hidden' });
-                const chosen = (await readSelections(base)).editions.find(
-                    ({ name }) => name === 'Tour edition',
-                );
-                assert.deepEqual(
-                    list === 'Library'
-                        ? chosen?.libraryFormats
-                        : chosen?.wishlistFormats,
-                    ['cd'],
-                );
-            }),
-    );
+            // The new choice is saved, and the picker has the Releases
+            // where they are now.
+            await edition('Tour edition').check();
+            const tour = dialog.getByRole('group', {
+                name: 'Tour edition',
+            });
+            await tour
+                .getByRole('checkbox', { name: 'CD', exact: true })
+                .check();
+            await tour
+                .getByText('Choose exact Releases', { exact: true })
+                .click();
+            await tour
+                .getByRole('checkbox', { name: /1985$/u })
+                .first()
+                .waitFor();
+            await save.click();
+            await dialog.waitFor({ state: 'hidden' });
+            const chosen = (await readSelections(base)).editions.find(
+                ({ name }) => name === 'Tour edition',
+            );
+            assert.deepEqual(chosen?.libraryFormats, ['cd']);
+        }),
+);
 
 test(
     'a dialog that the page already knows is outdated does not ask to confirm removals',

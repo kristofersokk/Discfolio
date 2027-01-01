@@ -50,8 +50,8 @@ const withoutCovers = (page: Page) =>
     );
 
 type Selections = {
-    wishlistReleaseIds: string[];
-    editions: { name: string; wishlistFormats: string[] | null }[];
+    libraryReleaseIds: string[];
+    editions: { name: string; libraryFormats: string[] | null }[];
 };
 const selectionsUrl = (base: string, album: string) =>
     `${base}/api/albums/${album}/selections`;
@@ -169,20 +169,20 @@ test(
 );
 
 test(
-    'the collection dialog moves a wish at once and keeps its unsaved choices',
+    'the Library dialog moves a Copy at once and keeps its unsaved choices',
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-browser', async (base, page) => {
-            const { movedTo, id } = unlistedWishedRelease;
+            const { movedTo, id } = unlistedRelease;
             await withoutCovers(page);
             await page.goto(`${base}/albums/${movedTo.id}`);
             await strip(releaseRow(page)).waitFor();
             await page.getByRole('button', { name: 'Album actions' }).click();
             await page
-                .getByRole('menuitem', { name: 'Manage Wishlist' })
+                .getByRole('menuitem', { name: 'Manage Library' })
                 .click();
             const dialog = page.getByRole('dialog', {
-                name: 'Wishlist Editions',
+                name: 'Library Editions',
             });
             await dialog
                 .getByRole('switch', { name: 'Standard edition' })
@@ -192,17 +192,21 @@ test(
             await dialog
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            const choice = dialog.getByRole('checkbox', { name: /^Ten/u });
+            const choice = dialog.getByRole('checkbox', {
+                name: /^McCartney III/u,
+            });
             await choice.waitFor();
             assert.equal(await choice.isDisabled(), true);
             assert.equal(await choice.isChecked(), false);
             assert.equal(
                 await strip(dialog).textContent(),
-                'On your Wishlist under TenMove here',
+                'In your Library under McCartney IIIMove here',
             );
 
             // The link leaves only after a question about the choices.
-            const link = strip(dialog).getByRole('link', { name: 'Ten' });
+            const link = strip(dialog).getByRole('link', {
+                name: 'McCartney III',
+            });
             await link.click();
             await question(page).waitFor();
             assert.deepEqual(
@@ -225,7 +229,7 @@ test(
                 .click();
             await strip(dialog).waitFor({ state: 'detached' });
             assert.deepEqual(
-                (await readSelections(base, movedTo.id)).wishlistReleaseIds,
+                (await readSelections(base, movedTo.id)).libraryReleaseIds,
                 [id],
             );
             assert.equal(await choice.isChecked(), true);
@@ -238,9 +242,9 @@ test(
                 .click();
             await dialog.waitFor({ state: 'hidden' });
             const saved = await readSelections(base, movedTo.id);
-            assert.deepEqual(saved.wishlistReleaseIds, [id]);
+            assert.deepEqual(saved.libraryReleaseIds, [id]);
             assert.deepEqual(
-                saved.editions.map(({ wishlistFormats }) => wishlistFormats),
+                saved.editions.map(({ libraryFormats }) => libraryFormats),
                 [['vinyl']],
             );
         }),
@@ -251,16 +255,16 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-browser', async (base, page) => {
-            const { movedTo, albumId } = unlistedWishedRelease;
+            const { movedTo, albumId } = unlistedRelease;
             await withoutCovers(page);
             await page.goto(`${base}/albums/${movedTo.id}`);
             await strip(releaseRow(page)).waitFor();
             await page.getByRole('button', { name: 'Album actions' }).click();
             await page
-                .getByRole('menuitem', { name: 'Manage Wishlist' })
+                .getByRole('menuitem', { name: 'Manage Library' })
                 .click();
             const dialog = page.getByRole('dialog', {
-                name: 'Wishlist Editions',
+                name: 'Library Editions',
             });
             await dialog
                 .getByRole('switch', { name: 'Standard edition' })
@@ -268,7 +272,9 @@ test(
             await dialog
                 .getByText('Choose exact Releases', { exact: true })
                 .click();
-            await strip(dialog).getByRole('link', { name: 'Ten' }).click();
+            await strip(dialog)
+                .getByRole('link', { name: 'McCartney III' })
+                .click();
             await confirmQuestion(page);
             await page.waitForURL(
                 (url) => url.pathname === `/albums/${albumId}`,
@@ -281,7 +287,7 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-browser', async (base, page) => {
-            const { movedTo, albumId } = unlistedWishedRelease;
+            const { movedTo, albumId, id } = unlistedWishedRelease;
             await withoutCovers(page);
             await page.setViewportSize({ width: 390, height: 844 });
             await page.goto(`${base}/albums/${movedTo.id}`);
@@ -350,12 +356,11 @@ test(
                 document.documentElement.style.fontSize = '';
             });
 
-            const removed = await fetch(selectionsUrl(base, albumId), {
+            const removed = await fetch(`${base}/api/albums/${albumId}/wish`, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    list: 'wishlist',
-                    confirmRemoval: true,
+                    target: { type: 'release', releaseId: id },
                 }),
             });
             assert.equal(removed.status, 200);

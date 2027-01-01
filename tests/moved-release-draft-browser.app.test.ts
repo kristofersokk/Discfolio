@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import type { Page } from 'playwright';
-import { unlistedRelease, unlistedWishedRelease } from '@/demo-mode/fixtures';
+import { unlistedRelease as moved } from '@/demo-mode/fixtures';
 import { confirmQuestion } from './support/confirmation.ts';
 import { withDemoApp } from './support/demo-app.ts';
 import { heldRequests } from './support/held-requests.ts';
 
 type List = 'library' | 'wishlist';
-type Moved = typeof unlistedRelease;
 
 const dateAdded = '2024-03-05T10:00:00.000Z';
 const second = {
@@ -42,18 +41,18 @@ const savedEntries = (path: string, list: List, albumId: string) =>
     );
 
 /**
- * Dates the entry of the moved Release and returns what puts it back into its
- * old Album, without the entries saved in the new one, to move it again.
+ * Dates the Copy of the moved Release and returns what puts it back into its
+ * old Album, without the Copies saved in the new one, to move it again.
  */
-function movableEntry(path: string, list: List, moved: Moved) {
-    const table = entryTables[list];
+function movableEntry(path: string) {
     return withDatabase(path, (db) => {
-        db.prepare(
-            `update ${table} set date_added = ? where release_id = ?`,
-        ).run(dateAdded, moved.id);
+        db.prepare('update copies set date_added = ? where release_id = ?').run(
+            dateAdded,
+            moved.id,
+        );
         const entry = db
             .prepare(
-                `select edition_id as edition from ${table} where release_id = ?`,
+                'select edition_id as edition from copies where release_id = ?',
             )
             .get(moved.id);
         assert.ok(entry);
@@ -61,19 +60,18 @@ function movableEntry(path: string, list: List, moved: Moved) {
             withDatabase(path, (again) => {
                 again
                     .prepare(
-                        `update ${table} set album_id = ?, edition_id = ? where release_id = ?`,
+                        'update copies set album_id = ?, edition_id = ? where release_id = ?',
                     )
                     .run(moved.albumId, entry.edition!, moved.id);
-                for (const name of Object.values(entryTables))
-                    again
-                        .prepare(`delete from ${name} where album_id = ?`)
-                        .run(moved.movedTo.id);
+                again
+                    .prepare('delete from copies where album_id = ?')
+                    .run(moved.movedTo.id);
             });
     });
 }
 
 /** Lists a second Release in the Edition of the moved one. */
-const addSecondRelease = (path: string, moved: Moved) =>
+const addSecondRelease = (path: string) =>
     withDatabase(path, (db) =>
         db
             .prepare(
@@ -90,10 +88,8 @@ const addSecondRelease = (path: string, moved: Moved) =>
             ),
     );
 
-function dialogOf(page: Page, list: List, moved: Moved) {
-    const dialog = page.getByRole('dialog', {
-        name: list === 'library' ? 'Library Editions' : 'Wishlist Editions',
-    });
+function libraryDialog(page: Page) {
+    const dialog = page.getByRole('dialog', { name: 'Library Editions' });
     const strip = dialog.locator('[data-slot="release-elsewhere"]');
     return {
         dialog,
@@ -126,23 +122,19 @@ const releasesList = (page: Page) =>
     page.getByRole('region', { name: 'Releases', exact: true });
 
 /** Opens the new Album's dialog, its Edition switched on, at its Releases. */
-async function openPicker(page: Page, base: string, list: List, moved: Moved) {
+async function openPicker(page: Page, base: string) {
     await page.goto(`${base}/albums/${moved.movedTo.id}`);
     await releasesList(page)
         .locator('[data-slot="release-elsewhere"]')
         .first()
         .waitFor();
-    return openPickerHere(page, list, moved);
+    return openPickerHere(page);
 }
 
-async function openPickerHere(page: Page, list: List, moved: Moved) {
+async function openPickerHere(page: Page) {
     await page.getByRole('button', { name: 'Album actions' }).click();
-    await page
-        .getByRole('menuitem', {
-            name: list === 'library' ? 'Manage Library' : 'Manage Wishlist',
-        })
-        .click();
-    const opened = dialogOf(page, list, moved);
+    await page.getByRole('menuitem', { name: 'Manage Library' }).click();
+    const opened = libraryDialog(page);
     await opened.edition.check();
     await opened.dialog
         .getByText('Choose exact Releases', { exact: true })
@@ -156,82 +148,77 @@ const withoutCovers = (page: Page) =>
         route.fulfill({ status: 404 }),
     );
 
-for (const [list, moved] of [
-    ['wishlist', unlistedWishedRelease],
-    ['library', unlistedRelease],
-] as const)
-    test(
-        `an Edition switched on only for "Move here" adds nothing of its own to the ${list}`,
-        { timeout: 180_000 },
-        () =>
-            withDemoApp('moved-release-draft', async (base, page, database) => {
-                await withoutCovers(page);
-                const putBack = movableEntry(database, list, moved);
-                const dialog = await openPicker(page, base, list, moved);
+test(
+    'an Edition switched on only for "Move here" adds nothing of its own',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('moved-release-draft', async (base, page, database) => {
+            await withoutCovers(page);
+            const putBack = movableEntry(database);
+            const dialog = await openPicker(page, base);
 
-                // A failed move leaves the draft as it was.
-                await page.route(
-                    '**/selections',
-                    (route) =>
-                        route.fulfill({
-                            status: 500,
-                            json: { error: 'The entry is stuck.' },
-                        }),
-                    { times: 1 },
-                );
-                await dialog.strip
-                    .getByRole('button', { name: 'Move here' })
-                    .click();
-                await dialog.dialog.getByText('The entry is stuck.').waitFor();
-                assert.equal(await dialog.edition.isChecked(), true);
-                assert.equal(await dialog.moved.isChecked(), false);
+            // A failed move leaves the draft as it was.
+            await page.route(
+                '**/selections',
+                (route) =>
+                    route.fulfill({
+                        status: 500,
+                        json: { error: 'The entry is stuck.' },
+                    }),
+                { times: 1 },
+            );
+            await dialog.strip
+                .getByRole('button', { name: 'Move here' })
+                .click();
+            await dialog.dialog.getByText('The entry is stuck.').waitFor();
+            assert.equal(await dialog.edition.isChecked(), true);
+            assert.equal(await dialog.moved.isChecked(), false);
 
-                await dialog.move();
-                assert.equal(await dialog.moved.isVisible(), true);
-                assert.equal(await dialog.moved.isChecked(), true);
-                const switchedOn = await dialog.edition.isChecked();
-                await dialog.save();
-                const onlyMoved = [
-                    {
-                        release: moved.id,
-                        date: dateAdded,
-                        format: list === 'library' ? null : '[]',
-                    },
-                ];
-                assert.deepEqual(
-                    savedEntries(database, list, moved.movedTo.id),
-                    onlyMoved,
-                );
-                assert.equal(switchedOn, false);
+            await dialog.move();
+            assert.equal(await dialog.moved.isVisible(), true);
+            assert.equal(await dialog.moved.isChecked(), true);
+            const switchedOn = await dialog.edition.isChecked();
+            await dialog.save();
+            const onlyMoved = [
+                {
+                    release: moved.id,
+                    date: dateAdded,
+                    format: null,
+                },
+            ];
+            assert.deepEqual(
+                savedEntries(database, 'library', moved.movedTo.id),
+                onlyMoved,
+            );
+            assert.equal(switchedOn, false);
 
-                putBack();
-                await openPicker(page, base, list, moved);
-                await dialog.move();
-                await dialog.close();
-                assert.deepEqual(
-                    savedEntries(database, list, moved.movedTo.id),
-                    onlyMoved,
-                );
-            }),
-    );
+            putBack();
+            await openPicker(page, base);
+            await dialog.move();
+            await dialog.close();
+            assert.deepEqual(
+                savedEntries(database, 'library', moved.movedTo.id),
+                onlyMoved,
+            );
+        }),
+);
 
 test(
     'a move keeps what was saved or ticked in its Edition',
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-draft', async (base, page, database) => {
-            const moved = unlistedWishedRelease;
             const albumId = moved.movedTo.id;
             await withoutCovers(page);
-            const putBack = movableEntry(database, 'wishlist', moved);
-            addSecondRelease(database, moved);
+            const putBack = movableEntry(database);
+            addSecondRelease(database);
             const releasesAndFormats = () =>
-                savedEntries(database, 'wishlist', albumId).map(
+                savedEntries(database, 'library', albumId).map(
                     ({ release, format }) => [release, format],
                 );
 
             // Another Release ticked before the move, and a format after it.
-            const dialog = await openPicker(page, base, 'wishlist', moved);
+            const dialog = await openPicker(page, base);
             await dialog.second.check();
             await dialog.move();
             assert.equal(await dialog.second.isChecked(), true);
@@ -239,37 +226,37 @@ test(
             await dialog.vinyl.check();
             await dialog.save();
             assert.deepEqual(releasesAndFormats(), [
-                [null, '["vinyl"]'],
-                [moved.id, '[]'],
-                [second.id, '[]'],
+                [null, 'vinyl'],
+                [moved.id, null],
+                [second.id, null],
             ]);
 
             // Unticked again, the other Release leaves only the moved one.
             putBack();
-            await openPicker(page, base, 'wishlist', moved);
+            await openPicker(page, base);
             await dialog.second.check();
             await dialog.move();
             await dialog.second.uncheck();
             await dialog.save();
-            assert.deepEqual(releasesAndFormats(), [[moved.id, '[]']]);
+            assert.deepEqual(releasesAndFormats(), [[moved.id, null]]);
 
-            // A wish for the whole Edition, saved before, for any format.
+            // A Copy of the Edition without a Release, saved before.
             putBack();
             withDatabase(database, (db) =>
                 db
                     .prepare(
-                        `insert into wishlist_selections (id, album_id, edition_id, release_id, formats)
-                         select ?, album_id, edition_id, null, '[]' from catalog_releases where id = ?`,
+                        `insert into copies (id, album_id, edition_id, release_id, format)
+                         select ?, album_id, edition_id, null, 'vinyl' from catalog_releases where id = ?`,
                     )
                     .run('40000000-0000-4000-8000-000000000999', moved.id),
             );
-            await openPicker(page, base, 'wishlist', moved);
+            await openPicker(page, base);
             await dialog.move();
             assert.equal(await dialog.edition.isChecked(), true);
             await dialog.save();
             assert.deepEqual(releasesAndFormats(), [
-                [null, '[]'],
-                [moved.id, '[]'],
+                [null, 'vinyl'],
+                [moved.id, null],
             ]);
         }),
 );
@@ -279,19 +266,18 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-draft', async (base, page, database) => {
-            const moved = unlistedWishedRelease;
             const albumId = moved.movedTo.id;
             await withoutCovers(page);
-            const putBack = movableEntry(database, 'wishlist', moved);
-            addSecondRelease(database, moved);
-            const wishForSecond = (sameEntryAs: string) =>
+            const putBack = movableEntry(database);
+            addSecondRelease(database);
+            const addSecondCopy = (sameEntryAs: string) =>
                 withDatabase(database, (db) => {
+                    db.prepare('delete from copies where release_id = ?').run(
+                        second.id,
+                    );
                     db.prepare(
-                        'delete from wishlist_selections where release_id = ?',
-                    ).run(second.id);
-                    db.prepare(
-                        `insert into wishlist_selections (id, album_id, edition_id, release_id, formats)
-                         select ?, album_id, edition_id, ?, '[]' from ${sameEntryAs} = ?`,
+                        `insert into copies (id, album_id, edition_id, release_id)
+                         select ?, album_id, edition_id, ? from ${sameEntryAs} = ?`,
                     ).run(
                         '40000000-0000-4000-8000-000000000999',
                         second.id,
@@ -299,34 +285,35 @@ test(
                     );
                 });
             const wholeEditionAndBoth = [
-                [null, '[]'],
-                [moved.id, '[]'],
-                [second.id, '[]'],
+                [null, 'vinyl'],
+                [moved.id, null],
+                [second.id, null],
             ];
             const releasesAndFormats = () =>
-                savedEntries(database, 'wishlist', albumId).map(
+                savedEntries(database, 'library', albumId).map(
                     ({ release, format }) => [release, format],
                 );
 
-            // Opened from the row of a Release that is wished for here.
-            wishForSecond('catalog_releases where id');
+            // Opened from the row of a Release that is owned here.
+            addSecondCopy('catalog_releases where id');
             await page.goto(`${base}/albums/${albumId}`);
             await releasesList(page)
                 .getByRole('listitem')
                 .filter({ hasText: second.title })
-                .getByRole('button', { name: 'On Wishlist: edit collection…' })
+                .getByRole('button', { name: 'In Library: edit collection…' })
                 .click();
-            const dialog = dialogOf(page, 'wishlist', moved);
+            const dialog = libraryDialog(page);
             await dialog.edition.check();
             await dialog.move();
             assert.equal(await dialog.edition.isChecked(), true);
+            await dialog.vinyl.check();
             await dialog.save();
             assert.deepEqual(releasesAndFormats(), wholeEditionAndBoth);
 
             // Switched on again after a first move, before a second one.
             putBack();
-            wishForSecond('wishlist_selections where release_id');
-            await openPicker(page, base, 'wishlist', moved);
+            addSecondCopy('copies where release_id');
+            await openPicker(page, base);
             assert.equal(await dialog.strip.count(), 2);
             await dialog.strip
                 .first()
@@ -337,6 +324,7 @@ test(
             await dialog.edition.check();
             await dialog.move();
             assert.equal(await dialog.edition.isChecked(), true);
+            await dialog.vinyl.check();
             await dialog.save();
             assert.deepEqual(releasesAndFormats(), wholeEditionAndBoth);
         }),
@@ -347,14 +335,13 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-draft', async (base, page) => {
-            const moved = unlistedWishedRelease;
             await withoutCovers(page);
             const moves = heldRequests();
             await page.route('**/selections', async (route) => {
                 if (route.request().method() === 'POST') await moves.hold();
                 await route.continue();
             });
-            const dialog = await openPicker(page, base, 'wishlist', moved);
+            const dialog = await openPicker(page, base);
             await dialog.strip
                 .getByRole('button', { name: 'Move here' })
                 .click();
@@ -364,7 +351,7 @@ test(
             await confirmQuestion(page);
             await dialog.dialog.waitFor({ state: 'hidden' });
 
-            await openPickerHere(page, 'wishlist', moved);
+            await openPickerHere(page);
             moves.releaseAll();
             await dialog.strip.waitFor({ state: 'detached' });
             assert.equal(await dialog.moved.isChecked(), true);
@@ -377,9 +364,8 @@ test(
     { timeout: 180_000 },
     () =>
         withDemoApp('moved-release-draft', async (base, page, database) => {
-            const moved = unlistedRelease;
             await withoutCovers(page);
-            addSecondRelease(database, moved);
+            addSecondRelease(database);
             // Saved before a Release could no longer be both owned and wanted.
             withDatabase(database, (db) => {
                 for (const [table, id] of [
@@ -400,7 +386,7 @@ test(
                 .filter({ hasText: second.title })
                 .getByRole('button', { name: 'In Library: edit collection…' })
                 .click();
-            const dialog = dialogOf(page, 'library', moved);
+            const dialog = libraryDialog(page);
             await dialog.move();
             assert.equal(await dialog.edition.isChecked(), false);
             await dialog.dialog

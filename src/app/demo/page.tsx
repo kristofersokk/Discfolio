@@ -65,7 +65,7 @@ export default function DemoPage() {
                 <DemoCard
                     href={`/albums/${unlistedRelease.movedTo.id}`}
                     title='Album a Release moved to'
-                    description='Open the Album that lists the Release now, and move the Copy there from its row or the collection dialog.'
+                    description='Open the Album that lists the Release now, and move the Copy there from its row or the Library dialog.'
                 />
                 <DemoCard
                     href={`/albums/${albumWishAlbum.id}`}
