@@ -1,35 +1,24 @@
 'use client';
 
-import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CollectionAction } from '@/components/molecules/collection-action';
 import type { Album } from '@/catalog/musicbrainz';
 import {
-    formatLabels,
-    ownedFormats,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
 } from '@/library/schemas';
 import { AlbumArtwork } from '@/app/album-artwork';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
-import {
-    FormatSelector,
-    FormatSelectorPanel,
-    formatFilterOptions,
-} from '@/components/molecules/format-selector';
 import { Button } from '@/components/atoms/button';
 import {
     ConfirmationDialog,
     useConfirmation,
 } from '@/components/organisms/confirmation-dialog';
 import { Skeleton } from '@/components/atoms/skeleton';
-import {
-    EditionCardSkeletons,
-    ReleasePickerSkeleton,
-} from './release-list-skeleton';
+import { EditionCardSkeletons } from './release-list-skeleton';
 import { EditionFormatLine } from './edition-labels';
 import { WishHeart } from './wish-heart';
 import {
@@ -53,18 +42,10 @@ import {
     wishesBelowAlbum,
     wishesBelowEdition,
 } from '@/library/wishes';
-import { compareReleases } from '@/library/release-order';
-import { releaseBadge } from '@/library/release-groups';
-import { ReleaseArtwork } from './release-artwork';
-import {
-    ReleaseDetailChips,
-    ReleaseDetailsLine,
-    ReleaseDisambiguation,
-} from './release-detail-chips';
-import { releaseCollectionState } from '@/library/release-collection';
 import { ReleaseCollectionContext } from './release-collection-context';
-import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
-import { makeDraft, toggled, type DraftRow } from './library-draft';
+import { MovedReleasesGroup } from './moved-release';
+import { makeDraft, type DraftRow } from './library-draft';
+import { LibraryDialog } from './library-dialog';
 import { useLibraryDialog } from './use-library-dialog';
 import { useLibraryDraft } from './use-library-draft';
 import { useOutdatedNotice } from './use-outdated-notice';
@@ -77,8 +58,6 @@ import {
     editionReleases,
     musicBrainzUrl,
 } from '@/app/catalog-actions';
-
-const releaseFormats = formatFilterOptions(true);
 
 export function EditionSelections({
     album,
@@ -153,7 +132,7 @@ export function EditionSelections({
         notifySaved,
         focusHeading,
     });
-    const { busy, open, exactReleases } = dialog;
+    const { busy, open } = dialog;
     const albumActionsTrigger = useRef<HTMLButtonElement>(null);
     const editionMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
     const corrections = useCorrections();
@@ -168,15 +147,6 @@ export function EditionSelections({
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
-    /** Why the Release cannot be chosen in the dialog, or null: another Album holds it. */
-    const choiceBlocked = (releaseId: string) =>
-        releaseCollectionState(saved, releaseId).blocked.library;
-
-    const copyCount = (releaseId: string) =>
-        saved.libraryReleaseCopyCounts.find(
-            (entry) => entry.releaseId === releaseId,
-        )?.count ?? 0;
-
     const releaseCollection = useReleaseChanges({
         album,
         ownPath,
@@ -188,7 +158,6 @@ export function EditionSelections({
         notifySaved,
         openLibrary: open,
     });
-    const { moving } = releaseCollection;
 
     // A button that cannot work yet is not shown: a Skeleton keeps its place.
     const heroActionSkeleton = (
@@ -740,622 +709,14 @@ export function EditionSelections({
                     </div>
                 )}
             </div>
-            <Dialog.Root
-                open={dialog.isOpen}
-                onOpenChange={(openValue) => {
-                    if (!openValue) void dialog.close();
-                }}
+            <LibraryDialog
+                dialog={dialog}
+                draft={draft}
+                selections={selections}
+                releaseRevision={releaseRevision}
             >
-                <Dialog.Portal>
-                    <Dialog.Backdrop className='format-dialog-backdrop' />
-                    <Dialog.Popup
-                        className='format-dialog'
-                        finalFocus={dialog.trigger}
-                        aria-busy={busy}
-                    >
-                        <Dialog.Title>Library Editions</Dialog.Title>
-                        <Dialog.Description className='sr-only'>
-                            Select Editions and save your choices.
-                        </Dialog.Description>
-                        <form
-                            className='collection-form'
-                            aria-busy={busy}
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                if (!moving) void dialog.save();
-                            }}
-                        >
-                            <p className='sr-only'>
-                                Digital means owned or downloaded music, not
-                                streaming access alone.
-                            </p>
-                            {saved.libraryReleaseCopyCounts.some(
-                                (entry) => entry.count > 1,
-                            ) && (
-                                <p>
-                                    Multiple Copies of an exact Release are
-                                    saved. Open Choose exact Releases to see the
-                                    counts; ordinary edits preserve them.
-                                </p>
-                            )}
-                            {dialog.rows.map(({ item, index }) => (
-                                <fieldset
-                                    key={item.editionId ?? 'unknown'}
-                                    disabled={busy || statusUnknown}
-                                    aria-describedby={
-                                        error
-                                            ? 'edition-selection-error'
-                                            : undefined
-                                    }
-                                >
-                                    <legend>
-                                        <label className='edition-switch'>
-                                            <span>{item.name}</span>
-                                            <input
-                                                type='checkbox'
-                                                role='switch'
-                                                checked={item.selected}
-                                                onChange={(event) =>
-                                                    draft.changeRow(
-                                                        index,
-                                                        () => ({
-                                                            selected:
-                                                                event.target
-                                                                    .checked,
-                                                        }),
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    </legend>
-                                    <div className='sr-only'>
-                                        <EditionFormatLine
-                                            formats={
-                                                editions.find(
-                                                    (edition) =>
-                                                        edition.id ===
-                                                        item.editionId,
-                                                )?.formats ?? []
-                                            }
-                                        />
-                                    </div>
-                                    {(editions.find(
-                                        (edition) =>
-                                            edition.id === item.editionId,
-                                    )?.libraryCopyCount ?? 0) > 1 && (
-                                        <p>
-                                            Multiple unspecified-release Copies
-                                            are saved for this Edition.
-                                        </p>
-                                    )}
-                                    {(item.selected ||
-                                        item.exactRelease !== null) && (
-                                        <>
-                                            {item.selected && (
-                                                <>
-                                                    {item.formats.length > 0 &&
-                                                        editions.find(
-                                                            (edition) =>
-                                                                edition.id ===
-                                                                item.editionId,
-                                                        )?.wishlistFormats !=
-                                                            null && (
-                                                            <label>
-                                                                <input
-                                                                    type='checkbox'
-                                                                    checked={
-                                                                        item.removeWish
-                                                                    }
-                                                                    onChange={(
-                                                                        event,
-                                                                    ) =>
-                                                                        draft.changeRow(
-                                                                            index,
-                                                                            () => ({
-                                                                                removeWish:
-                                                                                    event
-                                                                                        .target
-                                                                                        .checked,
-                                                                            }),
-                                                                        )
-                                                                    }
-                                                                />{' '}
-                                                                Remove{' '}
-                                                                {item.name} from
-                                                                Wishlist
-                                                            </label>
-                                                        )}
-                                                    <p className='sr-only'>
-                                                        Unspecified Release:
-                                                        choose at least one
-                                                        owned format, or choose
-                                                        exact Releases below.
-                                                    </p>
-                                                    <div className='format-options'>
-                                                        {ownedFormats.map(
-                                                            (format) => (
-                                                                <label
-                                                                    key={format}
-                                                                >
-                                                                    <input
-                                                                        type='checkbox'
-                                                                        checked={item.formats.includes(
-                                                                            format,
-                                                                        )}
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            draft.changeRow(
-                                                                                index,
-                                                                                (
-                                                                                    row,
-                                                                                ) => ({
-                                                                                    formats:
-                                                                                        toggled(
-                                                                                            row.formats,
-                                                                                            format,
-                                                                                            event
-                                                                                                .target
-                                                                                                .checked,
-                                                                                        ),
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />{' '}
-                                                                    {
-                                                                        formatLabels[
-                                                                            format
-                                                                        ]
-                                                                    }
-                                                                </label>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                </>
-                                            )}
-                                            <details
-                                                className='release-picker'
-                                                aria-busy={
-                                                    exactReleases.loading ||
-                                                    undefined
-                                                }
-                                                open={
-                                                    item.exactRelease !==
-                                                        null || undefined
-                                                }
-                                                onToggle={(event) => {
-                                                    const open =
-                                                        event.currentTarget
-                                                            .open;
-                                                    exactReleases.showPicker(
-                                                        index,
-                                                        open,
-                                                    );
-                                                }}
-                                            >
-                                                <summary>
-                                                    Choose exact Releases
-                                                </summary>
-                                                <p
-                                                    className='sr-only'
-                                                    role='status'
-                                                >
-                                                    {exactReleases.loading
-                                                        ? 'Loading Releases...'
-                                                        : ''}
-                                                </p>
-                                                {exactReleases.error && (
-                                                    <p role='alert'>
-                                                        {exactReleases.error}{' '}
-                                                        Close and reopen to
-                                                        retry.
-                                                    </p>
-                                                )}
-                                                {!exactReleases.loading &&
-                                                    exactReleases.incomplete && (
-                                                        <p role='status'>
-                                                            Release discovery is
-                                                            incomplete; more
-                                                            choices may be
-                                                            available.
-                                                        </p>
-                                                    )}
-                                                <FormatSelector
-                                                    className='release-picker-tabs'
-                                                    options={releaseFormats}
-                                                    value={item.releaseFilter}
-                                                    onValueChange={(
-                                                        releaseFilter,
-                                                    ) =>
-                                                        draft.changeRow(
-                                                            index,
-                                                            () => ({
-                                                                releaseFilter,
-                                                            }),
-                                                        )
-                                                    }
-                                                    label='Release formats'
-                                                    look='segmented'
-                                                >
-                                                    {(formatSelector) => (
-                                                        <>
-                                                            {formatSelector}
-                                                            <FormatSelectorPanel
-                                                                className='segmented-tabs-panel release-picker-panel'
-                                                                value={
-                                                                    item.releaseFilter
-                                                                }
-                                                            >
-                                                                {exactReleases.loading && (
-                                                                    <ReleasePickerSkeleton />
-                                                                )}
-                                                                {exactReleases.releases
-                                                                    .filter(
-                                                                        (
-                                                                            release,
-                                                                        ) =>
-                                                                            release.editionId ===
-                                                                            item.editionId,
-                                                                    )
-                                                                    .filter(
-                                                                        (
-                                                                            release,
-                                                                        ) =>
-                                                                            item.releaseFilter ===
-                                                                                'all' ||
-                                                                            (item.releaseFilter ===
-                                                                            'unknown'
-                                                                                ? release
-                                                                                      .formats
-                                                                                      .length ===
-                                                                                  0
-                                                                                : release.formats.some(
-                                                                                      (
-                                                                                          format,
-                                                                                      ) =>
-                                                                                          format ===
-                                                                                          item.releaseFilter,
-                                                                                  )),
-                                                                    )
-                                                                    .sort(
-                                                                        compareReleases,
-                                                                    )
-                                                                    .map(
-                                                                        (
-                                                                            release,
-                                                                        ) => (
-                                                                            <div
-                                                                                key={
-                                                                                    release.id
-                                                                                }
-                                                                            >
-                                                                                <div className='release-pick'>
-                                                                                    {(exactReleases
-                                                                                        .openPickers[
-                                                                                        index
-                                                                                    ] ??
-                                                                                    item.exactRelease !==
-                                                                                        null) ? (
-                                                                                        <ReleaseArtwork
-                                                                                            retryVariant='filled'
-                                                                                            releaseId={
-                                                                                                release.id
-                                                                                            }
-                                                                                            title={
-                                                                                                release.title
-                                                                                            }
-                                                                                            revision={
-                                                                                                releaseRevision
-                                                                                            }
-                                                                                        />
-                                                                                    ) : (
-                                                                                        <div />
-                                                                                    )}
-                                                                                    <div className='release-pick-text'>
-                                                                                        <h3
-                                                                                            id={`release-pick-${index}-${release.id}-title`}
-                                                                                        >
-                                                                                            {
-                                                                                                release.title
-                                                                                            }
-                                                                                        </h3>
-                                                                                        <ReleaseDisambiguation
-                                                                                            disambiguation={releaseBadge(
-                                                                                                release,
-                                                                                                {
-                                                                                                    name: item.name,
-                                                                                                },
-                                                                                            )}
-                                                                                        />
-                                                                                        <p
-                                                                                            className='release-pick-status'
-                                                                                            id={`release-pick-${index}-${release.id}-note`}
-                                                                                        >
-                                                                                            {saved.libraryReleaseIds.includes(
-                                                                                                release.id,
-                                                                                            ) && (
-                                                                                                <span>
-                                                                                                    Already
-                                                                                                    saved
-                                                                                                </span>
-                                                                                            )}
-
-                                                                                            {copyCount(
-                                                                                                release.id,
-                                                                                            ) >
-                                                                                                1 && (
-                                                                                                <span>
-                                                                                                    {copyCount(
-                                                                                                        release.id,
-                                                                                                    )}{' '}
-                                                                                                    Copies
-                                                                                                    saved
-                                                                                                </span>
-                                                                                            )}
-                                                                                        </p>
-                                                                                        <ReleaseDetailsLine
-                                                                                            release={
-                                                                                                release
-                                                                                            }
-                                                                                            date={exactReleases.dates.get(
-                                                                                                release.id,
-                                                                                            )}
-                                                                                            id={`release-pick-${index}-${release.id}-details`}
-                                                                                        />
-                                                                                        <span
-                                                                                            className='sr-only'
-                                                                                            id={`release-pick-${index}-${release.id}-formats`}
-                                                                                        >
-                                                                                            {release
-                                                                                                .formats
-                                                                                                .length >
-                                                                                            0
-                                                                                                ? `${release.formats.length > 1 ? 'Formats' : 'Format'}: ${release.formats
-                                                                                                      .map(
-                                                                                                          (
-                                                                                                              format,
-                                                                                                          ) =>
-                                                                                                              formatLabels[
-                                                                                                                  format
-                                                                                                              ],
-                                                                                                      )
-                                                                                                      .join(
-                                                                                                          ', ',
-                                                                                                      )}`
-                                                                                                : 'Unknown format'}
-                                                                                        </span>
-                                                                                    </div>
-                                                                                    <input
-                                                                                        aria-labelledby={`release-pick-${index}-${release.id}-title release-pick-${index}-${release.id}-formats release-pick-${index}-${release.id}-note release-pick-${index}-${release.id}-details`}
-                                                                                        type='checkbox'
-                                                                                        id={`release-pick-${index}-${release.id}-choice`}
-                                                                                        disabled={
-                                                                                            choiceBlocked(
-                                                                                                release.id,
-                                                                                            ) !==
-                                                                                                null &&
-                                                                                            !item.releaseIds.includes(
-                                                                                                release.id,
-                                                                                            )
-                                                                                        }
-                                                                                        ref={
-                                                                                            release.id ===
-                                                                                            item.exactRelease
-                                                                                                ? dialog.exactReleaseChoice
-                                                                                                : undefined
-                                                                                        }
-                                                                                        checked={
-                                                                                            item.releaseIds.includes(
-                                                                                                release.id,
-                                                                                            ) ||
-                                                                                            (saved.libraryReleaseIds.includes(
-                                                                                                release.id,
-                                                                                            ) &&
-                                                                                                !draft.removedReleaseIds.includes(
-                                                                                                    release.id,
-                                                                                                ))
-                                                                                        }
-                                                                                        onChange={(
-                                                                                            event,
-                                                                                        ) => {
-                                                                                            const checked =
-                                                                                                event
-                                                                                                    .target
-                                                                                                    .checked;
-                                                                                            if (
-                                                                                                saved.libraryReleaseIds.includes(
-                                                                                                    release.id,
-                                                                                                )
-                                                                                            ) {
-                                                                                                draft.keepRelease(
-                                                                                                    release.id,
-                                                                                                    checked,
-                                                                                                );
-                                                                                                return;
-                                                                                            }
-                                                                                            draft.changeRow(
-                                                                                                index,
-                                                                                                (
-                                                                                                    row,
-                                                                                                ) => ({
-                                                                                                    releaseIds:
-                                                                                                        toggled(
-                                                                                                            row.releaseIds,
-                                                                                                            release.id,
-                                                                                                            checked,
-                                                                                                        ),
-                                                                                                    removeWishReleaseIds:
-                                                                                                        checked
-                                                                                                            ? row.removeWishReleaseIds
-                                                                                                            : toggled(
-                                                                                                                  row.removeWishReleaseIds,
-                                                                                                                  release.id,
-                                                                                                                  false,
-                                                                                                              ),
-                                                                                                }),
-                                                                                            );
-                                                                                        }}
-                                                                                    />
-                                                                                    <ReleaseDetailChips
-                                                                                        release={
-                                                                                            release
-                                                                                        }
-                                                                                        hideUnknown
-                                                                                    />
-                                                                                    <div className='release-pick-elsewhere'>
-                                                                                        <ReleaseElsewhereStrip
-                                                                                            release={
-                                                                                                release
-                                                                                            }
-                                                                                            buttonVariant='filled'
-                                                                                            focusAfterMove={() => {
-                                                                                                const choice =
-                                                                                                    document.getElementById(
-                                                                                                        `release-pick-${index}-${release.id}-choice`,
-                                                                                                    );
-                                                                                                return choice?.matches(
-                                                                                                    ':disabled',
-                                                                                                )
-                                                                                                    ? choice
-                                                                                                          .closest(
-                                                                                                              'details',
-                                                                                                          )
-                                                                                                          ?.querySelector(
-                                                                                                              'summary',
-                                                                                                          )
-                                                                                                    : choice;
-                                                                                            }}
-                                                                                            onNavigate={
-                                                                                                dialog.leave
-                                                                                            }
-                                                                                        />
-                                                                                    </div>
-                                                                                </div>
-                                                                                {saved.wishlistReleaseIds.includes(
-                                                                                    release.id,
-                                                                                ) &&
-                                                                                    !draft.removedReleaseIds.includes(
-                                                                                        release.id,
-                                                                                    ) &&
-                                                                                    saved.libraryReleaseIds.includes(
-                                                                                        release.id,
-                                                                                    ) && (
-                                                                                        <label>
-                                                                                            <input
-                                                                                                type='checkbox'
-                                                                                                checked={item.removeWishReleaseIds.includes(
-                                                                                                    release.id,
-                                                                                                )}
-                                                                                                onChange={(
-                                                                                                    event,
-                                                                                                ) => {
-                                                                                                    const checked =
-                                                                                                        event
-                                                                                                            .target
-                                                                                                            .checked;
-                                                                                                    draft.changeRow(
-                                                                                                        index,
-                                                                                                        (
-                                                                                                            row,
-                                                                                                        ) => ({
-                                                                                                            removeWishReleaseIds:
-                                                                                                                toggled(
-                                                                                                                    row.removeWishReleaseIds,
-                                                                                                                    release.id,
-                                                                                                                    checked,
-                                                                                                                ),
-                                                                                                        }),
-                                                                                                    );
-                                                                                                }}
-                                                                                            />{' '}
-                                                                                            Remove{' '}
-                                                                                            {
-                                                                                                release.title
-                                                                                            }{' '}
-                                                                                            from
-                                                                                            Wishlist
-                                                                                        </label>
-                                                                                    )}
-                                                                            </div>
-                                                                        ),
-                                                                    )}
-                                                            </FormatSelectorPanel>
-                                                        </>
-                                                    )}
-                                                </FormatSelector>
-                                            </details>
-                                            {item.selected &&
-                                                item.releaseIds.length > 0 && (
-                                                    <label>
-                                                        <input
-                                                            type='checkbox'
-                                                            checked={
-                                                                item.includeUnspecified
-                                                            }
-                                                            onChange={(event) =>
-                                                                draft.changeRow(
-                                                                    index,
-                                                                    () => ({
-                                                                        includeUnspecified:
-                                                                            event
-                                                                                .target
-                                                                                .checked,
-                                                                    }),
-                                                                )
-                                                            }
-                                                        />{' '}
-                                                        Also add an unspecified
-                                                        Release
-                                                    </label>
-                                                )}
-                                        </>
-                                    )}
-                                </fieldset>
-                            ))}
-                            {error && (
-                                <p id='edition-selection-error' role='alert'>
-                                    {error}
-                                </p>
-                            )}
-                            {statusUnknown && (
-                                <Button
-                                    type='button'
-                                    variant='filled'
-                                    onClick={() => window.location.reload()}
-                                >
-                                    Reload page
-                                </Button>
-                            )}
-                            {busy && (
-                                <p className='sr-only' role='status'>
-                                    Saving selections...
-                                </p>
-                            )}
-                            <div className='dialog-actions'>
-                                <Button
-                                    type='submit'
-                                    pending={busy}
-                                    disabled={statusUnknown || moving !== null}
-                                    // Keeps the focus after a save that could
-                                    // not be confirmed.
-                                    focusableWhenDisabled
-                                >
-                                    Save selections
-                                </Button>
-                                <Button
-                                    type='button'
-                                    variant='filled'
-                                    disabled={busy}
-                                    onClick={() => void dialog.close()}
-                                >
-                                    Close
-                                </Button>
-                            </div>
-                        </form>
-                        {confirmationDialog(true)}
-                    </Dialog.Popup>
-                </Dialog.Portal>
-            </Dialog.Root>
+                {confirmationDialog(true)}
+            </LibraryDialog>
             {confirmationDialog(false)}
             {children}
         </ReleaseCollectionContext.Provider>

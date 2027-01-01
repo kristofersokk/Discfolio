@@ -27,7 +27,7 @@ export function useExactReleases({
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const [incomplete, setIncomplete] = useState(false);
+    const [isIncomplete, setIncomplete] = useState(false);
     const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
 
     useEffect(() => {
@@ -85,7 +85,8 @@ export function useExactReleases({
         dates,
         loading,
         error,
-        incomplete,
+        /** Whether Release discovery may still find more. */
+        incomplete: isIncomplete,
         /** By the index of its draft row; unset until it was opened or closed. */
         openPickers,
         showPicker(index: number, open: boolean) {
