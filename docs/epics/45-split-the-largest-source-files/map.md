@@ -9,5 +9,5 @@
 
 | Ticket                                                                                              | Blocked by | Status          |
 | --------------------------------------------------------------------------------------------------- | ---------- | --------------- |
-| [01: Split the Edition selections component](./issues/01-split-the-edition-selections-component.md) | None       | ready-for-agent |
+| [01: Split the Edition selections component](./issues/01-split-the-edition-selections-component.md) | None       | claimed         |
 | [02: Split the MusicBrainz client](./issues/02-split-the-musicbrainz-client.md)                     | None       | ready-for-agent |

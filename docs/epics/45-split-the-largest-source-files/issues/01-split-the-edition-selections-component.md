@@ -6,7 +6,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The state and saving of the dialog, its rows and its plain functions are in separate files, and `EditionSelections` puts them together.
 - [ ] A change to one of these parts can be made without reading the others whole.
