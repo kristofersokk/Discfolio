@@ -749,7 +749,9 @@ test('projectFolder gives the main folder of its own repository only', () => {
         const other = join(root, 'other');
         for (const folder of [main, other])
             git(root, 'init', '-q', '-b', 'main', folder);
-        git(main, 'worktree', 'add', '-q', '--orphan', '-b', 'x', worktree);
+        const user = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+        git(main, ...user, 'commit', '-q', '--allow-empty', '-m', 'a');
+        git(main, 'worktree', 'add', '-q', '-b', 'x', worktree);
         for (const own of [main, worktree]) {
             assert.equal(projectFolder(main, undefined, own), main);
             assert.equal(projectFolder(worktree, undefined, own), main);
