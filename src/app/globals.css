@@ -417,9 +417,11 @@ h2 {
     margin: 0.5rem 0 0;
     padding: 0.2rem 0.5rem;
 }
-/* Side by side as long as they fit, with no room lost after the last one. */
+/* Side by side as long as they fit, with no room lost after the last one. The
+   gap lets two fit an Artist page card at 1280 px on Linux too, where the text
+   is 2 px wider than on Windows. */
 .saved-badges {
-    column-gap: 0.35rem;
+    column-gap: 0.25rem;
     display: flex;
     flex-wrap: wrap;
 }
