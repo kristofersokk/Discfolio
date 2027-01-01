@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, RefObject } from 'react';
 import type { Album } from '@/catalog/musicbrainz-albums';
-import type { Artist } from '@/catalog/musicbrainz';
+import type { Artist } from '@/catalog/musicbrainz-artists';
 import { albumSearchSchema, artistSearchSchema } from '@/catalog/schemas';
 import { Button } from '@/components/atoms/button';
 import { Spinner } from '@/components/atoms/spinner';

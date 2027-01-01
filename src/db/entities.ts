@@ -4,7 +4,7 @@ import type {
     AlbumDetail,
     AlbumSearchPage,
 } from '@/catalog/musicbrainz-albums';
-import type { ArtistSearchPage } from '@/catalog/musicbrainz';
+import type { ArtistSearchPage } from '@/catalog/musicbrainz-artists';
 import type { MetadataValues, SourceIdentifiers } from '@/library/metadata';
 import type {
     ReleaseDisc,

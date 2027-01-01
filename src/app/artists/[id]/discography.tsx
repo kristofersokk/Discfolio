@@ -14,7 +14,7 @@ import {
 import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import type { AlbumDetail } from '@/catalog/musicbrainz-albums';
-import type { Artist } from '@/catalog/musicbrainz';
+import type { Artist } from '@/catalog/musicbrainz-artists';
 import type { ArtistDescription } from '@/catalog/artist-description';
 import { albumIdSchema } from '@/catalog/schemas';
 import {

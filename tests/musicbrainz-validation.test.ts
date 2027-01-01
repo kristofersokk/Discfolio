@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test';
 import { CatalogError } from '@/catalog/catalog-error';
 import { browseReleases } from '@/catalog/musicbrainz-releases';
 import { getAlbumForRefresh, searchAlbums } from '@/catalog/musicbrainz-albums';
-import { getArtistLinks } from '@/catalog/musicbrainz';
+import { getArtistLinks } from '@/catalog/musicbrainz-artists';
 
 const albumId = '00000000-0000-4000-8000-000000000001';
 const releaseId = '00000000-0000-4000-8000-000000000002';

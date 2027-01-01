@@ -3,7 +3,7 @@ import {
     getArtistLinks,
     type ArtistLink,
     type ArtistLinks,
-} from './musicbrainz.ts';
+} from './musicbrainz-artists.ts';
 
 const RECEIVED_KEPT_FOR = 60_000;
 
