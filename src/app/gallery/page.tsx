@@ -174,17 +174,14 @@ export default function GalleryPage() {
             </Component>
 
             <Component title='Missing image'>
-                <Group scope='missing-image' title='Covers, on a card'>
+                <Group scope='missing-image' title='On a card'>
                     <div className='flex flex-wrap gap-3 rounded-xl bg-surface p-4'>
-                        {(['cover', 'album', 'release'] as const).map(
+                        {(['cover', 'album', 'release', 'artist'] as const).map(
                             (kind) => (
                                 <MissingImageSizes key={kind} kind={kind} />
                             ),
                         )}
                     </div>
-                </Group>
-                <Group scope='missing-image' title='Portrait, on the page' row>
-                    <MissingImageSizes kind='artist' />
                 </Group>
             </Component>
 

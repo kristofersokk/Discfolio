@@ -47,7 +47,11 @@ when source data is unavailable. The first start downloads cover art and the
 linked Artist's portrait into `.scratch/demo-artwork/` in the background
 (gitignored and reused on later starts). A failed download is tried again on
 the next start, and a cover the source does not have after 7 days; delete
-`missing.json` in that folder to try those at once. Tests point
+`missing.json` in that folder to try those at once. The Artist description of
+RAYE is real Wikipedia text, kept in `src/demo-mode/fixtures.ts` with its source
+and licence. The app asks Wikipedia at the root that `DISCFOLIO_WIKIPEDIA_URL`
+names, or at the public one without it; the demo sets it to its own mock service,
+as it does for [the other services](api.md#isolated-integration-tests). Tests point
 `DISCFOLIO_DEMO_ARTWORK_DIR` at an empty folder and set
 `DISCFOLIO_DEMO_ARTWORK_DOWNLOAD=0`. The demo builds into `.builds/demo` instead of
 `.next`, so it can run alongside `npm run dev`.

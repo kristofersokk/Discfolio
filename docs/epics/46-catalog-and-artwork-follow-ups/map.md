@@ -15,3 +15,4 @@
 | [02: Keep quiet when a stored cover is gone](./issues/02-keep-quiet-when-a-stored-cover-is-gone.md)                   | None       | resolved        |
 | [03: Take cancelled searches out of the queue](./issues/03-take-cancelled-searches-out-of-the-queue.md)               | None       | ready-for-agent |
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved        |
+| [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | ready-for-agent |

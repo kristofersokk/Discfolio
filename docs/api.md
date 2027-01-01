@@ -18,14 +18,37 @@ page is cached. Failed or incomplete pages do not replace completed cache
 entries.
 
 Artist details and discography pages use `/api/artists/{id}` and
-`/api/artists/{id}/albums`.
+`/api/artists/{id}/albums`. When the discography is stored, the first answers
+from the database with the Artist's details and `discography`: its `albums`, the
+IDs of hidden Albums, whether it lost Albums that could not be read
+(`lostAlbums`), and the milliseconds until it needs an update (`freshFor`, 0 for
+an old one). Otherwise, and always with `refresh=1`, it asks MusicBrainz for the
+Artist and answers with `load`, the ID of a new load. Pass that ID to the second
+endpoint as `load` beside `offset`: the server keeps the pages it gets under it,
+apart from every other load, and the last page stores the discography. A load
+is kept in memory for 30 minutes after its last page; a later request gets
+status 409, and the load has to start again. Pages asked for without `load` are
+not stored.
+
+When MusicBrainz got or lost an Album between two pages of a load, an Album can
+be missing from them. The last page then has `changed` set and nothing is
+stored, so a new load is needed for a complete discography. A load that began
+before the stored one did is not stored either.
+
+Both answers of `/api/artists/{id}` have the stored `description` of the Artist:
+its `text`, and the `title` and `url` of its Wikipedia article, `null` when the
+Artist has none, and no field when that is not known yet. With `descriptionDue`
+set, as after `refresh=1`, ask `/api/artists/{id}/description` for it. That
+endpoint asks Wikidata and Wikipedia only when it is due, stores the result and
+answers with `description`, or with status 503 when a service failed, which
+changes nothing that is stored.
 
 ## Isolated integration tests
 
 `DISCFOLIO_MUSICBRAINZ_URL` can point to a controlled MusicBrainz-compatible API
 root instead of the public service. `DISCFOLIO_ARTWORK_URL` similarly
 overrides the Cover Art Archive root for saved-artwork requests.
-`DISCFOLIO_WIKIDATA_URL` and `DISCFOLIO_COMMONS_URL` override the roots of
-Wikidata and Wikimedia Commons, whose `w/api.php` below that root the Artist
-image loader asks. With `DISCFOLIO_COMMONS_URL` set, image files may also come
+`DISCFOLIO_WIKIDATA_URL`, `DISCFOLIO_COMMONS_URL` and `DISCFOLIO_WIKIPEDIA_URL`
+override the roots of Wikidata, Wikimedia Commons and the English Wikipedia, whose
+`w/api.php` below that root the loaders of Artist images and descriptions ask. With `DISCFOLIO_COMMONS_URL` set, image files may also come
 from that origin.

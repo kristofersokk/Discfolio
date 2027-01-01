@@ -6,8 +6,11 @@ import {
 } from '@/catalog/artist-image';
 import { albumIdSchema } from '@/catalog/schemas';
 import { createDatabaseConfig } from '@/db/config';
-import { CachedArtistImageEntity } from '@/db/entities';
-import { queueWrite } from '@/db/write-queue';
+import {
+    ArtistWithoutImageEntity,
+    CachedArtistImageEntity,
+} from '@/db/entities';
+import { queueWrite, type WriteEntityManager } from '@/db/write-queue';
 import { imageTypeOf } from '@/lib/image-type';
 
 /**
@@ -27,6 +30,18 @@ function creditToStore(image: VerifiedArtistImage): string | null {
     return hasShortCredit(image) && image.credit !== null
         ? image.credit + FIRST_LINE_END
         : image.credit;
+}
+
+async function storeImage(
+    em: WriteEntityManager,
+    artistId: string,
+    image: VerifiedArtistImage,
+): Promise<void> {
+    await em.upsert(CachedArtistImageEntity, {
+        artistId,
+        ...image,
+        credit: creditToStore(image),
+    });
 }
 
 /** A stored image with the credit that its caption shows. */
@@ -52,8 +67,10 @@ async function askForCredit(
 }
 
 /**
- * The Artist's image, or null when it has none. Throws when that could not be
- * found out, such as when a service cannot be reached.
+ * The Artist's image, or null when it has none. Both are stored, and a missing
+ * one is looked for again only when an update or a refresh of the discography
+ * marked it as due. Throws when none of this is stored and it could not be found
+ * out, such as when a service cannot be reached.
  */
 export async function getArtistImage(
     artistId: string,
@@ -62,8 +79,9 @@ export async function getArtistImage(
     if (!parsed.success) return null;
     const orm = await MikroORM.init(createDatabaseConfig());
     try {
-        const repository = orm.em.fork().getRepository(CachedArtistImageEntity);
-        const cached = await repository.findOne({ artistId: parsed.data });
+        const em = orm.em.fork();
+        const key = { artistId: parsed.data };
+        const cached = await em.findOne(CachedArtistImageEntity, key);
         // An image with broken bytes counts as not stored.
         const contentType = cached && imageTypeOf(cached.data);
         const stored = contentType
@@ -83,17 +101,33 @@ export async function getArtistImage(
                 stored.credit.endsWith(FIRST_LINE_END))
         )
             return asShown(stored);
-        const image = stored
-            ? await askForCredit(stored)
-            : await loadVerifiedArtistImage(parsed.data);
-        if (!image) return stored && asShown(stored);
-        await queueWrite(orm, (em) =>
-            em.upsert(CachedArtistImageEntity, {
-                artistId: parsed.data,
-                ...image,
-                credit: creditToStore(image),
-            }),
-        );
+        if (stored) {
+            const image = await askForCredit(stored);
+            if (!image) return asShown(stored);
+            await queueWrite(orm, (em) => storeImage(em, parsed.data, image));
+            return image;
+        }
+        const missing = await em.findOne(ArtistWithoutImageEntity, key);
+        if (missing && !missing.due) return null;
+        let image;
+        try {
+            image = await loadVerifiedArtistImage(parsed.data);
+        } catch (error) {
+            if (!missing) throw error;
+            // It stays due, so the next visit looks again.
+            console.error('Artist image could not be looked for again:', error);
+            return null;
+        }
+        await queueWrite(orm, async (em) => {
+            if (image) {
+                await storeImage(em, parsed.data, image);
+                await em.nativeDelete(ArtistWithoutImageEntity, key);
+            } else
+                await em.upsert(ArtistWithoutImageEntity, {
+                    ...key,
+                    due: false,
+                });
+        });
         return image;
     } finally {
         await orm.close();

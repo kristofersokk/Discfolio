@@ -52,8 +52,12 @@ test('browser test server refuses nonlocal catalog endpoints', () => {
     }
 });
 
-test('browser test server refuses nonlocal Artist image services', () => {
-    for (const name of ['DISCFOLIO_WIKIDATA_URL', 'DISCFOLIO_COMMONS_URL']) {
+test('browser test server refuses nonlocal services for Artist images and descriptions', () => {
+    for (const name of [
+        'DISCFOLIO_WIKIDATA_URL',
+        'DISCFOLIO_COMMONS_URL',
+        'DISCFOLIO_WIKIPEDIA_URL',
+    ]) {
         const result = startWith([], {
             DISCFOLIO_TEST_BUILD: '',
             [name]: 'https://example.invalid/',
