@@ -349,3 +349,36 @@ test(
         );
     },
 );
+
+test('--changes-after counts the steps that come before the changes', (context) => {
+    const recipeDir = temporaryFolder(context);
+    writeFileSync(
+        join(recipeDir, 'late.json'),
+        JSON.stringify({
+            url: '/d',
+            selectors: ['a'],
+            out: 'o',
+            steps: [{ click: '.a' }, { press: 'Escape' }],
+            holds: ['**/api/a'],
+            changesAfter: 1,
+        }),
+    );
+    const read = (...flags: string[]) =>
+        parseShotArgs(['--recipe', 'late', ...flags], { recipeDir });
+    assert.equal(parseShotArgs(required).changesAfter, undefined);
+    assert.equal(read().changesAfter, 1);
+    assert.equal(read('--changes-after', '0').changesAfter, 0);
+    assert.equal(read('--changes-after', '2').changesAfter, 2);
+
+    for (const value of ['-1', '1.5', 'load'])
+        assert.throws(() => read('--changes-after', value), {
+            message: /^--changes-after must be a whole number/u,
+        });
+    assert.throws(() => read('--changes-after', '3'), {
+        message: /^--changes-after is 3, but there are only 2 steps/u,
+    });
+    // The flag's clicks replace the recipe's steps, which it counts.
+    assert.throws(() => read('--click', '.b', '--changes-after', '2'), {
+        message: /^--changes-after is 2, but there are only 1 steps/u,
+    });
+});

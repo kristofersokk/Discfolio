@@ -138,9 +138,23 @@ the three, `shot` does not wait for the network to be idle, only for half a
 second without any other open request. With `--hold`, a pulsing or spinning
 element is taken at the start of its animation.
 
+The three options change requests from the first one on.
+`--changes-after <steps>` starts them only after that many `--click`, `--press`
+and `--hover` steps, counted in the order given; `0` starts them once the page
+has loaded and `--wait` has matched. Use it when a later request asks for the
+same URL as an earlier one, such as a refresh of a list that has loaded:
+
+```sh
+npm run shot -- --url /artists/<id> \
+  --click 'role=button[name="Artist actions"]' \
+  --click 'role=menuitem[name="Refresh discography"]' \
+  --hold "**/api/artists/*/discography*" --changes-after 1 \
+  --selector main --out .scratch/shots/artist-refreshing
+```
+
 `--recipe <name>` loads the options from `scripts/shot-recipes/<name>.json`
 (keys: `url`, `selectors`, `outline`, `widths`, `out`, `wait`, `steps`,
-`holds`, `fails`, `answers`, `timeout`, `height`); any flag on the command line
+`holds`, `fails`, `answers`, `changesAfter`, `timeout`, `height`); any flag on the command line
 replaces the recipe's value, and a repeatable one the whole list. `steps` is the
 list of clicks, keys and hovers, such as
 `[{ "click": "text=Edit" }, { "press": "Escape" }]`, which any `--click`,

@@ -313,3 +313,79 @@ test('clicks and keys run in the order given, and a hover stays', async (context
         82,
     );
 });
+
+// Asks for the same URL when it loads and again at each click. Its height is
+// 100 px for each answer it got, 10 px for each request that is still open and
+// 1 px for each that failed.
+const refreshPage = `<!doctype html>
+<style>
+    body { margin: 0; }
+    main { height: 0; }
+</style>
+<main></main>
+<button>Refresh</button>
+<script>
+    let answered = 0;
+    let open = 0;
+    let failed = 0;
+    const render = () => {
+        document.querySelector('main').style.height =
+            answered * 100 + open * 10 + failed + 'px';
+    };
+    const load = async () => {
+        open++;
+        render();
+        const ok = await fetch('/data').then(
+            (response) => response.ok,
+            () => false,
+        );
+        open--;
+        if (ok) answered++;
+        else failed++;
+        render();
+    };
+    document.querySelector('button').addEventListener('click', load);
+    load();
+</script>`;
+
+test('--changes-after leaves the requests before a step unchanged', async (context) => {
+    const { shot } = await serveShots(context, refreshPage);
+    const height = async (name: string, ...options: string[]) =>
+        (
+            await shot(
+                name,
+                '--selector',
+                'main',
+                '--click',
+                'button',
+                '--click',
+                'button',
+                ...options,
+            )
+        ).readUInt32BE(20) - 16;
+    const hold = ['--hold', '**/data'];
+
+    assert.equal(await height('all-loaded'), 300);
+    assert.equal(
+        await height('from-load', ...hold, '--changes-after', '0'),
+        120,
+    );
+    assert.equal(
+        await height('from-step', ...hold, '--changes-after', '1'),
+        210,
+    );
+    assert.equal(
+        await height('failing', '--fail', '**/data', '--changes-after', '1'),
+        201,
+    );
+    assert.equal(
+        await height(
+            'answered',
+            '--answer',
+            '**/data 503',
+            '--changes-after',
+            '1',
+        ),
+        201,
+    );
+});

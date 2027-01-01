@@ -16,9 +16,11 @@ const usage = `Usage: npm run shot -- --url <path-or-url> --selector <css> [--se
          [--click <css> ...] [--press <key> ...] [--hover <css> ...]
          [--hold <url-pattern> ...] [--fail <url-pattern> ...]
          [--answer "<url-pattern> <status> [<file>]" ...]
-         [--timeout <ms>] [--height <px>]
+         [--changes-after <steps>] [--timeout <ms>] [--height <px>]
        npm run shot -- --recipe <name> [any option above, overriding the recipe]
 --click, --press and --hover run in the order given.
+--hold, --fail and --answer change requests from the start, or only after
+--changes-after steps; 0 is once the page has loaded.
 Recipes are JSON files in scripts/shot-recipes/.`;
 
 const defaultRecipeDir = resolve(
@@ -86,6 +88,7 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
         fails: [],
         /** @type {{ pattern: string, status: number, file?: string }[]} */
         answers: [],
+        changesAfter: undefined,
         timeout: 30_000,
         height: undefined,
     };
@@ -122,6 +125,13 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
                 value,
                 '--height must be a positive integer in pixels.',
             ),
+        changesAfter: (value) => {
+            if (!/^\d+$/u.test(value))
+                fail(
+                    '--changes-after must be a whole number of steps, from 0.',
+                );
+            return Number(value);
+        },
         timeout: (value) =>
             positiveInteger(
                 value,
@@ -182,6 +192,9 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
             case '--hold':
                 args.holds.push(value);
                 break;
+            case '--changes-after':
+                args.changesAfter = numbers.changesAfter(value);
+                break;
             case '--widths':
                 args.widths = numbers.widths(value);
                 break;
@@ -218,6 +231,7 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
             wait: '--wait',
             holds: '--hold',
             fails: '--fail',
+            changesAfter: '--changes-after',
             timeout: '--timeout',
             height: '--height',
         };
@@ -231,6 +245,10 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     if (args.selectors.length === 0)
         fail('At least one --selector is required.');
     if (!args.out) fail('--out is required.');
+    if (args.changesAfter > args.steps.length)
+        fail(
+            `--changes-after is ${args.changesAfter}, but there are only ${args.steps.length} steps (--click, --press and --hover).`,
+        );
     return args;
 }
 
@@ -328,7 +346,8 @@ async function resolveUrl(url) {
  * unanswered, so the page keeps its loading state, a failed one gets no answer
  * from the network, and an answered one gets the given status and file. When
  * several patterns match, an answer goes before a failure and a failure before
- * a hold, and the last one given goes first among the same kind.
+ * a hold, and the last one given goes first among the same kind. Requests end
+ * as usual until `start` is called.
  *
  * `settled` stands in for the network idle wait, which a held request never
  * lets happen: it waits until no other request has been open for half a
@@ -356,16 +375,20 @@ async function changeRequests(page, { holds, fails, answers, timeout }) {
             return handle(route);
         });
     };
-    // Playwright asks the route that was added last first.
-    for (const pattern of holds)
-        await change('--hold', pattern, (route) => finished(route.request()));
-    for (const pattern of fails)
-        await change('--fail', pattern, (route) => route.abort('failed'));
-    for (const { pattern, status, file } of answers)
-        await change('--answer', pattern, (route) =>
-            // The file's extension gives the content type.
-            route.fulfill({ status, path: file }),
-        );
+    const start = async () => {
+        // Playwright asks the route that was added last first.
+        for (const pattern of holds)
+            await change('--hold', pattern, (route) =>
+                finished(route.request()),
+            );
+        for (const pattern of fails)
+            await change('--fail', pattern, (route) => route.abort('failed'));
+        for (const { pattern, status, file } of answers)
+            await change('--answer', pattern, (route) =>
+                // The file's extension gives the content type.
+                route.fulfill({ status, path: file }),
+            );
+    };
     const until = async (done, message) => {
         const deadline = Date.now() + timeout;
         while (!done()) {
@@ -375,6 +398,7 @@ async function changeRequests(page, { holds, fails, answers, timeout }) {
     };
     const quiet = () => open.size === 0 && Date.now() - changed >= 500;
     return {
+        start,
         settled: () => {
             changed = Date.now();
             return until(
@@ -438,6 +462,8 @@ async function main() {
                 args.holds.length + args.fails.length + args.answers.length > 0
                     ? await changeRequests(page, args)
                     : undefined;
+            // Without --changes-after, the first request is changed already.
+            if (args.changesAfter === undefined) await changed?.start();
             const settled =
                 changed?.settled ??
                 (() => page.waitForLoadState('networkidle'));
@@ -446,14 +472,20 @@ async function main() {
             });
             if (changed) await settled();
             if (args.wait) await page.waitForSelector(args.wait);
+            // The changes start once `changesAfter` steps are done.
+            const changeAfter = async (done) => {
+                if (done === args.changesAfter) await changed?.start();
+            };
+            await changeAfter(0);
             let hovering = false;
-            for (const step of args.steps) {
+            for (const [index, step] of args.steps.entries()) {
                 if ('press' in step) await page.keyboard.press(step.press);
                 else if ('hover' in step) await page.hover(step.hover);
                 else await page.click(step.click);
                 if (!('press' in step)) hovering = 'hover' in step;
                 await settled();
                 await animationsDone(page);
+                await changeAfter(index + 1);
             }
             await changed?.check();
             if (hovering) {
