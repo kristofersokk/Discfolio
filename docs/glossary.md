@@ -83,6 +83,13 @@ A short catalog comment that tells otherwise identical **Releases** apart,
 such as "marigold yellow vinyl". It is neither an **Edition** name nor a
 **Packaging**.
 
+**Special release**:
+A **Release** issued as something other than the ordinary one, such as a
+limited, numbered or coloured vinyl pressing or a box set. It says nothing about
+the tracklist: a Special release can belong to the **Standard edition**, and a
+deluxe **Edition** can have ordinary Releases.
+_Avoid_: Limited edition, special edition
+
 **Release event**:
 Where and when a **Release** came out: a country or region and a date. A
 Release can have several.
