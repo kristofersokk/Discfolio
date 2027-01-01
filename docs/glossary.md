@@ -149,3 +149,24 @@ _Avoid_: Listing, product, deal
 Whether and when a **Store** can send the item of an **Offer**: In stock,
 Order-in (the Store gets it from a supplier first), Pre-order, Sold out, or
 Unknown.
+
+**My formats**:
+The **Formats** a collector cares about, one or more. A wish for any Format
+means any of these. They never hide or change a **Copy** or a wish.
+
+**Delivery method**:
+A way a **Store** sends an **Order**: parcel locker, courier, post, or pickup at
+the Store.
+
+**Order**:
+What is bought from one **Store** in one purchase, with its own shipping. A
+**Buying plan** can have several Orders at one Store.
+
+**Buying plan**:
+A choice of **Offers** that satisfies chosen wishes of the **Wishlist**, divided
+into **Orders**, and made for one goal: best value, lowest cost, fewest Stores or
+earliest arrival. Discfolio works it out, and it changes with the Offers.
+
+**Shopping list**:
+The **Buying plan** a collector saved to buy from, with the prices of that
+moment and what is already ordered.
