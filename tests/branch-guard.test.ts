@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const { checkCommand, driftReason, isMainFolder } = (await import(
-    new URL('../scripts/branch-guard.mjs', import.meta.url).href
-)) as typeof import('../scripts/branch-guard.mjs');
+const { checkCommand, driftReason, isMainFolder, placeReason, projectFolder } =
+    (await import(
+        new URL('../scripts/branch-guard.mjs', import.meta.url).href
+    )) as typeof import('../scripts/branch-guard.mjs');
 
 // Fake layout: only /repo is a main folder.
 const mainOnly = (dir: string) =>
@@ -66,7 +67,7 @@ test('allows file checkouts, worktree creation and other commands', () => {
     for (const command of [
         'git checkout -- src/a.ts',
         'git checkout HEAD -- src/a.ts',
-        'git worktree add -b ticket/x /wt2 integration/y',
+        'git worktree add -b ticket/x .claude/worktrees/wt2 integration/y',
         'git status',
         'git log --oneline',
         'git branch --list',
@@ -642,3 +643,121 @@ test(
             assert.equal(drifts(command, session), true, command);
     },
 );
+
+/** Whether a worktree is made elsewhere; /repo and its worktrees are the project. */
+const misplaces = (command: string, { cwd = '/repo', tool = 'Bash' } = {}) =>
+    checkCommand(
+        command,
+        cwd,
+        mainOnly,
+        () => false,
+        tool,
+        '',
+        (dir, gitDir) =>
+            /^([a-z]:)?\/repo(\/|$)/i.test(
+                (gitDir ?? dir).replaceAll('\\', '/'),
+            )
+                ? '/repo'
+                : undefined,
+    ).reason === placeReason;
+
+test('refuses a worktree outside .claude/worktrees', () => {
+    for (const command of [
+        'git worktree add ../Discfolio-48-06',
+        'git worktree add -b ticket/x ../wt integration/y',
+        'git worktree add ../wt -b .claude/worktrees/x',
+        'git worktree add -fb .claude/worktrees/x ../wt',
+        'git worktree add --reason .claude/worktrees/x --lock ../wt',
+        'git worktree add --detach -- /tmp/wt main',
+        'git worktree add wt',
+        'git worktree add .claude/wt',
+        'git worktree add .claude/worktrees',
+        // Nested, where ticket:land and worktree:clean do not look.
+        'git worktree add .claude/worktrees/a/b',
+        'git worktree add .claude/worktrees/../../../wt',
+        'cd .. && git -C /repo worktree add ../wt',
+        'cd docs && git worktree add .claude/worktrees/x',
+        'git --git-dir=/repo/.git worktree add /elsewhere/wt',
+        'X=1 timeout 60 git worktree add ../wt',
+        'bash -c "git worktree add ../wt"',
+        // It cannot tell where these are.
+        'git worktree add "$DIR"',
+        'git worktree add ~/wt',
+        'git worktree move .claude/worktrees/a ../a',
+        'git worktree move -f .claude/worktrees/a ../a',
+    ])
+        assert.equal(misplaces(command), true, command);
+    for (const command of [
+        'Set-Location docs; git worktree add ../../wt',
+        'git.exe worktree add -b x ../wt main',
+        'git worktree add $env:TEMP/wt',
+    ])
+        assert.equal(misplaces(command, { tool: 'PowerShell' }), true, command);
+    assert.equal(
+        misplaces('git worktree add .claude/worktrees/b', {
+            cwd: '/repo/.claude/worktrees/a',
+        }),
+        true,
+        'inside another worktree',
+    );
+    assert.match(placeReason, /\.claude\/worktrees\/<name>/);
+    assert.match(placeReason, /conventions\/always\.md/);
+});
+
+test('allows a worktree in .claude/worktrees, and other repositories', () => {
+    for (const command of [
+        'git worktree add .claude/worktrees/48-06',
+        'git worktree add -b ticket/x .claude/worktrees/x integration/y',
+        'git worktree add -bticket/x ./.claude/worktrees/x/',
+        'git worktree add --detach /repo/.claude/worktrees/review main',
+        'for n in a b; do git worktree add ".claude/worktrees/$n"; done',
+        'cd docs && git worktree add ../.claude/worktrees/x',
+        'git worktree move .claude/worktrees/a .claude/worktrees/b',
+        'git worktree move .claude/worktrees/a .claude/worktrees',
+        'git worktree add -h',
+        'git worktree list',
+        'git worktree prune',
+        'git worktree remove ../old',
+        'echo git worktree add ../wt',
+        'cd /scratch/fixture && git worktree add ../wt',
+        'git -C /scratch/fixture worktree add ../wt',
+    ])
+        assert.equal(misplaces(command), false, command);
+    assert.equal(
+        misplaces('git worktree add ../b', {
+            cwd: '/repo/.claude/worktrees/a',
+        }),
+        false,
+        'beside the worktree it is run in',
+    );
+    if (process.platform !== 'win32') return;
+    assert.equal(
+        misplaces('git worktree add .claude\\worktrees\\x', {
+            tool: 'PowerShell',
+        }),
+        false,
+    );
+});
+
+test('projectFolder gives the main folder of its own repository only', () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'branch-guard-')));
+    const git = (cwd: string, ...args: string[]) =>
+        execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
+    try {
+        const main = join(root, 'main');
+        const worktree = join(root, 'wt');
+        const other = join(root, 'other');
+        for (const folder of [main, other])
+            git(root, 'init', '-q', '-b', 'main', folder);
+        git(main, 'worktree', 'add', '-q', '--orphan', '-b', 'x', worktree);
+        for (const own of [main, worktree]) {
+            assert.equal(projectFolder(main, undefined, own), main);
+            assert.equal(projectFolder(worktree, undefined, own), main);
+            assert.equal(projectFolder(root, join(main, '.git'), own), main);
+            assert.equal(projectFolder(other, undefined, own), undefined);
+            assert.equal(projectFolder(root, undefined, own), undefined);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});

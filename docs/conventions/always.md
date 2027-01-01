@@ -20,9 +20,10 @@ are listed in the [conventions index](../conventions.md).
 - Do epic and ticket work in git worktrees at `.claude/worktrees/<name>`,
   such as `.claude/worktrees/48-06` for ticket 48/06. This is the only allowed
   place: never create a worktree beside the main folder or anywhere else,
-  because `ticket:land` and `worktree:clean` only look there. The main
-  repository folder stays on `main`, so the user can run `npm run dev` or
-  `npm run demo` there; merge into `main` from it without switching branches.
+  because `ticket:land` and `worktree:clean` only look there. A hook
+  refuses `git worktree add` and `move` to another place. The main repository
+  folder stays on `main`, so the user can run `npm run dev` or `npm run demo`
+  there; merge into `main` from it without switching branches.
   The rest of the worktree workflow is in
   [Worktrees](coordinator.md#worktrees).
 - Start each commit subject with the work's number: `NN/MM: ` for work on

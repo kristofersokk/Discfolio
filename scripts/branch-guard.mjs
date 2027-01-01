@@ -1,12 +1,13 @@
 // Claude Code PreToolUse hook (Bash and PowerShell): blocks commands that change the branch of
-// the main repository folder, which must stay on `main`, and commands of the
-// main session that would leave its shell in a worktree. See the worktree rule in
+// the main repository folder, which must stay on `main`, commands that make a
+// worktree outside `.claude/worktrees/`, and commands of the main session that
+// would leave its shell in a worktree. See the worktree rule in
 // docs/conventions/always.md and "Worktrees" in docs/conventions/coordinator.md.
 // Exit code 2 blocks with the reason on stderr. Any failure to decide allows
 // the command.
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     nestedCommand,
@@ -20,6 +21,9 @@ export const reason =
 
 export const driftReason =
     'This command would leave your shell in a worktree, and the next commands would run there. Keep the shell in the main repository folder: use `git -C <path>` for git and `( cd <path> && … )` for other commands. PowerShell has no subshell: use `Push-Location <path>; …; Pop-Location` there (see "Worktrees" in docs/conventions/coordinator.md).';
+
+export const placeReason =
+    'Create worktrees only at `.claude/worktrees/<name>` in the main repository folder, and write the path out instead of using a variable: `git worktree add -b <branch> .claude/worktrees/<name> <base>`. `ticket:land` and `worktree:clean` only look there (see the worktree rule in docs/conventions/always.md).';
 
 /** True when `dir` is inside a repository's main working folder (not a linked worktree). */
 export function isMainFolder(dir) {
@@ -42,6 +46,44 @@ export function isMainFolder(dir) {
     } catch {
         return false;
     }
+}
+
+/** The main folder of the repository that `dir`, or else `repository`, is in. */
+function mainFolderOf(dir, repository) {
+    try {
+        const common = execFileSync(
+            'git',
+            [
+                ...(repository ? [`--git-dir=${repository}`] : []),
+                'rev-parse',
+                '--path-format=absolute',
+                '--git-common-dir',
+            ],
+            {
+                cwd: dir,
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+                windowsHide: true,
+            },
+        ).trim();
+        return dirname(realpathSync(common));
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The main folder of the repository that a git command in `dir` works on, with
+ * the Git folder `repository` if it names one. Undefined when that is another
+ * repository than that of `own`, such as a test's.
+ */
+export function projectFolder(
+    dir,
+    repository,
+    own = dirname(fileURLToPath(import.meta.url)),
+) {
+    const folder = mainFolderOf(dir, repository);
+    return folder && folder === mainFolderOf(own) ? folder : undefined;
 }
 
 /**
@@ -197,9 +239,39 @@ function changesBranch(sub, args, dir, pathTest) {
 }
 
 /**
+ * Whether `git worktree` with `args`, run in `dir`, puts a worktree anywhere
+ * but directly in `.claude/worktrees/` of the main folder `project`. A path that
+ * starts with a variable leads to an unknown folder, and so counts as elsewhere.
+ */
+function misplacesWorktree([action, ...args], dir, project) {
+    if (action !== 'add' && action !== 'move') return false;
+    const names = [];
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '-h' || arg === '--help') return false;
+        if (arg === '--') {
+            names.push(...args.slice(i + 1));
+            break;
+        }
+        if (action === 'add' && /^(?:-[dfq]*[bB]|--reason)$/.test(arg)) i++;
+        else if (!arg.startsWith('-')) names.push(arg);
+    }
+    const path = action === 'add' ? names[0] : names[1];
+    if (!path) return false;
+    const place = relative(project, resolveDir(dir, path));
+    // A move to the folder itself puts the worktree in it.
+    const allowed =
+        action === 'add'
+            ? /^\.claude\/worktrees\/[^/]+$/i
+            : /^\.claude\/worktrees(?:\/[^/]+)?$/i;
+    return !allowed.test(place.replaceAll('\\', '/'));
+}
+
+/**
  * Decides on a command of the `tool` Bash or PowerShell run in `cwd`. `main`
  * tells whether a directory is a main folder and `pathTest` whether an
- * argument is a file path rather than a commit (both injectable for tests).
+ * argument is a file path rather than a commit; `project` gives the main folder
+ * of this project for a folder in it (all injectable for tests).
  * `start` is the folder the session was started in, given only when the
  * command's last folder stays the session's own: a command that moves the
  * shell into a worktree of `start` is then blocked. One that starts in that
@@ -212,6 +284,7 @@ export function checkCommand(
     pathTest = isPath,
     tool = 'Bash',
     start = '',
+    project = projectFolder,
 ) {
     // The place of each subshell that changed it; others use their parent's.
     const places = new Map();
@@ -223,10 +296,10 @@ export function checkCommand(
     const startIn = (scope, dir) =>
         places.set(scope, { ...placeOf(scope.parent), dir });
     /**
-     * Whether a command of `text`, run in the scope `outer` and with the
-     * `GIT_DIR` `outerGitDir`, is blocked.
+     * Why a command of `text`, run in the scope `outer` and with the
+     * `GIT_DIR` `outerGitDir`, is blocked, or undefined if none is.
      */
-    const blocks = (text, shell, outer, outerGitDir) => {
+    const blockedFor = (text, shell, outer, outerGitDir) => {
         for (const found of shellCommands(text, shell, outer)) {
             const { words, folders, variables } = withoutPrefixes(
                 found.words,
@@ -249,8 +322,8 @@ export function checkCommand(
                         inner,
                         resolveDir(placeOf(scope).dir, nested.folder),
                     );
-                if (blocks(nested.text, nested.tool, inner, gitDir))
-                    return true;
+                const why = blockedFor(nested.text, nested.tool, inner, gitDir);
+                if (why) return why;
                 continue;
             }
             const place = placeOf(scope);
@@ -272,17 +345,29 @@ export function checkCommand(
                     repository = words[i].slice('--git-dir='.length);
                 else if (optionsWithValue.has(words[i])) i++;
             }
+            if (words[i] === 'worktree') {
+                const folder = project(
+                    target,
+                    repository && resolveDir(target, repository),
+                );
+                if (
+                    folder &&
+                    misplacesWorktree(words.slice(i + 1), target, folder)
+                )
+                    return placeReason;
+            }
             if (
                 changesBranch(words[i], words.slice(i + 1), target, pathTest) &&
                 (main(target) ||
                     (repository && main(resolveDir(target, repository))))
             )
-                return true;
+                return reason;
         }
-        return false;
+        return undefined;
     };
     const session = {};
-    if (blocks(command, tool, session)) return { blocked: true, reason };
+    const found = blockedFor(command, tool, session);
+    if (found) return { blocked: true, reason: found };
     if (start) {
         const entered = worktreeName(start, placeOf(session).dir);
         if (entered && entered !== worktreeName(start, cwd))

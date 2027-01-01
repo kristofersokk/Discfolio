@@ -65,7 +65,11 @@ unless the user says otherwise.
 - Epic and ticket work happens in worktrees, as [Always](always.md) requires.
   A PreToolUse hook (`scripts/branch-guard.mjs`) blocks `git checkout` and
   `git switch` that change the main folder's branch; file checkouts
-  (`git checkout -- <path>`) and anything in a worktree are allowed.
+  (`git checkout -- <path>`) and anything in a worktree are allowed. It also
+  refuses `git worktree add` and `git worktree move` of this repository to any
+  place but `.claude/worktrees/<name>`, for subagents too, and a path that
+  starts with a variable, which it cannot tell. Other repositories, such as a
+  test's, are free.
 - The coordinating agent keeps its shell in the main folder, since a bare `cd`
   in the Bash tool persists into the next call. It reaches worktrees with
   `git -C <path>` for git and `( cd <path> && … )` for other commands, and
