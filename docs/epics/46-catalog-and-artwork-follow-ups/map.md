@@ -9,6 +9,7 @@
 - [03](./issues/03-take-cancelled-searches-out-of-the-queue.md): A cancelled search is not sent, or not tried again, once its turn comes; one that was already sent finishes and is saved.
 - [01](./issues/01-refuse-a-save-when-the-saved-selections-changed.md): A save from the Library dialog names the Editions, Copies and wishes its draft was made from, and every removal names the Copies that its question listed; the server refuses with 409 when they are not the saved ones
 - [05](./issues/05-say-something-readable-when-a-request-fails.md): A failed request shows only messages written for the collector (`ReadableError`), and otherwise the sentence of the page for that failure
+- [07](./issues/07-pick-every-changed-browser-test-on-linux.md): `test:linux -- --changed` picks every changed app test, by the same check as the app test guard
 
 ## Issue order
 
@@ -20,4 +21,4 @@
 | [04: Show and finish Album artwork requests](./issues/04-show-and-finish-album-artwork-requests.md)                   | None       | resolved        |
 | [05: Say something readable when a request fails](./issues/05-say-something-readable-when-a-request-fails.md)         | None       | resolved        |
 | [06: Build only what the app needs](./issues/06-build-only-what-the-app-needs.md)                                     | None       | ready-for-agent |
-| [07: Pick every changed browser test on Linux](./issues/07-pick-every-changed-browser-test-on-linux.md)               | None       | ready-for-agent |
+| [07: Pick every changed browser test on Linux](./issues/07-pick-every-changed-browser-test-on-linux.md)               | None       | resolved        |

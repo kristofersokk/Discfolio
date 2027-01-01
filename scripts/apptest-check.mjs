@@ -111,6 +111,10 @@ function withHelpers(path, files, seen = new Set()) {
     return text;
 }
 
+/** Whether the test file at `path` is an app test, which its name says. */
+export const isAppTest = (/** @type {string} */ path) =>
+    path.endsWith('.app.test.ts');
+
 // files maps each path under tests/, with forward slashes, to its text.
 export function findMisnamedAppTests(files) {
     const problems = [];
@@ -128,7 +132,7 @@ export function findMisnamedAppTests(files) {
             ({ what, pattern }) =>
                 pattern.test(text) && notStarted.get(path) !== what,
         );
-        const named = path.endsWith('.app.test.ts');
+        const named = isAppTest(path);
         if (started.length > 0 && !named)
             problems.push(
                 `${path}: starts ${started.map(({ what }) => what).join(', ')} but does not end in .app.test.ts`,
