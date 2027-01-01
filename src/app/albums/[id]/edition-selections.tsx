@@ -13,16 +13,13 @@ import {
     formatLabels,
     ownedFormats,
     changedSince,
-    type CollectionEntry,
     type EditionSelection,
     type CatalogRelease,
     type OwnedFormat,
-    type WishTarget,
 } from '@/library/schemas';
 import type { OutdatedCode } from '@/library/store';
 import { outdatedCode, readLibraryResponse } from '@/app/library-response';
 import { AlbumArtwork } from '@/app/album-artwork';
-import { readableMessage } from '@/app/readable-error';
 import { focusAfterRetry, retryAreaProps } from '@/app/retry-focus';
 import {
     FormatSelector,
@@ -61,7 +58,6 @@ import { notifyError, useToasts } from '@/app/toasts';
 import {
     discardConfirmation,
     draftRemovalConfirmation,
-    scopedRemovalConfirmation,
 } from '@/library/collection-confirmations';
 import {
     anyEditionLabel,
@@ -76,17 +72,8 @@ import {
     ReleaseDetailsLine,
     ReleaseDisambiguation,
 } from './release-detail-chips';
-import {
-    collectionListLabels,
-    releaseCollectionState,
-    type CollectionList,
-} from '@/library/release-collection';
-import {
-    ReleaseCollectionContext,
-    type ReleaseCollection,
-    type RowRelease,
-} from './release-collection-context';
-import { FulfilledWishes } from './fulfilled-wishes';
+import { releaseCollectionState } from '@/library/release-collection';
+import { ReleaseCollectionContext } from './release-collection-context';
 import { MovedReleasesGroup, ReleaseElsewhereStrip } from './moved-release';
 import {
     changeIsSaved,
@@ -98,16 +85,15 @@ import {
 import {
     albumDetails,
     loadSelections,
-    readFulfilledWishRemoval,
     readSelections,
     sendSelections,
-    sendWish,
-    type Fulfilled,
-    type Selections,
 } from './selection-requests';
 import { useLibraryDraft } from './use-library-draft';
 import { outdatedMessage, useOutdatedNotice } from './use-outdated-notice';
-import { useSavedSelections } from './use-saved-selections';
+import { useSavedSelections, type ShowOwn } from './use-saved-selections';
+import { useLibraryRemoval } from './use-library-removal';
+import { useReleaseChanges } from './use-release-changes';
+import { useWishChanges } from './use-wish-changes';
 import {
     albumRefreshMenuActions,
     editionReleases,
@@ -115,7 +101,6 @@ import {
 } from '@/app/catalog-actions';
 
 const releaseFormats = formatFilterOptions(true);
-const wishNames = new Intl.ListFormat('en-GB');
 
 export function EditionSelections({
     album,
@@ -165,6 +150,24 @@ export function EditionSelections({
         onEditionsOutdated,
     });
     const draft = useLibraryDraft();
+    const showOwn: ShowOwn = (data, own) => {
+        selections.show(data);
+        draft.takeOver(data.entries, own);
+    };
+    const {
+        saving: savingWish,
+        changeWish,
+        notifySaved,
+    } = useWishChanges({ album, selections, outdated, showOwn });
+    const editionsHeading = useRef<HTMLHeadingElement>(null);
+    const focusHeading = () => editionsHeading.current?.focus();
+    const { removing, remove } = useLibraryRemoval({
+        albumId: album.id,
+        selections,
+        outdated,
+        ask,
+        focusHeading,
+    });
     const [showAlbumMetadata, setShowAlbumMetadata] = useState(false);
     const [showEditionMetadata, setShowEditionMetadata] = useState(false);
     const [editionMetadata, setEditionMetadata] = useState<{
@@ -173,26 +176,14 @@ export function EditionSelections({
     }>({ key: '', values: {} });
     const [dialogOpen, setDialogOpen] = useState(false);
     const [scope, setScope] = useState<string | null | undefined>(undefined);
-    const [busy, setBusy] = useState(false);
-    // The Edition whose removal from the Library is running (`null`: the Album).
-    const [removing, setRemoving] = useState<{
-        editionId: string | null;
-    } | null>(null);
+    const [saving, setSaving] = useState(false);
+    const busy = saving || removing !== null;
     const [releases, setReleases] = useState<CatalogRelease[]>([]);
     const [releaseError, setReleaseError] = useState('');
     const [releaseLoading, setReleaseLoading] = useState(false);
     const [releaseAttempt, setReleaseAttempt] = useState(0);
     const [openPickers, setOpenPickers] = useState<Record<number, boolean>>({});
     const [releasesIncomplete, setReleasesIncomplete] = useState(false);
-    const [rowPending, setRowPending] =
-        useState<ReleaseCollection['pending']>(null);
-    // Several hearts can wait for each other.
-    const [wishesSaving, setWishesSaving] = useState(0);
-    const savingWish = wishesSaving > 0;
-    const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
-    // The Release whose entries are being moved here from another Album.
-    const [moving, setMoving] = useState<string | null>(null);
-    const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
     // The exact Release choice to focus once the dialog has loaded it.
     const exactReleaseChoice = useRef<HTMLInputElement | null>(null);
     const focusExactRelease = useRef(false);
@@ -207,13 +198,10 @@ export function EditionSelections({
     const renamingEdition = corrections.editions.find(
         (edition) => edition.id === renaming,
     );
-    const editionsHeading = useRef<HTMLHeadingElement>(null);
     const statusArea = useRef<HTMLDivElement>(null);
     const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>(
         {},
     );
-    // Withdraws the offers to remove fulfilled wishes that are still shown.
-    const offers = useRef(new Set<() => void>());
     const scopedDraft = draft.rows
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => scope === undefined || item.editionId === scope);
@@ -260,14 +248,6 @@ export function EditionSelections({
         return () => controller.abort();
     }, [album.id, dialogOpen, releaseRevision, releaseAttempt, notify]);
 
-    // Another page would not show what an offer's button changes here.
-    useEffect(() => {
-        const shown = offers.current;
-        return () => {
-            for (const withdraw of shown) withdraw();
-        };
-    }, []);
-
     /** Opens the Library dialog, for one Edition or for all of them. */
     function open(
         edition?: string | null,
@@ -311,15 +291,6 @@ export function EditionSelections({
         notify(message, 'error');
     }
 
-    /** Shows the answer to a change of the entries that `own` tells. */
-    function showOwn(
-        data: Selections,
-        own: (entry: CollectionEntry) => boolean,
-    ) {
-        selections.show(data);
-        draft.takeOver(data.entries, own);
-    }
-
     /** Why the Release cannot be chosen in the dialog, or null: another Album holds it. */
     const choiceBlocked = (releaseId: string) =>
         releaseCollectionState(saved, releaseId).blocked.library;
@@ -336,154 +307,18 @@ export function EditionSelections({
             (entry) => entry.releaseId === releaseId,
         )?.count ?? 0;
 
-    /**
-     * Sends a change that a Release row made to one exact Release. It names
-     * only that Release, so the server keeps every other selection as saved.
-     */
-    async function saveRowChange(
-        list: CollectionList,
-        releaseId: string,
-        send: () => Promise<Response>,
-        done: string,
-        failure: string,
-    ) {
-        setRowPending({ list, releaseId });
-        setRowErrors(({ [releaseId]: _previous, ...rest }) => rest);
-        setMoveErrors(({ [releaseId]: _previous, ...rest }) => rest);
-        await inTurn(async () => {
-            try {
-                const data = await readSelections(await send());
-                showOwn(data, (entry) => entry.releaseId === releaseId);
-                notifySaved(done, data.fulfilled);
-            } catch (caught) {
-                const message = notifyError(notify, caught, failure);
-                setRowErrors((current) => ({
-                    ...current,
-                    [releaseId]: message,
-                }));
-            } finally {
-                setRowPending(null);
-            }
-        });
-    }
-
-    /**
-     * Moves the Release's Copies and wish here from the Albums that listed it
-     * before. It is saved at once, also in the dialog, whose other unsaved
-     * choices stay: the move changes no Edition of this Album. The dialog can be
-     * closed meanwhile, and a draft started since is left alone.
-     */
-    async function moveEntriesHere(release: RowRelease) {
-        const fitDraft = draft.awaitMove(release);
-        setMoving(release.id);
-        setMoveErrors(({ [release.id]: _previous, ...rest }) => rest);
-        const own = (entry: CollectionEntry) => entry.releaseId === release.id;
-        await inTurn(async () => {
-            try {
-                try {
-                    showOwn(
-                        await readSelections(
-                            await sendSelections(album.id, 'POST', {
-                                releaseId: release.id,
-                            }),
-                        ),
-                        own,
-                    );
-                } catch (caught) {
-                    // The answer to a finished move may be lost, and the entry may
-                    // be gone, so what is saved now is shown.
-                    const current = await loadSelections(album.id).catch(
-                        () => null,
-                    );
-                    if (!current) throw caught;
-                    showOwn(current, own);
-                    const state = releaseCollectionState(current, release.id);
-                    if (state.elsewhere || !(state.library || state.wishlist))
-                        throw caught;
-                }
-                fitDraft();
-                notify(`${release.title} moved to this Album.`);
-            } catch (caught) {
-                const message = notifyError(
-                    notify,
-                    caught,
-                    `${release.title} could not be moved to this Album. Please retry.`,
-                );
-                setMoveErrors((current) => ({
-                    ...current,
-                    [release.id]: message,
-                }));
-            } finally {
-                setMoving(null);
-            }
-        });
-    }
-
-    const releaseTarget = ({ id }: RowRelease): WishTarget => ({
-        type: 'release',
-        releaseId: id,
-    });
-
-    const releaseCollection: ReleaseCollection = {
-        available:
-            !loading &&
-            !error &&
-            !statusUnknown &&
-            !rowPending &&
-            !moving &&
-            !savingWish,
-        // A dialog's error does not stop a move.
-        canMove:
-            !loading &&
-            !busy &&
-            !statusUnknown &&
-            !rowPending &&
-            !moving &&
-            !savingWish,
-        moving,
-        moveErrors,
-        move: (release) => void moveEntriesHere(release),
+    const releaseCollection = useReleaseChanges({
+        album,
         ownPath,
-        state: (releaseId) => releaseCollectionState(saved, releaseId),
-        pending: rowPending,
-        errors: rowErrors,
-        add(list, release) {
-            if (release.editionId === null) return;
-            void saveRowChange(
-                list,
-                release.id,
-                () =>
-                    list === 'library'
-                        ? sendSelections(album.id, 'PATCH', {
-                              list,
-                              action: 'add',
-                              releaseId: release.id,
-                              album: albumDetails(album),
-                          })
-                        : sendWish(album.id, 'PUT', {
-                              target: releaseTarget(release),
-                              album: albumDetails(album),
-                          }),
-                `${release.title} added to ${collectionListLabels[list]}.`,
-                `${release.title} could not be added to ${collectionListLabels[list]}. Please retry.`,
-            );
-        },
-        editLibrary(release, trigger) {
-            open(release.editionId, trigger, release.id);
-        },
-        removeWish(release) {
-            void saveRowChange(
-                'wishlist',
-                release.id,
-                () =>
-                    sendWish(album.id, 'DELETE', {
-                        target: releaseTarget(release),
-                    }),
-                `${release.title} removed from Wishlist.`,
-                `${release.title} could not be removed from Wishlist. Please retry.`,
-            );
-        },
-    };
+        selections,
+        draft,
+        busy,
+        savingWish,
+        showOwn,
+        notifySaved,
+        openLibrary: open,
+    });
+    const { moving } = releaseCollection;
 
     // Focuses the Release the dialog was opened for once its choice shows.
     useEffect(() => {
@@ -491,180 +326,6 @@ export function EditionSelections({
         focusExactRelease.current = false;
         exactReleaseChoice.current.focus();
     });
-
-    /**
-     * Saves the wish of an Album's or Edition's heart, or removes it when
-     * `formats` is null, and resolves to why that failed, or to null. When the
-     * Edition is no longer what the page shows, the current Editions are shown
-     * with the reason above them, and the popover closes too.
-     */
-    async function changeWish(
-        target: WishTarget,
-        label: string,
-        formats: OwnedFormat[] | null,
-    ): Promise<string | null> {
-        setWishesSaving((count) => count + 1);
-        outdated.clear();
-        return inTurn(async () => {
-            try {
-                const response = await (formats
-                    ? sendWish(album.id, 'PUT', {
-                          target,
-                          formats,
-                          album: albumDetails(album),
-                      })
-                    : sendWish(album.id, 'DELETE', { target }));
-                const code = await outdatedCode(response);
-                if (code) {
-                    const { current, message } =
-                        await outdated.showWhatChanged(code);
-                    // Without them, the popover stays to try again.
-                    return current ? null : message;
-                }
-                selections.show(await readSelections(response));
-                notify(
-                    formats
-                        ? `${label} saved on Wishlist.`
-                        : `${label} removed from Wishlist.`,
-                );
-                return null;
-            } catch (caught) {
-                return notifyError(
-                    notify,
-                    caught,
-                    `${label} could not be ${formats ? 'saved on' : 'removed from'} Wishlist. Please retry.`,
-                );
-            } finally {
-                setWishesSaving((count) => count - 1);
-            }
-        });
-    }
-
-    /** Says that a change is saved, and offers to remove the wishes it fulfils. */
-    function notifySaved(message: string, fulfilled: Fulfilled | null) {
-        if (!fulfilled) {
-            notify(message);
-            return;
-        }
-        offers.current.add(
-            notify(message, 'success', {
-                details: <FulfilledWishes wishes={fulfilled.wishes} />,
-                action: 'Remove from Wishlist',
-                run: () => removeFulfilledWishes(fulfilled),
-            }),
-        );
-    }
-
-    /**
-     * Removes the wishes that the new Copies still fulfil, and resolves to why
-     * that failed, or to null. A wish that was changed since stays.
-     */
-    async function removeFulfilledWishes({
-        copyIds,
-        wishes,
-    }: Fulfilled): Promise<string | null> {
-        setWishesSaving((count) => count + 1);
-        outdated.clear();
-        return inTurn(async () => {
-            try {
-                const data = await readFulfilledWishRemoval(
-                    await sendWish(album.id, 'DELETE', {
-                        fulfilled: {
-                            copyIds,
-                            wishIds: wishes.map(({ id }) => id),
-                        },
-                    }),
-                );
-                showOwn(data, ({ id }) =>
-                    wishes.some((wish) => wish.id === id),
-                );
-                const names = (kept: boolean) =>
-                    wishes
-                        .filter(
-                            ({ id }) => data.keptWishIds.includes(id) === kept,
-                        )
-                        .map(
-                            ({ editionName }) =>
-                                editionName ??
-                                `${anyEditionLabel} of ${album.title}`,
-                        );
-                const removed = names(false);
-                const kept = names(true);
-                if (removed.length)
-                    notify(
-                        `${wishNames.format(removed)} removed from Wishlist.`,
-                    );
-                if (kept.length)
-                    notify(
-                        `${wishNames.format(kept)} kept on Wishlist, as no new Copy fulfils ${kept.length === 1 ? 'it' : 'them'} now.`,
-                    );
-                return null;
-            } catch (caught) {
-                // Without an answer, they may be removed all the same.
-                return readableMessage(
-                    caught,
-                    'Removal from Wishlist failed. Please retry.',
-                );
-            } finally {
-                setWishesSaving((count) => count - 1);
-            }
-        });
-    }
-
-    async function remove(edition?: DraftRow) {
-        const target = edition === undefined ? 'this Album' : edition.name;
-        const removal = scopedRemovalConfirmation(
-            edition === undefined
-                ? editions
-                : editions.filter(({ id }) => id === edition.editionId),
-        );
-        if (!(await ask(removal))) return;
-        setBusy(true);
-        setRemoving({ editionId: edition?.editionId ?? null });
-        setError('');
-        outdated.clear();
-        // The card of an Edition that nothing uses any more is gone.
-        const focusIfGone = (shown: readonly EditionSelection[]) => {
-            if (
-                edition?.editionId &&
-                !shown.some(({ id }) => id === edition.editionId)
-            )
-                editionsHeading.current?.focus();
-        };
-        await inTurn(async () => {
-            try {
-                const response = await sendSelections(album.id, 'DELETE', {
-                    list: 'library',
-                    editionId: edition?.editionId ?? undefined,
-                    confirmedCopyIds: removal.copyIds,
-                });
-                const code = await outdatedCode(response);
-                if (code) {
-                    const { current, message } =
-                        await outdated.showWhatChanged(code);
-                    if (current) focusIfGone(current.editions);
-                    else setError(message);
-                    return;
-                }
-                const data = await readSelections(response);
-                selections.show(data);
-                focusIfGone(data.editions);
-                notify(
-                    `${edition === undefined ? target : target[0]!.toUpperCase() + target.slice(1)} removed from Library.`,
-                );
-            } catch (caught) {
-                const message = notifyError(
-                    notify,
-                    caught,
-                    'Removal failed. Please retry.',
-                );
-                setError(message);
-            } finally {
-                setBusy(false);
-                setRemoving(null);
-            }
-        });
-    }
 
     // A button that cannot work yet is not shown: a Skeleton keeps its place.
     const heroActionSkeleton = (
@@ -723,7 +384,7 @@ export function EditionSelections({
                 onSave={change}
                 onRemove={() => change(null)}
                 // The card of an Edition that nothing uses any more is gone.
-                onRemovedWhileOpen={() => editionsHeading.current?.focus()}
+                onRemovedWhileOpen={() => focusHeading()}
             />
         );
     }
@@ -771,7 +432,7 @@ export function EditionSelections({
                 // Removing the last entry can remove the trigger's card, and a
                 // new width can hide a Release row's button.
                 if (trigger.checkVisibility()) trigger.focus();
-                else editionsHeading.current?.focus();
+                else focusHeading();
             });
     }
 
@@ -814,10 +475,10 @@ export function EditionSelections({
             entryIds: saved.entries.map(({ id }) => id),
         });
         if (known) {
-            setBusy(true);
+            setSaving(true);
             setError('');
             await inTurn(() => restartDraft(known));
-            setBusy(false);
+            setSaving(false);
             return;
         }
         const value = {
@@ -847,7 +508,7 @@ export function EditionSelections({
             releaseDates,
         });
         if (!(await ask(removal))) return;
-        setBusy(true);
+        setSaving(true);
         setError('');
         await inTurn(async () => {
             try {
@@ -897,7 +558,7 @@ export function EditionSelections({
                 );
                 setError(message);
             } finally {
-                setBusy(false);
+                setSaving(false);
             }
         });
     }
@@ -1273,9 +934,7 @@ export function EditionSelections({
                                         {correctable && deletable && (
                                             <DeleteEditionMenuItem
                                                 edition={correctable}
-                                                onDeleted={() =>
-                                                    editionsHeading.current?.focus()
-                                                }
+                                                onDeleted={() => focusHeading()}
                                                 onError={(message) =>
                                                     setDeleteErrors(
                                                         (current) => ({
