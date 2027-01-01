@@ -286,9 +286,10 @@ minutes). See [Check levels](conventions/implementer.md#check-levels).
 on in the background, and prints its result.
 
 `npm run test:standalone` copies the standalone output of `npm run build` out of
-the repository, lays it out as the Dockerfile does, and starts it there, so that
-nothing the output lacks is found in the repository. It fails when the output
-holds `docs/` or `tests/`.
+the repository, lays it out as the Dockerfile does, with `public` and
+`.next/static`, and starts it there, so that nothing the output lacks is found in
+the repository. It fails when the output holds `docs/` or `tests/` or a link that
+leads out of it, and when a static file that the start page names is not served.
 
 `npm start` prepares the standalone output, applies pending migrations like
 `npm run dev`, and starts the server.

@@ -30,3 +30,10 @@ At 1280 and 390 wide, with the app unreachable:
 - saving an Edition's wish: [1280 wide](../screenshots/46-05/wish-unreachable-1280.png), [390 wide](../screenshots/46-05/wish-unreachable-390.png)
 
 **Tests seen failing first**, in the new `tests/failed-request-browser.app.test.ts`: 18 of its 20 cases. They showed "Failed to fetch" or, for an unexpected form, the raw list of validation errors. "the Library, in an unexpected form" and "a load that the page cancelled" passed from the start, and guard what was right already. No test was removed or weakened.
+
+### Review of the epic
+
+A save that names more than 500 Releases showed "Too big: expected array to have <=500
+items", in the dialog and from the PUT. The three lists of Release IDs share one schema
+now, with "Choose at most 500 Releases at a time.". Seen failing first in
+`outdated-selections`, once for each list, with the old message.

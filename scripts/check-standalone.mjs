@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import {
-    cpSync,
-    existsSync,
-    readdirSync,
-    readFileSync,
-    realpathSync,
-} from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
+import { copyOutput, stop } from './standalone-checks.mjs';
 const id = '00000000-0000-4000-8000-000000000001';
 const directory = await mkdtemp(join(tmpdir(), 'discfolio-standalone-live-'));
 const config = join(directory, 'config');
@@ -51,14 +46,6 @@ async function close(server) {
     );
 }
 
-async function stop() {
-    if (child && child.exitCode === null) {
-        const exited = once(child, 'exit');
-        child.kill();
-        await exited;
-    }
-}
-
 try {
     const catalogPort = await listen(catalog);
     const probe = createServer();
@@ -92,26 +79,15 @@ try {
     // The app runs from a copy outside the repository, laid out as the
     // Dockerfile does it, so that nothing the output lacks is found here.
     const app = join(directory, 'app');
-    cpSync(output, app, {
-        recursive: true,
-        dereference: true,
-        // The build copies .env files into the output.
-        filter: (source) => !basename(source).startsWith('.env'),
-    });
-    for (const path of ['migrations', 'src/db', 'scripts/start-standalone.mjs'])
+    copyOutput(output, app);
+    for (const path of [
+        '.next/static',
+        'public',
+        'migrations',
+        'src/db',
+        'scripts/start-standalone.mjs',
+    ])
         cpSync(path, join(app, path), { recursive: true });
-    // A link out of the copy would find packages in the repository.
-    for (const entry of readdirSync(app, {
-        recursive: true,
-        withFileTypes: true,
-    })) {
-        if (!entry.isSymbolicLink()) continue;
-        const link = join(entry.parentPath, entry.name);
-        assert.ok(
-            realpathSync(link).startsWith(realpathSync(app) + sep),
-            `${link} leads out of the copy.`,
-        );
-    }
     async function start(configDirectory) {
         const env = {
             ...process.env,
@@ -198,6 +174,15 @@ try {
     };
 
     await start(config);
+    const page = await (await fetch(base)).text();
+    const assets = new Set(page.match(/\/_next\/static\/[^"'\\\s)]+/gu));
+    assert.ok(assets.size > 0, 'The start page must name its static files.');
+    for (const asset of assets)
+        assert.equal(
+            (await fetch(`${base}${asset}`)).status,
+            200,
+            `Standalone must serve ${asset}.`,
+        );
     let response = await fetch(`${base}/api/albums/${id}/artwork`, {
         cache: 'no-store',
     });
@@ -213,7 +198,7 @@ try {
     assert.equal(response.status, 200, await response.text());
     response = await saveWish([]);
     assert.equal(response.status, 200, await response.text());
-    await stop();
+    await stop(child);
     await close(catalog);
     await start(config);
     response = await fetch(`${base}/api/albums/${id}/artwork`, {
@@ -243,7 +228,7 @@ try {
     assert.equal(response.status, 200, await response.text());
     response = await fetch(`${base}/api/library`);
     assert.deepEqual((await response.json())[0].formats, ['digital']);
-    await stop();
+    await stop(child);
     // Without DISCFOLIO_CONFIG_DIR, the database is in .data beside the app.
     await start();
     response = await fetch(`${base}/api/library`);
@@ -253,7 +238,7 @@ try {
         'Standalone Library, Wishlist, and Edition persistence and offline editing passed.',
     );
 } finally {
-    await stop();
+    await stop(child);
     if (catalog.listening) await close(catalog);
     await rm(directory, { recursive: true, force: true, maxRetries: 10 });
 }

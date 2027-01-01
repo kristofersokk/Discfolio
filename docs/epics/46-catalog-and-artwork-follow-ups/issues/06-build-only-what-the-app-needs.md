@@ -26,8 +26,10 @@ The output did not hold everything the start script needs, before this ticket
 either: a copy of it outside the repository stopped with "Cannot find package
 '@mikro-orm/sqlite'". The build bundles that package and
 `@mikro-orm/migrations` into the server, and the start script imports them from
-`node_modules`. Only the repository's `node_modules` hid this, so the Docker
-image most likely did not start. Both are now in `serverExternalPackages`, which
+`node_modules`. Only the repository's `node_modules` hid this. The review of the
+epic confirmed from the files that the Docker image could not start: the start
+script imports both packages, and the Dockerfile copies no `node_modules` but
+the output's, which did not have them. Both are now in `serverExternalPackages`, which
 puts them and what they need into the output's `node_modules`.
 
 `test:standalone` now starts a copy of the output outside the repository, laid
@@ -41,3 +43,18 @@ Seen failing first, with `npm run test:standalone`: on the old build,
 "Standalone output must not include docs/"; with only the comment, "Cannot find
 package '@mikro-orm/sqlite'". No assertion was removed or weakened; the checks
 for a local database and the font license still read the output itself.
+
+### Review of the epic
+
+Three flaws of `test:standalone` were fixed, the first two in
+`scripts/standalone-checks.mjs`, with tests in `tests/standalone.test.ts`:
+
+- The check for links that lead out could never fail, as it ran on the copy,
+  which has what they point to. It runs on the output now, before the copy. Seen
+  failing first: "Missing expected exception".
+- Stopping a killed server a second time waited forever, as it has a signal code
+  instead of an exit code. Seen failing first: "still waiting" after 5 seconds.
+- The copy lacked `public` and `.next/static`. It has them now, and each static
+  file that the start page names must be served. With one of them taken away it
+  fails with "Standalone must serve /_next/static/…"; before, nothing asked for
+  them.

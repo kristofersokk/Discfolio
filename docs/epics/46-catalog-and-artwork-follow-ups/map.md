@@ -11,6 +11,7 @@
 - [05](./issues/05-say-something-readable-when-a-request-fails.md): A failed request shows only messages written for the collector (`ReadableError`), and otherwise the sentence of the page for that failure
 - [07](./issues/07-pick-every-changed-browser-test-on-linux.md): `test:linux -- --changed` picks every changed app test, by the same check as the app test guard
 - [06](./issues/06-build-only-what-the-app-needs.md): The standalone output has only what the app and its start script need, and `test:standalone` starts a copy of it outside the repository
+- Review of the epic: five minor findings were fixed, and the Answers of [01](./issues/01-refuse-a-save-when-the-saved-selections-changed.md), [05](./issues/05-say-something-readable-when-a-request-fails.md) and [06](./issues/06-build-only-what-the-app-needs.md) describe them. A Copy that is in another Album by now stops its removal; a save that names more than 500 Releases says so in readable words; and `test:standalone` checks the output itself for links that lead out of it, stops a killed server without waiting, and serves the static files. The review confirmed from the files that the Docker image before this epic could not start
 
 ## Issue order
 
