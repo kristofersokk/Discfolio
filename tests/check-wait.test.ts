@@ -67,6 +67,7 @@ function repository(context: TestContext) {
     const started = join(root, 'started');
     return {
         root,
+        env,
         write,
         /** Writes the test file that the fake runs run. */
         writeTest: (body: string) =>
@@ -329,6 +330,101 @@ test('the quick level, which Git hooks run, does not replace the result', async 
     const { code, text } = await repo.wait();
     assert.equal(code, FAILED);
     assert.match(text, /^npm run check -- test failed/u);
+});
+
+test('a run without any test is reported with the reason', async (context) => {
+    const repo = repository(context);
+    execFileSync(
+        'git',
+        [
+            '-c',
+            'user.name=test',
+            '-c',
+            'user.email=test@example.com',
+            'commit',
+            '--quiet',
+            '--allow-empty',
+            '--message=Start',
+        ],
+        { cwd: repo.root, windowsHide: true },
+    );
+    assert.equal(repo.run('linux-tests.mjs', '--changed').status, 0);
+    const { code, text } = await repo.wait();
+    assert.equal(code, PASSED);
+    assert.match(
+        text,
+        /^npm run test:linux -- --changed passed \(.*\)\. No browser test differs from main, so none was run\.$/u,
+    );
+});
+
+test('a damaged record counts as none and does not stop later runs', async (context) => {
+    const repo = repository(context);
+    const runs = join(repo.root, '.scratch', 'check-logs', 'runs');
+    mkdirSync(runs, { recursive: true });
+    writeFileSync(join(runs, 'damaged.jsonl'), '\0\0\0\n');
+    const none = await repo.wait();
+    assert.equal(none.code, BROKEN_OFF);
+    assert.match(none.text, /^No check or test run/u);
+
+    repo.writeTest(PASSING);
+    const check = repo.run('check.mjs', 'test');
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    const { code, text } = await repo.wait();
+    assert.equal(code, PASSED);
+    assert.match(text, /^npm run check -- test passed \(.*\)\.$/u);
+});
+
+test('an error of the command itself is not reported as a failed run', (context) => {
+    const repo = repository(context);
+    const runs = join(repo.root, '.scratch', 'check-logs', 'runs');
+    mkdirSync(runs, { recursive: true });
+    writeFileSync(
+        join(runs, 'going.jsonl'),
+        `${JSON.stringify({
+            command: 'npm run check',
+            pid: process.pid,
+            startedAt: Date.now(),
+        })}\n`,
+    );
+    // Without a PATH, the program that lists the processes is not found.
+    const { status, stderr } = spawnSync(
+        process.execPath,
+        ['scripts/check-wait.mjs'],
+        {
+            cwd: repo.root,
+            env: { ...repo.env, PATH: '' },
+            encoding: 'utf8',
+            windowsHide: true,
+        },
+    );
+    assert.equal(status, BROKEN_OFF, stderr);
+    assert.match(stderr, /^npm run check:wait failed: .*ENOENT/u);
+});
+
+test('a recorded test run prints only the warnings of its tests', (context) => {
+    const repo = repository(context);
+    repo.writeTest(PASSING);
+    const quiet = repo.run('run-tests.mjs', 'tests/fake.test.mjs');
+    assert.equal(quiet.status, 0);
+    assert.doesNotMatch(quiet.stdout + quiet.stderr, /Warning/u);
+
+    repo.writeTest(`import { EventEmitter } from 'node:events';
+test('leaks', () => {
+    const shelf = new EventEmitter();
+    for (let i = 0; i < 11; i++) shelf.on('full', () => {});
+});`);
+    const leaking = repo.run('run-tests.mjs', 'tests/fake.test.mjs');
+    assert.equal(leaking.status, 0);
+    assert.match(
+        leaking.stdout + leaking.stderr,
+        /MaxListenersExceededWarning.* 11 full listeners/u,
+    );
+    const logs = join(repo.root, '.scratch', 'check-logs');
+    assert.match(readFileSync(join(logs, 'test-run.log'), 'utf8'), /✔ leaks/u);
+    assert.match(
+        readFileSync(join(logs, 'test-timings.json'), 'utf8'),
+        /"file": "tests\/fake\.test\.mjs"/u,
+    );
 });
 
 test('runs that overlapped are each reported, and one failure decides', async (context) => {

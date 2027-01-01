@@ -34,3 +34,8 @@ Seen failing before the change:
 - `tests/shot-browser.app.test.ts`, "--changes-after leaves the requests before a step unchanged": `Unknown option --changes-after`.
 
 No test or assertion was removed or weakened.
+
+The epic's review found two flaws, both fixed after it:
+
+- `--changes-after` without `--hold`, `--fail` or `--answer` did nothing. It is now refused. Its assertion in `shot-args.test.ts` failed first with "Missing expected exception".
+- With as many steps as there are, nothing waited for what the page did after the changed request. `shot` now waits again for the page to settle, which a held request does not prevent. "a request changed after the last step is waited for, unless it is held" in `shot-browser.app.test.ts` failed first with a height of 100 px instead of 200.

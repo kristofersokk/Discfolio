@@ -32,3 +32,10 @@ Tests seen failing first:
 - `moved-release-browser.app.test.ts`: "the collection dialog moves a wish at once and keeps its unsaved choices" timed out waiting for the focus on the choice. It then passed in 7 runs in a row and in the full check.
 
 No test or assertion was removed or weakened.
+
+The epic's review found four flaws, all fixed after it. Each has a test in `check-wait.test.ts` that failed first:
+
+- `npm run test:linux -- --changed` without any changed test was reported only as "passed (0s)". The record now has a note, which is printed after the result.
+- A damaged line in a record stopped every later `npm run check` with a `SyntaxError`. Such a record now counts as none.
+- An error of `check:wait` itself, such as when the processes cannot be listed, ended with 1, the code of a failed run. It now ends with 3 and prints the error.
+- Every recorded test run printed a `MaxListenersExceededWarning` of Node.js's own stream, because it had three reporters. `scripts/log-reporter.mjs` now writes the log and records the timings, so there are two. Such a warning of a test is still printed.

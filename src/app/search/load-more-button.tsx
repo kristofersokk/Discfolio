@@ -24,12 +24,18 @@ export function LoadMoreButton({
     disabled: boolean;
     /** How many results there are. */
     count: number;
-    /** Finds it by the index of the first result added since the press. */
+    /**
+     * Finds it by the index of the first result added since the button got
+     * the focus or was pressed.
+     */
     focusAfter: (firstNew: number) => HTMLElement | null | undefined;
     onPress: () => void;
     children: ReactNode;
 }) {
-    const countAtPress = useRef(count);
+    const countBefore = useRef(count);
+    const keepCount = () => {
+        countBefore.current = count;
+    };
     const lostFocus = useRef<{ visible: boolean } | null>(null);
     // React calls the cleanup before it removes the button, which still has
     // the focus then.
@@ -47,7 +53,7 @@ export function LoadMoreButton({
         lostFocus.current = null;
         if (!lost || shown) return;
         // Scrolls only for the keyboard, which needs to see where the focus is.
-        focusAfter(countAtPress.current)?.focus({
+        focusAfter(countBefore.current)?.focus({
             preventScroll: !lost.visible,
         });
     });
@@ -62,8 +68,10 @@ export function LoadMoreButton({
             disabled={disabled}
             // A page that turns out stale refreshes right after it has loaded.
             focusableWhenDisabled
+            // The results can change without a press, by a refresh.
+            onFocus={keepCount}
             onClick={() => {
-                countAtPress.current = count;
+                keepCount();
                 onPress();
             }}
         >

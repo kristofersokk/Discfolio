@@ -101,14 +101,15 @@ async function main() {
             `--test-concurrency=${concurrency}`,
             '--test-reporter=spec',
             '--test-reporter-destination=stdout',
-            '--test-reporter=./scripts/timings-reporter.mjs',
-            '--test-reporter-destination=stdout',
             ...(record
                 ? [
-                      '--test-reporter=spec',
+                      '--test-reporter=./scripts/log-reporter.mjs',
                       `--test-reporter-destination=${logPath}`,
                   ]
-                : []),
+                : [
+                      '--test-reporter=./scripts/timings-reporter.mjs',
+                      '--test-reporter-destination=stdout',
+                  ]),
             ...args,
         ],
         // The reporters print to the output, so what goes to the errors, such as

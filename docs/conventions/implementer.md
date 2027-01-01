@@ -120,7 +120,8 @@ The full level includes the quick one.
   `npm run test:files` or `npm run test:linux`, for at most 150 seconds at a
   time, and prints only the result, with the extract and the log of what failed. Its exit code is 0
   for passed, 1 for failed, 2 for still queued or running (run it again), and 3
-  for a run that was broken off or was never started. Runs of only fast checks,
+  for a run that was broken off or was never started, or if the command itself
+  fails. Runs of only fast checks,
   such as those of a Git hook, are not waited for. If you give up, stop the run
   as the next bullet says.
 - Stop a check or test run of yours with its whole process tree. Killed alone,

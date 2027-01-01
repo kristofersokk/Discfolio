@@ -44,3 +44,5 @@ Tests changed, none only removed:
 
 - `release-row-actions-browser.app.test.ts` waited in two places until the focus was on the page's body; it now expects it on the pending button. Its wait for `disabled` to end, which a pending button no longer has, waits for the Spinner to go.
 - `button.test.ts` expected `disabled` on a pending button; it now expects `aria-disabled` and no `disabled`.
+
+The epic's review found that "Load more" could pass the focus to the wrong result. When it went away after a background refresh, without a press, it used the count of an earlier press or 0. It now also takes the count when it gets the focus. The new test in `pending-button-focus-browser.app.test.ts`, '"Load more" that goes away after a refresh passes the focus on from where it was', failed first: it timed out waiting for the focus on the last result.

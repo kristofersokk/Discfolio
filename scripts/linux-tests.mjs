@@ -225,7 +225,9 @@ async function main(record) {
         throw new Error(`--changed takes no test files.\n${usage}`);
     const tests = changed ? changedBrowserTests(root) : namedTests(args, root);
     if (tests.length === 0) {
-        console.log('No browser test differs from main, so none was run.');
+        const note = 'No browser test differs from main, so none was run.';
+        record?.passedWith(note);
+        console.log(note);
         return;
     }
     if (process.platform !== 'win32')

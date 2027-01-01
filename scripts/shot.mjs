@@ -245,6 +245,11 @@ export function parseShotArgs(argv, { recipeDir } = {}) {
     if (args.selectors.length === 0)
         fail('At least one --selector is required.');
     if (!args.out) fail('--out is required.');
+    if (
+        args.changesAfter !== undefined &&
+        args.holds.length + args.fails.length + args.answers.length === 0
+    )
+        fail('--changes-after needs --hold, --fail or --answer.');
     if (args.changesAfter > args.steps.length)
         fail(
             `--changes-after is ${args.changesAfter}, but there are only ${args.steps.length} steps (--click, --press and --hover).`,
@@ -488,6 +493,11 @@ async function main() {
                 await changeAfter(index + 1);
             }
             await changed?.check();
+            // No step has waited for what the changed requests lead to.
+            if (args.changesAfter === args.steps.length) {
+                await settled();
+                await animationsDone(page);
+            }
             if (hovering) {
                 // A tooltip opens a moment after the pointer arrives. One that
                 // never does is reported when the crop is measured.

@@ -141,7 +141,7 @@ element is taken at the start of its animation.
 The three options change requests from the first one on.
 `--changes-after <steps>` starts them only after that many `--click`, `--press`
 and `--hover` steps, counted in the order given; `0` starts them once the page
-has loaded and `--wait` has matched. Use it when a later request asks for the
+has loaded and `--wait` has matched. It needs at least one of the three. Use it when a later request asks for the
 same URL as an earlier one, such as a refresh of a list that has loaded:
 
 ```sh

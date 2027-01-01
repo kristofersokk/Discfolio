@@ -114,7 +114,9 @@ async function serveShots(context: TestContext, body = page) {
     const server = createServer((request, response) => {
         requested.push(request.url ?? '');
         response.writeHead(200, { 'Content-Type': 'text/html' });
-        response.end(body);
+        // Longer than a shot lasts that does not wait for it.
+        if (request.url === '/slow') setTimeout(() => response.end(), 1500);
+        else response.end(body);
     }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const dir = mkdtempSync(join(tmpdir(), 'discfolio-shot-'));
@@ -388,4 +390,40 @@ test('--changes-after leaves the requests before a step unchanged', async (conte
         ),
         201,
     );
+});
+
+// Asks for the same URL once a second until an answer is a 503. Then it loads
+// something slow, and is 200 px high instead of 100 px after that.
+const pollingPage = `<!doctype html>
+<style>
+    body { margin: 0; }
+    main { height: 100px; }
+</style>
+<main></main>
+<script>
+    const poll = async () => {
+        const { ok } = await fetch('/data');
+        if (ok) return setTimeout(poll, 1000);
+        await (await fetch('/slow')).text();
+        document.querySelector('main').style.height = '200px';
+    };
+    setTimeout(poll, 1000);
+</script>`;
+
+test('a request changed after the last step is waited for, unless it is held', async (context) => {
+    const { shot } = await serveShots(context, pollingPage);
+    const height = async (name: string, ...options: string[]) =>
+        (
+            await shot(
+                name,
+                '--selector',
+                'main',
+                '--changes-after',
+                '0',
+                ...options,
+            )
+        ).readUInt32BE(20) - 16;
+
+    assert.equal(await height('answered', '--answer', '**/data 503'), 200);
+    assert.equal(await height('held', '--hold', '**/data'), 100);
 });

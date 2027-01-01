@@ -8,7 +8,7 @@
 //   0  passed
 //   1  failed
 //   2  still queued or running: run the command again
-//   3  broken off without a result, or no run is recorded
+//   3  broken off without a result, no run is recorded, or this command failed
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
@@ -43,7 +43,8 @@ function notFinished(run) {
 
 /** @param {RunRecord} run */
 function result(run) {
-    const { command, pid, startedAt, turnAt, endedAt, exitCode, failure } = run;
+    const { command, pid, startedAt, turnAt, endedAt, exitCode } = run;
+    const { failure, note } = run;
     const now = Date.now();
     if (wasStopped(run)) {
         const reason =
@@ -58,7 +59,10 @@ function result(run) {
     const ended = endedAt ?? now;
     const times = `(${seconds(ended - (turnAt ?? startedAt))}, ended ${seconds(now - ended)} ago)`;
     if (exitCode === 0)
-        return { code: PASSED, text: `${command} passed ${times}.` };
+        return {
+            code: PASSED,
+            text: `${command} passed ${times}.${note ? ` ${note}` : ''}`,
+        };
     return {
         code: FAILED,
         text: `${command} failed ${times}.\n${failure ?? `It ended with exit code ${exitCode} and gave no reason. Read its own output.`}`,
@@ -123,7 +127,14 @@ export async function waitForRuns({
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const { code, text } = await waitForRuns();
-    console.log(text);
-    process.exitCode = code;
+    try {
+        const { code, text } = await waitForRuns();
+        console.log(text);
+        process.exitCode = code;
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        console.error(`npm run check:wait failed: ${reason}`);
+        // Not the code of a failed run, whose result is not known.
+        process.exitCode = NO_RESULT;
+    }
 }

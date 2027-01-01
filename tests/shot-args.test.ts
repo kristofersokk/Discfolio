@@ -381,4 +381,7 @@ test('--changes-after counts the steps that come before the changes', (context) 
     assert.throws(() => read('--click', '.b', '--changes-after', '2'), {
         message: /^--changes-after is 2, but there are only 1 steps/u,
     });
+    assert.throws(() => parseShotArgs([...required, '--changes-after', '0']), {
+        message: /^--changes-after needs --hold, --fail or --answer/u,
+    });
 });

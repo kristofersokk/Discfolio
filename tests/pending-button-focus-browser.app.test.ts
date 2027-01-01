@@ -346,3 +346,40 @@ test(
             }
         }),
 );
+
+test(
+    '"Load more" that goes away after a refresh passes the focus on from where it was',
+    { timeout: 180_000 },
+    () =>
+        withDemoApp('pending-button-focus', async (base, page) => {
+            const search = await openSearch(base, page);
+            const { requests } = search;
+            const input = page.getByLabel('Artist or album');
+            const artists = page.getByRole('region', { name: 'Artists' });
+            const more = artists.getByRole('button', {
+                name: 'Load more artists',
+            });
+
+            // A typed search shows a saved page, which refreshes at once. The
+            // button has the focus meanwhile, and nobody presses it.
+            search.artists = artistPage(1, 25, {
+                cacheState: 'stale',
+                cachedAt: new Date().toISOString(),
+            });
+            await input.fill('focus');
+            await requests.held();
+            requests.releaseNext();
+            await requests.held();
+            await more.focus();
+            search.artists = artistPage(1, null, { cacheState: 'live' });
+            requests.releaseNext();
+            await more.waitFor({ state: 'detached' });
+
+            // Nothing is new, so the last result has it, not the first.
+            await waitForFocus(
+                page,
+                artists.getByRole('link', { name: 'Artist 1-12 Artist' }),
+            );
+            assert.deepEqual(search.asked, ['0', '0 refresh']);
+        }),
+);

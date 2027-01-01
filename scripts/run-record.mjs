@@ -30,6 +30,7 @@ const START_TOLERANCE_MS = 5000;
  *   endedAt?: number,
  *   exitCode?: number,
  *   failure?: string,
+ *   note?: string,
  * }} RunRecord Times are in milliseconds, like `Date.now()`.
  */
 
@@ -80,9 +81,16 @@ export function recordRun(command) {
         appendFileSync(path, `${JSON.stringify(fields)}\n`);
     /** @type {string | undefined} */
     let failure;
+    /** @type {string | undefined} */
+    let note;
     add({ command, pid: process.pid, startedAt: Date.now() });
     process.on('exit', (exitCode) =>
-        add({ endedAt: Date.now(), exitCode, ...(failure && { failure }) }),
+        add({
+            endedAt: Date.now(),
+            exitCode,
+            ...(failure && { failure }),
+            ...(note && { note }),
+        }),
     );
     return {
         /** Says that the run no longer waits for other runs. */
@@ -90,6 +98,10 @@ export function recordRun(command) {
         /** Gives the text that explains why the run is about to fail. */
         failed: (/** @type {string} */ text) => {
             failure = text;
+        },
+        /** Gives what to know about the run if it passes. */
+        passedWith: (/** @type {string} */ text) => {
+            note = text;
         },
     };
 }
@@ -124,7 +136,7 @@ function filesIn(folder) {
 /**
  * @param {string} path
  * @returns {RunRecord | undefined} nothing if the run has only just made its
- *   file, or the next run has removed it
+ *   file, or the next run has removed it, or a line of it is damaged
  */
 function readRecord(path) {
     let text;
@@ -137,7 +149,12 @@ function readRecord(path) {
     // What follows the last line break is a line that is still being written.
     const lines = text.split('\n').slice(0, -1);
     if (lines.length === 0) return undefined;
-    return Object.assign({}, ...lines.map((line) => JSON.parse(line)));
+    try {
+        return Object.assign({}, ...lines.map((line) => JSON.parse(line)));
+    } catch (error) {
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+    }
 }
 
 /** @param {unknown} error */
