@@ -7,8 +7,6 @@ import {
     type CatalogRelease,
 } from '@/library/schemas';
 
-export type ExactReleases = ReturnType<typeof useExactReleases>;
-
 /**
  * The Album's Releases that the Library dialog offers, loaded each time the
  * dialog opens, and which of its pickers show them.
