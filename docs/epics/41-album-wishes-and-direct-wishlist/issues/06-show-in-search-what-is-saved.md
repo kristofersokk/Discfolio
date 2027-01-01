@@ -8,15 +8,15 @@ To decide: whether Album results get the Artist page's badges, or the spec and t
 
 **Blocked by:** None
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] An Album in the Search page's results shows "In Library" when it is in the Library and "On Wishlist" when it is on the Wishlist, as under Design. Artist results show neither.
-- [ ] A wish at any level counts: for the Album, one of its Editions or one of its Releases.
-- [ ] The Artist page's Album cards show the same badges in the same colours.
-- [ ] Both pages use one shared component for the two badges, and `/gallery` shows it in all its variants.
-- [ ] While it is not known which Albums are saved, neither page shows anything in the badges' place: the Artist page's badge Skeleton (`SavedStatusSkeleton`) goes.
-- [ ] The Artist page's "Saved-only" badge stays neutral, as it is today.
-- [ ] When it cannot be loaded which Albums are saved, Search shows the Artist page's message and "Retry saved albums" button, in the same look, above the Album results. The message is always a readable sentence, never the browser's own.
+- [x] An Album in the Search page's results shows "In Library" when it is in the Library and "On Wishlist" when it is on the Wishlist, as under Design. Artist results show neither.
+- [x] A wish at any level counts: for the Album, one of its Editions or one of its Releases.
+- [x] The Artist page's Album cards show the same badges in the same colours.
+- [x] Both pages use one shared component for the two badges, and `/gallery` shows it in all its variants.
+- [x] While it is not known which Albums are saved, neither page shows anything in the badges' place: the Artist page's badge Skeleton (`SavedStatusSkeleton`) goes.
+- [x] The Artist page's "Saved-only" badge stays neutral, as it is today.
+- [x] When it cannot be loaded which Albums are saved, Search shows the Artist page's message and "Retry saved albums" button, in the same look, above the Album results. The message is always a readable sentence, never the browser's own.
 
 ## Places, widths and longest texts
 
@@ -52,6 +52,56 @@ Pictures:
 Made up in the pictures: which Albums are saved is set by the card's position (first in the Library, second on the Wishlist, third both, the rest neither), the long title replaces the third card's own, and the covers are the demo's placeholders. The Artist page pictured is the one before epic 42's new layout.
 
 Not shown: a failed Library or Wishlist request, 32px root text, tablet width, and a card's hover and focus.
+
+## Answer
+
+`SavedBadges` (`src/components/molecules/saved-badges.tsx`) shows the two badges
+on both pages. `src/app/saved-albums.tsx` loads the Library and Wishlist for
+both (`useSavedAlbums`) and has the message with "Retry saved albums". The
+Artist page's `request`, which gives the readable sentence, moved unchanged to
+`src/app/request.ts`, where
+[46/05](../../46-catalog-and-artwork-follow-ups/issues/05-say-something-readable-when-a-request-fails.md)
+can take it up. The demo page links to a search with saved Albums.
+
+- Search: [1280 wide](../screenshots/41-06/built-search-1280.png), [390 wide](../screenshots/41-06/built-search-390.png)
+- Search, failed: [1280 wide](../screenshots/41-06/built-search-failed-1280.png), [390 wide](../screenshots/41-06/built-search-failed-390.png)
+- Artist page: [1280 wide](../screenshots/41-06/built-artist-page-1280.png), [390 wide](../screenshots/41-06/built-artist-page-390.png)
+- Artist page, failed: [1280 wide](../screenshots/41-06/built-artist-page-failed-1280.png), [390 wide](../screenshots/41-06/built-artist-page-failed-390.png)
+
+On the two pictures of the Artist page without a failure, which Albums are saved
+is made up, to show every state. The failures are made by the shot tool.
+
+### Settled here
+
+- **Loading again:** once the saved Albums have loaded, their badges stay while
+  they load again, such as when a page is returned to, and after a failure. The
+  Skeleton kept that room before; without it the cards would shrink and grow each
+  time. A badge can so be out of date until the new answer arrives.
+- **When the message shows in Search:** only with Album results, as it is about
+  them. Badges of the list that did load show beside it.
+- **The button is `filled`** in Search too, for the same look, although it is not
+  in an outlined box there, where the UI conventions ask for `outline`.
+- **Retry in Search** loads only the saved Albums, moves the focus to the line with
+  the number of Albums, and announces the loading to screen readers. Before a
+  Retry nothing is announced.
+- **Narrow cards:** the badges go on a second line where they do not fit. At 1280
+  wide the two fit the Artist page's new, narrower cards only without the margin
+  that followed the last badge, so that margin is gone.
+
+### Tests
+
+Seen failing:
+
+- `saved-badges-browser`, before the code: no badges on either page, two Skeletons
+  on the Artist page where none should be, and no "Retry saved albums" in Search.
+  Later, two badges on two lines at 1280 on the Artist page.
+- With the behaviour taken out: known badges that go while they load again, the
+  message without results, the focus after Retry, and the Wishlist colour (also in
+  `component-gallery-browser`).
+
+Changed: `artist-browser` expected one Skeleton in a card while the saved state
+loads, and now expects none, as the design asks. `demo-page-browser` expects one
+more link. No test was removed or weakened.
 
 ## Comments
 

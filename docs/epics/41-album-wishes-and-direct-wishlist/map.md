@@ -10,6 +10,7 @@
 - [03](./issues/03-wish-for-an-album.md): An Album wish has no Edition; the Album's heart (`WishHeart`) adds, changes and removes it in a popover and counts the wishes below, and the Wishlist lists it as "Any edition". Search shows its saved state since 06.
 - [04](./issues/04-wish-for-editions-and-releases-from-their-hearts.md): Edition hearts open the Format popover for their own wish, Release hearts switch theirs in one press, and the collection dialog is the Library dialog only
 - [05](./issues/05-offer-to-remove-a-fulfilled-wish.md): The toast of an added Copy names the wishes it fulfils for 12 seconds; the server removes only those that the Copy still fulfils, and F6 reaches the button
+- [06](./issues/06-show-in-search-what-is-saved.md): Search and the Artist page share `SavedBadges`, filled green and gold, and `useSavedAlbums`, with the same message and Retry when it cannot be loaded which Albums are saved
 
 ## Issue order
 
@@ -20,4 +21,4 @@
 | [03: Wish for an Album](./issues/03-wish-for-an-album.md)                                                               | 01, 02     | resolved |
 | [04: Wish for Editions and Releases from their hearts](./issues/04-wish-for-editions-and-releases-from-their-hearts.md) | 03         | resolved |
 | [05: Offer to remove a fulfilled wish](./issues/05-offer-to-remove-a-fulfilled-wish.md)                                 | 01, 04     | resolved |
-| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | claimed  |
+| [06: Show in search what is already saved](./issues/06-show-in-search-what-is-saved.md)                                 | None       | resolved |
